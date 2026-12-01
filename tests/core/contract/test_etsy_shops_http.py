@@ -117,6 +117,23 @@ def test_sections_come_back_with_their_titles() -> None:
     assert [(s.shop_section_id, s.title) for s in sections] == [(44, "Tees"), (45, "Hoodies")]
 
 
+def test_a_sections_escaped_title_is_decoded_once() -> None:
+    """Measured on the live shop: a section created as ``Valentine's Day``
+    comes back as ``Valentine&#39;s Day``. Left in, a listing naming the
+    section by its real title never resolves to it."""
+    payload = {
+        "count": 2,
+        "results": [
+            {"shop_section_id": 44, "title": "Valentine&#39;s Day"},
+            {"shop_section_id": 45, "title": "R&amp;amp;D"},
+        ],
+    }
+
+    sections = _client(lambda _: httpx.Response(200, json=payload)).shop_sections(1)
+
+    assert [s.title for s in sections] == ["Valentine's Day", "R&amp;D"]
+
+
 def test_return_policies_describe_themselves_since_etsy_gives_them_no_title() -> None:
     """Two policies on one shop are otherwise "1122334" and "1122335", which
     is a coin toss in a picker."""

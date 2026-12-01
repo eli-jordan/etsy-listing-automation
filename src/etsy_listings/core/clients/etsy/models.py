@@ -29,6 +29,12 @@ class ShopSection(BaseModel):
     title: str
     active_listing_count: int | None = None
 
+    @field_validator("title", mode="before")
+    @classmethod
+    def _decode(cls, value: object) -> object:
+        """Etsy sends the title HTML-escaped, as it does listing copy (measured)."""
+        return html.unescape(value) if isinstance(value, str) else value
+
 
 class ReturnPolicy(BaseModel):
     model_config = ConfigDict(extra="ignore")
