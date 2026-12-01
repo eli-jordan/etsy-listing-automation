@@ -69,6 +69,34 @@ uv run etsy-listings backup restore <snapshot> <folder>  # restore into a new fo
 uv run etsy-listings marigold setup|status|update  # install or check the template-preparation worker
 ```
 
+### Keeping the server running (Windows)
+
+A [Servy](https://github.com/aelassas/servy) service, `etsy-listings-server`,
+keeps `etsy-listings ui --port 8000` running from the clone's main checkout.
+It starts at boot, without anyone signing in, and Servy restarts the server
+whenever it exits. Before each start it rebuilds the SPA (`npm run build`); a
+failed build still starts the server, on the previous build.
+
+Install Servy (`winget install aelassas.Servy`), then from an elevated
+PowerShell in any worktree:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install_server_service.ps1
+```
+
+It asks for your Windows password, because the service runs as you (for the
+workspace, the uv cache and the AI CLIs' logins), and passes it
+`ETSY_LISTINGS_ROOT` and your user `PATH`, which services do not otherwise
+get. Re-run it to change the configuration; it reinstalls the service.
+
+To turn auto-restart off, stop the service in Servy Manager, and set its
+startup type to Manual if it should stay off after a reboot. From an elevated
+shell, the same is `servy-cli stop -n etsy-listings-server` and
+`sc config etsy-listings-server start= demand` (`start= auto` and
+`servy-cli start` to undo). Stopping kills the server, so an apply in progress
+stops mid-step; re-run it afterwards. Logs are in
+`%LOCALAPPDATA%\etsy-listings\server\` (`server.log`, `ui-build.log`).
+
 ## Shop administration
 
 Open **Admin** in the sidebar of `etsy-listings ui` to inspect connected shops
