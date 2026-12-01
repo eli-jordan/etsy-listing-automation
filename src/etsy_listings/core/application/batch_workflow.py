@@ -128,12 +128,18 @@ def resume_batch(
 
 
 def delete_batch(
-    workspace: Workspace, batches: BatchStore, batch_id: str, *, queue: BatchQueue
+    workspace: Workspace, records: BatchRecords, batch_id: str, *, queue: BatchQueue
 ) -> None:
+    """Its unfinished add goes with it."""
+    batches = records.batches
     read_batch(workspace, batches, batch_id)
     queue.cancel(batch_id)
     with batches.lock(batch_id):
         batches.remove(batch_id)
+        pending = records.staging.adding_to(batch_id)
+        if pending is not None:
+            with records.staging.lock(pending.id):
+                records.staging.remove(pending.id)
     queue.wake()
 
 
@@ -216,7 +222,8 @@ def listing_batch(workspace: Workspace, batches: BatchStore, name: str) -> Listi
 
 @dataclass(frozen=True)
 class RecentBatch:
-    """``standing`` is set for a batch, ``expires_at`` for a staging session."""
+    """``standing`` and ``pending_add`` are set for a batch, ``expires_at`` for a staging
+    session."""
 
     kind: Literal["staging", "batch"]
     id: str
@@ -226,6 +233,8 @@ class RecentBatch:
     designs: int
     standing: Standing | None = None
     expires_at: datetime | None = None
+    pending_add: str | None = None
+    """The batch's unfinished add, a staging session listed only through its batch."""
 
 
 def recent_batches(
@@ -239,6 +248,12 @@ def recent_batches(
     staging.sweep(now=now or datetime.now(UTC))
     recorded = batches.all()
     confirmed = {batch.id for batch in recorded}
+    sessions = [
+        session
+        for session_id in workspace.staging_ids()
+        if session_id not in confirmed and (session := staging.load(session_id)) is not None
+    ]
+    adds = {session.batch: session.id for session in sessions if session.batch is not None}
     entries = [
         RecentBatch(
             kind="batch",
@@ -248,23 +263,23 @@ def recent_batches(
             created_at=batch.created_at,
             designs=len(batch.rows),
             standing=standing(batch.rows),
+            pending_add=adds.get(batch.id),
         )
         for batch in recorded
     ]
-    for session_id in workspace.staging_ids():
-        session = staging.load(session_id) if session_id not in confirmed else None
-        if session is not None:
-            entries.append(
-                RecentBatch(
-                    kind="staging",
-                    id=session.id,
-                    label=session.label,
-                    listing_template=session.listing_template,
-                    created_at=session.created_at,
-                    designs=len(session.rows),
-                    expires_at=session.expires_at,
-                )
-            )
+    entries.extend(
+        RecentBatch(
+            kind="staging",
+            id=session.id,
+            label=session.label,
+            listing_template=session.listing_template,
+            created_at=session.created_at,
+            designs=len(session.rows),
+            expires_at=session.expires_at,
+        )
+        for session in sessions
+        if session.batch is None
+    )
     return sorted(entries, key=lambda entry: (entry.created_at, entry.id), reverse=True)
 
 

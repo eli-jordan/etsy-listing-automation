@@ -1,4 +1,5 @@
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
+import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect, useState } from "react";
@@ -15,7 +16,7 @@ function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
 }
 
-/** A phone's tab bar gives each entry a fifth of the width. */
+/** A phone's tab bar gives each entry a sixth of the width. */
 function navLabel(isPhone: boolean, full: string, short: string) {
   return isPhone ? { label: short, aria: full } : { label: full, aria: undefined };
 }
@@ -31,7 +32,6 @@ export function AppShell() {
 function Shell() {
   const [shopName, setShopName] = useState<string | null>(null);
   const { pathname } = useLocation();
-  const underListingTemplates = pathname.startsWith("/batches/");
   const warning = useBackupStatus().view.banner;
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
@@ -96,11 +96,11 @@ function Shell() {
             </svg>
             Listings
           </NavLink>
-          <NavLink
-            to="/listing-templates"
-            className={({ isActive }) => navClass({ isActive: isActive || underListingTemplates })}
-            aria-label={listingTemplates.aria}
-          >
+          <NavLink to="/batches" className={navClass}>
+            <PackageIcon />
+            Batches
+          </NavLink>
+          <NavLink to="/listing-templates" className={navClass} aria-label={listingTemplates.aria}>
             <StackIcon />
             {listingTemplates.label}
           </NavLink>

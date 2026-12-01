@@ -6,14 +6,18 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from etsy_listings.core.application.refusals import (
+    AddLabelRefusedError,
+    BatchMissingError,
     ListingTemplateMissingError,
     StagedRowMissingError,
     StagingMissingError,
 )
 from etsy_listings.core.batches import (
+    BatchRecords,
     StagingSession,
     StagingStore,
     Upload,
+    stage_into_batch,
     stage_pngs,
     upload_path,
 )
@@ -31,6 +35,21 @@ def stage_upload(
     if not staging.workspace.listing_template_file(listing_template).is_file():
         raise ListingTemplateMissingError(listing_template)
     return stage_pngs(staging, listing_template, uploads, now=now)
+
+
+def stage_batch_upload(
+    records: BatchRecords,
+    batch_id: str,
+    uploads: Iterable[Upload],
+    *,
+    now: datetime | None = None,
+) -> StagingSession:
+    """Stage designs to add to ``batch_id``. Refused while the batch has an unfinished add."""
+    records.staging.workspace.batch_file(batch_id)  # refuses an id that is not a path segment
+    try:
+        return stage_into_batch(records.staging, records.batches, batch_id, uploads, now=now)
+    except KeyError as exc:
+        raise BatchMissingError(batch_id) from exc
 
 
 def read_staging(workspace: Workspace, staging: StagingStore, session_id: str) -> StagingSession:
@@ -56,10 +75,13 @@ def edit_staging(
     *,
     now: datetime | None = None,
 ) -> StagingSession:
-    """Relabel, type names, remove rows, in that order, saving all or none."""
+    """Relabel, type names, remove rows, in that order, saving all or none. An add's label is
+    its batch's, and is not edited here."""
     now = now or datetime.now(UTC)
     with staging.lock(session_id):
         session = read_staging(workspace, staging, session_id)
+        if edit.label is not None and session.batch is not None:
+            raise AddLabelRefusedError
         try:
             if edit.label is not None:
                 session = session.relabelled(edit.label.strip() or session.label, now=now)

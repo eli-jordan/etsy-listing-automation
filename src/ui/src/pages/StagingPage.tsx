@@ -10,9 +10,11 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   cancelStaging,
   confirmStaging,
+  getBatch,
   getStaging,
   patchStaging,
   stagingThumbnailUrl,
+  type BatchDetail,
   type StagingDetail,
   type StagingRow,
 } from "../api/batches";
@@ -146,6 +148,138 @@ function PhoneStagingCard({
   );
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+function newRows(batch: BatchDetail, count: number): string {
+  const first = batch.rows.length + 1;
+  return count === 1
+    ? `This becomes row ${first} of `
+    : `These become rows ${first}–${first + count - 1} of `;
+}
+
+/** Where an add's rows land and which frozen template they use. */
+function AddNote({ batch, count }: { batch: BatchDetail; count: number }) {
+  return (
+    <p className="bc-small bc-muted" style={{ margin: "0 0 var(--space-3)" }}>
+      {count > 0 && (
+        <>
+          {newRows(batch, count)}
+          <strong>{batch.label}</strong>.{" "}
+        </>
+      )}
+      They use the batch's copy of <strong>{batch.listing_template}</strong>, frozen{" "}
+      {day(batch.created_at)}; edits made to the template since then don't apply. Their briefs join
+      the batch's AI queue after the rows already there.
+    </p>
+  );
+}
+
+function NewBatchNote({ session }: { session: StagingDetail }) {
+  return (
+    <p className="bc-small bc-muted" style={{ margin: "0 0 var(--space-3)" }}>
+      Using <strong>{session.listing_template}</strong> as saved at{" "}
+      {time(session.template_saved_at)}. Each name becomes both{" "}
+      <span className="bc-mono">listings/&lt;name&gt;/</span> and{" "}
+      <span className="bc-mono">designs/&lt;name&gt;.png</span>.
+    </p>
+  );
+}
+
+function Crumbs({ session, count }: { session: StagingDetail | null; count: number }) {
+  const isPhone = useIsPhone();
+  const batch = session?.batch;
+  return (
+    <>
+      {!isPhone && (
+        <>
+          <Link className="page-head__crumb" to="/batches">
+            Batches
+          </Link>
+          <span className="page-head__sep">/</span>
+        </>
+      )}
+      {batch ? (
+        <Link className="page-head__crumb" to={`/batches/${encodeURIComponent(batch)}`}>
+          {session.batch_label ?? session.label}
+        </Link>
+      ) : (
+        <Link
+          className="page-head__crumb"
+          to={`/batches/new?template=${encodeURIComponent(session?.listing_template ?? "")}`}
+        >
+          New batch
+        </Link>
+      )}
+      <span className="page-head__sep">/</span>
+      <h1 className="page-head__title">
+        {batch ? "Add designs" : `Review ${plural(count, "design", "designs")}`}
+      </h1>
+    </>
+  );
+}
+
+/** The batch an add appends to, for the row numbers and frozen date its note gives. */
+function useTargetBatch(id: string | null | undefined): BatchDetail | null {
+  const [batch, setBatch] = useState<BatchDetail | null>(null);
+  useEffect(() => {
+    if (!id) return;
+    let current = true;
+    getBatch(id)
+      .then((loaded) => current && setBatch(loaded))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [id]);
+  return batch;
+}
+
+function countState(rows: StagingRow[], state: StagingRow["state"]): number {
+  return rows.filter((row) => row.state === state).length;
+}
+
+function fixNamesText(count: number): string {
+  return `Fix ${plural(count, "name", "names")}`;
+}
+
+/** Create, or for an add Add to batch; held while anything would refuse the confirm. */
+function ConfirmButton({
+  session,
+  creating,
+  onConfirm,
+}: {
+  session: StagingDetail | null;
+  creating: boolean;
+  onConfirm: () => void;
+}) {
+  const rows = session?.rows ?? [];
+  const ready = countState(rows, "ready");
+  const nameProblems = countState(rows, "name");
+  const alreadyIn = rows.filter((row) => row.in_batch).length;
+  const listings = plural(ready + nameProblems, "listing", "listings");
+  const held =
+    !session ||
+    nameProblems > 0 ||
+    ready === 0 ||
+    alreadyIn > 0 ||
+    creating ||
+    !!session.ai_blocked;
+  const reason = alreadyIn > 0 ? "Remove the designs already in this batch first" : undefined;
+  return (
+    <button
+      type="button"
+      className="btn btn-primary"
+      disabled={held}
+      title={nameProblems > 0 ? `${fixNamesText(nameProblems)} first` : reason}
+      onClick={onConfirm}
+    >
+      {session?.batch ? `Add ${listings} to batch` : `Create ${listings}`}
+    </button>
+  );
+}
+
 export function StagingPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -191,54 +325,32 @@ export function StagingPage() {
 
   function cancel() {
     const template = session?.listing_template ?? "";
+    const back = adding ? "/batches" : `/batches/new?template=${encodeURIComponent(template)}`;
     cancelStaging(id)
-      .then(() => navigate(`/batches/new?template=${encodeURIComponent(template)}`))
+      .then(() => navigate(back))
       .catch((exc: Error) => setError(exc.message));
   }
 
+  const adding = Boolean(session?.batch);
+  const target = useTargetBatch(session?.batch);
   const rows = session?.rows ?? [];
-  const ready = rows.filter((row) => row.state === "ready").length;
-  const nameProblems = rows.filter((row) => row.state === "name").length;
-  const invalid = rows.filter((row) => row.state === "invalid").length;
+  const ready = countState(rows, "ready");
+  const nameProblems = countState(rows, "name");
+  const invalid = countState(rows, "invalid");
   const merged = rows.reduce((sum, row) => sum + row.sources.length - 1, 0);
   const ignored = session?.ignored ?? [];
-  const fixNames = `Fix ${nameProblems} ${nameProblems === 1 ? "name" : "names"}`;
+  const fixNames = fixNamesText(nameProblems);
   const aiBlocked = session?.ai_blocked ?? null;
 
   return (
     <>
       <div className="page-head">
-        {!isPhone && (
-          <>
-            <Link className="page-head__crumb" to="/listing-templates">
-              Listing templates
-            </Link>
-            <span className="page-head__sep">/</span>
-          </>
-        )}
-        <Link
-          className="page-head__crumb"
-          to={`/batches/new?template=${encodeURIComponent(session?.listing_template ?? "")}`}
-        >
-          New batch
-        </Link>
-        <span className="page-head__sep">/</span>
-        <h1 className="page-head__title">
-          Review {rows.length} {rows.length === 1 ? "design" : "designs"}
-        </h1>
+        <Crumbs session={session} count={rows.length} />
         <div className="page-head__actions">
           <button type="button" className="btn btn-secondary" onClick={cancel} disabled={!session}>
             Cancel staging
           </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={!session || nameProblems > 0 || ready === 0 || creating || aiBlocked !== null}
-            title={nameProblems > 0 ? `${fixNames} first` : undefined}
-            onClick={create}
-          >
-            Create {ready + nameProblems} {ready + nameProblems === 1 ? "listing" : "listings"}
-          </button>
+          <ConfirmButton session={session} creating={creating} onConfirm={create} />
         </div>
       </div>
 
@@ -294,26 +406,34 @@ export function StagingPage() {
             )}
           </div>
 
-          <p className="bc-small bc-muted" style={{ margin: "0 0 var(--space-3)" }}>
-            Using <strong>{session.listing_template}</strong> as saved at{" "}
-            {time(session.template_saved_at)}. Each name becomes both{" "}
-            <span className="bc-mono">listings/&lt;name&gt;/</span> and{" "}
-            <span className="bc-mono">designs/&lt;name&gt;.png</span>.
-          </p>
+          {adding ? (
+            target && <AddNote batch={target} count={ready + nameProblems} />
+          ) : (
+            <NewBatchNote session={session} />
+          )}
 
           <div className="bc-row bc-staging-label" style={{ marginBottom: "var(--space-3)" }}>
-            <label className="toolbar__filter">
-              <span className="toolbar__filter-label">Batch label</span>
-              <input
-                className="input"
-                type="text"
-                value={label}
-                style={{ width: 300 }}
-                onChange={(event) => setLabel(event.target.value)}
-                onBlur={() => label !== session.label && edit({ label })}
-                onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
-              />
-            </label>
+            {adding ? (
+              <>
+                <strong>{plural(rows.length, "design", "designs")} staged</strong>
+                <span className="bc-small bc-muted">
+                  of 25 per upload · kept for 7 days if you leave
+                </span>
+              </>
+            ) : (
+              <label className="toolbar__filter">
+                <span className="toolbar__filter-label">Batch label</span>
+                <input
+                  className="input"
+                  type="text"
+                  value={label}
+                  style={{ width: 300 }}
+                  onChange={(event) => setLabel(event.target.value)}
+                  onBlur={() => label !== session.label && edit({ label })}
+                  onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+                />
+              </label>
+            )}
             <span className="bc-spacer" />
             {nameProblems > 0 ? (
               <span className="bc-status bc-status--warn bc-small">
@@ -384,10 +504,12 @@ export function StagingPage() {
             </table>
           )}
 
-          <p className="bc-small bc-muted" style={{ marginTop: "var(--space-3)" }}>
-            This staging is saved on the server until {day(session.expires_at)}, so reloading the
-            page won't lose it. Later edits to {session.listing_template} don't change it.
-          </p>
+          {!adding && (
+            <p className="bc-small bc-muted" style={{ marginTop: "var(--space-3)" }}>
+              This staging is saved on the server until {day(session.expires_at)}, so reloading the
+              page won't lose it. Later edits to {session.listing_template} don't change it.
+            </p>
+          )}
         </>
       )}
     </>

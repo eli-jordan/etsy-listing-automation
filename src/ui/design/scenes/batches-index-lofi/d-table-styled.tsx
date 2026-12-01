@@ -1,4 +1,4 @@
-import { BatchStatusTag } from "../../../src/pages/RecentBatches";
+import { BatchStatusTag } from "../../../src/pages/batches/BatchStatusTag";
 import { Shell } from "./_Shell";
 import { batches, type BatchFixture } from "./_fixtures";
 import { ADD, NEW_BATCH, SCENE, openTarget } from "./_parts";

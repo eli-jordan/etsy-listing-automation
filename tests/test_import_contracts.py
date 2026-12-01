@@ -91,7 +91,8 @@ def _lint(tree: Path) -> subprocess.CompletedProcess[str]:
         cwd=tree,
         env={**os.environ, "PYTHONPATH": str(tree)},
         capture_output=True,
-        text=True,
+        # lint-imports writes UTF-8; Windows would decode it with the ANSI codepage.
+        encoding="utf-8",
         check=False,
     )
 

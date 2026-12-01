@@ -13,7 +13,6 @@ import { MutedClip } from "../components/MutedClip";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
 import { mediaKind, mediaLabel, ownedTile, pictureFor } from "../media";
 import type { ListingTemplateSummary } from "../types";
-import { RecentBatches } from "./RecentBatches";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -120,9 +119,13 @@ function TemplateCard({
         </span>
         <span className="bc-card__facts">
           {plural(template.media.length, "gallery image", "gallery images")} ·{" "}
-          {template.batch_count === 0
-            ? "No batches yet"
-            : `Used by ${plural(template.batch_count, "batch", "batches")}`}
+          {template.batch_count === 0 ? (
+            "No batches yet"
+          ) : (
+            <Link className="bc-card__link" to={`/batches?template=${encoded}`}>
+              Used by {plural(template.batch_count, "batch", "batches")}
+            </Link>
+          )}
         </span>
         <span className="bc-card__drop-hint">Drop PNGs or a ZIP here to start a batch</span>
       </div>
@@ -224,11 +227,6 @@ export function ListingTemplatesPage() {
         {templates !== null && (
           <span className="page-head__meta">{plural(rows.length, "template", "templates")}</span>
         )}
-        <div className="page-head__actions">
-          <Link className="btn btn-primary" to="/batches/new">
-            New batch
-          </Link>
-        </div>
       </div>
 
       {error && (
@@ -256,8 +254,6 @@ export function ListingTemplatesPage() {
           To make another template, open a finished listing and choose Create listing template.
         </p>
       )}
-
-      <RecentBatches />
 
       {deleting !== null && (
         <ConfirmDialog

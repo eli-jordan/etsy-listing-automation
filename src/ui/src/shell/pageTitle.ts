@@ -18,6 +18,7 @@ const SECTIONS: Record<string, (rest: string[]) => string> = {
     return name === "new" ? "New listing template" : name;
   },
   batches: ([name]) => {
+    if (name === undefined) return "Batches";
     if (name === "new") return "New batch";
     return name === "staging" ? "Staged designs" : "Batch";
   },

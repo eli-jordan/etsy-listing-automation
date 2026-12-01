@@ -38,10 +38,6 @@ function cardFor(name: string): HTMLElement {
   return found;
 }
 
-// Recent batches has its own tests (`RecentBatches.test.tsx`).
-beforeEach(() => {
-  vi.spyOn(batchesApi, "listBatches").mockResolvedValue([]);
-});
 afterEach(() => vi.restoreAllMocks());
 
 describe("ListingTemplatesPage", () => {
@@ -61,7 +57,9 @@ describe("ListingTemplatesPage", () => {
     expect(
       second.getByText("Comfort Colors 1717 · 1 colour · Prices set per size"),
     ).toBeInTheDocument();
-    expect(second.getByText("4 gallery images · Used by 2 batches")).toBeInTheDocument();
+    expect(second.getByText(/4 gallery images/)).toHaveTextContent(
+      "4 gallery images · Used by 2 batches",
+    );
   });
 
   it("draws the first three gallery entries, the template's own files from its directory", async () => {
@@ -114,7 +112,7 @@ describe("ListingTemplatesPage", () => {
     expect(await screen.findByText("No gallery images")).toBeInTheDocument();
   });
 
-  it("starts a batch from a card with its template chosen, or from the head", async () => {
+  it("starts a batch from a card with its template chosen, and has no New batch of its own", async () => {
     vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
       card({ name: "heavyweight-tee" }),
     ]);
@@ -125,7 +123,33 @@ describe("ListingTemplatesPage", () => {
       "href",
       "/batches/new?template=heavyweight-tee",
     );
-    expect(screen.getByRole("link", { name: "New batch" })).toHaveAttribute("href", "/batches/new");
+    // The Batches page holds New batch now (batches section spec, Listing Templates page).
+    expect(screen.queryByRole("link", { name: /New batch/ })).toBeNull();
+  });
+
+  it("links Used by N batches to the Batches page filtered to that template (acceptance 8)", async () => {
+    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+      card({ name: "trail hoodie", batch_count: 2 }),
+    ]);
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "Used by 2 batches" })).toHaveAttribute(
+      "href",
+      "/batches?template=trail%20hoodie",
+    );
+  });
+
+  it("lists no recent batches, which live on the Batches page (acceptance 7)", async () => {
+    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([
+      card({ name: "heavyweight-tee", batch_count: 1 }),
+    ]);
+    const load = vi.spyOn(batchesApi, "listBatches");
+    renderPage();
+    await screen.findByText("heavyweight-tee");
+
+    expect(screen.queryByRole("heading", { name: "Recent batches" })).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(load).not.toHaveBeenCalled();
   });
 
   it("deletes a template only once confirmed, and the card goes", async () => {

@@ -400,8 +400,8 @@ export interface paths {
     };
     /**
      * List Batches
-     * @description Recent batches (UI doc §2): every batch, and every staging session
-     *     not confirmed yet, newest first, each with its derived status.
+     * @description The Batches page: every batch, and every staging session not confirmed
+     *     yet except an add, newest first, each with its derived status.
      */
     get: operations["list_batches_api_batches_get"];
     put?: never;
@@ -558,6 +558,27 @@ export interface paths {
     get: operations["batch_row_thumbnail_api_batches__batch_id__rows__row__thumbnail_get"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/batches/{batch_id}/staging": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add To Batch
+     * @description Stage designs to add to the batch, against its frozen template. Refused
+     *     while the batch has an unfinished add, which ``pending_add`` names.
+     */
+    post: operations["add_to_batch_api_batches__batch_id__staging_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1631,7 +1652,7 @@ export interface paths {
     /**
      * Patch Staging
      * @description Edit the label, type names, remove rows. Every edit moves the
-     *     session's expiry to seven days from now.
+     *     session's expiry to seven days from now. An add's label is refused.
      */
     patch: operations["patch_staging_api_staging__session_id__patch"];
     trace?: never;
@@ -2813,6 +2834,12 @@ export interface components {
       label: string;
       /** Listing Template */
       listing_template: string;
+      /**
+       * Pending Add
+       * @description The staging session of the batch's unfinished add, which Add designs
+       *     reopens.
+       */
+      pending_add?: string | null;
       /** Rows */
       rows: components["schemas"]["BatchRowDetail"][];
       /**
@@ -2824,8 +2851,9 @@ export interface components {
     };
     /**
      * BatchIndexEntry
-     * @description One row of Recent batches: a confirmed batch, or a staging
-     *     session not confirmed yet, which reopens staging instead.
+     * @description One row of the Batches page: a confirmed batch, or a staging
+     *     session not confirmed yet, which reopens staging instead. An add's
+     *     session is not a row; its batch names it in ``pending_add``.
      */
     BatchIndexEntry: {
       /**
@@ -2871,6 +2899,11 @@ export interface components {
        * @default 0
        */
       listings: number;
+      /**
+       * Pending Add
+       * @description A batch's unfinished add, which Add designs reopens.
+       */
+      pending_add?: string | null;
       /**
        * Reviewed
        * @default 0
@@ -3049,6 +3082,11 @@ export interface components {
        * @enum {string}
        */
       type: "blocked";
+    };
+    /** Body_add_to_batch_api_batches__batch_id__staging_post */
+    Body_add_to_batch_api_batches__batch_id__staging_post: {
+      /** Files */
+      files?: string[] | null;
     };
     /** Body_create_staging_api_staging_post */
     Body_create_staging_api_staging_post: {
@@ -6119,6 +6157,17 @@ export interface components {
        */
       ai_blocked?: components["schemas"]["AiReadinessBlock"] | null;
       /**
+       * Batch
+       * @description The batch an add appends to; ``None`` for a session starting a batch.
+       *     An add's label is its batch's and cannot be edited here.
+       */
+      batch?: string | null;
+      /**
+       * Batch Label
+       * @description That batch's current label.
+       */
+      batch_label?: string | null;
+      /**
        * Expires At
        * Format: date-time
        */
@@ -6180,6 +6229,12 @@ export interface components {
     StagingRowDetail: {
       /** Id */
       id: string;
+      /**
+       * In Batch
+       * @description For an add: the batch's listing already made from these bytes. The row
+       *     is ``invalid``, and Create is refused until it is removed.
+       */
+      in_batch?: string | null;
       /** Message */
       message: string | null;
       /** Name */
@@ -7720,6 +7775,48 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_to_batch_api_batches__batch_id__staging_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        batch_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_add_to_batch_api_batches__batch_id__staging_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StagingDetail"];
+        };
+      };
+      /** @description The batch already has an unfinished add */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StagingRefusal"];
         };
       };
     };

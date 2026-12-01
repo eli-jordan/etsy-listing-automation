@@ -548,6 +548,9 @@ class StagingRowDetail(ApiModel):
     reuse: str | None
     """The ``designs/`` stem with this row's exact bytes, which its listing
     will name instead of writing its own."""
+    in_batch: str | None = None
+    """For an add: the batch's listing already made from these bytes. The row
+    is ``invalid``, and Create is refused until it is removed."""
 
 
 class StagingDetail(ApiModel):
@@ -563,6 +566,11 @@ class StagingDetail(ApiModel):
     ai_blocked: AiReadinessBlock | None = None
     """Set only while a prompt, a ready provider or Etsy market access is
     missing, which refuses Create; nothing is said when AI can run."""
+    batch: str | None = None
+    """The batch an add appends to; ``None`` for a session starting a batch.
+    An add's label is its batch's and cannot be edited here."""
+    batch_label: str | None = None
+    """That batch's current label."""
 
 
 class StagingRefusal(ApiModel):
@@ -616,7 +624,7 @@ class BatchRowDetail(ApiModel):
 
 
 BatchStatus = Literal["staging", "drafting", "in_review", "complete", "stopped"]
-"""Recent batches' derived status: ``staging`` for a session not
+"""A Batches page row's derived status: ``staging`` for a session not
 confirmed yet, the rest `batches.standing`'s."""
 
 
@@ -629,6 +637,9 @@ class BatchDetail(ApiModel):
     concurrency: int = 1
     """``batch_ai.concurrency``: how many rows draft at once."""
     status: BatchStatus = "drafting"
+    pending_add: str | None = None
+    """The staging session of the batch's unfinished add, which Add designs
+    reopens."""
 
 
 class BatchPatch(ApiModel):
@@ -642,8 +653,9 @@ class ReviewedRequest(ApiModel):
 
 
 class BatchIndexEntry(ApiModel):
-    """One row of Recent batches: a confirmed batch, or a staging
-    session not confirmed yet, which reopens staging instead."""
+    """One row of the Batches page: a confirmed batch, or a staging
+    session not confirmed yet, which reopens staging instead. An add's
+    session is not a row; its batch names it in ``pending_add``."""
 
     kind: Literal["staging", "batch"]
     id: str
@@ -663,6 +675,8 @@ class BatchIndexEntry(ApiModel):
     """*N need retry*: a count beside the progress, never a status."""
     expires_at: datetime | None = None
     """A staging session's: seven days after its last edit."""
+    pending_add: str | None = None
+    """A batch's unfinished add, which Add designs reopens."""
 
 
 class ListingBatch(ApiModel):
