@@ -344,7 +344,7 @@ def delete_batch(request: Request, batch_id: str) -> Response:
     and running work is cancelled first, then only the record goes."""
     batch_workflow.delete_batch(
         app_state.workspace(request),
-        app_state.batch_store(request),
+        BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
         batch_id,
         queue=_queue(request),
     )

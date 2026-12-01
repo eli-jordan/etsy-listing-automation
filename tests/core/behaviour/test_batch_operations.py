@@ -556,7 +556,7 @@ class TestSteerAndKeep:
             workspace, staging, batches, _stage(workspace, staging, ("a.png", png(1))).id
         )
 
-        delete_batch(workspace, batches, batch.id, queue=queue)
+        delete_batch(workspace, BatchRecords(staging, batches), batch.id, queue=queue)
 
         assert workspace.batch_ids() == []
         assert queue.order() == []
@@ -564,7 +564,7 @@ class TestSteerAndKeep:
         assert workspace.listing_file("a").is_file()
         assert workspace.design_file("a").is_file()
         with pytest.raises(BatchMissingError):
-            delete_batch(workspace, batches, batch.id, queue=queue)
+            delete_batch(workspace, BatchRecords(staging, batches), batch.id, queue=queue)
 
     def test_delete_stops_a_row_still_drafting(
         self, workspace: Workspace, staging: StagingStore, batches: BatchStore
@@ -594,7 +594,7 @@ class TestSteerAndKeep:
             run = ai.registry.latest("a")
             assert run is not None
 
-            delete_batch(workspace, batches, batch.id, queue=ai.queue)
+            delete_batch(workspace, BatchRecords(staging, batches), batch.id, queue=ai.queue)
 
             wait_for(lambda: run.finished)
             assert (run.stop_reason, run.phase) == ("cancelled", "cancelled")

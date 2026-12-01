@@ -26,11 +26,13 @@ from etsy_listings.core.batches.records import (
     reviewable,
 )
 from etsy_listings.core.batches.staging import (
+    AddPendingError,
     RowReview,
     StagingRefusedError,
     StagingReview,
     Upload,
     review,
+    stage_into_batch,
     stage_pngs,
     upload_path,
 )
@@ -38,6 +40,7 @@ from etsy_listings.core.batches.status import BatchStatus, Standing, standing
 
 __all__ = [
     "RETRYABLE",
+    "AddPendingError",
     "AiState",
     "AiStep",
     "Batch",
@@ -62,6 +65,7 @@ __all__ = [
     "review",
     "reviewable",
     "row_upload",
+    "stage_into_batch",
     "stage_pngs",
     "standing",
     "upload_path",

@@ -54,6 +54,9 @@ class StagingSession(_Record):
     ignored: list[str] = Field(default_factory=list)
     """A ZIP's files that are not PNGs, by their path in it: listed on the staging page, never
     rows."""
+    batch: str | None = None
+    """The batch this session adds designs to; ``None`` for a session that starts a batch. The
+    session's own id is never the batch's."""
 
     @property
     def expires_at(self) -> datetime:
@@ -233,6 +236,14 @@ class StagingStore(_Store[StagingSession]):
         directory = self._workspace.staging_dir(session)
         if directory.is_dir():
             remove_tree(directory)
+
+    def adding_to(self, batch: str) -> StagingSession | None:
+        """The batch's unfinished add: at most one exists."""
+        for session in self._workspace.staging_ids():
+            record = self.load(session)
+            if record is not None and record.batch == batch:
+                return record
+        return None
 
     def sweep(self, *, now: datetime) -> None:
         for session in self._workspace.staging_ids():
