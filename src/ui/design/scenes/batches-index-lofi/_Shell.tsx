@@ -38,8 +38,20 @@ function MockupTemplatesIcon() {
   );
 }
 
-/** `home` is the frame the Batches nav item returns to (each direction keeps its own). */
-export function Shell({ home, children }: { home: string; children: ReactNode }) {
+/** `home` is the frame the Batches nav item returns to (each direction keeps its own).
+ * `styled` drops the wireframe kit so the page wears the app's own stylesheet. */
+export function Shell({
+  home,
+  styled = false,
+  phone = false,
+  children,
+}: {
+  home: string;
+  styled?: boolean;
+  /** The app's phone labels (Templates, Mockups) for the bottom tab bar. */
+  phone?: boolean;
+  children: ReactNode;
+}) {
   return (
     <div className="shell">
       <ShellSidebar shopName="North & Pine Studio">
@@ -58,15 +70,15 @@ export function Shell({ home, children }: { home: string; children: ReactNode })
           </span>
           <span className="nav-item" data-goto="batch-create-lofi/templates">
             <StackIcon />
-            Listing Templates
+            {phone ? "Templates" : "Listing Templates"}
           </span>
           <span className="nav-item">
             <MockupTemplatesIcon />
-            Mockup Templates
+            {phone ? "Mockups" : "Mockup Templates"}
           </span>
         </nav>
       </ShellSidebar>
-      <main className="shell__main wf">{children}</main>
+      <main className={styled ? "shell__main" : "shell__main wf"}>{children}</main>
     </div>
   );
 }

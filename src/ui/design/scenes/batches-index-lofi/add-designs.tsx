@@ -12,9 +12,9 @@ export const meta = {
 export default function AddDesignsStaging() {
   const batch = batches.find((b) => b.id === "b-bhm")!;
   return (
-    <Shell home={`${SCENE}/a-table`}>
+    <Shell home={`${SCENE}/d-table-styled`}>
       <div className="wf-head">
-        <span className="wf-crumb" data-goto={`${SCENE}/a-table`}>
+        <span className="wf-crumb" data-goto={`${SCENE}/d-table-styled`}>
           Batches
         </span>
         <span className="wf-faint">/</span>
@@ -24,7 +24,7 @@ export default function AddDesignsStaging() {
         <span className="wf-faint">/</span>
         <h1>Add designs</h1>
         <span className="wf-spacer" />
-        <button type="button" className="wf-btn wf-btn--ghost" data-goto={`${SCENE}/a-table`}>
+        <button type="button" className="wf-btn wf-btn--ghost" data-goto={`${SCENE}/d-table-styled`}>
           Discard
         </button>
         <button type="button" className="wf-btn wf-btn--primary" data-goto={BATCH_PAGE}>
