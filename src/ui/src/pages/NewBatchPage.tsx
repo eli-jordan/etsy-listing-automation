@@ -77,8 +77,8 @@ export function NewBatchPage() {
   return (
     <>
       <div className="page-head">
-        <Link className="page-head__crumb" to="/listing-templates">
-          Listing templates
+        <Link className="page-head__crumb" to="/batches">
+          Batches
         </Link>
         <span className="page-head__sep">/</span>
         <h1 className="page-head__title">New batch</h1>

@@ -93,7 +93,7 @@ function renderPage() {
     <MemoryRouter initialEntries={["/batches/b1"]}>
       <Routes>
         <Route path="/batches/:id" element={<BatchSummaryPage />} />
-        <Route path="/listing-templates" element={<p>Listing templates page</p>} />
+        <Route path="/batches" element={<p>Batches page</p>} />
         <Route path="/listings/deploy/:runId" element={<p>Deploy review page</p>} />
       </Routes>
     </MemoryRouter>,
@@ -481,7 +481,17 @@ describe("BatchSummaryPage", () => {
     expect(rename).toHaveBeenCalledWith("b1", "Autumn trail drop");
   });
 
-  it("deletes the batch record after saying what stays, then returns to the templates", async () => {
+  it("leads back to the Batches page from its breadcrumb (spec, Routes and navigation)", async () => {
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW));
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "Batches" })).toHaveAttribute(
+      "href",
+      "/batches",
+    );
+  });
+
+  it("deletes the batch record after saying what stays, then returns to Batches", async () => {
     vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW));
     const remove = vi.spyOn(batchesApi, "deleteBatch").mockResolvedValue();
     renderPage();
@@ -491,7 +501,7 @@ describe("BatchSummaryPage", () => {
     expect(dialog).toHaveTextContent(/keeps every listing, design, brief and proposal/);
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete record" }));
 
-    expect(await screen.findByText("Listing templates page")).toBeInTheDocument();
+    expect(await screen.findByText("Batches page")).toBeInTheDocument();
     expect(remove).toHaveBeenCalledWith("b1");
   });
 });

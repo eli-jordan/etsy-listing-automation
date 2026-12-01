@@ -146,6 +146,16 @@ describe("NewBatchPage", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("server down"));
   });
 
+  it("leads back to the Batches page from its breadcrumb (spec, Routes and navigation)", async () => {
+    vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "Batches" })).toHaveAttribute(
+      "href",
+      "/batches",
+    );
+  });
+
   it("explains how to make a template when there are none", async () => {
     vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
     renderPage();

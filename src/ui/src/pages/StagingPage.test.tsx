@@ -196,6 +196,16 @@ describe("StagingPage", () => {
     expect(patch).toHaveBeenCalledWith("s1", { remove: ["r2"] });
   });
 
+  it("leads back to the Batches page from its breadcrumb (spec, Routes and navigation)", async () => {
+    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY]));
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "Batches" })).toHaveAttribute(
+      "href",
+      "/batches",
+    );
+  });
+
   it("cancel discards the session and returns to New batch", async () => {
     vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY]));
     const cancel = vi.spyOn(batchesApi, "cancelStaging").mockResolvedValue();
