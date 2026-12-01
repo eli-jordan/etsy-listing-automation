@@ -402,7 +402,7 @@ def test_a_batch_from_choosing_files_to_a_renamed_reviewed_summary(
     # The summary: cards with labelled states, a tap renames.
     summary = page.get_by_role("list", name="Listings in this batch")
     expect(summary.get_by_role("listitem")).to_have_count(2)
-    expect(page.get_by_text("Brief ready")).to_have_count(2)
+    expect(page.locator(".bc-counts")).to_contain_text("2 drafted")
     page.get_by_text("Tap the name to rename it").wait_for(state="visible")
     assert_mobile_page_fits(page)
     _assert_over_the_title(page)
