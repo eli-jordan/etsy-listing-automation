@@ -1,11 +1,6 @@
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { ClockIcon } from "@phosphor-icons/react/dist/csr/Clock";
-import { MinusCircleIcon } from "@phosphor-icons/react/dist/csr/MinusCircle";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -19,23 +14,22 @@ import {
   type BatchDetail,
   type BatchRow,
 } from "../api/batches";
-import { listingDesignThumbnailUrl, listListings } from "../api/listings";
+import {
+  listEtsySections,
+  listingDesignThumbnailUrl,
+  listListings,
+  patchListing,
+} from "../api/listings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
-import type { ListingSummary } from "../types";
+import { StatusTag } from "../components/StatusTag";
+import type { EtsySectionSummary, ListingSummary } from "../types";
 import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
 import { useIsPhone } from "../phone/usePhone";
-import { AiWorkflowIndicator } from "./editor/aiSeo/AiWorkflowIndicator";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 
 export const POLL_MS = 2000;
-
-const ORDINAL = ["", "next", "2nd", "3rd"];
-
-function place(position: number): string {
-  return ORDINAL[position] ?? `${position}th`;
-}
 
 function createdAt(iso: string): string {
   const created = new Date(iso);
@@ -73,110 +67,43 @@ function kindOf(row: BatchRow): Kind {
   }
 }
 
-function failure(row: BatchRow): string {
-  const message = (row.ai_error ?? "The AI run failed").replace(/\.?$/, ".");
-  const brief = row.ai_steps.find((step) => step.id === "brief");
-  const kept = brief?.state === "done" || brief?.state === "skipped";
-  return kept
-    ? `${message} The brief is saved. Retry keeps it. Start AI Mode in the listing for research and SEO.`
-    : message;
+/** The Listings table's status for the row's listing; a row with no listing has none. */
+function StatusCell({ listing }: { listing: ListingSummary | undefined }) {
+  return listing ? <StatusTag status={listing.status} /> : <span className="bc-muted">—</span>;
 }
 
-function AiCell({ row }: { row: BatchRow }) {
-  if (row.deleted) {
-    return (
-      <span className="bc-status bc-status--info">
-        <MinusCircleIcon className="bc-icon" />
-        Listing deleted. Its AI work was cancelled.
-      </span>
-    );
+/** The listing's shop section, changed in place; plain text when Etsy can't list the sections. */
+function SectionCell({
+  listing,
+  sections,
+  onChange,
+}: {
+  listing: ListingSummary | undefined;
+  sections: EtsySectionSummary[] | null;
+  onChange: (section: string | null) => void;
+}) {
+  if (!listing) return <span className="bc-muted">—</span>;
+  const current = listing.section ?? "";
+  if (sections === null) {
+    return current ? <span>{current}</span> : <span className="bc-muted">—</span>;
   }
-  if (row.creation === "failed") {
-    return (
-      <span className="bc-status bc-status--error">
-        <WarningCircleIcon className="bc-icon" />
-        <span className="bc-status__text">{row.error}</span>
-      </span>
-    );
-  }
-  if (row.creation !== "created") {
-    return (
-      <span className="bc-status bc-status--info">
-        <ClockIcon className="bc-icon" />
-        Not created yet
-      </span>
-    );
-  }
-  switch (row.ai) {
-    case "done":
-      return (
-        <span className="bc-status bc-status--ok">
-          <CheckCircleIcon className="bc-icon" />
-          Brief ready
-        </span>
-      );
-    case "running":
-      return row.ai_steps.length > 0 ? (
-        <AiWorkflowIndicator steps={row.ai_steps} running />
-      ) : (
-        <span className="bc-status bc-status--info">
-          <ClockIcon className="bc-icon" />
-          Starting…
-        </span>
-      );
-    case "queued":
-      return (
-        <span className="bc-status bc-status--info">
-          <ClockIcon className="bc-icon" />
-          {row.waiting_for_backup
-            ? "Queued, waiting for backup"
-            : `Queued, ${place(row.queue_position ?? 1)} in line`}
-        </span>
-      );
-    case "failed":
-      return (
-        <span className="bc-cell__text bc-aiflow-cell" style={{ gap: 4 }}>
-          <AiWorkflowIndicator steps={row.ai_steps} running={false} />
-          <span className="bc-status bc-status--error">
-            <span className="bc-status__text">{failure(row)}</span>
-          </span>
-        </span>
-      );
-    case "stopped":
-    case "cancelled":
-      return (
-        <span className="bc-status bc-status--info">
-          <MinusCircleIcon className="bc-icon" />
-          Stopped. Resume queues it again.
-        </span>
-      );
-    case "cancelled_by_deploy":
-      return (
-        <span className="bc-status bc-status--info">
-          <MinusCircleIcon className="bc-icon" />
-          Cancelled for deploy. Retry drafts it again.
-        </span>
-      );
-    default:
-      return <span className="bc-muted">—</span>;
-  }
-}
-
-function ProposalCell({ row }: { row: BatchRow }) {
-  if (row.proposal === "ready") return <span className="tag tag-accent">Ready to review</span>;
-  if (row.proposal === "stale") {
-    return (
-      <span className="bc-status bc-status--warn">
-        <WarningIcon className="bc-icon" />
-        <span className="bc-status__text">Stale: {row.stale_reasons.join(", ")}</span>
-      </span>
-    );
-  }
-  if (row.proposal === "resolved") return <span className="bc-muted">Suggestions used</span>;
-  if (!row.deleted && row.creation === "created" && row.ai === "done") {
-    return <span className="bc-muted">Start AI Mode in the listing</span>;
-  }
-  return <span className="bc-muted">—</span>;
+  const titles = sections.map((section) => section.title);
+  return (
+    <select
+      className="input"
+      aria-label={`Shop section for ${listing.name}`}
+      value={current}
+      onChange={(event) => onChange(event.target.value || null)}
+    >
+      <option value="">No section</option>
+      {current && !titles.includes(current) && <option value={current}>{current}</option>}
+      {titles.map((title) => (
+        <option key={title} value={title}>
+          {title}
+        </option>
+      ))}
+    </select>
+  );
 }
 
 const DELETE_DETAILS =
@@ -224,7 +151,9 @@ function ReviewedSwitch({ row, onReview }: { row: BatchRow; onReview: (next: boo
   );
 }
 
-function useListingSummaries(names: string[]): Map<string, ListingSummary> {
+function useListingSummaries(
+  names: string[],
+): [Map<string, ListingSummary>, (name: string, section: string | null) => void] {
   const [summaries, setSummaries] = useState<Map<string, ListingSummary>>(new Map());
   const key = [...names].sort().join("\n");
   useEffect(() => {
@@ -239,7 +168,28 @@ function useListingSummaries(names: string[]): Map<string, ListingSummary> {
       current = false;
     };
   }, [key]);
-  return summaries;
+  const setSection = (name: string, section: string | null) =>
+    setSummaries((current) => {
+      const listing = current.get(name);
+      if (!listing) return current;
+      return new Map(current).set(name, { ...listing, section });
+    });
+  return [summaries, setSection];
+}
+
+/** The shop's sections, or `null` when Etsy can't supply them. */
+function useEtsySections(): EtsySectionSummary[] | null {
+  const [sections, setSections] = useState<EtsySectionSummary[] | null>(null);
+  useEffect(() => {
+    let current = true;
+    listEtsySections()
+      .then((result) => current && setSections(result.available ? result.sections : null))
+      .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, []);
+  return sections;
 }
 
 function editorUrl(batch: string, row: BatchRow): string {
@@ -249,12 +199,18 @@ function editorUrl(batch: string, row: BatchRow): string {
 function PhoneRowCard({
   batch,
   row,
+  listing,
+  sections,
   retryable,
   onReview,
   onRetry,
+  onSection,
 }: {
   batch: string;
   row: BatchRow;
+  listing: ListingSummary | undefined;
+  sections: EtsySectionSummary[] | null;
+  onSection: (section: string | null) => void;
   retryable: boolean;
   onReview: (next: boolean) => void;
   onRetry: () => void;
@@ -287,13 +243,13 @@ function PhoneRowCard({
         </span>
       )}
       <dl className="m-card__facts">
-        <dt>AI drafting</dt>
+        <dt>Status</dt>
         <dd>
-          <AiCell row={row} />
+          <StatusCell listing={listing} />
         </dd>
-        <dt>SEO proposal</dt>
+        <dt>Shop section</dt>
         <dd>
-          <ProposalCell row={row} />
+          <SectionCell listing={listing} sections={sections} onChange={onSection} />
         </dd>
       </dl>
       {(row.reviewable || retryable) && (
@@ -324,7 +280,10 @@ export function BatchSummaryPage() {
   const busy = count("drafting") + count("queued") > 0;
   const listings = rows.filter((row) => row.creation === "created" && !row.deleted);
   const reviewed = listings.filter((row) => row.reviewed).length;
-  const summaries = useListingSummaries(listings.map((row) => row.name));
+  const [summaries, setSection] = useListingSummaries(listings.map((row) => row.name));
+  const sections = useEtsySections();
+  const listingOf = (row: BatchRow) =>
+    row.creation === "created" && !row.deleted ? summaries.get(row.name) : undefined;
 
   useEffect(() => {
     let current = true;
@@ -358,6 +317,17 @@ export function BatchSummaryPage() {
         setBatch(next);
       })
       .catch((exc: Error) => setError(exc.message));
+  }
+
+  function changeSection(name: string, section: string | null) {
+    patchListing(name, { etsy: { section } })
+      .then((fresh) => {
+        const refused = Object.values(fresh.field_errors ?? {})[0];
+        if (refused) throw new Error(refused);
+        setError("");
+        setSection(name, fresh.etsy.section ?? null);
+      })
+      .catch((exc: Error) => setError(`Couldn't change ${name}'s section: ${exc.message}`));
   }
 
   function deleteRecord() {
@@ -517,6 +487,9 @@ export function BatchSummaryPage() {
                   key={row.id}
                   batch={id}
                   row={row}
+                  listing={listingOf(row)}
+                  sections={sections}
+                  onSection={(section) => changeSection(row.name, section)}
                   retryable={isRetryable(kinds[index])}
                   onReview={(next) => act(setReviewed(id, row.id, next))}
                   onRetry={() => act(retryBatchRow(id, row.id))}
@@ -528,8 +501,8 @@ export function BatchSummaryPage() {
               <thead>
                 <tr>
                   <th style={{ width: "22%" }}>Listing</th>
-                  <th>AI drafting</th>
-                  <th style={{ width: "17%" }}>SEO proposal</th>
+                  <th>Status</th>
+                  <th style={{ width: "20%" }}>Shop section</th>
                   <th style={{ width: "14%" }}>Reviewed</th>
                   <th className="bc-end"> </th>
                 </tr>
@@ -579,10 +552,14 @@ export function BatchSummaryPage() {
                         </span>
                       </td>
                       <td>
-                        <AiCell row={row} />
+                        <StatusCell listing={listingOf(row)} />
                       </td>
                       <td>
-                        <ProposalCell row={row} />
+                        <SectionCell
+                          listing={listingOf(row)}
+                          sections={sections}
+                          onChange={(section) => changeSection(row.name, section)}
+                        />
                       </td>
                       <td>
                         <ReviewedCell

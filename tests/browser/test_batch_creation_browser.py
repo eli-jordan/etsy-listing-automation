@@ -121,11 +121,10 @@ def test_a_batch_drafts_briefs_then_the_seller_edits_one_and_starts_ai_mode(
     )
     page.get_by_role("button", name="Create 2 listings").click()
 
-    done = page.get_by_text("Brief ready")
-    expect(done).to_have_count(2)
     expect(page.locator(".bc-counts")).to_contain_text("2 drafted")
-    expect(page.get_by_text("Start AI Mode in the listing")).to_have_count(2)
-    expect(page.get_by_text("Ready to review")).to_have_count(0)
+    expect(
+        page.locator("table.bc-table tbody td:nth-child(2) .tag", has_text="Draft")
+    ).to_have_count(2)
     for listing in ("lake-loop", "pine-ridge-run"):
         written = yaml.safe_load(
             (workspace_root / "listings" / listing / "listing.yaml").read_text(encoding="utf-8")
@@ -159,8 +158,8 @@ def test_open_from_the_summary_mark_reviewed_and_go_back_to_the_batch(
         [{"name": "lake-loop.png", "mimeType": "image/png", "buffer": png(4)}]
     )
     page.get_by_role("button", name="Create 1 listing").click()
-    expect(page.get_by_text("Brief ready")).to_have_count(1)
     counts = page.locator(".bc-counts")
+    expect(counts).to_contain_text("1 drafted")
     expect(counts).to_contain_text("0 of 1 reviewed")
     summary = page.url
 

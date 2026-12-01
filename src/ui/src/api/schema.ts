@@ -4166,6 +4166,11 @@ export interface components {
       /** Printify Product Id */
       printify_product_id?: string | null;
       /**
+       * Section
+       * @description The shop section the listing files under, by name; ``None`` with none chosen.
+       */
+      section?: string | null;
+      /**
        * Status
        * @enum {string}
        */

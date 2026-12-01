@@ -232,6 +232,20 @@ class TestListListings:
         assert row["etsy_listing_id"] == 555
         assert row["printify_product_id"] == "abc123"
 
+    def test_a_row_names_its_shop_section(self, client: TestClient, workspace_root: Path) -> None:
+        """The batch summary shows each listing's shop section beside its status."""
+        listing = workspace_root / "listings" / "take-a-hike" / "listing.yaml"
+        document = yaml.safe_load(listing.read_text(encoding="utf-8"))
+        document.setdefault("etsy", {})["section"] = "Outdoors"
+        listing.write_bytes(yaml.safe_dump(document).encode())
+
+        row = {r["name"]: r for r in client.get("/api/listings").json()}["take-a-hike"]
+        assert row["section"] == "Outdoors"
+
+    def test_a_row_without_a_section_says_none(self, client: TestClient) -> None:
+        row = {r["name"]: r for r in client.get("/api/listings").json()}["take-a-hike"]
+        assert row["section"] is None
+
     def test_a_draft_row_has_no_remote_ids(self, client: TestClient) -> None:
         row = {r["name"]: r for r in client.get("/api/listings").json()}["take-a-hike"]
         assert row["etsy_listing_id"] is None

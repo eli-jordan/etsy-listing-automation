@@ -4566,6 +4566,18 @@
             ],
             "title": "Printify Product Id"
           },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The shop section the listing files under, by name; ``None`` with none chosen.",
+            "title": "Section"
+          },
           "status": {
             "enum": [
               "draft",

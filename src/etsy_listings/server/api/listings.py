@@ -169,6 +169,7 @@ def _summary(row: ListingRow) -> ListingSummary:
         etsy_listing_id=row.etsy_listing_id,
         printify_product_id=row.printify_product_id,
         gestures=list(row.gestures),
+        section=listing.etsy.section if listing is not None else None,
     )
 
 

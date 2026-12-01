@@ -237,6 +237,8 @@ class ListingSummary(ApiModel):
     gestures: list[ListingGesture] = []
     """Which buttons the listings table offers for this row, from the same
     facts as ``status``."""
+    section: str | None = None
+    """The shop section the listing files under, by name; ``None`` with none chosen."""
 
 
 class ResolvedPrice(ApiModel):
