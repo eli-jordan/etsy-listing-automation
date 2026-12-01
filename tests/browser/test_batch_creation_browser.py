@@ -107,6 +107,32 @@ def test_drop_three_pngs_fix_a_name_and_create_three_listings(page, workspace_ro
         assert design_name.inner_text() == listing
 
 
+def test_the_sidebar_opens_batches_and_a_row_opens_its_batch(page, workspace_root: Path) -> None:
+    """Batches section plan, PR 1: the sidebar's Batches item lists the batch,
+    and its row opens the batch page."""
+    a_listing_template(Workspace.discover(root_override=workspace_root))
+    base = page.url.rsplit("/", 1)[0]
+    page.goto(f"{base}/batches/new?template=heavyweight-tee")
+    page.get_by_label("Design files").set_input_files(
+        [{"name": "lake-loop.png", "mimeType": "image/png", "buffer": png(6)}]
+    )
+    page.get_by_role("button", name="Create 1 listing").click()
+    page.wait_for_url(re.compile(r"/batches/(?!staging/|new$)[^/]+$"))
+    batch_url = page.url
+
+    page.goto(f"{base}/")
+    page.locator(".sidebar__nav").get_by_role("link", name="Batches").click()
+    page.wait_for_url(re.compile(r"/batches$"))
+    expect(page.get_by_role("heading", name="Batches")).to_be_visible()
+    rows = page.locator("table.bc-table tbody tr")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("heavyweight-tee")
+
+    rows.first.locator(".listing-row__link").click()
+    page.wait_for_url(batch_url)
+    expect(page.get_by_role("link", name="Batches", exact=True).first).to_be_visible()
+
+
 def test_a_batch_drafts_briefs_then_the_seller_edits_one_and_starts_ai_mode(
     page, workspace_root: Path
 ) -> None:

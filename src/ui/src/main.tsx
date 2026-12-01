@@ -11,6 +11,7 @@ import "./index.css";
 import { AppShell } from "./shell/AppShell";
 import { AdminPage } from "./pages/admin/AdminPage";
 import { BatchDeployPage } from "./pages/BatchDeployPage";
+import { BatchesPage } from "./pages/BatchesPage";
 import { BatchSummaryPage } from "./pages/BatchSummaryPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DeployPage } from "./pages/DeployPage";
@@ -40,6 +41,7 @@ const router = createBrowserRouter(
       <Route path="/listing-templates" element={<ListingTemplatesPage />} />
       <Route path="/listing-templates/new" element={<ListingTemplateEditorPage />} />
       <Route path="/listing-templates/:name" element={<ListingTemplateEditorPage />} />
+      <Route path="/batches" element={<BatchesPage />} />
       <Route path="/batches/new" element={<NewBatchPage />} />
       <Route path="/batches/staging/:id" element={<StagingPage />} />
       <Route path="/batches/:id" element={<BatchSummaryPage />} />

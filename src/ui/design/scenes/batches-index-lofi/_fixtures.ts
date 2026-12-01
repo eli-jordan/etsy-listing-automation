@@ -1,7 +1,7 @@
 // Shaped like the API's BatchIndexEntry, plus the counts the Batches page needs
 // that the Recent batches list never showed (live listings, the frozen template copy).
 
-/** Derived, never stored (see RecentBatches.tsx). */
+/** Derived, never stored (see src/pages/batches/batchIndex.ts). */
 export type BatchStatus = "staging" | "drafting" | "in_review" | "complete" | "stopped";
 
 export interface BatchFixture {

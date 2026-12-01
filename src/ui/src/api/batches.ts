@@ -112,7 +112,7 @@ export function batchRowThumbnailUrl(id: string, row: string): string {
 
 export async function listBatches(): Promise<BatchIndexEntry[]> {
   const { data, error } = await api.GET("/api/batches");
-  if (error || !data) throw new BatchesApiError("Recent batches could not be loaded.");
+  if (error || !data) throw new BatchesApiError("Batches could not be loaded.");
   return data;
 }
 

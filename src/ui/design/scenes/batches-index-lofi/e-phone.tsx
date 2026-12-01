@@ -1,5 +1,5 @@
 import "../../../src/phone/index.css";
-import { BatchStatusTag } from "../../../src/pages/RecentBatches";
+import { BatchStatusTag } from "../../../src/pages/batches/BatchStatusTag";
 import { Shell } from "./_Shell";
 import { STATUS_LABEL, batches, type BatchFixture, type BatchStatus } from "./_fixtures";
 import { NEW_BATCH, SCENE, openTarget } from "./_parts";
@@ -27,8 +27,6 @@ export default function BatchesPhone() {
   ];
   return (
     <Shell home={`${SCENE}/e-phone`} styled phone>
-      {/* Five page links and Admin share the bar in sixths. */}
-      <style>{`@media (max-width: 700px) { .sidebar__nav { flex: 5 1 0; } }`}</style>
       <div className="page-head">
         <h1 className="page-head__title">Batches</h1>
         <span className="page-head__meta">{batches.length} shown</span>
