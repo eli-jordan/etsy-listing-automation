@@ -14,6 +14,8 @@ browser.
 * Drop a ZIP with nested folders, a duplicate, a text file and a design
   already in ``designs/`` -> the counts and rows match it, and the listing
   made from the known design names that file (batch plan PR 7).
+* A batch's Add designs -> two PNGs -> Add 2 listings to batch -> the batch
+  page shows two more rows (Batches section plan, PR 3).
 
 The app is served with a :class:`~tests.support.ai_runs.ChainProvider` and
 the in-memory Etsy market, so the queue drafts for real without a real CLI.
@@ -131,6 +133,39 @@ def test_the_sidebar_opens_batches_and_a_row_opens_its_batch(page, workspace_roo
     rows.first.locator(".listing-row__link").click()
     page.wait_for_url(batch_url)
     expect(page.get_by_role("link", name="Batches", exact=True).first).to_be_visible()
+
+
+def test_add_two_designs_to_a_batch_from_its_page(page, workspace_root: Path) -> None:
+    """Batches section plan, PR 3: Add designs on the batch page stages two
+    PNGs into the batch, and confirming shows them as two more rows."""
+    a_listing_template(Workspace.discover(root_override=workspace_root))
+    base = page.url.rsplit("/", 1)[0]
+    page.goto(f"{base}/batches/new?template=heavyweight-tee")
+    page.get_by_label("Design files").set_input_files(
+        [{"name": "lake-loop.png", "mimeType": "image/png", "buffer": png(7)}]
+    )
+    page.get_by_role("button", name="Create 1 listing").click()
+    page.wait_for_url(re.compile(r"/batches/(?!staging/|new$)[^/]+$"))
+    batch_url = page.url
+    rows = page.locator("table.bc-table tbody tr")
+    expect(rows).to_have_count(1)
+
+    page.get_by_role("link", name="+ Add designs").click()
+    page.get_by_role("heading", name="Add designs").wait_for()
+    page.get_by_label("Design files").set_input_files(
+        [
+            {"name": name, "mimeType": "image/png", "buffer": png(seed)}
+            for name, seed in {"pine-ridge-run.png": 8, "summit-coffee.png": 9}.items()
+        ]
+    )
+    expect(page.get_by_text("2 designs staged")).to_be_visible()
+    page.get_by_role("button", name="Add 2 listings to batch").click()
+
+    page.wait_for_url(batch_url)
+    expect(rows).to_have_count(3)
+    for listing in ("lake-loop", "pine-ridge-run", "summit-coffee"):
+        expect(rows.filter(has_text=listing)).to_have_count(1)
+    assert (workspace_root / "listings" / "summit-coffee" / "listing.yaml").is_file()
 
 
 def test_a_batch_drafts_briefs_then_the_seller_edits_one_and_starts_ai_mode(
