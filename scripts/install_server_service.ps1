@@ -7,8 +7,9 @@ server whenever it exits. Run from an elevated PowerShell:
 
 Servy (`winget install aelassas.Servy`) must be installed. The service runs as
 you, so Windows needs your account password: the script prompts for it, or
-reads it from -PasswordFile (deleted after use). Stop, start and the startup
-type are then in Servy Manager, or `servy-cli stop|start -n etsy-listings-server`.
+reads it from -PasswordFile (deleted after use). Restart it without admin with
+scripts\restart_server.ps1 (`sc.exe stop|start etsy-listings-server`); the
+startup type is in Servy Manager or `sc config`, both elevated.
 #>
 param(
     [int]$Port = 8000,
