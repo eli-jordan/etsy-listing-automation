@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { listBatches, type BatchIndexEntry, type BatchStatus } from "../api/batches";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
-import { created, destination, STATUS_LABELS } from "./batches/batchIndex";
+import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
@@ -10,10 +10,6 @@ import { StatusChips } from "./phoneLists/StatusChips";
 type Filter = "all" | BatchStatus;
 
 const STATUSES = Object.keys(STATUS_LABELS) as BatchStatus[];
-
-/** Whether a batch row offers + Add designs. Off while `/batches/:id/add`
- * has no upload step, so no row shows a button that leads nowhere. */
-const ADD_DESIGNS = false;
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -76,11 +72,10 @@ function RowAction({ entry }: { entry: BatchIndexEntry }) {
       </Link>
     );
   }
-  if (!ADD_DESIGNS) return null;
   return (
     <Link
       className="btn btn-ghost"
-      to={`/batches/${encodeURIComponent(entry.id)}/add`}
+      to={addDesignsPath(entry.id, entry.pending_add)}
       onClick={(event) => event.stopPropagation()}
     >
       + Add designs
