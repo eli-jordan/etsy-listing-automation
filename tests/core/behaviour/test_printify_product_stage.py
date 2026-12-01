@@ -689,6 +689,13 @@ def test_an_update_keeps_a_placement_made_in_printify(root, catalog, printify) -
     _apply(ctx, lock)
 
     assert _placements(printify.updated[-1]) == {(0.5, 0.42, 0.9, 0)}
+    angles = {
+        type(image.angle)
+        for area in printify.updated[-1].print_areas
+        for placeholder in area.placeholders
+        for image in placeholder.images
+    }
+    assert angles == {int}, "Printify refuses a non-integer angle, even 0.0"
 
 
 def test_moving_an_unpinned_design_in_printify_needs_no_apply(root, catalog, printify) -> None:

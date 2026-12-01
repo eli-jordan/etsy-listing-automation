@@ -153,7 +153,8 @@ class PlacedImage(BaseModel):
     x: float = 0.5
     y: float = 0.5
     scale: float = 1.0
-    angle: float = 0
+    angle: int = 0
+    """Printify refuses a non-integer angle (400, code 8150), even ``0.0``."""
 
 
 class Placeholder(BaseModel):

@@ -5105,7 +5105,7 @@ export interface components {
      * @description Printify's own image coordinates: ``x``/``y`` place the design's centre
      *     as a fraction of the print area's width and height, ``scale`` is the
      *     design's width as a fraction of the print area's width, ``angle`` is in
-     *     degrees.
+     *     whole degrees, the only angle Printify accepts.
      */
     PrintifyPlacement: {
       /**

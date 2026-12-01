@@ -14,14 +14,14 @@ class PrintifyPlacement(BaseModel):
     """Printify's own image coordinates: ``x``/``y`` place the design's centre
     as a fraction of the print area's width and height, ``scale`` is the
     design's width as a fraction of the print area's width, ``angle`` is in
-    degrees."""
+    whole degrees, the only angle Printify accepts."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     x: float
     y: float
     scale: float = Field(gt=0)
-    angle: float = 0
+    angle: int = 0
 
     def matches(self, other: PrintifyPlacement | None) -> bool:
         """Printify stores floats; a value read back may differ in its last digits."""
@@ -32,13 +32,13 @@ class PrintifyPlacement(BaseModel):
 
     def label(self) -> str:
         text = f"x {self.x:.3f}, y {self.y:.3f}, scale {self.scale:.3f}"
-        return f"{text}, angle {self.angle:g}" if self.angle else text
+        return f"{text}, angle {self.angle}" if self.angle else text
 
 
 _TOLERANCE: Final = 1e-4
 
 
-def _values(placement: PrintifyPlacement) -> tuple[float, float, float, float]:
+def _values(placement: PrintifyPlacement) -> tuple[float, float, float, int]:
     return (placement.x, placement.y, placement.scale, placement.angle)
 
 
