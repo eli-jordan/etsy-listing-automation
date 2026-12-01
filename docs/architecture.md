@@ -587,7 +587,7 @@ a timeout.
 
 FastAPI serves the generated-contract routes and the built SPA. React Router
 provides the dashboard, listings and editor, individual/workspace deployment,
-listing-template editor, batch upload/staging/summary and mockup calibrator
+listing-template editor, the batches index, batch upload/staging/summary and mockup calibrator
 routes (`src/ui/src/main.tsx`). Setup and authentication remain terminal
 workflows, not a web setup wizard.
 

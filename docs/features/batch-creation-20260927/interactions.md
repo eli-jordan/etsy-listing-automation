@@ -117,6 +117,13 @@ Not obvious from the designs:
 
 ### Recent batches
 
+> Superseded on 2026-12-01: Recent batches moved off this page to its own
+> **Batches** page at `/batches`, reached from the sidebar, and the page-level
+> New batch button went with it. *Used by N batches* on a card links to that
+> page filtered to the template. See the
+> [Batches section interactions](../batches-section-20261201/interactions.md).
+> The statuses below still hold there.
+
 A table of batches with a derived **Status** per batch. Clicking a batch title
 (or anywhere on the row) opens it:
 
@@ -352,7 +359,10 @@ the record of why.
 
 ### App sidebar
 
-A **Listing Templates** item between Listings and Mockup Templates.
+A **Listing Templates** item between Listings and Mockup Templates. Since
+2026-12-01 a **Batches** item sits between Listings and Listing Templates, and
+the `/batches` routes mark Batches active rather than Listing Templates (see the
+[Batches section interactions](../batches-section-20261201/interactions.md)).
 
 - Mockup: [`mockups/_Shell.tsx`](../../../src/ui/design/scenes/batch-create-lofi/_Shell.tsx), the `Shell` component (nav item at line 57).
 - App code: [`app/shell/AppShell.tsx`](../../../src/ui/src/shell/AppShell.tsx), the `sidebar__nav` block (lines 33–82).

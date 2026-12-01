@@ -26,9 +26,9 @@ fixture.
 |---|---|---|
 | Sidebar with Batches | [`_Shell.tsx`](../../../src/ui/design/scenes/batches-index-lofi/_Shell.tsx), `Shell` | The nav order and the `PackageIcon`. Fold the item into the real `AppShell` and drop the `underListingTemplates` check. |
 | Batches page | [`d-table-styled.tsx`](../../../src/ui/design/scenes/batches-index-lofi/d-table-styled.tsx) | The page head, toolbar and table markup. It already uses the app's classes (`page-head`, `toolbar`, `listings bc-table`, `listings__actions`). |
-| Phone layout | [`e-phone.tsx`](../../../src/ui/design/scenes/batches-index-lofi/e-phone.tsx) | The stacked rows (the `PhoneBatchList` markup from `RecentBatches.tsx`), the status chips and the `m-fab`. The `<style>` that gives the tab bar six slots belongs in `phone/shell.css`. |
-| Status tag | `BatchStatusTag` in [`RecentBatches.tsx`](../../../src/ui/src/pages/RecentBatches.tsx) | Reused as is; the frame imports it. |
-| Failure count | `d-table-styled.tsx`, `Failures` | Same markup as the `Failures` in `RecentBatches.tsx`; move that one rather than keep two. |
+| Phone layout | [`e-phone.tsx`](../../../src/ui/design/scenes/batches-index-lofi/e-phone.tsx) | The stacked rows (`PhoneBatchList` in [`BatchesPage.tsx`](../../../src/ui/src/pages/BatchesPage.tsx)), the status chips and the `m-fab`. The tab bar's six slots are set in `phone/shell.css`. |
+| Status tag | `BatchStatusTag` in [`batches/BatchStatusTag.tsx`](../../../src/ui/src/pages/batches/BatchStatusTag.tsx) | Reused as is; the frame imports it. |
+| Failure count | `d-table-styled.tsx`, `Failures` | Same markup as `Failures` in `batches/BatchStatusTag.tsx`, which the app uses. |
 | Add designs staging | [`add-designs.tsx`](../../../src/ui/design/scenes/batches-index-lofi/add-designs.tsx) | The words only: heading, the note about the frozen copy, the cap line and the name-clash message. |
 | Fixtures | [`_fixtures.ts`](../../../src/ui/design/scenes/batches-index-lofi/_fixtures.ts) | `BatchFixture` follows the API's `BatchIndexEntry`. |
 | Wireframe kit | `_wf.css`, `_parts.tsx` | **Do not copy.** Only the wireframe frames use them. |
