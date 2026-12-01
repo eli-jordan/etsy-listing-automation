@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -12,11 +12,18 @@ from typing import BinaryIO, Literal
 from etsy_listings.core.batches import archive as archive_file
 from etsy_listings.core.batches.archive import PNG_MAGIC, ArchiveRefusedError
 from etsy_listings.core.batches.naming import allocate
-from etsy_listings.core.batches.records import StagingRow, StagingSession, StagingStore
+from etsy_listings.core.batches.records import (
+    Batch,
+    BatchRow,
+    BatchStore,
+    StagingRow,
+    StagingSession,
+    StagingStore,
+)
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing_validation import check_design_resolution
 from etsy_listings.core.config.slug import slugify
-from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.listing_templates import FrozenListingTemplate
 from etsy_listings.core.workspace.atomic import read_bytes_retrying
 from etsy_listings.core.workspace.trees import remove_tree
@@ -38,6 +45,14 @@ class StagingRefusedError(RefusedError):
         self.message = message
         self.remedy = remedy
         super().__init__(f"{message} {remedy}")
+
+
+class AddPendingError(ConflictError, ValueError):
+    def __init__(self, batch: Batch, session: str) -> None:
+        super().__init__(
+            f"Designs are already being added to {batch.label}. Continue that add, or cancel it."
+        )
+        self.session = session
 
 
 @dataclass(frozen=True)
@@ -115,7 +130,9 @@ def _archive_name(filename: str) -> str:
     return name[: -len(".zip")] if name.lower().endswith(".zip") else name
 
 
-def _receive(workspace: Workspace, session: str, uploads: Iterable[Upload]) -> _Receipt:
+def _receive(
+    workspace: Workspace, session: str, uploads: Iterable[Upload], *, adding: bool
+) -> _Receipt:
     heads = [(upload, upload.stream.read(len(PNG_MAGIC))) for upload in uploads]
     zips = [upload for upload, head in heads if _is_zip(upload, head)]
     if len(zips) > 1:
@@ -132,13 +149,18 @@ def _receive(workspace: Workspace, session: str, uploads: Iterable[Upload]) -> _
         ((upload, head),) = heads
         received = _Received(workspace, session, total_limit=None)
         ignored = _receive_zip(workspace, session, upload, head, received)
-        _limit(received, "It holds", "Split the export into {} ZIPs and start a batch for each.")
+        _limit(
+            received,
+            "It holds",
+            "Split the export into {} ZIPs and start a batch for each.",
+            adding=adding,
+        )
         return _Receipt(list(received.rows.values()), ignored, _archive_name(upload.filename))
-    return _receive_pngs(workspace, session, heads)
+    return _receive_pngs(workspace, session, heads, adding=adding)
 
 
 def _receive_pngs(
-    workspace: Workspace, session: str, heads: list[tuple[Upload, bytes]]
+    workspace: Workspace, session: str, heads: list[tuple[Upload, bytes]], *, adding: bool
 ) -> _Receipt:
     received = _Received(workspace, session, total_limit=MAX_UPLOAD_BYTES)
     for upload, head in heads:
@@ -149,15 +171,21 @@ def _receive_pngs(
         received.add(upload.filename, _chunks(head, upload.stream))
     if not received.rows:
         raise StagingRefusedError("No files were dropped.", "Choose at least one PNG.")
-    _limit(received, "They hold", "Split them into {} batches.")
+    _limit(received, "They hold", "Split them into {} batches.", adding=adding)
     return _Receipt(list(received.rows.values()), [], None)
 
 
 _SPLITS = {2: "two", 3: "three", 4: "four"}
 
 
-def _limit(received: _Received, subject: str, remedy: str) -> None:
+def _limit(received: _Received, subject: str, remedy: str, *, adding: bool) -> None:
     count = len(received.rows)
+    if count > MAX_DESIGNS and adding:
+        raise StagingRefusedError(
+            f"This upload has {count} PNGs.",
+            f"A batch takes up to {MAX_DESIGNS} at a time: choose {MAX_DESIGNS} now and add "
+            f"the rest after. {_UNDO}",
+        )
     if count > MAX_DESIGNS:
         parts = -(-count // MAX_DESIGNS)
         raise StagingRefusedError(
@@ -198,20 +226,110 @@ def stage_pngs(
 ) -> StagingSession:
     workspace = store.workspace
     now = now or datetime.now(UTC)
+    return _stage(
+        store,
+        uploads,
+        _Target(
+            freeze=lambda directory: FrozenListingTemplate.capture(
+                workspace, listing_template, directory
+            ),
+            record=lambda session, frozen, receipt: StagingSession(
+                id=session,
+                listing_template=listing_template,
+                template=frozen.template.model_dump(mode="json"),
+                template_saved_at=frozen.saved_at,
+                label=_default_label(listing_template, now, receipt.archive),
+                created_at=now,
+                updated_at=now,
+                rows=receipt.rows,
+                ignored=receipt.ignored,
+            ),
+            save=store.save,
+            adding=False,
+        ),
+    )
+
+
+def stage_into_batch(
+    store: StagingStore,
+    batches: BatchStore,
+    batch_id: str,
+    uploads: Iterable[Upload],
+    *,
+    now: datetime | None = None,
+) -> StagingSession:
+    """Stage designs to add to a batch, against the batch's own frozen template rather than
+    the listing template's current document. Raises :class:`KeyError` for a missing batch."""
+    workspace = store.workspace
+    now = now or datetime.now(UTC)
+    batch = _adding_to(store, batches, batch_id)
+    held = {row.id for row in batch.rows}
+
+    def freeze(directory: Path) -> FrozenListingTemplate:
+        return FrozenListingTemplate.restore(
+            workspace,
+            batch.template,
+            workspace.batch_template_dir(batch.id),
+            batch.template_saved_at,
+        ).copy_to(directory)
+
+    def record(session: str, _frozen: FrozenListingTemplate, receipt: _Receipt) -> StagingSession:
+        rows = [
+            row.model_copy(update={"id": uuid.uuid4().hex[:16]}) if row.id in held else row
+            for row in receipt.rows
+        ]
+        return StagingSession(
+            id=session,
+            listing_template=batch.listing_template,
+            template=batch.template,
+            template_saved_at=batch.template_saved_at,
+            label=batch.label,
+            created_at=now,
+            updated_at=now,
+            rows=rows,
+            ignored=receipt.ignored,
+            batch=batch.id,
+        )
+
+    def save(session: StagingSession) -> None:
+        with batches.lock(batch_id):
+            _adding_to(store, batches, batch_id)
+            store.save(session)
+
+    return _stage(store, uploads, _Target(freeze, record, save, adding=True))
+
+
+def _adding_to(store: StagingStore, batches: BatchStore, batch_id: str) -> Batch:
+    batch = batches.load(batch_id)
+    if batch is None:
+        raise KeyError(batch_id)
+    pending = store.adding_to(batch_id)
+    if pending is not None:
+        raise AddPendingError(batch, pending.id)
+    return batch
+
+
+@dataclass(frozen=True)
+class _Target:
+    freeze: Callable[[Path], FrozenListingTemplate]
+    record: Callable[[str, FrozenListingTemplate, _Receipt], StagingSession]
+    save: Callable[[StagingSession], None]
+    adding: bool
+
+
+def _stage(store: StagingStore, uploads: Iterable[Upload], target: _Target) -> StagingSession:
+    workspace = store.workspace
     session = uuid.uuid4().hex
     directory = workspace.staging_dir(session)
     try:
-        frozen = FrozenListingTemplate.capture(
-            workspace, listing_template, workspace.staging_template_dir(session)
-        )
-        template = frozen.template
+        frozen = target.freeze(workspace.staging_template_dir(session))
+        name = frozen.template.garment_profile
         try:
-            profile = workspace.load_garment_profile(template.garment_profile)
+            profile = workspace.load_garment_profile(name)
         except ConfigLoadError as exc:
-            raise StagingRefusedError(f"{listing_template} cannot be used: {exc}", _UNDO) from exc
-        receipt = _receive(workspace, session, uploads)
-        rows, ignored = receipt.rows, receipt.ignored
-        for row in rows:
+            raise StagingRefusedError(f"{name} cannot be used: {exc}", _UNDO) from exc
+        receipt = _receive(workspace, session, uploads, adding=target.adding)
+        for row in receipt.rows:
             path = workspace.staging_upload_file(session, row.sha256)
             issues = check_design_resolution(path, profile)
             if issues:
@@ -219,23 +337,13 @@ def stage_pngs(
                 # rather than the hash it is stored under.
                 message = issues[0].message.replace(str(path), path.name)
                 row.error = message.replace(path.name, row.sources[0])
-        record = StagingSession(
-            id=session,
-            listing_template=listing_template,
-            template=template.model_dump(mode="json"),
-            template_saved_at=frozen.saved_at,
-            label=_default_label(listing_template, now, receipt.archive),
-            created_at=now,
-            updated_at=now,
-            rows=rows,
-            ignored=ignored,
-        )
-        store.save(record)
+        staged = target.record(session, frozen, receipt)
+        target.save(staged)
     except BaseException:
         if directory.exists():
             remove_tree(directory)
         raise
-    return record
+    return staged
 
 
 RowState = Literal["ready", "name", "invalid"]
@@ -252,6 +360,8 @@ class RowReview:
     note: str | None = None
     suggestion: str | None = None
     reuse: str | None = None
+    in_batch: str | None = None
+    """For an add: the listing of the target batch already made from these bytes."""
 
 
 @dataclass(frozen=True)
@@ -266,6 +376,10 @@ class StagingReview:
     @property
     def name_problems(self) -> int:
         return sum(1 for row in self.rows if row.state == "name")
+
+    @property
+    def in_batch(self) -> int:
+        return sum(1 for row in self.rows if row.in_batch is not None)
 
 
 def workspace_names(workspace: Workspace) -> dict[str, str]:
@@ -293,18 +407,20 @@ def taken_for(workspace_taken: dict[str, str], reuse: str | None) -> set[str]:
     return taken
 
 
+_HELD_BY = {
+    "listing": "{} is already a listing.",
+    "design": "{} is already a design in designs/.",
+    "row": "{} is already used by another design in this batch.",
+    "batch": "{} is already a listing in this batch.",
+}
+
+
 def _typed_problem(name: str, holder: str | None) -> str | None:
     if not name:
         return "Type a name for this listing."
     if slugify(name) != name:
         return f"{name} can only use lowercase letters, digits and hyphens."
-    if holder == "listing":
-        return f"{name} is already a listing."
-    if holder == "design":
-        return f"{name} is already a design in designs/."
-    if holder == "row":
-        return f"{name} is already used by another design in this batch."
-    return None
+    return _HELD_BY[holder].format(name) if holder is not None else None
 
 
 @dataclass(frozen=True)
@@ -325,6 +441,8 @@ class _NameAllocation:
     workspace_taken: dict[str, str]
     typed: dict[str, str]
     reused: dict[str, str]
+    in_batch: dict[str, str] = field(default_factory=dict)
+    """The target batch's live rows' listing names, by their bytes' sha256."""
     allocated: set[str] = field(default_factory=set)
 
     def review(self, row: StagingRow) -> RowReview:
@@ -335,6 +453,10 @@ class _NameAllocation:
         )
         if row.error is not None:
             return _row_review(row, _RowName(row.base, "invalid", row.error), None, None)
+        held = self.in_batch.get(row.sha256)
+        if held is not None:
+            message = f"Already in this batch as {held}."
+            return _row_review(row, _RowName(row.base, "invalid", message), note, None, held)
         reuse = self.reused.get(row.sha256)
         if reuse is not None:
             note = _with_note(
@@ -373,12 +495,22 @@ class _NameAllocation:
         self.allocated.add(name.casefold())
         if name == row.base:
             return _RowName(name)
+        if self.workspace_taken.get(row.base.casefold()) == "batch":
+            return _RowName(
+                name, note=f"Taken by a listing in this batch; it will be saved as {name}"
+            )
         return _RowName(
             name, note=f"{row.base} is taken, so {name.removeprefix(row.base)} was added"
         )
 
 
-def _row_review(row: StagingRow, named: _RowName, note: str | None, reuse: str | None) -> RowReview:
+def _row_review(
+    row: StagingRow,
+    named: _RowName,
+    note: str | None,
+    reuse: str | None,
+    in_batch: str | None = None,
+) -> RowReview:
     return RowReview(
         id=row.id,
         sources=row.sources,
@@ -389,11 +521,15 @@ def _row_review(row: StagingRow, named: _RowName, note: str | None, reuse: str |
         note=note,
         suggestion=named.suggestion,
         reuse=reuse,
+        in_batch=in_batch,
     )
 
 
 def review(workspace: Workspace, session: StagingSession) -> StagingReview:
-    workspace_taken = workspace_names(workspace)
+    """For an add, the target batch's rows count: their names are taken, and a row with a live
+    row's bytes is flagged rather than created."""
+    live = _live_rows(workspace, session.batch)
+    workspace_taken = workspace_names(workspace) | {row.name.casefold(): "batch" for row in live}
     valid = [row for row in session.rows if row.error is None]
     typed: dict[str, str] = {}
     for row in valid:
@@ -406,9 +542,14 @@ def review(workspace: Workspace, session: StagingSession) -> StagingReview:
             for row in valid
         },
     )
-    names = _NameAllocation(workspace_taken, typed, reused)
+    names = _NameAllocation(workspace_taken, typed, reused, {row.sha256: row.name for row in live})
     reviews = [names.review(row) for row in session.rows]
     return StagingReview(session=session, rows=reviews)
+
+
+def _live_rows(workspace: Workspace, batch_id: str | None) -> list[BatchRow]:
+    batch = BatchStore(workspace).load(batch_id) if batch_id is not None else None
+    return [row for row in batch.rows if not row.deleted] if batch is not None else []
 
 
 def upload_path(workspace: Workspace, session: StagingSession, row: str) -> Path:

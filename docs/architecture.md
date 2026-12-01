@@ -587,7 +587,7 @@ a timeout.
 
 FastAPI serves the generated-contract routes and the built SPA. React Router
 provides the dashboard, listings and editor, individual/workspace deployment,
-listing-template editor, batch upload/staging/summary and mockup calibrator
+listing-template editor, the batches index, batch upload/staging/summary and mockup calibrator
 routes (`src/ui/src/main.tsx`). Setup and authentication remain terminal
 workflows, not a web setup wizard.
 
@@ -720,10 +720,18 @@ after the staging session has gone. A staging session
 are schema-versioned JSON written atomically; a record with an unknown
 `schema`, or one that will not parse, is absent, since it is cache. A batch
 keeps its staging session's id, so a second confirm finds the batch the first
-wrote. A failed row keeps its last run's steps, so it still shows where it
+wrote. A staging session may instead target an existing batch, adding designs
+to it; its id is then a fresh one, never the batch's. Such an add freezes the
+batch's own template copy rather than the listing template's current document,
+and a batch has at most one. Its confirm keeps each upload beside the batch,
+then appends the staged rows under their staged ids under the batch's and the
+session's locks, so a repeat finds them and appends nothing; the session goes
+once every added row is created or kept. It asks whether AI could draft, as a
+new batch does. Deleting a batch removes its add; an add that expires leaves
+the batch. A failed row keeps its last run's steps, so it still shows where it
 failed after the server that ran it has gone. Staging expires seven days after
 its last edit, a session folder with no readable record by the folder's own
-age, and is swept at startup and before Recent batches is listed. `BatchQueue`
+age, and is swept at startup and before the Batches page is listed. `BatchQueue`
 dispatches queued rows through the existing AI runner, defaults to one concurrent batch
 row, reads the workspace concurrency setting, round-robins across batches and
 recovers interrupted rows on restart (ADR-0048).

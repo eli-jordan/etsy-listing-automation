@@ -30,6 +30,11 @@
       "description": "App-styled mockups built from the real editor components: one design or a linked light/dark pair, per-colour designs, and the deploy blockers they create."
     },
     {
+      "name": "batches-index",
+      "title": "Batches Page",
+      "description": "Batches page: D (the table in the app's styles) is approved; A-C are the wireframe directions it came from. Plus Add designs staging."
+    },
+    {
       "name": "editor-header",
       "title": "Listing editor header",
       "description": "Chosen listing-editor head (round 4): identity row with auto-save chip over an icon + label action row, its states, and the batch context."
@@ -209,6 +214,13 @@
       "brief": "design/scenes/batch-deploy-specs/_brief.md",
       "title": "Batch Deployment — Thinking",
       "description": "Batch deployment thinking — the confirmed product story behind the review flow."
+    },
+    {
+      "name": "batches-index-lofi",
+      "frames": 6,
+      "brief": "design/scenes/batches-index-lofi/_brief.md",
+      "description": "Batches page wireframes: three directions (table, grouped by template, list/detail) for a top-level Batches section, plus Add designs staging.",
+      "note": "**Approved: [D · Table, app style](goto:batches-index-lofi/d-table-styled)** (2026-12-01). Direction A in the app's own styles, without the progress column; unconfirmed staging stays in the table.\n\n| | Structure | Add designs from |\n|---|---|---|\n| **A** Table | one row per batch, filter chips, meters for briefs / reviewed / live | a button on each row |\n| **B** By template | cards under each listing template, a drop zone per template starts a batch | a button on each card, or drop PNGs on the card |\n| **C** List and detail | batches on the left grouped by *Needs you / In progress / Complete*, summary on the right | the detail header, or its drop zone |\n\nA, B and C are the wireframes D was chosen from. All lead to [Add designs](goto:batches-index-lofi/add-designs): the usual staging page, appending to the batch with its frozen template copy, at most 25 designs per upload. Spec: `docs/features/batches-section-20261201/`."
     },
     {
       "name": "demo",
@@ -1436,6 +1448,70 @@
       "description": "The operator's single job and the guardrails for reviewing all listing changes.",
       "intent": "spec",
       "contentWidth": 760
+    },
+    {
+      "id": "batches-index-lofi/a-table",
+      "file": "design/scenes/batches-index-lofi/a-table.tsx",
+      "kind": "tsx",
+      "scene": "batches-index-lofi",
+      "title": "Batches · A · Table",
+      "viewport": "laptop",
+      "description": "Wireframe, direction A: one dense table row per batch with briefs/reviewed/live meters, New batch in the header and Add designs on each row.",
+      "variantGroup": "batches-index-lofi",
+      "variant": "a"
+    },
+    {
+      "id": "batches-index-lofi/add-designs",
+      "file": "design/scenes/batches-index-lofi/add-designs.tsx",
+      "kind": "tsx",
+      "scene": "batches-index-lofi",
+      "title": "Add designs to a batch · staging",
+      "viewport": "laptop",
+      "description": "Wireframe: the usual staging page in append mode. Six PNGs bound for an existing batch, its frozen template copy, the 25-per-upload cap and a name clash."
+    },
+    {
+      "id": "batches-index-lofi/b-by-template",
+      "file": "design/scenes/batches-index-lofi/b-by-template.tsx",
+      "kind": "tsx",
+      "scene": "batches-index-lofi",
+      "title": "Batches · B · By template",
+      "viewport": "laptop",
+      "description": "Wireframe, direction B: batch cards grouped under their listing template, a drop zone per template to start one, and drop-on-card to add designs (one mid-drag).",
+      "variantGroup": "batches-index-lofi",
+      "variant": "b"
+    },
+    {
+      "id": "batches-index-lofi/c-list-detail",
+      "file": "design/scenes/batches-index-lofi/c-list-detail.tsx",
+      "kind": "tsx",
+      "scene": "batches-index-lofi",
+      "title": "Batches · C · List and detail",
+      "viewport": "laptop",
+      "description": "Wireframe, direction C: batches listed on the left, the selected batch's summary on the right with Add designs, retry and a drop zone to append.",
+      "variantGroup": "batches-index-lofi",
+      "variant": "c"
+    },
+    {
+      "id": "batches-index-lofi/d-table-styled",
+      "file": "design/scenes/batches-index-lofi/d-table-styled.tsx",
+      "kind": "tsx",
+      "scene": "batches-index-lofi",
+      "title": "Batches · D · Table, app style",
+      "viewport": "laptop",
+      "description": "Direction A in the app's own styles, without the progress column: one table row per batch, New batch in the head and Add designs on each row.",
+      "variantGroup": "batches-index-lofi",
+      "variant": "d"
+    },
+    {
+      "id": "batches-index-lofi/e-phone",
+      "file": "design/scenes/batches-index-lofi/e-phone.tsx",
+      "kind": "tsx",
+      "scene": "batches-index-lofi",
+      "title": "Batches · E · Phone",
+      "viewport": "mobile",
+      "description": "The approved Batches page on a phone: status chips, one stacked row per batch, + for New batch, Batches in a six-slot tab bar.",
+      "variantGroup": "batches-index-lofi",
+      "variant": "e"
     },
     {
       "id": "demo/dark",

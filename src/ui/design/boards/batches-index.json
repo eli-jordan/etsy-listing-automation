@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "name": "batches-index",
+  "auto": false,
+  "order": 5,
+  "title": "Batches Page",
+  "description": "Batches page: D (the table in the app's styles) is approved; A-C are the wireframe directions it came from. Plus Add designs staging.",
+  "layout": {
+    "rows": [
+      [
+        "batches-index-lofi"
+      ]
+    ],
+    "scenes": {
+      "batches-index-lofi": {
+        "rows": [
+          [
+            "a-table",
+            "b-by-template",
+            "c-list-detail",
+            "d-table-styled",
+            "e-phone",
+            {
+              "space": 3
+            },
+            "add-designs"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "batches-index-lofi/a-table"
+    },
+    {
+      "frame": "batches-index-lofi/b-by-template"
+    },
+    {
+      "frame": "batches-index-lofi/c-list-detail"
+    },
+    {
+      "frame": "batches-index-lofi/d-table-styled"
+    },
+    {
+      "frame": "batches-index-lofi/e-phone"
+    },
+    {
+      "frame": "batches-index-lofi/add-designs"
+    }
+  ]
+}

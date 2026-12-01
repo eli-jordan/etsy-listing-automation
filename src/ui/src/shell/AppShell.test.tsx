@@ -20,6 +20,7 @@ function renderAt(path: string) {
           <Route path="/templates" element={<p>templates content</p>} />
           <Route path="/listing-templates" element={<p>listing templates content</p>} />
           <Route path="/listing-templates/new" element={<p>new listing template</p>} />
+          <Route path="/batches/*" element={<p>batches content</p>} />
           <Route path="/admin" element={<p>admin content</p>} />
         </Route>
       </Routes>
@@ -91,12 +92,13 @@ describe("AppShell", () => {
     expect(screen.getByText("editor content")).toBeInTheDocument();
   });
 
-  it("puts Listing Templates between Listings and Mockup Templates", () => {
+  it("puts Batches after Listings, then Listing Templates and Mockup Templates", () => {
     renderAt("/");
     const names = screen.getAllByRole("link").map((link) => link.textContent);
     expect(names).toEqual([
       "Dashboard",
       "Listings",
+      "Batches",
       "Listing Templates",
       "Mockup Templates",
       "Admin",
@@ -111,6 +113,17 @@ describe("AppShell", () => {
       "nav-item--active",
     );
   });
+
+  it.each(["/batches", "/batches/new", "/batches/staging/x", "/batches/x"])(
+    "marks Batches, and not Listing Templates, active on %s (spec, Routes and navigation)",
+    (path) => {
+      renderAt(path);
+      expect(screen.getByRole("link", { name: "Batches" })).toHaveClass("nav-item--active");
+      expect(screen.getByRole("link", { name: /Listing Templates/ })).not.toHaveClass(
+        "nav-item--active",
+      );
+    },
+  );
 
   it("marks Mockup Templates active on /templates", () => {
     renderAt("/templates");

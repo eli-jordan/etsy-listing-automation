@@ -314,7 +314,7 @@ def parser() -> argparse.ArgumentParser:
     create.add_argument(
         "--label",
         required=True,
-        help="the batch's name in Recent batches: the collection, e.g. 'Artistic Designs'",
+        help="the batch's name on the Batches page: the collection, e.g. 'Artistic Designs'",
     )
     create.add_argument("--strip-variant", action="store_true", help="drop a trailing -a, -b")
     create.add_argument("--dry-run", action="store_true")

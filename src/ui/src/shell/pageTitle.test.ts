@@ -13,6 +13,7 @@ describe("the tab title", () => {
     ["/listing-templates", "Listing Templates · Listings"],
     ["/listing-templates/new", "New listing template · Listings"],
     ["/listing-templates/tees", "tees · Listings"],
+    ["/batches", "Batches · Listings"],
     ["/batches/new", "New batch · Listings"],
     ["/batches/staging/abc", "Staged designs · Listings"],
     ["/batches/abc", "Batch · Listings"],

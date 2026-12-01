@@ -1629,6 +1629,18 @@
             "title": "Listing Template",
             "type": "string"
           },
+          "pending_add": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The staging session of the batch's unfinished add, which Add designs\nreopens.",
+            "title": "Pending Add"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/BatchRowDetail"
@@ -1660,7 +1672,7 @@
         "type": "object"
       },
       "BatchIndexEntry": {
-        "description": "One row of Recent batches: a confirmed batch, or a staging\nsession not confirmed yet, which reopens staging instead.",
+        "description": "One row of the Batches page: a confirmed batch, or a staging\nsession not confirmed yet, which reopens staging instead. An add's\nsession is not a row; its batch names it in ``pending_add``.",
         "properties": {
           "created_at": {
             "format": "date-time",
@@ -1721,6 +1733,18 @@
             "description": "Rows with a listing now: created and not deleted.",
             "title": "Listings",
             "type": "integer"
+          },
+          "pending_add": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A batch's unfinished add, which Add designs reopens.",
+            "title": "Pending Add"
           },
           "reviewed": {
             "default": 0,
@@ -2020,6 +2044,27 @@
           "message"
         ],
         "title": "BlockedOutcomeDTO",
+        "type": "object"
+      },
+      "Body_add_to_batch_api_batches__batch_id__staging_post": {
+        "properties": {
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          }
+        },
+        "title": "Body_add_to_batch_api_batches__batch_id__staging_post",
         "type": "object"
       },
       "Body_create_staging_api_staging_post": {
@@ -9043,6 +9088,30 @@
             ],
             "description": "Set only while a prompt, a ready provider or Etsy market access is\nmissing, which refuses Create; nothing is said when AI can run."
           },
+          "batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The batch an add appends to; ``None`` for a session starting a batch.\nAn add's label is its batch's and cannot be edited here.",
+            "title": "Batch"
+          },
+          "batch_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That batch's current label.",
+            "title": "Batch Label"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",
@@ -9153,6 +9222,18 @@
           "id": {
             "title": "Id",
             "type": "string"
+          },
+          "in_batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an add: the batch's listing already made from these bytes. The row\nis ``invalid``, and Create is refused until it is removed.",
+            "title": "In Batch"
           },
           "message": {
             "anyOf": [
@@ -11108,7 +11189,7 @@
     },
     "/api/batches": {
       "get": {
-        "description": "Recent batches (UI doc \u00a72): every batch, and every staging session\nnot confirmed yet, newest first, each with its derived status.",
+        "description": "The Batches page: every batch, and every staging session not confirmed\nyet except an add, newest first, each with its derived status.",
         "operationId": "list_batches_api_batches_get",
         "responses": {
           "200": {
@@ -11553,6 +11634,61 @@
           }
         },
         "summary": "Batch Row Thumbnail",
+        "tags": [
+          "batches"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/staging": {
+      "post": {
+        "description": "Stage designs to add to the batch, against its frozen template. Refused\nwhile the batch has an unfinished add, which ``pending_add`` names.",
+        "operationId": "add_to_batch_api_batches__batch_id__staging_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_to_batch_api_batches__batch_id__staging_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StagingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "description": "The batch already has an unfinished add"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StagingRefusal"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "summary": "Add To Batch",
         "tags": [
           "batches"
         ]
@@ -14613,7 +14749,7 @@
         ]
       },
       "patch": {
-        "description": "Edit the label, type names, remove rows. Every edit moves the\nsession's expiry to seven days from now.",
+        "description": "Edit the label, type names, remove rows. Every edit moves the\nsession's expiry to seven days from now. An add's label is refused.",
         "operationId": "patch_staging_api_staging__session_id__patch",
         "parameters": [
           {

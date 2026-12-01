@@ -66,6 +66,7 @@ function renderPage() {
     <MemoryRouter initialEntries={["/batches/staging/s1"]}>
       <Routes>
         <Route path="/batches/staging/:id" element={<StagingPage />} />
+        <Route path="/batches" element={<p>batches page</p>} />
         <Route path="/batches/new" element={<p>new batch page</p>} />
         <Route path="/batches/:id" element={<p>summary page</p>} />
       </Routes>
@@ -196,6 +197,16 @@ describe("StagingPage", () => {
     expect(patch).toHaveBeenCalledWith("s1", { remove: ["r2"] });
   });
 
+  it("leads back to the Batches page from its breadcrumb (spec, Routes and navigation)", async () => {
+    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY]));
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "Batches" })).toHaveAttribute(
+      "href",
+      "/batches",
+    );
+  });
+
   it("cancel discards the session and returns to New batch", async () => {
     vi.spyOn(batchesApi, "getStaging").mockResolvedValue(session([READY]));
     const cancel = vi.spyOn(batchesApi, "cancelStaging").mockResolvedValue();
@@ -222,5 +233,86 @@ describe("StagingPage", () => {
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("This staging has gone.");
+  });
+});
+
+/** An add to the Black History Month batch, which holds 14 rows already. */
+function addSession(rows: StagingRow[]): StagingDetail {
+  return {
+    ...session(rows),
+    id: "s1",
+    label: "Black History Month",
+    batch: "b-bhm",
+    batch_label: "Black History Month",
+  };
+}
+
+function bhm(): batchesApi.BatchDetail {
+  return {
+    id: "b-bhm",
+    label: "Black History Month",
+    listing_template: "heavyweight-tee",
+    created_at: "2026-11-26T09:10:00",
+    rows: Array.from({ length: 14 }, (_, i) => ({ id: `r${i}` }) as batchesApi.BatchRow),
+    concurrency: 1,
+    status: "in_review",
+    pending_add: "s1",
+  };
+}
+
+describe("StagingPage adding to a batch", () => {
+  it("names the batch, its frozen copy and the cap, and adds the rows to it", async () => {
+    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(addSession([READY, SUFFIXED, INVALID]));
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(bhm());
+    const confirm = vi.spyOn(batchesApi, "confirmStaging").mockResolvedValue(bhm());
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "Add designs" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Batches" })).toHaveAttribute("href", "/batches");
+    expect(screen.getByRole("link", { name: "Black History Month" })).toHaveAttribute(
+      "href",
+      "/batches/b-bhm",
+    );
+    expect(await screen.findByText(/These become rows 15–16 of/)).toHaveTextContent(
+      "These become rows 15–16 of Black History Month. They use the batch's copy of " +
+        "heavyweight-tee, frozen 26 Nov; edits made to the template since then don't apply. " +
+        "Their briefs join the batch's AI queue after the rows already there.",
+    );
+    expect(screen.getByText("3 designs staged")).toBeInTheDocument();
+    expect(screen.getByText("of 25 per upload · kept for 7 days if you leave")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Batch label")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add 2 listings to batch" }));
+    await screen.findByText("summary page");
+    expect(confirm).toHaveBeenCalledWith("s1");
+  });
+
+  it("blocks the add while a design is already in the batch", async () => {
+    const twin = row({
+      id: "r9",
+      sources: ["night hike again.png"],
+      name: "night-hike-again",
+      state: "invalid",
+      message: "Already in this batch as night-hike-club.",
+      in_batch: "night-hike-club",
+    });
+    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(addSession([READY, twin]));
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(bhm());
+    renderPage();
+
+    expect(await screen.findByText(/Already in this batch as night-hike-club/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add 1 listing to batch" })).toBeDisabled();
+  });
+
+  it("cancel discards the add and returns to the Batches page", async () => {
+    vi.spyOn(batchesApi, "getStaging").mockResolvedValue(addSession([READY]));
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(bhm());
+    const cancel = vi.spyOn(batchesApi, "cancelStaging").mockResolvedValue();
+    renderPage();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel staging" }));
+
+    await screen.findByText("batches page");
+    expect(cancel).toHaveBeenCalledWith("s1");
   });
 });

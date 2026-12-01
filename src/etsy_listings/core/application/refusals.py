@@ -127,6 +127,11 @@ class StagedRowMissingError(MissingError):
         self.row = row
 
 
+class AddLabelRefusedError(RefusedError):
+    def __init__(self) -> None:
+        super().__init__("A batch is renamed from its own page, not while designs are added.")
+
+
 class BatchMissingError(MissingError):
     def __init__(self, batch_id: str) -> None:
         super().__init__(f"no batch {batch_id!r}")

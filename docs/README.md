@@ -44,6 +44,7 @@ identify the start of the work, not its release date.
 | Per-listing template positions | [Spec](features/template-positions-20261102/spec.md) | [Interactions](features/template-positions-20261102/interactions.md) | [Plan](features/template-positions-20261102/plan.md) |
 | Mockup template labels | [Spec](features/template-labels-20261106/spec.md) | [Interactions](features/template-labels-20261106/interactions.md) | [Plan](features/template-labels-20261106/plan.md) |
 | Workspace backup | [Spec](features/workspace-backup-20261123/spec.md) | [Interactions](features/workspace-backup-20261123/interactions.md) | [Plan](features/workspace-backup-20261123/plan.md) |
+| Batches section and adding designs | [Spec](features/batches-section-20261201/spec.md) | [Interactions](features/batches-section-20261201/interactions.md) | [Plan](features/batches-section-20261201/plan.md) |
 
 Test suite quality also keeps an [audit-to-delivery map](features/test-suite-quality-20261003/coverage-map.md)
 and an [execution record](features/test-suite-quality-20261003/execution.md)

@@ -26,11 +26,26 @@ export async function stageDesigns(listingTemplate: string, files: File[]): Prom
   for (const file of files) form.append("files", file, file.name);
   const { data, error, response } = await api.POST("/api/staging", { body: formBody(form) });
   if (data) return data;
+  throw stagingFailure(response.status, error);
+}
+
+export async function stageIntoBatch(batchId: string, files: File[]): Promise<StagingDetail> {
+  const form = new FormData();
+  for (const file of files) form.append("files", file, file.name);
+  const { data, error, response } = await api.POST("/api/batches/{batch_id}/staging", {
+    params: { path: { batch_id: batchId } },
+    body: formBody(form),
+  });
+  if (data) return data;
+  throw stagingFailure(response.status, error);
+}
+
+function stagingFailure(status: number, error: unknown): BatchesApiError {
   const detail = (error as { detail?: unknown } | undefined)?.detail;
-  if (response.status === 422 && typeof detail === "object" && detail !== null) {
-    throw new StagingRefused(detail as StagingRefusal);
+  if (status === 422 && typeof detail === "object" && detail !== null) {
+    return new StagingRefused(detail as StagingRefusal);
   }
-  throw new BatchesApiError(detailMessage(error, "The designs could not be staged."));
+  return new BatchesApiError(detailMessage(error, "The designs could not be staged."));
 }
 
 export async function getStaging(id: string): Promise<StagingDetail> {
@@ -112,7 +127,7 @@ export function batchRowThumbnailUrl(id: string, row: string): string {
 
 export async function listBatches(): Promise<BatchIndexEntry[]> {
   const { data, error } = await api.GET("/api/batches");
-  if (error || !data) throw new BatchesApiError("Recent batches could not be loaded.");
+  if (error || !data) throw new BatchesApiError("Batches could not be loaded.");
   return data;
 }
 

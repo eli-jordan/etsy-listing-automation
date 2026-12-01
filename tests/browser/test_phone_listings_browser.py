@@ -421,9 +421,9 @@ def test_a_batch_from_choosing_files_to_a_renamed_reviewed_summary(
     expect(page.locator(".bc-counts")).to_contain_text("1 of 2 reviewed")
     assert reviewed.bounding_box()["height"] >= 44
 
-    # Recent batches is a list whose rows open the batch.
-    page.goto(f"{_origin(page).split('/batches', 1)[0]}/listing-templates")
-    batches = page.get_by_role("list", name="Recent batches")
+    # The Batches page is a list whose rows open the batch.
+    page.goto(f"{_origin(page).split('/batches', 1)[0]}/batches")
+    batches = page.get_by_role("list", name="Batches")
     batches.get_by_role("link", name=re.compile("Trail runs")).tap()
     page.get_by_role("heading", name="Trail runs").wait_for(state="visible")
 

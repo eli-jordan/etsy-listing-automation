@@ -10,7 +10,13 @@ from typing import Any
 from pydantic import ValidationError
 
 from etsy_listings.core.batches.naming import allocate
-from etsy_listings.core.batches.records import Batch, BatchRow, BatchStore, StagingStore
+from etsy_listings.core.batches.records import (
+    Batch,
+    BatchRow,
+    BatchStore,
+    StagingSession,
+    StagingStore,
+)
 from etsy_listings.core.batches.staging import review, taken_for, workspace_names
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing_template import ListingTemplate
@@ -44,6 +50,10 @@ def confirm(
     *,
     now: datetime | None = None,
 ) -> Batch:
+    with staging.lock(session_id):
+        session = staging.load(session_id)
+    if session is not None and session.batch is not None:
+        return _confirm_add(workspace, staging, batches, session_id, session.batch)
     with staging.lock(session_id), batches.lock(session_id):
         batch = batches.load(session_id)
         if batch is None:
@@ -61,25 +71,104 @@ def _start(
     session = staging.load(session_id)
     if session is None:
         raise KeyError(session_id)
-    reviewed = review(workspace, session)
-    if reviewed.name_problems:
-        count = reviewed.name_problems
-        raise ConfirmRefusedError(
-            f"Fix {count} {'name' if count == 1 else 'names'} to create the listings."
-        )
-    if not reviewed.creatable:
-        raise ConfirmRefusedError("There is no design here that can become a listing.")
+    rows = _staged_rows(workspace, session, set())
     frozen = FrozenListingTemplate.restore(
         workspace,
         session.template,
         workspace.staging_template_dir(session_id),
         session.template_saved_at,
     )
-    _revalidate(frozen, session.listing_template)
     frozen.copy_to(workspace.batch_template_dir(session_id))
+    batch = Batch(
+        id=session_id,
+        listing_template=session.listing_template,
+        template=session.template,
+        template_saved_at=session.template_saved_at,
+        label=session.label,
+        created_at=now,
+        rows=rows,
+    )
+    batches.save(batch)
+    return batch
+
+
+def _confirm_add(
+    workspace: Workspace,
+    staging: StagingStore,
+    batches: BatchStore,
+    session_id: str,
+    batch_id: str,
+) -> Batch:
+    with staging.lock(session_id), batches.lock(batch_id):
+        added = _append(workspace, staging, batches, session_id, batch_id)
+    batch = create_rows(workspace, staging, batches, batch_id, only=added)
+    if all(_materialised(workspace, batch, row) for row in batch.rows if row.id in added):
+        with staging.lock(session_id):
+            staging.remove(session_id)
+    return batch
+
+
+def _append(
+    workspace: Workspace,
+    staging: StagingStore,
+    batches: BatchStore,
+    session_id: str,
+    batch_id: str,
+) -> set[str]:
+    """Appends the add's rows under their staged ids, so a repeat finds them and appends
+    nothing; each upload is kept beside the batch first, for creation and Retry once the
+    session goes. Answers the ids of the add's rows."""
+    session = staging.load(session_id)
+    if session is None:
+        raise KeyError(session_id)
+    batch = batches.load(batch_id)
+    if batch is None:
+        raise ConfirmRefusedError(
+            f"The batch {session.label} no longer exists, so nothing was created."
+        )
+    added = {row.id for row in session.rows} & {row.id for row in batch.rows}
+    if added:
+        return added
+    rows = _staged_rows(
+        workspace, session, {row.name.casefold() for row in batch.rows if not row.deleted}
+    )
+    for row in rows:
+        write_bytes_atomic(
+            workspace.batch_upload_file(batch_id, row.sha256),
+            workspace.staging_upload_file(session_id, row.sha256).read_bytes(),
+        )
+    batch.rows.extend(rows)
+    batches.save(batch)
+    return {row.id for row in rows}
+
+
+def _staged_rows(workspace: Workspace, session: StagingSession, held: set[str]) -> list[BatchRow]:
+    """The session's creatable rows, named against the workspace and ``held``, the casefolded
+    names a batch's rows already use. Refuses while any row needs a name fixed."""
+    reviewed = review(workspace, session)
+    if reviewed.name_problems:
+        count = reviewed.name_problems
+        raise ConfirmRefusedError(
+            f"Fix {count} {'name' if count == 1 else 'names'} to create the listings."
+        )
+    if reviewed.in_batch:
+        count = reviewed.in_batch
+        raise ConfirmRefusedError(
+            f"Remove {count} {'design' if count == 1 else 'designs'} already in this batch "
+            "to add the listings."
+        )
+    if not reviewed.creatable:
+        raise ConfirmRefusedError("There is no design here that can become a listing.")
+    frozen = FrozenListingTemplate.restore(
+        workspace,
+        session.template,
+        workspace.staging_template_dir(session.id),
+        session.template_saved_at,
+    )
+    _revalidate(frozen, session.listing_template)
     by_id = {row.id: row for row in session.rows}
     others = {row.name.casefold() for row in reviewed.creatable}
-    allocated: set[str] = set()
+    allocated = set(held)
     rows: list[BatchRow] = []
     for row in reviewed.creatable:
         with ListingDocuments(workspace).lock(row.name):
@@ -97,17 +186,7 @@ def _start(
                 design=row.reuse or name,
             )
         )
-    batch = Batch(
-        id=session_id,
-        listing_template=session.listing_template,
-        template=session.template,
-        template_saved_at=session.template_saved_at,
-        label=session.label,
-        created_at=now,
-        rows=rows,
-    )
-    batches.save(batch)
-    return batch
+    return rows
 
 
 def retry_row(

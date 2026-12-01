@@ -49,7 +49,7 @@ setup.py briefs <batch id>
 
 Use the naming convention the existing listings follow, for example `christmas-2026-`. `--strip-variant` drops a trailing `-a` or `-b` variant letter from file names. A staging problem leaves the batch unconfirmed and prints why. `briefs` waits for the app's AI to draft each brief, then prints them.
 
-`--label` is the batch's name in the app's Recent batches, where the seller finds it again, so name the collection the designs belong to. Use the zip's or folder's name when it has one, such as `Artistic Designs` or `Christmas 2026 part 2`. Otherwise name the theme the designs share. Leave out the skill's name, ids and timestamps, because the app already shows the date.
+`--label` is the batch's name in the app's Batches page, where the seller finds it again, so name the collection the designs belong to. Use the zip's or folder's name when it has one, such as `Artistic Designs` or `Christmas 2026 part 2`. Otherwise name the theme the designs share. Leave out the skill's name, ids and timestamps, because the app already shows the date.
 
 Every `create` makes a new batch, because confirming a staging session always creates its own: the app can't add listings to an existing batch. Designs added to a collection later land in a second entry, so give it a label that tells the two apart, such as `Black History Month 2027 part 2`, and tell the seller.
 
