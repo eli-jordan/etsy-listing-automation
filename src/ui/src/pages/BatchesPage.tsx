@@ -91,7 +91,7 @@ function RowAction({ entry }: { entry: BatchIndexEntry }) {
 function BatchesTable({ rows }: { rows: BatchIndexEntry[] }) {
   const navigate = useNavigate();
   return (
-    <table className="listings bc-table">
+    <table className="listings bc-table bc-index">
       <thead>
         <tr>
           <th>Batch</th>

@@ -7770,6 +7770,11 @@ td > .aiflow {
   font-size: 18px;
   font-weight: 700;
 }
+/* A row's height with its action button in it (24px cell padding plus the
+   button), so rows without an action are not shorter than those with one. */
+table.bc-index tbody tr {
+  height: 61px;
+}
 table.bc-table tr.bc-tr--link {
   cursor: pointer;
 }
