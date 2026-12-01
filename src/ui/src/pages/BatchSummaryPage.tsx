@@ -280,7 +280,9 @@ function PendingAdd({ batch }: { batch: BatchDetail }) {
   return (
     <p className="bc-small" style={{ margin: "0 0 var(--space-3)" }}>
       <strong>Add designs in progress</strong> ·{" "}
-      <Link to={addDesignsPath(batch.id, batch.pending_add)}>Continue</Link>
+      <Link className="bc-link" to={addDesignsPath(batch.id, batch.pending_add)}>
+        Continue
+      </Link>
     </p>
   );
 }
