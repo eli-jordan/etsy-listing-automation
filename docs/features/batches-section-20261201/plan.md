@@ -211,4 +211,4 @@ Exit when:
 ## Follow-ups
 
 - **Add more PNGs** on the staging page in append mode, drawn in the `add-designs` frame but outside this plan's scope.
-- A new batch's default label shows the time in UTC, an hour off the batch page's local *Created* time (`_default_label` in `core/batches/staging.py`). Found while capturing PR 3's screenshots; it predates this feature.
+- In PR 3's screenshots a new batch's default label read an hour off the batch page's *Created* time. `_default_label` in `core/batches/staging.py` formats in the server's local zone and the page in the browser's, so this may only be the headless browser's zone differing from the server's. Check in a real browser before treating it as a bug.
