@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "batches-index",
+  "auto": false,
+  "order": 5,
+  "title": "Batches Page",
+  "description": "Wireframes: three directions for a top-level Batches page (A table, B by template, C list/detail) and Add designs staging. Awaiting the seller's pick.",
+  "layout": {
+    "rows": [["batches-index-lofi"]],
+    "scenes": {
+      "batches-index-lofi": { "rows": [["a-table", "b-by-template", "c-list-detail", { "space": 3 }, "add-designs"]] }
+    }
+  },
+  "nodes": [
+    { "frame": "batches-index-lofi/a-table" },
+    { "frame": "batches-index-lofi/b-by-template" },
+    { "frame": "batches-index-lofi/c-list-detail" },
+    { "frame": "batches-index-lofi/add-designs" }
+  ]
+}

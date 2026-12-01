@@ -1,0 +1,92 @@
+/* Wireframe kit for the Batches page directions: grayscale, system font, 1px borders,
+   sharp corners, no shadows. Scoped under .wf so the shell keeps the app's look. */
+.wf {
+  --wf-ink: #222;
+  --wf-mid: #666;
+  --wf-faint: #999;
+  --wf-line: #ccc;
+  --wf-fill: #f2f2f2;
+  --wf-hover: #e6e6e6;
+  font-family: system-ui, sans-serif;
+  color: var(--wf-ink);
+  font-size: 13px;
+}
+.wf h1 { font-size: 20px; margin: 0; font-weight: 600; }
+.wf h2 { font-size: 14px; margin: 0; font-weight: 600; }
+.wf-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.wf-head__meta { color: var(--wf-mid); }
+.wf-spacer { flex: 1; }
+.wf-crumb { color: var(--wf-mid); cursor: pointer; }
+.wf-crumb:hover { text-decoration: underline; }
+.wf-muted { color: var(--wf-mid); }
+.wf-faint { color: var(--wf-faint); }
+.wf-small { font-size: 12px; }
+.wf-row { display: flex; align-items: center; gap: 8px; }
+
+.wf-btn {
+  font: inherit; border: 1px solid var(--wf-ink); background: #fff; color: var(--wf-ink);
+  padding: 5px 12px; cursor: pointer; border-radius: 0; white-space: nowrap;
+}
+.wf-btn:hover { background: var(--wf-hover); }
+.wf-btn--primary { background: var(--wf-ink); color: #fff; }
+.wf-btn--primary:hover { background: #444; }
+.wf-btn--ghost { border-color: var(--wf-line); }
+.wf-btn--small { padding: 2px 8px; font-size: 12px; }
+.wf-btn[disabled] { opacity: 0.45; cursor: default; }
+.wf-link { font: inherit; background: none; border: 0; padding: 0; color: var(--wf-ink); text-decoration: underline; cursor: pointer; font-weight: 600; text-align: left; }
+.wf-link:hover { background: var(--wf-hover); }
+
+.wf-chips { display: flex; gap: 6px; margin-bottom: 12px; }
+.wf-chip { border: 1px solid var(--wf-line); padding: 3px 10px; cursor: pointer; background: #fff; font: inherit; }
+.wf-chip:hover { background: var(--wf-hover); }
+.wf-chip--on { border-color: var(--wf-ink); font-weight: 600; }
+
+.wf-tag { border: 1px solid var(--wf-mid); padding: 1px 6px; font-size: 11px; white-space: nowrap; }
+.wf-tag--solid { background: var(--wf-ink); color: #fff; border-color: var(--wf-ink); }
+.wf-tag--dashed { border-style: dashed; }
+.wf-alert { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.wf-alert::before { content: "▲ "; }
+
+.wf-table { width: 100%; border-collapse: collapse; }
+.wf-table th { text-align: left; font-weight: 600; font-size: 12px; color: var(--wf-mid); border-bottom: 1px solid var(--wf-ink); padding: 6px 8px; white-space: nowrap; }
+.wf-table td { border-bottom: 1px solid var(--wf-line); padding: 8px; vertical-align: middle; }
+.wf-tr--link { cursor: pointer; }
+.wf-tr--link:hover td { background: var(--wf-fill); }
+.wf-end { text-align: right; white-space: nowrap; }
+
+.wf-meter { display: grid; grid-template-columns: 52px 64px auto; align-items: center; gap: 6px; font-size: 11px; line-height: 1.5; }
+.wf-bar { height: 6px; border: 1px solid var(--wf-mid); background: #fff; position: relative; }
+.wf-bar > span { position: absolute; inset: 0 auto 0 0; background: var(--wf-mid); }
+.wf-bar--wide { height: 8px; }
+
+.wf-box { border: 1px solid var(--wf-line); background: #fff; }
+.wf-drop {
+  border: 1px dashed var(--wf-mid); background: var(--wf-fill); padding: 12px; color: var(--wf-mid);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 4px; cursor: pointer;
+}
+.wf-drop:hover { background: var(--wf-hover); }
+.wf-drop--over { border: 2px solid var(--wf-ink); color: var(--wf-ink); background: #fff; }
+.wf-img { background: var(--wf-line); color: var(--wf-mid); font-size: 10px; display: flex; align-items: center; justify-content: center; flex: none; }
+
+.wf-section { margin-top: 20px; }
+.wf-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.wf-card { border: 1px solid var(--wf-line); background: #fff; padding: 10px; display: flex; flex-direction: column; gap: 6px; position: relative; cursor: pointer; }
+.wf-card:hover { border-color: var(--wf-ink); }
+.wf-card__overlay {
+  position: absolute; inset: 0; border: 2px solid var(--wf-ink); background: rgba(255, 255, 255, 0.94);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; padding: 12px;
+}
+
+.wf-split { display: grid; grid-template-columns: 300px minmax(0, 1fr); border: 1px solid var(--wf-line); background: #fff; min-height: 640px; }
+.wf-list { border-right: 1px solid var(--wf-line); display: flex; flex-direction: column; }
+.wf-list__group { font-size: 11px; color: var(--wf-mid); padding: 10px 12px 4px; text-transform: uppercase; letter-spacing: 0.04em; }
+.wf-item { padding: 8px 12px; border-left: 3px solid transparent; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.wf-item:hover { background: var(--wf-fill); }
+.wf-item--on { background: var(--wf-hover); border-left-color: var(--wf-ink); }
+.wf-detail { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.wf-search { margin: 10px 12px 4px; border: 1px solid var(--wf-line); padding: 5px 8px; color: var(--wf-faint); }
+
+.wf-counts { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; }
+.wf-input { border: 1px solid var(--wf-mid); padding: 3px 6px; font: inherit; background: #fff; min-width: 220px; }
+.wf-note { border: 1px solid var(--wf-line); background: var(--wf-fill); padding: 8px 10px; font-size: 12px; }
+.wf-banner { border: 2px solid var(--wf-ink); padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
