@@ -121,37 +121,126 @@ afterEach(() => {
 });
 
 describe("BatchSummaryPage", () => {
-  it("points a completed brief without a proposal to manual AI Mode", async () => {
+  it("shows a drafted listing's status and shop section, not its AI or SEO proposal", async () => {
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
+      batch([row("night-hike-club", { proposal: "ready" }), row("lake-loop")], {
+        status: "in_review",
+      }),
+    );
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+      {
+        name: "night-hike-club",
+        garment_profile: "comfort-colors-1717",
+        design: "night-hike-club",
+        colour_count: 4,
+        status: "live",
+        issue_counts: { block: 0, warn: 0 },
+        gestures: [],
+        section: "Outdoors",
+      },
+      {
+        name: "lake-loop",
+        garment_profile: "comfort-colors-1717",
+        design: "lake-loop",
+        colour_count: 4,
+        status: "draft",
+        issue_counts: { block: 0, warn: 0 },
+        gestures: [],
+        section: null,
+      },
+    ]);
+    renderPage();
+
+    const headers = (await screen.findAllByRole("columnheader")).map((th) => th.textContent);
+    expect(headers).toEqual(["Listing", "Status", "Shop section", "Reviewed", " "]);
+    const live = within(await findRow("night-hike-club"));
+    expect(await live.findByText("Outdoors")).toBeInTheDocument();
+    expect(live.getAllByText("Live").length).toBeGreaterThan(0);
+    expect(within(rowFor("lake-loop")).getAllByText("Draft").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Brief ready")).toBeNull();
+    expect(screen.queryByText("Ready to review")).toBeNull();
+  });
+
+  it("moves a listing to another shop section from its dropdown", async () => {
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
+      batch([row("night-hike-club"), row("lake-loop", { creation: "failed", ai: null })], {
+        status: "in_review",
+      }),
+    );
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+      {
+        name: "night-hike-club",
+        garment_profile: "comfort-colors-1717",
+        design: "night-hike-club",
+        colour_count: 4,
+        status: "draft",
+        issue_counts: { block: 0, warn: 0 },
+        gestures: [],
+        section: "Outdoors",
+      },
+    ]);
+    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
+      available: true,
+      sections: [
+        { id: 1, title: "Outdoors" },
+        { id: 2, title: "Valentine's Day" },
+      ],
+    });
+    const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({
+      etsy: { section: "Valentine's Day" },
+      field_errors: {},
+    } as unknown as Awaited<ReturnType<typeof listingsApi.patchListing>>);
+    renderPage();
+
+    const picker = await screen.findByRole("combobox", {
+      name: "Shop section for night-hike-club",
+    });
+    await waitFor(() => expect(picker).toHaveValue("Outdoors"));
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+
+    fireEvent.change(picker, { target: { value: "Valentine's Day" } });
+
+    expect(patch).toHaveBeenCalledWith("night-hike-club", {
+      etsy: { section: "Valentine's Day" },
+    });
+    await waitFor(() => expect(picker).toHaveValue("Valentine's Day"));
+  });
+
+  it("says when a section change was refused", async () => {
     vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
       batch([row("night-hike-club")], { status: "in_review" }),
     );
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+      {
+        name: "night-hike-club",
+        garment_profile: "comfort-colors-1717",
+        design: "night-hike-club",
+        colour_count: 4,
+        status: "draft",
+        issue_counts: { block: 0, warn: 0 },
+        gestures: [],
+        section: null,
+      },
+    ]);
+    vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
+      available: true,
+      sections: [{ id: 1, title: "Outdoors" }],
+    });
+    vi.spyOn(listingsApi, "patchListing").mockRejectedValue(new Error("could not save"));
     renderPage();
 
-    await screen.findByText("Brief ready");
-    expect(screen.getByText("Start AI Mode in the listing")).toBeInTheDocument();
-    expect(screen.queryByText("Ready to review")).not.toBeInTheDocument();
-  });
+    const picker = await screen.findByRole("combobox", {
+      name: "Shop section for night-hike-club",
+    });
+    fireEvent.change(picker, { target: { value: "Outdoors" } });
 
-  it("says a queued row is waiting for backup while a backup holds the queue", async () => {
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
-      batch([
-        row("night-hike-club", {
-          ai: "queued",
-          queue_position: 1,
-          waiting_for_backup: true,
-          reviewable: false,
-        }),
-      ]),
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't change night-hike-club's section: could not save",
     );
-    renderPage();
-
-    expect(
-      await within(await findRow("night-hike-club")).findByText("Queued, waiting for backup"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/in line/)).not.toBeInTheDocument();
+    expect(picker).toHaveValue("");
   });
 
-  it("shows the queue mid-run: counts, each row's AI and its proposal (UI doc §7)", async () => {
+  it("shows the queue mid-run in the counts, not in the rows (UI doc §7)", async () => {
     vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(MID_RUN));
     renderPage();
 
@@ -163,29 +252,13 @@ describe("BatchSummaryPage", () => {
     expect(screen.getByText(/Drafting one listing at a time/)).toBeInTheDocument();
 
     const done = within(rowFor("night-hike-club"));
-    expect(done.getByText("Brief ready")).toBeInTheDocument();
-    expect(done.getByText("Ready to review")).toBeInTheDocument();
+    expect(screen.queryByText(/in line/)).toBeNull();
+    expect(screen.queryByText(/rate limit reached/)).toBeNull();
     expect(
-      within(rowFor("after-rain-trail-2")).getByText("Stale: brief edited since"),
-    ).toBeVisible();
-    expect(
-      within(rowFor("aurora-switchbacks")).getByRole("status", {
-        name: "AI Mode: Researching the market…",
-      }),
+      within(rowFor("summit-coffee")).getByRole("button", { name: "Retry" }),
     ).toBeInTheDocument();
-    expect(within(rowFor("lake-loop")).getByText("Queued, next in line")).toBeInTheDocument();
-    expect(within(rowFor("pine-ridge-run")).getByText("Queued, 2nd in line")).toBeInTheDocument();
-
-    const failed = within(rowFor("summit-coffee"));
-    expect(
-      failed.getByRole("status", { name: "AI Mode: Market research failed" }),
-    ).toBeInTheDocument();
-    expect(failed.getByText(/rate limit reached/)).toBeInTheDocument();
-    expect(failed.getByText(/The brief is saved\. Retry keeps it\./)).toBeVisible();
-    expect(failed.getByRole("button", { name: "Retry" })).toBeInTheDocument();
 
     const uncreated = within(rowFor("trailhead-sunset"));
-    expect(uncreated.getByText(/the disk is full/)).toBeInTheDocument();
     expect(uncreated.getByRole("button", { name: "Retry" })).toBeInTheDocument();
     // The name is the way into the editor; a row with no listing has none.
     expect(uncreated.queryByRole("link")).toBeNull();
@@ -226,7 +299,6 @@ describe("BatchSummaryPage", () => {
 
     const resume = await screen.findByRole("button", { name: "Resume" });
     expect(control).toHaveBeenCalledWith("b1", "cancel");
-    expect(within(rowFor("lake-loop")).getByText("Stopped. Resume queues it again.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Cancel batch" })).toBeNull();
 
     fireEvent.click(resume);
@@ -321,7 +393,6 @@ describe("BatchSummaryPage", () => {
 
     await screen.findAllByText("after-rain-trail-2");
     const cancelled = within(rowFor("after-rain-trail-2"));
-    expect(cancelled.getByText("Cancelled for deploy. Retry drafts it again.")).toBeVisible();
     expect(counts()).toContain("1 cancelled for deploy");
     expect(counts()).toContain("0 need retry");
     expect(screen.queryByRole("button", { name: "Resume" })).toBeNull();
@@ -379,7 +450,6 @@ describe("BatchSummaryPage", () => {
     await screen.findByText("old-mill-run");
     const deleted = within(rowFor("old-mill-run"));
     expect(screen.getByText("old-mill-run").closest("s")).not.toBeNull();
-    expect(deleted.getByText("Listing deleted. Its AI work was cancelled.")).toBeInTheDocument();
     expect(deleted.queryByRole("link")).toBeNull();
     expect(counts()).toContain("1 deleted");
   });
