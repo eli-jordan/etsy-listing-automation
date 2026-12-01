@@ -79,3 +79,4 @@ so the trade-off remains visible.
 | 0059 | [Deploy a batch's reviewed listings as their own scope](0059-deploy-a-batchs-reviewed-listings-as-their-own-scope.md) | 2026-11-24 |
 | 0060 | [Back up the workspace with restic from the app](0060-back-up-the-workspace-with-restic-from-the-app.md) | 2026-11-23 |
 | 0061 | [Group backup retention by workspace ID](0061-group-backup-retention-by-workspace-id.md) | 2026-11-24 |
+| 0062 | [Keep Printify's placement unless the listing pins one](0062-keep-printify-placement-unless-the-listing-pins-one.md) | 2026-12-01 |

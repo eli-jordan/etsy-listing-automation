@@ -521,6 +521,30 @@ describe("buildComparison: drifted fields", () => {
     expect(buildComparison(p).drifted.map((field) => field.key)).toEqual(["etsy:title"]);
   });
 
+  it("carries a moved design placement's values so they can be pinned", () => {
+    const live = { x: 0.5, y: 0.42, scale: 0.9, angle: 0 };
+    const p = plan([
+      stage({
+        stage: "printify_product",
+        drift: [
+          {
+            path: "placement.on-dark",
+            last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
+            live,
+            last_applied_label: "x 0.500, y 0.350, scale 0.800",
+            live_label: "x 0.500, y 0.420, scale 0.900",
+          },
+        ],
+      }),
+    ]);
+
+    expect(buildComparison(p).drifted[0]).toMatchObject({
+      label: "Design placement (on-dark) in Printify",
+      live: "x 0.500, y 0.420, scale 0.900",
+      placement: { designKey: "on-dark", values: live },
+    });
+  });
+
   it("labels Printify-only drift as Printify's", () => {
     const p = plan([stage({ stage: "printify_product", drift: [titleDrift] })]);
 

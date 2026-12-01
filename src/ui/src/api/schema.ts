@@ -4015,6 +4015,13 @@ export interface components {
        * @description The resolved plan's filename stem, for display.
        */
       pricing_plan_name?: string | null;
+      /**
+       * Printify Placement
+       * @default {}
+       */
+      printify_placement: {
+        [key: string]: components["schemas"]["PrintifyPlacement"];
+      };
       /** Printify Product Id */
       printify_product_id?: string | null;
       /**
@@ -5092,6 +5099,26 @@ export interface components {
       print_providers: string[];
       /** Problem */
       problem: string | null;
+    };
+    /**
+     * PrintifyPlacement
+     * @description Printify's own image coordinates: ``x``/``y`` place the design's centre
+     *     as a fraction of the print area's width and height, ``scale`` is the
+     *     design's width as a fraction of the print area's width, ``angle`` is in
+     *     whole degrees, the only angle Printify accepts.
+     */
+    PrintifyPlacement: {
+      /**
+       * Angle
+       * @default 0
+       */
+      angle: number;
+      /** Scale */
+      scale: number;
+      /** X */
+      x: number;
+      /** Y */
+      y: number;
     };
     /**
      * ProductSnapshot

@@ -88,20 +88,54 @@ function DriftWarning({
   );
 }
 
+function PlacementConflicts({
+  moved,
+  onUsePrintify,
+}: {
+  moved: DriftedField[];
+  onUsePrintify: ((field: DriftedField) => void) | undefined;
+}) {
+  return moved.map((field) => (
+    <div key={field.key} className="dv-callout dv-callout--drift" role="status">
+      <DriftIcon />
+      <div>
+        <strong>The design was moved in Printify.</strong> Printify has it at {field.live}, but this
+        listing pins it at {field.after}. Apply will move it back to the listing&rsquo;s placement.
+        {onUsePrintify && (
+          <div className="dv-callout__remedy">
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => onUsePrintify(field)}
+            >
+              Use Printify&rsquo;s placement
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  ));
+}
+
 export function Callouts({
   plan,
   comparison,
   applied,
   onRevealDrift,
+  onUsePrintifyPlacement,
 }: {
   plan: PlanDTO;
   comparison: Comparison;
   applied: boolean;
   onRevealDrift?: (field: DriftedField) => void;
+  /** Pins Printify's placement in the listing, so apply leaves the design where it is. */
+  onUsePrintifyPlacement?: (field: DriftedField) => void;
 }) {
   const hasWork = plan.stage_plans.some(stageWillRun);
   const blocked = plan.stage_plans.filter((stage) => stageBlocked(stage) !== null);
   const { drifted } = comparison;
+  const moved = drifted.filter((field) => field.placement);
+  const otherDrift = drifted.filter((field) => !field.placement);
 
   if (applied) {
     return (
@@ -161,7 +195,8 @@ export function Callouts({
         );
       })}
 
-      {drifted.length > 0 && <DriftWarning drifted={drifted} onReveal={onRevealDrift} />}
+      {otherDrift.length > 0 && <DriftWarning drifted={otherDrift} onReveal={onRevealDrift} />}
+      <PlacementConflicts moved={moved} onUsePrintify={onUsePrintifyPlacement} />
     </div>
   );
 }

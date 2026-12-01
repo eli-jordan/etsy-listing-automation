@@ -28,6 +28,7 @@ from etsy_listings.core.config.media import MediaEntry as MediaEntry
 from etsy_listings.core.config.media import TemplateMediaEntry as TemplateMediaEntry
 from etsy_listings.core.config.money import Money, require_currency
 from etsy_listings.core.config.pricing_plan import PricingPlan
+from etsy_listings.core.config.printify_placement import PrintifyPlacement
 from etsy_listings.core.config.template_positions import TemplatePositions
 
 EMPTY_DRAFT: Final[dict[str, Any]] = {
@@ -206,6 +207,9 @@ class Listing(BaseModel):
     """After ``colors``, deliberately: pydantic validates in field order, and
     a colour key is checked against the colours the listing sells, so this
     field's error lands on ``design`` itself (``_design_keys``)."""
+    printify_placement: dict[str, PrintifyPlacement] = {}
+    """Keyed like ``design``. A design key left out keeps whatever placement its
+    Printify print area has (ADR-0062)."""
     brief: str
     prices: dict[str, Money] = {}
     """Per-size overrides on top of ``pricing_plan``; without a plan they must cover every size."""
@@ -228,6 +232,20 @@ class Listing(BaseModel):
     ) -> dict[str, str | None]:
         _refuse_malformed_design(design, info.data.get("colors"))
         return design
+
+    @field_validator("printify_placement")
+    @classmethod
+    def _placement_keys(
+        cls, placement: dict[str, PrintifyPlacement], info: ValidationInfo
+    ) -> dict[str, PrintifyPlacement]:
+        design = info.data.get("design") or {}
+        strays = sorted(key for key in placement if key not in design)
+        if strays:
+            raise ValueError(
+                f"printify_placement.{strays[0]} names no design -- each key must be a key "
+                f"of design:"
+            )
+        return placement
 
     @model_validator(mode="after")
     def _validate(self, info: ValidationInfo) -> Listing:

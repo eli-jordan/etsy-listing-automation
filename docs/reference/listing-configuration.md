@@ -44,6 +44,24 @@ size that no colour offers is also refused. A missing colour/size cell is
 reported and skipped, because the printer may offer a sparse matrix. See
 [resolve.py](../../src/etsy_listings/core/clients/printify/resolve.py).
 
+## Printify print placement
+
+`printify_placement` is optional and keyed like `design`. Each entry pins where
+that design prints in its Printify print area, in Printify's own coordinates:
+`x` and `y` place the design's centre as fractions of the print area's width
+and height, `scale` is the design's width as a fraction of the print area's
+width, and `angle` is in degrees (default 0). A key that names no design is
+refused, as are two keys that print the same file with different placements,
+because Printify prints that file from one print area.
+
+A design with no entry keeps whatever placement its Printify print area has:
+an update re-sends Printify's current values instead of centring the design,
+and moving it in Printify is not drift. A pinned design moved in Printify is
+drift. `plan` warns, apply moves it back, and the deploy page's "Use
+Printify's placement" pins Printify's values in the listing instead. See
+[ADR-0062](../adr/0062-keep-printify-placement-unless-the-listing-pins-one.md)
+and [product_placement.py](../../src/etsy_listings/core/engine/stages/product_placement.py).
+
 ## Etsy resource names
 
 A shop section is chosen by name per listing; it has no shop-wide default.

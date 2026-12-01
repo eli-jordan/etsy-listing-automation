@@ -8,7 +8,7 @@ import {
   isReviewedScope,
   markRunSeen,
 } from "../api/runs";
-import { getListing, tryGetListing } from "../api/listings";
+import { getListing, patchListing, tryGetListing } from "../api/listings";
 import { sceneSource } from "../media";
 import { stageWillRun, type ListingDetail } from "../types";
 import { buildComparison, type DriftedField } from "./deploy/comparison";
@@ -276,6 +276,18 @@ export function DeployPage() {
     if (field.expandable) setOpenDrift(field.key);
     scrollToDriftRow(field.key);
   };
+  const pinPrintifyPlacement = async ({ placement }: DriftedField) => {
+    if (!placement) return;
+    try {
+      await patchListing(name, {
+        printify_placement: { [placement.designKey]: placement.values },
+      });
+    } catch {
+      setStatus("Could not save Printify's placement to this listing. Try again.");
+      return;
+    }
+    await startFreshPlan();
+  };
   const { total: previewsTotal, done: previewsDone } = previewCounts(state);
   const appliedStepCount = state.plan?.stage_plans.filter(stageWillRun).length ?? 0;
 
@@ -341,7 +353,13 @@ export function DeployPage() {
               plan={state.plan}
               comparison={comparison}
               applied={phase === "applied"}
-              {...(applyFocused ? {} : { onRevealDrift: revealDrift })}
+              {...(applyFocused
+                ? {}
+                : {
+                    onRevealDrift: revealDrift,
+                    onUsePrintifyPlacement: (field: DriftedField) =>
+                      void pinPrintifyPlacement(field),
+                  })}
             />
             {applyFocused ? (
               <details className="dv-approved-comparison">

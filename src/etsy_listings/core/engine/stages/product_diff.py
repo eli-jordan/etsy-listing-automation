@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from etsy_listings.core.clients.printify.models import Product
+from etsy_listings.core.config.printify_placement import PrintifyPlacement
 from etsy_listings.core.engine.change import (
     Action,
     Change,
@@ -17,8 +18,14 @@ from etsy_listings.core.engine.change import (
 from etsy_listings.core.engine.lock import short_digest
 from etsy_listings.core.engine.stages.product_document import (
     AppliedProduct,
+    ArtworkGroup,
     PrintifyProductDesired,
     money,
+)
+from etsy_listings.core.engine.stages.product_placement import (
+    PlacementConflict,
+    conflicts,
+    live_placement,
 )
 
 __all__ = ["compare"]
@@ -30,9 +37,9 @@ def compare(
     live: Product | None,
 ) -> Verdict:
     wanted = desired.applied()
-    changes = _changes(desired, wanted, was)
+    changes = _changes(desired, wanted, was) + _placement_changes(desired, was, live)
     reason = _reason(was, live, changes)
-    drift_found = _drift(was, live)
+    drift_found = _drift(was, live) + _placement_drift(conflicts(desired, was, live))
     if reason is None:
         return Verdict.no_work(drift=drift_found)
     return Verdict.work(
@@ -105,7 +112,7 @@ def _print_area_changes(wanted: AppliedProduct, was: AppliedProduct) -> list[Cha
     changes: list[Change] = []
     for area in wanted.print_areas:
         before = previous.get(area.design_hash)
-        if before != area:
+        if before is None or before.variant_ids != area.variant_ids:
             changes.append(
                 FieldChange(
                     path=_area_path(area.design_hash),
@@ -123,6 +130,49 @@ def _print_area_changes(wanted: AppliedProduct, was: AppliedProduct) -> list[Cha
 
 def _area_path(design_hash: str) -> str:
     return f"print_areas.{short_digest(design_hash)}"
+
+
+def _placement_changes(
+    desired: PrintifyProductDesired, was: AppliedProduct | None, live: Product | None
+) -> tuple[Change, ...]:
+    """Only pinned placements: an unpinned print area keeps whatever Printify has."""
+    if was is None:
+        return ()
+    previous = {area.design_hash: area.placement for area in was.print_areas}
+    changes: list[Change] = []
+    for group in desired.groups:
+        current = live_placement(desired, group, live) or previous.get(group.design_hash)
+        changes.extend(_repinned(group, current))
+    return tuple(changes)
+
+
+def _repinned(group: ArtworkGroup, current: PrintifyPlacement | None) -> tuple[Change, ...]:
+    pin = group.placement
+    if pin is None or current is None or pin.matches(current):
+        return ()
+    return tuple(
+        FieldChange(path=_placement_path(key), before=current.label(), after=pin.label())
+        for key in group.placement_keys
+    )
+
+
+def _placement_drift(found: tuple[PlacementConflict, ...]) -> tuple[Drift, ...]:
+    """``live`` carries the values themselves, so a reviewer can pin them."""
+    return tuple(
+        Drift(
+            path=_placement_path(key),
+            last_applied=conflict.last_applied.model_dump(),
+            live=conflict.live.model_dump(),
+            last_applied_label=conflict.last_applied.label(),
+            live_label=conflict.live.label(),
+        )
+        for conflict in found
+        for key in conflict.group.placement_keys
+    )
+
+
+def _placement_path(design_key: str) -> str:
+    return f"placement.{design_key}"
 
 
 def _drift(was: AppliedProduct | None, live: Product | None) -> tuple[Drift, ...]:

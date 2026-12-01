@@ -216,7 +216,7 @@
     },
     {
       "name": "deploy-drift",
-      "frames": 3,
+      "frames": 4,
       "brief": "design/scenes/deploy-drift/_brief.md",
       "description": "Three directions for showing Etsy drift on the deploy page; A (field lens) won and is built in Callouts and ComparisonView.",
       "note": "**A is built.** It mounts the shipped `Callouts` and `ComparisonView`. B and C are the directions that were not chosen.\n\nA's fixture has a wording edit, a description edit and a setting Printify re-attached. B and C still show the `&#39;` case, which the decoding fix has since removed."
@@ -1493,6 +1493,17 @@
       "description": "Not chosen, A won. A top ledger names each exact difference; clicking a field replaces its two columns with one full-width unified diff.",
       "variantGroup": "deploy-drift",
       "variant": "c"
+    },
+    {
+      "id": "deploy-drift/d-placement-conflict",
+      "file": "design/scenes/deploy-drift/d-placement-conflict.tsx",
+      "kind": "tsx",
+      "scene": "deploy-drift",
+      "title": "D · Placement moved in Printify",
+      "viewport": "monitor",
+      "description": "Built: a pinned design placement moved in Printify, warned on and resolvable with Use Printify's placement.",
+      "variantGroup": "deploy-drift",
+      "variant": "d"
     },
     {
       "id": "deploy-open-etsy/a-footer",

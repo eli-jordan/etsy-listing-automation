@@ -460,3 +460,28 @@ def test_an_incomplete_listing_still_cannot_contradict_itself(
     with pytest.raises(ValidationError) as exc:
         Listing.model_validate({**BASE, **over}, context={"currency": "NOK"})
     assert expected_in_message in str(exc.value)
+
+
+# ------------------------------------------------------ printify placement
+
+
+def test_a_printify_placement_is_keyed_like_design() -> None:
+    data = {**BASE, "printify_placement": {"default": {"x": 0.5, "y": 0.4, "scale": 0.85}}}
+
+    listing = Listing.model_validate(data, context={"currency": "NOK"})
+
+    assert listing.printify_placement["default"].y == 0.4
+
+
+def test_a_printify_placement_for_no_design_is_refused() -> None:
+    data = {**BASE, "printify_placement": {"on-dark": {"x": 0.5, "y": 0.4, "scale": 0.85}}}
+
+    with pytest.raises(ValidationError, match=r"printify_placement\.on-dark names no design"):
+        Listing.model_validate(data, context={"currency": "NOK"})
+
+
+def test_a_printify_placement_needs_a_positive_scale() -> None:
+    data = {**BASE, "printify_placement": {"default": {"x": 0.5, "y": 0.4, "scale": 0}}}
+
+    with pytest.raises(ValidationError, match="scale"):
+        Listing.model_validate(data, context={"currency": "NOK"})
