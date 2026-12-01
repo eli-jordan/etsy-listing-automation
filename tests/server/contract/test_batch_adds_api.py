@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.batches import BatchStore
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -173,3 +174,16 @@ class TestEditAndConfirmAnAdd:
 
         assert client.get(f"/api/staging/{staged['id']}").status_code == 404
         assert client.get("/api/batches").json() == []
+
+    def test_a_confirm_after_the_batch_record_went_is_a_409(
+        self, client: TestClient, workspace: Workspace
+    ) -> None:
+        batch = _batch(client, ("a.png", png(1)))
+        staged = _ok(_add(client, batch["id"], ("b.png", png(2))))
+        BatchStore(workspace).remove(batch["id"])
+
+        refused = client.post(f"/api/staging/{staged['id']}/confirm")
+
+        assert refused.status_code == 409
+        assert "no longer exists" in refused.json()["detail"]
+        assert workspace.listing_names() == ["a", "take-a-hike"]

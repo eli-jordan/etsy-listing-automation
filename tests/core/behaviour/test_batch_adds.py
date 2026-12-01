@@ -12,6 +12,7 @@ import contextlib
 import json
 import os
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -52,6 +53,7 @@ from etsy_listings.core.batches import (
     ConfirmRefusedError,
     StagingRefusedError,
     StagingStore,
+    Upload,
     review,
 )
 from etsy_listings.core.workspace.workspace import Workspace
@@ -199,6 +201,22 @@ class TestConfirmAnAdd:
         assert workspace.staging_ids() == [session.id]
 
 
+class TestBatchGone:
+    def test_a_confirm_after_the_batch_record_went_is_refused_with_nothing_created(
+        self, workspace: Workspace, records: BatchRecords, queue: BatchQueue
+    ) -> None:
+        batch = _batch(workspace, records, queue, ("a.png", png(1)))
+        session = stage_batch_upload(records, batch.id, uploads(("b.png", png(2))))
+        records.batches.remove(batch.id)
+
+        with pytest.raises(ConfirmRefusedError, match="no longer exists"):
+            confirm_batch(workspace, records, session.id, queue=queue)
+
+        assert workspace.batch_ids() == []
+        assert workspace.listing_names() == ["a", "take-a-hike"]
+        assert not workspace.design_file("b").exists()
+
+
 class TestConfirmingTwice:
     def test_a_second_confirm_finds_the_add_gone_and_creates_nothing(
         self, workspace: Workspace, records: BatchRecords, queue: BatchQueue
@@ -330,6 +348,27 @@ class TestDesignsAlreadyInTheBatch:
 
 
 class TestOneAddPerBatch:
+    def test_an_add_staged_meanwhile_is_found_again_before_saving(
+        self, workspace: Workspace, records: BatchRecords, queue: BatchQueue
+    ) -> None:
+        """Both adds pass the first check; the one whose upload ends second is refused by the
+        check repeated under the batch's lock, and leaves nothing behind."""
+        batch = _batch(workspace, records, queue, ("a.png", png(1)))
+        first: list[str] = []
+
+        class Meanwhile(BytesIO):
+            def read(self, size: int | None = -1, /) -> bytes:
+                if not first:
+                    other = stage_batch_upload(records, batch.id, uploads(("c.png", png(3))))
+                    first.append(other.id)
+                return super().read(size)
+
+        with pytest.raises(AddPendingError) as refused:
+            stage_batch_upload(records, batch.id, [Upload("b.png", Meanwhile(png(2)))])
+
+        assert refused.value.session == first[0]
+        assert workspace.staging_ids() == first
+
     def test_a_second_add_is_refused_while_one_is_pending_and_the_batch_names_it(
         self, workspace: Workspace, records: BatchRecords, queue: BatchQueue
     ) -> None:
