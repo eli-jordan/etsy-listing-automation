@@ -25,3 +25,10 @@ export function destination(entry: BatchIndexEntry): string {
   const id = encodeURIComponent(entry.id);
   return entry.kind === "staging" ? `/batches/staging/${id}` : `/batches/${id}`;
 }
+
+/** Add designs reopens a batch's unfinished add, or starts an upload bound to the batch. */
+export function addDesignsPath(batchId: string, pendingAdd: string | null | undefined): string {
+  return pendingAdd
+    ? `/batches/staging/${encodeURIComponent(pendingAdd)}`
+    : `/batches/${encodeURIComponent(batchId)}/add`;
+}

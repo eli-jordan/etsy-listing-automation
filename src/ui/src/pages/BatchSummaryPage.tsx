@@ -28,6 +28,7 @@ import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
 import { useIsPhone } from "../phone/usePhone";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
+import { addDesignsPath } from "./batches/batchIndex";
 
 export const POLL_MS = 2000;
 
@@ -266,6 +267,24 @@ function PhoneRowCard({
   );
 }
 
+function AddDesignsLink({ batch }: { batch: BatchDetail }) {
+  return (
+    <Link className="btn btn-secondary" to={addDesignsPath(batch.id, batch.pending_add)}>
+      + Add designs
+    </Link>
+  );
+}
+
+function PendingAdd({ batch }: { batch: BatchDetail }) {
+  if (!batch.pending_add) return null;
+  return (
+    <p className="bc-small" style={{ margin: "0 0 var(--space-3)" }}>
+      <strong>Add designs in progress</strong> ·{" "}
+      <Link to={addDesignsPath(batch.id, batch.pending_add)}>Continue</Link>
+    </p>
+  );
+}
+
 export function BatchSummaryPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
@@ -379,6 +398,7 @@ export function BatchSummaryPage() {
           <h1 className="page-head__title">Batch</h1>
         )}
         <div className="page-head__actions">
+          {batch && <AddDesignsLink batch={batch} />}
           {busy ? (
             <button
               type="button"
@@ -409,6 +429,7 @@ export function BatchSummaryPage() {
 
       {batch && (
         <>
+          <PendingAdd batch={batch} />
           <div className="bc-progress" aria-hidden="true">
             {segments.map(([n, color]) => (
               <span key={color} style={{ width: `${(n / total) * 100}%`, background: color }} />

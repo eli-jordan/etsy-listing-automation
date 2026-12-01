@@ -5,6 +5,7 @@ import * as batchesApi from "../api/batches";
 import * as listingsApi from "../api/listings";
 import * as runsApi from "../api/runs";
 import { runSummary } from "../test/helpers";
+import { onPhone } from "../test/touch";
 import type { BatchDetail, BatchRow } from "../api/batches";
 import type { ListingSummary, WorkflowStep } from "../types";
 import { BatchSummaryPage, POLL_MS } from "./BatchSummaryPage";
@@ -594,5 +595,46 @@ describe("BatchSummaryPage, a created listing's name", () => {
     expect(await screen.findByRole("button", { name: "Deploy reviewed (0)" })).toBeDisabled();
     fireEvent.click(await screen.findByRole("button", { name: /View batch progress/ }));
     expect(await screen.findByText("Deploy review page")).toBeInTheDocument();
+  });
+});
+
+describe("BatchSummaryPage, adding designs", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("opens the upload bound to this batch when no add is unfinished", async () => {
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { pending_add: null }));
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "+ Add designs" })).toHaveAttribute(
+      "href",
+      "/batches/b1/add",
+    );
+    expect(screen.queryByText(/Add designs in progress/)).toBeNull();
+  });
+
+  it("says an add is in progress, and Continue and Add designs reopen it", async () => {
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { pending_add: "s9" }));
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "+ Add designs" })).toHaveAttribute(
+      "href",
+      "/batches/staging/s9",
+    );
+    expect(screen.getByText("Add designs in progress")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
+      "href",
+      "/batches/staging/s9",
+    );
+  });
+
+  it("keeps Add designs on a phone, where the batch page is its only home", async () => {
+    onPhone();
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { pending_add: null }));
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: "+ Add designs" })).toHaveAttribute(
+      "href",
+      "/batches/b1/add",
+    );
   });
 });
