@@ -1,8 +1,9 @@
 # Batches section implementation plan
 
 Written 2026-12-01 from the [specification](spec.md) and the
-[interactions document](interactions.md). Status: not started. This plan owns
-the delivery sequence. The spec owns requirements and the interactions
+[interactions document](interactions.md). Status: implemented as a stacked PR
+series, in review (2026-12-01). This plan owns the delivery sequence. The spec
+owns requirements and the interactions
 document owns UI behaviour, so cite their sections rather than restating them.
 
 The clickable source is the **Batches Page** board
@@ -30,15 +31,22 @@ mode. Frames A to C are discarded directions. Screenshots for comparison are in
 
 Commit the spec, the interactions document, the screenshots, the
 `batches-index-lofi` scene, the board, the manifest and this plan as
-documentation before implementation. That commit is the stack base. Each PR is
-based on the preceding tip.
+documentation before implementation. That commit is the stack base (`8b88a92e`).
+Each PR is based on the preceding tip. Every delegate ran on `claude-opus-5-5`
+at medium effort (P0). CI passed on each PR's final head, and the GitHub e2e
+workflow passed on PR 3's head, which holds the whole stack
+([run 46743967049](https://github.com/eli-jordan/etsy-listing-automation/actions/runs/46743967049)).
 
 | PR | Title | Difficulty | Branch | Link |
 |---|---|---|---|---|
-| 0 | Stack base: docs and mockups | — | `feat/batches-toplevel-add-designs` | |
-| 1 | Batches as a top-level section | standard | `feat/batches-1-section` | |
-| 2 | Adding designs to a batch: core and API | hard | `feat/batches-2-add-core` | |
-| 3 | Adding designs to a batch: UI | standard | `feat/batches-3-add-ui` | |
+| 0 | Stack base: docs and mockups | — | `feat/batches-toplevel-add-designs` | [#274](https://github.com/eli-jordan/etsy-listing-automation/pull/274) |
+| 1 | Batches as a top-level section | standard | `feat/batches-1-section` | [#275](https://github.com/eli-jordan/etsy-listing-automation/pull/275) |
+| 2 | Adding designs to a batch: core and API | hard | `feat/batches-2-add-core` | [#276](https://github.com/eli-jordan/etsy-listing-automation/pull/276) |
+| 3 | Adding designs to a batch: UI | standard | `feat/batches-3-add-ui` | [#277](https://github.com/eli-jordan/etsy-listing-automation/pull/277) |
+
+PR 1's finish added three commits after PR 2 was built on it. PR 2 took them
+with a `--no-ff` merge rather than a rebase, because PR 3 already stood on PR
+2's tip; PR 3 was then rebased onto that merge before its own build report.
 
 Size: aim for under about 1,500 changed lines per PR, not counting the
 regenerated OpenAPI and client files and lockfiles. A PR that cannot fit splits
@@ -199,3 +207,8 @@ Exit when:
 | G2 | `uv run pytest -m browser` passes, after `npm run build` in `src/ui`. |
 | G3 | CI is green on the PR's final head. |
 | G4 | The GitHub e2e workflow passes on the PR's final head, where the PR section asks for it. One run at a time. |
+
+## Follow-ups
+
+- **Add more PNGs** on the staging page in append mode, drawn in the `add-designs` frame but outside this plan's scope.
+- A new batch's default label shows the time in UTC, an hour off the batch page's local *Created* time (`_default_label` in `core/batches/staging.py`). Found while capturing PR 3's screenshots; it predates this feature.
