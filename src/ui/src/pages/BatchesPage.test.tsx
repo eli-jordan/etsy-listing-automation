@@ -52,7 +52,14 @@ const ENTRIES: BatchIndexEntry[] = [
     created_at: at(0),
   }),
   entry({ id: "b2", label: "Autumn trail drop", listing_template: "trail-hoodie", listings: 8 }),
-  entry({ id: "b3", label: "Spring restock", status: "stopped", listings: 6, failures: 1 }),
+  entry({
+    id: "b3",
+    label: "Spring restock",
+    status: "stopped",
+    listings: 6,
+    failures: 1,
+    pending_add: "a3",
+  }),
   entry({
     id: "b4",
     label: "Summer basics",
@@ -173,10 +180,17 @@ describe("BatchesPage", () => {
     );
   });
 
-  it("offers no Add designs until adding designs ships (plan, PR 1)", async () => {
+  it("offers Add designs on each batch, reopening an unfinished add", async () => {
     await loaded();
 
-    expect(screen.queryByText(/Add designs/)).toBeNull();
+    const addTo = (label: string) =>
+      within(rowFor(label)).getByRole("link", { name: "+ Add designs" });
+    expect(addTo("Autumn trail drop")).toHaveAttribute("href", "/batches/b2/add");
+    expect(addTo("Spring restock")).toHaveAttribute("href", "/batches/staging/a3");
+    expect(within(rowFor("Winter staging")).queryByText(/Add designs/)).toBeNull();
+
+    fireEvent.click(addTo("Spring restock"));
+    expect(screen.getByTestId("where")).toHaveTextContent("/batches/staging/a3");
   });
 
   it("searches label and template name, ignoring case", async () => {

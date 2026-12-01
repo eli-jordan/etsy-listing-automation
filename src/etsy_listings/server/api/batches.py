@@ -6,6 +6,8 @@ listing's document lock (``core/workspace/listing_documents.py``).
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -58,7 +60,12 @@ def _queue(request: Request) -> BatchQueue:
 def _staging_detail(request: Request, session: StagingSession) -> StagingDetail:
     workspace = app_state.workspace(request)
     reviewed = review(workspace, session)
+    batch = (
+        app_state.batch_store(request).load(session.batch) if session.batch is not None else None
+    )
     return StagingDetail(
+        batch=session.batch,
+        batch_label=batch.label if batch is not None else None,
         ai_blocked=_queue(request).blocked(),
         id=session.id,
         listing_template=session.listing_template,
@@ -76,6 +83,7 @@ def _staging_detail(request: Request, session: StagingSession) -> StagingDetail:
                 note=row.note,
                 suggestion=row.suggestion,
                 reuse=row.reuse,
+                in_batch=row.in_batch,
             )
             for row in reviewed.rows
         ],
@@ -133,7 +141,13 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
         rows=rows,
         concurrency=concurrency,
         status=standing(batch.rows).status,
+        pending_add=_pending_add(request, batch.id),
     )
+
+
+def _pending_add(request: Request, batch_id: str) -> str | None:
+    pending = app_state.staging_store(request).adding_to(batch_id)
+    return pending.id if pending is not None else None
 
 
 @router.post(
@@ -147,19 +161,48 @@ def create_staging(
     files: list[UploadFile] | None = None,
 ) -> StagingDetail:
     """Stage one ZIP or loose PNGs (spec, *Accepted input*)."""
-    received = [Upload(filename=f.filename or "unnamed.png", stream=f.file) for f in files or []]
-    try:
+    with _refusals():
         session = batch_staging.stage_upload(
-            app_state.staging_store(request),
-            listing_template,
-            received,
+            app_state.staging_store(request), listing_template, _uploads(files)
         )
+    return _staging_detail(request, session)
+
+
+@router.post(
+    "/api/batches/{batch_id}/staging",
+    response_model=StagingDetail,
+    responses={
+        409: {"description": "The batch already has an unfinished add"},
+        422: {"model": StagingRefusal},
+    },
+)
+def add_to_batch(
+    request: Request, batch_id: str, files: list[UploadFile] | None = None
+) -> StagingDetail:
+    """Stage designs to add to the batch, against its frozen template. Refused
+    while the batch has an unfinished add, which ``pending_add`` names."""
+    with _refusals():
+        session = batch_staging.stage_batch_upload(
+            BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+            batch_id,
+            _uploads(files),
+        )
+    return _staging_detail(request, session)
+
+
+def _uploads(files: list[UploadFile] | None) -> list[Upload]:
+    return [Upload(filename=f.filename or "unnamed.png", stream=f.file) for f in files or []]
+
+
+@contextmanager
+def _refusals() -> Iterator[None]:
+    try:
+        yield
     except StagingRefusedError as exc:
         refusal = StagingRefusal(message=exc.message, remedy=exc.remedy)
         raise HTTPException(status_code=422, detail=refusal.model_dump()) from exc
     except ConfigLoadError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return _staging_detail(request, session)
 
 
 @router.get("/api/staging/{session_id}", response_model=StagingDetail)
@@ -174,7 +217,7 @@ def get_staging(request: Request, session_id: str) -> StagingDetail:
 @router.patch("/api/staging/{session_id}", response_model=StagingDetail)
 def patch_staging(request: Request, session_id: str, body: StagingPatch) -> StagingDetail:
     """Edit the label, type names, remove rows. Every edit moves the
-    session's expiry to seven days from now."""
+    session's expiry to seven days from now. An add's label is refused."""
     session = batch_staging.edit_staging(
         app_state.workspace(request),
         app_state.staging_store(request),
@@ -285,8 +328,8 @@ def resume_batch(request: Request, batch_id: str) -> BatchDetail:
 
 @router.get("/api/batches", response_model=list[BatchIndexEntry])
 def list_batches(request: Request) -> list[BatchIndexEntry]:
-    """Recent batches (UI doc §2): every batch, and every staging session
-    not confirmed yet, newest first, each with its derived status."""
+    """The Batches page: every batch, and every staging session not confirmed
+    yet except an add, newest first, each with its derived status."""
     return [
         _index_entry(entry)
         for entry in batch_workflow.recent_batches(
@@ -324,6 +367,7 @@ def _index_entry(entry: RecentBatch) -> BatchIndexEntry:
         reviewed=counts.reviewed,
         undrafted=counts.undrafted,
         failures=counts.failures,
+        pending_add=entry.pending_add,
     )
 
 
@@ -344,7 +388,7 @@ def delete_batch(request: Request, batch_id: str) -> Response:
     and running work is cancelled first, then only the record goes."""
     batch_workflow.delete_batch(
         app_state.workspace(request),
-        app_state.batch_store(request),
+        BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
         batch_id,
         queue=_queue(request),
     )

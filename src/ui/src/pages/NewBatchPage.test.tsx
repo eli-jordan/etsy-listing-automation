@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import * as templatesApi from "../api/listingTemplates";
 import type { ListingTemplateSummary } from "../types";
@@ -162,5 +162,92 @@ describe("NewBatchPage", () => {
 
     expect(await screen.findByText(/There are no listing templates yet/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Choose files…" })).toBeDisabled();
+  });
+});
+
+function aBatch(over: Partial<batchesApi.BatchDetail> = {}): batchesApi.BatchDetail {
+  return {
+    id: "b1",
+    label: "Black History Month",
+    listing_template: "heavyweight-tee",
+    created_at: "2026-11-26T09:10:00",
+    rows: [],
+    concurrency: 1,
+    status: "in_review",
+    pending_add: null,
+    ...over,
+  };
+}
+
+function renderAdd() {
+  return render(
+    <MemoryRouter initialEntries={["/batches/b1/add"]}>
+      <Routes>
+        <Route path="/batches/:id/add" element={<NewBatchPage />} />
+        <Route path="/batches/staging/:id" element={<StagingId />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function StagingId() {
+  return <p>staging {useParams().id}</p>;
+}
+
+describe("NewBatchPage adding to a batch", () => {
+  it("names the batch and its template, offers no picker, and stages into the batch", async () => {
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(aBatch());
+    const listTemplates = vi.spyOn(templatesApi, "listListingTemplates").mockResolvedValue([]);
+    const stage = vi
+      .spyOn(batchesApi, "stageIntoBatch")
+      .mockResolvedValue({ id: "add1" } as batchesApi.StagingDetail);
+    const stageNew = vi.spyOn(batchesApi, "stageDesigns");
+    renderAdd();
+
+    expect(await screen.findByRole("heading", { name: "Add designs" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Black History Month" })).toHaveAttribute(
+      "href",
+      "/batches/b1",
+    );
+    expect(screen.getByText(/heavyweight-tee/)).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(listTemplates).not.toHaveBeenCalled();
+
+    const file = png();
+    fireEvent.change(screen.getByLabelText("Design files"), { target: { files: [file] } });
+
+    await screen.findByText("staging add1");
+    expect(stage).toHaveBeenCalledWith("b1", [file]);
+    expect(stageNew).not.toHaveBeenCalled();
+  });
+
+  it("shows a refusal as a new batch does", async () => {
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(aBatch());
+    vi.spyOn(batchesApi, "stageIntoBatch").mockRejectedValue(
+      new batchesApi.StagingRefused({
+        message:
+          "This upload has 31 PNGs. A batch takes up to 25 at a time: choose 25 now and add the rest after.",
+        remedy: "Nothing was uploaded or changed.",
+      }),
+    );
+    renderAdd();
+    await screen.findByRole("heading", { name: "Add designs" });
+
+    fireEvent.change(screen.getByLabelText("Design files"), { target: { files: [png()] } });
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Night Hike.png was not staged.");
+    expect(alert).toHaveTextContent("This upload has 31 PNGs.");
+    expect(screen.getByText("Drop a different ZIP or PNGs")).toBeInTheDocument();
+  });
+
+  it("opens the batch's unfinished add rather than staging a second", async () => {
+    vi.spyOn(batchesApi, "getBatch").mockResolvedValue(aBatch({ pending_add: "add0" }));
+    const stage = vi.spyOn(batchesApi, "stageIntoBatch");
+    renderAdd();
+
+    await screen.findByText("staging add0");
+    expect(stage).not.toHaveBeenCalled();
   });
 });
