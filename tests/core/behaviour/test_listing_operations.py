@@ -241,6 +241,15 @@ class TestEditListing:
         assert written["etsy"]["title"] == "Take A Hike Tee"
         assert written["etsy"]["tags"] == ["hiking"]
 
+    def test_pinning_one_designs_placement_keeps_the_others(self, workspace: Workspace) -> None:
+        """Deploy's "Use Printify's placement" patches only the design that drifted."""
+        art = "designs/take-a-hike.png"
+        _edit(workspace, {"design": {"on-light": art, "on-dark": art}})
+        _edit(workspace, {"printify_placement": {"on-light": {"x": 0.5, "y": 0.4, "scale": 1}}})
+        _edit(workspace, {"printify_placement": {"on-dark": {"x": 0.5, "y": 0.3, "scale": 1}}})
+
+        assert sorted(_document(workspace)["printify_placement"]) == ["on-dark", "on-light"]
+
     def test_an_incomplete_edit_is_written(self, workspace: Workspace) -> None:
         """ADR-0043: clearing the colours and images leaves an incomplete
         listing, which is still the seller's to save."""

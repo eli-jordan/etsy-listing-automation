@@ -34,6 +34,7 @@ function detail(): ListingDetail {
   return {
     garment_profile: "comfort-colors-1717",
     design: { default: "designs/take-a-hike.png" },
+    printify_placement: {},
     colors: ["black"],
     brief: "",
     prices: {},

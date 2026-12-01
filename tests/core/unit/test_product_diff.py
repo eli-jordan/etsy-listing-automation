@@ -13,8 +13,15 @@ from __future__ import annotations
 from decimal import Decimal
 from pathlib import Path
 
-from etsy_listings.core.clients.printify.models import Product, ProductVariant
+from etsy_listings.core.clients.printify.models import (
+    PlacedImage,
+    Placeholder,
+    PrintAreaSpec,
+    Product,
+    ProductVariant,
+)
 from etsy_listings.core.config.money import Money
+from etsy_listings.core.config.printify_placement import PrintifyPlacement
 from etsy_listings.core.engine.change import Drift, FieldChange, ListChange, PriceChange
 from etsy_listings.core.engine.stages.product_diff import compare
 from etsy_listings.core.engine.stages.product_document import (
@@ -386,3 +393,89 @@ def test_a_discontinued_cell_is_reported_never_fatal() -> None:
     actions = compare(desired, None, None).actions
 
     assert any("black/XXXL" in action.description for action in actions)
+
+
+# ------------------------------------------------------------- placement
+
+PINNED = PrintifyPlacement(x=0.5, y=0.35, scale=0.8)
+MOVED = PrintifyPlacement(x=0.5, y=0.42, scale=0.9)
+
+
+def _placed_live(desired: PrintifyProductDesired, placement: PrintifyPlacement) -> Product:
+    image = PlacedImage(
+        id="upload-1", x=placement.x, y=placement.y, scale=placement.scale, angle=placement.angle
+    )
+    area = PrintAreaSpec(
+        variant_ids=tuple(v.id for v in desired.variants),
+        placeholders=(Placeholder(position="front", images=(image,)),),
+    )
+    return _live(desired, print_areas=(area,))
+
+
+def _pinned(placement: PrintifyPlacement | None = PINNED) -> tuple[ArtworkGroup, ...]:
+    group = ArtworkGroup(
+        colours=("black",),
+        design=Path("default.png"),
+        design_hash="sha256:abc",
+        placement=placement,
+        placement_keys=("default",) if placement else (),
+    )
+    return (group,)
+
+
+def test_an_unpinned_design_moved_in_printify_is_left_alone() -> None:
+    desired = _desired()
+
+    comparison = compare(desired, desired.applied(), _placed_live(desired, MOVED))
+
+    assert not comparison.will_run
+    assert comparison.drift == ()
+
+
+def test_a_pinned_design_moved_in_printify_is_drift_that_apply_moves_back() -> None:
+    desired = _desired(groups=_pinned())
+
+    comparison = compare(desired, desired.applied(), _placed_live(desired, MOVED))
+
+    assert comparison.will_run
+    assert comparison.changes == (
+        FieldChange(path="placement.default", before=MOVED.label(), after=PINNED.label()),
+    )
+    assert comparison.drift == (
+        Drift(
+            path="placement.default",
+            last_applied=PINNED.model_dump(),
+            live=MOVED.model_dump(),
+            last_applied_label=PINNED.label(),
+            live_label=MOVED.label(),
+        ),
+    )
+
+
+def test_a_pin_edited_in_the_listing_is_a_change_not_drift() -> None:
+    before = _desired(groups=_pinned(MOVED))
+    desired = _desired(groups=_pinned())
+
+    comparison = compare(desired, before.applied(), _placed_live(desired, MOVED))
+
+    assert comparison.will_run
+    assert [change.path for change in comparison.changes] == ["placement.default"]
+    assert comparison.drift == ()
+
+
+def test_pinning_what_printify_already_has_needs_no_work() -> None:
+    desired = _desired(groups=_pinned(MOVED))
+
+    comparison = compare(desired, _desired().applied(), _placed_live(desired, MOVED))
+
+    assert not comparison.will_run
+    assert comparison.drift == ()
+
+
+def test_a_placement_read_back_with_float_noise_still_matches_its_pin() -> None:
+    desired = _desired(groups=_pinned())
+    noisy = PrintifyPlacement(x=PINNED.x + 1e-7, y=PINNED.y, scale=PINNED.scale)
+
+    comparison = compare(desired, desired.applied(), _placed_live(desired, noisy))
+
+    assert not comparison.will_run

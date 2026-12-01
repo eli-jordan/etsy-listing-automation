@@ -31,6 +31,9 @@
     },
     {
       "frame": "deploy-drift/c-change-ledger"
+    },
+    {
+      "frame": "deploy-drift/d-placement-conflict"
     }
   ]
 }

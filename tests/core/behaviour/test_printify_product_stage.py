@@ -13,7 +13,13 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.clients.printify.fakes import FakeCatalogClient, FakePrintifyClient
-from etsy_listings.core.clients.printify.models import ProductVariant, Shop, VariantSet
+from etsy_listings.core.clients.printify.models import (
+    PlacedImage,
+    ProductSpec,
+    ProductVariant,
+    Shop,
+    VariantSet,
+)
 from etsy_listings.core.engine.apply import execute
 from etsy_listings.core.engine.change import PriceChange
 from etsy_listings.core.engine.context import RunContext
@@ -634,3 +640,113 @@ def test_a_discontinued_cell_is_reported_rather_than_fatal(root, catalog, printi
     assert skipped == ["skip 1 colour/size combination(s) this garment no longer offers: moss/XXXL"]
     # ...and the product is still created, without the cell.
     assert any(a.description.startswith("create ") for a in stage_plan.actions)
+
+
+# --------------------------------------------------------------- placement
+
+PINNED = {"x": 0.5, "y": 0.35, "scale": 0.8}
+MOVED = PlacedImage(id="", x=0.5, y=0.42, scale=0.9)
+
+
+def _move_in_printify(printify: FakePrintifyClient, to: PlacedImage) -> None:
+    live = printify.products["fake-product-1"]
+    areas = tuple(
+        area.model_copy(
+            update={
+                "placeholders": tuple(
+                    placeholder.model_copy(
+                        update={
+                            "images": tuple(
+                                to.model_copy(update={"id": image.id})
+                                for image in placeholder.images
+                            )
+                        }
+                    )
+                    for placeholder in area.placeholders
+                )
+            }
+        )
+        for area in live.print_areas
+    )
+    printify.products["fake-product-1"] = live.model_copy(update={"print_areas": areas})
+
+
+def _placements(spec: ProductSpec) -> set[tuple[float, float, float, float]]:
+    return {
+        (image.x, image.y, image.scale, image.angle)
+        for area in spec.print_areas
+        for placeholder in area.placeholders
+        for image in placeholder.images
+    }
+
+
+def test_an_update_keeps_a_placement_made_in_printify(root, catalog, printify) -> None:
+    ctx = _ctx(root, catalog, printify)
+    lock = _apply(ctx, a_lock())
+    _move_in_printify(printify, MOVED)
+    set_copy(root, title="Take A Hike Tee v2", description="A retro sunset.")
+
+    _apply(ctx, lock)
+
+    assert _placements(printify.updated[-1]) == {(0.5, 0.42, 0.9, 0)}
+
+
+def test_moving_an_unpinned_design_in_printify_needs_no_apply(root, catalog, printify) -> None:
+    ctx = _ctx(root, catalog, printify)
+    lock = _apply(ctx, a_lock())
+    _move_in_printify(printify, MOVED)
+
+    stage_plan = _stage_plan(ctx, lock)
+
+    assert not stage_plan.will_run
+    assert stage_plan.drift == ()
+
+
+def test_a_pinned_placement_is_what_printify_gets(root, catalog, printify) -> None:
+    edit_listing(root, printify_placement={"default": PINNED})
+
+    _apply(_ctx(root, catalog, printify), a_lock())
+
+    assert _placements(printify.created[0]) == {(0.5, 0.35, 0.8, 0)}
+
+
+def test_a_pinned_design_moved_in_printify_is_drift_and_apply_moves_it_back(
+    root, catalog, printify
+) -> None:
+    edit_listing(root, printify_placement={"default": PINNED})
+    ctx = _ctx(root, catalog, printify)
+    lock = _apply(ctx, a_lock())
+    _move_in_printify(printify, MOVED)
+
+    stage_plan = _stage_plan(ctx, lock)
+    _apply(ctx, lock)
+
+    assert [d.path for d in stage_plan.drift] == ["placement.default"]
+    assert stage_plan.drift[0].live == {"x": 0.5, "y": 0.42, "scale": 0.9, "angle": 0}
+    assert _placements(printify.updated[-1]) == {(0.5, 0.35, 0.8, 0)}
+
+
+def test_pinning_printifys_placement_ends_the_drift(root, catalog, printify) -> None:
+    edit_listing(root, printify_placement={"default": PINNED})
+    ctx = _ctx(root, catalog, printify)
+    lock = _apply(ctx, a_lock())
+    _move_in_printify(printify, MOVED)
+
+    edit_listing(root, printify_placement={"default": {"x": 0.5, "y": 0.42, "scale": 0.9}})
+    stage_plan = _stage_plan(ctx, lock)
+
+    assert not stage_plan.will_run
+    assert stage_plan.drift == ()
+
+
+def test_one_file_under_two_keys_with_two_placements_is_refused(root, catalog, printify) -> None:
+    edit_listing(
+        root,
+        design={"default": "designs/take-a-hike.png", "black": "designs/take-a-hike.png"},
+        printify_placement={"default": PINNED, "black": {"x": 0.5, "y": 0.5, "scale": 1}},
+    )
+
+    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
+
+    assert stage_plan.blocked is not None
+    assert "printify_placement.default" in stage_plan.blocked

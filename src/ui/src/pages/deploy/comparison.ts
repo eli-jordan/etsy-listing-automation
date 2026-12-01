@@ -108,6 +108,8 @@ export interface DriftedField {
   live: string;
   after: string;
   expandable: boolean;
+  /** Set on a pinned design placement moved in Printify: what to pin instead. */
+  placement?: { designKey: string; values: Record<string, number> };
 }
 
 export interface Comparison {
@@ -399,17 +401,35 @@ function uniqueDrifts(plan: PlanDTO): { drift: DriftDTO; stagePlan: StagePlanDTO
   return [...found.values()];
 }
 
+const PLACEMENT_PREFIX = "placement.";
+
+function placementOf(drift: DriftDTO): DriftedField["placement"] {
+  if (!drift.path.startsWith(PLACEMENT_PREFIX)) return undefined;
+  return {
+    designKey: drift.path.slice(PLACEMENT_PREFIX.length),
+    values: drift.live as Record<string, number>,
+  };
+}
+
+function placementLabel(designKey: string): string {
+  return designKey === "default"
+    ? "Design placement in Printify"
+    : `Design placement (${designKey}) in Printify`;
+}
+
 function buildDrifted(plan: PlanDTO): DriftedField[] {
   return uniqueDrifts(plan).map(({ drift, stagePlan }) => {
     const source = stagePlan.stage === "printify_product" ? "printify" : "etsy";
+    const placement = source === "printify" ? placementOf(drift) : undefined;
     return {
       key: `${source}:${drift.path}`,
       path: drift.path,
-      label: driftLabel(drift.path, source),
+      label: placement ? placementLabel(placement.designKey) : driftLabel(drift.path, source),
       source,
       live: drift.live_label ?? displayValue(drift.live),
       after: driftAfter(drift, stagePlan),
       expandable: drift.path === "title" || drift.path === "description",
+      ...(placement ? { placement } : {}),
     };
   });
 }

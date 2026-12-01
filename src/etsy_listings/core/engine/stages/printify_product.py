@@ -19,10 +19,11 @@ from etsy_listings.core.clients.printify.resolve import (
     resolve_print_provider,
     resolve_variants,
 )
-from etsy_listings.core.config.artwork import DesignMap, Tone
+from etsy_listings.core.config.artwork import DesignMap, Resolved, Tone, resolve
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.money import Money
+from etsy_listings.core.config.printify_placement import PrintifyPlacement
 from etsy_listings.core.engine.change import Verdict
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile, hash_file
@@ -44,6 +45,7 @@ from etsy_listings.core.engine.stages.product_document import (
     check_garment_unchanged,
     money,
 )
+from etsy_listings.core.engine.stages.product_placement import sent_placements
 from etsy_listings.core.workspace.workspace import Workspace
 
 PRODUCT_ID_KEY = "printify_product_id"
@@ -158,6 +160,7 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
 
         groups = _group_by_design(
             config.design,
+            config.printify_placement,
             profile.colors,
             [variant.colour_slug for variant in resolved.variants],
             paths,
@@ -237,8 +240,6 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
                     group.design.name, group.design.read_bytes()
                 ).id
 
-        spec = _spec(desired, uploads)
-
         if live is None:
             adopted = client.find_product_by_copy(
                 shop_id, title=desired.title, description=desired.description
@@ -247,6 +248,8 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
                 ctx.emit(f"adopting existing product {adopted}")
                 live = client.get_product(shop_id, adopted)
 
+        placements = sent_placements(desired, applied, live)
+        spec = _spec(desired, uploads, placements)
         if live is None:
             ctx.emit(f"creating product ({len(spec.variants)} variants)")
             product = client.create_product(shop_id, spec)
@@ -255,7 +258,7 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
             product = client.update_product(shop_id, live.id, spec, live=live)
 
         return StageApplyResult(
-            applied=desired.applied().model_dump(mode="json"),
+            applied=desired.applied(placements).model_dump(mode="json"),
             remote={PRODUCT_ID_KEY: product.id, UPLOAD_IDS_KEY: uploads},
         )
 
@@ -323,29 +326,78 @@ def resolve_variant_pricing(ctx: RunContext, listing: str) -> ResolvedVariantPri
     )
 
 
+@dataclass
+class _Grouping:
+    design: Path
+    colours: list[str]
+    design_keys: dict[str, None]
+
+
 def _group_by_design(
     design: DesignMap,
+    placements: Mapping[str, PrintifyPlacement],
     tones: Mapping[str, Tone],
     colours: Sequence[str],
     paths: Mapping[str, Path],
 ) -> tuple[ArtworkGroup, ...] | Blocked:
     digests: dict[str, str] = {}
-    groups: dict[str, tuple[Path, list[str]]] = {}
+    groups: dict[str, _Grouping] = {}
     for colour in dict.fromkeys(colours):
-        ref = resolved_design(design, colour, tones, where="the Printify product")
-        if isinstance(ref, Blocked):
-            return ref
+        resolution = resolve(design, colour, tones)
+        if not isinstance(resolution, Resolved):
+            return _unresolved(design, colour, tones)
+        ref = resolution.ref
         if ref not in digests:
             digests[ref] = hash_file(paths[ref])
-        _, grouped = groups.setdefault(digests[ref], (paths[ref], []))
-        grouped.append(colour)
-    return tuple(
-        ArtworkGroup(design=path, design_hash=digest, colours=tuple(grouped))
-        for digest, (path, grouped) in groups.items()
+        grouping = groups.setdefault(digests[ref], _Grouping(paths[ref], [], {}))
+        grouping.colours.append(colour)
+        grouping.design_keys[colour if resolution.source == "colour" else resolution.source] = None
+    built = [_artwork_group(digest, grouping, placements) for digest, grouping in groups.items()]
+    return _all_or_first_blocked(built)
+
+
+def _all_or_first_blocked(
+    built: list[ArtworkGroup | Blocked],
+) -> tuple[ArtworkGroup, ...] | Blocked:
+    blocked = next((group for group in built if isinstance(group, Blocked)), None)
+    return blocked or tuple(group for group in built if isinstance(group, ArtworkGroup))
+
+
+def _unresolved(design: DesignMap, colour: str, tones: Mapping[str, Tone]) -> Blocked:
+    blocked = resolved_design(design, colour, tones, where="the Printify product")
+    assert isinstance(blocked, Blocked)
+    return blocked
+
+
+def _artwork_group(
+    digest: str, grouping: _Grouping, placements: Mapping[str, PrintifyPlacement]
+) -> ArtworkGroup | Blocked:
+    """Every key printing one file shares one Printify print area, so they share one placement."""
+    keys = tuple(key for key in grouping.design_keys if key in placements)
+    pins = [placements[key] for key in keys]
+    disagreeing = next((i for i, pin in enumerate(pins) if not pin.matches(pins[0])), None)
+    if disagreeing is not None:
+        first, other = keys[0], keys[disagreeing]
+        return Blocked(
+            f"printify_placement.{first} and printify_placement.{other} differ, but "
+            f"design.{first} and design.{other} are the same file, which Printify prints "
+            f"from one print area with one placement. Give them the same placement, or "
+            f"remove one."
+        )
+    return ArtworkGroup(
+        design=grouping.design,
+        design_hash=digest,
+        colours=tuple(grouping.colours),
+        placement=pins[0] if pins else None,
+        placement_keys=keys,
     )
 
 
-def _spec(desired: PrintifyProductDesired, uploads: dict[str, str]) -> ProductSpec:
+def _spec(
+    desired: PrintifyProductDesired,
+    uploads: dict[str, str],
+    placements: Mapping[str, PrintifyPlacement],
+) -> ProductSpec:
     return ProductSpec(
         title=desired.title,
         description=desired.description,
@@ -358,10 +410,22 @@ def _spec(desired: PrintifyProductDesired, uploads: dict[str, str]) -> ProductSp
                 placeholders=(
                     Placeholder(
                         position=desired.position,
-                        images=(PlacedImage(id=uploads[group.design_hash]),),
+                        images=(
+                            _placed(uploads[group.design_hash], placements[group.design_hash]),
+                        ),
                     ),
                 ),
             )
             for group in desired.groups
         ),
+    )
+
+
+def _placed(upload_id: str, placement: PrintifyPlacement) -> PlacedImage:
+    return PlacedImage(
+        id=upload_id,
+        x=placement.x,
+        y=placement.y,
+        scale=placement.scale,
+        angle=placement.angle,
     )

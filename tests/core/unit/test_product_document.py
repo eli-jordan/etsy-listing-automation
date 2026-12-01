@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from etsy_listings.core.config.printify_placement import CENTRED, PrintifyPlacement
 from etsy_listings.core.engine.lock import canonical_hash
 from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.stages.product_document import (
@@ -113,6 +114,11 @@ def test_the_document_hashes_the_same_as_the_dict_it_replaced() -> None:
     ``artwork`` left print areas for ADR-0053, which keys them by the design's
     content hash. That changes the literal but not the answer for an existing
     lockfile: the old key is read past (`test_a_print_area_written_before_a35_reads_the_same`).
+
+    ``placement`` joined print areas for ADR-0062. Only the product stage's own
+    comparison reads this document, and it never compares placements wholesale,
+    so an older lockfile re-applies nothing
+    (`test_a_print_area_written_before_placements_reads_as_centred`).
     """
     document = _desired(BLACK_M, BLACK_S).applied().model_dump(mode="json")
 
@@ -126,8 +132,33 @@ def test_the_document_hashes_the_same_as_the_dict_it_replaced() -> None:
             {"id": 1, "price": 34900, "colour_slug": "black"},
             {"id": 2, "price": 34900, "colour_slug": "black"},
         ],
-        "print_areas": [{"design_hash": "sha256:abc", "variant_ids": [1, 2]}],
+        "print_areas": [
+            {
+                "design_hash": "sha256:abc",
+                "variant_ids": [1, 2],
+                "placement": {"x": 0.5, "y": 0.5, "scale": 1.0, "angle": 0},
+            }
+        ],
     }
+
+
+def test_a_print_area_written_before_placements_reads_as_centred() -> None:
+    """Every product before ADR-0062 was sent the centred placement."""
+    old = _desired(BLACK_M, BLACK_S).applied().model_dump(mode="json")
+    for area in old["print_areas"]:
+        del area["placement"]
+
+    decoded = AppliedProduct.model_validate(old)
+
+    assert [area.placement for area in decoded.print_areas] == [CENTRED]
+
+
+def test_applied_records_the_placement_sent_for_each_design() -> None:
+    sent = PrintifyPlacement(x=0.5, y=0.4, scale=0.8)
+
+    document = _desired(BLACK_M, BLACK_S).applied({"sha256:abc": sent})
+
+    assert [area.placement for area in document.print_areas] == [sent]
 
 
 def test_a_print_area_written_before_a35_reads_the_same() -> None:

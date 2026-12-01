@@ -48,13 +48,18 @@ def _restore_rows_if_undeleted(
 
 
 _KEYS_A_NULL_REMOVES = frozenset({"lifecycle", "template_positions"})
+_KEYS_MERGED_ONE_LEVEL = frozenset({"etsy", "printify_placement"})
 
 
 def _merge(base: Document, patch: Mapping[str, Any]) -> Document:
     merged = dict(base)
     for key, value in patch.items():
-        if key == "etsy" and isinstance(value, dict) and isinstance(merged.get("etsy"), dict):
-            merged["etsy"] = {**merged["etsy"], **value}
+        if (
+            key in _KEYS_MERGED_ONE_LEVEL
+            and isinstance(value, dict)
+            and isinstance(merged.get(key), dict)
+        ):
+            merged[key] = {**merged[key], **value}
         elif key in _KEYS_A_NULL_REMOVES and value is None:
             merged.pop(key, None)
         else:

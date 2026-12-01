@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.money import Money
+from etsy_listings.core.config.printify_placement import CENTRED, PrintifyPlacement
 from etsy_listings.core.engine.stage import Blocked
 
 __all__ = [
@@ -36,6 +38,10 @@ class ArtworkGroup:
     design: Path
     design_hash: str
     colours: tuple[str, ...]
+    placement: PrintifyPlacement | None = None
+    """Pinned by ``printify_placement``; ``None`` keeps Printify's (ADR-0062)."""
+    placement_keys: tuple[str, ...] = ()
+    """The ``printify_placement`` keys that pin it."""
 
 
 class AppliedPrintArea(BaseModel):
@@ -45,6 +51,8 @@ class AppliedPrintArea(BaseModel):
 
     design_hash: str
     variant_ids: list[int]
+    placement: PrintifyPlacement = CENTRED
+    """What was sent; a lockfile from before placements were recorded sent ``CENTRED``."""
 
 
 class AppliedProduct(BaseModel):
@@ -93,9 +101,12 @@ class PrintifyProductDesired:
         colours = set(group.colours)
         return tuple(sorted(v.id for v in self.variants if v.colour_slug in colours))
 
-    def applied(self) -> AppliedProduct:
-        """Variants are a list sorted by id: a JSON round-trip turns integer
+    def applied(self, placements: Mapping[str, PrintifyPlacement] | None = None) -> AppliedProduct:
+        """``placements`` maps a design hash to the placement sent for it;
+        a group missing from it is recorded at its own or the centred one.
+        Variants are a list sorted by id: a JSON round-trip turns integer
         keys into strings, which would differ on every run."""
+        sent = placements or {}
         return AppliedProduct(
             title=self.title,
             description=self.description,
@@ -111,6 +122,7 @@ class PrintifyProductDesired:
                     AppliedPrintArea(
                         design_hash=group.design_hash,
                         variant_ids=list(self.variant_ids(group)),
+                        placement=sent.get(group.design_hash, group.placement or CENTRED),
                     )
                     for group in self.groups
                 ),

@@ -140,4 +140,48 @@ describe("Callouts", () => {
     expect(screen.getByText("Deployed.")).toBeInTheDocument();
     expect(screen.queryByText("Apply will change what buyers see")).not.toBeInTheDocument();
   });
+
+  it("offers to pin Printify's placement for a pinned design moved there", () => {
+    const live = { x: 0.5, y: 0.42, scale: 0.9, angle: 0 };
+    const p = plan([
+      stage({
+        stage: "printify_product",
+        will_run: true,
+        reason: "the product differs from the listing",
+        changes: [
+          {
+            kind: "field",
+            path: "placement.default",
+            before: "x 0.500, y 0.420, scale 0.900",
+            after: "x 0.500, y 0.350, scale 0.800",
+          },
+        ],
+        drift: [
+          {
+            path: "placement.default",
+            last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
+            live,
+            live_label: "x 0.500, y 0.420, scale 0.900",
+          },
+        ],
+      }),
+    ]);
+    const onUsePrintifyPlacement = vi.fn();
+    render(
+      <Callouts
+        plan={p}
+        comparison={buildComparison(p)}
+        applied={false}
+        onUsePrintifyPlacement={onUsePrintifyPlacement}
+      />,
+    );
+
+    expect(screen.getByText("The design was moved in Printify.")).toBeInTheDocument();
+    expect(screen.queryByText(/has drifted from/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Use Printify’s placement" }));
+
+    expect(onUsePrintifyPlacement).toHaveBeenCalledWith(
+      expect.objectContaining({ placement: { designKey: "default", values: live } }),
+    );
+  });
 });
