@@ -5,6 +5,7 @@ import type { ListingStatus, ListingSummary } from "../../types";
 import type { Gesture } from "../listingLifecycle";
 import { ActionSheet } from "./ActionSheet";
 import { rowActions } from "./rowActions";
+import { StatusChips } from "./StatusChips";
 
 function IssueBadge({ row }: { row: ListingSummary }) {
   if (row.issue_counts.block > 0) {
@@ -80,34 +81,12 @@ export function PhoneStatusChips<F extends "all" | ListingStatus>({
   value: F;
   onChange: (next: F) => void;
 }) {
-  const counts = new Map<ListingStatus, number>();
-  for (const listing of listings) counts.set(listing.status, (counts.get(listing.status) ?? 0) + 1);
-  const states = (Object.keys(STATUS_LABELS) as ListingStatus[]).filter(
-    (status) => counts.has(status) || status === value,
-  );
-  const chips: { key: F; label: string; count: number }[] = [
-    { key: "all" as F, label: "All", count: listings.length },
-    ...states.map((status) => ({
-      key: status as F,
-      label: STATUS_LABELS[status],
-      count: counts.get(status) ?? 0,
-    })),
-  ];
   return (
-    <div className="m-chips" role="radiogroup" aria-label="Status">
-      {chips.map((chip) => (
-        <button
-          key={chip.key}
-          type="button"
-          role="radio"
-          aria-checked={chip.key === value}
-          className={chip.key === value ? "m-chip m-chip--on" : "m-chip"}
-          onClick={() => onChange(chip.key)}
-        >
-          {chip.label}
-          <span className="m-chip__count">{chip.count}</span>
-        </button>
-      ))}
-    </div>
+    <StatusChips
+      statuses={listings.map((listing) => listing.status)}
+      labels={STATUS_LABELS}
+      value={value}
+      onChange={(next) => onChange(next as F)}
+    />
   );
 }

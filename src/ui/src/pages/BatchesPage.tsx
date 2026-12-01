@@ -5,6 +5,7 @@ import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import { created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
+import { StatusChips } from "./phoneLists/StatusChips";
 
 type Filter = "all" | BatchStatus;
 
@@ -167,45 +168,6 @@ function PhoneBatchList({ rows }: { rows: BatchIndexEntry[] }) {
   );
 }
 
-/** Only statuses some batch has get a chip, as on the Listings page. */
-function StatusChips({
-  entries,
-  value,
-  onChange,
-}: {
-  entries: BatchIndexEntry[];
-  value: Filter;
-  onChange: (next: Filter) => void;
-}) {
-  const counts = new Map<BatchStatus, number>();
-  for (const entry of entries) counts.set(entry.status, (counts.get(entry.status) ?? 0) + 1);
-  const chips: { key: Filter; label: string; count: number }[] = [
-    { key: "all", label: "All", count: entries.length },
-    ...STATUSES.filter((status) => counts.has(status) || status === value).map((status) => ({
-      key: status,
-      label: STATUS_LABELS[status],
-      count: counts.get(status) ?? 0,
-    })),
-  ];
-  return (
-    <div className="m-chips" role="radiogroup" aria-label="Status">
-      {chips.map((chip) => (
-        <button
-          key={chip.key}
-          type="button"
-          role="radio"
-          aria-checked={chip.key === value}
-          className={chip.key === value ? "m-chip m-chip--on" : "m-chip"}
-          onClick={() => onChange(chip.key)}
-        >
-          {chip.label}
-          <span className="m-chip__count">{chip.count}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** A phone has no Template filter, but a `?template=` link from a template
  * card still filters; this chip names that template and clears it. */
 function TemplateChip({ template, onClear }: { template: string; onClear: () => void }) {
@@ -343,7 +305,8 @@ export function BatchesPage() {
             />
             {isPhone ? (
               <StatusChips
-                entries={filters.inTemplate}
+                statuses={filters.inTemplate.map((entry) => entry.status)}
+                labels={STATUS_LABELS}
                 value={filters.status}
                 onChange={filters.setStatus}
               />
