@@ -89,12 +89,22 @@ workspace, the uv cache and the AI CLIs' logins), and passes it
 `ETSY_LISTINGS_ROOT` and your user `PATH`, which services do not otherwise
 get. Re-run it to change the configuration; it reinstalls the service.
 
-To turn auto-restart off, stop the service in Servy Manager, and set its
-startup type to Manual if it should stay off after a reboot. From an elevated
-shell, the same is `servy-cli stop -n etsy-listings-server` and
-`sc config etsy-listings-server start= demand` (`start= auto` and
-`servy-cli start` to undo). Stopping kills the server, so an apply in progress
-stops mid-step; re-run it afterwards. Logs are in
+To pick up a new `main`, restart the service. Servy gives your account start
+and stop rights on it, so this needs no admin shell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\restart_server.ps1 -Update
+```
+
+`-Update` fast-forwards the main checkout and runs `uv sync` first; leave it off
+to restart on what is checked out. The script is `sc.exe stop etsy-listings-server`,
+then `sc.exe start etsy-listings-server` once it has stopped, then a wait for the
+port. `servy-cli` and Servy Manager do the same but ask for admin.
+
+To turn auto-restart off, `sc.exe stop etsy-listings-server`, and from an
+elevated shell `sc config etsy-listings-server start= demand` if it should stay
+off after a reboot (`start= auto` and `sc.exe start` to undo). Stopping kills the
+server, so an apply in progress stops mid-step; re-run it afterwards. Logs are in
 `%LOCALAPPDATA%\etsy-listings\server\` (`server.log`, `ui-build.log`).
 
 ## Shop administration
