@@ -1063,6 +1063,19 @@ minute tick starts any run these queue. `GET /api/orders/{receipt}/events` is
 id is the event's place in the log, so `Last-Event-ID` replays the rest, and
 the stream ends once the order is closed or cancelled.
 
+**The mockup picker**. `src/ui/src/mockups/` holds what the Listing Images
+tab shares with the custom-design screens: `TemplateLocator` and
+`TemplateRow` (label search, "N of M templates", a template's row) and
+`PreviewPane` (the preview with *Adjust position*, driven by
+`usePositioning`, which edits a positions map through a callback rather than
+a listing). `MockupPicker` composes them for a listing's proof mockup and an
+order's own mockup; its value has the shape of `ProofMockup`, so `null` in
+order mode is the listing's. Its pictures come from `GET /api/mockup-preview`
+(`server/api/mockup_previews.py`): one design file, named by its workspace
+path and confined to the workspace like any ref, on a template at a colour
+and a `template_positions`-shaped position, through `saved_scene`; `/artwork`
+serves the file as Position mode draws it under a drag.
+
 **The Chrome extension** (planned). `src/browser-extension/chrome/` is a local
 client of the app (ADR-0066): its service worker talks to the app on
 localhost, unauthenticated like the rest of the app, through
