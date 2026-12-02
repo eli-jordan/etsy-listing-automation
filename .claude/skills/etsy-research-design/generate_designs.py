@@ -47,6 +47,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
+# One copy of the key colour, shared with the app's design checks (plan PR 8b).
+from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, key_colour
+
 sys.path.insert(0, str(Path(__file__).parents[1] / "create-mockup-template-cc1717"))
 import kie
 
@@ -54,10 +57,6 @@ ASPECT_RATIO = "4:5"  # the closest the generator offers to the 5:6 print area
 CANVAS = (4500, 5400)
 MAX_ART = (4300, 5000)
 TOP_MARGIN = 150
-GREEN = (0, 255, 0)
-MAGENTA = (255, 0, 255)
-KEY_TOLERANCE = 110  # how far a background corner may sit from the pure key colour
-ART_DISTANCE = 120  # pixels this far from the key colour are artwork
 SPECK_PIXELS = 12
 EDGE_BLUR = 1.2
 EDGE_THRESHOLD = 150
@@ -88,14 +87,6 @@ soft shadows, sheen or semi-transparent areas."""
 
 
 # ---------------------------------------------------------------- cutting out
-
-
-def key_colour(pixels: np.ndarray) -> tuple[int, int, int]:
-    corners = pixels[[8, 8, -9, -9], [8, -9, 8, -9]].astype(float).mean(axis=0)
-    for colour in (GREEN, MAGENTA):
-        if np.linalg.norm(corners - colour) < KEY_TOLERANCE:
-            return colour
-    raise ValueError(f"background is {corners.round().tolist()}, neither green nor magenta")
 
 
 def despill(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
