@@ -34,6 +34,7 @@ dependencies = [
     # One locked, byte-budgeted LRU (core/bounded_cache.py) holds every
     # in-process cache of decoded arrays; cachetools supplies the eviction.
     "cachetools>=7,<8",
+    "apscheduler>=3,<4",
 ]
 
 [project.scripts]
