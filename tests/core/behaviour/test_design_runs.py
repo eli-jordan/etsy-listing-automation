@@ -241,12 +241,14 @@ def test_no_more_than_max_concurrent_runs_run_at_once(
 ) -> None:
     _design_runs(workspace.root, max_concurrent=2)
     release, lock = threading.Event(), threading.Lock()
+    entered = threading.Semaphore(0)
     running, most = [0], [0]
 
     def held(_run: str) -> ProcessResult:
         with lock:
             running[0] += 1
             most[0] = max(most[0], running[0])
+        entered.release()
         release.wait(10)
         with lock:
             running[0] -= 1
@@ -261,6 +263,10 @@ def test_no_more_than_max_concurrent_runs_run_at_once(
     queue.tick()
     queue.tick()
     states = [r.state for n in range(3) for r in runs_of(OrderStore(workspace), RECEIPT + n)]
+    # Both runs must be inside the agent before release; otherwise a slow runner lets
+    # the first finish before the second starts and most[0] reads 1.
+    assert entered.acquire(timeout=10)
+    assert entered.acquire(timeout=10)
     release.set()
     _run_until_idle(queue)
 
