@@ -50,9 +50,9 @@ export function NextCard({
   const { title, body, primary, secondary } = page.presentation.next;
   const [opened, setOpened] = useState<Does | null>(null);
 
-  function press(does: Does) {
+  function press({ does, message }: NextAction) {
     if (does === "retry") return void act(() => retryOrder(order.receipt));
-    if (does === "etsy") openIn(etsyOrderUrl(order.receipt));
+    if (does === "etsy") openIn(etsyOrderUrl(order.receipt, message));
     if (does === "printify") openIn(PRINTIFY_ORDERS_URL);
     if (does === "track") openIn(trackingUrl(order.receipt, order.tracking));
     setOpened(does);
@@ -73,7 +73,7 @@ export function NextCard({
               type="button"
               className={primary.does === "wait" ? "btn btn-secondary" : "btn btn-primary"}
               disabled={primary.does === "wait"}
-              onClick={() => press(primary.does)}
+              onClick={() => press(primary)}
             >
               {ICON[primary.does]}
               {primary.label}

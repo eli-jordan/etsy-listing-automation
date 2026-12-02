@@ -57,6 +57,7 @@ function run(over: Partial<OrderRun> = {}): OrderRun {
     versions: [],
     log: [],
     photo_problem: null,
+    messages: [],
     resumed_at: null,
     ...over,
   } as OrderRun;

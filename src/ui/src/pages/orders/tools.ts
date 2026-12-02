@@ -110,13 +110,26 @@ export function latestSession(page: OrderPage): OrderRun | undefined {
 
 const CLASSIFICATIONS: readonly string[] = ["changes", "approval", "question", "note"];
 
+/** How a buyer message reads now: the seller's last re-run, else the classify run's reading
+ * (an app event naming its Etsy message id), else what the message records. */
+export function readingOf(message: OrderEvent, events: OrderEvent[]): OrderEvent["payload"] {
+  const etsyId = message.payload.message_id;
+  const readings = events.filter(
+    (e) =>
+      e.payload.reclassified === message.id ||
+      (typeof etsyId === "string" &&
+        Array.isArray(e.payload.classified) &&
+        e.payload.classified.includes(etsyId)),
+  );
+  return readings.at(-1)?.payload ?? message.payload;
+}
+
 /** A buyer message's latest classification: the seller's last re-run, or the agent's. */
 export function classificationOf(
   message: OrderEvent,
   events: OrderEvent[],
 ): Classification | undefined {
-  const reruns = events.filter((e) => e.payload.reclassified === message.id);
-  const value = (reruns.at(-1)?.payload ?? message.payload).classification;
+  const value = readingOf(message, events).classification;
   return typeof value === "string" && CLASSIFICATIONS.includes(value)
     ? (value as Classification)
     : undefined;

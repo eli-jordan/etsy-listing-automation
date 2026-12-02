@@ -13,7 +13,7 @@ import {
 } from "../../api/orders";
 import { etsyOrderUrl } from "./links";
 import { buyerName, dayHeading, timeOfDay } from "./orderText";
-import { classificationOf } from "./tools";
+import { classificationOf, readingOf } from "./tools";
 import type { OrderActions } from "./useOrderPage";
 
 type Filter = "all" | "messages" | "app";
@@ -49,7 +49,8 @@ function isMessage(event: OrderEvent): boolean {
 }
 
 /** Status changes show in the head; a finished run's progress lines fold into its summary. A
- * session's entry marks its start, so its lines stay. */
+ * session's entry marks its start, so its lines stay. A classify run's reading shows under
+ * the buyer's message it reads. */
 function shownEvents(events: OrderEvent[]): OrderEvent[] {
   const ended = new Set(
     events
@@ -59,7 +60,8 @@ function shownEvents(events: OrderEvent[]): OrderEvent[] {
   return events.filter(
     (e) =>
       e.kind !== "status" &&
-      !(e.kind === "app" && text(e.payload, "step") && ended.has(e.payload.run)),
+      !(e.kind === "app" && text(e.payload, "step") && ended.has(e.payload.run)) &&
+      !(e.kind === "app" && e.payload.classified !== undefined),
   );
 }
 
@@ -76,6 +78,10 @@ function runTitle(payload: Payload): string {
   const outcome = text(payload, "outcome");
   if (outcome === "interactive") return "Design session opened in T3 Code";
   if (outcome === "asking") return "Design agent run stopped to ask a question";
+  if (payload.job === "classify")
+    return outcome === "completed"
+      ? "Design agent read the buyer's message"
+      : "Design agent couldn't read the buyer's message";
   if (outcome && outcome !== "completed" && outcome !== "finished")
     return "Design agent run failed";
   return `Design agent run · ${plural(list(payload, "versions").length, "version")}`;
@@ -118,6 +124,7 @@ function describe(event: OrderEvent, page: OrderPage): Shown {
         who: "You",
         icon: <StorefrontIcon aria-hidden="true" />,
         message: text(p, "text"),
+        versions: list(p, "versions"),
       };
     case "order":
       return {
@@ -160,8 +167,8 @@ function TimelineItem({
   const shown = describe(event, page);
   const link = event.kind === "agent_run" ? text(event.payload, "link") : undefined;
   const classified = event.kind === "buyer_message" ? classificationOf(event, events) : undefined;
-  const reclassified = events.some((e) => e.payload.reclassified === event.id);
-  const action = reclassified ? undefined : text(event.payload, "action");
+  const reading = readingOf(event, events);
+  const action = reading.reclassified === undefined ? text(reading, "action") : undefined;
   return (
     <li className={`ox-tl__item ox-tl__item--${event.kind}`}>
       <span className="ox-tl__icon">{shown.icon}</span>

@@ -1,10 +1,14 @@
-import type { OrderPage } from "../../api/orders";
+import type { NextAction, OrderPage } from "../../api/orders";
 
 type Tracking = OrderPage["order"]["tracking"][number];
 
-/** The receipt on Etsy, where the seller messages the buyer. */
-export function etsyOrderUrl(receipt: number): string {
-  return `https://www.etsy.com/your/orders/sold?order_id=${receipt}`;
+type MessageKind = NonNullable<NextAction["message"]>;
+
+/** The receipt on Etsy, where the seller messages the buyer. A send names the message in the
+ * fragment, which Etsy never sees, for the extension's panel to fill. */
+export function etsyOrderUrl(receipt: number, message?: MessageKind | null): string {
+  const url = `https://www.etsy.com/your/orders/sold?order_id=${receipt}`;
+  return message ? `${url}#studio-assist=${message}` : url;
 }
 
 export const PRINTIFY_ORDERS_URL = "https://printify.com/app/orders";

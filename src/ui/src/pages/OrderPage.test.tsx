@@ -138,12 +138,33 @@ describe("the Next card", () => {
 
     await userEvent.click(await screen.findByRole("button", { name: "Send proof for approval" }));
 
+    // The fragment names the message for the extension's panel (plan PR 14).
+    expect(window.open).toHaveBeenCalledWith(
+      "https://www.etsy.com/your/orders/sold?order_id=4271093384#studio-assist=proof",
+      "_blank",
+      "noopener",
+    );
+    expect(screen.getByText(/Opened the order on Etsy in a new tab/)).toBeInTheDocument();
+  });
+
+  it("opens Etsy with no message named when the seller writes the reply", async () => {
+    renderOrder(
+      withCard(
+        {
+          title: "Answer Hannah's question",
+          primary: { label: "Answer on Etsy", does: "etsy", message: null },
+        },
+        { status: "question" },
+      ),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Answer on Etsy" }));
+
     expect(window.open).toHaveBeenCalledWith(
       "https://www.etsy.com/your/orders/sold?order_id=4271093384",
       "_blank",
       "noopener",
     );
-    expect(screen.getByText(/Opened the order on Etsy in a new tab/)).toBeInTheDocument();
   });
 
   it("opens Printify for Approve in Printify", async () => {
@@ -227,6 +248,7 @@ describe("the Next card", () => {
       link: "t3://thread/abc",
       log: [],
       versions: ["v1"],
+      messages: [],
     };
     const finish = vi
       .spyOn(ordersApi, "finishDesignRun")
@@ -461,6 +483,52 @@ describe("the timeline", () => {
     renderOrder(orderPage({}, { timeline: [step, ...TIMELINE] }));
     await screen.findAllByText("Design agent run · 2 versions");
     expect(screen.getAllByText("Checking likeness")).toHaveLength(1);
+  });
+
+  it("shows how a classify run read a buyer message, under the message", async () => {
+    const reply = orderEvent(
+      "buyer_message",
+      { message_id: "13021991552", text: "Could his collar be red?" },
+      "2026-12-02T14:30:00Z",
+    );
+    const reading = orderEvent(
+      "app",
+      {
+        classified: ["13021991552"],
+        classification: "changes",
+        summary: "Wants a red collar.",
+        action: "Revision 1 of 2 free: the design agent edits it",
+      },
+      "2026-12-02T14:32:00Z",
+    );
+    renderOrder(orderPage({}, { timeline: [reply, reading] }));
+
+    expect(await screen.findByText("Changes requested")).toBeInTheDocument();
+    expect(
+      screen.getByText("→ Revision 1 of 2 free: the design agent edits it"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Wants a red collar.")).not.toBeInTheDocument();
+  });
+
+  it("shows a sent proof's design and a classify run as reading the message", async () => {
+    const proof = orderEvent(
+      "seller_message",
+      { message_id: "1", text: "Here is your proof", message: "proof", proof: 1, versions: ["v1"] },
+      "2026-12-02T14:40:00Z",
+    );
+    const classify = orderEvent(
+      "agent_run",
+      { run: `${RECEIPT}-2`, job: "classify", outcome: "completed", summary: "Approves it." },
+      "2026-12-02T14:50:00Z",
+    );
+    renderOrder(orderPage({}, { timeline: [proof, classify] }));
+
+    const sent = (await screen.findByText("Here is your proof")).closest("li");
+    expect(sent?.querySelector("img")).toHaveAttribute(
+      "src",
+      expect.stringContaining("versions/v1.png"),
+    );
+    expect(screen.getByText("Design agent read the buyer's message")).toBeInTheDocument();
   });
 
   it("opens the order on Etsy from its bar", async () => {
