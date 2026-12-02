@@ -1,33 +1,32 @@
 import type { OrderPage, OrderStatus } from "../../api/orders";
+import { clock, dayMonth } from "../../dates";
 
 type Order = OrderPage["order"];
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** "Dec 9", as Etsy writes an order's dates. */
+/** "9 Dec". */
 export function monthDay(iso: string): string {
-  const when = new Date(iso);
-  return `${MONTHS[when.getMonth()]} ${when.getDate()}`;
+  return dayMonth(new Date(iso));
 }
 
-/** "Wed, Dec 2": a timeline day. */
+/** "Wed 2 Dec": a timeline day. */
 export function dayHeading(iso: string): string {
-  return `${WEEKDAYS[new Date(iso).getDay()]}, ${monthDay(iso)}`;
+  const when = new Date(iso);
+  return `${when.toLocaleDateString("en-GB", { weekday: "short" })} ${dayMonth(when)}`;
 }
 
-/** "2:17 PM". */
+/** "14:17". */
 export function timeOfDay(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return clock(new Date(iso));
 }
 
 function startOfDay(when: Date): number {
   return new Date(when.getFullYear(), when.getMonth(), when.getDate()).getTime();
 }
 
-/** "a moment ago", "14 minutes ago", "3 hours ago", "Yesterday", then "Nov 29". */
+/** "a moment ago", "14 minutes ago", "3 hours ago", "Yesterday", then "29 Nov". */
 export function since(iso: string, now: number): string {
   const elapsed = Math.max(0, now - new Date(iso).getTime());
   if (elapsed < MINUTE) return "a moment ago";

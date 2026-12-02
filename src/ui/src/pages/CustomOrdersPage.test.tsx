@@ -86,7 +86,7 @@ describe("CustomOrdersPage", () => {
     expect(within(row).getByText("Ivory · L")).toBeInTheDocument();
     expect(within(row).getByText("Pick a proof")).toBeInTheDocument();
     expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
-    expect(within(row).getByText("Dec 9")).toBeInTheDocument();
+    expect(within(row).getByText("9 Dec")).toBeInTheDocument();
     expect(within(row).getByText("Hannah · Yesterday")).toBeInTheDocument();
   });
 
