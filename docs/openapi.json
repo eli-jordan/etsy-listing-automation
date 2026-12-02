@@ -3151,6 +3151,33 @@
         "title": "DescriptionConfig",
         "type": "object"
       },
+      "DesignBudgetSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "max_generations": {
+            "default": 8,
+            "minimum": 1.0,
+            "title": "Max Generations",
+            "type": "integer"
+          },
+          "max_spend": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                "type": "string"
+              }
+            ],
+            "default": "0.60",
+            "title": "Max Spend"
+          }
+        },
+        "title": "DesignBudgetSettings",
+        "type": "object"
+      },
       "DesignCheck": {
         "properties": {
           "problems": {
@@ -6345,6 +6372,136 @@
         "title": "MultipleTemplate",
         "type": "object"
       },
+      "NextAction": {
+        "additionalProperties": false,
+        "description": "The Next card's main button: open the Etsy conversation through the extension (with the\nmessage it fills, if any), open the order in Printify, track the parcel, retry, or wait.",
+        "properties": {
+          "does": {
+            "enum": [
+              "etsy",
+              "printify",
+              "track",
+              "wait",
+              "retry"
+            ],
+            "title": "Does",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          }
+        },
+        "required": [
+          "label",
+          "does"
+        ],
+        "title": "NextAction",
+        "type": "object"
+      },
+      "NextCard": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "primary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "print_anyway_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Anyway At"
+          },
+          "reminder_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder At"
+          },
+          "secondary": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NextTool"
+            },
+            "title": "Secondary",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "title": "NextCard",
+        "type": "object"
+      },
+      "NextTool": {
+        "additionalProperties": false,
+        "description": "A Next card button that opens the Design editor or the Mockup dialog.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "tool": {
+            "enum": [
+              "design",
+              "mockup"
+            ],
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "tool"
+        ],
+        "title": "NextTool",
+        "type": "object"
+      },
       "Order": {
         "additionalProperties": false,
         "properties": {
@@ -6522,6 +6679,70 @@
         "title": "Order",
         "type": "object"
       },
+      "OrderEvent": {
+        "additionalProperties": false,
+        "description": "A timeline entry: one line of ``events.jsonl``. Named apart from the preparation\njob's ``Event`` in the contract.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "order",
+              "buyer_message",
+              "seller_message",
+              "app",
+              "agent_run",
+              "warning",
+              "status"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "default": {},
+            "title": "Payload",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind"
+        ],
+        "title": "OrderEvent",
+        "type": "object"
+      },
+      "OrderList": {
+        "properties": {
+          "needs_you": {
+            "title": "Needs You",
+            "type": "integer"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRow"
+            },
+            "title": "Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders",
+          "needs_you"
+        ],
+        "title": "OrderList",
+        "type": "object"
+      },
       "OrderMockup": {
         "additionalProperties": false,
         "description": "This order's own mockup; ``None`` on the order uses the listing's ``proof_mockup``.",
@@ -6550,6 +6771,284 @@
           "template"
         ],
         "title": "OrderMockup",
+        "type": "object"
+      },
+      "OrderPage": {
+        "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "presentation": {
+            "$ref": "#/components/schemas/Presentation"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/OrderRun"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "stages": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/OrderEvent"
+            },
+            "title": "Timeline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order",
+          "presentation",
+          "stages",
+          "timeline",
+          "runs"
+        ],
+        "title": "OrderPage",
+        "type": "object"
+      },
+      "OrderRow": {
+        "description": "A row of the Custom orders page; the whole row opens the order.",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Answers",
+            "type": "object"
+          },
+          "buyer_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer First Name"
+          },
+          "group": {
+            "enum": [
+              "needs_you",
+              "waiting",
+              "done"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "next": {
+            "title": "Next",
+            "type": "string"
+          },
+          "ordered_at": {
+            "format": "date-time",
+            "title": "Ordered At",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/Variant"
+          }
+        },
+        "required": [
+          "receipt",
+          "listing",
+          "ordered_at",
+          "buyer_first_name",
+          "variant",
+          "answers",
+          "status",
+          "label",
+          "group",
+          "next"
+        ],
+        "title": "OrderRow",
+        "type": "object"
+      },
+      "OrderRun": {
+        "additionalProperties": false,
+        "description": "A design run on the order page: its state, its T3 thread (*Open agent session*) and\nthe lines it logged. Named apart from the backup's ``RunRecord`` in the contract.",
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job": {
+            "enum": [
+              "photo-check",
+              "generate",
+              "edit"
+            ],
+            "title": "Job",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "log": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunLogLine"
+            },
+            "title": "Log",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "photo_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Problem"
+          },
+          "queued_at": {
+            "format": "date-time",
+            "title": "Queued At",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "resumed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resumed At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "default": "queued",
+            "enum": [
+              "queued",
+              "running",
+              "finished",
+              "asking",
+              "failed",
+              "timed_out",
+              "blocked",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "receipt",
+          "job",
+          "queued_at"
+        ],
+        "title": "OrderRun",
         "type": "object"
       },
       "PhaseEvent": {
@@ -6710,6 +7209,21 @@
           "score"
         ],
         "title": "PhraseScore",
+        "type": "object"
+      },
+      "PickVersionRequest": {
+        "properties": {
+          "version": {
+            "description": "The version the order page shows and the next proof uses.",
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "PickVersionRequest",
         "type": "object"
       },
       "PixelSize": {
@@ -7440,6 +7954,44 @@
         "title": "PreparationResyncResponse",
         "type": "object"
       },
+      "Presentation": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "enum": [
+              "needs_you",
+              "waiting",
+              "done"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "next": {
+            "$ref": "#/components/schemas/NextCard"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "integer"
+          },
+          "stage_warning": {
+            "title": "Stage Warning",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "label",
+          "group",
+          "stage",
+          "stage_warning",
+          "next"
+        ],
+        "title": "Presentation",
+        "type": "object"
+      },
       "PreviewRenderedEvent": {
         "properties": {
           "colour": {
@@ -8165,6 +8717,26 @@
           "outcome"
         ],
         "title": "PublishStagePlanDTO",
+        "type": "object"
+      },
+      "ReclassifyRequest": {
+        "properties": {
+          "classification": {
+            "description": "What the buyer's message really was; the order updates as if it had been classified so.",
+            "enum": [
+              "approval",
+              "changes",
+              "question",
+              "note"
+            ],
+            "title": "Classification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification"
+        ],
+        "title": "ReclassifyRequest",
         "type": "object"
       },
       "Refusal": {
@@ -10319,6 +10891,42 @@
           "reuse"
         ],
         "title": "StagingRowDetail",
+        "type": "object"
+      },
+      "StartRunRequest": {
+        "description": "The design editor's **Run design agent** (interactions, *Design editor*).",
+        "properties": {
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DesignBudgetSettings"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This run's generations and spend; the shop's ``custom_designs.budget`` when absent."
+          },
+          "job": {
+            "description": "Edit the current version, or generate new ones.",
+            "enum": [
+              "edit",
+              "generate"
+            ],
+            "title": "Job",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "description": "What should change; the agent reads it from the run's brief.",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job"
+        ],
+        "title": "StartRunRequest",
         "type": "object"
       },
       "Stroke": {
@@ -15366,6 +15974,627 @@
         "summary": "Runtime Status",
         "tags": [
           "preparation"
+        ]
+      }
+    },
+    "/api/orders": {
+      "get": {
+        "operationId": "list_orders_api_orders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Orders",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}": {
+      "get": {
+        "operationId": "get_order_api_orders__receipt__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/current-version": {
+      "post": {
+        "description": "The version strip: only at Pick a proof or Review revision (interactions, *Design and\nversions*); a version the order doesn't have is refused too.",
+        "operationId": "pick_version_api_orders__receipt__current_version_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickVersionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order's status forbids it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pick Version",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/events": {
+      "get": {
+        "description": "``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one\nas it is appended (status changes, agent runs, messages), until the order is closed or\ncancelled (technical design, *UI \u203a Live updates*).",
+        "operationId": "stream_events_api_orders__receipt__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream Events",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/messages/{message}/classification": {
+      "post": {
+        "description": "*Not right?* on a buyer message: re-runs the transition, not the agent.",
+        "operationId": "reclassify_message_api_orders__receipt__messages__message__classification_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message",
+            "required": true,
+            "schema": {
+              "title": "Message",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReclassifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order, or no such message on it"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a buyer message, or the order has moved past the reply"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reclassify Message",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/mockup": {
+      "delete": {
+        "description": "*Reset to listing*: the order uses the listing's proof mockup again.",
+        "operationId": "reset_mockup_api_orders__receipt__mockup_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The mockup is locked: approved or blocked"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reset Mockup",
+        "tags": [
+          "orders"
+        ]
+      },
+      "put": {
+        "description": "The Mockup dialog: this order's own template and position.",
+        "operationId": "set_mockup_api_orders__receipt__mockup_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderMockup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The mockup is locked: approved or blocked"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such mockup template"
+          }
+        },
+        "summary": "Set Mockup",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/retry": {
+      "post": {
+        "description": "**Retry now** on a blocked order: back to its step, its run queued again for the\n``design_runs`` job, which starts it within a minute.",
+        "operationId": "retry_order_api_orders__receipt__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order isn't blocked"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/runs": {
+      "post": {
+        "description": "Queue an edit or generate run with the seller's notes and budget; the ``design_runs``\njob starts it within a minute.",
+        "operationId": "start_run_api_orders__receipt__runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order's status forbids a design run, or has nothing to edit"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Run",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/runs/{run}/finish": {
+      "post": {
+        "description": "Finish a run that stopped to ask and carried on in its T3 thread, on what it saved.",
+        "operationId": "finish_run_api_orders__receipt__runs__run__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order, or no such design run on it"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run hasn't stopped to ask, hasn't resumed, or saved nothing to finish on"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Finish Run",
+        "tags": [
+          "orders"
         ]
       }
     },
