@@ -137,6 +137,15 @@ describe("the Edit pills", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
+  it("moves focus into the dialog it opens", async () => {
+    renderOrder();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
+
+    const editor = screen.getByRole("dialog", { name: "Design editor" });
+    expect(within(editor).getByRole("button", { name: "Close" })).toHaveFocus();
+  });
+
   it.each(["approved", "on_hold_in_printify", "shipped", "cancelled"] as const)(
     "are hidden once the order is %s",
     async (status) => {
