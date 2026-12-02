@@ -70,9 +70,18 @@ T3_NOT_RUNNING = finished(stderr=NOT_RUNNING, returncode=1)
 
 
 def t3_opened(*, thread: str = THREAD) -> subprocess.CompletedProcess[str]:
-    """``t3 thread start <project> - --json < brief`` without ``--wait``: it answers as soon as
-    the thread has started, with the same object's keys and the run still going."""
-    return completed(_payload("running", None, None, thread))
+    """``t3 thread start <project> - --json < brief`` without ``--wait``: exit 0 as soon as the
+    thread has started, printing only its ids, as T3 Code 0.1.12-nightly answered on
+    2026-12-03 (plan PR 13)."""
+    return completed(
+        json.dumps(
+            {
+                "threadId": thread,
+                "projectId": "1673a89e-bc06-4d0c-b8a1-8b9638ac99e0",
+                "runId": f"run:thread:{thread}:ordinal:1",
+            }
+        )
+    )
 
 
 def t3_refused(stderr: str = NOT_RUNNING) -> subprocess.CompletedProcess[str]:
