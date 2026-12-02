@@ -61,7 +61,10 @@ class Scheduler:
 
     def start(self) -> None:
         """A job whose interval passed since its last completed run, or that
-        never ran, runs once now; the rest wait out what is left of theirs."""
+        never ran, runs once now; the rest wait out what is left of theirs.
+        Without jobs no thread starts."""
+        if not self._jobs:
+            return
         completed = self._read().last_completed
         now = self._clock()
         # APScheduler counts on the wall clock; only the wait left crosses

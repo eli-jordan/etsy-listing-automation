@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uvicorn
 
+from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -18,4 +19,4 @@ def serve(
     host: str = "0.0.0.0",
     port: int = 8000,
 ) -> None:
-    uvicorn.run(create_app(workspace), host=host, port=port)
+    uvicorn.run(create_app(workspace, timed_jobs=custom_design_jobs()), host=host, port=port)

@@ -10,15 +10,19 @@ rejected as unknown options rather than accepted and ignored.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from etsy_listings.cli.app import app
+
+from tests.support.ai_runs import wait_for
 
 runner = CliRunner()
 
@@ -70,6 +74,32 @@ def test_ui_passes_host_and_port_to_the_server(
     assert result.exit_code == 0, result.output
     assert seen["host"] == "127.0.0.1"
     assert seen["port"] == 9000
+
+
+def test_the_served_app_runs_custom_orders_timed_jobs(
+    monkeypatch: pytest.MonkeyPatch, workspace_root: Path
+) -> None:
+    seen = _capture_uvicorn(monkeypatch)
+    runner.invoke(app, ["ui", "--root", str(workspace_root)])
+    schedule = workspace_root / ".state" / "schedule.json"
+
+    def completed() -> set[str]:
+        return (
+            set(json.loads(schedule.read_bytes())["last_completed"])
+            if schedule.is_file()
+            else set()
+        )
+
+    with TestClient(seen["app"]):
+        wait_for(lambda: len(completed()) == 6)
+    assert completed() == {
+        "etsy_receipts",
+        "printify_orders",
+        "deadlines",
+        "design_runs",
+        "blocked_retry",
+        "retention",
+    }
 
 
 @pytest.mark.parametrize("flag", ["--browser", "--debug"])
