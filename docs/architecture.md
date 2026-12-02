@@ -749,7 +749,7 @@ AI, and holds those names against new AI until deployment ends (ADR-0050).
 
 `create_app` also builds one `JobGate` (`core/application/job_gate.py`) and
 passes it to `Deployments`, the `AiCoordinator` and its batch queue,
-`Preparations` and the scene warmer. It is the workspace backup's pause
+`Preparations`, the scene warmer and the scheduler. It is the workspace backup's pause
 (workspace-backup spec, *Pausing jobs*). A unit of work is admitted when it
 starts and holds a ticket until it ends. The gate owns the rules every
 coordinator shares, so the races are fixed and tested once
@@ -763,7 +763,7 @@ caller:
   it, because it has nowhere else to wait. The gate keeps the line, so a
   resume that lands just before the run joins it still starts the run.
 - `wait_admit` blocks in line until admitted, and gives up when the gate
-  stops. The deploy executor and the scene warmer loops use it.
+  stops. The deploy executor, the scene warmer loops and each timed job use it.
 
 What a ticket is handed to owns it. An AI run, manual or batch, releases its
 ticket in `finish`, after its listeners have written the batch row, and a
@@ -963,14 +963,24 @@ refuses a status change that comes without its status event.
 sees (label, Needs you / Waiting / Done, the stepper stage and the Next card),
 so the API and the UI agree.
 
-**The scheduler** (planned). One APScheduler `BackgroundScheduler` with an
-in-memory job store, started and stopped in the FastAPI lifespan beside the
-deployment and AI services (ADR-0067). Each job's last completed run persists
-in `.state/schedule.json`, so a job whose interval passed while the server was
-down runs once at start. Every job runs through `JobGate`, so a backup or
-restore pauses it. The jobs are receipt intake, Printify order status and
-tracking, deadlines, the design-run queue, blocked-run retry and retention.
-The backup coordinator keeps its own loop for now.
+**The scheduler**. `core/application/scheduler.py` runs one APScheduler
+`BackgroundScheduler` with an in-memory job store, started in the FastAPI
+lifespan after the other services and stopped right after the job gate
+(ADR-0067). `create_app` takes the jobs as `timed_jobs`, none by default, so an
+app built in a test starts no thread; `etsy-listings ui` passes custom orders'
+six (`core/application/custom_design_jobs.py`): receipt intake, Printify order
+status and tracking, deadlines, the design-run queue, blocked-run retry and
+retention, each a named function whose body the feature fills. Each job's last
+completed run persists in `.state/schedule.json`. At start a job that never
+ran, or whose interval passed while the server was down, runs once (APScheduler
+coalesces, so it is once, not once per missed interval); the rest wait out what
+is left of theirs. The clock is injected and alone decides what is due, while
+APScheduler counts the wait on the wall clock. Every run waits in
+`JobGate.wait_admit`, so a backup or restore pauses it; one the stopping gate
+drops is not recorded and runs at the next start. A failing job is logged, is
+not recorded as completed and runs again on its next interval; the other jobs
+are unaffected. A late run still runs once (`misfire_grace_time` is off).
+The backup coordinator keeps its own loop.
 
 **The design-run boundary** (planned). Generation, photo checks, edits and
 reply classification run as T3 Code sessions of one skill,
