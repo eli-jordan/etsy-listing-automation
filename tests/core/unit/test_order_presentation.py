@@ -25,7 +25,13 @@ from etsy_listings.core.orders import (
     Variant,
     Version,
 )
-from etsy_listings.core.orders.presentation import STAGES, Action, Presentation, Tool, present
+from etsy_listings.core.orders.presentation import (
+    STAGES,
+    NextAction,
+    NextTool,
+    Presentation,
+    present,
+)
 
 SENT = datetime(2026, 12, 2, 9, 41, tzinfo=UTC)
 SETTINGS = CustomDesignsSettings()
@@ -108,12 +114,12 @@ def test_a_revision_waiting_to_be_sent_reads_review_revision() -> None:
     assert shown.label == "Review revision"
     assert shown.next.title == "Check revision 1, then send it to Lena"
     assert shown.next.body.endswith("Sending it uses 1 of Lena's 2 free revisions.")
-    assert shown.next.primary == Action(
+    assert shown.next.primary == NextAction(
         label="Send revision 1 for approval", does="etsy", message="revised-proof"
     )
     assert shown.next.secondary == [
-        Tool(label="Edit again", tool="design"),
-        Tool(label="Adjust mockup", tool="mockup"),
+        NextTool(label="Edit again", tool="design"),
+        NextTool(label="Adjust mockup", tool="mockup"),
     ]
 
 
@@ -132,10 +138,10 @@ def test_pick_a_proof_sends_the_proof_and_offers_both_tools() -> None:
     card = _show("awaiting_review").next
 
     assert card.title == "Pick the design for Lena's proof"
-    assert card.primary == Action(label="Send proof for approval", does="etsy", message="proof")
+    assert card.primary == NextAction(label="Send proof for approval", does="etsy", message="proof")
     assert card.secondary == [
-        Tool(label="Refine design", tool="design"),
-        Tool(label="Adjust mockup", tool="mockup"),
+        NextTool(label="Refine design", tool="design"),
+        NextTool(label="Adjust mockup", tool="mockup"),
     ]
 
 
@@ -154,7 +160,7 @@ def test_proof_sent_gives_the_reminder_and_print_anyway_times_from_settings() ->
         "proof counts as approved and prints, and the app drafts a printing notice, as the "
         "listing says."
     )
-    assert card.primary == Action(label="Send a reminder now", does="etsy", message="reminder")
+    assert card.primary == NextAction(label="Send a reminder now", does="etsy", message="reminder")
     assert (card.reminder_at, card.print_anyway_at) == (deadlines.reminder, deadlines.print_anyway)
 
 
@@ -168,7 +174,7 @@ def test_proof_sent_uses_the_default_24_and_48_hours() -> None:
 def test_a_silent_buyer_has_a_reminder_drafted_and_a_sent_one_has_none_left_to_send() -> None:
     silent = _show("silent").next
     assert silent.title == "No reply from Lena yet"
-    assert silent.primary == Action(label="Send the reminder", does="etsy", message="reminder")
+    assert silent.primary == NextAction(label="Send the reminder", does="etsy", message="reminder")
 
     reminded = _show("reminder_sent").next
     assert reminded.title == "Reminder sent to Lena"
@@ -181,15 +187,17 @@ def test_needs_a_clearer_photo_quotes_the_photo_check() -> None:
 
     assert card.title == "Ask Lena for a new photo"
     assert card.body.startswith("Half of Maple's face is in shadow. Nothing was generated.")
-    assert card.primary == Action(label="Ask for a new photo", does="etsy", message="photo-request")
-    assert card.secondary == [Tool(label="Generate anyway", tool="design")]
+    assert card.primary == NextAction(
+        label="Ask for a new photo", does="etsy", message="photo-request"
+    )
+    assert card.secondary == [NextTool(label="Generate anyway", tool="design")]
 
 
 @pytest.mark.parametrize("status", ["paid", "photo_check", "generating", "changes_requested"])
 def test_generating_waits_with_a_disabled_button(status: Status) -> None:
     card = _show(status).next
 
-    assert card.primary == Action(label="Generating…", does="wait")
+    assert card.primary == NextAction(label="Generating…", does="wait")
     assert card.secondary == []
 
 
@@ -212,7 +220,7 @@ def test_blocked_because_t3_is_not_running_asks_to_start_it() -> None:
         "The design agent runs through T3 Code, and T3 isn't running on this computer. Open T3 "
         "Code and the app retries at the next hourly sync, or retry now."
     )
-    assert card.primary == Action(label="Retry now", does="retry")
+    assert card.primary == NextAction(label="Retry now", does="retry")
 
 
 def test_blocked_for_another_reason_shows_it_on_the_stage_it_stopped() -> None:
@@ -225,7 +233,7 @@ def test_blocked_for_another_reason_shows_it_on_the_stage_it_stopped() -> None:
     assert STAGES[shown.stage] == "Printing"
     assert shown.next.title == "The order is blocked"
     assert shown.next.body.startswith("The print file is too small.")
-    assert shown.next.primary == Action(label="Retry now", does="retry")
+    assert shown.next.primary == NextAction(label="Retry now", does="retry")
 
 
 @pytest.mark.parametrize("cause", ["provider", "print_file"])
@@ -237,7 +245,7 @@ def test_a_block_nothing_retries_by_itself_asks_for_retry_now(cause: BlockCause)
 
     assert card.body == "Kie is out of credits. Fix that, then retry now."
     assert "hourly" not in card.body
-    assert card.primary == Action(label="Retry now", does="retry")
+    assert card.primary == NextAction(label="Retry now", does="retry")
 
 
 def test_a_failed_design_run_points_at_its_agent_session_and_waits_for_a_retry() -> None:
@@ -249,7 +257,7 @@ def test_a_failed_design_run_points_at_its_agent_session_and_waits_for_a_retry()
     assert card.body == (
         "Kie: 402. Open the agent session from the timeline to see what happened, then retry."
     )
-    assert card.primary == Action(label="Retry now", does="retry")
+    assert card.primary == NextAction(label="Retry now", does="retry")
 
 
 def test_approve_in_printify_names_the_on_hold_order() -> None:
@@ -257,22 +265,22 @@ def test_approve_in_printify_names_the_on_hold_order() -> None:
 
     assert card.title == "Approve the order in Printify"
     assert "Printify order 6748F2C1 is on hold" in card.body
-    assert card.primary == Action(label="Approve in Printify", does="printify")
+    assert card.primary == NextAction(label="Approve in Printify", does="printify")
 
 
 def test_shipped_tracks_with_the_carrier() -> None:
     card = _show("shipped", tracking=[Tracking(number="1Z999AA10123456784", carrier="UPS")]).next
 
     assert card.title == "Shipped"
-    assert card.primary == Action(label="Track on UPS", does="track")
+    assert card.primary == NextAction(label="Track on UPS", does="track")
 
 
 @pytest.mark.parametrize("status", ["question", "awaiting_seller"])
 def test_a_question_is_answered_on_etsy(status: Status) -> None:
     card = _show(status).next
 
-    assert card.primary == Action(label="Answer on Etsy", does="etsy")
-    assert card.secondary == [Tool(label="Edit again", tool="design")]
+    assert card.primary == NextAction(label="Answer on Etsy", does="etsy")
+    assert card.secondary == [NextTool(label="Edit again", tool="design")]
 
 
 @pytest.mark.parametrize("status", ["in_production", "closed", "cancelled"])

@@ -76,7 +76,7 @@ class _Frozen(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class Action(_Frozen):
+class NextAction(_Frozen):
     """The Next card's main button: open the Etsy conversation through the extension (with the
     message it fills, if any), open the order in Printify, track the parcel, retry, or wait."""
 
@@ -85,7 +85,7 @@ class Action(_Frozen):
     message: BuyerMessageKind | None = None
 
 
-class Tool(_Frozen):
+class NextTool(_Frozen):
     """A Next card button that opens the Design editor or the Mockup dialog."""
 
     label: str
@@ -95,8 +95,8 @@ class Tool(_Frozen):
 class NextCard(_Frozen):
     title: str
     body: str
-    primary: Action | None = None
-    secondary: list[Tool] = []
+    primary: NextAction | None = None
+    secondary: list[NextTool] = []
     reminder_at: datetime | None = None
     print_anyway_at: datetime | None = None
     """While waiting on the buyer: when the reminder is drafted and the proof prints anyway (P5)."""
@@ -111,9 +111,9 @@ class Presentation(_Frozen):
     next: NextCard
 
 
-_GENERATING_NOW = Action(label="Generating…", does="wait")
-_ADJUST_MOCKUP = Tool(label="Adjust mockup", tool="mockup")
-_EDIT_AGAIN = Tool(label="Edit again", tool="design")
+_GENERATING_NOW = NextAction(label="Generating…", does="wait")
+_ADJUST_MOCKUP = NextTool(label="Adjust mockup", tool="mockup")
+_EDIT_AGAIN = NextTool(label="Edit again", tool="design")
 
 
 def present(order: Order, settings: CustomDesignsSettings) -> Presentation:
@@ -155,8 +155,8 @@ def _photo_card(order: Order, name: str, _settings: CustomDesignsSettings) -> Ne
         title=f"Ask {name} for a new photo",
         body=f"{order.photo_problem or 'The photo check failed.'} Nothing was generated. Send "
         "the drafted message, or generate anyway if you think the photo is good enough.",
-        primary=Action(label="Ask for a new photo", does="etsy", message="photo-request"),
-        secondary=[Tool(label="Generate anyway", tool="design")],
+        primary=NextAction(label="Ask for a new photo", does="etsy", message="photo-request"),
+        secondary=[NextTool(label="Generate anyway", tool="design")],
     )
 
 
@@ -176,8 +176,8 @@ def _pick_card(order: Order, name: str, settings: CustomDesignsSettings) -> Next
             title=f"Pick the design for {_possessive(name)} proof",
             body=f"Pick a version and check the mockup. Sending opens {_possessive(name)} Etsy "
             "conversation with both images and the message filled in; you press Send there.",
-            primary=Action(label="Send proof for approval", does="etsy", message="proof"),
-            secondary=[Tool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
+            primary=NextAction(label="Send proof for approval", does="etsy", message="proof"),
+            secondary=[NextTool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
         )
     revision = order.revisions_used + 1
     free = settings.free_revisions
@@ -189,7 +189,7 @@ def _pick_card(order: Order, name: str, settings: CustomDesignsSettings) -> Next
     return NextCard(
         title=f"Check revision {revision}, then send it to {name}",
         body=f"Revision {revision} answers {_possessive(name)} change request. {uses}",
-        primary=Action(
+        primary=NextAction(
             label=f"Send revision {revision} for approval", does="etsy", message="revised-proof"
         ),
         secondary=[_EDIT_AGAIN, _ADJUST_MOCKUP],
@@ -208,7 +208,7 @@ def _waiting_card(order: Order, name: str, settings: CustomDesignsSettings) -> N
             title=f"No reply from {name} yet",
             body=f"{name} hasn't replied within {within} hours, so a reminder is drafted. "
             f"{prints}.",
-            primary=Action(label="Send the reminder", does="etsy", message="reminder"),
+            primary=NextAction(label="Send the reminder", does="etsy", message="reminder"),
         )
     elif order.status == "reminder_sent":
         card = NextCard(title=f"Reminder sent to {name}", body=f"{prints}.")
@@ -217,7 +217,7 @@ def _waiting_card(order: Order, name: str, settings: CustomDesignsSettings) -> N
             title=f"Waiting for {name} to reply",
             body=f"If {name} hasn't replied within {within} hours, the app drafts a reminder. "
             f"{prints}, as the listing says.",
-            primary=Action(label="Send a reminder now", does="etsy", message="reminder"),
+            primary=NextAction(label="Send a reminder now", does="etsy", message="reminder"),
         )
     if order.deadlines is None:
         return card
@@ -234,7 +234,7 @@ def _question_card(_order: Order, name: str, _settings: CustomDesignsSettings) -
         title=f"Answer {_possessive(name)} question",
         body=f"{name} asked a question about the proof. Answer on Etsy; the order waits on "
         f"{name} again once you reply.",
-        primary=Action(label="Answer on Etsy", does="etsy"),
+        primary=NextAction(label="Answer on Etsy", does="etsy"),
         secondary=[_EDIT_AGAIN],
     )
 
@@ -244,7 +244,7 @@ def _another_change_card(_order: Order, name: str, settings: CustomDesignsSettin
         title=f"{name} asked for another change",
         body=f"{name} has used the {settings.free_revisions} free revisions and asked for "
         "another change. Answer on Etsy, or edit the design again.",
-        primary=Action(label="Answer on Etsy", does="etsy"),
+        primary=NextAction(label="Answer on Etsy", does="etsy"),
         secondary=[_EDIT_AGAIN],
     )
 
@@ -271,7 +271,7 @@ def _printify_card(order: Order, name: str, _settings: CustomDesignsSettings) ->
         title="Approve the order in Printify",
         body=f"{name} approved the proof. Printify order {order.printify_order_id} is on hold "
         "until you approve it there, like every other order.",
-        primary=Action(label="Approve in Printify", does="printify"),
+        primary=NextAction(label="Approve in Printify", does="printify"),
     )
 
 
@@ -288,7 +288,9 @@ def _shipped_card(order: Order, _name: str, _settings: CustomDesignsSettings) ->
     return NextCard(
         title="Shipped",
         body="Tracking sent to Etsy. Etsy completes the order when it's delivered.",
-        primary=Action(label=f"Track on {carrier}" if known else "Track shipment", does="track"),
+        primary=NextAction(
+            label=f"Track on {carrier}" if known else "Track shipment", does="track"
+        ),
     )
 
 
@@ -303,7 +305,7 @@ def _cancelled_card(_order: Order, _name: str, _settings: CustomDesignsSettings)
 
 
 def _blocked_card(order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
-    retry = Action(label="Retry now", does="retry")
+    retry = NextAction(label="Retry now", does="retry")
     reason = order.blocked_reason
     if reason is None or reason.cause == "t3_not_running":
         # interactions, *Blocked*.

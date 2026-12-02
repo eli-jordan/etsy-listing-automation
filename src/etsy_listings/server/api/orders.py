@@ -70,6 +70,11 @@ class OrderRun(RunRecord):
     the lines it logged. Named apart from the backup's ``RunRecord`` in the contract."""
 
 
+class OrderEvent(Event):
+    """A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
+    job's ``Event`` in the contract."""
+
+
 class OrderPage(BaseModel):
     """The order page: the snapshot with its versions, how its status reads, the timeline
     (oldest first) and the order's design runs (oldest first)."""
@@ -77,7 +82,7 @@ class OrderPage(BaseModel):
     order: Order
     presentation: Presentation
     stages: list[str]
-    timeline: list[Event]
+    timeline: list[OrderEvent]
     runs: list[OrderRun]
 
 
@@ -267,6 +272,6 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         order=order,
         presentation=present(order, settings),
         stages=list(STAGES),
-        timeline=store.events(receipt),
+        timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
         runs=[OrderRun.model_validate(r.model_dump()) for r in runs_of(store, receipt)],
     )
