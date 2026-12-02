@@ -177,6 +177,15 @@ def start_run(request: Request, receipt: int, body: StartRunRequest) -> OrderPag
     return _page(OrderStore(workspace), receipt)
 
 
+@router.post("/{receipt}/retry", responses=refusals(_MISSING | {409: "The order isn't blocked"}))
+def retry_order(request: Request, receipt: int) -> OrderPage:
+    """**Retry now** on a blocked order: back to its step, its run queued again for the
+    ``design_runs`` job, which starts it within a minute."""
+    workspace = app_state.workspace(request)
+    design_runs.retry(workspace, receipt, at=_now())
+    return _page(OrderStore(workspace), receipt)
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 

@@ -6,14 +6,17 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
+from etsy_listings.core.orders.runs import RunState, load_run, runs_of, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -93,6 +96,12 @@ def _message(store: OrderStore, kind: Any, **payload: Any) -> str:
     event = new_event(kind, NOW, **payload)
     store.append(RECEIPT, event)
     return event.id
+
+
+def _stopped(store: OrderStore, run: str, state: RunState, cause: Any) -> None:
+    """The run ended as ``state`` and blocked its order, as the queue leaves it."""
+    save_run(store, load_run(store, run).model_copy(update={"state": state, "ended_at": NOW}))
+    transitions.blocked(store, RECEIPT, cause=cause, detail="It stopped.", at=NOW)
 
 
 def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_count(
@@ -357,3 +366,52 @@ def test_a_design_run_is_refused_once_the_buyer_approved(
 
     assert response.status_code == 409
     assert store.require(RECEIPT).status == "approved"
+
+
+def test_retry_now_queues_again_the_run_t3_code_could_not_start(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    run = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    _stopped(store, run.id, "blocked", "t3_not_running")
+
+    response = client.post(f"/api/orders/{RECEIPT}/retry")
+
+    assert response.status_code == 200
+    assert response.json()["order"]["status"] == "photo_check"
+    assert [(r.id, r.state) for r in runs_of(store, RECEIPT)] == [(run.id, "queued")]
+
+
+def test_retry_now_queues_a_failed_edit_run_again_with_its_notes_and_budget(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+    transitions.version_picked(store, RECEIPT, version="v1", at=NOW)
+    budget = DesignBudgetSettings(max_generations=2, max_spend=Decimal("0.20"))
+    run = request_run(workspace, RECEIPT, job="edit", at=NOW, notes="Greener eyes", budget=budget)
+    _stopped(store, run.id, "failed", "run_failed")
+
+    response = client.post(f"/api/orders/{RECEIPT}/retry")
+
+    assert response.status_code == 200
+    assert store.require(RECEIPT).status == "generating"
+    failed, again = runs_of(store, RECEIPT)
+    assert (failed.id, failed.state) == (run.id, "failed")
+    assert (again.job, again.state, again.notes) == ("edit", "queued", "Greener eyes")
+    queued_budget = json.loads(
+        (store.workspace.order_dir(RECEIPT) / "runs" / again.id / "budget.json").read_bytes()
+    )
+    assert (queued_budget["max_generations"], queued_budget["max_spend"]) == (2, 0.2)
+
+
+def test_retry_now_is_refused_for_an_order_that_is_not_blocked(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/retry")
+
+    assert response.status_code == 409
+    assert store.require(RECEIPT).status == "awaiting_review"

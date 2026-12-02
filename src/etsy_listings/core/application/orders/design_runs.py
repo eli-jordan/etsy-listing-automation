@@ -11,6 +11,7 @@ also covers a crash between a transition and its run.
 
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import time
@@ -60,6 +61,8 @@ _RUNS_IN: Final[dict[RunJob, Status]] = {
     "generate": "generating",
     "edit": "generating",
 }
+_STOPPED: Final[frozenset[RunState]] = frozenset({"failed", "timed_out"})
+"""Ended runs that block their order until the seller's Retry now."""
 _ENDED: Final[dict[str, RunState]] = {
     "completed": "finished",
     "asking": "asking",
@@ -107,6 +110,36 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes and budget
     order = store.require(receipt)
     write_json_atomic(folder / BUDGET_FILE, run_budget(store.workspace, order, budget))
     return record
+
+
+def retry(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
+    """**Retry now**, and the hourly retry: the blocked order goes back to its step, and the
+    run that stopped it is queued again. A run T3 Code never started is the same run; a
+    failed or timed-out run stays on record and a new one takes its job, notes and budget.
+    The ``design_runs`` job starts it."""
+    store = OrderStore(workspace)
+    with store.lock(receipt):
+        order = transitions.retried(store, receipt, at=at)
+        runs = runs_of(store, receipt)
+        last = runs[-1] if runs else None
+        if last is None or _RUNS_IN[last.job] != order.status:
+            return order
+        if last.state == "blocked":
+            save_run(store, last.model_copy(update={"state": "queued", "ended_at": None}))
+        elif last.state in _STOPPED:
+            budget = _budget_of(store, last)
+            _queue_run(store, receipt, job=last.job, notes=last.notes, at=at, budget=budget)
+        return order
+
+
+def _budget_of(store: OrderStore, record: RunRecord) -> DesignBudgetSettings | None:
+    try:
+        saved = json.loads(read_bytes_retrying(run_dir(store, record) / BUDGET_FILE))
+        return DesignBudgetSettings.model_validate(
+            {key: saved[key] for key in ("max_generations", "max_spend")}
+        )
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def _brief(record: RunRecord) -> str:
@@ -186,10 +219,7 @@ class DesignRuns:
                 reason = order.blocked_reason
                 if order.status != "blocked" or reason is None or reason.cause != "t3_not_running":
                     continue
-                transitions.retried(self._store, order.receipt, at=at)
-                blocked = [r for r in runs_of(self._store, order.receipt) if r.state == "blocked"]
-                if blocked:
-                    save_run(self._store, blocked[-1].model_copy(update={"state": "queued"}))
+                retry(self._workspace, order.receipt, at=at)
             self._fill()
 
     def wait(self, timeout: float) -> bool:
