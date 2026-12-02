@@ -13,16 +13,18 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.application.orders import agent_api
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
-from etsy_listings.core.orders.runs import RunState, load_run, runs_of, save_run
+from etsy_listings.core.orders.runs import RunRecord, RunState, load_run, new_run, runs_of, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
+from tests.support.t3 import LINK, THREAD, key_design
 
 RECEIPT = 4270811257
 OTHER = 4270811300
@@ -102,6 +104,28 @@ def _stopped(store: OrderStore, run: str, state: RunState, cause: Any) -> None:
     """The run ended as ``state`` and blocked its order, as the queue leaves it."""
     save_run(store, load_run(store, run).model_copy(update={"state": state, "ended_at": NOW}))
     transitions.blocked(store, RECEIPT, cause=cause, detail="It stopped.", at=NOW)
+
+
+def _asking(workspace: Workspace, store: OrderStore, job: Any) -> RunRecord:
+    """A run that stopped to ask (exit 2), as the queue leaves it: the order still in its
+    step, the run waiting on the seller in its T3 thread."""
+    _order(store)
+    run = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    if job != "photo-check":
+        save_run(store, run.model_copy(update={"state": "finished", "ended_at": NOW}))
+        transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
+        run = new_run(store, RECEIPT, job=job, notes="", at=NOW)
+    stopped = run.model_copy(
+        update={
+            "state": "asking",
+            "started_at": NOW,
+            "ended_at": NOW,
+            "thread_id": THREAD,
+            "link": LINK,
+        }
+    )
+    save_run(store, stopped)
+    return stopped
 
 
 def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_count(
@@ -415,3 +439,86 @@ def test_retry_now_is_refused_for_an_order_that_is_not_blocked(
 
     assert response.status_code == 409
     assert store.require(RECEIPT).status == "awaiting_review"
+
+
+def test_finishing_a_resumed_generate_run_moves_the_order_to_pick_a_proof(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    run = _asking(workspace, store, "generate")
+    agent_api.add_version(workspace, run.id, key_design(), agent_api.AgentVersion(MODEL, "Ok"))
+
+    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
+
+    assert response.status_code == 200
+    assert response.json()["order"]["status"] == "awaiting_review"
+    assert load_run(store, run.id).state == "finished"
+    [ended] = [e.payload for e in store.events(RECEIPT) if e.kind == "agent_run"]
+    assert (ended["run"], ended["outcome"], ended["versions"], ended["link"]) == (
+        run.id,
+        "completed",
+        ["v1"],
+        LINK,
+    )
+
+
+def test_finishing_a_resumed_photo_check_applies_the_sentence_it_saved(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    run = _asking(workspace, store, "photo-check")
+    agent_api.photo_crop(workspace, run.id, None, "The photo is too dark to see her eyes.")
+
+    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
+
+    assert response.status_code == 200
+    order = store.require(RECEIPT)
+    assert (order.status, order.photo_problem) == (
+        "needs_photo",
+        "The photo is too dark to see her eyes.",
+    )
+
+
+def test_a_run_that_has_not_resumed_cannot_be_finished(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    run = _asking(workspace, store, "generate")
+
+    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
+
+    assert response.status_code == 409
+    assert "resumed" in response.json()["detail"]
+    assert (load_run(store, run.id).state, store.require(RECEIPT).status) == (
+        "asking",
+        "generating",
+    )
+
+
+def test_a_resumed_generate_run_without_a_version_cannot_be_finished(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    run = _asking(workspace, store, "generate")
+    agent_api.log(workspace, run.id, "Trying a lighter background.")
+
+    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
+
+    assert response.status_code == 409
+    assert store.require(RECEIPT).status == "generating"
+
+
+def test_only_a_run_that_stopped_to_ask_can_be_finished(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    run = _asking(workspace, store, "generate")
+    save_run(store, run.model_copy(update={"state": "running", "ended_at": None}))
+
+    response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
+
+    assert response.status_code == 409
+    assert load_run(store, run.id).state == "running"
+
+
+def test_finishing_another_order_s_run_is_404(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    run = _asking(workspace, store, "generate")
+
+    assert client.post(f"/api/orders/{OTHER}/runs/{run.id}/finish").status_code == 404

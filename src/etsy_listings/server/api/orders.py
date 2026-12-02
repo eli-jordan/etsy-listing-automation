@@ -21,7 +21,7 @@ from etsy_listings.core.orders import (
     transitions,
 )
 from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, present
-from etsy_listings.core.orders.runs import RunRecord, runs_of
+from etsy_listings.core.orders.runs import RunMissingError, RunRecord, receipt_of, runs_of
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
@@ -183,6 +183,24 @@ def retry_order(request: Request, receipt: int) -> OrderPage:
     ``design_runs`` job, which starts it within a minute."""
     workspace = app_state.workspace(request)
     design_runs.retry(workspace, receipt, at=_now())
+    return _page(OrderStore(workspace), receipt)
+
+
+@router.post(
+    "/{receipt}/runs/{run}/finish",
+    responses=refusals(
+        {
+            404: "No such custom order, or no such design run on it",
+            409: "The run hasn't stopped to ask, hasn't resumed, or saved nothing to finish on",
+        }
+    ),
+)
+def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
+    """Finish a run that stopped to ask and carried on in its T3 thread, on what it saved."""
+    workspace = app_state.workspace(request)
+    if receipt_of(run) != receipt:
+        raise RunMissingError(run)
+    design_runs.finish_resumed(workspace, run, at=_now())
     return _page(OrderStore(workspace), receipt)
 
 

@@ -27,6 +27,7 @@ from pydantic import JsonValue
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import DesignBudgetSettings, DesignRunSettings
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
@@ -38,6 +39,7 @@ from etsy_listings.core.orders.runs import (
     RunState,
     load_run,
     new_run,
+    receipt_of,
     run_dir,
     runs_of,
     save_run,
@@ -338,42 +340,73 @@ class DesignRuns:
         )
 
     def _finish(self, record: RunRecord, result: ThreadRun) -> None:
-        at = self._clock()
-        ended = load_run(self._store, record.id).model_copy(
-            update={
-                "state": _ENDED[result.outcome],
-                "ended_at": at,
-                "thread_id": result.thread_id,
-                "link": result.link,
-            }
-        )
-        save_run(self._store, ended)
-        if result.outcome != "not_running":
-            self._store.append(
-                record.receipt, new_event("agent_run", at, **_agent_run(ended, result))
-            )
-        try:
-            self._apply(ended, result, at)
-        except TransitionRefusedError as refused:
-            logger.info("design run %s ended after its order moved on: %s", record.id, refused)
+        _end_run(self._store, record, result, self._clock())
 
-    def _apply(self, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-        receipt = record.receipt
-        if result.outcome == "completed":
-            if record.job == "photo-check":
-                # What ``design photo-crop`` saved wins over the output's copy (plan PR 8b).
-                problem = record.photo_problem or _output_text(result.output, "photo_problem")
-                transitions.photo_checked(self._store, receipt, problem=problem, at=at)
-            else:
-                transitions.run_finished(self._store, receipt, at=at)
-        elif result.outcome == "not_running":
-            detail = result.error or "T3 Code isn't running."
-            transitions.blocked(self._store, receipt, cause="t3_not_running", detail=detail, at=at)
-        elif result.outcome in ("failed", "timed_out"):
-            # Left in its step, the order would get a new run at every tick: a failed run
-            # waits for the seller's Retry now instead (ADR-0065 retries only T3 being down).
-            detail = result.error or "The design run failed."
-            transitions.blocked(self._store, receipt, cause="run_failed", detail=detail, at=at)
+
+def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> Order:
+    """The seller finishes a run that stopped to ask and then carried on in its T3 thread:
+    nothing else ends it, since its ``t3`` process already exited. The resumed thread gives
+    no output, so the run ends on what it saved through ``etsy-listings design`` (its
+    versions, or the photo check's sentence), the way a completed run's end applies them."""
+    store = OrderStore(workspace)
+    receipt = receipt_of(run)
+    with store.lock(receipt):
+        record = load_run(store, run)
+        if record.state != "asking":
+            raise RunNotFinishableError(record, f"is {record.state}, not stopped to ask")
+        if record.resumed_at is None:
+            raise RunNotFinishableError(record, "hasn't resumed: answer it in its T3 thread first")
+        if record.job != "photo-check" and not record.versions:
+            raise RunNotFinishableError(record, "has added no versions yet")
+        summary = "Finished from the order page after it resumed in its T3 thread."
+        result = ThreadRun(
+            "completed", thread_id=record.thread_id, link=record.link, output={"summary": summary}
+        )
+        _end_run(store, record, result, at)
+        return store.require(receipt)
+
+
+class RunNotFinishableError(ConflictError):
+    def __init__(self, record: RunRecord, why: str) -> None:
+        super().__init__(f"design run {record.id} {why}")
+
+
+def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
+    """Record how the run ended, add its timeline step and move its order on."""
+    ended = load_run(store, record.id).model_copy(
+        update={
+            "state": _ENDED[result.outcome],
+            "ended_at": at,
+            "thread_id": result.thread_id,
+            "link": result.link,
+        }
+    )
+    save_run(store, ended)
+    if result.outcome != "not_running":
+        store.append(record.receipt, new_event("agent_run", at, **_agent_run(ended, result)))
+    try:
+        _apply(store, ended, result, at)
+    except TransitionRefusedError as refused:
+        logger.info("design run %s ended after its order moved on: %s", record.id, refused)
+
+
+def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
+    receipt = record.receipt
+    if result.outcome == "completed":
+        if record.job == "photo-check":
+            # What ``design photo-crop`` saved wins over the output's copy (plan PR 8b).
+            problem = record.photo_problem or _output_text(result.output, "photo_problem")
+            transitions.photo_checked(store, receipt, problem=problem, at=at)
+        else:
+            transitions.run_finished(store, receipt, at=at)
+    elif result.outcome == "not_running":
+        detail = result.error or "T3 Code isn't running."
+        transitions.blocked(store, receipt, cause="t3_not_running", detail=detail, at=at)
+    elif result.outcome in ("failed", "timed_out"):
+        # Left in its step, the order would get a new run at every tick: a failed run
+        # waits for the seller's Retry now instead (ADR-0065 retries only T3 being down).
+        detail = result.error or "The design run failed."
+        transitions.blocked(store, receipt, cause="run_failed", detail=detail, at=at)
 
 
 def _agent_run(record: RunRecord, result: ThreadRun) -> dict[str, JsonValue]:
