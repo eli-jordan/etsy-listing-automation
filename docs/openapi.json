@@ -2779,6 +2779,117 @@
         "title": "CurrencyOption",
         "type": "object"
       },
+      "CustomListing": {
+        "additionalProperties": false,
+        "properties": {
+          "brief": {
+            "default": "",
+            "description": "How the style looks, with ``{placeholders}`` the questions fill. Rules\nevery design needs live in the design skill, not here.",
+            "title": "Brief",
+            "type": "string"
+          },
+          "proof_mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proofs": {
+            "items": {
+              "$ref": "#/components/schemas/ProofSlot"
+            },
+            "title": "Proofs",
+            "type": "array"
+          },
+          "questions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CustomQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "style_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Workspace-rooted path to the reference image. It must hold no lettering.",
+            "title": "Style Reference"
+          }
+        },
+        "title": "CustomListing",
+        "type": "object"
+      },
+      "CustomQuestion": {
+        "additionalProperties": false,
+        "description": "One Etsy personalization question and the brief variable it fills.",
+        "properties": {
+          "fills": {
+            "title": "Fills",
+            "type": "string"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Length"
+          },
+          "options": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "default": false,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "photo",
+              "text",
+              "choice"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "label",
+          "fills"
+        ],
+        "title": "CustomQuestion",
+        "type": "object"
+      },
       "DescriptionConfig": {
         "additionalProperties": false,
         "properties": {
@@ -3879,7 +3990,8 @@
               "variants",
               "pricing",
               "images",
-              "details"
+              "details",
+              "customisation"
             ],
             "title": "Tab",
             "type": "string"
@@ -4064,6 +4176,16 @@
             "title": "Colors",
             "type": "array"
           },
+          "custom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomListing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description_composed": {
             "default": "",
             "description": "The final `etsy.description` text, as `Workspace.compose_description`\njoins it: what the Details tab's preview renders. The lead alone when\n``ref`` does not resolve; an issue says why.",
@@ -4201,6 +4323,15 @@
             },
             "title": "Issues",
             "type": "array"
+          },
+          "kind": {
+            "default": "stock",
+            "enum": [
+              "stock",
+              "custom"
+            ],
+            "title": "Kind",
+            "type": "string"
           },
           "lifecycle": {
             "anyOf": [
@@ -6964,6 +7095,51 @@
           "message"
         ],
         "title": "ProgressEvent",
+        "type": "object"
+      },
+      "ProofMockup": {
+        "additionalProperties": false,
+        "description": "The mockup template, and the position on it, every proof starts from.\n``position`` has the shape of ``template_positions`` entries; absent means\nthe template's own geometry.",
+        "properties": {
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoxPosition"
+              },
+              {
+                "$ref": "#/components/schemas/PlacementPositions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "template": {
+            "minLength": 1,
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "title": "ProofMockup",
+        "type": "object"
+      },
+      "ProofSlot": {
+        "additionalProperties": false,
+        "description": "One proof each order gets, made by ``model``. The same model may\nappear twice.",
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "title": "ProofSlot",
         "type": "object"
       },
       "ProposalChoices": {

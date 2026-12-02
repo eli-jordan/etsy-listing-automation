@@ -3383,6 +3383,58 @@ export interface components {
       /** Name */
       name: string;
     };
+    /** CustomListing */
+    CustomListing: {
+      /**
+       * Brief
+       * @description How the style looks, with ``{placeholders}`` the questions fill. Rules
+       *     every design needs live in the design skill, not here.
+       * @default
+       */
+      brief: string;
+      proof_mockup?: components["schemas"]["ProofMockup"] | null;
+      /** Proofs */
+      proofs?: components["schemas"]["ProofSlot"][];
+      /**
+       * Questions
+       * @default []
+       */
+      questions: components["schemas"]["CustomQuestion"][];
+      /**
+       * Style Reference
+       * @description Workspace-rooted path to the reference image. It must hold no lettering.
+       */
+      style_reference?: string | null;
+    };
+    /**
+     * CustomQuestion
+     * @description One Etsy personalization question and the brief variable it fills.
+     */
+    CustomQuestion: {
+      /** Fills */
+      fills: string;
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Max Length */
+      max_length?: number | null;
+      /**
+       * Options
+       * @default []
+       */
+      options: string[];
+      /**
+       * Required
+       * @default false
+       */
+      required: boolean;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "photo" | "text" | "choice";
+    };
     /** DescriptionConfig */
     DescriptionConfig: {
       /**
@@ -3858,7 +3910,7 @@ export interface components {
        * Tab
        * @enum {string}
        */
-      tab: "variants" | "pricing" | "images" | "details";
+      tab: "variants" | "pricing" | "images" | "details" | "customisation";
       /** Where */
       where: string;
     };
@@ -3951,6 +4003,7 @@ export interface components {
       brief: string;
       /** Colors */
       colors: string[];
+      custom?: components["schemas"]["CustomListing"] | null;
       /**
        * Description Composed
        * @description The final `etsy.description` text, as `Workspace.compose_description`
@@ -4018,6 +4071,12 @@ export interface components {
       gestures: ("delete" | "retire" | "un-retire" | "cancel" | "renew")[];
       /** Issues */
       issues: components["schemas"]["Issue"][];
+      /**
+       * Kind
+       * @default stock
+       * @enum {string}
+       */
+      kind: "stock" | "custom";
       /** Lifecycle */
       lifecycle?: ("retired" | "deleted" | "renew") | null;
       /** Media */
@@ -5234,6 +5293,28 @@ export interface components {
        * @enum {string}
        */
       type: "progress";
+    };
+    /**
+     * ProofMockup
+     * @description The mockup template, and the position on it, every proof starts from.
+     *     ``position`` has the shape of ``template_positions`` entries; absent means
+     *     the template's own geometry.
+     */
+    ProofMockup: {
+      /** Position */
+      position?:
+        components["schemas"]["BoxPosition"] | components["schemas"]["PlacementPositions"] | null;
+      /** Template */
+      template: string;
+    };
+    /**
+     * ProofSlot
+     * @description One proof each order gets, made by ``model``. The same model may
+     *     appear twice.
+     */
+    ProofSlot: {
+      /** Model */
+      model: string;
     };
     /**
      * ProposalChoices

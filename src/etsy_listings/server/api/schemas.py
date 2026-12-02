@@ -206,7 +206,7 @@ its shape."""
 IssueSeverity = Literal["block", "warn", "info"]
 """`listing_validation.Severity` on the wire. ``info`` is shown quietly and
 counted nowhere: `IssueCounts` counts the two a seller has to act on."""
-IssueTab = Literal["variants", "pricing", "images", "details"]
+IssueTab = Literal["variants", "pricing", "images", "details", "customisation"]
 
 
 class Issue(ApiModel):

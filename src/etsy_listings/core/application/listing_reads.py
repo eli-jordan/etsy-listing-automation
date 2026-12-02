@@ -390,10 +390,22 @@ def _business_issues(
     workspace-rooted ref resolves the same against any listing directory."""
     return check_listing(
         listing,
-        inputs,
+        replace(inputs, style_reference=_resolve_style_reference(workspace, listing, listing_dir)),
         design_paths=_resolve_design_paths(workspace, listing, listing_dir),
         published=published,
     )
+
+
+def _resolve_style_reference(
+    workspace: Workspace, listing: Listing, listing_dir: Path
+) -> Path | None:
+    ref = listing.custom.style_reference if listing.custom is not None else None
+    if ref is None:
+        return None
+    try:
+        return workspace.resolve_ref(ref, listing_dir=listing_dir)
+    except InvalidRefError:
+        return None
 
 
 def _resolve_design_paths(

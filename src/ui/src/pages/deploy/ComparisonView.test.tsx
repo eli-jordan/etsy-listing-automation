@@ -37,6 +37,7 @@ function detail(): ListingDetail {
     printify_placement: {},
     colors: ["black"],
     brief: "",
+    kind: "stock",
     prices: {},
     price_overrides: {},
     pricing_plan: null,
