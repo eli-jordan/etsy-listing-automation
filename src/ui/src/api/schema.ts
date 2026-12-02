@@ -1538,6 +1538,47 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/mockup-preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mockup Preview
+     * @description ``design`` on every layer of ``template`` in ``colour``, at ``position``.
+     */
+    get: operations["mockup_preview_api_mockup_preview_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/mockup-preview/artwork": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mockup Preview Artwork
+     * @description ``design`` as Position mode draws it under a drag: downscaled, with its
+     *     transparency, like a listing's ``scene-artwork``.
+     */
+    get: operations["mockup_preview_artwork_api_mockup_preview_artwork_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders": {
     parameters: {
       query?: never;
@@ -10671,6 +10712,90 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MarigoldRuntimeResponse"];
+        };
+      };
+    };
+  };
+  mockup_preview_api_mockup_preview_get: {
+    parameters: {
+      query: {
+        template: string;
+        design: string;
+        colour?: string | null;
+        scale?: "editor" | "full";
+        position?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such design file, template or colour photo */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A design outside the workspace or not an image, or a malformed position */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  mockup_preview_artwork_api_mockup_preview_artwork_get: {
+    parameters: {
+      query: {
+        design: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such design file, template or colour photo */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A design outside the workspace or not an image, or a malformed position */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

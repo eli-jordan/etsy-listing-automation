@@ -15977,6 +15977,163 @@
         ]
       }
     },
+    "/api/mockup-preview": {
+      "get": {
+        "description": "``design`` on every layer of ``template`` in ``colour``, at ``position``.",
+        "operationId": "mockup_preview_api_mockup_preview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "template",
+            "required": true,
+            "schema": {
+              "title": "Template",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "design",
+            "required": true,
+            "schema": {
+              "title": "Design",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "colour",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Colour"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scale",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "editor",
+                "full"
+              ],
+              "title": "Scale",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "position",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Position"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design file, template or colour photo"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A design outside the workspace or not an image, or a malformed position"
+          }
+        },
+        "summary": "Mockup Preview",
+        "tags": [
+          "mockup-preview"
+        ]
+      }
+    },
+    "/api/mockup-preview/artwork": {
+      "get": {
+        "description": "``design`` as Position mode draws it under a drag: downscaled, with its\ntransparency, like a listing's ``scene-artwork``.",
+        "operationId": "mockup_preview_artwork_api_mockup_preview_artwork_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "design",
+            "required": true,
+            "schema": {
+              "title": "Design",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design file, template or colour photo"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A design outside the workspace or not an image, or a malformed position"
+          }
+        },
+        "summary": "Mockup Preview Artwork",
+        "tags": [
+          "mockup-preview"
+        ]
+      }
+    },
     "/api/orders": {
       "get": {
         "operationId": "list_orders_api_orders_get",
