@@ -4,10 +4,12 @@ sends on Etsy or touches Printify."""
 
 from __future__ import annotations
 
+import time
 from datetime import UTC, datetime
 from typing import Final
 
 from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from etsy_listings.core.application.orders import design_runs, seller_actions
@@ -29,11 +31,13 @@ from etsy_listings.server.api.schemas import (
     ReclassifyRequest,
     StartRunRequest,
 )
+from etsy_listings.server.api.sse import event_stream
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 _MISSING: Final = {404: "No such custom order"}
 _REFUSED: Final = {409: "The order's status forbids it"}
+_STREAM_ENDS: Final[frozenset[Status]] = frozenset({"closed", "cancelled"})
 _GROUP_ORDER: Final[dict[Group, int]] = {"needs_you": 0, "waiting": 1, "done": 2}
 
 
@@ -75,6 +79,44 @@ class OrderPage(BaseModel):
     stages: list[str]
     timeline: list[Event]
     runs: list[OrderRun]
+
+
+class OrderStreamEvent(Event):
+    """An order event on its SSE stream: ``seq`` is its 1-based place in ``events.jsonl``,
+    the frame's id, so ``Last-Event-ID`` replays what came after it."""
+
+    seq: int
+
+    @property
+    def type(self) -> str:
+        return self.kind
+
+
+class OrderEventLog:
+    """``events.jsonl`` as the blocking log ``sse.event_stream`` reads. Events are only
+    appended and a torn last line is never counted, so a position names one event for good.
+    The log is done once the order is closed or cancelled; nothing it shows happens after."""
+
+    POLL_SECONDS: Final = 0.2
+
+    def __init__(self, store: OrderStore, receipt: int) -> None:
+        self._store = store
+        self._receipt = receipt
+
+    def wait_for_events(
+        self, after: int, /, *, timeout: float
+    ) -> tuple[list[OrderStreamEvent], bool]:
+        end = time.monotonic() + timeout
+        while True:
+            done = self._store.require(self._receipt).status in _STREAM_ENDS
+            events = self._store.events(self._receipt)[after:]
+            if events or done or time.monotonic() >= end:
+                streamed = [
+                    OrderStreamEvent(seq=seq, **event.model_dump())
+                    for seq, event in enumerate(events, start=after + 1)
+                ]
+                return streamed, done
+            time.sleep(self.POLL_SECONDS)
 
 
 @router.get("")
@@ -202,6 +244,16 @@ def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
         raise RunMissingError(run)
     design_runs.finish_resumed(workspace, run, at=_now())
     return _page(OrderStore(workspace), receipt)
+
+
+@router.get("/{receipt}/events", responses=refusals(_MISSING))
+def stream_events(request: Request, receipt: int) -> StreamingResponse:
+    """``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
+    as it is appended (status changes, agent runs, messages), until the order is closed or
+    cancelled (technical design, *UI › Live updates*)."""
+    store = OrderStore(app_state.workspace(request))
+    store.require(receipt)
+    return event_stream(request, OrderEventLog(store, receipt), lambda event: event.seq)
 
 
 def _now() -> datetime:

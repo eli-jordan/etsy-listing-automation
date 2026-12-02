@@ -5,6 +5,8 @@ transition table; no route sends on Etsy or touches Printify."""
 from __future__ import annotations
 
 import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -20,6 +22,7 @@ from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_e
 from etsy_listings.core.orders.runs import RunRecord, RunState, load_run, new_run, runs_of, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
+from etsy_listings.server.api.orders import OrderEventLog
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
@@ -522,3 +525,65 @@ def test_finishing_another_order_s_run_is_404(
     run = _asking(workspace, store, "generate")
 
     assert client.post(f"/api/orders/{OTHER}/runs/{run.id}/finish").status_code == 404
+
+
+def _frames(raw: str) -> list[dict[str, Any]]:
+    """One dict per SSE frame: ``id`` and ``event`` as sent, ``data`` decoded."""
+    frames = []
+    for block in raw.strip("\n").split("\n\n"):
+        fields = dict(line.split(": ", 1) for line in block.splitlines())
+        frames.append({**fields, "data": json.loads(fields["data"])})
+    return frames
+
+
+def test_the_order_stream_pushes_a_status_event_when_a_transition_happens(
+    store: OrderStore, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _order(store)
+    seen = len(store.events(RECEIPT))
+    waiting = threading.Event()
+    wait = OrderEventLog.wait_for_events
+
+    def waited(log: OrderEventLog, after: int, /, *, timeout: float) -> Any:
+        waiting.set()
+        return wait(log, after, timeout=timeout)
+
+    monkeypatch.setattr(OrderEventLog, "wait_for_events", waited)
+    with ThreadPoolExecutor(1) as pool:
+        stream = pool.submit(
+            client.get, f"/api/orders/{RECEIPT}/events", headers={"Last-Event-ID": str(seen)}
+        )
+        assert waiting.wait(timeout=10), "the stream never opened"
+        transitions.run_requested(store, RECEIPT, job="photo-check", at=NOW)
+        transitions.cancelled(store, RECEIPT, at=NOW)
+        response = stream.result(timeout=15)
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    frames = _frames(response.text)
+    assert [(f["id"], f["event"]) for f in frames] == [
+        (str(seen + 1), "status"),
+        (str(seen + 2), "status"),
+    ]
+    assert [f["data"]["payload"]["to"] for f in frames] == ["photo_check", "cancelled"]
+    assert frames[0]["data"]["kind"] == "status"
+
+
+def test_the_order_stream_replays_what_came_after_last_event_id(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    transitions.run_requested(store, RECEIPT, job="photo-check", at=NOW)
+    transitions.cancelled(store, RECEIPT, at=NOW)
+
+    replayed = _frames(client.get(f"/api/orders/{RECEIPT}/events").text)
+    after = _frames(
+        client.get(f"/api/orders/{RECEIPT}/events", headers={"Last-Event-ID": "2"}).text
+    )
+
+    assert [f["id"] for f in replayed] == ["1", "2", "3"]
+    assert [f["data"]["payload"]["to"] for f in after] == ["cancelled"]
+
+
+def test_streaming_an_unknown_order_is_404(client: TestClient) -> None:
+    assert client.get(f"/api/orders/{RECEIPT}/events").status_code == 404
