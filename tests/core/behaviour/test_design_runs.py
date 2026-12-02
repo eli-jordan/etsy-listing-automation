@@ -1,0 +1,367 @@
+"""Design runs (technical design, *The design agent*; ADR-0065; plan PR 8): the
+queue that starts T3 Code agent sessions of the custom-order-design skill, driven
+through a scripted ``t3`` that answers as spike 10 saw it (P4, P7)."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from etsy_listings.core.ai.models import Deadline
+from etsy_listings.core.ai.process import ProcessResult
+from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
+from etsy_listings.core.application.orders.design_runs import DesignRuns, request_run
+from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders.runs import runs_of
+from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support.builders import FIXTURE_LISTING as LISTING
+from tests.support.builders import edit_listing
+from tests.support.cli_host import ScriptedCliHost
+from tests.support.t3 import (
+    T3_NOT_RUNNING,
+    T3_PATH,
+    THREAD,
+    DesignAgent,
+    JobAnswer,
+    key_design,
+    t3_asking,
+    t3_completed,
+    t3_failed,
+)
+
+RECEIPT = 4270811257
+NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+PHOTO = {"id": "photo", "type": "photo", "label": "Photo of your pet", "fills": "subject"}
+
+
+class Clock:
+    """The monotonic clock a run's deadline reads; a test moves it on."""
+
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def workspace(workspace_root: Path) -> Workspace:
+    edit_listing(
+        workspace_root,
+        kind="custom",
+        custom={"questions": [PHOTO], "proofs": [{"model": "nano-banana-2.1"}]},
+    )
+    _design_runs(workspace_root, t3_project="shop-workspace", provider="claudeAgent")
+    workspace = Workspace.discover(root_override=workspace_root)
+    store = OrderStore(workspace)
+    order = Order(
+        receipt=RECEIPT, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
+    )
+    transitions.intake(store, order, at=NOW)
+    return workspace
+
+
+def _design_runs(root: Path, **settings: Any) -> None:
+    path = root / "settings.yaml"
+    document = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None) or {}
+    custom = document.setdefault("custom_designs", {})
+    custom["design_runs"] = {**custom.get("design_runs", {}), **settings}
+    path.write_bytes(yaml.safe_dump(document).encode())
+
+
+def _queue(workspace: Workspace, *answers: Any, clock: Clock | None = None) -> DesignRuns:
+    host = ScriptedCliHost(installed={"t3": T3_PATH}, managed={("thread", "start"): answers[0]})
+    return DesignRuns(workspace, T3Client(host), clock=lambda: NOW, monotonic=clock or Clock())
+
+
+@pytest.fixture
+def started() -> Iterator[list[DesignRuns]]:
+    """Queues a test made; their run threads are waited for at the end."""
+    queues: list[DesignRuns] = []
+    yield queues
+    for queue in queues:
+        assert queue.wait(timeout=10)
+
+
+def _photo_ok(_run: str) -> ProcessResult:
+    return t3_completed({"summary": "One dog, sharp, cropped to her head."})
+
+
+def _status(workspace: Workspace) -> str:
+    return OrderStore(workspace).require(RECEIPT).status
+
+
+def _agent_runs(workspace: Workspace) -> list[dict[str, Any]]:
+    events = OrderStore(workspace).events(RECEIPT)
+    return [event.payload for event in events if event.kind == "agent_run"]
+
+
+def _run_until_idle(queue: DesignRuns) -> None:
+    """The ``design_runs`` job, every minute until nothing is left to start."""
+    for _ in range(5):
+        queue.tick()
+        assert queue.wait(timeout=10)
+
+
+def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    def generate(run: str) -> ProcessResult:
+        add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Likeness ok"))
+        return t3_completed({"summary": "One version; the markings match.", "spend": 0.12})
+
+    queue = _queue(workspace, DesignAgent({"photo-check": _photo_ok, "generate": generate}))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert order.status == "awaiting_review"
+    assert [(v.model, v.verdict, v.warning) for v in order.versions] == [
+        ("nano-banana-2.1", "Likeness ok", None)
+    ]
+    assert [(e["job"], e["outcome"], e["thread"]) for e in _agent_runs(workspace)] == [
+        ("photo-check", "completed", THREAD),
+        ("generate", "completed", THREAD),
+    ]
+    assert _agent_runs(workspace)[1]["versions"] == [order.versions[0].id]
+    assert _agent_runs(workspace)[1]["summary"] == "One version; the markings match."
+
+
+def test_t3_not_running_blocks_the_order_and_blocked_retry_runs_it_once_t3_is_up(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    answers: dict[str, JobAnswer] = {"photo-check": lambda _run: T3_NOT_RUNNING}
+    queue = _queue(workspace, DesignAgent(answers))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert order.status == "blocked"
+    assert order.blocked_reason is not None
+    assert order.blocked_reason.cause == "t3_not_running"
+
+    answers["photo-check"] = _photo_ok
+    answers["generate"] = lambda _run: t3_completed({"summary": "One version."})
+    queue.retry_blocked()
+    _run_until_idle(queue)
+
+    assert _status(workspace) == "awaiting_review"
+    assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == [
+        "finished",
+        "finished",
+    ]
+
+
+def test_a_failed_run_blocks_the_order_with_its_error(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    queue = _queue(workspace, DesignAgent({"photo-check": lambda _run: t3_failed("Kie: 402")}))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    reason = OrderStore(workspace).require(RECEIPT).blocked_reason
+    assert reason is not None
+    assert (reason.cause, reason.detail) == ("run_failed", "Kie: 402")
+    assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == ["failed"]
+
+
+def _stuck(clock: Clock, entered: threading.Event) -> Any:
+    """A run that never ends: it waits out its deadline, as ``run_managed`` does before the
+    host kills the process tree."""
+
+    def answer(*_: Any, deadline: Deadline, cancel_event: threading.Event | None, **__: Any) -> Any:
+        entered.set()
+        while not deadline.expired and not (cancel_event and cancel_event.is_set()):
+            threading.Event().wait(0.01)
+        return ProcessResult(
+            None, "", "", timed_out=deadline.expired, cancelled=not deadline.expired
+        )
+
+    return answer
+
+
+def test_a_stuck_run_is_stopped_at_its_timeout(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    _design_runs(workspace.root, timeout_minutes=20)
+    clock, entered = Clock(), threading.Event()
+    queue = _queue(workspace, _stuck(clock, entered), clock=clock)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    queue.tick()
+    assert entered.wait(10)
+    clock.now += 19 * 60
+    assert not queue.wait(timeout=0.2)
+    clock.now += 60
+    assert queue.wait(timeout=10)
+
+    reason = OrderStore(workspace).require(RECEIPT).blocked_reason
+    assert reason is not None
+    assert reason.cause == "run_failed"
+    assert "20 minutes" in reason.detail
+    assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == ["timed_out"]
+
+
+def _new_order(workspace: Workspace, receipt: int) -> None:
+    order = Order(
+        receipt=receipt, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
+    )
+    transitions.intake(OrderStore(workspace), order, at=NOW)
+    request_run(workspace, receipt, job="photo-check", at=NOW)
+
+
+def test_no_more_than_max_concurrent_runs_run_at_once(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    _design_runs(workspace.root, max_concurrent=2)
+    release, lock = threading.Event(), threading.Lock()
+    running, most = [0], [0]
+
+    def held(_run: str) -> ProcessResult:
+        with lock:
+            running[0] += 1
+            most[0] = max(most[0], running[0])
+        release.wait(10)
+        with lock:
+            running[0] -= 1
+        return t3_completed({"summary": "ok", "photo_problem": "Too dark."})
+
+    queue = _queue(workspace, DesignAgent({"photo-check": held}))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    for receipt in (RECEIPT + 1, RECEIPT + 2):
+        _new_order(workspace, receipt)
+
+    queue.tick()
+    queue.tick()
+    states = [r.state for n in range(3) for r in runs_of(OrderStore(workspace), RECEIPT + n)]
+    release.set()
+    _run_until_idle(queue)
+
+    assert sorted(states) == ["queued", "running", "running"]
+    assert most[0] == 2
+    assert all(_status_of(workspace, RECEIPT + n) == "needs_photo" for n in range(3))
+
+
+def _status_of(workspace: Workspace, receipt: int) -> str:
+    return OrderStore(workspace).require(receipt).status
+
+
+def test_a_restart_queues_the_runs_that_were_in_flight_again(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    release = threading.Event()
+
+    def interrupted(_run: str) -> ProcessResult:
+        release.wait(10)
+        return ProcessResult(None, "", "", timed_out=False, cancelled=True)
+
+    before = _queue(workspace, DesignAgent({"photo-check": interrupted}))
+    started.append(before)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    before.tick()
+    [record] = runs_of(OrderStore(workspace), RECEIPT)
+    assert record.state == "running"
+
+    after = _queue(workspace, DesignAgent({"photo-check": _photo_ok, "generate": _photo_ok}))
+    started.append(after)
+    _run_until_idle(after)
+    release.set()
+
+    [first, *_] = runs_of(OrderStore(workspace), RECEIPT)
+    assert first.id == record.id
+    assert first.state == "finished"
+    assert _status(workspace) == "awaiting_review"
+
+
+def test_exit_2_records_the_stopped_run_and_leaves_the_order_waiting(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    queue = _queue(workspace, DesignAgent({"photo-check": lambda _run: t3_asking()}))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    assert _status(workspace) == "photo_check"
+    [stopped] = _agent_runs(workspace)
+    assert (stopped["outcome"], stopped["thread"]) == ("asking", THREAD)
+    assert stopped["link"] == f"t3code://threads/{THREAD}"
+    assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == ["asking"]
+
+
+def test_each_run_writes_its_brief_and_budget(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    agent = DesignAgent({"photo-check": lambda _run: t3_asking()})
+    queue = _queue(workspace, agent)
+    started.append(queue)
+    record = request_run(workspace, RECEIPT, job="photo-check", at=NOW, notes="Crop to Bella")
+
+    _run_until_idle(queue)
+
+    folder = workspace.order_dir(RECEIPT) / "runs" / record.id
+    brief = (folder / "brief.txt").read_text(encoding="utf-8")
+    assert agent.briefs == [brief]
+    assert f"Run: {record.id}" in brief
+    assert "Notes: Crop to Bella" in brief
+    budget = yaml.safe_load((folder / "budget.json").read_text(encoding="utf-8"))
+    assert budget == {
+        "max_generations": 8,
+        "max_spend": 0.6,
+        "max_versions": 8,
+        "allowed_models": ["nano-banana-2.1"],
+    }
+
+
+def test_a_cancelled_order_drops_its_queued_run_and_stops_its_running_one(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    _design_runs(workspace.root, max_concurrent=1)
+    entered = threading.Event()
+    queue = _queue(workspace, _stuck(Clock(), entered))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    _new_order(workspace, RECEIPT + 1)
+    queue.tick()
+    assert entered.wait(10)
+
+    for receipt in (RECEIPT, RECEIPT + 1):
+        transitions.cancelled(OrderStore(workspace), receipt, at=NOW)
+    queue.tick()
+    assert queue.wait(timeout=10)
+
+    store = OrderStore(workspace)
+    assert [r.state for r in runs_of(store, RECEIPT) + runs_of(store, RECEIPT + 1)] == [
+        "cancelled",
+        "cancelled",
+    ]
+    assert _status(workspace) == "cancelled"
+
+
+def test_a_restart_skips_the_runs_of_a_cancelled_order(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    transitions.cancelled(OrderStore(workspace), RECEIPT, at=NOW)
+    queue = _queue(workspace, DesignAgent({}))
+    started.append(queue)
+
+    _run_until_idle(queue)
+
+    assert [r.state for r in runs_of(OrderStore(workspace), RECEIPT)] == ["cancelled"]

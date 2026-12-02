@@ -227,6 +227,18 @@ def test_blocked_for_another_reason_shows_it_on_the_stage_it_stopped() -> None:
     assert shown.next.primary == Action(label="Retry now", does="retry")
 
 
+def test_a_failed_design_run_points_at_its_agent_session_and_waits_for_a_retry() -> None:
+    reason = BlockedReason(cause="run_failed", detail="Kie: 402.", resume="generating")
+
+    card = _show("blocked", blocked_reason=reason).next
+
+    assert card.title == "The design run failed"
+    assert card.body == (
+        "Kie: 402. Open the agent session from the timeline to see what happened, then retry."
+    )
+    assert card.primary == Action(label="Retry now", does="retry")
+
+
 def test_approve_in_printify_names_the_on_hold_order() -> None:
     card = _show("on_hold_in_printify", printify_order_id="6748F2C1").next
 

@@ -10,10 +10,18 @@ so its id and link come back too.
 
 from __future__ import annotations
 
+import io
 import json
+import re
+import threading
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
 
+from PIL import Image, ImageDraw
 from pydantic import JsonValue
 
+from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import ProcessResult
 
 from tests.support.cli_host import finished
@@ -48,3 +56,53 @@ def t3_asking(*, thread: str = THREAD) -> ProcessResult:
 
 
 T3_NOT_RUNNING = finished(stderr=NOT_RUNNING, returncode=1)
+
+
+JobAnswer = Callable[[str], ProcessResult]
+"""What the agent does for one job, given the run id, and how ``t3`` answers."""
+
+
+@dataclass
+class DesignAgent:
+    """A ``managed`` answer for ``("thread", "start")`` that reads the brief as the
+    custom-order-design skill does: the job and run id from its ``Job:`` and ``Run:``
+    lines. ``jobs`` says what each job does while it runs; ``briefs`` keeps every brief."""
+
+    jobs: Mapping[str, JobAnswer]
+    briefs: list[str] = field(default_factory=list)
+
+    def __call__(
+        self,
+        argv: list[str],
+        *,
+        cwd: Path,
+        input_text: str,
+        deadline: Deadline,
+        cancel_event: threading.Event | None,
+    ) -> ProcessResult:
+        del argv, cwd, deadline, cancel_event
+        self.briefs.append(input_text)
+        job = _line(input_text, "Job")
+        if job not in self.jobs:
+            raise AssertionError(f"the agent was not scripted for a {job} run")
+        return self.jobs[job](_line(input_text, "Run"))
+
+
+def _line(brief: str, name: str) -> str:
+    found = re.search(rf"^{name}: (\S+)$", brief, re.MULTILINE)
+    if found is None:
+        raise AssertionError(f"the brief has no {name}: line:\n{brief}")
+    return found.group(1)
+
+
+def key_design(size: tuple[int, int] = (1856, 2304), key: str = "#ff00ff") -> bytes:
+    """A design as the generator returns it: artwork in the middle of a flat key colour,
+    at the generator's 2K 4:5 size."""
+    image = Image.new("RGB", size, key)
+    width, height = size
+    ImageDraw.Draw(image).ellipse(
+        (width // 4, height // 4, width * 3 // 4, height * 3 // 4), fill="#202020"
+    )
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    return buffer.getvalue()

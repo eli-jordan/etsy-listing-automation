@@ -44,9 +44,10 @@ STATUSES: Final[tuple[Status, ...]] = get_args(Status)
 
 VersionRole = Literal["candidate", "sent", "approved"]
 
-BlockCause = Literal["t3_not_running", "provider", "print_file"]
+BlockCause = Literal["t3_not_running", "provider", "run_failed", "print_file"]
 """Why an order is blocked: T3 Code isn't running, no provider can run the model (credits
-or auth), or the print file failed a step (plan PR 16)."""
+or auth), a design run failed or passed its time limit (plan PR 8), or the print file failed
+a step (plan PR 16)."""
 
 
 class _Frozen(BaseModel):

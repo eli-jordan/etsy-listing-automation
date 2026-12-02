@@ -1,0 +1,355 @@
+"""Design runs: the queue that starts the design agent as T3 Code sessions of the
+custom-order-design skill (technical design, *Starting a run*; ADR-0065).
+
+Runs wait in ``queued`` and start when fewer than ``design_runs.max_concurrent``
+are running. Each run's state lives in its folder (``core/orders/runs.py``), so
+the queue is the order folders: a run a previous server left ``running`` is
+queued again, and a run whose order moved on (cancelled on Etsy) is dropped
+or stopped. An order waiting on design work with no run in hand gets one, which
+also covers a crash between a transition and its run.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from importlib import resources
+from pathlib import Path
+from typing import Final
+
+from pydantic import JsonValue
+
+from etsy_listings.core.ai.models import Deadline
+from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
+from etsy_listings.core.config.custom_designs import DesignRunSettings
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.model import Order, Status, new_event
+from etsy_listings.core.orders.runs import (
+    ACTIVE,
+    BRIEF_FILE,
+    BUDGET_FILE,
+    RunJob,
+    RunRecord,
+    RunState,
+    load_run,
+    new_run,
+    run_dir,
+    runs_of,
+    save_run,
+)
+from etsy_listings.core.orders.store import OrderStore
+from etsy_listings.core.orders.transitions import TransitionRefusedError
+from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.workspace import Workspace
+
+logger = logging.getLogger(__name__)
+
+SCHEMA_FILE: Final = Path(
+    str(resources.files("etsy_listings.core.application.resources") / "design-run.schema.json")
+)
+"""Passed as ``--output-schema``: what the app reads back from a finished run."""
+
+_JOB_FOR: Final[dict[Status, RunJob]] = {"photo_check": "photo-check", "generating": "generate"}
+"""An order in one of these with no run in hand gets this job."""
+_RUNS_IN: Final[dict[RunJob, Status]] = {
+    "photo-check": "photo_check",
+    "generate": "generating",
+    "edit": "generating",
+}
+_ENDED: Final[dict[str, RunState]] = {
+    "completed": "finished",
+    "asking": "asking",
+    "failed": "failed",
+    "timed_out": "timed_out",
+    "not_running": "blocked",
+    "cancelled": "cancelled",
+}
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def request_run(
+    workspace: Workspace, receipt: int, *, job: RunJob, at: datetime, notes: str = ""
+) -> RunRecord:
+    """Queue a run: the photo check after intake, or a generate or edit run the seller (or a
+    change request) asked for. The ``design_runs`` job starts it."""
+    store = OrderStore(workspace)
+    with store.lock(receipt):
+        transitions.run_requested(store, receipt, job=job, at=at)
+        return _queue_run(store, receipt, job=job, notes=notes, at=at)
+
+
+def _queue_run(
+    store: OrderStore, receipt: int, *, job: RunJob, notes: str, at: datetime
+) -> RunRecord:
+    record = new_run(store, receipt, job=job, notes=notes, at=at)
+    folder = run_dir(store, record)
+    (folder / BRIEF_FILE).write_bytes(_brief(record).encode("utf-8"))
+    write_json_atomic(folder / BUDGET_FILE, run_budget(store.workspace, store.require(receipt)))
+    return record
+
+
+def _brief(record: RunRecord) -> str:
+    """Short, as the technical design asks: the skill reads the rest from ``context``."""
+    return (
+        "Use the custom-order-design skill.\n"
+        f"Job: {record.job}\n"
+        f"Order: {record.receipt}\n"
+        f"Run: {record.id}\n"
+        f"Read the run with `etsy-listings design context {record.id}` and change the order "
+        "only through `etsy-listings design`.\n"
+        f"Notes: {record.notes.strip() or 'none'}\n"
+    )
+
+
+def run_budget(workspace: Workspace, order: Order) -> dict[str, JsonValue]:
+    """``budget.json``: the skill's helpers count generations and spend against it; the app
+    backstops the versions a run may add and the models (*Providers and budgets*)."""
+    budget = workspace.capture_settings().custom_designs.budget
+    return {
+        "max_generations": budget.max_generations,
+        "max_spend": float(budget.max_spend),
+        "max_versions": budget.max_generations,
+        "allowed_models": [*allowed_models(workspace, order.listing)],
+    }
+
+
+def allowed_models(workspace: Workspace, listing: str) -> list[str]:
+    try:
+        custom = workspace.load_listing(listing).custom
+    except (OSError, ValueError):
+        return []
+    return list(dict.fromkeys(proof.model for proof in custom.proofs)) if custom else []
+
+
+@dataclass(frozen=True)
+class _Running:
+    thread: threading.Thread
+    cancel: threading.Event
+
+
+class DesignRuns:
+    """The ``design_runs`` and ``blocked_retry`` jobs' queue. One per server: the run
+    threads it starts are this process's, which is how a restart is told apart."""
+
+    def __init__(
+        self,
+        workspace: Workspace,
+        t3: T3Client,
+        *,
+        clock: Callable[[], datetime] = _utc_now,
+        monotonic: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._workspace = workspace
+        self._store = OrderStore(workspace)
+        self._t3 = t3
+        self._clock = clock
+        self._monotonic = monotonic
+        self._lock = threading.Lock()
+        self._running: dict[str, _Running] = {}
+
+    def tick(self) -> None:
+        """The ``design_runs`` job: tends every order's runs, then starts queued runs up to
+        the limit. A run past ``timeout_minutes`` is killed by its own deadline."""
+        with self._lock:
+            self._fill()
+
+    def retry_blocked(self) -> None:
+        """The ``blocked_retry`` job: an order blocked because T3 Code wasn't running goes
+        back to its step and its run is queued again."""
+        at = self._clock()
+        with self._lock:
+            for order in self._store.all():
+                reason = order.blocked_reason
+                if order.status != "blocked" or reason is None or reason.cause != "t3_not_running":
+                    continue
+                transitions.retried(self._store, order.receipt, at=at)
+                blocked = [r for r in runs_of(self._store, order.receipt) if r.state == "blocked"]
+                if blocked:
+                    save_run(self._store, blocked[-1].model_copy(update={"state": "queued"}))
+            self._fill()
+
+    def wait(self, timeout: float) -> bool:
+        """Whether every run this queue started has ended within ``timeout`` seconds."""
+        end = time.monotonic() + timeout
+        while True:
+            with self._lock:
+                threads = [running.thread for running in self._running.values()]
+            if not threads:
+                return True
+            for thread in threads:
+                thread.join(max(0.0, end - time.monotonic()))
+            if time.monotonic() >= end:
+                with self._lock:
+                    return not self._running
+
+    def _fill(self) -> None:
+        """Under ``_lock``."""
+        settings = self._workspace.capture_settings().custom_designs.design_runs
+        queued = [
+            r for order in self._store.all() for r in self._tend(order) if r.state == "queued"
+        ]
+        for record in sorted(queued, key=lambda r: (r.queued_at, r.receipt, r.id)):
+            if len(self._running) >= settings.max_concurrent:
+                return
+            self._start(record, settings)
+
+    def _tend(self, order: Order) -> list[RunRecord]:
+        tended = [self._tended(record, order) for record in runs_of(self._store, order.receipt)]
+        job = _JOB_FOR.get(order.status)
+        # A run still on its thread is in hand even once its end is on disk: its order's
+        # transition comes just after.
+        in_hand = any(r.state in ACTIVE or r.id in self._running for r in tended)
+        if job is not None and not in_hand:
+            at = self._clock()
+            tended.append(_queue_run(self._store, order.receipt, job=job, notes="", at=at))
+        return tended
+
+    def _tended(self, record: RunRecord, order: Order) -> RunRecord:
+        """A run a previous server left ``running`` is queued again; one whose order moved on
+        is dropped, or stopped when it is running here."""
+        mine = self._running.get(record.id)
+        wanted = _RUNS_IN[record.job] == order.status
+        if mine is not None:
+            if not wanted:
+                mine.cancel.set()
+            return record
+        update: dict[str, object] = {}
+        if record.state == "running":
+            logger.info("design run %s was in flight at a restart; queued again", record.id)
+            update = {"state": "queued", "started_at": None}
+        if record.state in ("queued", "running", "asking") and not wanted:
+            update = {"state": "cancelled", "ended_at": self._clock()}
+        if not update:
+            return record
+        changed = record.model_copy(update=update)
+        save_run(self._store, changed)
+        return changed
+
+    def _start(self, record: RunRecord, settings: DesignRunSettings) -> None:
+        cancel = threading.Event()
+        running = record.model_copy(update={"state": "running", "started_at": self._clock()})
+        save_run(self._store, running)
+        thread = threading.Thread(
+            target=self._execute,
+            args=(running, settings, cancel),
+            name=f"design-run-{record.id}",
+            daemon=True,
+        )
+        self._running[record.id] = _Running(thread, cancel)
+        thread.start()
+
+    def _execute(
+        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
+    ) -> None:
+        try:
+            result = self._run(record, settings, cancel)
+            if result.outcome == "timed_out":
+                limit = settings.timeout_minutes
+                stopped = f"The design run was stopped after {limit} minutes, its time limit."
+                result = replace(result, error=stopped)
+            self._finish(record, result)
+        except Exception:
+            logger.exception("design run %s failed", record.id)
+        finally:
+            with self._lock:
+                self._running.pop(record.id, None)
+                try:
+                    self._fill()
+                except Exception:
+                    logger.exception("starting the next design run failed")
+
+    def _run(
+        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
+    ) -> ThreadRun:
+        if settings.t3_project is None:
+            return ThreadRun(
+                "failed",
+                error="No T3 project is set for design runs: set custom_designs.design_runs."
+                "t3_project in settings to the T3 project rooted at the workspace.",
+            )
+        brief = read_bytes_retrying(run_dir(self._store, record) / BRIEF_FILE).decode("utf-8")
+        start = ThreadStart(
+            project=settings.t3_project,
+            brief=brief,
+            output_schema=SCHEMA_FILE,
+            provider=settings.provider,
+            model=settings.model,
+            options=settings.options,
+        )
+        deadline = Deadline.starting_now(
+            seconds=settings.timeout_minutes * 60, clock=self._monotonic
+        )
+        return self._t3.start_thread(
+            start, cwd=self._workspace.root, deadline=deadline, cancel=cancel
+        )
+
+    def _finish(self, record: RunRecord, result: ThreadRun) -> None:
+        at = self._clock()
+        ended = load_run(self._store, record.id).model_copy(
+            update={
+                "state": _ENDED[result.outcome],
+                "ended_at": at,
+                "thread_id": result.thread_id,
+                "link": result.link,
+            }
+        )
+        save_run(self._store, ended)
+        if result.outcome != "not_running":
+            self._store.append(
+                record.receipt, new_event("agent_run", at, **_agent_run(ended, result))
+            )
+        try:
+            self._apply(ended, result, at)
+        except TransitionRefusedError as refused:
+            logger.info("design run %s ended after its order moved on: %s", record.id, refused)
+
+    def _apply(self, record: RunRecord, result: ThreadRun, at: datetime) -> None:
+        receipt = record.receipt
+        if result.outcome == "completed":
+            if record.job == "photo-check":
+                problem = _output_text(result.output, "photo_problem")
+                transitions.photo_checked(self._store, receipt, problem=problem, at=at)
+            else:
+                transitions.run_finished(self._store, receipt, at=at)
+        elif result.outcome == "not_running":
+            detail = result.error or "T3 Code isn't running."
+            transitions.blocked(self._store, receipt, cause="t3_not_running", detail=detail, at=at)
+        elif result.outcome in ("failed", "timed_out"):
+            # Left in its step, the order would get a new run at every tick: a failed run
+            # waits for the seller's Retry now instead (ADR-0065 retries only T3 being down).
+            detail = result.error or "The design run failed."
+            transitions.blocked(self._store, receipt, cause="run_failed", detail=detail, at=at)
+
+
+def _agent_run(record: RunRecord, result: ThreadRun) -> dict[str, JsonValue]:
+    """The timeline's Design agent run: the thread to open, what the run said and the
+    versions ``add-version`` saved."""
+    payload: dict[str, JsonValue] = {
+        "run": record.id,
+        "job": record.job,
+        "outcome": result.outcome,
+        "thread": result.thread_id,
+        "link": result.link,
+        "summary": _output_text(result.output, "summary"),
+        "spend": _output_number(result.output, "spend"),
+        "versions": list(record.versions),
+        "error": result.error,
+    }
+    return {key: value for key, value in payload.items() if value is not None}
+
+
+def _output_text(output: JsonValue, key: str) -> str | None:
+    value = output.get(key) if isinstance(output, dict) else None
+    return value if isinstance(value, str) and value.strip() else None
+
+
+def _output_number(output: JsonValue, key: str) -> float | None:
+    value = output.get(key) if isinstance(output, dict) else None
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else None

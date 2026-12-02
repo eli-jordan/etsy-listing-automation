@@ -313,6 +313,14 @@ def _blocked_card(order: Order, _name: str, _settings: CustomDesignsSettings) ->
             "computer. Open T3 Code and the app retries at the next hourly sync, or retry now.",
             primary=retry,
         )
+    if reason.cause == "run_failed":
+        # Not retried hourly: a run that failed would spend its budget again (plan PR 8).
+        return NextCard(
+            title="The design run failed",
+            body=f"{reason.detail} Open the agent session from the timeline to see what "
+            "happened, then retry.",
+            primary=retry,
+        )
     return NextCard(
         title="The order is blocked",
         body=f"{reason.detail} The app retries at the next hourly sync, or retry now.",
