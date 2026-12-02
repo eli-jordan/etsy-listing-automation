@@ -1,9 +1,8 @@
 import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { useMemo, useState } from "react";
-import { holdsLabels } from "../../components/labelRules";
-import { LabelSearch } from "../../components/LabelSearch";
+import { useState } from "react";
 import { MutedClip } from "../../components/MutedClip";
 import { useHoverPlay } from "../../hooks/useHoverPlay";
+import { TemplateLocator } from "../../mockups/TemplateLocator";
 import { useIsPhone } from "../../phone/usePhone";
 import { mediaKind, pictureFor, type MediaOwner } from "../../media";
 import type { ListingDetail, MediaFileSummary, TemplateSummary } from "../../types";
@@ -124,12 +123,6 @@ export function MediaLocator({
 
   const [pills, setPills] = useViewState<string[]>(scope, "locator-labels", [], isStringList);
 
-  const calibrated = useMemo(() => templates.filter((t) => t.status === "calibrated"), [templates]);
-  const labelLists = useMemo(() => calibrated.map((t) => t.labels), [calibrated]);
-  const term = query.trim().toLowerCase();
-  const filtered = calibrated.filter(
-    (t) => holdsLabels(t.labels, pills) && t.name.toLowerCase().includes(term),
-  );
   const needle = query.toLowerCase();
   const matches = (a: MediaFileSummary) => a.name.toLowerCase().includes(needle);
   const listing = owner === undefined ? detail.name || null : owner;
@@ -180,18 +173,26 @@ export function MediaLocator({
       </div>
 
       {mode === "templates" && (
-        <>
-          <LabelSearch
-            items={labelLists}
-            on={pills}
-            onOn={setPills}
-            query={query}
-            onQuery={setQuery}
-          />
-          <div className="locator__result" role="status">
-            {`${filtered.length} of ${calibrated.length} template${calibrated.length === 1 ? "" : "s"}`}
-          </div>
-        </>
+        <TemplateLocator
+          templates={templates}
+          query={query}
+          onQuery={setQuery}
+          pills={pills}
+          onPills={setPills}
+          row={(t) => (
+            <LocatorTemplate
+              key={t.name}
+              template={t}
+              detail={detail}
+              open={openTemplate === t.name}
+              onToggleOpen={() =>
+                setOpenTemplate((current) => (current === t.name ? null : t.name))
+              }
+              swatchTemplate={swatchTemplate}
+              actions={{ onToggleTemplate, onAddMissingColours, onToggleSwatchSource, onFocus }}
+            />
+          )}
+        />
       )}
 
       {mode === "files" && (
@@ -245,25 +246,6 @@ export function MediaLocator({
             );
           })}
           {nothingMatches && <p className="locator__empty">No file matches that search.</p>}
-        </div>
-      )}
-
-      {mode === "templates" && (
-        <div className="locator__list">
-          {filtered.map((t) => (
-            <LocatorTemplate
-              key={t.name}
-              template={t}
-              detail={detail}
-              open={openTemplate === t.name}
-              onToggleOpen={() =>
-                setOpenTemplate((current) => (current === t.name ? null : t.name))
-              }
-              swatchTemplate={swatchTemplate}
-              actions={{ onToggleTemplate, onAddMissingColours, onToggleSwatchSource, onFocus }}
-            />
-          ))}
-          {filtered.length === 0 && <p className="locator__empty">No template matches.</p>}
         </div>
       )}
     </div>

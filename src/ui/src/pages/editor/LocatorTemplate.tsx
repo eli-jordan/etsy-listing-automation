@@ -1,5 +1,5 @@
-import { templateThumbnailUrl } from "../../api/calibrator";
 import { isInMedia, missingColours } from "../../media";
+import { TemplateRow } from "../../mockups/TemplateLocator";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import type { Focus } from "./focus";
 
@@ -252,42 +252,22 @@ export function LocatorTemplate({
   const inCount = entriesFor(detail, template.name);
   const focusColour = template.kind === "colour-matrix" ? (detail.colors[0] ?? null) : null;
   return (
-    <div className={open ? "loc-tmpl loc-tmpl--open" : "loc-tmpl"}>
-      <div
-        className="loc-tmpl__head"
-        onClick={onToggleOpen}
-        onMouseEnter={() =>
-          actions.onFocus({ kind: "template", template: template.name, colour: focusColour })
-        }
-      >
-        <span className="loc-tmpl__mini">
-          <img src={templateThumbnailUrl(template.name)} alt="" loading="lazy" />
-        </span>
-        <span className="loc-tmpl__text">
-          <span className="loc-tmpl__name">{template.name}</span>
-          <span
-            className={`loc-tmpl__labels${template.labels.length === 0 ? " loc-tmpl__labels--none" : ""}`}
-          >
-            {template.labels.length > 0 ? template.labels.join(" · ") : "No labels"}
-          </span>
-        </span>
-        {inCount > 0 && <span className="loc-tmpl__count">{inCount} in listing</span>}
-        <span className="loc-tmpl__caret" aria-hidden="true">
-          {open ? "▾" : "▸"}
-        </span>
-      </div>
-
-      {open && (
-        <div className="loc-tmpl__body">
-          <TemplateBody
-            template={template}
-            detail={detail}
-            inCount={inCount}
-            swatchTemplate={swatchTemplate}
-            actions={actions}
-          />
-        </div>
-      )}
-    </div>
+    <TemplateRow
+      template={template}
+      open={open}
+      onToggleOpen={onToggleOpen}
+      onHover={() =>
+        actions.onFocus({ kind: "template", template: template.name, colour: focusColour })
+      }
+      badge={inCount > 0 ? `${inCount} in listing` : null}
+    >
+      <TemplateBody
+        template={template}
+        detail={detail}
+        inCount={inCount}
+        swatchTemplate={swatchTemplate}
+        actions={actions}
+      />
+    </TemplateRow>
   );
 }
