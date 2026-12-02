@@ -17,6 +17,7 @@ from typing import BinaryIO, Final
 
 from pydantic import ValidationError
 
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.orders.model import SCHEMA, Event, Order
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -29,9 +30,9 @@ _LOCKS: dict[str, threading.RLock] = {}
 _NEWLINE: Final = b"\n"
 
 
-class OrderNotFoundError(KeyError):
+class OrderNotFoundError(MissingError):
     def __init__(self, receipt: int) -> None:
-        super().__init__(receipt)
+        super().__init__(f"no custom order {receipt}")
         self.receipt = receipt
 
 

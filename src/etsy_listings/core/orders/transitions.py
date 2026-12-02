@@ -17,6 +17,7 @@ from typing import Final, Literal
 from pydantic import JsonValue
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.orders.model import (
     STATUSES,
     BlockCause,
@@ -80,7 +81,9 @@ RULES: Final[dict[str, frozenset[Status]]] = {
 """Trigger (and variant) → the statuses it may leave."""
 
 
-class TransitionRefusedError(ValueError):
+class TransitionRefusedError(ConflictError, ValueError):
+    """The order's status forbids the trigger: 409 over HTTP."""
+
     def __init__(self, receipt: int, trigger: str, status: Status, why: str = "") -> None:
         super().__init__(f"order {receipt}: {why or f'{trigger} cannot leave {status}'}")
         self.receipt = receipt

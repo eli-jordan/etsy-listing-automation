@@ -20,6 +20,7 @@ from etsy_listings.core.orders import (
     BlockedReason,
     Deadlines,
     Order,
+    OrderNotFoundError,
     OrderStore,
     ProofSent,
     Status,
@@ -449,5 +450,5 @@ def test_cancelling_an_order_printify_never_saw_needs_nothing_there(
 
 
 def test_a_transition_on_a_missing_order_is_refused(store: OrderStore) -> None:
-    with pytest.raises(KeyError):
+    with pytest.raises(OrderNotFoundError):
         transitions.run_finished(store, RECEIPT, at=NOW)
