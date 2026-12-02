@@ -1596,6 +1596,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/sync": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sync Orders
+     * @description **Sync orders**: take in new receipts and cancellations from Etsy now, after any
+     *     hourly run already going, then list the orders.
+     */
+    post: operations["sync_orders_api_orders_sync_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders/{receipt}": {
     parameters: {
       query?: never;
@@ -5459,6 +5480,8 @@ export interface components {
        * @default 1
        */
       schema: number;
+      /** Ship By */
+      ship_by?: string | null;
       /**
        * Status
        * @default paid
@@ -5530,6 +5553,8 @@ export interface components {
       needs_you: number;
       /** Orders */
       orders: components["schemas"]["OrderRow"][];
+      /** Synced At */
+      synced_at: string | null;
     };
     /**
      * OrderMockup
@@ -5548,14 +5573,34 @@ export interface components {
      *     (oldest first) and the order's design runs (oldest first).
      */
     OrderPage: {
+      /** Folder */
+      folder: string;
+      listing_mockup: components["schemas"]["ProofMockup"] | null;
       order: components["schemas"]["Order"];
       presentation: components["schemas"]["Presentation"];
+      /** Questions */
+      questions: components["schemas"]["OrderQuestion"][];
       /** Runs */
       runs: components["schemas"]["OrderRun"][];
       /** Stages */
       stages: string[];
       /** Timeline */
       timeline: components["schemas"]["OrderEvent"][];
+    };
+    /**
+     * OrderQuestion
+     * @description One of the listing's questions, naming the buyer's answer stored under its id.
+     */
+    OrderQuestion: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "photo" | "text" | "choice";
     };
     /**
      * OrderRow
@@ -5588,6 +5633,8 @@ export interface components {
       photo: string | null;
       /** Receipt */
       receipt: number;
+      /** Ship By */
+      ship_by: string | null;
       /**
        * Status
        * @enum {string}
@@ -10856,6 +10903,44 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["OrderList"];
+        };
+      };
+    };
+  };
+  sync_orders_api_orders_sync_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderList"];
+        };
+      };
+      /** @description Taking in receipts failed; the server log says why */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description This server doesn't take in custom orders */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

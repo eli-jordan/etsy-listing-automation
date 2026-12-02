@@ -6623,6 +6623,18 @@
             "title": "Schema",
             "type": "integer"
           },
+          "ship_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By"
+          },
           "status": {
             "default": "paid",
             "enum": [
@@ -6734,11 +6746,24 @@
             },
             "title": "Orders",
             "type": "array"
+          },
+          "synced_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Synced At"
           }
         },
         "required": [
           "orders",
-          "needs_you"
+          "needs_you",
+          "synced_at"
         ],
         "title": "OrderList",
         "type": "object"
@@ -6776,11 +6801,32 @@
       "OrderPage": {
         "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
         "properties": {
+          "folder": {
+            "title": "Folder",
+            "type": "string"
+          },
+          "listing_mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProofMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "order": {
             "$ref": "#/components/schemas/Order"
           },
           "presentation": {
             "$ref": "#/components/schemas/Presentation"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/OrderQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
           },
           "runs": {
             "items": {
@@ -6806,12 +6852,44 @@
         },
         "required": [
           "order",
+          "folder",
+          "questions",
+          "listing_mockup",
           "presentation",
           "stages",
           "timeline",
           "runs"
         ],
         "title": "OrderPage",
+        "type": "object"
+      },
+      "OrderQuestion": {
+        "description": "One of the listing's questions, naming the buyer's answer stored under its id.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "photo",
+              "text",
+              "choice"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "label"
+        ],
+        "title": "OrderQuestion",
         "type": "object"
       },
       "OrderRow": {
@@ -6876,6 +6954,18 @@
             "title": "Receipt",
             "type": "integer"
           },
+          "ship_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By"
+          },
           "status": {
             "enum": [
               "paid",
@@ -6912,6 +7002,7 @@
           "ordered_at",
           "buyer_first_name",
           "variant",
+          "ship_by",
           "answers",
           "status",
           "label",
@@ -16162,6 +16253,48 @@
           }
         },
         "summary": "List Orders",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/sync": {
+      "post": {
+        "description": "**Sync orders**: take in new receipts and cancellations from Etsy now, after any\nhourly run already going, then list the orders.",
+        "operationId": "sync_orders_api_orders_sync_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Taking in receipts failed; the server log says why"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "This server doesn't take in custom orders"
+          }
+        },
+        "summary": "Sync Orders",
         "tags": [
           "orders"
         ]
