@@ -123,8 +123,17 @@ def photo_checked(store: OrderStore, receipt: int, *, problem: str | None, at: d
     )
 
 
-def run_finished(store: OrderStore, receipt: int, *, at: datetime) -> Order:
-    return _move(store, receipt, "run_finished", at, lambda o: _to(o, "awaiting_review"))
+def run_finished(
+    store: OrderStore, receipt: int, *, at: datetime, current: str | None = None
+) -> Order:
+    """The run's versions are ready to review; ``current``, the first it saved, is the one the
+    page shows and the proof uses until the seller picks another."""
+
+    def decide(order: Order) -> Order:
+        shown = current if current is not None else order.current_version
+        return _to(order, "awaiting_review", current_version=shown)
+
+    return _move(store, receipt, "run_finished", at, decide)
 
 
 def blocked(

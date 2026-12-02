@@ -23,6 +23,7 @@ from etsy_listings.core.application.orders.agent_api import (
 )
 from etsy_listings.core.application.orders.design_runs import DesignRuns, request_run
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import runs_of
 from etsy_listings.core.workspace.workspace import Workspace
@@ -146,6 +147,37 @@ def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(
     ]
     assert _agent_runs(workspace)[1]["versions"] == [order.versions[0].id]
     assert _agent_runs(workspace)[1]["summary"] == "One version; the markings match."
+    assert order.current_version == order.versions[0].id
+
+
+def test_an_edit_run_makes_the_version_it_saved_current(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    def save(run: str) -> ProcessResult:
+        add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Likeness ok"))
+        return t3_completed({"summary": "Saved."})
+
+    queue = _queue(
+        workspace, DesignAgent({"photo-check": _photo_ok, "generate": save, "edit": save})
+    )
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    _run_until_idle(queue)
+    store = OrderStore(workspace)
+    sent = store.require(RECEIPT).versions[0].id
+    settings = CustomDesignsSettings()
+    transitions.proof_sent(store, RECEIPT, at=NOW, settings=settings)
+    transitions.reply_classified(
+        store, RECEIPT, classification="changes", at=NOW, settings=settings
+    )
+
+    request_run(workspace, RECEIPT, job="edit", at=NOW, notes="Greener eyes")
+    _run_until_idle(queue)
+
+    order = store.require(RECEIPT)
+    assert order.status == "awaiting_review"
+    assert order.current_version not in (None, sent)
+    assert order.current_version == order.versions[-1].id
 
 
 def test_t3_not_running_blocks_the_order_and_blocked_retry_runs_it_once_t3_is_up(

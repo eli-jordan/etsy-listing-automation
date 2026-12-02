@@ -393,12 +393,7 @@ def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: dateti
 def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
     receipt = record.receipt
     if result.outcome == "completed":
-        if record.job == "photo-check":
-            # What ``design photo-crop`` saved wins over the output's copy (plan PR 8b).
-            problem = record.photo_problem or _output_text(result.output, "photo_problem")
-            transitions.photo_checked(store, receipt, problem=problem, at=at)
-        else:
-            transitions.run_finished(store, receipt, at=at)
+        _apply_completed(store, record, result, at)
     elif result.outcome == "not_running":
         detail = result.error or "T3 Code isn't running."
         transitions.blocked(store, receipt, cause="t3_not_running", detail=detail, at=at)
@@ -407,6 +402,16 @@ def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime
         # waits for the seller's Retry now instead (ADR-0065 retries only T3 being down).
         detail = result.error or "The design run failed."
         transitions.blocked(store, receipt, cause="run_failed", detail=detail, at=at)
+
+
+def _apply_completed(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
+    if record.job == "photo-check":
+        # What ``design photo-crop`` saved wins over the output's copy (plan PR 8b).
+        problem = record.photo_problem or _output_text(result.output, "photo_problem")
+        transitions.photo_checked(store, record.receipt, problem=problem, at=at)
+    else:
+        first = record.versions[0] if record.versions else None
+        transitions.run_finished(store, record.receipt, at=at, current=first)
 
 
 def _agent_run(record: RunRecord, result: ThreadRun) -> dict[str, JsonValue]:
