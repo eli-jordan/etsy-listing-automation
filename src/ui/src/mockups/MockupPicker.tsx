@@ -206,7 +206,7 @@ function ChoiceBody({
       {perColour(template) ? (
         <ColourChips template={template} colours={colours} shown={shown} onPreview={onPreview} />
       ) : (
-        <p className="loc-tmpl__note">One fixed photo, the same for every colour.</p>
+        <p className="loc-tmpl__note">{fixedNote(template)}</p>
       )}
       {missing.length > 0 && (
         <p className="loc-tmpl__note">
@@ -216,6 +216,13 @@ function ChoiceBody({
       {!chosen && <UseButton mode={mode} onUse={onUse} />}
     </>
   );
+}
+
+/** As the Images tab words a template with no per-colour photos. */
+function fixedNote(template: TemplateSummary): string {
+  return template.kind === "multiple"
+    ? "One photo showing several colours at once — it carries no colour of its own."
+    : "One fixed photo, the same for every colour.";
 }
 
 function ColourChips({

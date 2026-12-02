@@ -57,6 +57,10 @@ const TEMPLATES = [
     kind: "single",
     photos: [{ colour: null, file: "mockup-templates/studio/scene.png" }],
   }),
+  template("pair", [], {
+    kind: "multiple",
+    photos: [{ colour: null, file: "mockup-templates/pair/scene.png" }],
+  }),
 ];
 
 beforeEach(() => {
@@ -237,6 +241,14 @@ describe("the picker in listing mode", () => {
     fireEvent.click(within(studio).getByRole("button", { name: "Use as proof mockup" }));
 
     expect(onChange).toHaveBeenLastCalledWith({ template: "studio", position: null });
+  });
+
+  it("says a template showing several colours carries none of its own", async () => {
+    listing({ template: "folded" });
+
+    expect(await openRow("pair")).toHaveTextContent(
+      "One photo showing several colours at once — it carries no colour of its own.",
+    );
   });
 });
 
