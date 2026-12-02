@@ -1276,3 +1276,5 @@ class StartRunRequest(ApiModel):
     """What should change; the agent reads it from the run's brief."""
     budget: DesignBudgetSettings | None = None
     """This run's generations and spend; the shop's ``custom_designs.budget`` when absent."""
+    models: list[str] | None = Field(default=None, min_length=1)
+    """The listing's models the run may use; all of them when absent."""

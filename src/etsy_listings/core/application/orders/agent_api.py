@@ -23,6 +23,7 @@ from typing import Final
 from pydantic import BaseModel, JsonValue
 
 from etsy_listings.core.application.orders.design_runs import run_budget
+from etsy_listings.core.application.orders.seller_actions import DESIGN_SETTLED
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
@@ -45,7 +46,7 @@ from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
-_TAKING: Final[frozenset[RunState]] = frozenset({"running", "asking"})
+_TAKING: Final[frozenset[RunState]] = frozenset({"running", "asking", "interactive"})
 RESUMED: Final = "The design run resumed in its T3 thread."
 
 
@@ -279,6 +280,8 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
     record = load_run(store, run)
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
+    if record.state == "interactive" and store.require(record.receipt).status in DESIGN_SETTLED:
+        raise RunNotRunningError(record.model_copy(update={"state": "finished"}))
     if record.state == "asking" and record.resumed_at is None:
         record = record.model_copy(update={"resumed_at": at})
         save_run(store, record)

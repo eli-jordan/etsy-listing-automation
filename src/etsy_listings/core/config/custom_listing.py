@@ -12,6 +12,7 @@ files exist) are issues on the editor's ``customisation`` tab, in
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 from typing import Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -30,6 +31,13 @@ PROOF_MODELS: Final[tuple[str, ...]] = ("nano-banana-2.1", "gpt-image-2")
 """The model ids a proof row may name: the two the spike ran on both Kie and
 Kittl (design.md, *Generation providers*). The design skill owns the calls; a
 model joins here when the skill can run it."""
+
+PROOF_MODEL_COSTS: Final[dict[str, Decimal]] = {
+    "nano-banana-2.1": Decimal("0.03"),
+    "gpt-image-2": Decimal("0.05"),
+}
+"""US dollars per generation on Kie, as the design skill's helper charges its budget: the
+design editor's most-a-run-can-cost line."""
 
 DEFAULT_PROOFS: Final[tuple[str, ...]] = ("nano-banana-2.1", "gpt-image-2")
 """design.md, *Custom listing*: one Nano Banana 2.1 and one GPT Image 2."""

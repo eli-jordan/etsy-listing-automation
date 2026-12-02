@@ -16,7 +16,7 @@ from etsy_listings.core.orders.model import Event, Order, OrderMockup, Status, n
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import Classification
 
-MOCKUP_LOCKED: Final[frozenset[Status]] = frozenset(
+DESIGN_SETTLED: Final[frozenset[Status]] = frozenset(
     {
         "approved",
         "finishing",
@@ -25,9 +25,11 @@ MOCKUP_LOCKED: Final[frozenset[Status]] = frozenset(
         "shipped",
         "closed",
         "cancelled",
-        "blocked",
     }
 )
+"""The buyer approved, or the order was cancelled: no design changes after this."""
+
+MOCKUP_LOCKED: Final[frozenset[Status]] = DESIGN_SETTLED | frozenset({"blocked"})
 """interactions, *Design and versions* and *Blocked*: the Edit pills are hidden once the
 buyer approved, and the Mockup dialog is locked while the order is blocked."""
 

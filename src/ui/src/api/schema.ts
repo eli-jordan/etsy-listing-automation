@@ -1821,6 +1821,47 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Session
+     * @description *Work on this with an agent*: open the design skill in a T3 Code thread the seller
+     *     works in, without waiting on it; the order page's runs and timeline carry its link.
+     */
+    post: operations["open_session_api_orders__receipt__sessions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/style-reference": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Style Reference
+     * @description The listing's style reference, which the Design editor shows beside the buyer's photo.
+     */
+    get: operations["style_reference_api_orders__receipt__style_reference_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/preparation/coverage": {
     parameters: {
       query?: never;
@@ -3780,7 +3821,8 @@ export interface components {
         | "failed"
         | "timed_out"
         | "blocked"
-        | "cancelled";
+        | "cancelled"
+        | "interactive";
       /** Versions */
       versions: string[];
     };
@@ -3983,6 +4025,20 @@ export interface components {
       /** Problems */
       problems: string[];
     };
+    /**
+     * DesignEditorFacts
+     * @description What the Design editor offers beside the order (interactions, *Design editor*).
+     */
+    DesignEditorFacts: {
+      /** Free Revisions */
+      free_revisions: number;
+      /** Max Generations */
+      max_generations: number;
+      /** Models */
+      models: components["schemas"]["EditorModel"][];
+      /** Style Reference */
+      style_reference: boolean;
+    };
     /** DesignRunLogRequest */
     DesignRunLogRequest: {
       /**
@@ -4128,6 +4184,13 @@ export interface components {
       live_label?: string | null;
       /** Path */
       path: string;
+    };
+    /** EditorModel */
+    EditorModel: {
+      /** Cost */
+      cost: string | null;
+      /** Id */
+      id: string;
     };
     /**
      * EtsyActivateStagePlanDTO
@@ -5575,6 +5638,7 @@ export interface components {
     OrderPage: {
       /** Colour Slug */
       colour_slug: string;
+      editor: components["schemas"]["DesignEditorFacts"];
       /** Folder */
       folder: string;
       listing_mockup: components["schemas"]["ProofMockup"] | null;
@@ -5717,7 +5781,8 @@ export interface components {
         | "failed"
         | "timed_out"
         | "blocked"
-        | "cancelled";
+        | "cancelled"
+        | "interactive";
       /** Thread Id */
       thread_id?: string | null;
       /**
@@ -7407,6 +7472,11 @@ export interface components {
        * @enum {string}
        */
       job: "edit" | "generate";
+      /**
+       * Models
+       * @description The listing's models the run may use; all of them when absent.
+       */
+      models?: string[] | null;
       /**
        * Notes
        * @description What should change; the agent reads it from the run's brief.
@@ -11427,13 +11497,13 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description Validation Error */
+      /** @description A model the listing doesn't allow */
       422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };
@@ -11470,6 +11540,99 @@ export interface operations {
       };
       /** @description The run hasn't stopped to ask, hasn't resumed, or saved nothing to finish on */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  open_session_api_orders__receipt__sessions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order's status forbids design work, there is no T3 project, or T3 Code didn't start the session */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A model the listing doesn't allow */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  style_reference_api_orders__receipt__style_reference_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such custom order, or its listing has no style reference */
+      404: {
         headers: {
           [name: string]: unknown;
         };

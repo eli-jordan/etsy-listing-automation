@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Final
 
@@ -15,7 +16,14 @@ from pydantic import BaseModel
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.orders import design_runs, seller_actions
-from etsy_listings.core.config.custom_listing import CustomListing, ProofMockup, QuestionType
+from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.config.custom_listing import (
+    PROOF_MODEL_COSTS,
+    CustomListing,
+    ProofMockup,
+    QuestionType,
+)
 from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.orders import (
     Event,
@@ -97,6 +105,24 @@ class OrderQuestion(BaseModel):
     label: str
 
 
+class EditorModel(BaseModel):
+    id: str
+    cost: Decimal | None
+    """US dollars per generation; ``None`` for a model the app has no price for."""
+
+
+class DesignEditorFacts(BaseModel):
+    """What the Design editor offers beside the order (interactions, *Design editor*)."""
+
+    models: list[EditorModel]
+    """The listing's models, the only ones a run may use, in the listing's order."""
+    free_revisions: int
+    max_generations: int
+    """The shop's budget for one run, the editor's starting most."""
+    style_reference: bool
+    """Whether ``/style-reference`` serves the listing's reference image."""
+
+
 class OrderPage(BaseModel):
     """The order page: the snapshot with its versions, how its status reads, the timeline
     (oldest first) and the order's design runs (oldest first)."""
@@ -114,6 +140,7 @@ class OrderPage(BaseModel):
     stages: list[str]
     timeline: list[OrderEvent]
     runs: list[OrderRun]
+    editor: DesignEditorFacts
 
 
 class OrderStreamEvent(Event):
@@ -277,7 +304,11 @@ def reclassify_message(
     "/{receipt}/runs",
     status_code=201,
     responses=refusals(
-        _MISSING | {409: "The order's status forbids a design run, or has nothing to edit"}
+        _MISSING
+        | {
+            409: "The order's status forbids a design run, or has nothing to edit",
+            422: "A model the listing doesn't allow",
+        }
     ),
 )
 def start_run(request: Request, receipt: int, body: StartRunRequest) -> OrderPage:
@@ -285,7 +316,42 @@ def start_run(request: Request, receipt: int, body: StartRunRequest) -> OrderPag
     job starts it within a minute."""
     workspace = app_state.workspace(request)
     design_runs.request_run(
-        workspace, receipt, job=body.job, at=_now(), notes=body.notes, budget=body.budget
+        workspace,
+        receipt,
+        job=body.job,
+        at=_now(),
+        notes=body.notes,
+        budget=body.budget,
+        models=body.models,
+    )
+    return _page(OrderStore(workspace), receipt)
+
+
+@router.post(
+    "/{receipt}/sessions",
+    status_code=201,
+    responses=refusals(
+        _MISSING
+        | {
+            409: "The order's status forbids design work, there is no T3 project, or T3 Code "
+            "didn't start the session",
+            422: "A model the listing doesn't allow",
+        }
+    ),
+)
+def open_session(request: Request, receipt: int, body: StartRunRequest) -> OrderPage:
+    """*Work on this with an agent*: open the design skill in a T3 Code thread the seller
+    works in, without waiting on it; the order page's runs and timeline carry its link."""
+    workspace = app_state.workspace(request)
+    design_runs.open_session(
+        workspace,
+        receipt,
+        T3Client(app_state.clients(request).cli_host),
+        job=body.job,
+        at=_now(),
+        notes=body.notes,
+        budget=body.budget,
+        models=body.models,
     )
     return _page(OrderStore(workspace), receipt)
 
@@ -344,6 +410,35 @@ def order_image_thumbnail(request: Request, receipt: int, path: str) -> Response
     return thumbnail_response(_order_image(request, receipt, path))
 
 
+@router.get(
+    "/{receipt}/style-reference",
+    responses=refusals({404: "No such custom order, or its listing has no style reference"}),
+)
+def style_reference(request: Request, receipt: int) -> FileResponse:
+    """The listing's style reference, which the Design editor shows beside the buyer's photo."""
+    workspace = app_state.workspace(request)
+    found = _style_reference(workspace, OrderStore(workspace).require(receipt).listing)
+    if found is None:
+        raise HTTPException(status_code=404, detail=f"order {receipt}'s listing has no reference")
+    return serve_file(found)
+
+
+def _style_reference(workspace: Workspace, listing: str) -> Path | None:
+    custom = _custom_listing(workspace, listing)
+    if custom is None or custom.style_reference is None:
+        return None
+    try:
+        found = workspace.resolve_ref(
+            custom.style_reference, listing_dir=workspace.listing_dir(listing)
+        )
+    except ValueError:
+        return None
+    return found if found.is_file() and found.suffix.lower() in _REFERENCE_TYPES else None
+
+
+_REFERENCE_TYPES: Final = frozenset({".png", ".jpg", ".jpeg"})
+
+
 def _order_image(request: Request, receipt: int, path: str) -> Path:
     image = app_state.workspace(request).order_image(receipt, path)
     if not image.is_file():
@@ -380,4 +475,20 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
         runs=[OrderRun.model_validate(r.model_dump()) for r in runs_of(store, receipt)],
+        editor=_editor(workspace, order, custom, settings),
+    )
+
+
+def _editor(
+    workspace: Workspace,
+    order: Order,
+    custom: CustomListing | None,
+    settings: CustomDesignsSettings,
+) -> DesignEditorFacts:
+    models = design_runs.allowed_models(workspace, order.listing) if custom else []
+    return DesignEditorFacts(
+        models=[EditorModel(id=m, cost=PROOF_MODEL_COSTS.get(m)) for m in models],
+        free_revisions=settings.free_revisions,
+        max_generations=settings.budget.max_generations,
+        style_reference=_style_reference(workspace, order.listing) is not None,
     )

@@ -2749,7 +2749,8 @@
               "failed",
               "timed_out",
               "blocked",
-              "cancelled"
+              "cancelled",
+              "interactive"
             ],
             "title": "State",
             "type": "string"
@@ -3194,6 +3195,38 @@
         "title": "DesignCheck",
         "type": "object"
       },
+      "DesignEditorFacts": {
+        "description": "What the Design editor offers beside the order (interactions, *Design editor*).",
+        "properties": {
+          "free_revisions": {
+            "title": "Free Revisions",
+            "type": "integer"
+          },
+          "max_generations": {
+            "title": "Max Generations",
+            "type": "integer"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/EditorModel"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "style_reference": {
+            "title": "Style Reference",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "models",
+          "free_revisions",
+          "max_generations",
+          "style_reference"
+        ],
+        "title": "DesignEditorFacts",
+        "type": "object"
+      },
       "DesignRunLogRequest": {
         "properties": {
           "text": {
@@ -3467,6 +3500,32 @@
           "live"
         ],
         "title": "DriftDTO",
+        "type": "object"
+      },
+      "EditorModel": {
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cost"
+        ],
+        "title": "EditorModel",
         "type": "object"
       },
       "EtsyActivateStagePlanDTO": {
@@ -6805,6 +6864,9 @@
             "title": "Colour Slug",
             "type": "string"
           },
+          "editor": {
+            "$ref": "#/components/schemas/DesignEditorFacts"
+          },
           "folder": {
             "title": "Folder",
             "type": "string"
@@ -6863,7 +6925,8 @@
           "presentation",
           "stages",
           "timeline",
-          "runs"
+          "runs",
+          "editor"
         ],
         "title": "OrderPage",
         "type": "object"
@@ -7125,7 +7188,8 @@
               "failed",
               "timed_out",
               "blocked",
-              "cancelled"
+              "cancelled",
+              "interactive"
             ],
             "title": "State",
             "type": "string"
@@ -11023,6 +11087,22 @@
             ],
             "title": "Job",
             "type": "string"
+          },
+          "models": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The listing's models the run may use; all of them when absent.",
+            "title": "Models"
           },
           "notes": {
             "default": "",
@@ -16959,11 +17039,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/Refusal"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "A model the listing doesn't allow"
           }
         },
         "summary": "Start Run",
@@ -17039,6 +17119,130 @@
           }
         },
         "summary": "Finish Run",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/sessions": {
+      "post": {
+        "description": "*Work on this with an agent*: open the design skill in a T3 Code thread the seller\nworks in, without waiting on it; the order page's runs and timeline carry its link.",
+        "operationId": "open_session_api_orders__receipt__sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order's status forbids design work, there is no T3 project, or T3 Code didn't start the session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A model the listing doesn't allow"
+          }
+        },
+        "summary": "Open Session",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/style-reference": {
+      "get": {
+        "description": "The listing's style reference, which the Design editor shows beside the buyer's photo.",
+        "operationId": "style_reference_api_orders__receipt__style_reference_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order, or its listing has no style reference"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Style Reference",
         "tags": [
           "orders"
         ]

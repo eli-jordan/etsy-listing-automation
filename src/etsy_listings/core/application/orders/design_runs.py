@@ -27,7 +27,7 @@ from pydantic import JsonValue
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import DesignBudgetSettings, DesignRunSettings
-from etsy_listings.core.errors import ConflictError
+from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
@@ -87,14 +87,36 @@ def request_run(  # noqa: PLR0913 -- the run's job, notes and budget
     at: datetime,
     notes: str = "",
     budget: DesignBudgetSettings | None = None,
+    models: list[str] | None = None,
 ) -> RunRecord:
     """Queue a run: the photo check after intake, or a generate or edit run the seller (or a
-    change request) asked for, with the design editor's budget when the seller set one. The
-    ``design_runs`` job starts it."""
+    change request) asked for, with the design editor's budget and models when the seller set
+    them. The ``design_runs`` job starts it."""
     store = OrderStore(workspace)
     with store.lock(receipt):
+        allowed = _chosen_models(workspace, store.require(receipt), models)
         transitions.run_requested(store, receipt, job=job, at=at)
-        return _queue_run(store, receipt, job=job, notes=notes, at=at, budget=budget)
+        return _queue_run(
+            store, receipt, job=job, notes=notes, at=at, budget=budget, models=allowed
+        )
+
+
+class ModelNotOnListingError(RefusedError):
+    def __init__(self, models: list[str], allowed: list[str]) -> None:
+        super().__init__(
+            f"the listing doesn't allow {', '.join(models)}; its models are "
+            f"{', '.join(allowed) or 'none'}"
+        )
+
+
+def _chosen_models(workspace: Workspace, order: Order, models: list[str] | None) -> list[str]:
+    """The listing's models the run may use: those the seller ticked, in the listing's order."""
+    allowed = allowed_models(workspace, order.listing)
+    if models is None:
+        return allowed
+    if unknown := [m for m in models if m not in allowed]:
+        raise ModelNotOnListingError(unknown, allowed)
+    return [m for m in allowed if m in models]
 
 
 def _queue_run(  # noqa: PLR0913 -- the run's job, notes and budget
@@ -105,12 +127,13 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes and budget
     notes: str,
     at: datetime,
     budget: DesignBudgetSettings | None = None,
+    models: list[str] | None = None,
 ) -> RunRecord:
     record = new_run(store, receipt, job=job, notes=notes, at=at)
     folder = run_dir(store, record)
     (folder / BRIEF_FILE).write_bytes(_brief(record).encode("utf-8"))
     order = store.require(receipt)
-    write_json_atomic(folder / BUDGET_FILE, run_budget(store.workspace, order, budget))
+    write_json_atomic(folder / BUDGET_FILE, run_budget(store.workspace, order, budget, models))
     return record
 
 
@@ -129,19 +152,98 @@ def retry(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
         if last.state == "blocked":
             save_run(store, last.model_copy(update={"state": "queued", "ended_at": None}))
         elif last.state in _STOPPED:
-            budget = _budget_of(store, last)
-            _queue_run(store, receipt, job=last.job, notes=last.notes, at=at, budget=budget)
+            budget, models = _budget_of(store, last)
+            _queue_run(
+                store, receipt, job=last.job, notes=last.notes, at=at, budget=budget, models=models
+            )
         return order
 
 
-def _budget_of(store: OrderStore, record: RunRecord) -> DesignBudgetSettings | None:
+def _budget_of(
+    store: OrderStore, record: RunRecord
+) -> tuple[DesignBudgetSettings | None, list[str] | None]:
+    """The budget and models the run was queued with, for the run that takes its place."""
     try:
         saved = json.loads(read_bytes_retrying(run_dir(store, record) / BUDGET_FILE))
-        return DesignBudgetSettings.model_validate(
+        budget = DesignBudgetSettings.model_validate(
             {key: saved[key] for key in ("max_generations", "max_spend")}
         )
     except (OSError, ValueError, KeyError, TypeError):
-        return None
+        return None, None
+    models = saved.get("allowed_models")
+    return budget, [m for m in models if isinstance(m, str)] if isinstance(models, list) else None
+
+
+class SessionNotOpenedError(ConflictError):
+    """*Work on this with an agent* found no T3 project to start in, or ``t3`` did not start
+    the thread; the order stays as it was."""
+
+
+_NO_PROJECT: Final = (
+    "No T3 project is set for design runs: set custom_designs.design_runs.t3_project in "
+    "settings to the T3 project rooted at the workspace."
+)
+_SESSION: Final = (
+    "The seller opened this thread from the order page to work on the design with you. "
+    "Ask them what to change, and save each version with `etsy-listings design add-version`."
+)
+
+
+def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and models
+    workspace: Workspace,
+    receipt: int,
+    t3: T3Client,
+    *,
+    job: RunJob,
+    at: datetime,
+    notes: str = "",
+    budget: DesignBudgetSettings | None = None,
+    models: list[str] | None = None,
+) -> RunRecord:
+    """*Work on this with an agent*: the custom-order-design skill in a T3 Code thread the
+    seller carries on in, opened without waiting on it (interactions, *Design editor*). It
+    is an ``interactive`` run, so its versions reach the strip through ``add-version`` like
+    any other, but the queue never starts it and the order's status stays. The timeline gets
+    an ``agent_run`` entry with the thread's link."""
+    store = OrderStore(workspace)
+    settings = workspace.capture_settings().custom_designs.design_runs
+    with store.lock(receipt):
+        order = store.require(receipt)
+        if order.status not in transitions.RULES[f"run_requested {job}"]:
+            raise TransitionRefusedError(receipt, "open_session", order.status)
+        if job == "edit" and order.current_version is None:
+            raise TransitionRefusedError(receipt, "open_session", order.status, "nothing to edit")
+        if settings.t3_project is None:
+            raise SessionNotOpenedError(_NO_PROJECT)
+        allowed = _chosen_models(workspace, order, models)
+        record = new_run(store, receipt, job=job, notes=notes, at=at, state="interactive")
+        folder = run_dir(store, record)
+        brief = f"{_brief(record)}{_SESSION}\n"
+        (folder / BRIEF_FILE).write_bytes(brief.encode("utf-8"))
+        write_json_atomic(folder / BUDGET_FILE, run_budget(workspace, order, budget, allowed))
+    start = ThreadStart(
+        project=settings.t3_project,
+        brief=brief,
+        provider=settings.provider,
+        model=settings.model,
+        options=settings.options,
+    )
+    opened = t3.open_thread(start)
+    with store.lock(receipt):
+        if opened.outcome != "started":
+            save_run(store, record.model_copy(update={"state": "failed", "ended_at": at}))
+            raise SessionNotOpenedError(opened.error or "T3 Code didn't start the session.")
+        record = record.model_copy(update={"thread_id": opened.thread_id, "link": opened.link})
+        save_run(store, record)
+        payload: dict[str, JsonValue] = {
+            "run": record.id,
+            "job": job,
+            "outcome": "interactive",
+            "thread": opened.thread_id,
+            "link": opened.link,
+        }
+        store.append(receipt, new_event("agent_run", at, **payload))
+        return record
 
 
 def _brief(record: RunRecord) -> str:
@@ -158,17 +260,22 @@ def _brief(record: RunRecord) -> str:
 
 
 def run_budget(
-    workspace: Workspace, order: Order, budget: DesignBudgetSettings | None = None
+    workspace: Workspace,
+    order: Order,
+    budget: DesignBudgetSettings | None = None,
+    models: list[str] | None = None,
 ) -> dict[str, JsonValue]:
     """``budget.json``: the skill's helpers count generations and spend against it; the app
     backstops the versions a run may add and the models (*Providers and budgets*). Without the
-    design editor's budget, the shop's ``custom_designs.budget`` applies."""
+    design editor's budget and models, the shop's ``custom_designs.budget`` and all the
+    listing's models apply."""
     budget = budget or workspace.capture_settings().custom_designs.budget
+    allowed = allowed_models(workspace, order.listing) if models is None else models
     return {
         "max_generations": budget.max_generations,
         "max_spend": float(budget.max_spend),
         "max_versions": budget.max_generations,
-        "allowed_models": [*allowed_models(workspace, order.listing)],
+        "allowed_models": [*allowed],
     }
 
 

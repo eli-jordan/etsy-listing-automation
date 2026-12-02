@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.orders import agent_api
@@ -27,8 +28,17 @@ from etsy_listings.server.api.orders import OrderEventLog
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
-from tests.support.t3 import LINK, THREAD, key_design
+from tests.support.t3 import (
+    LINK,
+    T3_PATH,
+    THREAD,
+    key_design,
+    t3_opened,
+    t3_refused,
+    t3_shown,
+)
 
 RECEIPT = 4270811257
 OTHER = 4270811300
@@ -89,6 +99,18 @@ def _approved(store: OrderStore, receipt: int = RECEIPT) -> None:
     transitions.proof_sent(store, receipt, at=NOW, settings=settings)
     transitions.reply_classified(
         store, receipt, classification="approval", at=NOW, settings=settings
+    )
+
+
+def _two_models(workspace: Workspace) -> None:
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={
+            "brief": "A woodcut of the {subject}.",
+            "questions": [PHOTO],
+            "proofs": [{"model": MODEL}, {"model": "gpt-image-2"}],
+        },
     )
 
 
@@ -221,6 +243,62 @@ def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
     body = client.get(f"/api/orders/{RECEIPT}").json()
 
     assert (body["questions"], body["listing_mockup"]) == ([], None)
+
+
+def test_the_order_page_carries_what_the_design_editor_offers(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={
+            "brief": "A woodcut of the {subject}.",
+            "questions": [PHOTO],
+            "proofs": [{"model": "gpt-image-2"}, {"model": MODEL}, {"model": MODEL}],
+        },
+    )
+    _order(store)
+
+    editor = client.get(f"/api/orders/{RECEIPT}").json()["editor"]
+
+    assert editor == {
+        "models": [{"id": "gpt-image-2", "cost": "0.05"}, {"id": MODEL, "cost": "0.03"}],
+        "free_revisions": 2,
+        "max_generations": 8,
+        "style_reference": False,
+    }
+
+
+def test_the_order_serves_its_listing_s_style_reference(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    reference = workspace.root / "designs" / "style.png"
+    reference.parent.mkdir(exist_ok=True)
+    reference.write_bytes(key_design((40, 50)))
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={
+            "brief": "A woodcut of the {subject}.",
+            "questions": [PHOTO],
+            "proofs": [{"model": MODEL}],
+            "style_reference": "designs/style.png",
+        },
+    )
+    _order(store)
+
+    served = client.get(f"/api/orders/{RECEIPT}/style-reference")
+
+    assert (served.status_code, served.content) == (200, reference.read_bytes())
+    assert client.get(f"/api/orders/{RECEIPT}").json()["editor"]["style_reference"] is True
+
+
+def test_an_order_whose_listing_has_no_style_reference_serves_none(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+
+    assert client.get(f"/api/orders/{RECEIPT}/style-reference").status_code == 404
 
 
 def test_a_row_ships_by_the_order_s_date(store: OrderStore, client: TestClient) -> None:
@@ -459,6 +537,41 @@ def test_the_design_editor_queues_an_edit_run_with_its_notes_and_budget(
     assert budget["allowed_models"] == [MODEL]
 
 
+def test_the_design_editor_s_models_narrow_what_the_run_may_use(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    _two_models(workspace)
+    _order(store)
+    _with_versions(store)
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/runs", json={"job": "generate", "models": ["gpt-image-2"]}
+    )
+
+    assert response.status_code == 201
+    run = response.json()["runs"][-1]["id"]
+    budget = json.loads(
+        (store.workspace.order_dir(RECEIPT) / "runs" / run / "budget.json").read_bytes()
+    )
+    assert budget["allowed_models"] == ["gpt-image-2"]
+
+
+def test_a_model_the_listing_does_not_allow_is_refused_before_the_run_queues(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/runs", json={"job": "edit", "models": ["gpt-image-2"]}
+    )
+
+    assert response.status_code == 422
+    assert "gpt-image-2" in response.json()["detail"]
+    assert store.require(RECEIPT).status == "awaiting_review"
+    assert runs_of(store, RECEIPT) == []
+
+
 def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -483,6 +596,133 @@ def test_a_design_run_is_refused_once_the_buyer_approved(
 
     assert response.status_code == 409
     assert store.require(RECEIPT).status == "approved"
+
+
+def _t3_project(root: Path) -> None:
+    path = root / "settings.yaml"
+    document = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None) or {}
+    document.setdefault("custom_designs", {})["design_runs"] = {"t3_project": "shop-workspace"}
+    path.write_bytes(yaml.safe_dump(document).encode())
+
+
+def _session_client(workspace: Workspace, start: Any) -> tuple[TestClient, ScriptedCliHost]:
+    _t3_project(workspace.root)
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        runs={("thread", "start"): start, ("thread", "show"): t3_shown()},
+    )
+    app = create_app(workspace, clients=FakeClients(cli_host=host).factories())
+    return TestClient(app), host
+
+
+def test_work_on_this_with_an_agent_opens_a_t3_session_and_records_its_link(
+    workspace: Workspace, store: OrderStore
+) -> None:
+    client, host = _session_client(workspace, t3_opened())
+    _order(store)
+    _with_versions(store)
+    transitions.version_picked(store, RECEIPT, version="v2", at=NOW)
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/sessions", json={"job": "edit", "notes": "Greener eyes"}
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["order"]["status"] == "proof_ready"
+    run = body["runs"][-1]
+    assert (run["job"], run["state"], run["thread_id"], run["link"]) == (
+        "edit",
+        "interactive",
+        THREAD,
+        LINK,
+    )
+    session = body["timeline"][-1]
+    assert session["kind"] == "agent_run"
+    assert (session["payload"]["outcome"], session["payload"]["link"]) == ("interactive", LINK)
+    start = host.run_calls[0]
+    assert "--wait" not in start.argv
+    assert start.input_text is not None
+    assert "Job: edit" in start.input_text
+    assert f"Run: {run['id']}" in start.input_text
+    assert "Greener eyes" in start.input_text
+
+
+def test_a_session_s_versions_join_the_strip_without_moving_the_order(
+    workspace: Workspace, store: OrderStore
+) -> None:
+    client, _ = _session_client(workspace, t3_opened())
+    _order(store)
+    _with_versions(store)
+    run = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"}).json()
+    session = run["runs"][-1]["id"]
+
+    agent_api.add_version(workspace, session, key_design(), agent_api.AgentVersion(MODEL, "ok"))
+
+    order = store.require(RECEIPT)
+    assert [v.id for v in order.versions] == ["v1", "v2", "v3"]
+    assert order.status == "awaiting_review"
+
+
+def test_a_session_takes_no_versions_once_the_buyer_approved(
+    workspace: Workspace, store: OrderStore
+) -> None:
+    client, _ = _session_client(workspace, t3_opened())
+    _order(store)
+    _with_versions(store)
+    session = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"}).json()
+    transitions.version_picked(store, RECEIPT, version="v1", at=NOW)
+    settings = CustomDesignsSettings()
+    transitions.proof_sent(store, RECEIPT, at=NOW, settings=settings)
+    transitions.reply_classified(
+        store, RECEIPT, classification="approval", at=NOW, settings=settings
+    )
+
+    with pytest.raises(agent_api.RunNotRunningError):
+        agent_api.add_version(
+            workspace, session["runs"][-1]["id"], key_design(), agent_api.AgentVersion(MODEL, "")
+        )
+
+
+def test_a_session_with_t3_code_not_running_is_refused_and_the_order_stays(
+    workspace: Workspace, store: OrderStore
+) -> None:
+    client, _ = _session_client(workspace, t3_refused())
+    _order(store)
+    _with_versions(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
+
+    assert response.status_code == 409
+    assert "Start T3 Code" in response.json()["detail"]
+    assert store.require(RECEIPT).status == "awaiting_review"
+    assert [r.state for r in runs_of(store, RECEIPT)] == ["failed"]
+    assert all(e.kind != "agent_run" for e in store.events(RECEIPT))
+
+
+def test_a_session_is_refused_once_the_buyer_approved(
+    workspace: Workspace, store: OrderStore
+) -> None:
+    client, host = _session_client(workspace, t3_opened())
+    _order(store)
+    _approved(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
+
+    assert response.status_code == 409
+    assert host.run_calls == []
+
+
+def test_a_session_needs_the_t3_project_design_runs_start_in(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
+
+    assert response.status_code == 409
+    assert "t3_project" in response.json()["detail"]
 
 
 def test_retry_now_queues_again_the_run_t3_code_could_not_start(

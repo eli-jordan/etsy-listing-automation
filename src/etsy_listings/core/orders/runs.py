@@ -22,8 +22,18 @@ from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_
 
 RunJob = Literal["photo-check", "generate", "edit"]
 RunState = Literal[
-    "queued", "running", "finished", "asking", "failed", "timed_out", "blocked", "cancelled"
+    "queued",
+    "running",
+    "finished",
+    "asking",
+    "failed",
+    "timed_out",
+    "blocked",
+    "cancelled",
+    "interactive",
 ]
+"""``interactive``: a session the seller opened in T3 Code from the Design editor. The queue
+never starts or ends it; it takes writes until the buyer approves."""
 ACTIVE: Final[frozenset[RunState]] = frozenset({"queued", "running", "asking"})
 """An order with a run in one of these has its design work in hand; ``asking`` waits on the
 seller in the run's T3 thread."""
@@ -87,11 +97,24 @@ def receipt_of(run_id: str) -> int:
     return int(receipt)
 
 
-def new_run(store: OrderStore, receipt: int, *, job: RunJob, notes: str, at: datetime) -> RunRecord:
+def new_run(  # noqa: PLR0913 -- the run's job, notes and first state
+    store: OrderStore,
+    receipt: int,
+    *,
+    job: RunJob,
+    notes: str,
+    at: datetime,
+    state: RunState = "queued",
+) -> RunRecord:
     with store.lock(receipt):
         number = len(runs_of(store, receipt)) + 1
         record = RunRecord(
-            id=f"{receipt}-{number}", receipt=receipt, job=job, notes=notes, queued_at=at
+            id=f"{receipt}-{number}",
+            receipt=receipt,
+            job=job,
+            notes=notes,
+            queued_at=at,
+            state=state,
         )
         save_run(store, record)
         return record
