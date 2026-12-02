@@ -321,9 +321,10 @@ def _blocked_card(order: Order, _name: str, _settings: CustomDesignsSettings) ->
             "happened, then retry.",
             primary=retry,
         )
+    # Only T3 Code being down is retried hourly (blocked_retry, ADR-0065); nothing else is.
     return NextCard(
         title="The order is blocked",
-        body=f"{reason.detail} The app retries at the next hourly sync, or retry now.",
+        body=f"{reason.detail} Fix that, then retry now.",
         primary=retry,
     )
 

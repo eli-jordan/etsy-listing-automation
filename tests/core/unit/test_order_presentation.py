@@ -15,6 +15,7 @@ import pytest
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import (
     STATUSES,
+    BlockCause,
     BlockedReason,
     Deadlines,
     Order,
@@ -225,6 +226,18 @@ def test_blocked_for_another_reason_shows_it_on_the_stage_it_stopped() -> None:
     assert shown.next.title == "The order is blocked"
     assert shown.next.body.startswith("The print file is too small.")
     assert shown.next.primary == Action(label="Retry now", does="retry")
+
+
+@pytest.mark.parametrize("cause", ["provider", "print_file"])
+def test_a_block_nothing_retries_by_itself_asks_for_retry_now(cause: BlockCause) -> None:
+    """Only T3 Code being down is retried hourly (``blocked_retry``, ADR-0065)."""
+    reason = BlockedReason(cause=cause, detail="Kie is out of credits.", resume="generating")
+
+    card = _show("blocked", blocked_reason=reason).next
+
+    assert card.body == "Kie is out of credits. Fix that, then retry now."
+    assert "hourly" not in card.body
+    assert card.primary == Action(label="Retry now", does="retry")
 
 
 def test_a_failed_design_run_points_at_its_agent_session_and_waits_for_a_retry() -> None:
