@@ -1248,3 +1248,8 @@ class BackupRepairResponse(ApiModel):
     outcome: CopyOutcome
     """How the copy after it went."""
     message: str | None = None
+
+
+class DesignRunLogRequest(ApiModel):
+    text: str = Field(min_length=1)
+    """One line for the run's timeline step."""

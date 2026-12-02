@@ -15,7 +15,12 @@ import yaml
 
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import ProcessResult
-from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
+from etsy_listings.core.application.orders.agent_api import (
+    AgentVersion,
+    add_version,
+    log,
+    photo_crop,
+)
 from etsy_listings.core.application.orders.design_runs import DesignRuns, request_run
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
@@ -371,3 +376,24 @@ def test_a_restart_skips_the_runs_of_a_cancelled_order(
     _run_until_idle(queue)
 
     assert [r.state for r in runs_of(OrderStore(workspace), RECEIPT)] == ["cancelled"]
+
+
+def test_a_photo_check_ends_on_the_sentence_photo_crop_saved_with_its_log_lines(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    sentence = "Two dogs are in the photo; which one should the design show?"
+
+    def unclear(run: str) -> ProcessResult:
+        log(workspace, run, "Two subjects found.")
+        photo_crop(workspace, run, None, sentence)
+        return t3_completed({"summary": "Two subjects."})
+
+    queue = _queue(workspace, DesignAgent({"photo-check": unclear}))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert (order.status, order.photo_problem) == ("needs_photo", sentence)
+    assert _agent_runs(workspace)[0]["log"] == ["Two subjects found."]

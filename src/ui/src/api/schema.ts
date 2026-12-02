@@ -674,6 +674,124 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/design-runs/{run}/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Design
+     * @description The app's mechanical checks, so the app and the agent agree on them.
+     */
+    post: operations["check_design_api_design_runs__run__check_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/context": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Run Context
+     * @description The order or listing, answers, notes, brief, allowed models, budget and paths.
+     */
+    get: operations["run_context_api_design_runs__run__context_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/log": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Log Line */
+    post: operations["add_log_line_api_design_runs__run__log_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/photo-crop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save Photo Check
+     * @description The photo check's crop, or the sentence the photo request will quote; the run's end
+     *     applies them.
+     */
+    post: operations["save_photo_check_api_design_runs__run__photo_crop_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/print-file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Supply Print File
+     * @description Override: a hand-made print file instead of the app's upscale and cutout.
+     */
+    post: operations["supply_print_file_api_design_runs__run__print_file_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Version
+     * @description Save a design as the order's next version; a check it fails joins its warning.
+     */
+    post: operations["add_version_api_design_runs__run__versions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/designs": {
     parameters: {
       query?: never;
@@ -3083,10 +3201,61 @@ export interface components {
        */
       type: "blocked";
     };
+    /** BlockedReason */
+    BlockedReason: {
+      /**
+       * Cause
+       * @enum {string}
+       */
+      cause: "t3_not_running" | "provider" | "run_failed" | "print_file";
+      /** Detail */
+      detail: string;
+      /**
+       * Resume
+       * @enum {string}
+       */
+      resume:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+    };
     /** Body_add_to_batch_api_batches__batch_id__staging_post */
     Body_add_to_batch_api_batches__batch_id__staging_post: {
       /** Files */
       files?: string[] | null;
+    };
+    /** Body_add_version_api_design_runs__run__versions_post */
+    Body_add_version_api_design_runs__run__versions_post: {
+      /** Image */
+      image: string;
+      /** Model */
+      model: string;
+      /** Verdict */
+      verdict: string;
+      /** Warning */
+      warning?: string | null;
+    };
+    /** Body_check_design_api_design_runs__run__check_post */
+    Body_check_design_api_design_runs__run__check_post: {
+      /** Image */
+      image: string;
     };
     /** Body_create_staging_api_staging_post */
     Body_create_staging_api_staging_post: {
@@ -3094,6 +3263,18 @@ export interface components {
       files?: string[] | null;
       /** Listing Template */
       listing_template: string;
+    };
+    /** Body_save_photo_check_api_design_runs__run__photo_crop_post */
+    Body_save_photo_check_api_design_runs__run__photo_crop_post: {
+      /** Image */
+      image?: string | null;
+      /** Problem */
+      problem?: string | null;
+    };
+    /** Body_supply_print_file_api_design_runs__run__print_file_post */
+    Body_supply_print_file_api_design_runs__run__print_file_post: {
+      /** Image */
+      image: string;
     };
     /** Body_upload_design_api_designs_post */
     Body_upload_design_api_designs_post: {
@@ -3287,6 +3468,39 @@ export interface components {
        */
       state: "connected" | "not_connected" | "lookup_failed";
     };
+    /**
+     * ContextRun
+     * @description The run as ``design context`` shows it (named apart from the backup's ``RunRecord`` in
+     *     the OpenAPI contract).
+     */
+    ContextRun: {
+      /** Id */
+      id: string;
+      /**
+       * Job
+       * @enum {string}
+       */
+      job: "photo-check" | "generate" | "edit";
+      /** Log */
+      log: components["schemas"]["RunLogLine"][];
+      /** Notes */
+      notes: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state:
+        | "queued"
+        | "running"
+        | "finished"
+        | "asking"
+        | "failed"
+        | "timed_out"
+        | "blocked"
+        | "cancelled";
+      /** Versions */
+      versions: string[];
+    };
     /** CopyRecord */
     CopyRecord: {
       /** Destination */
@@ -3435,6 +3649,23 @@ export interface components {
        */
       type: "photo" | "text" | "choice";
     };
+    /**
+     * Deadlines
+     * @description The reply clock a sent proof starts (P5): the reminder is drafted at ``reminder`` and
+     *     the latest proof counts as approved at ``print_anyway``.
+     */
+    Deadlines: {
+      /**
+       * Print Anyway
+       * Format: date-time
+       */
+      print_anyway: string;
+      /**
+       * Reminder
+       * Format: date-time
+       */
+      reminder: string;
+    };
     /** DescriptionConfig */
     DescriptionConfig: {
       /**
@@ -3450,6 +3681,19 @@ export interface components {
       ref?: string | null;
       /** Text */
       text?: string | null;
+    };
+    /** DesignCheck */
+    DesignCheck: {
+      /** Problems */
+      problems: string[];
+    };
+    /** DesignRunLogRequest */
+    DesignRunLogRequest: {
+      /**
+       * Text
+       * @description One line for the run's timeline step.
+       */
+      text: string;
     };
     /**
      * DesignSummary
@@ -3991,6 +4235,7 @@ export interface components {
       /** Warn */
       warn: number;
     };
+    JsonValue: unknown;
     /** ListChangeDTO */
     ListChangeDTO: {
       /** Added */
@@ -4843,6 +5088,104 @@ export interface components {
       renderer:
         components["schemas"]["PhotoWarpRenderer"] | components["schemas"]["MarigoldRenderer"];
     };
+    /** Order */
+    Order: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: {
+        [key: string]: string;
+      };
+      blocked_reason?: components["schemas"]["BlockedReason"] | null;
+      /** Buyer First Name */
+      buyer_first_name?: string | null;
+      /** Current Version */
+      current_version?: string | null;
+      deadlines?: components["schemas"]["Deadlines"] | null;
+      /** Listing */
+      listing: string;
+      mockup?: components["schemas"]["OrderMockup"] | null;
+      /**
+       * Ordered At
+       * Format: date-time
+       */
+      ordered_at: string;
+      /** Photo Problem */
+      photo_problem?: string | null;
+      /**
+       * Printify Cancel Needed
+       * @default false
+       */
+      printify_cancel_needed: boolean;
+      /** Printify Order Id */
+      printify_order_id?: string | null;
+      /**
+       * Proofs Sent
+       * @default []
+       */
+      proofs_sent: components["schemas"]["ProofSent"][];
+      /** Receipt */
+      receipt: number;
+      /**
+       * Revisions Used
+       * @default 0
+       */
+      revisions_used: number;
+      /**
+       * Schema
+       * @default 1
+       */
+      schema: number;
+      /**
+       * Status
+       * @default paid
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+      /**
+       * Tracking
+       * @default []
+       */
+      tracking: components["schemas"]["Tracking"][];
+      variant: components["schemas"]["Variant"];
+      /**
+       * Versions
+       * @default []
+       */
+      versions: components["schemas"]["Version"][];
+    };
+    /**
+     * OrderMockup
+     * @description This order's own mockup; ``None`` on the order uses the listing's ``proof_mockup``.
+     */
+    OrderMockup: {
+      /** Position */
+      position?:
+        components["schemas"]["BoxPosition"] | components["schemas"]["PlacementPositions"] | null;
+      /** Template */
+      template: string;
+    };
     /**
      * PhaseEvent
      * @description The run (or one of the two run kinds) moved to a new phase. Always the
@@ -4866,6 +5209,13 @@ export interface components {
        * @enum {string}
        */
       type: "phase";
+    };
+    /** PhotoCheckSaved */
+    PhotoCheckSaved: {
+      /** Crop */
+      crop: string | null;
+      /** Problem */
+      problem: string | null;
     };
     /** PhotoWarpConfig */
     PhotoWarpConfig: {
@@ -5266,6 +5616,13 @@ export interface components {
        */
       ref: string;
     };
+    /** PrintFileSaved */
+    PrintFileSaved: {
+      /** Path */
+      path: string;
+      /** Problems */
+      problems: string[];
+    };
     /** PrintifyLookupsBody */
     PrintifyLookupsBody: {
       /** Available */
@@ -5379,6 +5736,16 @@ export interface components {
         components["schemas"]["BoxPosition"] | components["schemas"]["PlacementPositions"] | null;
       /** Template */
       template: string;
+    };
+    /** ProofSent */
+    ProofSent: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Version */
+      version: string;
     };
     /**
      * ProofSlot
@@ -5764,6 +6131,40 @@ export interface components {
     RunConflict: {
       /** Active Run */
       active_run: string;
+    };
+    /**
+     * RunContext
+     * @description ``design context``: what the run works from. Paths are absolute, for the agent to read.
+     */
+    RunContext: {
+      /** Allowed Models */
+      allowed_models: string[];
+      /** Brief */
+      brief: string;
+      /** Budget */
+      budget: {
+        [key: string]: components["schemas"]["JsonValue"];
+      };
+      custom: components["schemas"]["CustomListing"] | null;
+      order: components["schemas"]["Order"];
+      /** Paths */
+      paths: {
+        [key: string]: string;
+      };
+      run: components["schemas"]["ContextRun"];
+    };
+    /**
+     * RunLogLine
+     * @description A line ``etsy-listings design log`` added to the run's timeline step.
+     */
+    RunLogLine: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Text */
+      text: string;
     };
     /** RunRecord */
     RunRecord: {
@@ -6611,6 +7012,16 @@ export interface components {
        */
       width?: number | null;
     };
+    /**
+     * Tracking
+     * @description A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).
+     */
+    Tracking: {
+      /** Carrier */
+      carrier: string;
+      /** Number */
+      number: string;
+    };
     /** Undo */
     Undo: {
       /**
@@ -6631,6 +7042,38 @@ export interface components {
       msg: string;
       /** Error Type */
       type: string;
+    };
+    /** Variant */
+    Variant: {
+      /** Colour */
+      colour: string;
+      /** Size */
+      size: string;
+    };
+    /**
+     * Version
+     * @description A design the agent added to the order: ``versions/<id>.png``.
+     */
+    Version: {
+      /** Id */
+      id: string;
+      /**
+       * Made At
+       * Format: date-time
+       */
+      made_at: string;
+      /** Model */
+      model: string;
+      /**
+       * Role
+       * @default candidate
+       * @enum {string}
+       */
+      role: "candidate" | "sent" | "approved";
+      /** Verdict */
+      verdict?: string | null;
+      /** Warning */
+      warning?: string | null;
     };
     /** WorkOutcomeDTO */
     WorkOutcomeDTO: {
@@ -8076,6 +8519,302 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  check_design_api_design_runs__run__check_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_check_design_api_design_runs__run__check_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignCheck"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file is not an image the app can read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  run_context_api_design_runs__run__context_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunContext"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_log_line_api_design_runs__run__log_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignRunLogRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunLogLine"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended: it is neither running nor stopped to ask */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_photo_check_api_design_runs__run__photo_crop_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_save_photo_check_api_design_runs__run__photo_crop_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PhotoCheckSaved"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended, or isn't a photo check */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Neither a crop nor a problem was sent, or the crop isn't an image */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  supply_print_file_api_design_runs__run__print_file_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_supply_print_file_api_design_runs__run__print_file_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PrintFileSaved"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended: it is neither running nor stopped to ask */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file is not an image the app can read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  add_version_api_design_runs__run__versions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_add_version_api_design_runs__run__versions_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Version"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended, or has added the versions its budget allows */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The model isn't one the listing allows, or the file isn't an image */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

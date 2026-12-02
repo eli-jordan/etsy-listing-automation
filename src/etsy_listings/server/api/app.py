@@ -34,6 +34,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
 from etsy_listings.server.api.backup import router as backup_router
 from etsy_listings.server.api.batches import router as batches_router
+from etsy_listings.server.api.design_runs import router as design_runs_router
 from etsy_listings.server.api.designs import router as designs_router
 from etsy_listings.server.api.listing_templates import router as listing_templates_router
 from etsy_listings.server.api.listings import router as listings_router
@@ -163,6 +164,7 @@ API_ROUTERS = (
     shop_router,
     workspace_settings_router,
     backup_router,
+    design_runs_router,
 )
 
 

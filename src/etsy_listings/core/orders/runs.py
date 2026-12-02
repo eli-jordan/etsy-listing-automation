@@ -31,6 +31,17 @@ seller in the run's T3 thread."""
 RUN_FILE: Final = "run.json"
 BRIEF_FILE: Final = "brief.txt"
 BUDGET_FILE: Final = "budget.json"
+LEDGER_FILE: Final = "ledger.jsonl"
+"""The skill's helpers count generations and spend here (*Providers and budgets*)."""
+
+
+class RunLogLine(BaseModel):
+    """A line ``etsy-listings design log`` added to the run's timeline step."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    at: datetime
+    text: str
 
 
 class RunRecord(BaseModel):
@@ -50,6 +61,12 @@ class RunRecord(BaseModel):
     link: str | None = None
     versions: list[str] = []
     """Versions ``add-version`` saved during the run: the app trusts these, not the output."""
+    log: list[RunLogLine] = []
+    photo_problem: str | None = None
+    """photo-check only: the sentence ``design photo-crop`` saved, which the run ends on."""
+    resumed_at: datetime | None = None
+    """When a run that stopped to ask (exit 2) first wrote again: the seller answered in its
+    T3 thread and the agent carried on."""
 
 
 class RunMissingError(MissingError):

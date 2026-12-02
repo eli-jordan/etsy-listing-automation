@@ -314,7 +314,8 @@ class DesignRuns:
         receipt = record.receipt
         if result.outcome == "completed":
             if record.job == "photo-check":
-                problem = _output_text(result.output, "photo_problem")
+                # What ``design photo-crop`` saved wins over the output's copy (plan PR 8b).
+                problem = record.photo_problem or _output_text(result.output, "photo_problem")
                 transitions.photo_checked(self._store, receipt, problem=problem, at=at)
             else:
                 transitions.run_finished(self._store, receipt, at=at)
@@ -340,6 +341,7 @@ def _agent_run(record: RunRecord, result: ThreadRun) -> dict[str, JsonValue]:
         "summary": _output_text(result.output, "summary"),
         "spend": _output_number(result.output, "spend"),
         "versions": list(record.versions),
+        "log": [line.text for line in record.log] or None,
         "error": result.error,
     }
     return {key: value for key, value in payload.items() if value is not None}

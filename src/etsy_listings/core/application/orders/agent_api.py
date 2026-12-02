@@ -4,26 +4,74 @@ ADR-0065, P7).
 
 The agent reads the order folder directly but writes only through these, so the
 server stays the only writer. Nothing here changes status, sends a message or
-touches Printify.
+touches Printify: a run's end moves the order, through the transition table.
+A run takes writes while it runs, and after it stopped to ask (exit 2), since the
+seller answers in its T3 thread and the agent carries on there.
 """
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final
 
-from etsy_listings.core.errors import ConflictError
-from etsy_listings.core.orders.model import Version
-from etsy_listings.core.orders.runs import RunRecord, load_run, receipt_of, save_run
+from pydantic import BaseModel, JsonValue
+
+from etsy_listings.core.application.orders.design_runs import run_budget
+from etsy_listings.core.config.custom_listing import CustomListing
+from etsy_listings.core.errors import ConflictError, RefusedError
+from etsy_listings.core.imaging.checks import design_problems, print_file_problems
+from etsy_listings.core.orders.model import Order, Version, new_event
+from etsy_listings.core.orders.runs import (
+    BRIEF_FILE,
+    BUDGET_FILE,
+    LEDGER_FILE,
+    RunJob,
+    RunLogLine,
+    RunRecord,
+    RunState,
+    load_run,
+    receipt_of,
+    run_dir,
+    save_run,
+)
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.atomic import write_json_atomic
+from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
+
+_TAKING: Final[frozenset[RunState]] = frozenset({"running", "asking"})
+RESUMED: Final = "The design run resumed in its T3 thread."
 
 
 class RunNotRunningError(ConflictError):
     def __init__(self, record: RunRecord) -> None:
         super().__init__(f"design run {record.id} is {record.state}, not running")
+
+
+class ModelNotAllowedError(RefusedError):
+    def __init__(self, model: str, allowed: list[str]) -> None:
+        super().__init__(
+            f"{model} isn't a model this listing allows; it allows {', '.join(allowed) or 'none'}"
+        )
+
+
+class VersionCapError(ConflictError):
+    def __init__(self, record: RunRecord, cap: int) -> None:
+        versions = "version" if cap == 1 else "versions"
+        super().__init__(f"design run {record.id} has added {cap} {versions}, its budget's cap")
+
+
+class NotAPhotoCheckError(ConflictError):
+    def __init__(self, record: RunRecord) -> None:
+        super().__init__(f"design run {record.id} is a {record.job} run, not a photo check")
+
+
+class EmptyPhotoCheckError(RefusedError):
+    def __init__(self) -> None:
+        super().__init__("send the crop, the problem with the photo, or both")
 
 
 @dataclass(frozen=True)
@@ -35,23 +83,108 @@ class AgentVersion:
     warning: str | None = None
 
 
+class ContextRun(BaseModel):
+    """The run as ``design context`` shows it (named apart from the backup's ``RunRecord`` in
+    the OpenAPI contract)."""
+
+    id: str
+    job: RunJob
+    state: RunState
+    notes: str
+    versions: list[str]
+    log: list[RunLogLine]
+
+
+class RunContext(BaseModel):
+    """``design context``: what the run works from. Paths are absolute, for the agent to read."""
+
+    run: ContextRun
+    order: Order
+    custom: CustomListing | None
+    brief: str
+    allowed_models: list[str]
+    budget: dict[str, JsonValue]
+    paths: dict[str, str]
+
+
+class DesignCheck(BaseModel):
+    problems: list[str]
+    """The checks the image fails, as sentences the seller reads; empty when it passes."""
+
+
+class PrintFileSaved(BaseModel):
+    path: str
+    problems: list[str]
+
+
+class PhotoCheckSaved(BaseModel):
+    crop: str | None
+    problem: str | None
+    """The sentence the photo request will quote; the run ends the check on it."""
+
+
+def context(workspace: Workspace, run: str) -> RunContext:
+    store = OrderStore(workspace)
+    record = load_run(store, run)
+    order = store.require(record.receipt)
+    folder = run_dir(store, record)
+    budget = _budget(store, record, order)
+    try:
+        custom = workspace.load_listing(order.listing).custom
+    except (OSError, ValueError):
+        custom = None
+    order_dir = workspace.order_dir(order.receipt)
+    paths = {
+        "order": order_dir,
+        "photo": order_dir / layout.ORDER_PHOTO_DIR,
+        "versions": order_dir / layout.ORDER_VERSIONS_DIR,
+        "run": folder,
+        "ledger": folder / LEDGER_FILE,
+    }
+    if custom is not None and custom.style_reference:
+        paths["style_reference"] = workspace.root / custom.style_reference
+    return RunContext(
+        run=ContextRun.model_validate(record.model_dump(include=set(ContextRun.model_fields))),
+        order=order,
+        custom=custom,
+        brief=read_bytes_retrying(folder / BRIEF_FILE).decode("utf-8"),
+        allowed_models=_allowed(budget),
+        budget=budget,
+        paths={name: str(path) for name, path in paths.items()},
+    )
+
+
+def check(workspace: Workspace, run: str, image: bytes) -> DesignCheck:
+    load_run(OrderStore(workspace), run)
+    return DesignCheck(problems=design_problems(image))
+
+
 def add_version(
     workspace: Workspace, run: str, image: bytes, said: AgentVersion, *, at: datetime | None = None
 ) -> Version:
-    """Save a design to ``versions/<id>.png`` with its ``<id>.json`` and add it to the order."""
+    """Save a design to ``versions/<id>.png`` with its ``<id>.json`` and add it to the order.
+    The app re-runs the checks and keeps any failure in the version's warning."""
+    at = at or datetime.now(UTC)
+    problems = design_problems(image)
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
-        record = load_run(store, run)
-        if record.state != "running":
-            raise RunNotRunningError(record)
+        record = _taking(store, run, at)
         order = store.require(receipt)
+        budget = _budget(store, record, order)
+        allowed = _allowed(budget)
+        if said.model not in allowed:
+            raise ModelNotAllowedError(said.model, allowed)
+        cap = budget.get("max_versions")
+        if isinstance(cap, int) and len(record.versions) >= cap:
+            raise VersionCapError(record, cap)
+        warning = " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
         version = Version(
             id=f"v{len(order.versions) + 1}",
             model=said.model,
-            made_at=at or datetime.now(UTC),
+            made_at=at,
             verdict=said.verdict,
-            warning=said.warning,
+            warning=warning,
         )
         folder = workspace.order_dir(receipt) / layout.ORDER_VERSIONS_DIR
         folder.mkdir(parents=True, exist_ok=True)
@@ -62,3 +195,95 @@ def add_version(
         store.update(receipt, lambda o: o.model_copy(update={"versions": [*o.versions, version]}))
         save_run(store, record.model_copy(update={"versions": [*record.versions, version.id]}))
         return version
+
+
+def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None) -> RunLogLine:
+    """A line on the run's timeline step; the run's ``agent_run`` event carries them."""
+    at = at or datetime.now(UTC)
+    store = OrderStore(workspace)
+    with store.lock(receipt_of(run)):
+        record = _taking(store, run, at)
+        line = RunLogLine(at=at, text=text.strip())
+        save_run(store, record.model_copy(update={"log": [*record.log, line]}))
+        return line
+
+
+def print_file(
+    workspace: Workspace, run: str, image: bytes, *, at: datetime | None = None
+) -> PrintFileSaved:
+    """The override: a hand-made print file, which fulfilment uses instead of upscaling and
+    cutting out the approved version (plan PR 16)."""
+    at = at or datetime.now(UTC)
+    problems = print_file_problems(image)
+    store = OrderStore(workspace)
+    receipt = receipt_of(run)
+    with store.lock(receipt):
+        _taking(store, run, at)
+        path = (
+            workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR / layout.ORDER_SUPPLIED_PRINT_FILE
+        )
+        _write(path, image)
+        note = "The design agent supplied the print file."
+        store.append(receipt, new_event("app", at, run=run, note=note, problems=[*problems]))
+        return PrintFileSaved(path=str(path), problems=problems)
+
+
+def photo_crop(
+    workspace: Workspace,
+    run: str,
+    image: bytes | None,
+    problem: str | None,
+    *,
+    at: datetime | None = None,
+) -> PhotoCheckSaved:
+    """The photo check's crop to the subject, or the sentence it fails on, or both. The run's
+    end applies them through ``transitions.photo_checked``; this changes no status."""
+    at = at or datetime.now(UTC)
+    problem = (problem or "").strip() or None
+    if image is None and problem is None:
+        raise EmptyPhotoCheckError
+    store = OrderStore(workspace)
+    receipt = receipt_of(run)
+    with store.lock(receipt):
+        record = _taking(store, run, at)
+        if record.job != "photo-check":
+            raise NotAPhotoCheckError(record)
+        crop = None
+        if image is not None:
+            design_problems(image)  # refuses what isn't an image
+            crop = workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR / layout.ORDER_CROP_FILE
+            _write(crop, image)
+        save_run(store, record.model_copy(update={"photo_problem": problem}))
+        return PhotoCheckSaved(crop=None if crop is None else str(crop), problem=problem)
+
+
+def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
+    """The run, when it takes writes; under the order's lock. A run that stopped to ask is
+    recorded as resumed the first time it writes."""
+    record = load_run(store, run)
+    if record.state not in _TAKING:
+        raise RunNotRunningError(record)
+    if record.state == "asking" and record.resumed_at is None:
+        record = record.model_copy(update={"resumed_at": at})
+        save_run(store, record)
+        store.append(record.receipt, new_event("app", at, run=run, note=RESUMED))
+    return record
+
+
+def _budget(store: OrderStore, record: RunRecord, order: Order) -> dict[str, JsonValue]:
+    """The ``budget.json`` the run was queued with; a run without one gets today's."""
+    try:
+        budget = json.loads(read_bytes_retrying(run_dir(store, record) / BUDGET_FILE))
+    except (OSError, ValueError):
+        return run_budget(store.workspace, order)
+    return budget if isinstance(budget, dict) else run_budget(store.workspace, order)
+
+
+def _allowed(budget: dict[str, JsonValue]) -> list[str]:
+    models = budget.get("allowed_models")
+    return [m for m in models if isinstance(m, str)] if isinstance(models, list) else []
+
+
+def _write(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)

@@ -2046,6 +2046,58 @@
         "title": "BlockedOutcomeDTO",
         "type": "object"
       },
+      "BlockedReason": {
+        "additionalProperties": false,
+        "properties": {
+          "cause": {
+            "enum": [
+              "t3_not_running",
+              "provider",
+              "run_failed",
+              "print_file"
+            ],
+            "title": "Cause",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "resume": {
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Resume",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cause",
+          "detail",
+          "resume"
+        ],
+        "title": "BlockedReason",
+        "type": "object"
+      },
       "Body_add_to_batch_api_batches__batch_id__staging_post": {
         "properties": {
           "files": {
@@ -2065,6 +2117,55 @@
           }
         },
         "title": "Body_add_to_batch_api_batches__batch_id__staging_post",
+        "type": "object"
+      },
+      "Body_add_version_api_design_runs__run__versions_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "image",
+          "model",
+          "verdict"
+        ],
+        "title": "Body_add_version_api_design_runs__run__versions_post",
+        "type": "object"
+      },
+      "Body_check_design_api_design_runs__run__check_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_check_design_api_design_runs__run__check_post",
         "type": "object"
       },
       "Body_create_staging_api_staging_post": {
@@ -2093,6 +2194,49 @@
           "listing_template"
         ],
         "title": "Body_create_staging_api_staging_post",
+        "type": "object"
+      },
+      "Body_save_photo_check_api_design_runs__run__photo_crop_post": {
+        "properties": {
+          "image": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "title": "Body_save_photo_check_api_design_runs__run__photo_crop_post",
+        "type": "object"
+      },
+      "Body_supply_print_file_api_design_runs__run__print_file_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_supply_print_file_api_design_runs__run__print_file_post",
         "type": "object"
       },
       "Body_upload_design_api_designs_post": {
@@ -2569,6 +2713,66 @@
         "title": "ConnectionRowBody",
         "type": "object"
       },
+      "ContextRun": {
+        "description": "The run as ``design context`` shows it (named apart from the backup's ``RunRecord`` in\nthe OpenAPI contract).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job": {
+            "enum": [
+              "photo-check",
+              "generate",
+              "edit"
+            ],
+            "title": "Job",
+            "type": "string"
+          },
+          "log": {
+            "items": {
+              "$ref": "#/components/schemas/RunLogLine"
+            },
+            "title": "Log",
+            "type": "array"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "finished",
+              "asking",
+              "failed",
+              "timed_out",
+              "blocked",
+              "cancelled"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "job",
+          "state",
+          "notes",
+          "versions",
+          "log"
+        ],
+        "title": "ContextRun",
+        "type": "object"
+      },
       "CopyRecord": {
         "properties": {
           "destination": {
@@ -2890,6 +3094,28 @@
         "title": "CustomQuestion",
         "type": "object"
       },
+      "Deadlines": {
+        "additionalProperties": false,
+        "description": "The reply clock a sent proof starts (P5): the reminder is drafted at ``reminder`` and\nthe latest proof counts as approved at ``print_anyway``.",
+        "properties": {
+          "print_anyway": {
+            "format": "date-time",
+            "title": "Print Anyway",
+            "type": "string"
+          },
+          "reminder": {
+            "format": "date-time",
+            "title": "Reminder",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reminder",
+          "print_anyway"
+        ],
+        "title": "Deadlines",
+        "type": "object"
+      },
       "DescriptionConfig": {
         "additionalProperties": false,
         "properties": {
@@ -2923,6 +3149,37 @@
           }
         },
         "title": "DescriptionConfig",
+        "type": "object"
+      },
+      "DesignCheck": {
+        "properties": {
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "problems"
+        ],
+        "title": "DesignCheck",
+        "type": "object"
+      },
+      "DesignRunLogRequest": {
+        "properties": {
+          "text": {
+            "description": "One line for the run's timeline step.",
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "DesignRunLogRequest",
         "type": "object"
       },
       "DesignSummary": {
@@ -4212,6 +4469,7 @@
         "title": "IssueCounts",
         "type": "object"
       },
+      "JsonValue": {},
       "ListChangeDTO": {
         "properties": {
           "added": {
@@ -6087,6 +6345,213 @@
         "title": "MultipleTemplate",
         "type": "object"
       },
+      "Order": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buyer_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer First Name"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "deadlines": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deadlines"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ordered_at": {
+            "format": "date-time",
+            "title": "Ordered At",
+            "type": "string"
+          },
+          "photo_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Problem"
+          },
+          "printify_cancel_needed": {
+            "default": false,
+            "title": "Printify Cancel Needed",
+            "type": "boolean"
+          },
+          "printify_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Order Id"
+          },
+          "proofs_sent": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofSent"
+            },
+            "title": "Proofs Sent",
+            "type": "array"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "revisions_used": {
+            "default": 0,
+            "title": "Revisions Used",
+            "type": "integer"
+          },
+          "schema": {
+            "default": 1,
+            "title": "Schema",
+            "type": "integer"
+          },
+          "status": {
+            "default": "paid",
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracking": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Tracking"
+            },
+            "title": "Tracking",
+            "type": "array"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/Variant"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "receipt",
+          "listing",
+          "ordered_at",
+          "variant"
+        ],
+        "title": "Order",
+        "type": "object"
+      },
+      "OrderMockup": {
+        "additionalProperties": false,
+        "description": "This order's own mockup; ``None`` on the order uses the listing's ``proof_mockup``.",
+        "properties": {
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoxPosition"
+              },
+              {
+                "$ref": "#/components/schemas/PlacementPositions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "template": {
+            "minLength": 1,
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "title": "OrderMockup",
+        "type": "object"
+      },
       "PhaseEvent": {
         "description": "The run (or one of the two run kinds) moved to a new phase. Always the\nfirst event of a run and always its last, whichever phase that turns out\nto be.",
         "properties": {
@@ -6138,6 +6603,38 @@
           "phase"
         ],
         "title": "PhaseEvent",
+        "type": "object"
+      },
+      "PhotoCheckSaved": {
+        "properties": {
+          "crop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Crop"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          }
+        },
+        "required": [
+          "crop",
+          "problem"
+        ],
+        "title": "PhotoCheckSaved",
         "type": "object"
       },
       "PhotoWarpConfig": {
@@ -7054,6 +7551,27 @@
         "title": "PricingPlanSummary",
         "type": "object"
       },
+      "PrintFileSaved": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "path",
+          "problems"
+        ],
+        "title": "PrintFileSaved",
+        "type": "object"
+      },
       "PrintifyLookupsBody": {
         "properties": {
           "available": {
@@ -7321,6 +7839,26 @@
           "template"
         ],
         "title": "ProofMockup",
+        "type": "object"
+      },
+      "ProofSent": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "version"
+        ],
+        "title": "ProofSent",
         "type": "object"
       },
       "ProofSlot": {
@@ -8176,6 +8714,84 @@
           "active_run"
         ],
         "title": "RunConflict",
+        "type": "object"
+      },
+      "RunContext": {
+        "description": "``design context``: what the run works from. Paths are absolute, for the agent to read.",
+        "properties": {
+          "allowed_models": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Models",
+            "type": "array"
+          },
+          "brief": {
+            "title": "Brief",
+            "type": "string"
+          },
+          "budget": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "title": "Budget",
+            "type": "object"
+          },
+          "custom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomListing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          },
+          "paths": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "object"
+          },
+          "run": {
+            "$ref": "#/components/schemas/ContextRun"
+          }
+        },
+        "required": [
+          "run",
+          "order",
+          "custom",
+          "brief",
+          "allowed_models",
+          "budget",
+          "paths"
+        ],
+        "title": "RunContext",
+        "type": "object"
+      },
+      "RunLogLine": {
+        "additionalProperties": false,
+        "description": "A line ``etsy-listings design log`` added to the run's timeline step.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "text"
+        ],
+        "title": "RunLogLine",
         "type": "object"
       },
       "RunRecord": {
@@ -10138,6 +10754,26 @@
         "title": "TemplateSummary",
         "type": "object"
       },
+      "Tracking": {
+        "additionalProperties": false,
+        "description": "A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).",
+        "properties": {
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "carrier"
+        ],
+        "title": "Tracking",
+        "type": "object"
+      },
       "Undo": {
         "additionalProperties": false,
         "properties": {
@@ -10191,6 +10827,83 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Variant": {
+        "additionalProperties": false,
+        "properties": {
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "colour",
+          "size"
+        ],
+        "title": "Variant",
+        "type": "object"
+      },
+      "Version": {
+        "additionalProperties": false,
+        "description": "A design the agent added to the order: ``versions/<id>.png``.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "role": {
+            "default": "candidate",
+            "enum": [
+              "candidate",
+              "sent",
+              "approved"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "id",
+          "model",
+          "made_at"
+        ],
+        "title": "Version",
         "type": "object"
       },
       "WorkOutcomeDTO": {
@@ -12208,6 +12921,412 @@
         "summary": "Common Media Thumbnail",
         "tags": [
           "media-files"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/check": {
+      "post": {
+        "description": "The app's mechanical checks, so the app and the agent agree on them.",
+        "operationId": "check_design_api_design_runs__run__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_check_design_api_design_runs__run__check_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file is not an image the app can read"
+          }
+        },
+        "summary": "Check Design",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/context": {
+      "get": {
+        "description": "The order or listing, answers, notes, brief, allowed models, budget and paths.",
+        "operationId": "run_context_api_design_runs__run__context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunContext"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Run Context",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/log": {
+      "post": {
+        "operationId": "add_log_line_api_design_runs__run__log_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignRunLogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunLogLine"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run has ended: it is neither running nor stopped to ask"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Log Line",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/photo-crop": {
+      "post": {
+        "description": "The photo check's crop, or the sentence the photo request will quote; the run's end\napplies them.",
+        "operationId": "save_photo_check_api_design_runs__run__photo_crop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_save_photo_check_api_design_runs__run__photo_crop_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoCheckSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run has ended, or isn't a photo check"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Neither a crop nor a problem was sent, or the crop isn't an image"
+          }
+        },
+        "summary": "Save Photo Check",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/print-file": {
+      "post": {
+        "description": "Override: a hand-made print file instead of the app's upscale and cutout.",
+        "operationId": "supply_print_file_api_design_runs__run__print_file_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_supply_print_file_api_design_runs__run__print_file_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrintFileSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run has ended: it is neither running nor stopped to ask"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file is not an image the app can read"
+          }
+        },
+        "summary": "Supply Print File",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/versions": {
+      "post": {
+        "description": "Save a design as the order's next version; a check it fails joins its warning.",
+        "operationId": "add_version_api_design_runs__run__versions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_version_api_design_runs__run__versions_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run has ended, or has added the versions its budget allows"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The model isn't one the listing allows, or the file isn't an image"
+          }
+        },
+        "summary": "Add Version",
+        "tags": [
+          "design-runs"
         ]
       }
     },
