@@ -1,0 +1,341 @@
+"""The one transition table that changes an order's status (technical design,
+*Orders › Statuses*; design.md, *Order states*; ADR-0063).
+
+``RULES`` says which statuses each trigger may leave; one function per trigger
+decides where the order goes. Each holds the order's lock, refuses a status
+its rule doesn't list, writes the snapshot and appends a ``status`` event with
+``from``, ``to`` and ``trigger``. Nothing else writes ``status``: the store
+refuses a status change without its event.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Final, Literal
+
+from pydantic import JsonValue
+
+from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.orders.model import (
+    STATUSES,
+    BlockCause,
+    BlockedReason,
+    Deadlines,
+    Event,
+    Order,
+    ProofSent,
+    Status,
+    Tracking,
+    Version,
+    new_event,
+)
+from etsy_listings.core.orders.store import OrderStore
+
+RunJob = Literal["photo-check", "generate", "edit"]
+Classification = Literal["approval", "changes", "question", "note"]
+"""interactions, *Timeline*: Approval, Changes requested, Question, Note (no reply needed)."""
+Deadline = Literal["reminder", "print_anyway"]
+PrintifyStatus = Literal["on_hold", "in_production"]
+
+_EDITABLE: Final[frozenset[Status]] = frozenset(
+    {"awaiting_review", "proof_ready", "changes_requested", "question", "awaiting_seller"}
+)
+"""Where the seller, or a classified change request, can start a design run on the order's
+versions."""
+_WAITING_ON_BUYER: Final[frozenset[Status]] = frozenset({"proof_sent", "silent", "reminder_sent"})
+_REPLYABLE: Final[frozenset[Status]] = _WAITING_ON_BUYER | frozenset(
+    {"question", "awaiting_seller"}
+)
+_PAST_CANCELLING: Final[frozenset[Status]] = frozenset(
+    {"in_production", "shipped", "closed", "cancelled"}
+)
+"""design.md, *Flow*: cancellation reaches any state before in production; an order already in
+production is flagged to the seller instead."""
+
+RULES: Final[dict[str, frozenset[Status]]] = {
+    "run_requested photo-check": frozenset({"paid", "needs_photo"}),
+    "run_requested generate": _EDITABLE | {"needs_photo"},
+    "run_requested edit": _EDITABLE,
+    "photo_checked": frozenset({"photo_check"}),
+    "run_finished": frozenset({"generating"}),
+    # design.md: blocked can follow any generating step, the print file's included (plan PR 16).
+    "blocked": frozenset({"photo_check", "generating", "approved", "finishing"}),
+    "retried": frozenset({"blocked"}),
+    # interactions, *Design and versions*: the strip picks only while a proof is being chosen.
+    "version_picked": frozenset({"awaiting_review", "proof_ready"}),
+    "proof_sent": frozenset({"awaiting_review", "proof_ready"}),
+    "reminder_sent": frozenset({"proof_sent", "silent"}),
+    "reply_classified": _REPLYABLE,
+    "question_answered": frozenset({"question", "awaiting_seller"}),
+    "deadline_passed reminder": frozenset({"proof_sent"}),
+    "deadline_passed print_anyway": _WAITING_ON_BUYER,
+    "print_file_ready": frozenset({"approved"}),
+    "printify_status on_hold": frozenset({"finishing"}),
+    "printify_status in_production": frozenset({"finishing", "on_hold_in_printify"}),
+    "shipment": frozenset({"on_hold_in_printify", "in_production", "shipped"}),
+    "closed": frozenset({"shipped"}),
+    "cancelled": frozenset(STATUSES) - _PAST_CANCELLING,
+}
+"""Trigger (and variant) → the statuses it may leave."""
+
+
+class TransitionRefusedError(ValueError):
+    def __init__(self, receipt: int, trigger: str, status: Status, why: str = "") -> None:
+        super().__init__(f"order {receipt}: {why or f'{trigger} cannot leave {status}'}")
+        self.receipt = receipt
+        self.trigger = trigger
+        self.status = status
+
+
+def intake(store: OrderStore, order: Order, *, at: datetime) -> bool:
+    """A paid receipt on a custom listing becomes an order, once: ``False`` when its folder
+    already exists (*Idempotency*)."""
+    if order.status != "paid":
+        raise TransitionRefusedError(order.receipt, "intake", order.status)
+    return store.create(order, _status_event(at, None, order, "intake", {}))
+
+
+def run_requested(store: OrderStore, receipt: int, *, job: RunJob, at: datetime) -> Order:
+    """A design run is queued: the photo check after intake or a new photo, or a generate or
+    edit run the seller (or a change request) asked for. ``generating`` covers queued and
+    running alike."""
+
+    def decide(order: Order) -> Order:
+        if job == "photo-check":
+            return _to(order, "photo_check")
+        if job == "edit" and order.current_version is None:
+            raise TransitionRefusedError(receipt, "run_requested", order.status, "nothing to edit")
+        return _to(order, "generating")
+
+    return _move(store, receipt, f"run_requested {job}", at, decide, job=job)
+
+
+def photo_checked(store: OrderStore, receipt: int, *, problem: str | None, at: datetime) -> Order:
+    """The photo check finished: on to the first design run, or ``needs_photo`` with the
+    sentence the photo request quotes."""
+    target: Status = "generating" if problem is None else "needs_photo"
+    return _move(
+        store, receipt, "photo_checked", at, lambda o: _to(o, target, photo_problem=problem)
+    )
+
+
+def run_finished(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+    return _move(store, receipt, "run_finished", at, lambda o: _to(o, "awaiting_review"))
+
+
+def blocked(
+    store: OrderStore, receipt: int, *, cause: BlockCause, detail: str, at: datetime
+) -> Order:
+    def decide(order: Order) -> Order:
+        reason = BlockedReason(cause=cause, detail=detail, resume=order.status)
+        return _to(order, "blocked", blocked_reason=reason)
+
+    return _move(store, receipt, "blocked", at, decide, cause=cause)
+
+
+def retried(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+    """**Retry now**, or the hourly retry: back to the step the order was blocked in."""
+
+    def decide(order: Order) -> Order:
+        resume = order.blocked_reason.resume if order.blocked_reason else "generating"
+        return _to(order, resume, blocked_reason=None)
+
+    return _move(store, receipt, "retried", at, decide)
+
+
+def version_picked(store: OrderStore, receipt: int, *, version: str, at: datetime) -> Order:
+    """The seller makes a version current; the proof uses it."""
+
+    def decide(order: Order) -> Order:
+        if order.version(version) is None:
+            raise TransitionRefusedError(
+                receipt, "version_picked", order.status, f"no version {version!r}"
+            )
+        return _to(order, "proof_ready", current_version=version)
+
+    return _move(store, receipt, "version_picked", at, decide, version=version)
+
+
+def proof_sent(
+    store: OrderStore, receipt: int, *, at: datetime, settings: CustomDesignsSettings
+) -> Order:
+    """The extension saw the proof sent. Each proof restarts the reply clock (design.md,
+    *Buyer messages*), and every proof after the first uses a revision."""
+
+    def decide(order: Order) -> Order:
+        current = order.current_version
+        if current is None or order.version(current) is None:
+            raise TransitionRefusedError(receipt, "proof_sent", order.status, "no current version")
+        return _to(
+            order,
+            "proof_sent",
+            versions=_with_role(order, current, "sent"),
+            proofs_sent=[*order.proofs_sent, ProofSent(at=at, version=current)],
+            revisions_used=order.revisions_used + (1 if order.proofs_sent else 0),
+            deadlines=_reply_clock(at, settings),
+        )
+
+    return _move(store, receipt, "proof_sent", at, decide)
+
+
+def reminder_sent(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+    return _move(store, receipt, "reminder_sent", at, lambda o: _to(o, "reminder_sent"))
+
+
+def reply_classified(
+    store: OrderStore,
+    receipt: int,
+    *,
+    classification: Classification,
+    at: datetime,
+    settings: CustomDesignsSettings,
+) -> Order:
+    """A buyer reply as the design agent classified it; a note changes nothing. A change request
+    past ``free_revisions`` waits on the seller: design.md doesn't yet say what a third one does
+    (plan, *Follow-ups*), and presentation shows it as Buyer asked a question."""
+    if classification == "note":
+        return store.require(receipt)
+
+    def decide(order: Order) -> Order:
+        if classification == "approval":
+            return _approve_latest_proof(order)
+        if classification == "question":
+            return _to(order, "question", deadlines=None)
+        within = order.revisions_used < settings.free_revisions
+        return _to(order, "changes_requested" if within else "awaiting_seller", deadlines=None)
+
+    return _move(store, receipt, "reply_classified", at, decide, classification=classification)
+
+
+def question_answered(
+    store: OrderStore, receipt: int, *, at: datetime, settings: CustomDesignsSettings
+) -> Order:
+    """The seller answered on Etsy, so the order waits on the buyer again. The reply clock
+    restarts from the answer, so a late question cannot run straight into print anyway."""
+    return _move(
+        store,
+        receipt,
+        "question_answered",
+        at,
+        lambda o: _to(o, "proof_sent", deadlines=_reply_clock(at, settings)),
+    )
+
+
+def deadline_passed(store: OrderStore, receipt: int, *, deadline: Deadline, now: datetime) -> Order:
+    """design.md, *Silence* (P5): at the stated reply time the order falls silent and a reminder
+    is drafted; at the print-anyway time the latest proof counts as approved."""
+
+    def decide(order: Order) -> Order:
+        due = getattr(order.deadlines, deadline) if order.deadlines else None
+        if due is None or now < due:
+            raise TransitionRefusedError(
+                receipt, "deadline_passed", order.status, f"{deadline} is not due"
+            )
+        return _to(order, "silent") if deadline == "reminder" else _approve_latest_proof(order)
+
+    return _move(store, receipt, f"deadline_passed {deadline}", now, decide, deadline=deadline)
+
+
+def print_file_ready(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+    """The print file passed its gates; ``finishing`` uploads it and creates the Printify order
+    on hold."""
+    return _move(store, receipt, "print_file_ready", at, lambda o: _to(o, "finishing"))
+
+
+def printify_status(
+    store: OrderStore,
+    receipt: int,
+    *,
+    status: PrintifyStatus,
+    printify_order_id: str,
+    at: datetime,
+) -> Order:
+    target: Status = "on_hold_in_printify" if status == "on_hold" else "in_production"
+    return _move(
+        store,
+        receipt,
+        f"printify_status {status}",
+        at,
+        lambda o: _to(o, target, printify_order_id=printify_order_id),
+        printify_order_id=printify_order_id,
+    )
+
+
+def shipment(store: OrderStore, receipt: int, *, tracking: Tracking, at: datetime) -> Order:
+    """A tracking number pushed to Etsy, recorded once (*Idempotency*). A later shipment of a
+    shipped order records its number and stays shipped."""
+
+    def decide(order: Order) -> Order:
+        known = any(t.number == tracking.number for t in order.tracking)
+        numbers = order.tracking if known else [*order.tracking, tracking]
+        return _to(order, "shipped", tracking=numbers)
+
+    return _move(store, receipt, "shipment", at, decide, tracking=tracking.number)
+
+
+def closed(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+    """Etsy completed the order on delivery."""
+    return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"))
+
+
+def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+    return _move(store, receipt, "cancelled", at, lambda o: _to(o, "cancelled", deadlines=None))
+
+
+def _approve_latest_proof(order: Order) -> Order:
+    """The proof the buyer last saw is the design that prints."""
+    approved = order.proofs_sent[-1].version if order.proofs_sent else order.current_version
+    return _to(
+        order,
+        "approved",
+        versions=_with_role(order, approved, "approved"),
+        current_version=approved,
+        deadlines=None,
+    )
+
+
+def _with_role(
+    order: Order, version: str | None, role: Literal["sent", "approved"]
+) -> list[Version]:
+    return [v.model_copy(update={"role": role}) if v.id == version else v for v in order.versions]
+
+
+def _reply_clock(at: datetime, settings: CustomDesignsSettings) -> Deadlines:
+    return Deadlines(
+        reminder=at + timedelta(hours=settings.reply_within_hours),
+        print_anyway=at + timedelta(hours=settings.print_anyway_after_hours),
+    )
+
+
+def _to(order: Order, status: Status, **changes: object) -> Order:
+    return order.model_copy(update={"status": status, **changes})
+
+
+def _move(
+    store: OrderStore,
+    receipt: int,
+    rule: str,
+    at: datetime,
+    decide: Callable[[Order], Order],
+    **detail: JsonValue,
+) -> Order:
+    trigger = rule.split()[0]
+    with store.lock(receipt):
+        before = store.require(receipt)
+        if before.status not in RULES[rule]:
+            raise TransitionRefusedError(receipt, trigger, before.status)
+        # Revalidated: model_copy(update=...) skips validation.
+        after = Order.model_validate(decide(before).model_dump(by_alias=True))
+        if after.status == before.status:
+            return before if after == before else store.update(receipt, lambda _: after)
+        store.commit(after, _status_event(at, before.status, after, trigger, detail))
+        return after
+
+
+def _status_event(
+    at: datetime, source: Status | None, order: Order, trigger: str, detail: dict[str, JsonValue]
+) -> Event:
+    return new_event(
+        "status", at, **{"from": source, "to": order.status, "trigger": trigger}, **detail
+    )

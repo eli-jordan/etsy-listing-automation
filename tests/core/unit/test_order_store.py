@@ -136,7 +136,7 @@ def test_concurrent_appends_under_the_lock_keep_every_event(store: OrderStore) -
     for thread in threads:
         thread.join()
 
-    titles = [event.payload["title"] for event in store.events(RECEIPT) if event.kind == "app"]
+    titles = [str(event.payload["title"]) for event in store.events(RECEIPT) if event.kind == "app"]
     assert sorted(titles) == sorted(f"{t}-{n}" for t in range(threads_count) for n in range(each))
 
 
