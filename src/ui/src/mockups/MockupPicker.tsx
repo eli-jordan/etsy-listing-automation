@@ -15,21 +15,30 @@ import "./MockupPicker.css";
 export type { MockupChoice };
 
 /**
- * The listing images tab's locator and preview pane, picking a mockup
- * (technical design, *Proof mockup*; interactions, *Mockup* and *Proof
- * mockup*):
- * - `listing`: the listing's proof mockup, across the colours it sells;
- * - `order`: one order's own mockup in the colour the buyer ordered, starting
- *   from `listingDefault`. `null` is the listing's, so Reset to listing
- *   answers `null`.
+ * The Listing Images locator and preview pane, picking a mockup (technical
+ * design, *Proof mockup*; interactions, *Mockup* and *Proof mockup*). Callers
+ * keep the choice and save it; the picker only previews and edits it.
+ *
+ * - The Customisation tab mounts it in `listing` mode for the listing's
+ *   `custom.proof_mockup`, with the colours the listing sells.
+ * - The order page's Mockup dialog mounts it in `order` mode with the order's
+ *   own `mockup`, the one ordered colour and the listing's `proof_mockup` as
+ *   `listingDefault`, and saves through `setOrderMockup`.
  */
 interface Props {
   mode: "listing" | "order";
+  /** Listing mode: the colours the listing sells. Order mode: only the ordered colour. */
   colours: string[];
-  /** The workspace path of the design the mockup prints. */
+  /** The design the previews print, as a workspace path: `orderDesign(receipt,
+   * "versions/<id>.png")` for an order, `listingDesign(name, path)` for a sample. */
   design: string;
+  /** Listing mode: `null` while the listing has no proof mockup. Order mode: `null`
+   * uses `listingDefault`, as an order with no mockup of its own does. */
   value: MockupChoice | null;
+  /** A new choice; order mode answers `null` for Reset to listing. */
   onChange: (choice: MockupChoice | null) => void;
+  /** Order mode: the listing's proof mockup, the Listing default badge and what Reset
+   * to listing returns to. Ignored in listing mode. */
   listingDefault?: MockupChoice | null;
 }
 
@@ -168,7 +177,8 @@ function shownColour(
 ): string | null {
   if (!perColour(t)) return null;
   if (wanted != null && hasPhoto(t, wanted)) return wanted;
-  return covered(t, colours)[0] ?? null;
+  // A template with none of `colours` still previews, on a photo of its own.
+  return covered(t, colours)[0] ?? t.photos.find((p) => p.colour != null)?.colour ?? null;
 }
 
 function listed(words: readonly string[]): string {

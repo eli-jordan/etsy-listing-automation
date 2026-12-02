@@ -22,7 +22,7 @@ from etsy_listings.core.config.template_positions import (
     layer_boxes,
 )
 from etsy_listings.core.render.config import LayerBoxes
-from etsy_listings.core.workspace.workspace import PathEscapesWorkspaceError, Workspace
+from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGES
 from etsy_listings.server.api.refusal_status import refusals
@@ -30,25 +30,22 @@ from etsy_listings.server.api.scene_responses import PreviewScale, scene_respons
 
 router = APIRouter(prefix="/api/mockup-preview", tags=["mockup-preview"])
 
-_IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp"})
 _POSITION: TypeAdapter[BoxPosition | PlacementPositions] = TypeAdapter(
     BoxPosition | PlacementPositions
 )
 _DESIGN_REFUSALS = {
     404: "No such design file, template or colour photo",
-    422: "A design outside the workspace or not an image, or a malformed position",
+    422: "A design that is not an order's picture or a listing's image, or a malformed position",
 }
 
 
 def _design_file(request: Request, design: Annotated[str, Query()]) -> Path:
-    """``design`` inside the workspace, as an image file that exists."""
+    """``design`` as :meth:`Workspace.mockup_design` allows it, as a file that exists."""
     workspace: Workspace = app_state.workspace(request)
     try:
-        path = workspace.resolve(design, workspace.root)
-    except PathEscapesWorkspaceError as exc:
+        path = workspace.mockup_design(design)
+    except InvalidNameError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    if path.suffix.lower() not in _IMAGE_SUFFIXES:
-        raise HTTPException(status_code=422, detail=f"{design!r} is not an image")
     if not path.is_file():
         raise HTTPException(status_code=404, detail=f"no design file {design!r}")
     return path

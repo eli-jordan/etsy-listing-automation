@@ -5,7 +5,7 @@ export type MockupChoice = components["schemas"]["ProofMockup"];
 
 const BASE = "/api/mockup-preview";
 
-/** `design` (a workspace path) on `template` in `colour`, at `position` or the template's own boxes. */
+/** `design` (see `orderDesign` and `listingDesign`) on `template` in `colour`, at `position` or the template's own boxes. */
 export function mockupPreviewUrl(
   design: string,
   template: string,
@@ -21,4 +21,15 @@ export function mockupPreviewUrl(
 /** `design` as Position mode draws it under a drag. */
 export function mockupArtworkUrl(design: string): string {
   return `${BASE}/artwork?${new URLSearchParams({ design }).toString()}`;
+}
+
+/** An order's picture as a mockup design: `path` as the order names it for
+ * `orderImageUrl` (`versions/<id>.png`, or a `photo/…`). */
+export function orderDesign(receipt: number, path: string): string {
+  return `orders/${receipt}/${path}`;
+}
+
+/** An image among a listing's files as a mockup design, such as a sample's proof. */
+export function listingDesign(listing: string, path: string): string {
+  return `listings/${listing}/${path}`;
 }

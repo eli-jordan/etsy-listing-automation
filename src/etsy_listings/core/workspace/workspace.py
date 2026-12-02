@@ -412,6 +412,22 @@ class Workspace:
             raise NotAMediaFileError(path, directory)
         return self._media_file_in(directory, path)
 
+    def mockup_design(self, ref: str) -> Path:
+        """A design a mockup preview prints, named from the workspace root: a picture of an
+        order (:meth:`order_image`) or an image among a listing's files, where its samples
+        live (:meth:`listing_media_file`). A missing file is the caller's 404."""
+        owner, _, rest = ref.partition("/")
+        name, _, path = rest.partition("/")
+        if owner == layout.ORDERS_DIR and name.isdigit():
+            found = self.order_image(int(name), path)
+        elif owner == layout.LISTINGS_DIR:
+            found = self.listing_media_file(name, path)
+        else:
+            raise NotAMediaFileError(ref, self.root)
+        if found.suffix.lower() not in IMAGE_EXTENSIONS:
+            raise NotAMediaFileError(ref, self.root)
+        return found
+
     def order_receipts(self) -> list[int]:
         parent = self.orders_dir()
         if not parent.is_dir():
