@@ -24,7 +24,7 @@ from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, 
 from etsy_listings.core.orders.runs import RunRecord, runs_of
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
-from etsy_listings.server.api.schemas import PickVersionRequest
+from etsy_listings.server.api.schemas import PickVersionRequest, ReclassifyRequest
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -135,6 +135,24 @@ def reset_mockup(request: Request, receipt: int) -> OrderPage:
     """*Reset to listing*: the order uses the listing's proof mockup again."""
     store = OrderStore(app_state.workspace(request))
     seller_actions.set_mockup(store, receipt, None)
+    return _page(store, receipt)
+
+
+@router.post(
+    "/{receipt}/messages/{message}/classification",
+    responses=refusals(
+        {
+            404: "No such custom order, or no such message on it",
+            409: "Not a buyer message, or the order has moved past the reply",
+        }
+    ),
+)
+def reclassify_message(
+    request: Request, receipt: int, message: str, body: ReclassifyRequest
+) -> OrderPage:
+    """*Not right?* on a buyer message: re-runs the transition, not the agent."""
+    store = OrderStore(app_state.workspace(request))
+    seller_actions.reclassify(store, receipt, message, body.classification, at=_now())
     return _page(store, receipt)
 
 

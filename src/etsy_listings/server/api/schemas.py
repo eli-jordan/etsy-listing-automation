@@ -42,6 +42,7 @@ from etsy_listings.core.config.settings import (
     TemplatePositionLimits,
 )
 from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.orders.transitions import Classification
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 
@@ -1258,3 +1259,8 @@ class DesignRunLogRequest(ApiModel):
 class PickVersionRequest(ApiModel):
     version: str = Field(min_length=1)
     """The version the order page shows and the next proof uses."""
+
+
+class ReclassifyRequest(ApiModel):
+    classification: Classification
+    """What the buyer's message really was; the order updates as if it had been classified so."""

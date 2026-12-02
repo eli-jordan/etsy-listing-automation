@@ -6,12 +6,13 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -79,6 +80,18 @@ def _approved(store: OrderStore, receipt: int = RECEIPT) -> None:
     transitions.reply_classified(
         store, receipt, classification="approval", at=NOW, settings=settings
     )
+
+
+def _proof_sent(store: OrderStore, receipt: int = RECEIPT) -> None:
+    _with_versions(store, receipt)
+    transitions.version_picked(store, receipt, version="v1", at=NOW)
+    transitions.proof_sent(store, receipt, at=NOW, settings=CustomDesignsSettings())
+
+
+def _message(store: OrderStore, kind: Any, **payload: Any) -> str:
+    event = new_event(kind, NOW, **payload)
+    store.append(RECEIPT, event)
+    return event.id
 
 
 def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_count(
@@ -222,3 +235,71 @@ def test_the_mockup_is_locked_once_the_buyer_approved(
         == 409
     )
     assert client.delete(f"/api/orders/{RECEIPT}/mockup").status_code == 409
+
+
+def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _proof_sent(store)
+    message = _message(
+        store, "buyer_message", text="Could her eyes be greener?", classification="note"
+    )
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/messages/{message}/classification",
+        json={"classification": "changes"},
+    )
+
+    assert response.status_code == 200
+    assert store.require(RECEIPT).status == "changes_requested"
+    [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("reclassified")]
+    assert note == {
+        "reclassified": message,
+        "classification": "changes",
+        "previous": "note",
+        "note": "Re-run as Changes requested.",
+    }
+
+
+def test_a_seller_message_cannot_be_reclassified(store: OrderStore, client: TestClient) -> None:
+    _order(store)
+    _proof_sent(store)
+    message = _message(store, "seller_message", text="Here is your proof!")
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/messages/{message}/classification",
+        json={"classification": "approval"},
+    )
+
+    assert response.status_code == 409
+    assert store.require(RECEIPT).status == "proof_sent"
+
+
+def test_reclassifying_a_message_the_order_does_not_have_is_404(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _proof_sent(store)
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/messages/nope/classification", json={"classification": "approval"}
+    )
+
+    assert response.status_code == 404
+
+
+def test_not_right_is_refused_once_the_order_moved_past_the_reply(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _approved(store)
+    message = _message(store, "buyer_message", text="Love it!", classification="approval")
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/messages/{message}/classification",
+        json={"classification": "changes"},
+    )
+
+    assert response.status_code == 409
+    assert store.require(RECEIPT).status == "approved"

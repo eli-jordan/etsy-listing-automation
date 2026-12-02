@@ -5,11 +5,16 @@ classified buyer message. Status changes go through ``transitions`` only.
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Final
 
-from etsy_listings.core.errors import ConflictError, RefusedError
-from etsy_listings.core.orders.model import Order, OrderMockup, Status
+from pydantic import JsonValue
+
+from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.model import Event, Order, OrderMockup, Status, new_event
 from etsy_listings.core.orders.store import OrderStore
+from etsy_listings.core.orders.transitions import Classification
 
 MOCKUP_LOCKED: Final[frozenset[Status]] = frozenset(
     {
@@ -49,3 +54,66 @@ def set_mockup(store: OrderStore, receipt: int, mockup: OrderMockup | None) -> O
         return order.model_copy(update={"mockup": mockup})
 
     return store.update(receipt, change)
+
+
+_SHOWN: Final[dict[Classification, str]] = {
+    "approval": "Approval",
+    "changes": "Changes requested",
+    "question": "Question",
+    "note": "Note, no reply needed",
+}
+"""interactions, *Timeline*: the classification chips."""
+
+
+class NotABuyerMessageError(ConflictError):
+    def __init__(self, event: Event) -> None:
+        super().__init__(f"event {event.id} is a {event.kind}, not a buyer message")
+
+
+class MessageMissingError(MissingError):
+    def __init__(self, receipt: int, message: str) -> None:
+        super().__init__(f"order {receipt} has no message {message!r}")
+
+
+def reclassify(
+    store: OrderStore,
+    receipt: int,
+    message: str,
+    classification: Classification,
+    *,
+    at: datetime,
+) -> Order:
+    """*Not right?*: re-run the reply transition as the seller classified the buyer's message,
+    not the agent (technical design, *Jobs*). The log is append-only, so the new
+    classification is an ``app`` event naming the message; the timeline shows the latest."""
+    with store.lock(receipt):
+        events = store.events(receipt)
+        found = next((e for e in events if e.id == message), None)
+        if found is None:
+            raise MessageMissingError(receipt, message)
+        if found.kind != "buyer_message":
+            raise NotABuyerMessageError(found)
+        settings = store.workspace.capture_settings().custom_designs
+        order = transitions.reply_classified(
+            store, receipt, classification=classification, at=at, settings=settings
+        )
+        store.append(
+            receipt,
+            new_event(
+                "app",
+                at,
+                reclassified=message,
+                classification=classification,
+                previous=_classification(found, events),
+                note=f"Re-run as {_SHOWN[classification]}.",
+            ),
+        )
+        return order
+
+
+def _classification(message: Event, events: list[Event]) -> JsonValue:
+    """The message's latest classification: the last re-run, or the agent's."""
+    reruns = [
+        e.payload["classification"] for e in events if e.payload.get("reclassified") == message.id
+    ]
+    return reruns[-1] if reruns else message.payload.get("classification")
