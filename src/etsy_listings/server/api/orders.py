@@ -1,0 +1,105 @@
+"""The seller's custom orders (technical design, *UI*; interactions, *Custom orders page*
+and *The order page*). Every status change here goes through ``transitions``; no route
+sends on Etsy or touches Printify."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Final
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+from etsy_listings.core.orders import Event, Order, OrderStore, Status, Variant
+from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, present
+from etsy_listings.core.orders.runs import RunRecord, runs_of
+from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import refusals
+
+router = APIRouter(prefix="/api/orders", tags=["orders"])
+
+_MISSING: Final = {404: "No such custom order"}
+_GROUP_ORDER: Final[dict[Group, int]] = {"needs_you": 0, "waiting": 1, "done": 2}
+
+
+class OrderRow(BaseModel):
+    """A row of the Custom orders page; the whole row opens the order."""
+
+    receipt: int
+    listing: str
+    ordered_at: datetime
+    buyer_first_name: str | None
+    variant: Variant
+    answers: dict[str, str]
+    """For search by pet or name, and the row's photo."""
+    status: Status
+    label: str
+    group: Group
+    next: str
+    """The Next column: the Next card's title."""
+
+
+class OrderList(BaseModel):
+    orders: list[OrderRow]
+    """Needs you, then Waiting, then Done; newest first in each."""
+    needs_you: int
+    """The nav badge."""
+
+
+class OrderRun(RunRecord):
+    """A design run on the order page: its state, its T3 thread (*Open agent session*) and
+    the lines it logged. Named apart from the backup's ``RunRecord`` in the contract."""
+
+
+class OrderPage(BaseModel):
+    """The order page: the snapshot with its versions, how its status reads, the timeline
+    (oldest first) and the order's design runs (oldest first)."""
+
+    order: Order
+    presentation: Presentation
+    stages: list[str]
+    timeline: list[Event]
+    runs: list[OrderRun]
+
+
+@router.get("")
+def list_orders(request: Request) -> OrderList:
+    workspace = app_state.workspace(request)
+    settings = workspace.capture_settings().custom_designs
+    rows: list[OrderRow] = []
+    for order in OrderStore(workspace).all():
+        shown = present(order, settings)
+        rows.append(
+            OrderRow(
+                receipt=order.receipt,
+                listing=order.listing,
+                ordered_at=order.ordered_at,
+                buyer_first_name=order.buyer_first_name,
+                variant=order.variant,
+                answers=order.answers,
+                status=order.status,
+                label=shown.label,
+                group=shown.group,
+                next=shown.next.title,
+            )
+        )
+    rows.sort(key=lambda row: row.ordered_at, reverse=True)
+    rows.sort(key=lambda row: _GROUP_ORDER[row.group])
+    return OrderList(orders=rows, needs_you=sum(row.group == "needs_you" for row in rows))
+
+
+@router.get("/{receipt}", responses=refusals(_MISSING))
+def get_order(request: Request, receipt: int) -> OrderPage:
+    return _page(OrderStore(app_state.workspace(request)), receipt)
+
+
+def _page(store: OrderStore, receipt: int) -> OrderPage:
+    order = store.require(receipt)
+    settings = store.workspace.capture_settings().custom_designs
+    return OrderPage(
+        order=order,
+        presentation=present(order, settings),
+        stages=list(STAGES),
+        timeline=store.events(receipt),
+        runs=[OrderRun.model_validate(r.model_dump()) for r in runs_of(store, receipt)],
+    )
