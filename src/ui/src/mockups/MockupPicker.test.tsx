@@ -277,6 +277,15 @@ describe("the picker in order mode", () => {
     expect(within(fence).queryByRole("button", { name: "Use for this order" })).toBeNull();
   });
 
+  it("previews a dimmed template on a photo it has, with nothing to choose", async () => {
+    order(null, LISTING_DEFAULT);
+    await openRow("fence");
+
+    expect(preview().searchParams.get("template")).toBe("fence");
+    expect(preview().searchParams.get("colour")).toBe("bay");
+    expect(screen.queryByRole("button", { name: "Use for this order" })).toBeNull();
+  });
+
   it("starts from the listing default and marks a change This order", async () => {
     const { onChange, rerender } = order(null, LISTING_DEFAULT);
     await openRow("folded");

@@ -177,7 +177,8 @@ function shownColour(
 ): string | null {
   if (!perColour(t)) return null;
   if (wanted != null && hasPhoto(t, wanted)) return wanted;
-  return covered(t, colours)[0] ?? null;
+  // A template with none of `colours` still previews, on a photo of its own.
+  return covered(t, colours)[0] ?? t.photos.find((p) => p.colour != null)?.colour ?? null;
 }
 
 function listed(words: readonly string[]): string {
