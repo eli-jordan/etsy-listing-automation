@@ -1615,6 +1615,44 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/images/{path}/file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Order Image
+     * @description The buyer's photo and crop (``photo/…``, as the order's answers name them) and the
+     *     versions (``versions/<id>.png``).
+     */
+    get: operations["order_image_api_orders__receipt__images__path__file_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/images/{path}/thumbnail": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Order Image Thumbnail */
+    get: operations["order_image_thumbnail_api_orders__receipt__images__path__thumbnail_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders/{receipt}/messages/{message}/classification": {
     parameters: {
       query?: never;
@@ -5505,6 +5543,8 @@ export interface components {
        * Format: date-time
        */
       ordered_at: string;
+      /** Photo */
+      photo: string | null;
       /** Receipt */
       receipt: number;
       /**
@@ -10809,6 +10849,106 @@ export interface operations {
         };
       };
       /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  order_image_api_orders__receipt__images__path__file_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Not a picture in the order's photo/ or versions/ folder */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No such picture */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  order_image_thumbnail_api_orders__receipt__images__path__thumbnail_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Not a picture in the order's photo/ or versions/ folder */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No such picture */
       404: {
         headers: {
           [name: string]: unknown;
