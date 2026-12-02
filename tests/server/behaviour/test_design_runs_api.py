@@ -225,6 +225,15 @@ def test_log_lines_land_on_the_run_and_its_context(
     assert [line["text"] for line in log] == ["Cropped to her head."]
 
 
+def test_a_blank_log_line_is_refused(workspace: Workspace, client: TestClient) -> None:
+    run = _run(workspace)
+
+    response = client.post(f"/api/design-runs/{run.id}/log", json={"text": "   "})
+
+    assert response.status_code == 422
+    assert load_run(OrderStore(workspace), run.id).log == []
+
+
 def test_print_file_saves_the_supplied_file_with_its_problems(
     workspace: Workspace, client: TestClient
 ) -> None:

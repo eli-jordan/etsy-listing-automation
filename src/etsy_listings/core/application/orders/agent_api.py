@@ -48,7 +48,10 @@ RESUMED: Final = "The design run resumed in its T3 thread."
 
 class RunNotRunningError(ConflictError):
     def __init__(self, record: RunRecord) -> None:
-        super().__init__(f"design run {record.id} is {record.state}, not running")
+        super().__init__(
+            f"design run {record.id} is {record.state}: a run takes writes only while it runs "
+            "or after it stopped to ask"
+        )
 
 
 class ModelNotAllowedError(RefusedError):
@@ -67,6 +70,11 @@ class VersionCapError(ConflictError):
 class NotAPhotoCheckError(ConflictError):
     def __init__(self, record: RunRecord) -> None:
         super().__init__(f"design run {record.id} is a {record.job} run, not a photo check")
+
+
+class BlankLogLineError(RefusedError):
+    def __init__(self) -> None:
+        super().__init__("a log line needs some text")
 
 
 class EmptyPhotoCheckError(RefusedError):
@@ -200,6 +208,8 @@ def add_version(
 def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None) -> RunLogLine:
     """A line on the run's timeline step; the run's ``agent_run`` event carries them."""
     at = at or datetime.now(UTC)
+    if not text.strip():
+        raise BlankLogLineError
     store = OrderStore(workspace)
     with store.lock(receipt_of(run)):
         record = _taking(store, run, at)
