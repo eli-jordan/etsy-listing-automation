@@ -966,9 +966,10 @@ so the API and the UI agree.
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
 lifespan after the other services and stopped right after the job gate
-(ADR-0067). `create_app` takes the jobs as `timed_jobs`, none by default, so an
-app built in a test starts no thread; `etsy-listings ui` passes custom orders'
-six (`core/application/custom_design_jobs.py`): receipt intake, Printify order
+(ADR-0067). `create_app` takes a `timed_jobs` factory, called with the
+workspace and the app's `ClientFactories`, and none by default, so an app built
+in a test starts no thread; `etsy-listings ui` passes custom orders' six
+(`core/application/custom_design_jobs.py`): receipt intake, Printify order
 status and tracking, deadlines, the design-run queue, blocked-run retry and
 retention, each a named function whose body the feature fills. Each job's last
 completed run persists in `.state/schedule.json`. At start a job that never
@@ -981,6 +982,24 @@ drops is not recorded and runs at the next start. A failing job is logged, is
 not recorded as completed and runs again on its next interval; the other jobs
 are unaffected. A late run still runs once (`misfire_grace_time` is off).
 The backup coordinator keeps its own loop.
+
+**Intake**. The `etsy_receipts` job runs `core/application/orders/intake.py`.
+It finds the `kind: custom` listings by the Etsy id in their lockfile, then
+lists the shop's receipts changed since `.state/etsy-receipts.json` records
+(less an hour's overlap; 30 days on the first run). A paid receipt with a
+transaction on one of them becomes `orders/<receipt>/`: each photo answer is
+downloaded from its public `i.etsystatic.com` URL into `photo/<n>.jpg`, then
+`transitions.intake` writes `order.json`, which is the commit point. Answers
+match our question ids through the Etsy question ids each deploy recorded in
+`generated.yaml`, so an order placed before a rewording still matches; an id no
+deploy recorded falls back to the question's text, and an answer that matches
+nothing is kept in a warning. Intake appends the Order placed event and the
+buyer's checkout note, then requests the photo-check run. A receipt that fails
+holds the watermark at its own timestamp and is read again; an order a crash
+left at `paid` gets what it lacks next run. A cancelled or fully refunded
+receipt cancels its order through the transition table, which records
+`printify_cancel_needed` when Printify may hold it; one already in production
+is flagged to the seller instead.
 
 **The design-run boundary** (planned). Generation, photo checks, edits and
 reply classification run as T3 Code sessions of one skill,
