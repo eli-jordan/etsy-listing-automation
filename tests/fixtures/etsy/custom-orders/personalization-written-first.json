@@ -1,0 +1,34 @@
+{
+ "personalization_questions": [
+  {
+   "question_text": "Photo of your pet",
+   "instructions": "A clear, well-lit photo with your pet&#39;s face visible. Photos or phone pictures work.",
+   "question_id": 1463211819512,
+   "question_type": "labeled_upload",
+   "required": true,
+   "max_allowed_characters": null,
+   "max_allowed_files": 2,
+   "options": [
+    {
+     "option_id": 1463201270389,
+     "label": "Main photo"
+    },
+    {
+     "option_id": 1463201270391,
+     "label": "Extra angle"
+    }
+   ],
+   "add_on_price": null
+  },
+  {
+   "question_text": "Name to add (optional)",
+   "instructions": "Up to 20 characters, e.g. your pet&#39;s name. Leave empty for no text.",
+   "question_id": 1463211819514,
+   "question_type": "text_input",
+   "required": false,
+   "max_allowed_characters": 20,
+   "max_allowed_files": null,
+   "add_on_price": null
+  }
+ ]
+}

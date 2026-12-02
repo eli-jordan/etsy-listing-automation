@@ -1,0 +1,3 @@
+{
+ "error": "[{\"path\":\"\\/questions\\/0\\/validations\",\"type\":\"personalization_upload_validation_bad_data\",\"message\":\"MAX_FILES validation value should be greater or equal to 2\",\"transformed\":false}]"
+}

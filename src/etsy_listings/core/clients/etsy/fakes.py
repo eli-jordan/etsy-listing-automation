@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -34,6 +35,12 @@ from etsy_listings.core.clients.etsy.models import (
     Shop,
     ShopSection,
     VariationImageLink,
+)
+from etsy_listings.core.clients.etsy.personalization import (
+    EtsyPersonalizationClient,
+    PersonalizationOption,
+    PersonalizationQuestion,
+    PersonalizationRefusedError,
 )
 from etsy_listings.core.clients.etsy.receipts import (
     EtsyReceiptClient,
@@ -120,7 +127,48 @@ class FakeEtsyShopClient(_FakeShopMetadata, EtsyShopClient):
         return self._owned
 
 
-class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient):
+CAPITAL_RUN = re.compile(r"\b[A-Z]{3}")
+"""Etsy's capitals filter: more than one word starting with three capitals
+("JPG, PNG or HEIC") refuses the instructions (spike 8)."""
+
+LABELED_UPLOAD_MIN_FILES = 2
+
+
+def _personalization_problems(
+    questions: Sequence[PersonalizationQuestion],
+) -> list[tuple[str, str, str]]:
+    """The refusals spike 8 measured, as Etsy words them."""
+    problems: list[tuple[str, str, str]] = []
+    for index, question in enumerate(questions):
+        at = f"/questions/{index}"
+        if len(CAPITAL_RUN.findall(question.instructions)) > 1:
+            message = "more than 1 start with 3 sequential capital letters"
+            problems.append((f"{at}/instructions", "all_caps", message))
+        if question.question_type == "labeled_upload":
+            problems.extend(_labeled_upload_problems(at, question))
+    return problems
+
+
+def _labeled_upload_problems(
+    at: str, question: PersonalizationQuestion
+) -> list[tuple[str, str, str]]:
+    problems: list[tuple[str, str, str]] = []
+    files = question.max_allowed_files
+    if files is None:
+        problems.append((f"{at}/validations", "array_too_short", "cannot be less than 2 items"))
+    elif files < LABELED_UPLOAD_MIN_FILES:
+        message = "MAX_FILES validation value should be greater or equal to 2"
+        problems.append(
+            (f"{at}/validations", "personalization_upload_validation_bad_data", message)
+        )
+    if not question.options:
+        problems.append((f"{at}/options", "null", "cannot be null"))
+    elif files is not None and len(question.options) < files:
+        problems.append((f"{at}/options", "array_too_short", f"cannot be less than {files} items"))
+    return problems
+
+
+class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient, EtsyPersonalizationClient):
     """Where Etsy's behaviour was never measured, the fake refuses with a
     :class:`ValueError` naming the gap rather than guessing, so a stage that
     comes to depend on unmeasured behaviour finds out in a test.
@@ -142,6 +190,8 @@ class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient):
         """Every image a listing has ever had, attached or not."""
         self._inventory: dict[int, Inventory] = {}
         self._variation_images: dict[int, list[VariationImageLink]] = {}
+        self._personalization: dict[int, tuple[PersonalizationQuestion, ...]] = {}
+        self._next_question_id = 1463201270000
         self._shipping_profiles = list(shipping_profiles or [])
         self._production_partners = list(production_partners or [])
         self._sections = list(sections or [])
@@ -394,6 +444,39 @@ class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient):
         self, shop_id: int, listing_id: int, links: list[VariationImageLink]
     ) -> None:
         self._variation_images[listing_id] = list(links)
+
+    @override
+    def get_personalization(self, listing_id: int) -> tuple[PersonalizationQuestion, ...]:
+        return self._personalization.get(listing_id, ())
+
+    @override
+    def update_personalization(
+        self, shop_id: int, listing_id: int, questions: Sequence[PersonalizationQuestion]
+    ) -> tuple[PersonalizationQuestion, ...]:
+        """Replace every question, each with new question and option ids, as
+        Etsy does on every write."""
+        if listing_id not in self._listings:
+            raise ValueError(f"unmeasured: personalizing listing {listing_id}, which is not seeded")
+        if problems := _personalization_problems(questions):
+            raise PersonalizationRefusedError.from_problems(400, problems)
+        written = tuple(
+            question.model_copy(
+                update={
+                    "question_id": self._new_question_id(),
+                    "options": tuple(
+                        PersonalizationOption(option_id=self._new_question_id(), label=o.label)
+                        for o in question.options
+                    ),
+                }
+            )
+            for question in questions
+        )
+        self._personalization[listing_id] = written
+        return written
+
+    def _new_question_id(self) -> int:
+        self._next_question_id += 2
+        return self._next_question_id
 
 
 RECEIPT_NOT_FOUND = "Could not find a Shop Receipt"
