@@ -210,4 +210,5 @@ def complete_etsy_sign_in(
     oauth.check_state(sent=sign_in.state, received=redirect.state)
     response = oauth_client.exchange(code=redirect.code, verifier=sign_in.pkce.verifier)
     recorded = tokens.record(response)
-    return SignedIn(tokens=recorded, granted_every_scope=recorded.scope == " ".join(oauth.SCOPES))
+    granted = set(recorded.scope.split())
+    return SignedIn(tokens=recorded, granted_every_scope=granted.issuperset(oauth.SCOPES))

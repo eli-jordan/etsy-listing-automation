@@ -29,12 +29,23 @@ authentication guide says redirect URIs must be `https://`, while Etsy's own
 quick-start tutorial uses `http://localhost:3003/oauth/redirect` throughout.
 The tutorial is the one that has been run."""
 
-SCOPES: tuple[str, ...] = ("listings_r", "listings_w", "shops_r", "shops_w")
-"""The smallest set covering Phases 3-6. `shops_w` lets the editor create a
-shop section inline; it does not broaden the tool into managing
-shipping profiles. `listings_w` covers image upload and delete;
-`listings_d` is for deleting listings, which this tool never does. Changing
-this forces every user through the browser again, so it is a decision rather than a default."""
+SCOPES: tuple[str, ...] = (
+    "listings_r",
+    "listings_w",
+    "shops_r",
+    "shops_w",
+    "transactions_r",
+    "transactions_w",
+)
+"""The smallest set covering listings and custom orders (ADR-0026, amended by
+ADR-0064). `shops_w` lets the editor create a shop section inline and the app
+create the one processing profile custom listings use; it does not broaden the
+tool into managing shipping profiles. `transactions_r` reads receipts and
+`transactions_w` posts their tracking. `listings_w` covers image upload and
+delete; `listings_d` is for deleting listings, which this tool never does.
+Changing this forces every user through the browser again, so it is a decision
+rather than a default. A token granted fewer keeps loading: only the call that
+needs a missing scope fails."""
 
 VERIFIER_BYTES = 32
 """32 random bytes is 43 base64url characters -- the shortest verifier RFC
