@@ -51,7 +51,7 @@ function mostSpend(page: OrderPage, models: string[], generations: number): stri
 export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions }) {
   const { order } = page;
   const hasCurrent = order.current_version !== null;
-  const [job, setJob] = useState<Job>(hasCurrent && canStart(order, "edit") ? "edit" : "generate");
+  const [job, setJob] = useState<Job>(hasCurrent ? "edit" : "generate");
   const [notes, setNotes] = useState(() => changeRequest(page));
   const [models, setModels] = useState(() => startingModels(page, job));
   const [generations, setGenerations] = useState(() => startingGenerations(page, job));

@@ -417,14 +417,16 @@ def order_image_thumbnail(request: Request, receipt: int, path: str) -> Response
 def style_reference(request: Request, receipt: int) -> FileResponse:
     """The listing's style reference, which the Design editor shows beside the buyer's photo."""
     workspace = app_state.workspace(request)
-    found = _style_reference(workspace, OrderStore(workspace).require(receipt).listing)
+    listing = OrderStore(workspace).require(receipt).listing
+    found = _style_reference(workspace, listing, _custom_listing(workspace, listing))
     if found is None:
         raise HTTPException(status_code=404, detail=f"order {receipt}'s listing has no reference")
     return serve_file(found)
 
 
-def _style_reference(workspace: Workspace, listing: str) -> Path | None:
-    custom = _custom_listing(workspace, listing)
+def _style_reference(
+    workspace: Workspace, listing: str, custom: CustomListing | None
+) -> Path | None:
     if custom is None or custom.style_reference is None:
         return None
     try:
@@ -485,10 +487,10 @@ def _editor(
     custom: CustomListing | None,
     settings: CustomDesignsSettings,
 ) -> DesignEditorFacts:
-    models = design_runs.allowed_models(workspace, order.listing) if custom else []
+    models = dict.fromkeys(proof.model for proof in custom.proofs) if custom else {}
     return DesignEditorFacts(
         models=[EditorModel(id=m, cost=PROOF_MODEL_COSTS.get(m)) for m in models],
         free_revisions=settings.free_revisions,
         max_generations=settings.budget.max_generations,
-        style_reference=_style_reference(workspace, order.listing) is not None,
+        style_reference=_style_reference(workspace, order.listing, custom) is not None,
     )
