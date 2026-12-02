@@ -1,0 +1,201 @@
+"""Intake, run by the ``etsy_receipts`` job: paid Etsy receipts on ``kind: custom``
+listings become orders (technical design, *Intake*; design.md, *Flow*).
+
+Every step checks before it acts, so a run that repeats or stops halfway does
+no harm (technical design, *Orders › Idempotency*): ``order.json`` is written
+only after the photos are on disk, and an order that has it is never made again.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+from etsy_listings.core.clients.etsy.receipts import (
+    EtsyReceiptClient,
+    Receipt,
+    Transaction,
+    TransactionVariation,
+)
+from etsy_listings.core.engine.stages.etsy_inventory import COLOUR_PROPERTY, SIZE_PROPERTY
+from etsy_listings.core.engine.stages.etsy_personalization import (
+    RecordedQuestion,
+    recorded_questions,
+)
+from etsy_listings.core.engine.status import remote_ids
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.model import Order, Variant, new_event
+from etsy_listings.core.orders.store import OrderStore
+from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.workspace import Workspace
+
+logger = logging.getLogger(__name__)
+
+PhotoFetch = Callable[[str], bytes]
+"""A buyer upload's bytes from its public ``i.etsystatic.com`` URL (spike 1)."""
+
+PHOTO_SUFFIX = ".jpg"
+"""Etsy re-encodes every upload as JPEG and refuses HEIC (spike 1), so nothing converts."""
+
+
+@dataclass(frozen=True)
+class CustomListing:
+    name: str
+    questions: dict[int, RecordedQuestion]
+    """Etsy question id → what it asked, for every deploy (PR 4's ``generated.yaml``)."""
+    labels: dict[str, str]
+    """Question text → our question id: every text a deploy recorded, then the labels
+    ``listing.yaml`` asks now, for ids no deploy recorded."""
+
+    def question(self, etsy_id: int | None, texts: Sequence[str]) -> str | None:
+        """Our id for the question Etsy answered under ``etsy_id``. A text answer arrives
+        under the question's text; a photo slot under its slot label (spike 1)."""
+        recorded = self.questions.get(etsy_id or 0)
+        if recorded is not None:
+            return recorded.question
+        return next((self.labels[text] for text in texts if text in self.labels), None)
+
+
+@dataclass(frozen=True)
+class IntakeResult:
+    created: tuple[int, ...] = ()
+
+
+def custom_listings(workspace: Workspace) -> dict[int, CustomListing]:
+    """Etsy listing id → the ``kind: custom`` listing deployed there."""
+    found = (_custom_listing(workspace, name) for name in workspace.listing_names())
+    return dict(filter(None, found))
+
+
+def _custom_listing(workspace: Workspace, name: str) -> tuple[int, CustomListing] | None:
+    try:
+        custom = workspace.load_listing(name).custom
+    except (OSError, ValueError):
+        return None
+    etsy_id, _ = remote_ids(workspace, name)
+    if custom is None or etsy_id is None:
+        return None
+    recorded = recorded_questions(workspace, name)
+    labels = {question.label: question.id for question in custom.questions}
+    labels.update({question.text: question.question for question in recorded.values()})
+    return etsy_id, CustomListing(name, recorded, labels)
+
+
+def take_in_receipts(
+    workspace: Workspace,
+    etsy: EtsyReceiptClient,
+    *,
+    fetch_photo: PhotoFetch,
+    now: Callable[[], datetime],
+) -> IntakeResult:
+    listings = custom_listings(workspace)
+    shop_id = workspace.defaults.etsy.shop_id
+    if not listings or shop_id is None:
+        return IntakeResult()
+    intake = _Intake(OrderStore(workspace), fetch_photo, now())
+    created: list[int] = []
+    for receipt in etsy.receipts_changed_since(shop_id, 0):
+        found = _custom_transaction(receipt, listings)
+        if found is None or not receipt.is_paid:
+            continue
+        if intake.take_in(receipt, *found):
+            created.append(receipt.receipt_id)
+    return IntakeResult(created=tuple(created))
+
+
+def _custom_transaction(
+    receipt: Receipt, listings: dict[int, CustomListing]
+) -> tuple[Transaction, CustomListing] | None:
+    for transaction in receipt.transactions:
+        listing = listings.get(transaction.listing_id or 0)
+        if listing is not None:
+            return transaction, listing
+    return None
+
+
+@dataclass(frozen=True)
+class _Intake:
+    store: OrderStore
+    fetch_photo: PhotoFetch
+    at: datetime
+
+    def take_in(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> bool:
+        if self.store.load(receipt.receipt_id) is not None:
+            return False
+        answers = self._download_answers(receipt.receipt_id, transaction, listing)
+        order = Order(
+            receipt=receipt.receipt_id,
+            listing=listing.name,
+            ordered_at=self.at,
+            buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
+            variant=_variant(transaction),
+            answers=answers.matched,
+        )
+        if not transitions.intake(self.store, order, at=self.at):
+            return False
+        if answers.unmatched:
+            self.store.append(
+                receipt.receipt_id,
+                new_event(
+                    "warning",
+                    self.at,
+                    title="Answers that match none of the listing's questions",
+                    unmatched=list(answers.unmatched),
+                ),
+            )
+        return True
+
+    def _download_answers(
+        self, receipt: int, transaction: Transaction, listing: CustomListing
+    ) -> _Answers:
+        answers = _Answers()
+        photo_dir = self.store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR
+        for etsy_id, variations in _by_question(transaction).items():
+            question = listing.question(etsy_id, [v.formatted_name for v in variations])
+            for variation in variations:
+                value = self._answer(photo_dir, answers, variation)
+                if question is None:
+                    answers.unmatched.append(f"{variation.formatted_name}: {value}")
+                else:
+                    answers.matched.setdefault(question, value)
+        return answers
+
+    def _answer(self, photo_dir: Path, answers: _Answers, variation: TransactionVariation) -> str:
+        """A photo is saved and answered by its path. Photos are numbered in the
+        receipt's order: Etsy's slot labels are the seller's words, not safe file names."""
+        if variation.photo_url is None:
+            return variation.formatted_value
+        answers.photos += 1
+        return self._save_photo(photo_dir, answers.photos, variation.photo_url)
+
+    def _save_photo(self, photo_dir: Path, number: int, url: str) -> str:
+        photo_dir.mkdir(parents=True, exist_ok=True)
+        name = f"{number}{PHOTO_SUFFIX}"
+        (photo_dir / name).write_bytes(self.fetch_photo(url))
+        return f"{layout.ORDER_PHOTO_DIR}/{name}"
+
+
+@dataclass
+class _Answers:
+    matched: dict[str, str] = field(default_factory=dict)
+    """Our question id → the text, or the first photo's path in the order folder."""
+    unmatched: list[str] = field(default_factory=list)
+    photos: int = 0
+
+
+def _by_question(transaction: Transaction) -> dict[int | None, list[TransactionVariation]]:
+    """A photo question answers with one variation per upload slot, all under its id."""
+    grouped: dict[int | None, list[TransactionVariation]] = {}
+    for variation in transaction.personalization_answers:
+        grouped.setdefault(variation.question_id, []).append(variation)
+    return grouped
+
+
+def _variant(transaction: Transaction) -> Variant:
+    chosen = {value.property_id: ",".join(value.values) for value in transaction.product_data}
+    for variation in transaction.variations:
+        chosen.setdefault(variation.property_id, variation.formatted_value)
+    return Variant(colour=chosen.get(COLOUR_PROPERTY, ""), size=chosen.get(SIZE_PROPERTY, ""))

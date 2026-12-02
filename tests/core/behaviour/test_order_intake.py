@@ -1,0 +1,234 @@
+"""Intake turns paid Etsy receipts on custom listings into orders (technical
+design, *Intake*), driven through the Etsy receipts fake seeded with spike 1's
+test order (plan P4): two photo slots under one question, a text answer, no
+buyer email."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from etsy_listings.core.application.orders.intake import take_in_receipts
+from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
+from etsy_listings.core.clients.etsy.personalization import PersonalizationQuestion
+from etsy_listings.core.clients.etsy.receipts import Receipt
+from etsy_listings.core.engine.stages.etsy_personalization import (
+    AppliedQuestion,
+    record_question_texts,
+)
+from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support.builders import FIXTURE_LISTING as LISTING
+from tests.support.builders import edit_listing, set_etsy_shop_id
+from tests.support.etsy_cassettes import cassette
+from tests.support.listings import applied
+
+SHOP_ID = 67961328
+CUSTOM_LISTING_ID = 4630158848
+"""Spike 1's listing, which the cassette's transaction names."""
+PHOTO_QUESTION_ID = 1463201270401
+NAME_QUESTION_ID = 1463201270403
+MAIN_PHOTO = (
+    "https://i.etsystatic.com/ipf/0a0a0a/9000000001/ipf_fullxfull.9000000001_test0001.jpg?version=0"
+)
+EXTRA_ANGLE = (
+    "https://i.etsystatic.com/ipf/0b0b0b/9000000002/ipf_fullxfull.9000000002_test0002.jpg?version=0"
+)
+NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+
+PHOTO = {
+    "id": "photo",
+    "type": "photo",
+    "label": "Photo of your pet",
+    "required": True,
+    "fills": "subject",
+}
+NAME = {
+    "id": "name",
+    "type": "text",
+    "label": "Name to add (optional)",
+    "max_length": 12,
+    "fills": "name",
+}
+
+
+class Photos:
+    """Etsy's public upload URLs, answering with the bytes a test gave each."""
+
+    def __init__(self) -> None:
+        self.files = {MAIN_PHOTO: b"main-jpeg", EXTRA_ANGLE: b"extra-jpeg"}
+        self.fetched: list[str] = []
+
+    def __call__(self, url: str) -> bytes:
+        self.fetched.append(url)
+        return self.files[url]
+
+
+def _deployed(
+    workspace: Workspace, questions: Sequence[dict[str, Any]], ids: Sequence[int]
+) -> None:
+    """Record ``questions`` under the Etsy ids a deploy got for them, as the
+    ``etsy_personalization`` stage does."""
+    record_question_texts(
+        workspace,
+        LISTING,
+        [
+            AppliedQuestion(id=q["id"], type="text_input", text=q["label"], required=False)
+            for q in questions
+        ],
+        [
+            PersonalizationQuestion(
+                question_id=i, question_type="text_input", question_text=q["label"]
+            )
+            for q, i in zip(questions, ids, strict=True)
+        ],
+    )
+
+
+@pytest.fixture
+def workspace(workspace_root: Path) -> Workspace:
+    """The fixture listing as a custom listing live on Etsy as spike 1's listing."""
+    set_etsy_shop_id(workspace_root, SHOP_ID)
+    edit_listing(
+        workspace_root,
+        kind="custom",
+        custom={"brief": "A woodcut of the {subject}.", "questions": [PHOTO, NAME]},
+    )
+    workspace = Workspace.discover(root_override=workspace_root)
+    applied(workspace, etsy_listing_id=CUSTOM_LISTING_ID)
+    _deployed(workspace, [PHOTO, NAME], [PHOTO_QUESTION_ID, NAME_QUESTION_ID])
+    return workspace
+
+
+def _paid(**fields: Any) -> Receipt:
+    return Receipt.model_validate({**cassette("receipt-paid.json"), **fields})
+
+
+def _etsy(*receipts: Receipt) -> FakeEtsyReceiptClient:
+    etsy = FakeEtsyReceiptClient()
+    for receipt in receipts:
+        etsy.seed_receipt(SHOP_ID, receipt)
+    return etsy
+
+
+def _intake(workspace: Workspace, etsy: FakeEtsyReceiptClient, photos: Photos | None = None) -> Any:
+    return take_in_receipts(workspace, etsy, fetch_photo=photos or Photos(), now=lambda: NOW)
+
+
+def test_a_paid_receipt_on_a_custom_listing_becomes_one_order_with_its_photo_and_answers(
+    workspace: Workspace,
+) -> None:
+    receipt = _paid()
+
+    _intake(workspace, _etsy(receipt))
+
+    store = OrderStore(workspace)
+    assert store.receipts() == [receipt.receipt_id]
+    order = store.require(receipt.receipt_id)
+    assert (order.listing, order.buyer_first_name) == (LISTING, "Test")
+    assert (order.variant.colour, order.variant.size) == ("Black", "S")
+    assert order.answers == {"photo": "photo/1.jpg", "name": "Biscuit"}
+    folder = workspace.order_dir(receipt.receipt_id)
+    assert (folder / "photo" / "1.jpg").read_bytes() == b"main-jpeg"
+    assert (folder / "photo" / "2.jpg").read_bytes() == b"extra-jpeg"
+
+
+def test_a_second_run_creates_nothing_and_downloads_nothing(workspace: Workspace) -> None:
+    receipt = _paid()
+    etsy = _etsy(receipt)
+    _intake(workspace, etsy)
+    events = OrderStore(workspace).events(receipt.receipt_id)
+    photos = Photos()
+
+    again = _intake(workspace, etsy, photos)
+
+    assert again.created == ()
+    assert photos.fetched == []
+    assert OrderStore(workspace).events(receipt.receipt_id) == events
+
+
+def test_a_receipt_on_a_stock_listing_is_ignored(workspace: Workspace) -> None:
+    stock_transaction = {
+        **cassette("receipt-paid.json")["transactions"][0],
+        "listing_id": 4630158849,
+    }
+    stock = _paid(receipt_id=4259189704, transactions=[stock_transaction])
+    custom = _paid()
+
+    result = _intake(workspace, _etsy(stock, custom))
+
+    assert result.created == (custom.receipt_id,)
+    assert OrderStore(workspace).receipts() == [custom.receipt_id]
+
+
+def test_a_listing_set_back_to_stock_takes_no_orders(
+    workspace: Workspace, workspace_root: Path
+) -> None:
+    edit_listing(workspace_root, kind="stock", custom=None)
+
+    result = _intake(workspace, _etsy(_paid()))
+
+    assert result.created == ()
+    assert not workspace.orders_dir().exists()
+
+
+def test_answers_match_by_the_text_the_buyer_saw_after_the_questions_were_reworded(
+    workspace: Workspace, workspace_root: Path
+) -> None:
+    """Etsy gives every question a new id on each write (spike 8): the order placed
+    before the rewording names the old ids, the one after names the new."""
+    reworded = [{**PHOTO, "label": "A clear photo of your pet"}, {**NAME, "label": "Pet's name"}]
+    edit_listing(
+        workspace_root, custom={"brief": "A woodcut of the {subject}.", "questions": reworded}
+    )
+    _deployed(workspace, reworded, [1463201270405, 1463201270407])
+    before = _paid()
+    after_transaction = cassette("receipt-paid.json")["transactions"][0]
+    for variation in after_transaction["variations"]:
+        if variation["question_id"] is not None:
+            variation["question_id"] += 4
+    after = _paid(receipt_id=4259189799, transactions=[after_transaction])
+
+    _intake(workspace, _etsy(before, after))
+
+    store = OrderStore(workspace)
+    for receipt in (before, after):
+        assert store.require(receipt.receipt_id).answers == {
+            "photo": "photo/1.jpg",
+            "name": "Biscuit",
+        }
+
+
+def test_an_answer_under_an_id_no_deploy_recorded_matches_by_its_question_text(
+    workspace: Workspace,
+) -> None:
+    """A deploy that stopped after Etsy's write, before ``generated.yaml``, left the
+    ids unrecorded; a text answer still names its question."""
+    workspace.generated_file(LISTING).unlink()
+
+    _intake(workspace, _etsy(_paid()))
+
+    order = OrderStore(workspace).require(_paid().receipt_id)
+    assert order.answers["name"] == "Biscuit"
+
+
+def test_an_answer_that_matches_no_question_is_kept_with_a_warning(
+    workspace: Workspace,
+) -> None:
+    workspace.generated_file(LISTING).unlink()
+    receipt = _paid()
+
+    _intake(workspace, _etsy(receipt))
+
+    store = OrderStore(workspace)
+    assert "photo" not in store.require(receipt.receipt_id).answers
+    [warning] = [e for e in store.events(receipt.receipt_id) if e.kind == "warning"]
+    assert warning.payload["unmatched"] == ["Main photo: photo/1.jpg", "Extra angle: photo/2.jpg"]
+    assert (
+        workspace.order_dir(receipt.receipt_id) / "photo" / "2.jpg"
+    ).read_bytes() == b"extra-jpeg"

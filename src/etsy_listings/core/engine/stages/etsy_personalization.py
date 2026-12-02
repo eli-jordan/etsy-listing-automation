@@ -182,6 +182,30 @@ def _live_texts(live: Sequence[PersonalizationQuestion]) -> list[str]:
     return [question.question_text for question in live]
 
 
+@dataclass(frozen=True)
+class RecordedQuestion:
+    """One question as a deploy wrote it: our id and the text the buyer saw."""
+
+    question: str
+    text: str
+
+
+def recorded_questions(workspace: Workspace, listing: str) -> dict[int, RecordedQuestion]:
+    """Every Etsy question id a deploy of ``listing`` was given, old ones included."""
+    path = workspace.generated_file(listing)
+    if not path.is_file():
+        return {}
+    document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    recorded = document.get(GENERATED_KEY) if isinstance(document, dict) else None
+    if not isinstance(recorded, dict):
+        return {}
+    return {
+        int(etsy_id): RecordedQuestion(str(entry["question"]), str(entry["text"]))
+        for etsy_id, entry in recorded.items()
+        if isinstance(entry, dict) and "question" in entry and "text" in entry
+    }
+
+
 def record_question_texts(
     workspace: Workspace,
     listing: str,
