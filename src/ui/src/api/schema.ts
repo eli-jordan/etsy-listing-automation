@@ -883,6 +883,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/health": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Extension Health
+     * @description A capture's counts; zero messages, or an empty inbox, raises the alert.
+     */
+    post: operations["extension_health_api_extension_health_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/version": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Extension Version
+     * @description The built extension's stamp, which the extension reloads itself to match.
+     */
+    get: operations["extension_version_api_extension_version_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/garment-profiles": {
     parameters: {
       query?: never;
@@ -3635,6 +3675,21 @@ export interface components {
       /** Request Id */
       request_id: string;
     };
+    /**
+     * CaptureReport
+     * @description What one capture saw: the conversation page's messages, or the inbox's rows.
+     */
+    CaptureReport: {
+      /** Conversations */
+      conversations?: number | null;
+      /** Messages */
+      messages: number;
+      /**
+       * Page
+       * @enum {string}
+       */
+      page: "conversation" | "inbox";
+    };
     /** ChangedFile */
     ChangedFile: {
       /** Actual Size */
@@ -4506,6 +4561,14 @@ export interface components {
       /** Step */
       step: string;
     };
+    /** ExtensionVersion */
+    ExtensionVersion: {
+      /**
+       * Version
+       * @description The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build.
+       */
+      version: string | null;
+    };
     /** FieldChangeDTO */
     FieldChangeDTO: {
       /** After */
@@ -4543,6 +4606,22 @@ export interface components {
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /**
+     * Health
+     * @description ``.state/extension-health.json``: the last report and the alert it raised.
+     */
+    Health: {
+      /** Alert */
+      alert: string | null;
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      report: components["schemas"]["CaptureReport"];
+      /** Version */
+      version: string | null;
     };
     /** HistoryEntry */
     HistoryEntry: {
@@ -7457,6 +7536,28 @@ export interface components {
       /** Typed */
       typed: boolean;
     };
+    /** StaleBuild */
+    StaleBuild: {
+      /**
+       * Expected
+       * @description The build the app has: the extension reloads to it.
+       */
+      expected: string;
+      /**
+       * Got
+       * @description The build the request came from, or ``None`` without the header.
+       */
+      got: string | null;
+      /** Message */
+      message: string;
+    };
+    /**
+     * StaleExtension
+     * @description 409 from an extension endpoint: the request came from another build.
+     */
+    StaleExtension: {
+      detail: components["schemas"]["StaleBuild"];
+    };
     /**
      * StartRunRequest
      * @description The design editor's **Run design agent** (interactions, *Design editor*).
@@ -9643,6 +9744,70 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_health_api_extension_health_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CaptureReport"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Health"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_version_api_extension_version_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionVersion"];
         };
       };
     };

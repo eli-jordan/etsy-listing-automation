@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from fastapi import BackgroundTasks, Request
 
@@ -47,6 +48,11 @@ def job_gate(request: Request) -> JobGate:
 
 def scheduler(request: Request) -> Scheduler:
     value: Scheduler = request.app.state.scheduler
+    return value
+
+
+def extension_dir(request: Request) -> Path:
+    value: Path = request.app.state.extension_dir
     return value
 
 

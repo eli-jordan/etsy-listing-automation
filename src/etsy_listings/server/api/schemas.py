@@ -1278,3 +1278,22 @@ class StartRunRequest(ApiModel):
     """This run's generations and spend; the shop's ``custom_designs.budget`` when absent."""
     models: list[str] | None = Field(default=None, min_length=1)
     """The listing's models the run may use; all of them when absent."""
+
+
+class ExtensionVersion(ApiModel):
+    version: str | None
+    """The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build."""
+
+
+class StaleBuild(ApiModel):
+    message: str
+    expected: str
+    """The build the app has: the extension reloads to it."""
+    got: str | None
+    """The build the request came from, or ``None`` without the header."""
+
+
+class StaleExtension(ApiModel):
+    """409 from an extension endpoint: the request came from another build."""
+
+    detail: StaleBuild

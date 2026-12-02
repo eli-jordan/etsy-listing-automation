@@ -2345,6 +2345,43 @@
         "title": "CalibrationSaveRequest",
         "type": "object"
       },
+      "CaptureReport": {
+        "additionalProperties": false,
+        "description": "What one capture saw: the conversation page's messages, or the inbox's rows.",
+        "properties": {
+          "conversations": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversations"
+          },
+          "messages": {
+            "minimum": 0.0,
+            "title": "Messages",
+            "type": "integer"
+          },
+          "page": {
+            "enum": [
+              "conversation",
+              "inbox"
+            ],
+            "title": "Page",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "messages"
+        ],
+        "title": "CaptureReport",
+        "type": "object"
+      },
       "ChangedFile": {
         "properties": {
           "actual_size": {
@@ -4347,6 +4384,27 @@
         "title": "Event",
         "type": "object"
       },
+      "ExtensionVersion": {
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "ExtensionVersion",
+        "type": "object"
+      },
       "FieldChangeDTO": {
         "properties": {
           "after": {
@@ -4444,6 +4502,49 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "description": "``.state/extension-health.json``: the last report and the alert it raised.",
+        "properties": {
+          "alert": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "report": {
+            "$ref": "#/components/schemas/CaptureReport"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "report",
+          "version",
+          "at",
+          "alert"
+        ],
+        "title": "Health",
         "type": "object"
       },
       "HistoryEntry": {
@@ -11060,6 +11161,51 @@
         "title": "StagingRowDetail",
         "type": "object"
       },
+      "StaleBuild": {
+        "properties": {
+          "expected": {
+            "description": "The build the app has: the extension reloads to it.",
+            "title": "Expected",
+            "type": "string"
+          },
+          "got": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The build the request came from, or ``None`` without the header.",
+            "title": "Got"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "expected",
+          "got"
+        ],
+        "title": "StaleBuild",
+        "type": "object"
+      },
+      "StaleExtension": {
+        "description": "409 from an extension endpoint: the request came from another build.",
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/StaleBuild"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "StaleExtension",
+        "type": "object"
+      },
       "StartRunRequest": {
         "description": "The design editor's **Run design agent** (interactions, *Design editor*).",
         "properties": {
@@ -14326,6 +14472,98 @@
         "summary": "Create Etsy Section",
         "tags": [
           "listings-support"
+        ]
+      }
+    },
+    "/api/extension/health": {
+      "post": {
+        "description": "A capture's counts; zero messages, or an empty inbox, raises the alert.",
+        "operationId": "extension_health_api_extension_health_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureReport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtension"
+                }
+              }
+            },
+            "description": "The request came from another build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extension Health",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/extension/version": {
+      "get": {
+        "description": "The built extension's stamp, which the extension reloads itself to match.",
+        "operationId": "extension_version_api_extension_version_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionVersion"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Extension Version",
+        "tags": [
+          "extension"
         ]
       }
     },

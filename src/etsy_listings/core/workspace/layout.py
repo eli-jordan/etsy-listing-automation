@@ -80,6 +80,8 @@ SCHEDULE_FILE = "schedule.json"
 RECEIPTS_FILE = "etsy-receipts.json"
 """Inside :data:`STATE_DIR`: when intake last read the shop's receipts, so a restart
 asks Etsy only for what changed since."""
+EXTENSION_HEALTH_FILE = "extension-health.json"
+"""Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
 
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"
