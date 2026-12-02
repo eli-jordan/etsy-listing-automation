@@ -4485,6 +4485,132 @@
         "title": "Event",
         "type": "object"
       },
+      "ExtensionAttachment": {
+        "properties": {
+          "role": {
+            "enum": [
+              "design",
+              "mockup"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "url": {
+            "description": "An app path: the extension fetches it from the app's address.",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "url"
+        ],
+        "title": "ExtensionAttachment",
+        "type": "object"
+      },
+      "ExtensionOrder": {
+        "description": "The extension panel's order (interactions, *Etsy extension*).",
+        "properties": {
+          "attachments": {
+            "description": "The design and its proof mockup, for a proof; empty otherwise.",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionAttachment"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
+          "label": {
+            "description": "The seller's status, as the order page shows it.",
+            "title": "Label",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanelMessage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What *Insert* fills: the template filled for this order."
+          },
+          "next": {
+            "description": "The Next card's title: what happens now.",
+            "title": "Next",
+            "type": "string"
+          },
+          "order_url": {
+            "description": "The order page in the app, for *Change in app* and *Open order in app*.",
+            "title": "Order Url",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PanelReply"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The buyer's latest message, as the app read it."
+          },
+          "state": {
+            "enum": [
+              "proof_ready",
+              "message_ready",
+              "reply_captured",
+              "waiting"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt",
+          "status",
+          "label",
+          "next",
+          "order_url",
+          "state",
+          "message",
+          "attachments",
+          "reply"
+        ],
+        "title": "ExtensionOrder",
+        "type": "object"
+      },
       "ExtensionVersion": {
         "properties": {
           "version": {
@@ -7427,6 +7553,80 @@
           "queued_at"
         ],
         "title": "OrderRun",
+        "type": "object"
+      },
+      "PanelMessage": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "proof",
+              "revised-proof",
+              "photo-request",
+              "reminder",
+              "printing-notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "PanelMessage",
+        "type": "object"
+      },
+      "PanelReply": {
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classification"
+          },
+          "message_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message Id"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "text",
+          "classification",
+          "action"
+        ],
+        "title": "PanelReply",
         "type": "object"
       },
       "PhaseEvent": {
@@ -14838,6 +15038,108 @@
           }
         },
         "summary": "Capture Messages",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/extension/orders/{receipt}": {
+      "get": {
+        "description": "The panel's state for the order: the filled message, the proof's images and the\nbuyer's latest reply. ``message`` is the kind the order page's send button handed off.",
+        "operationId": "extension_order_api_extension_orders__receipt__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "message",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "proof",
+                    "revised-proof",
+                    "photo-request",
+                    "reminder",
+                    "printing-notice"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Message"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionOrder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No custom order with that receipt"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtension"
+                }
+              }
+            },
+            "description": "The request came from another build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extension Order",
         "tags": [
           "extension"
         ]

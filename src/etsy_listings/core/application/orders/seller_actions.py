@@ -118,16 +118,20 @@ def reclassify(
 
 
 def _classification(message: Event, events: list[Event]) -> JsonValue:
-    """The message's latest classification: the seller's last re-run, or the classify run's
-    reading (an ``app`` event naming its Etsy message id), or one recorded on the message."""
+    return latest_reading(message, events).get("classification")
+
+
+def latest_reading(message: Event, events: list[Event]) -> dict[str, JsonValue]:
+    """How a buyer message reads now: the seller's last re-run, else the classify run's
+    reading (an ``app`` event naming its Etsy message id), else what the message records."""
     etsy_id = message.payload.get("message_id")
     readings = [
-        e.payload["classification"]
+        e.payload
         for e in events
         if e.payload.get("reclassified") == message.id
         or (etsy_id is not None and _names(e.payload.get("classified"), etsy_id))
     ]
-    return readings[-1] if readings else message.payload.get("classification")
+    return readings[-1] if readings else message.payload
 
 
 def _names(classified: JsonValue, etsy_id: JsonValue) -> bool:

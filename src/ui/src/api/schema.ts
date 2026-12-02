@@ -924,6 +924,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/orders/{receipt}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Extension Order
+     * @description The panel's state for the order: the filled message, the proof's images and the
+     *     buyer's latest reply. ``message`` is the kind the order page's send button handed off.
+     */
+    get: operations["extension_order_api_extension_orders__receipt__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/extension/sent": {
     parameters: {
       query?: never;
@@ -4639,6 +4660,81 @@ export interface components {
       /** Step */
       step: string;
     };
+    /** ExtensionAttachment */
+    ExtensionAttachment: {
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "design" | "mockup";
+      /**
+       * Url
+       * @description An app path: the extension fetches it from the app's address.
+       */
+      url: string;
+    };
+    /**
+     * ExtensionOrder
+     * @description The extension panel's order (interactions, *Etsy extension*).
+     */
+    ExtensionOrder: {
+      /**
+       * Attachments
+       * @description The design and its proof mockup, for a proof; empty otherwise.
+       */
+      attachments: components["schemas"]["ExtensionAttachment"][];
+      /**
+       * Label
+       * @description The seller's status, as the order page shows it.
+       */
+      label: string;
+      /** @description What *Insert* fills: the template filled for this order. */
+      message: components["schemas"]["PanelMessage"] | null;
+      /**
+       * Next
+       * @description The Next card's title: what happens now.
+       */
+      next: string;
+      /**
+       * Order Url
+       * @description The order page in the app, for *Change in app* and *Open order in app*.
+       */
+      order_url: string;
+      /** Receipt */
+      receipt: number;
+      /** @description The buyer's latest message, as the app read it. */
+      reply: components["schemas"]["PanelReply"] | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "proof_ready" | "message_ready" | "reply_captured" | "waiting";
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+    };
     /** ExtensionVersion */
     ExtensionVersion: {
       /**
@@ -5950,6 +6046,27 @@ export interface components {
        * @default []
        */
       versions: string[];
+    };
+    /** PanelMessage */
+    PanelMessage: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice";
+      /** Text */
+      text: string;
+    };
+    /** PanelReply */
+    PanelReply: {
+      /** Action */
+      action: string | null;
+      /** Classification */
+      classification: string | null;
+      /** Message Id */
+      message_id: string | null;
+      /** Text */
+      text: string;
     };
     /**
      * PhaseEvent
@@ -9942,6 +10059,60 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Captured"];
+        };
+      };
+      /** @description No custom order with that receipt */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_order_api_extension_orders__receipt__get: {
+    parameters: {
+      query?: {
+        message?:
+          ("proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice") | null;
+      };
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionOrder"];
         };
       };
       /** @description No custom order with that receipt */

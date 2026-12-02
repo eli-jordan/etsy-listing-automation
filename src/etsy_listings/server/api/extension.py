@@ -9,19 +9,27 @@ drift*). Before any build there is nothing to compare, and nothing is refused.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from typing import Annotated
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from etsy_listings.core.application.orders import proofs, replies
-from etsy_listings.core.application.orders.proofs import Sent, SentMessage
+from etsy_listings.core.application.orders.panel import Panel, panel
+from etsy_listings.core.application.orders.proofs import Sent, SentMessage, proof_mockup
 from etsy_listings.core.application.orders.replies import Captured
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
+from etsy_listings.core.config.custom_designs import BuyerMessageKind
+from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.orders import colour_slug
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     CapturedMessages,
+    ExtensionAttachment,
+    ExtensionOrder,
     ExtensionVersion,
     StaleBuild,
     StaleExtension,
@@ -69,6 +77,55 @@ def extension_health(request: Request, report: CaptureReport) -> Health:
 
 
 _NO_ORDER = {404: "No custom order with that receipt"}
+
+
+@checked.get("/orders/{receipt}", responses=refusals(_NO_ORDER))
+def extension_order(
+    request: Request,
+    receipt: int,
+    message: Annotated[BuyerMessageKind | None, Query()] = None,
+) -> ExtensionOrder:
+    """The panel's state for the order: the filled message, the proof's images and the
+    buyer's latest reply. ``message`` is the kind the order page's send button handed off."""
+    workspace = app_state.workspace(request)
+    shown = panel(workspace, receipt, message)
+    return ExtensionOrder(
+        receipt=receipt,
+        status=shown.order.status,
+        label=shown.presentation.label,
+        next=shown.presentation.next.title,
+        order_url=f"/orders/{receipt}",
+        state=shown.state,
+        message=shown.message,
+        attachments=_attachments(workspace, shown),
+        reply=shown.reply,
+    )
+
+
+def _attachments(workspace: Workspace, shown: Panel) -> list[ExtensionAttachment]:
+    """The design, and the same design on the order's proof mockup in the ordered colour, as
+    the order page shows them (technical design, *Proof mockup*)."""
+    version = shown.proof_version
+    if version is None:
+        return []
+    order = shown.order
+    path = f"versions/{version}.png"
+    found = [
+        ExtensionAttachment(role="design", url=f"/api/orders/{order.receipt}/images/{path}/file")
+    ]
+    mockup = proof_mockup(workspace, order)
+    if mockup is not None:
+        query = {
+            "design": f"orders/{order.receipt}/{path}",
+            "template": mockup.template,
+            "colour": colour_slug(workspace, order.variant.colour),
+        }
+        if mockup.position is not None:
+            query["position"] = json.dumps(mockup.position.model_dump(mode="json"))
+        found.append(
+            ExtensionAttachment(role="mockup", url=f"/api/mockup-preview?{urlencode(query)}")
+        )
+    return found
 
 
 @checked.post("/messages", responses=refusals(_NO_ORDER))

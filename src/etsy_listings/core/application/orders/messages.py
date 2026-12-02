@@ -56,15 +56,15 @@ def message_values(
 
 def pending_draft(events: list[Event]) -> Event | None:
     """The latest message the deadlines job drafted, while the seller hasn't sent that kind
-    since."""
-    drafts = [e for e in events if e.kind == "app" and "drafted" in e.payload]
+    after it in the log (Etsy's shown send time may be rounded, so log order decides)."""
+    drafts = [n for n, e in enumerate(events) if e.kind == "app" and "drafted" in e.payload]
     if not drafts:
         return None
-    latest = drafts[-1]
+    latest = events[drafts[-1]]
     kind = latest.payload["drafted"]
     sent = any(
-        e.kind == "seller_message" and e.payload.get("message") == kind and e.at >= latest.at
-        for e in events
+        e.kind == "seller_message" and e.payload.get("message") == kind
+        for e in events[drafts[-1] + 1 :]
     )
     return None if sent else latest
 

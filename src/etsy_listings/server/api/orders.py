@@ -450,7 +450,7 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _colour_slug(workspace: Workspace, colour: str) -> str:
+def colour_slug(workspace: Workspace, colour: str) -> str:
     """As the deploy names Etsy's colour values: ``exceptions.yaml``, else the slug."""
     return workspace.load_exceptions().get(colour) or slugify(colour)
 
@@ -474,7 +474,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
             for q in (custom.questions if custom else [])
         ],
         listing_mockup=custom.proof_mockup if custom else None,
-        colour_slug=_colour_slug(workspace, order.variant.colour),
+        colour_slug=colour_slug(workspace, order.variant.colour),
         presentation=present(order, settings),
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],

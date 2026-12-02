@@ -28,6 +28,7 @@ from etsy_listings.core.application.deploy.events import (
     RunEvent,
     RunScope,
 )
+from etsy_listings.core.application.orders.panel import PanelMessage, PanelReply, PanelState
 from etsy_listings.core.application.orders.replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
@@ -44,6 +45,7 @@ from etsy_listings.core.config.settings import (
     TemplatePositionLimits,
 )
 from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.orders.model import Status as OrderStatus
 from etsy_listings.core.orders.transitions import Classification
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
@@ -1304,3 +1306,29 @@ class CapturedMessages(ApiModel):
     receipt: int
     """The order, from the conversation sidebar's ``#<receipt>`` link (spike 6)."""
     messages: list[CapturedMessage]
+
+
+class ExtensionAttachment(ApiModel):
+    role: Literal["design", "mockup"]
+    url: str
+    """An app path: the extension fetches it from the app's address."""
+
+
+class ExtensionOrder(ApiModel):
+    """The extension panel's order (interactions, *Etsy extension*)."""
+
+    receipt: int
+    status: OrderStatus
+    label: str
+    """The seller's status, as the order page shows it."""
+    next: str
+    """The Next card's title: what happens now."""
+    order_url: str
+    """The order page in the app, for *Change in app* and *Open order in app*."""
+    state: PanelState
+    message: PanelMessage | None
+    """What *Insert* fills: the template filled for this order."""
+    attachments: list[ExtensionAttachment]
+    """The design and its proof mockup, for a proof; empty otherwise."""
+    reply: PanelReply | None
+    """The buyer's latest message, as the app read it."""

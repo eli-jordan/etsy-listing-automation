@@ -6,17 +6,20 @@ The built extension's folder is a temp dir: tests never read the seller's instal
 
 from __future__ import annotations
 
+import io
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
+from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
@@ -47,7 +50,11 @@ def workspace(workspace_root: Path) -> Workspace:
     edit_listing(
         workspace_root,
         kind="custom",
-        custom={"questions": [PHOTO], "proofs": [{"model": MODEL}]},
+        custom={
+            "questions": [PHOTO],
+            "proofs": [{"model": MODEL}],
+            "proof_mockup": {"template": "flat-lay-01"},
+        },
     )
     _settings(workspace_root, design_runs={"t3_project": "shop-workspace"})
     return Workspace.discover(root_override=workspace_root)
@@ -402,6 +409,8 @@ def test_a_third_change_request_goes_to_the_seller_as_a_question(
     assert "2 free revisions" in _classified(store)["action"]
 
 
+SETTINGS_REMINDER = timedelta(hours=24)
+SETTINGS_PRINT_ANYWAY = timedelta(hours=48)
 SENT_AT = "2026-12-02T18:30:00Z"
 """A proof sent in the evening: design.md's reason for the 48-hour print-anyway time."""
 
@@ -415,7 +424,14 @@ def _version_files(store: OrderStore) -> None:
     folder = store.workspace.order_dir(RECEIPT) / "versions"
     folder.mkdir(parents=True, exist_ok=True)
     for n in (1, 2, 3):
-        (folder / f"v{n}.png").write_bytes(key_design((64 + n, 80)))
+        (folder / f"v{n}.png").write_bytes(_design(n))
+
+
+def _design(n: int) -> bytes:
+    """A version as the cutout leaves it: RGBA, as the mockup renderer requires."""
+    buffer = io.BytesIO()
+    Image.new("RGBA", (64 + n, 80), (200, 40 * n, 40, 255)).save(buffer, "PNG")
+    return buffer.getvalue()
 
 
 def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
@@ -517,3 +533,99 @@ def test_a_proof_sent_while_none_is_being_picked_is_refused(
 
     assert answer.status_code == 409
     assert len(store.require(RECEIPT).proofs_sent) == 1
+
+
+def _panel(client: TestClient, query: str = "") -> Any:
+    answer = client.get(f"/api/extension/orders/{RECEIPT}{query}")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_the_panel_offers_the_proof_with_its_message_and_both_images(
+    client: TestClient, store: OrderStore
+) -> None:
+    """interactions, *Etsy extension* (Proof ready): the order, the two attachments and the
+    message *Insert proof* fills, which the panel shows first."""
+    _picked(store)
+    _version_files(store)
+
+    panel = _panel(client)
+
+    assert (panel["state"], panel["label"], panel["order_url"]) == (
+        "proof_ready",
+        "Pick a proof",
+        f"/orders/{RECEIPT}",
+    )
+    message = panel["message"]
+    assert message["kind"] == "proof"
+    assert message["text"].startswith("Hi Marco,")
+    assert "Free revisions left: 2." in message["text"]
+    assert "Please reply within 24 hours." in message["text"]
+    design, mockup = panel["attachments"]
+    assert design["role"] == "design"
+    assert client.get(design["url"]).content == _design(1)
+    assert mockup["role"] == "mockup"
+    assert "template=flat-lay-01" in mockup["url"]
+    assert "colour=black" in mockup["url"]
+    assert client.get(mockup["url"]).headers["content-type"].startswith("image/")
+
+
+def test_the_panel_drafts_the_reminder_while_the_order_is_silent(
+    client: TestClient, store: OrderStore
+) -> None:
+    _proof_sent(store)
+    transitions.deadline_passed(store, RECEIPT, deadline="reminder", now=NOW + SETTINGS_REMINDER)
+
+    panel = _panel(client)
+
+    assert (panel["state"], panel["message"]["kind"], panel["attachments"]) == (
+        "message_ready",
+        "reminder",
+        [],
+    )
+
+
+def test_the_printing_notice_waits_in_the_panel_until_it_is_sent(
+    client: TestClient, store: OrderStore
+) -> None:
+    """design.md, *Silence*: the proof prints anyway and the seller sends the notice."""
+    _proof_sent(store)
+    check_deadlines(store.workspace, now=NOW + SETTINGS_PRINT_ANYWAY)
+
+    assert _panel(client)["message"]["kind"] == "printing-notice"
+
+    _sent(client, "printing-notice", "13021990009")
+
+    panel = _panel(client)
+    assert (panel["state"], panel["message"]) == ("waiting", None)
+
+
+def test_the_next_cards_hand_off_names_the_message(client: TestClient, store: OrderStore) -> None:
+    """The Next card's send button carries the message kind; it wins over the status's."""
+    _proof_sent(store)
+
+    assert _panel(client, "?message=reminder")["message"]["kind"] == "reminder"
+    assert _panel(client, "?message=photo-request")["message"]["kind"] == "photo-request"
+
+
+def test_the_panel_shows_how_the_app_read_the_buyers_reply(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    """interactions, *Etsy extension* (Reply captured)."""
+    _proof_sent(store)
+    _reply_and_classify(client, workspace, "question")
+
+    panel = _panel(client)
+
+    assert panel["state"] == "reply_captured"
+    assert panel["reply"] == {
+        "message_id": "13021991552",
+        "text": REPLY,
+        "classification": "question",
+        "action": "Waiting on your answer on Etsy",
+    }
+    assert panel["next"] == "Answer Marco's question"
+
+
+def test_the_panel_for_an_order_the_app_doesnt_have_is_404(client: TestClient) -> None:
+    assert client.get("/api/extension/orders/1234").status_code == 404
