@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Design run output",
-  "description": "What a custom-order-design run answers through t3 --output-schema. The app reads summary, photo_problem and spend; the versions it trusts are the ones add-version saved (ADR-0065).",
+  "description": "What a custom-order-design run answers through t3 --output-schema. The app reads summary, photo_problem, spend and, from classify, classification and change_notes; the versions it trusts are the ones add-version saved (ADR-0065).",
   "type": "object",
   "required": ["summary"],
   "properties": {
@@ -20,6 +20,8 @@
       }
     },
     "photo_problem": {"type": ["string", "null"], "description": "photo-check only: the sentence the photo request quotes, or null when the photo is usable."},
-    "spend": {"type": "number", "minimum": 0, "description": "US dollars the run spent on Kie and Kittl."}
+    "spend": {"type": "number", "minimum": 0, "description": "US dollars the run spent on Kie and Kittl."},
+    "classification": {"enum": ["approval", "changes", "question", "note"], "description": "classify only: what the buyer's message is."},
+    "change_notes": {"type": "string", "description": "classify only, for changes: what to change, written as the edit run's notes."}
   }
 }
