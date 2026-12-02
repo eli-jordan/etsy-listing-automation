@@ -1,9 +1,10 @@
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
 import { buyerPhoto, modelName, versionLabels } from "./orderText";
-import type { OrderActions } from "./useOrderPage";
+import type { OpenTool, OrderActions } from "./useOrderPage";
 
 type Order = OrderPage["order"];
 
@@ -115,9 +116,40 @@ function NoDesign({ order }: { order: Order }) {
   );
 }
 
+/** interactions, *Design and versions* and *Blocked*: the tools lock once approved and
+ * while blocked. */
+const LOCKED: ReadonlySet<Order["status"]> = new Set([
+  "approved",
+  "finishing",
+  "on_hold_in_printify",
+  "in_production",
+  "shipped",
+  "closed",
+  "cancelled",
+  "blocked",
+]);
+
+function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="ox-edit" aria-label={label} onClick={onClick}>
+      <PencilSimpleIcon weight="bold" aria-hidden="true" />
+      Edit
+    </button>
+  );
+}
+
 /** The current design beside its mockup on the ordered colour, and every version under it. */
-export function DesignStage({ page, act }: { page: OrderPage; act: OrderActions }) {
+export function DesignStage({
+  page,
+  act,
+  onTool,
+}: {
+  page: OrderPage;
+  act: OrderActions;
+  onTool?: OpenTool;
+}) {
   const { order } = page;
+  const edit = LOCKED.has(order.status) ? undefined : onTool;
   const current = order.versions.find((version) => version.id === order.current_version);
   if (!current) return <NoDesign order={order} />;
   const labels = versionLabels(order);
@@ -127,6 +159,7 @@ export function DesignStage({ page, act }: { page: OrderPage; act: OrderActions 
       <div className="ox-stage__pair">
         <figure className="ox-stage__fig">
           <div className="ox-stage__art">
+            {edit && <EditPill label="Edit design" onClick={() => edit("design")} />}
             <img src={versionFile(order, current)} alt={label} />
           </div>
           <figcaption>
@@ -136,6 +169,7 @@ export function DesignStage({ page, act }: { page: OrderPage; act: OrderActions 
         </figure>
         <figure className="ox-stage__fig">
           <div className="ox-stage__mock">
+            {edit && <EditPill label="Edit mockup" onClick={() => edit("mockup")} />}
             <Mockup key={current.id} page={page} version={current} label={label} />
           </div>
           <figcaption>

@@ -71,3 +71,6 @@ export function useOrderPage(receipt: number) {
 }
 
 export type OrderActions = ReturnType<typeof useOrderPage>["act"];
+
+/** Opens the Design editor or the Mockup dialog. */
+export type OpenTool = (tool: "design" | "mockup") => void;
