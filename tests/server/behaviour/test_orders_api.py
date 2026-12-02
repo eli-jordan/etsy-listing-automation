@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.orders import agent_api
 from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
 from etsy_listings.core.orders.runs import RunRecord, RunState, load_run, new_run, runs_of, save_run
@@ -176,6 +177,83 @@ def test_the_order_page_carries_its_versions_timeline_and_next_card(
     assert body["stages"] == ["Photo", "Proof", "Buyer approval", "Printing", "Shipped"]
     triggers = [e["payload"]["trigger"] for e in body["timeline"] if e["kind"] == "status"]
     assert triggers == ["intake", "run_requested", "photo_checked", "run_finished"]
+
+
+def test_the_order_page_names_the_listing_s_questions_mockup_and_the_order_folder(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={
+            "brief": "A woodcut of the {subject}.",
+            "questions": [PHOTO],
+            "proofs": [{"model": MODEL}],
+            "proof_mockup": {"template": "flat-lay-01"},
+        },
+    )
+    _order(store)
+
+    body = client.get(f"/api/orders/{RECEIPT}").json()
+
+    assert body["questions"] == [{"id": "photo", "type": "photo", "label": "Photo of your pet"}]
+    assert body["listing_mockup"] == {"template": "flat-lay-01", "position": None}
+    assert body["folder"] == f"orders/{RECEIPT}"
+
+
+def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    store.update(RECEIPT, lambda o: o.model_copy(update={"listing": "retired-and-deleted"}))
+
+    body = client.get(f"/api/orders/{RECEIPT}").json()
+
+    assert (body["questions"], body["listing_mockup"]) == ([], None)
+
+
+def test_a_row_ships_by_the_order_s_date(store: OrderStore, client: TestClient) -> None:
+    _order(store)
+    store.update(RECEIPT, lambda o: o.model_copy(update={"ship_by": NOW + timedelta(days=5)}))
+
+    (row,) = client.get("/api/orders").json()["orders"]
+
+    assert row["ship_by"] == "2026-12-07T12:00:00Z"
+
+
+def _syncing(workspace: Workspace, run: Any) -> TestClient:
+    def jobs(_workspace: Workspace, _clients: Any) -> tuple[TimedJob, ...]:
+        return (TimedJob("etsy_receipts", timedelta(hours=1), run, label="Receipts"),)
+
+    return TestClient(create_app(workspace, clients=FakeClients().factories(), timed_jobs=jobs))
+
+
+def test_sync_orders_takes_in_receipts_now_and_says_when(workspace: Workspace) -> None:
+    store = OrderStore(workspace)
+    client = _syncing(workspace, lambda: _order(store))
+    assert client.get("/api/orders").json()["synced_at"] is None
+
+    response = client.post("/api/orders/sync")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [row["receipt"] for row in body["orders"]] == [RECEIPT]
+    assert body["synced_at"] is not None
+    assert client.get("/api/orders").json()["synced_at"] == body["synced_at"]
+
+
+def test_a_sync_that_fails_says_so(workspace: Workspace) -> None:
+    def failing() -> None:
+        raise RuntimeError("Etsy was down")
+
+    response = _syncing(workspace, failing).post("/api/orders/sync")
+
+    assert response.status_code == 502
+    assert "server log" in response.json()["detail"]
+
+
+def test_a_server_without_the_receipts_job_cannot_sync(client: TestClient) -> None:
+    assert client.post("/api/orders/sync").status_code == 503
 
 
 def test_an_unknown_order_is_404(client: TestClient) -> None:

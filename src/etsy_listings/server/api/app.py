@@ -134,6 +134,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         batch_store=batch_store,
         proposal_store=proposal_store,
         scene_warmer=scene_warmer,
+        scheduler=scheduler,
     )
 
     register_refusals(app)

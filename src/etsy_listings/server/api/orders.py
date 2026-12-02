@@ -13,7 +13,9 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
+from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.orders import design_runs, seller_actions
+from etsy_listings.core.config.custom_listing import CustomListing, ProofMockup, QuestionType
 from etsy_listings.core.orders import (
     Event,
     Order,
@@ -54,6 +56,7 @@ class OrderRow(BaseModel):
     ordered_at: datetime
     buyer_first_name: str | None
     variant: Variant
+    ship_by: datetime | None
     answers: dict[str, str]
     """For search by pet or name, and the row's photo."""
     status: Status
@@ -71,6 +74,8 @@ class OrderList(BaseModel):
     """Needs you, then Waiting, then Done; newest first in each."""
     needs_you: int
     """The nav badge."""
+    synced_at: datetime | None
+    """When the app last finished taking in receipts from Etsy."""
 
 
 class OrderRun(RunRecord):
@@ -83,11 +88,25 @@ class OrderEvent(Event):
     job's ``Event`` in the contract."""
 
 
+class OrderQuestion(BaseModel):
+    """One of the listing's questions, naming the buyer's answer stored under its id."""
+
+    id: str
+    type: QuestionType
+    label: str
+
+
 class OrderPage(BaseModel):
     """The order page: the snapshot with its versions, how its status reads, the timeline
     (oldest first) and the order's design runs (oldest first)."""
 
     order: Order
+    folder: str
+    """The order's folder in the workspace, where ``versions/<id>.png`` are."""
+    questions: list[OrderQuestion]
+    """The listing's questions now; empty once the listing is gone."""
+    listing_mockup: ProofMockup | None
+    """The listing's proof mockup, which the order uses unless it has its own."""
     presentation: Presentation
     stages: list[str]
     timeline: list[OrderEvent]
@@ -146,6 +165,7 @@ def list_orders(request: Request) -> OrderList:
                 ordered_at=order.ordered_at,
                 buyer_first_name=order.buyer_first_name,
                 variant=order.variant,
+                ship_by=order.ship_by,
                 answers=order.answers,
                 status=order.status,
                 label=shown.label,
@@ -156,7 +176,33 @@ def list_orders(request: Request) -> OrderList:
         )
     rows.sort(key=lambda row: row.ordered_at, reverse=True)
     rows.sort(key=lambda row: _GROUP_ORDER[row.group])
-    return OrderList(orders=rows, needs_you=sum(row.group == "needs_you" for row in rows))
+    return OrderList(
+        orders=rows,
+        needs_you=sum(row.group == "needs_you" for row in rows),
+        synced_at=app_state.scheduler(request).last_completed(RECEIPTS_JOB),
+    )
+
+
+@router.post(
+    "/sync",
+    responses=refusals(
+        {
+            502: "Taking in receipts failed; the server log says why",
+            503: "This server doesn't take in custom orders",
+        }
+    ),
+)
+def sync_orders(request: Request) -> OrderList:
+    """**Sync orders**: take in new receipts and cancellations from Etsy now, after any
+    hourly run already going, then list the orders."""
+    scheduler = app_state.scheduler(request)
+    if RECEIPTS_JOB not in scheduler.job_names:
+        raise HTTPException(status_code=503, detail="This server doesn't sync custom orders.")
+    if not scheduler.run_now(RECEIPTS_JOB):
+        raise HTTPException(
+            status_code=502, detail="The sync with Etsy didn't finish; the server log says why."
+        )
+    return list_orders(request)
 
 
 def _row_photo(workspace: Workspace, order: Order) -> str | None:
@@ -306,11 +352,26 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
+    try:
+        return workspace.load_listing(name).custom
+    except (OSError, ValueError):
+        return None
+
+
 def _page(store: OrderStore, receipt: int) -> OrderPage:
     order = store.require(receipt)
-    settings = store.workspace.capture_settings().custom_designs
+    workspace = store.workspace
+    settings = workspace.capture_settings().custom_designs
+    custom = _custom_listing(workspace, order.listing)
     return OrderPage(
         order=order,
+        folder=workspace.order_dir(receipt).relative_to(workspace.root).as_posix(),
+        questions=[
+            OrderQuestion(id=q.id, type=q.type, label=q.label)
+            for q in (custom.questions if custom else [])
+        ],
+        listing_mockup=custom.proof_mockup if custom else None,
         presentation=present(order, settings),
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],

@@ -13,6 +13,7 @@ from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.workspace.workspace import Workspace
 
 HOUR = timedelta(hours=1)
+RECEIPTS_JOB = "etsy_receipts"
 
 
 def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[TimedJob, ...]:
@@ -27,7 +28,7 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         )
 
     return (
-        TimedJob("etsy_receipts", HOUR, etsy_receipts, label="Checking Etsy for custom orders"),
+        TimedJob(RECEIPTS_JOB, HOUR, etsy_receipts, label="Checking Etsy for custom orders"),
         TimedJob("printify_orders", HOUR, printify_orders, label="Checking Printify orders"),
         TimedJob(
             "deadlines", timedelta(minutes=10), deadlines, label="Checking custom order deadlines"

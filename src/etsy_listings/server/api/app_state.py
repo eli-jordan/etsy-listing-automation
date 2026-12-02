@@ -14,6 +14,7 @@ from etsy_listings.core.application.position_coverage import (
     cover_widened_limits,
 )
 from etsy_listings.core.application.preparation.coordinator import Preparations
+from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.batches import BatchStore, StagingStore
 from etsy_listings.core.render.positions import PositionLimits
 from etsy_listings.core.workspace.workspace import Workspace
@@ -41,6 +42,11 @@ def clients(request: Request) -> ClientFactories:
 
 def job_gate(request: Request) -> JobGate:
     value: JobGate = request.app.state.job_gate
+    return value
+
+
+def scheduler(request: Request) -> Scheduler:
+    value: Scheduler = request.app.state.scheduler
     return value
 
 
