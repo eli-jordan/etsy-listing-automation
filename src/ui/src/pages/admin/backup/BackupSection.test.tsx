@@ -403,7 +403,9 @@ describe("Status and history", () => {
     expect(
       screen.getByText("Next backup in about 10 hours · every 12 hours · 5 backups kept"),
     ).toBeVisible();
-    const rows = within(await screen.findByRole("table")).getAllByRole("row");
+    // The history arrives after the status: the table shows its header row first.
+    await screen.findByText("Wrong repository password.");
+    const rows = within(screen.getByRole("table")).getAllByRole("row");
     expect(rows).toHaveLength(3);
     expect(rows[1]).toHaveTextContent("Backed up");
     expect(rows[1]).toHaveTextContent("Copied to iCloud Drive");
