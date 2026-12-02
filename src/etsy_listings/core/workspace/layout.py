@@ -67,6 +67,12 @@ ORDER_PROOFS_DIR = "proofs"
 ORDER_PRINT_DIR = "print"
 ORDER_RUNS_DIR = "runs"
 
+STATE_DIR = ".state"
+"""The server's own records about the workspace that must outlive a restart
+but are not the seller's content."""
+SCHEDULE_FILE = "schedule.json"
+"""Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
+
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"
 GENERATED_FILE = "generated.yaml"
