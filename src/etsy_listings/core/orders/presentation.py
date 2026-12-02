@@ -27,51 +27,33 @@ STAGES: Final = ("Photo", "Proof", "Buyer approval", "Printing", "Shipped")
 _PHOTO, _PROOF, _APPROVAL, _PRINTING, _SHIPPED = range(len(STAGES))
 
 _STAGE: Final[dict[Status, int]] = {
-    "paid": _PHOTO,
-    "photo_check": _PHOTO,
-    "needs_photo": _PHOTO,
-    "generating": _PROOF,
-    "awaiting_review": _PROOF,
-    "proof_ready": _PROOF,
-    "changes_requested": _PROOF,
-    "proof_sent": _APPROVAL,
-    "silent": _APPROVAL,
-    "reminder_sent": _APPROVAL,
-    "question": _APPROVAL,
-    "awaiting_seller": _APPROVAL,
-    "approved": _PRINTING,
-    "finishing": _PRINTING,
-    "on_hold_in_printify": _PRINTING,
-    "in_production": _PRINTING,
-    "shipped": _SHIPPED,
-    "closed": _SHIPPED,
-    "cancelled": _PHOTO,
+    **dict.fromkeys(("paid", "photo_check", "needs_photo", "cancelled"), _PHOTO),
+    **dict.fromkeys(("generating", "awaiting_review", "proof_ready", "changes_requested"), _PROOF),
+    **dict.fromkeys(
+        ("proof_sent", "silent", "reminder_sent", "question", "awaiting_seller"), _APPROVAL
+    ),
+    **dict.fromkeys(("approved", "finishing", "on_hold_in_printify", "in_production"), _PRINTING),
+    **dict.fromkeys(("shipped", "closed"), _SHIPPED),
     "blocked": _PROOF,
 }
+"""A blocked order shows the stage of the step it stopped in instead."""
 
 _LABEL: Final[dict[Status, str]] = {
-    "paid": "Generating",
-    "photo_check": "Generating",
+    # interactions: Generating "leaves when the print file is ready", so the print-file steps
+    # fold into it (still open in the Order statuses frame).
+    **dict.fromkeys(
+        ("paid", "photo_check", "generating", "changes_requested", "approved", "finishing"),
+        "Generating",
+    ),
     "needs_photo": "Needs a clearer photo",
-    "generating": "Generating",
-    "awaiting_review": "Pick a proof",
-    "proof_ready": "Pick a proof",
-    "changes_requested": "Generating",
-    "proof_sent": "Proof sent",
-    "silent": "Proof sent",
-    "reminder_sent": "Proof sent",
+    **dict.fromkeys(("awaiting_review", "proof_ready"), "Pick a proof"),
+    **dict.fromkeys(("proof_sent", "silent", "reminder_sent"), "Proof sent"),
     # A change request past the free revisions waits on the seller as a question until
     # design.md decides what a third one does (plan, PR 14).
-    "question": "Buyer asked a question",
-    "awaiting_seller": "Buyer asked a question",
-    # interactions: Generating "leaves when the print file is ready", so the print-file step
-    # folds into it (open in the Order statuses frame).
-    "approved": "Generating",
-    "finishing": "Generating",
+    **dict.fromkeys(("question", "awaiting_seller"), "Buyer asked a question"),
     "on_hold_in_printify": "Approve in Printify",
     "in_production": "In production",
-    "shipped": "Shipped",
-    "closed": "Shipped",
+    **dict.fromkeys(("shipped", "closed"), "Shipped"),
     "cancelled": "Cancelled",
     "blocked": "Blocked",
 }
