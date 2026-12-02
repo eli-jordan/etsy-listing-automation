@@ -67,13 +67,16 @@ export interface Positioning extends Pick<PositionReadiness, "waiting" | "attemp
 }
 
 interface Args {
-  detail: ListingDetail;
+  /** The positions being edited: a listing's `template_positions`, or a mockup choice's. */
+  positions: Positions | null | undefined;
+  /** The note a colour-matrix template shows while adjusting, or none. */
+  appliesTo: (template: string) => string | null;
   template: string | null;
   pane: string;
   summary: TemplateSummary | undefined;
   savedComposite: string;
   saved: Positions | null | undefined;
-  onUpdate: (patch: Record<string, unknown>) => void;
+  onPositions: (positions: Positions | null) => void;
   onFlush: (() => void) | undefined;
   adjustScreen?: boolean;
 }
@@ -173,8 +176,7 @@ function noteFor(
   on: boolean,
   layers: Layer[],
   config: TemplateConfigState,
-  colours: number,
-  template: string,
+  appliesTo: string | null,
 ): Positioning["note"] {
   if (!on || layer === undefined) return null;
   if (layer.refusal === "limits") {
@@ -188,8 +190,8 @@ function noteFor(
       layers.length > 2 ? "Click another placement to switch" : "Click the other shirt to switch";
     return { text, warn: false };
   }
-  if (config.kind === "colour-matrix") {
-    return { text: `Applies to all ${colours} ${template} colours in this listing`, warn: false };
+  if (config.kind === "colour-matrix" && appliesTo !== null) {
+    return { text: appliesTo, warn: false };
   }
   return null;
 }
@@ -345,7 +347,7 @@ function refusal(readiness: PositionReadiness): Positioning["note"] {
 }
 
 export function usePositioning(args: Args): Positioning | null {
-  const { detail, template, pane, summary, savedComposite, saved, onUpdate, onFlush } = args;
+  const { positions, template, pane, summary, savedComposite, saved, onPositions, onFlush } = args;
   const adjustScreen = args.adjustScreen === true;
   const limits = useLimits();
   const config = useConfig(template);
@@ -360,16 +362,16 @@ export function usePositioning(args: Args): Positioning | null {
   if (template === null || ready === null) return null;
   const name = template;
   const bounds = ready.limits;
-  const stored = layersOf(ready.config, name, detail.template_positions, bounds);
+  const stored = layersOf(ready.config, name, positions, bounds);
   const layers = withDraft(stored, gestures.draft, name);
   const layer = selectionOf(layers, chosen, name);
   if (layer === undefined) return null;
   const on = adjust?.pane === pane ? adjust.on : stored.some((l) => l.refusal !== null);
   const footEditing = on || adjustScreen;
 
-  // Deliberately this render's `detail`: a nudge's save builds on the positions its last key press saw.
-  function write(positions: Positions | null) {
-    onUpdate({ template_positions: positions });
+  // Deliberately this render's `positions`: a nudge's save builds on the positions its last key press saw.
+  function write(next: Positions | null) {
+    onPositions(next);
     setEdited(name);
     // Pin Position mode on, so a pane that opened on because its stored box
     // was refused stays on once the box is fixed.
@@ -378,17 +380,13 @@ export function usePositioning(args: Args): Positioning | null {
   }
 
   function commit(target: Layer, pose: Pose) {
-    write(
-      withPose(detail.template_positions, name, target.placement, target.templateBox, pose, bounds),
-    );
+    write(withPose(positions, name, target.placement, target.templateBox, pose, bounds));
     gestures.clear();
   }
 
   const select = (id: string) => setChosen({ template: name, id });
-  const savePending =
-    positionSignature(detail.template_positions?.[name]) !== positionSignature(saved?.[name]);
+  const savePending = positionSignature(positions?.[name]) !== positionSignature(saved?.[name]);
   const unseen = edited === name && loadedSrc !== savedComposite;
-  const colours = detail.media.filter((e) => typeof e !== "string" && e.template === name).length;
   const refused = layer.refusal === null ? null : layer.stored;
 
   return {
@@ -401,10 +399,11 @@ export function usePositioning(args: Args): Positioning | null {
     layers,
     selected: layer.id,
     select,
-    note: refusal(readiness) ?? noteFor(layer, footEditing, layers, ready.config, colours, name),
+    note:
+      refusal(readiness) ?? noteFor(layer, footEditing, layers, ready.config, args.appliesTo(name)),
     reset: resetOf(layer, footEditing, adjustScreen, () => {
       gestures.clear();
-      write(withoutPosition(detail.template_positions, name, layer.placement));
+      write(withoutPosition(positions, name, layer.placement));
     }),
     fit:
       footEditing && refused !== null

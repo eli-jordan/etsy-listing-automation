@@ -155,12 +155,14 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush }: Props) 
     artwork === undefined && owner === undefined && detail.name !== "",
   );
   const positioning = usePositioning({
-    detail,
+    positions: detail.template_positions,
+    appliesTo: (template) =>
+      `Applies to all ${templateEntries(detail, template)} ${template} colours in this listing`,
     ...target,
     summary: templates.find((t) => t.name === target.template),
     savedComposite: view?.picture ?? "",
     saved,
-    onUpdate,
+    onPositions: (positions) => onUpdate({ template_positions: positions }),
     onFlush,
     adjustScreen: upright,
   });
@@ -487,6 +489,10 @@ function PreviewPane({
       </div>
     </div>
   );
+}
+
+function templateEntries(detail: ListingDetail, template: string): number {
+  return detail.media.filter((e) => typeof e !== "string" && e.template === template).length;
 }
 
 function listingScene(detail: ListingDetail, saved: Positions | null | undefined) {
