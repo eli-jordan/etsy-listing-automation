@@ -16,8 +16,8 @@ import typer
 
 from etsy_listings.cli import credentials, prompts
 from etsy_listings.core import connections
+from etsy_listings.core.application import buyer_messages, shop_discovery, workspace_setup
 from etsy_listings.core.application import credentials as core_credentials
-from etsy_listings.core.application import shop_discovery, workspace_setup
 from etsy_listings.core.application.shop_discovery import EtsyAccess
 from etsy_listings.core.clients.etsy.models import ReturnPolicy
 from etsy_listings.core.clients.etsy.models import Shop as EtsyShop
@@ -235,6 +235,8 @@ def run_setup(
     credentials.announce_gitignore(root)
 
     _sync_prompts(root, replace=replace_prompts)
+    for seeded in buyer_messages.seed_buyer_messages(root):
+        typer.echo(f"  seeded {seeded} with the default buyer message")
 
     token, shops = _verified_token(root, factory)
     shop = _pick_shop(shops)
