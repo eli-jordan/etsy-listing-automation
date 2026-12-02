@@ -1,0 +1,8 @@
+{
+ "shop_id": 67961328,
+ "readiness_state_id": 1513785863999,
+ "readiness_state": "made_to_order",
+ "min_processing_days": 3,
+ "max_processing_days": 7,
+ "processing_days_display_label": "3-7 days"
+}
