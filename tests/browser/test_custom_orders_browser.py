@@ -1,0 +1,73 @@
+"""Custom orders through the built SPA: the list opens an order, and the version strip picks
+the proof. The `capture` journey only writes review screenshots at 1280x800
+(`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it is opt-in: `uv run pytest -m capture` runs it."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+import pytest
+
+from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support import orders
+from tests.support.orders import BOARD, seed_custom_orders, use_folded_shirt_photos
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture
+def workspace_root(workspace_root: Path, request: pytest.FixtureRequest) -> Path:
+    if request.node.get_closest_marker("capture"):
+        use_folded_shirt_photos(workspace_root)
+        seed_custom_orders(workspace_root, BOARD)
+    else:
+        seed_custom_orders(workspace_root)
+    return workspace_root
+
+
+def test_a_row_opens_its_order_and_a_candidate_becomes_the_proof(
+    page, calibrator_server: str, workspace_root: Path
+) -> None:
+    page.goto(f"{calibrator_server}/orders")
+    needs_you = page.get_by_role("region", name="Needs you")
+    needs_you.get_by_text("#4271093384").wait_for()
+    nav = page.get_by_role("link", name="Custom orders")
+    assert nav.get_by_text("5").is_visible()
+
+    needs_you.get_by_role("row").filter(has_text="Hannah").get_by_text("Pick a proof").click()
+
+    page.get_by_role("heading", name="#4271093384").wait_for()
+    page.get_by_role("radio", name="Candidate B").click()
+    page.get_by_role("img", name="Candidate B", exact=True).wait_for()
+    store = OrderStore(Workspace.discover(root_override=workspace_root))
+    assert store.require(orders.PICK).current_version == "v2"
+    assert page.get_by_text("Stray lettering in the lower corner").is_visible()
+
+
+SHOTS = {
+    "custom-orders": "/orders",
+    "order-pick-a-proof": f"/orders/{orders.PICK}",
+    "order-review-revision": f"/orders/{orders.REVISION}",
+    "order-blocked": f"/orders/{orders.BLOCKED}",
+    "order-approve-in-printify": f"/orders/{orders.PRINTIFY}",
+}
+
+
+@pytest.mark.capture
+def test_capture_custom_orders_screens(
+    browser_type, calibrator_server: str, tmp_path: Path
+) -> None:
+    destination = Path(os.environ.get("CUSTOM_ORDERS_SCREENSHOT_DIR", str(tmp_path / "shots")))
+    destination.mkdir(parents=True, exist_ok=True)
+    context = browser_type.new_context(viewport={"width": 1280, "height": 800})
+    page = context.new_page()
+    for name, path in SHOTS.items():
+        page.goto(f"{calibrator_server}{path}")
+        # The order page holds its event stream open, so the network never goes idle.
+        page.get_by_role("heading", level=1).wait_for()
+        page.wait_for_function("[...document.images].every((image) => image.complete)")
+        page.screenshot(path=str(destination / f"{name}.png"))
+    context.close()
