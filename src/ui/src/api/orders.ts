@@ -120,3 +120,14 @@ export function openOrderEvents(
 ): EventStreamHandle {
   return openEventStream<OrderStreamEvent>(orderEventsUrl(receipt), options);
 }
+
+/** A picture in the order folder, by the path the order names it with: an answer's
+ * `photo/…`, the row's `photo`, or `versions/<id>.png`. */
+export function orderImageUrl(
+  receipt: number,
+  path: string,
+  size: "file" | "thumbnail" = "file",
+): string {
+  const segments = path.split("/").map(encodeURIComponent).join("/");
+  return `/api/orders/${encodeURIComponent(String(receipt))}/images/${segments}/${size}`;
+}
