@@ -32,9 +32,12 @@ from etsy_listings.core.render.config import AnyTemplate, PlacementId
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_yaml_atomic
 from etsy_listings.core.workspace.common_copy import (
+    DESCRIPTION_TARGET,
     CommonCopyDocument,
     CommonCopyError,
+    CommonCopyTarget,
     parse_common_copy,
+    require_target,
 )
 from etsy_listings.core.workspace.trees import remove_tree
 from etsy_listings.core.workspace.userpath import to_native_path
@@ -552,11 +555,17 @@ class Workspace:
             return []
         return sorted(p for p in shared.glob("*.md") if p.is_file())
 
-    def load_common_copy(self, ref: str) -> CommonCopyDocument:
+    def load_common_copy(
+        self, ref: str, *, target: CommonCopyTarget = DESCRIPTION_TARGET
+    ) -> CommonCopyDocument:
+        """``ref`` parsed, refused unless it names ``target``: a buyer message
+        is never a description body, nor the other way round."""
         path = self.common_copy_file(ref)
         if not path.is_file():
             raise CommonCopyError(f"{ref!r}: file not found")
-        return parse_common_copy(ref, path.read_text(encoding="utf-8"))
+        document = parse_common_copy(ref, path.read_text(encoding="utf-8"))
+        require_target(ref, document, target)
+        return document
 
     def resolve_description(self, description: DescriptionConfig) -> DescriptionResolution:
         text = description.text
