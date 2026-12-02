@@ -116,10 +116,10 @@ def take_in_receipts(
     failed: list[int] = []
     done: dict[Outcome, list[int]] = {"created": [], "cancelled": [], "unchanged": [], "failed": []}
     for receipt in etsy.receipts_changed_since(shop_id, watermark.since(started)):
-        found = _custom_transaction(receipt, listings)
-        if found is None:
+        items = _custom_items(receipt, listings)
+        if not items:
             continue
-        outcome = intake.handle(receipt, *found)
+        outcome = intake.handle(receipt, items)
         done[outcome].append(receipt.receipt_id)
         if outcome == "failed":
             failed.append(receipt.updated_timestamp or 0)
@@ -151,14 +151,15 @@ class _Watermark:
         write_json_atomic(self.path, {"read_at": min([int(started.timestamp()), *failed])})
 
 
-def _custom_transaction(
-    receipt: Receipt, listings: dict[int, CustomListing]
-) -> tuple[Transaction, CustomListing] | None:
-    for transaction in receipt.transactions:
-        listing = listings.get(transaction.listing_id or 0)
-        if listing is not None:
-            return transaction, listing
-    return None
+_Item = tuple[Transaction, CustomListing]
+
+
+def _custom_items(receipt: Receipt, listings: dict[int, CustomListing]) -> list[_Item]:
+    return [
+        (transaction, listings[transaction.listing_id])
+        for transaction in receipt.transactions
+        if transaction.listing_id in listings
+    ]
 
 
 @dataclass(frozen=True)
@@ -167,13 +168,13 @@ class _Intake:
     fetch_photo: PhotoFetch
     at: datetime
 
-    def handle(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> Outcome:
+    def handle(self, receipt: Receipt, items: Sequence[_Item]) -> Outcome:
         """A receipt not yet paid is left for a later run, which sees it change."""
         try:
             if receipt.is_cancelled:
                 return self.cancel(receipt)
             if receipt.is_paid:
-                return self.take_in(receipt, transaction, listing)
+                return self.take_in(receipt, items)
         except Exception:
             logger.exception(
                 "intake of receipt %s failed; it is read again next run", receipt.receipt_id
@@ -195,14 +196,12 @@ class _Intake:
             self.store.append(order.receipt, new_event("warning", self.at, title=_TOO_LATE))
         return "unchanged"
 
-    def take_in(
-        self, receipt: Receipt, transaction: Transaction, listing: CustomListing
-    ) -> Outcome:
+    def take_in(self, receipt: Receipt, items: Sequence[_Item]) -> Outcome:
         """``created`` when this call made the order. An order a crash left at ``paid`` gets
         what it is missing: its order event and the photo check's run."""
         created = False
         if self.store.load(receipt.receipt_id) is None:
-            created = self._create(receipt, transaction, listing)
+            created = self._create(receipt, items)
         order = self.store.require(receipt.receipt_id)
         if order.status == "paid":
             if not any(event.kind == "order" for event in self.store.events(order.receipt)):
@@ -210,7 +209,10 @@ class _Intake:
             transitions.run_requested(self.store, order.receipt, job="photo-check", at=self.at)
         return "created" if created else "unchanged"
 
-    def _create(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> bool:
+    def _create(self, receipt: Receipt, items: Sequence[_Item]) -> bool:
+        """An order is one receipt, so it designs the first custom item; the seller is
+        warned about any other, which would otherwise be lost silently."""
+        (transaction, listing), *others = items
         answers = self._download_answers(receipt.receipt_id, transaction, listing)
         order = Order(
             receipt=receipt.receipt_id,
@@ -236,6 +238,16 @@ class _Intake:
                 unmatched=list(answers.unmatched),
             )
             self.store.append(order.receipt, warning)
+        if others:
+            extra = new_event(
+                "warning",
+                self.at,
+                title="More custom items on this receipt than this order designs",
+                items=[
+                    {"listing": item.name, "transaction": t.transaction_id} for t, item in others
+                ],
+            )
+            self.store.append(order.receipt, extra)
         return True
 
     def _photo_count(self, receipt: int) -> int:

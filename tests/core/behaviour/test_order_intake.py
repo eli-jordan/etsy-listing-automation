@@ -418,3 +418,19 @@ def test_a_receipt_not_yet_paid_waits_for_the_run_that_sees_it_paid(
     assert OrderStore(workspace).receipts() == []
 
     assert _intake(workspace, _etsy(receipt)).created == (receipt.receipt_id,)
+
+
+def test_a_second_custom_item_on_the_receipt_is_named_in_a_warning_not_lost(
+    workspace: Workspace,
+) -> None:
+    """An order is one receipt: the first custom item is designed, and the seller is
+    told about the others."""
+    first = cassette("receipt-paid.json")["transactions"][0]
+    second = {**first, "transaction_id": 5328706839}
+    receipt = _paid(transactions=[first, second])
+
+    _intake(workspace, _etsy(receipt))
+
+    [warning] = [e for e in OrderStore(workspace).events(receipt.receipt_id) if e.kind == "warning"]
+    assert warning.payload["title"] == "More custom items on this receipt than this order designs"
+    assert warning.payload["items"] == [{"listing": LISTING, "transaction": 5328706839}]
