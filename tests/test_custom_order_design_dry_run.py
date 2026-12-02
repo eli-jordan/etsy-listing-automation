@@ -58,11 +58,9 @@ def kie_calls(helper: ModuleType, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Kie.ai answering each task with a design on magenta at the model's 2K."""
     calls: list[str] = []
 
-    def generate(
-        _urls: list[str], _brief: Path, output: Path, *_args: Any, model: str, **_kw: Any
-    ) -> None:
-        calls.append(model)
-        output.write_bytes(key_design(size=SIZES[model]))
+    def generate(_urls: list[str], _brief: Path, output: Path, *_args: Any, model: Any) -> None:
+        calls.append(model.slug)
+        output.write_bytes(key_design(size=SIZES[model.slug]))
 
     monkeypatch.setattr(helper.kie, "generate", generate)
     monkeypatch.setattr(helper.kie, "upload", lambda path, _key: f"https://kie/{path.name}")

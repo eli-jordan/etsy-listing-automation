@@ -6,7 +6,7 @@
     kie_designs.py reserve RUN MODEL --provider kittl
     kie_designs.py refund RUN ENTRY
     kie_designs.py spend RUN
-    kie_designs.py crop PHOTO OUTPUT --box LEFT TOP RIGHT BOTTOM
+    kie_designs.py crop PHOTO OUTPUT --box LEFT TOP RIGHT BOTTOM   (shares, 0 to 1)
 
 `kie_designs.py` is `uv run python .claude/skills/custom-order-design/kie_designs.py`,
 run from the repo root. RUN is the run folder `design context` prints as `paths.run`.
@@ -29,6 +29,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import uuid
@@ -57,6 +58,12 @@ LOCK_STALE_SECONDS = 120
 LOCK_POLL_SECONDS = 0.1
 KEY_HEX = "#FF00FF"  # magenta: a green key cuts holes in green eyes (design.md, Generation)
 CENTS = 4
+BLANK_RUN = re.compile(r"\n{3,}")
+"""What an empty paragraph leaves behind in the prompt."""
+REFERENCE = (
+    "The second attached image is the style reference. Take only its style: none of its "
+    "subject, composition or lettering."
+)
 WITH_TEXT = 'Letter exactly this text, spelled as written, and no other words: "{text}".'
 NO_TEXT = (
     "No text anywhere in the design: no letters, numbers, names, signatures or words from "
@@ -74,16 +81,17 @@ soft shadows, sheen or semi-transparent areas."""
 
 @dataclass(frozen=True)
 class KieModel:
-    slug: str
-    image_field: str
+    task: kie.Model
     aspect_ratio: str
+    """The closest to the print area that the model takes at 2K: GPT Image 2 refuses 4:5."""
     cost: float
-    """US dollars per 2K image, as spike 7 paid."""
+    """US dollars per 2K image: 6 and 10 Kie credits, as spike 7 paid."""
 
 
+GPT_IMAGE_2 = kie.Model("gpt-image-2-image-to-image", "input_urls", output_format=None)
 MODELS = {
-    "nano-banana-2.1": KieModel("nano-banana-2-1", "image_input", "4:5", 0.03),
-    "gpt-image-2": KieModel("gpt-image-2-image-to-image", "input_urls", "3:4", 0.05),
+    "nano-banana-2.1": KieModel(kie.NANO_BANANA, "4:5", 0.03),
+    "gpt-image-2": KieModel(GPT_IMAGE_2, "3:4", 0.05),
 }
 """The listing's model ids (``custom.proofs``) and what Kie calls them."""
 
@@ -101,10 +109,19 @@ class Totals:
 # ---------------------------------------------------------------- prompts
 
 
-def generate_prompt(look: str, text: str | None) -> str:
+def generate_prompt(look: str, text: str | None, *, reference: bool = True) -> str:
+    """The skill's prompt for the look and the buyer's text, naming the style reference as the
+    second image when one is sent."""
     template = PROMPT_TEMPLATE.read_text(encoding="utf-8").strip()
     lettering = WITH_TEXT.format(text=text.strip()) if text and text.strip() else NO_TEXT
-    return template.replace("__LOOK__", look.strip()).replace("__TEXT__", lettering)
+    filled = {
+        "__REFERENCE__": REFERENCE if reference else "",
+        "__LOOK__": look.strip(),
+        "__TEXT__": lettering,
+    }
+    for marker, value in filled.items():
+        template = template.replace(marker, value)
+    return BLANK_RUN.sub("\n\n", template)
 
 
 def edit_prompt(change: str, hex_code: str) -> str:
@@ -245,8 +262,7 @@ def generate(run: Path, model: str, prompt: str, images: list[Path], output: Pat
             output,
             key,
             spec.aspect_ratio,
-            model=spec.slug,
-            image_field=spec.image_field,
+            model=spec.task,
         )
     except kie.TransientError:
         raise  # the task may still finish and be paid for; a rerun collects it
@@ -256,9 +272,18 @@ def generate(run: Path, model: str, prompt: str, images: list[Path], output: Pat
     return entry
 
 
-def crop(photo: Path, output: Path, box: tuple[int, int, int, int]) -> None:
+def crop(photo: Path, output: Path, box: tuple[float, float, float, float]) -> None:
+    """``box`` is left, top, right and bottom as shares of the photo's width and height."""
     with Image.open(photo) as image:
-        cut = image.convert("RGB").crop(box)
+        width, height = image.size
+        left, top, right, bottom = box
+        pixels = (
+            round(left * width),
+            round(top * height),
+            round(right * width),
+            round(bottom * height),
+        )
+        cut = image.convert("RGB").crop(pixels)
     output.parent.mkdir(parents=True, exist_ok=True)
     cut.save(output, "PNG")
 
@@ -295,13 +320,21 @@ def parser() -> argparse.ArgumentParser:
     cut = commands.add_parser("crop")
     cut.add_argument("photo", type=Path)
     cut.add_argument("output", type=Path)
-    cut.add_argument("--box", type=int, nargs=4, required=True, metavar=("L", "T", "R", "B"))
+    cut.add_argument(
+        "--box",
+        type=float,
+        nargs=4,
+        required=True,
+        metavar=("L", "T", "R", "B"),
+        help="shares of the width and height, 0 to 1",
+    )
     return top
 
 
 def run_command(args: argparse.Namespace) -> None:
     def make() -> None:
-        prompt = generate_prompt(args.look.read_text(encoding="utf-8"), args.text)
+        look = args.look.read_text(encoding="utf-8")
+        prompt = generate_prompt(look, args.text, reference=len(args.image) > 1)
         say(generate(args.run, args.model, prompt, args.image, args.output))
 
     def change() -> None:
