@@ -26,6 +26,7 @@ from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.cli_host import ScriptedCliHost
 from tests.support.t3 import (
+    LINK,
     T3_NOT_RUNNING,
     T3_PATH,
     THREAD,
@@ -35,6 +36,7 @@ from tests.support.t3 import (
     t3_asking,
     t3_completed,
     t3_failed,
+    t3_shown,
 )
 
 RECEIPT = 4270811257
@@ -78,7 +80,11 @@ def _design_runs(root: Path, **settings: Any) -> None:
 
 
 def _queue(workspace: Workspace, *answers: Any, clock: Clock | None = None) -> DesignRuns:
-    host = ScriptedCliHost(installed={"t3": T3_PATH}, managed={("thread", "start"): answers[0]})
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): answers[0]},
+        runs={("thread", "show"): t3_shown()},
+    )
     return DesignRuns(workspace, T3Client(host), clock=lambda: NOW, monotonic=clock or Clock())
 
 
@@ -301,7 +307,7 @@ def test_exit_2_records_the_stopped_run_and_leaves_the_order_waiting(
     assert _status(workspace) == "photo_check"
     [stopped] = _agent_runs(workspace)
     assert (stopped["outcome"], stopped["thread"]) == ("asking", THREAD)
-    assert stopped["link"] == f"t3code://threads/{THREAD}"
+    assert stopped["link"] == LINK
     assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == ["asking"]
 
 

@@ -4,8 +4,10 @@
 until the run ends, then exits 0 with the schema's ``output`` beside ``status``
 and ``error`` in its ``--json`` object, 1 for a failed run, or 2 when the agent
 stopped to ask. With no T3 Code server it fails within a second, exit 1, with
-"No running T3 Code server … Start T3 Code, then retry." Every run is a thread,
-so its id and link come back too.
+"No running T3 Code server … Start T3 Code, then retry." Every run is a thread:
+its id comes back as ``threadId`` (with ``runId`` and the agent's ``reply``), and
+its link only from ``t3 thread show <id> --json``, as T3 Code 0.1.12-nightly
+answered on 2026-12-02 (plan PR 8b).
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import subprocess
 import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -24,10 +27,11 @@ from pydantic import JsonValue
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import ProcessResult
 
-from tests.support.cli_host import finished
+from tests.support.cli_host import completed, finished
 
 T3_PATH = "C:/Users/Admin/AppData/Local/Programs/t3code/t3.exe"
-THREAD = "7a1c9f2e-55b0-4d0e-9a51-6f3c2b8e4d10"
+THREAD = "mcp:7a1c9f2e-55b0-4d0e-9a51-6f3c2b8e4d10"
+LINK = "https://app.t3.codes/threads/3ed625a1-f57d-4b56-96e0-3220ea610123/mcp%3A7a1c9f2e-55b0-4d0e-9a51-6f3c2b8e4d10"
 NOT_RUNNING = "No running T3 Code server was found. Start T3 Code, then retry.\n"
 
 
@@ -35,12 +39,19 @@ def _payload(status: str, output: JsonValue, error: str | None, thread: str) -> 
     return json.dumps(
         {
             "threadId": thread,
-            "link": f"t3code://threads/{thread}",
+            "runId": f"run:thread:{thread}:ordinal:1",
             "status": status,
-            "output": output,
+            "reply": "Done.",
             "error": error,
+            "output": output,
         }
     )
+
+
+def t3_shown(*, thread: str = THREAD, link: str = LINK) -> subprocess.CompletedProcess[str]:
+    """``t3 thread show <id> --json``: the thread, with the link the seller opens."""
+    shown = {"threadId": thread, "link": link, "status": "completed", "runtimeMode": "full-access"}
+    return completed(json.dumps({"thread": shown, "messages": [], "error": None}))
 
 
 def t3_completed(output: JsonValue, *, thread: str = THREAD) -> ProcessResult:
