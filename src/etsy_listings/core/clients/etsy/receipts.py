@@ -67,6 +67,7 @@ class Transaction(BaseModel):
     product_id: int | None = None
     sku: str | None = None
     quantity: int = 1
+    expected_ship_date: int | None = None
     variations: tuple[TransactionVariation, ...] = ()
     product_data: tuple[InventoryPropertyValue, ...] = ()
     """The product's size and colour. ``null`` once the receipt has shipped

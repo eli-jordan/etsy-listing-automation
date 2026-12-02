@@ -221,6 +221,7 @@ class _Intake:
             ordered_at=_ordered_at(receipt, self.at),
             buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
             variant=_variant(transaction),
+            ship_by=_ship_by(transaction),
             answers=answers.matched,
         )
         if not transitions.intake(self.store, order, at=self.at):
@@ -304,6 +305,11 @@ def _placed(order: Order, photos: int) -> Event:
         photos=photos,
         answers=dict(order.answers),
     )
+
+
+def _ship_by(transaction: Transaction) -> datetime | None:
+    stamp = transaction.expected_ship_date
+    return None if stamp is None else datetime.fromtimestamp(stamp, UTC)
 
 
 def _ordered_at(receipt: Receipt, fallback: datetime) -> datetime:

@@ -235,6 +235,15 @@ def test_an_answer_that_matches_no_question_is_kept_with_a_warning(
     ).read_bytes() == b"extra-jpeg"
 
 
+def test_an_order_ships_by_the_date_etsy_expects_for_its_item(workspace: Workspace) -> None:
+    receipt = _paid()
+
+    _intake(workspace, _etsy(receipt))
+
+    order = OrderStore(workspace).require(receipt.receipt_id)
+    assert order.ship_by == datetime.fromtimestamp(1796684340, UTC)
+
+
 def test_a_new_order_records_what_was_ordered_and_asks_for_its_photo_check(
     workspace: Workspace,
 ) -> None:

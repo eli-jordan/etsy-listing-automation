@@ -114,6 +114,7 @@ class Order(BaseModel):
     ordered_at: datetime
     buyer_first_name: str | None = None
     variant: Variant
+    ship_by: datetime | None = None
     answers: dict[str, str] = {}
     """Question id → the buyer's text, or a photo's path inside the order folder."""
     status: Status = "paid"
