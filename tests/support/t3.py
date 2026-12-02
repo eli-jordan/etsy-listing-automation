@@ -69,6 +69,18 @@ def t3_asking(*, thread: str = THREAD) -> ProcessResult:
 T3_NOT_RUNNING = finished(stderr=NOT_RUNNING, returncode=1)
 
 
+def t3_opened(*, thread: str = THREAD) -> subprocess.CompletedProcess[str]:
+    """``t3 thread start <project> - --json < brief`` without ``--wait``: it answers as soon as
+    the thread has started, with the same object's keys and the run still going."""
+    return completed(_payload("running", None, None, thread))
+
+
+def t3_refused(stderr: str = NOT_RUNNING) -> subprocess.CompletedProcess[str]:
+    """A ``thread start`` without ``--wait`` that failed at once: with no T3 Code server,
+    exit 1 and the message on stderr."""
+    return subprocess.CompletedProcess([], 1, "", stderr)
+
+
 JobAnswer = Callable[[str], ProcessResult]
 """What the agent does for one job, given the run id, and how ``t3`` answers."""
 

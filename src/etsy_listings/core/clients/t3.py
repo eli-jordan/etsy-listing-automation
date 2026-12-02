@@ -12,6 +12,10 @@ keys are ``threadId``, ``runId``, ``status``, ``reply``, ``error`` and
 ``thread.link``. ``t3 thread`` has no command that interrupts or stops a thread
 (only ``list``, ``start``, ``send`` and ``show``), so a run stopped here leaves
 its T3 thread to finish or be stopped in T3 Code.
+
+Without ``--wait``, ``thread start --json`` answers once the thread has started,
+with the same keys: the design editor's *Work on this with an agent* opens a
+session that way and never waits on it.
 """
 
 from __future__ import annotations
@@ -33,7 +37,10 @@ from etsy_listings.core.ai.process import CliProcessError, ProcessResult
 NOT_RUNNING_MESSAGE: Final = "No running T3 Code server"
 _NOT_INSTALLED: Final = "The t3 command isn't installed. Install T3 Code, then retry."
 
-Outcome = Literal["completed", "failed", "asking", "not_running", "timed_out", "cancelled"]
+Outcome = Literal[
+    "completed", "failed", "asking", "not_running", "timed_out", "cancelled", "started"
+]
+"""``started``: a session :meth:`T3Client.open_thread` opened, still going in T3 Code."""
 
 
 @dataclass(frozen=True)
@@ -41,7 +48,8 @@ class ThreadStart:
     project: str
     """The T3 project the run starts in: runs start in its folder, not the caller's."""
     brief: str
-    output_schema: Path
+    output_schema: Path | None = None
+    """What a headless run answers with; a session the seller works in has none."""
     provider: str | None = None
     model: str | None = None
     options: Mapping[str, str] = field(default_factory=dict)
@@ -92,6 +100,26 @@ class T3Client:
             return run
         return replace(run, link=self._link(executable, run.thread_id))
 
+    def open_thread(self, start: ThreadStart) -> ThreadRun:
+        """Start a thread the seller carries on in T3 Code, without waiting on it: the
+        answer is the thread and its link, or why it did not start."""
+        executable = self._host.which(self._command)
+        if executable is None:
+            return ThreadRun("not_running", error=_NOT_INSTALLED)
+        try:
+            result = self._host.run(
+                _argv(executable, start, wait=False), input_text=start.brief, timeout=_OPENING
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return ThreadRun("failed", error=str(exc))
+        if NOT_RUNNING_MESSAGE in result.stderr or NOT_RUNNING_MESSAGE in result.stdout:
+            return ThreadRun("not_running", error=_last_line(result.stderr or result.stdout))
+        thread = _text(_payload(result.stdout), "threadId")
+        if result.returncode != 0 or thread is None:
+            error = _last_line(result.stderr) or f"t3 exited {result.returncode}"
+            return ThreadRun("failed", error=error)
+        return ThreadRun("started", thread, self._link(executable, thread))
+
     def _link(self, executable: str, thread_id: str) -> str | None:
         """The link the seller opens, which ``thread start`` doesn't print. A run's outcome
         doesn't depend on it, so a failed lookup leaves it unset."""
@@ -102,6 +130,9 @@ class T3Client:
         thread = _payload(shown.stdout).get("thread") if shown.returncode == 0 else None
         return _text(thread, "link") if isinstance(thread, dict) else None
 
+
+_OPENING: Final = 60.0
+"""Seconds ``thread start`` without ``--wait`` may take to answer."""
 
 _EXITS: Final[dict[int | None, Outcome]] = {0: "completed", 2: "asking"}
 """Spike 10's exit codes; any other is a failed run."""
@@ -123,7 +154,7 @@ def _ended(result: ProcessResult) -> ThreadRun:
     return ThreadRun(outcome, _text(payload, "threadId"), None, output, error)
 
 
-def _argv(executable: str, start: ThreadStart) -> list[str]:
+def _argv(executable: str, start: ThreadStart, *, wait: bool = True) -> list[str]:
     argv = [executable, "thread", "start", start.project, "-"]
     if start.provider:
         argv += ["--provider", start.provider]
@@ -134,7 +165,9 @@ def _argv(executable: str, start: ThreadStart) -> list[str]:
     if start.provider and start.model:
         for key, value in start.options.items():
             argv += ["--option", f"{key}={value}"]
-    return [*argv, "--output-schema", str(start.output_schema), "--wait", "--json"]
+    if start.output_schema is not None:
+        argv += ["--output-schema", str(start.output_schema)]
+    return [*argv, "--wait", "--json"] if wait else [*argv, "--json"]
 
 
 def _payload(stdout: str) -> dict[str, JsonValue]:

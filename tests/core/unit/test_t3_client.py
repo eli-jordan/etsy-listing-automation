@@ -20,6 +20,8 @@ from tests.support.t3 import (
     t3_asking,
     t3_completed,
     t3_failed,
+    t3_opened,
+    t3_refused,
     t3_shown,
 )
 
@@ -177,3 +179,77 @@ def test_a_run_past_its_deadline_is_timed_out(tmp_path: Path) -> None:
     _, run = _start(killed, tmp_path)
 
     assert run.outcome == "timed_out"
+
+
+SESSION = ThreadStart(
+    project="shop-workspace",
+    brief="Job: edit\nRun: 4270811257-2\n",
+    provider="claudeAgent",
+    model="claude-opus-5-5",
+    options={"effort": "high"},
+)
+
+
+def _open(answer: object) -> tuple[ScriptedCliHost, object]:
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        runs={("thread", "start"): answer, ("thread", "show"): t3_shown()},
+    )
+    return host, T3Client(host).open_thread(SESSION)
+
+
+def test_a_session_starts_a_thread_without_waiting_or_an_output_schema() -> None:
+    host, _ = _open(t3_opened())
+
+    start = host.run_calls[0]
+    assert start.argv == [
+        T3_PATH,
+        "thread",
+        "start",
+        "shop-workspace",
+        "-",
+        "--provider",
+        "claudeAgent",
+        "--model",
+        "claude-opus-5-5",
+        "--option",
+        "effort=high",
+        "--json",
+    ]
+    assert start.input_text == SESSION.brief
+
+
+def test_a_session_answers_its_thread_and_the_link_thread_show_gives() -> None:
+    host, run = _open(t3_opened())
+
+    assert (run.outcome, run.thread_id, run.link) == ("started", THREAD, LINK)
+    assert host.ran[1] == [T3_PATH, "thread", "show", THREAD, "--json"]
+
+
+def test_a_session_with_t3_code_not_running_says_so() -> None:
+    _, run = _open(t3_refused())
+
+    assert run.outcome == "not_running"
+    assert run.error is not None
+    assert "Start T3 Code" in run.error
+
+
+def test_a_session_t3_refused_otherwise_is_failed_with_its_error() -> None:
+    _, run = _open(t3_refused("Unknown project shop-workspace\n"))
+
+    assert (run.outcome, run.error) == ("failed", "Unknown project shop-workspace")
+
+
+def test_a_session_t3_could_not_be_run_for_is_failed() -> None:
+    _, run = _open(OSError("Access is denied"))
+
+    assert (run.outcome, run.error) == ("failed", "Access is denied")
+
+
+def test_a_session_on_a_machine_without_t3_is_t3_not_running() -> None:
+    host = ScriptedCliHost()
+
+    run = T3Client(host).open_thread(SESSION)
+
+    assert run.outcome == "not_running"
+    assert host.run_calls == []
