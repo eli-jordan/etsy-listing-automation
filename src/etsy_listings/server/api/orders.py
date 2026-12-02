@@ -10,7 +10,16 @@ from typing import Final
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from etsy_listings.core.orders import Event, Order, OrderStore, Status, Variant, transitions
+from etsy_listings.core.application.orders import seller_actions
+from etsy_listings.core.orders import (
+    Event,
+    Order,
+    OrderMockup,
+    OrderStore,
+    Status,
+    Variant,
+    transitions,
+)
 from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, present
 from etsy_listings.core.orders.runs import RunRecord, runs_of
 from etsy_listings.server.api import app_state
@@ -101,6 +110,31 @@ def pick_version(request: Request, receipt: int, body: PickVersionRequest) -> Or
     versions*); a version the order doesn't have is refused too."""
     store = OrderStore(app_state.workspace(request))
     transitions.version_picked(store, receipt, version=body.version, at=_now())
+    return _page(store, receipt)
+
+
+@router.put(
+    "/{receipt}/mockup",
+    responses=refusals(
+        _MISSING
+        | {409: "The mockup is locked: approved or blocked", 422: "No such mockup template"}
+    ),
+)
+def set_mockup(request: Request, receipt: int, body: OrderMockup) -> OrderPage:
+    """The Mockup dialog: this order's own template and position."""
+    store = OrderStore(app_state.workspace(request))
+    seller_actions.set_mockup(store, receipt, body)
+    return _page(store, receipt)
+
+
+@router.delete(
+    "/{receipt}/mockup",
+    responses=refusals(_MISSING | {409: "The mockup is locked: approved or blocked"}),
+)
+def reset_mockup(request: Request, receipt: int) -> OrderPage:
+    """*Reset to listing*: the order uses the listing's proof mockup again."""
+    store = OrderStore(app_state.workspace(request))
+    seller_actions.set_mockup(store, receipt, None)
     return _page(store, receipt)
 
 

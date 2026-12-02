@@ -173,3 +173,52 @@ def test_picking_a_version_the_order_does_not_have_is_refused(
 
     assert response.status_code == 409
     assert store.require(RECEIPT).current_version is None
+
+
+def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+    corners = [(300.0, 200.0), (700.0, 210.0), (690.0, 700.0), (290.0, 690.0)]
+    position = {"bounding_box": [{"x": x, "y": y} for x, y in corners]}
+
+    adjusted = client.put(
+        f"/api/orders/{RECEIPT}/mockup", json={"template": "flat-lay-01", "position": position}
+    )
+
+    assert adjusted.status_code == 200
+    assert adjusted.json()["order"]["mockup"] == {"template": "flat-lay-01", "position": position}
+    mockup = store.require(RECEIPT).mockup
+    assert mockup is not None
+    assert mockup.template == "flat-lay-01"
+
+    reset = client.delete(f"/api/orders/{RECEIPT}/mockup")
+
+    assert reset.status_code == 200
+    assert store.require(RECEIPT).mockup is None
+
+
+def test_a_mockup_template_the_workspace_does_not_have_is_refused(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+
+    response = client.put(f"/api/orders/{RECEIPT}/mockup", json={"template": "no-such-template"})
+
+    assert response.status_code == 422
+    assert store.require(RECEIPT).mockup is None
+
+
+def test_the_mockup_is_locked_once_the_buyer_approved(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _approved(store)
+
+    assert (
+        client.put(f"/api/orders/{RECEIPT}/mockup", json={"template": "flat-lay-01"}).status_code
+        == 409
+    )
+    assert client.delete(f"/api/orders/{RECEIPT}/mockup").status_code == 409
