@@ -235,6 +235,7 @@ class FakeEtsyListingClient(
         self._next_listing_id = 4630158800
         self._value_ids: dict[tuple[int, str], int] = {}
         self.created_drafts: list[DraftListing] = []
+        self.deleted_listings: list[int] = []
         self._listings: dict[int, Listing] = {}
         self._images: dict[int, list[ListingImage]] = {}
         self._known_images: dict[int, dict[int, ListingImage]] = {}
@@ -529,6 +530,11 @@ class FakeEtsyListingClient(
         )
         self.created_drafts.append(draft)
         return self._listings[self._next_listing_id]
+
+    @override
+    def delete_listing(self, listing_id: int) -> None:
+        self.deleted_listings.append(listing_id)
+        self._listings.pop(listing_id, None)
 
     def _profile(self, readiness_state_id: int) -> ProcessingProfile:
         for profile in self._processing_profiles:

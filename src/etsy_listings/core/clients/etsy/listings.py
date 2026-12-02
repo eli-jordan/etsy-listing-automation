@@ -21,6 +21,11 @@ from etsy_listings.core.clients.etsy.models import (
     ShopSection,
     VariationImageLink,
 )
+from etsy_listings.core.clients.etsy.personalization import (
+    EtsyPersonalizationClient,
+    HttpEtsyPersonalizationClient,
+    PersonalizationQuestion,
+)
 from etsy_listings.core.clients.etsy.shops import ShopMetadataReads
 from etsy_listings.core.clients.etsy.transport import (
     HTTP_NOT_FOUND,
@@ -312,6 +317,17 @@ class EtsyCustomListingClient(Protocol):
         self, shop_id: int, *, min_days: int, max_days: int
     ) -> ProcessingProfile: ...
 
+    def delete_listing(self, listing_id: int) -> None:
+        """Retire and delete call Etsy directly for a custom listing: there is
+        no Printify product whose deletion cascades (ADR-0064)."""
+        ...
+
+
+class EtsyDeployClient(
+    EtsyListingClient, EtsyCustomListingClient, EtsyPersonalizationClient, Protocol
+):
+    """Everything the deploy engine writes to Etsy, for both listing kinds."""
+
 
 def _matching_profile(
     profiles: Sequence[ProcessingProfile], min_days: int, max_days: int
@@ -353,6 +369,23 @@ def ensure_processing_profile(
 class HttpEtsyListingClient(ShopMetadataReads):
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
+        self._personalization = HttpEtsyPersonalizationClient(transport)
+
+    def get_personalization(self, listing_id: int) -> tuple[PersonalizationQuestion, ...]:
+        return self._personalization.get_personalization(listing_id)
+
+    def update_personalization(
+        self, shop_id: int, listing_id: int, questions: Sequence[PersonalizationQuestion]
+    ) -> tuple[PersonalizationQuestion, ...]:
+        return self._personalization.update_personalization(shop_id, listing_id, questions)
+
+    def delete_listing(self, listing_id: int) -> None:
+        """Needs ``listings_d``. A listing already gone is not an error."""
+        try:
+            self._transport.delete(f"/v3/application/listings/{listing_id}")
+        except EtsyApiError as exc:
+            if exc.status_code != HTTP_NOT_FOUND:
+                raise
 
     def get_listing(
         self, listing_id: int, *, include_images: bool = False, include_videos: bool = False

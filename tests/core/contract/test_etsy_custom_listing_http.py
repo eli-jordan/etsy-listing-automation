@@ -176,6 +176,43 @@ def test_a_profile_another_deploy_created_meanwhile_is_found_after_the_conflict(
     assert profile.readiness_state_id == created["readiness_state_id"]
 
 
+@pytest.mark.parametrize("status", [204, 404])
+def test_deleting_a_listing_calls_etsy_and_a_gone_listing_is_no_error(status: int) -> None:
+    """ADR-0064: a custom listing has no Printify product whose deletion
+    cascades, so delete calls Etsy. Etsy's reference answers 204; a listing
+    already gone is the outcome that was asked for. Not recorded by a spike."""
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        if status == 404:
+            return httpx.Response(404, json={"error": "Listing not found"})
+        return httpx.Response(204)
+
+    HttpEtsyListingClient(etsy_transport(handler)).delete_listing(LISTING_ID)
+
+    assert seen == [("DELETE", f"/v3/application/listings/{LISTING_ID}")]
+
+
+def test_the_listing_client_writes_personalization_through_the_same_transport() -> None:
+    """The deploy engine reaches every Etsy write through one client."""
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        return httpx.Response(200, json=cassette("personalization-read.json"))
+
+    client = HttpEtsyListingClient(etsy_transport(handler))
+    questions = client.get_personalization(LISTING_ID)
+    client.update_personalization(SHOP_ID, LISTING_ID, questions)
+
+    assert questions
+    assert seen == [
+        ("GET", f"/v3/application/listings/{LISTING_ID}/personalization"),
+        ("POST", f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}/personalization"),
+    ]
+
+
 # ------------------------------------------------- shared with the fake
 
 
@@ -273,3 +310,13 @@ def test_a_price_on_one_of_two_linked_properties_is_refused(
 
     assert refused.value.status_code == 400
     assert refused.value.error == ON_PROPERTY_REFUSAL
+
+
+def test_a_deleted_draft_is_gone() -> None:
+    fake = _fake()
+    assert isinstance(fake, FakeEtsyListingClient)
+    listing = fake.create_draft_listing(SHOP_ID, DRAFT)
+
+    fake.delete_listing(listing.listing_id)
+
+    assert fake.get_listing(listing.listing_id) is None
