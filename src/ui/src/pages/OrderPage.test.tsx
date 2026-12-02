@@ -289,6 +289,7 @@ describe("design and versions", () => {
         proofs_sent: [{ at: "2026-12-02T14:20:00Z", version: "v1" }],
         versions: [
           { id: "v1", model: "nano-banana-2.1", made_at: "2026-12-02T14:10:00Z", role: "sent" },
+          { id: "v2", model: "gpt-image-2", made_at: "2026-12-02T14:10:00Z", role: "candidate" },
           {
             id: "v3",
             model: "nano-banana-2.1",
@@ -304,6 +305,7 @@ describe("design and versions", () => {
       await screen.findByRole("radio", { name: /Revision 0.*Buyer saw this/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: /Revision 1/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Candidate B/ })).toBeInTheDocument();
   });
 
   it("shows the buyer's photo and the problem when it needs a clearer photo", async () => {

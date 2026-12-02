@@ -98,10 +98,12 @@ export function versionLabels(order: Order): Map<string, string> {
   let candidates = 0;
   let revisions = 0;
   for (const version of order.versions) {
-    if (version.id === firstProof?.version) labels.set(version.id, "Revision 0");
-    else if (firstProof && version.made_at > firstProof.at)
+    if (firstProof && version.made_at > firstProof.at) {
       labels.set(version.id, `Revision ${++revisions}`);
-    else labels.set(version.id, `Candidate ${String.fromCharCode(65 + candidates++)}`);
+      continue;
+    }
+    const candidate = `Candidate ${String.fromCharCode(65 + candidates++)}`;
+    labels.set(version.id, version.id === firstProof?.version ? "Revision 0" : candidate);
   }
   return labels;
 }
