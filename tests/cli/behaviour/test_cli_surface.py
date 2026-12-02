@@ -43,6 +43,7 @@ def test_top_level_help_documents_every_environment_variable() -> None:
         "PRINTIFY_API_TOKEN",
         "ETSY_LISTINGS_BACKUP_PASSWORD",
         "ETSY_LISTINGS_RESTIC_BINARY",
+        "ETSY_LISTINGS_SERVER",
         "NO_COLOR",
         "FORCE_COLOR",
     ):
@@ -51,7 +52,7 @@ def test_top_level_help_documents_every_environment_variable() -> None:
 
 def test_top_level_help_lists_every_command() -> None:
     output = _help()
-    for command in ("setup", "plan", "apply", "new", "ui", "marigold", "backup"):
+    for command in ("setup", "plan", "apply", "new", "ui", "marigold", "backup", "design"):
         assert command in output
 
 

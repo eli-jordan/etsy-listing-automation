@@ -14,6 +14,8 @@ from etsy_listings.cli.auth import ALL_PARTS as ALL_AUTH_PARTS
 from etsy_listings.cli.auth import Part as AuthPart
 from etsy_listings.cli.auth import run_auth
 from etsy_listings.cli.backup import app as backup_app
+from etsy_listings.cli.design import SERVER_ENV_VAR
+from etsy_listings.cli.design import app as design_app
 from etsy_listings.cli.marigold import app as marigold_app
 from etsy_listings.cli.new import run_new
 from etsy_listings.cli.options import RootOption, open_workspace
@@ -54,6 +56,7 @@ _ENVIRONMENT = {
     PRINTIFY_TOKEN_VAR: "the Printify API token",
     BACKUP_PASSWORD_VAR: "the backup repository's password",
     RESTIC_BINARY_ENV_VAR: "a restic to run instead of the pinned download",
+    SERVER_ENV_VAR: "the running server `design` commands call (http://localhost:8000)",
     "NO_COLOR": "turn off the colour swatches apply prints",
     "FORCE_COLOR": "print them when stdout is not a terminal, as in cygwin",
 }
@@ -74,6 +77,7 @@ workspace .env, which the process environment overrides. See docs/guides/setup.m
 app = typer.Typer(no_args_is_help=True, epilog=EPILOG)
 app.add_typer(marigold_app, name="marigold")
 app.add_typer(backup_app, name="backup")
+app.add_typer(design_app, name="design")
 
 
 @app.callback(epilog=EPILOG)
