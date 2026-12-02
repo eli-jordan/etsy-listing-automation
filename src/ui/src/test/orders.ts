@@ -82,7 +82,6 @@ export function orderPage(
       blocked_reason: null,
       ...order,
     },
-    folder: `orders/${receipt}`,
     questions: [
       { id: "photo", type: "photo", label: "Photo of your pet" },
       { id: "name", type: "text", label: "Name on shirt" },

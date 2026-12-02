@@ -102,8 +102,6 @@ class OrderPage(BaseModel):
     (oldest first) and the order's design runs (oldest first)."""
 
     order: Order
-    folder: str
-    """The order's folder in the workspace, where ``versions/<id>.png`` are."""
     questions: list[OrderQuestion]
     """The listing's questions now; empty once the listing is gone."""
     listing_mockup: ProofMockup | None
@@ -374,7 +372,6 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
     custom = _custom_listing(workspace, order.listing)
     return OrderPage(
         order=order,
-        folder=workspace.order_dir(receipt).relative_to(workspace.root).as_posix(),
         questions=[
             OrderQuestion(id=q.id, type=q.type, label=q.label)
             for q in (custom.questions if custom else [])

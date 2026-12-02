@@ -6805,10 +6805,6 @@
             "title": "Colour Slug",
             "type": "string"
           },
-          "folder": {
-            "title": "Folder",
-            "type": "string"
-          },
           "listing_mockup": {
             "anyOf": [
               {
@@ -6856,7 +6852,6 @@
         },
         "required": [
           "order",
-          "folder",
           "questions",
           "listing_mockup",
           "colour_slug",

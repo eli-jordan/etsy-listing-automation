@@ -5575,8 +5575,6 @@ export interface components {
     OrderPage: {
       /** Colour Slug */
       colour_slug: string;
-      /** Folder */
-      folder: string;
       listing_mockup: components["schemas"]["ProofMockup"] | null;
       order: components["schemas"]["Order"];
       presentation: components["schemas"]["Presentation"];

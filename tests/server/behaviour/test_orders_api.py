@@ -179,7 +179,7 @@ def test_the_order_page_carries_its_versions_timeline_and_next_card(
     assert triggers == ["intake", "run_requested", "photo_checked", "run_finished"]
 
 
-def test_the_order_page_names_the_listing_s_questions_mockup_and_the_order_folder(
+def test_the_order_page_names_the_listing_s_questions_and_mockup(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     edit_listing(
@@ -198,7 +198,6 @@ def test_the_order_page_names_the_listing_s_questions_mockup_and_the_order_folde
 
     assert body["questions"] == [{"id": "photo", "type": "photo", "label": "Photo of your pet"}]
     assert body["listing_mockup"] == {"template": "flat-lay-01", "position": None}
-    assert body["folder"] == f"orders/{RECEIPT}"
 
 
 def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(

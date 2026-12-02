@@ -1,6 +1,6 @@
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
-import { mockupPreviewUrl } from "../../api/mockupPreviews";
+import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
 import { buyerPhoto, modelName, versionLabels } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
@@ -29,7 +29,7 @@ function Mockup({
   const src =
     choice &&
     mockupPreviewUrl(
-      `${page.folder}/versions/${version.id}.png`,
+      orderDesign(order.receipt, `versions/${version.id}.png`),
       choice.template,
       page.colour_slug,
       choice.position ?? null,
