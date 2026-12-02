@@ -1,7 +1,7 @@
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { orderImageUrl, syncOrders, type OrderRow } from "../api/orders";
+import { orderImageUrl, syncOrders, type OrderList, type OrderRow } from "../api/orders";
 import { useNow } from "../hooks/useNow";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
@@ -94,11 +94,7 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
   );
 }
 
-function SyncButton({
-  onSynced,
-}: {
-  onSynced: (list: Awaited<ReturnType<typeof syncOrders>>) => void;
-}) {
+function SyncButton({ onSynced }: { onSynced: (list: OrderList) => void }) {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
 
