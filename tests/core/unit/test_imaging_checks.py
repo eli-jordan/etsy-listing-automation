@@ -40,8 +40,9 @@ def test_the_key_colour_is_read_from_the_corners(hex_key: str, key: tuple[int, i
     assert key_colour(pixels) == key
 
 
-def test_a_2k_design_on_its_key_colour_passes() -> None:
-    assert design_problems(key_design()) == []
+@pytest.mark.parametrize("size", [(1856, 2304), (1536, 2048)], ids=["nano-banana", "gpt-image"])
+def test_a_2k_design_on_its_key_colour_passes(size: tuple[int, int]) -> None:
+    assert design_problems(key_design(size=size)) == []
 
 
 def test_a_design_with_no_key_colour_left_cannot_be_cut_out() -> None:
@@ -59,7 +60,7 @@ def test_artwork_touching_the_canvas_edge_is_named() -> None:
 def test_a_design_below_2k_is_named_with_its_size() -> None:
     problems = design_problems(key_design(size=(928, 1152)))
 
-    assert problems == ["928x1152 is below 2K: the short side needs at least 1800 px."]
+    assert problems == ["928x1152 is below 2K: the short side needs at least 1536 px."]
 
 
 def test_a_print_file_needs_transparency_not_a_key_colour() -> None:

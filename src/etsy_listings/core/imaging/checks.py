@@ -25,8 +25,9 @@ KEY_TOLERANCE: Final = 110
 """How far a background corner may sit from the pure key colour."""
 ART_DISTANCE: Final = 120
 """Pixels this far from the key colour are artwork."""
-FULL_2K: Final = 1800
-"""The short side of the generator's 2K output (1856x2304 at 4:5); a 1K answer is 928 wide."""
+FULL_2K: Final = 1536
+"""The shorter short side of the two generators' 2K output: GPT Image 2's 1536x2048, beside
+Nano Banana's 1856x2304. A 1K answer is 928 or 1024 wide."""
 EDGE_BAND: Final = 4
 """Pixels along each side where artwork counts as touching the edge."""
 EDGE_SPECKS: Final = 12

@@ -136,7 +136,7 @@ def test_an_image_that_fails_the_checks_keeps_its_warning(
     assert response.status_code == 201
     [version] = OrderStore(workspace).require(RECEIPT).versions
     assert version.warning == (
-        "The markings are approximate. 928x1152 is below 2K: the short side needs at least 1800 px."
+        "The markings are approximate. 928x1152 is below 2K: the short side needs at least 1536 px."
     )
 
 
@@ -208,7 +208,7 @@ def test_check_answers_the_problems_the_app_sees(workspace: Workspace, client: T
 
     assert check(key_design()).json() == {"problems": []}
     assert check(key_design(size=(928, 1152))).json() == {
-        "problems": ["928x1152 is below 2K: the short side needs at least 1800 px."]
+        "problems": ["928x1152 is below 2K: the short side needs at least 1536 px."]
     }
     assert check(b"not a png").status_code == 422
 
