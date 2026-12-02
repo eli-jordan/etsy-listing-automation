@@ -160,14 +160,16 @@
     flex: 0 0 auto;
   }
 
+  /* Six page links and Admin stack within a 390px-tall screen. */
   .nav-item {
     flex: 0 0 auto;
     width: 100%;
-    min-height: 52px;
+    min-height: 44px;
+    padding-block: 3px;
   }
 
   .nav-item svg {
-    padding: 3px 14px;
+    padding: 1px 14px;
   }
 
   /* The page keeps portrait's gutters, so a bar that bleeds to the screen
