@@ -948,7 +948,7 @@ print-anyway hours, revisions, design-run limits and budgets, and which
 common copy with the `buyer-message` target; `core/application/buyer_messages.py`
 fills their placeholders and no AI rewrites them.
 
-**The orders store** (planned). Each custom order is a folder in the workspace,
+**The orders store**. Each custom order is a folder in the workspace,
 `orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
 days and must survive restarts: `order.json` is the snapshot, `events.jsonl`
 the append-only history the timeline reads, beside the buyer's photo, the
@@ -957,7 +957,11 @@ versions, the sent proofs, the print file and each design run's files
 model with a schema version, a per-order lock and an atomic snapshot write;
 events append under the same lock and a reader tolerates a torn last line.
 Every status change goes through one transition table,
-`core/orders/transitions.py`; nothing else writes `status`.
+`core/orders/transitions.py`; nothing else writes `status`, and the store
+refuses a status change that comes without its status event.
+`core/orders/presentation.py` maps the internal states to what the seller
+sees (label, Needs you / Waiting / Done, the stepper stage and the Next card),
+so the API and the UI agree.
 
 **The scheduler** (planned). One APScheduler `BackgroundScheduler` with an
 in-memory job store, started and stopped in the FastAPI lifespan beside the
