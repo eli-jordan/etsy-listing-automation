@@ -10789,7 +10789,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description A design outside the workspace or not an image, or a malformed position */
+      /** @description A design that is not an order's picture or a listing's image, or a malformed position */
       422: {
         headers: {
           [name: string]: unknown;
@@ -10829,7 +10829,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description A design outside the workspace or not an image, or a malformed position */
+      /** @description A design that is not an order's picture or a listing's image, or a malformed position */
       422: {
         headers: {
           [name: string]: unknown;

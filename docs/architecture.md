@@ -1076,7 +1076,9 @@ a listing). `MockupPicker` composes them for a listing's proof mockup and an
 order's own mockup; its value has the shape of `ProofMockup`, so `null` in
 order mode is the listing's. Its pictures come from `GET /api/mockup-preview`
 (`server/api/mockup_previews.py`): one design file, named by its workspace
-path and confined to the workspace like any ref, on a template at a colour
+path and allowed only where `Workspace.mockup_design` says (an order's
+`photo/` and `versions/` through `order_image`, or a listing's own images,
+where its samples live), on a template at a colour
 and a `template_positions`-shaped position, through `saved_scene`; `/artwork`
 serves the file as Position mode draws it under a drag.
 
