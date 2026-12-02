@@ -164,7 +164,7 @@ def refuse(message: str, *, command: str) -> NoReturn:
 
 def announce_gitignore(root: Path) -> None:
     if scaffold.update_gitignore(root):
-        typer.echo("  wrote .gitignore (.env, .auth/ and .cache/ stay out of git)")
+        typer.echo("  wrote .gitignore (.env, .auth/, .cache/ and .state/ stay out of git)")
 
 
 def _default_reuse_message(prompt: CredentialPrompt) -> str:

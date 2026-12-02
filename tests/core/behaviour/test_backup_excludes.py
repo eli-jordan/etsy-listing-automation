@@ -75,6 +75,7 @@ WRITERS: dict[str, tuple[str, str]] = {
 
 KEPT = (
     ".env",
+    ".state/schedule.json",
     ".cache/staging/s1/uploads/5f2b0c4e.png",
     "mockup-templates/tees/_renderer/maps/generations/g1/placement.npz",
     "mockup-templates/tees/.hidden-but-real.png",
