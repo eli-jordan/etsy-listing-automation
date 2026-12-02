@@ -5573,6 +5573,8 @@ export interface components {
      *     (oldest first) and the order's design runs (oldest first).
      */
     OrderPage: {
+      /** Colour Slug */
+      colour_slug: string;
       /** Folder */
       folder: string;
       listing_mockup: components["schemas"]["ProofMockup"] | null;

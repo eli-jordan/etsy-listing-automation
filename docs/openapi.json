@@ -6801,6 +6801,10 @@
       "OrderPage": {
         "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
         "properties": {
+          "colour_slug": {
+            "title": "Colour Slug",
+            "type": "string"
+          },
           "folder": {
             "title": "Folder",
             "type": "string"
@@ -6855,6 +6859,7 @@
           "folder",
           "questions",
           "listing_mockup",
+          "colour_slug",
           "presentation",
           "stages",
           "timeline",
