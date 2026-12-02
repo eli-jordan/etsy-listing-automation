@@ -16,6 +16,7 @@ import {
 import type { MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
+import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { PhoneSheet } from "../../phone/PhoneSheet";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
@@ -32,8 +33,6 @@ import {
 } from "./focus";
 import * as edits from "./mediaEdits";
 import { type Positions, positionSignature } from "./positions/document";
-import { PositionControls, PositionNote } from "./positions/PositionControls";
-import { PositionStage } from "./positions/PositionStage";
 import type { LiveSource } from "./positions/useLiveScene";
 import {
   type Positioning,
@@ -191,10 +190,11 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush }: Props) 
       view={view}
       positioning={positioning}
       source={liveSource(detail, focus)}
-      onOpen={setLightboxIndex}
-      onToggle={toggleFocused}
+      opener={reelOpener(view, setLightboxIndex)}
+      emptyText={emptyStageText(phone)}
       phone={phone}
       adjustScreen={upright}
+      actions={view === null ? null : <ToggleButton view={view} onToggle={toggleFocused} />}
     />
   );
 
@@ -351,150 +351,6 @@ function AdjustScreen({
   );
 }
 
-function StagePicture({
-  src,
-  alt,
-  positioning,
-}: {
-  src: string;
-  alt: string;
-  positioning: Positioning | null;
-}) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const attempt = `${positioning?.attempt ?? 0}:${src}`;
-  if (failed === attempt) {
-    return (
-      <span className="image-placeholder">
-        {positioning?.waiting === true
-          ? "This picture will appear when preparation finishes"
-          : "This picture could not load"}
-      </span>
-    );
-  }
-  return (
-    <img
-      key={attempt}
-      src={src}
-      alt={alt}
-      onError={() => {
-        setFailed(attempt);
-        positioning?.recheck();
-      }}
-    />
-  );
-}
-
-function emptyStageText(phone: boolean): string {
-  return phone ? "Tap an image in the gallery to see it here" : "Point at something on the left";
-}
-
-function PreviewPane({
-  view,
-  positioning,
-  source,
-  onOpen,
-  onToggle,
-  phone,
-  adjustScreen,
-}: {
-  view: FocusView | null;
-  positioning: Positioning | null;
-  source: LiveSource | null;
-  onOpen: (index: number) => void;
-  onToggle: () => void;
-  phone: boolean;
-  /** The foot stays the same with the switch on or off, so no Add or Remove
-   * (the reel's bar removes) appears as it turns off. */
-  adjustScreen: boolean;
-}) {
-  const adjusting = positioning?.on === true ? positioning : null;
-  return (
-    <div className="preview-pane">
-      <div className="preview-stage preview-stage--large">
-        {view === null && (
-          <div className="image-placeholder">
-            <span>{emptyStageText(phone)}</span>
-          </div>
-        )}
-        {view?.kind === "video" && (
-          /* A click on a clip plays or seeks: its own controls (ADR-0045). */
-          <video
-            key={view.picture}
-            className="preview-stage__video"
-            {...(phone ? { "data-swipe-ignore": "" } : {})}
-            src={view.picture}
-            aria-label={view.title}
-            controls
-            playsInline
-            preload="metadata"
-          />
-        )}
-        {view?.kind === "image" && adjusting !== null && source !== null && (
-          <PositionStage
-            positioning={adjusting}
-            composite={view.picture}
-            title={view.title}
-            source={source}
-          />
-        )}
-        {view?.kind === "image" && adjusting === null && (
-          <button
-            type="button"
-            className="preview-stage__open"
-            title={
-              view.reelIndex !== null
-                ? "Open the listing's images at full size"
-                : "Add it to the listing to open it at full size"
-            }
-            onClick={() => {
-              if (view.reelIndex !== null) onOpen(view.reelIndex);
-            }}
-          >
-            <StagePicture src={view.picture} alt={view.title} positioning={positioning} />
-          </button>
-        )}
-      </div>
-
-      <div className={positioning === null ? "preview-foot" : "preview-foot tp-foot"}>
-        {view !== null && (
-          <>
-            <span className="preview-meta">
-              <span className="preview-meta__title">{view.title}</span>
-              <span className="preview-meta__path">{view.path}</span>
-              {view.notes.map((note) => (
-                <span
-                  key={note.message}
-                  className={`preview-meta__note preview-meta__note--${note.severity}`}
-                >
-                  {note.message}
-                </span>
-              ))}
-              <PositionNote note={positioning?.note ?? null} />
-            </span>
-            <FootActions positioning={positioning} adjustScreen={adjustScreen}>
-              <button
-                type="button"
-                className={
-                  view.reelIndex !== null
-                    ? "btn-like btn-like--ghost btn-sm"
-                    : "btn-like btn-like--primary btn-sm"
-                }
-                onClick={onToggle}
-              >
-                {view.reelIndex !== null ? "Remove from listing" : "+ Add to listing"}
-              </button>
-            </FootActions>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function templateEntries(detail: ListingDetail, template: string): number {
-  return detail.media.filter((e) => typeof e !== "string" && e.template === template).length;
-}
-
 function listingScene(detail: ListingDetail, saved: Positions | null | undefined) {
   const signatures = Object.fromEntries(
     Object.entries(saved ?? {}).map(([template, entry]) => [template, positionSignature(entry)]),
@@ -514,16 +370,39 @@ function liveSource(detail: ListingDetail, focus: Focus | null): LiveSource | nu
   };
 }
 
-function FootActions({
-  positioning,
-  adjustScreen,
-  children,
-}: {
-  positioning: Positioning | null;
-  adjustScreen: boolean;
-  children: ReactNode;
-}) {
-  if (positioning === null) return <span className="preview-actions">{children}</span>;
-  if (adjustScreen) return <PositionControls positioning={positioning} />;
-  return <PositionControls positioning={positioning}>{children}</PositionControls>;
+function emptyStageText(phone: boolean): string {
+  return phone ? "Tap an image in the gallery to see it here" : "Point at something on the left";
+}
+
+function reelOpener(view: FocusView | null, onOpen: (index: number) => void): PaneOpener {
+  const reelIndex = view?.reelIndex ?? null;
+  return {
+    title:
+      reelIndex !== null
+        ? "Open the listing's images at full size"
+        : "Add it to the listing to open it at full size",
+    onOpen: () => {
+      if (reelIndex !== null) onOpen(reelIndex);
+    },
+  };
+}
+
+function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className={
+        view.reelIndex !== null
+          ? "btn-like btn-like--ghost btn-sm"
+          : "btn-like btn-like--primary btn-sm"
+      }
+      onClick={onToggle}
+    >
+      {view.reelIndex !== null ? "Remove from listing" : "+ Add to listing"}
+    </button>
+  );
+}
+
+function templateEntries(detail: ListingDetail, template: string): number {
+  return detail.media.filter((e) => typeof e !== "string" && e.template === template).length;
 }
