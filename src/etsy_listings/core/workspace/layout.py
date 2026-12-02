@@ -52,6 +52,20 @@ LISTING_TEMPLATES_DIR = "listing-templates"
 template. A sibling of :data:`LISTINGS_DIR`, never inside it, which is what
 keeps a listing template out of listing discovery, ``plan --all`` and deploy
 without a filter anywhere (spec, *Product invariants* 1)."""
+ORDERS_DIR = "orders"
+"""ADR-0063: one folder per custom order, ``orders/<receipt_id>/``. Workspace data,
+not cache: an order is the seller's real state and lasts days."""
+
+# Per custom order, inside ORDERS_DIR/<receipt_id>/
+ORDER_FILE = "order.json"
+"""The snapshot, written atomically under the order's lock."""
+ORDER_EVENTS_FILE = "events.jsonl"
+"""Append-only history, one JSON event per line; the order page's timeline reads it."""
+ORDER_PHOTO_DIR = "photo"
+ORDER_VERSIONS_DIR = "versions"
+ORDER_PROOFS_DIR = "proofs"
+ORDER_PRINT_DIR = "print"
+ORDER_RUNS_DIR = "runs"
 
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"

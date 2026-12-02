@@ -389,6 +389,26 @@ class Workspace:
     def batch_upload_file(self, batch: str, sha256: str) -> Path:
         return self.batch_dir(batch) / layout.STAGING_UPLOADS_DIR / f"{_segment(sha256)}.png"
 
+    # Custom orders (ADR-0063): workspace data, one folder per Etsy receipt id.
+
+    def orders_dir(self) -> Path:
+        return self.root / layout.ORDERS_DIR
+
+    def order_dir(self, receipt: int) -> Path:
+        return self.orders_dir() / str(receipt)
+
+    def order_file(self, receipt: int) -> Path:
+        return self.order_dir(receipt) / layout.ORDER_FILE
+
+    def order_events_file(self, receipt: int) -> Path:
+        return self.order_dir(receipt) / layout.ORDER_EVENTS_FILE
+
+    def order_receipts(self) -> list[int]:
+        parent = self.orders_dir()
+        if not parent.is_dir():
+            return []
+        return sorted(int(p.name) for p in parent.iterdir() if p.is_dir() and p.name.isdigit())
+
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
         parent = self.cache(directory)
         if not parent.is_dir():
