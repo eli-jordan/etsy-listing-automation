@@ -1045,6 +1045,12 @@ clear of the edge, 2K), keeping a failure in the version's warning. A run that
 stopped to ask still takes writes, since the seller answers in its thread; the
 first records `resumed_at`. `photo-crop` saves the crop and the `needs_photo`
 sentence on the run, which its end applies through `photo_checked`.
+The Design editor's *Work on this with an agent* opens the same skill with
+`T3Client.open_thread` (`thread start` without `--wait` or an output schema)
+as an `interactive` run: the queue never starts or ends it and the order's
+status stays, but it takes writes like a running run until the buyer approves
+or the order is cancelled, and its `agent_run` event at the start carries the
+thread's link.
 
 **The orders API**. `server/api/orders.py` serves the Custom orders page and
 the order page: `GET /api/orders` lists each order with its presentation, the
