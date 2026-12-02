@@ -6,8 +6,10 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from etsy_listings.core.application.dependencies import ClientFactories
+from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.application.orders.intake import take_in_receipts
 from etsy_listings.core.application.scheduler import TimedJob
+from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.workspace.workspace import Workspace
 
 HOUR = timedelta(hours=1)
@@ -16,6 +18,7 @@ HOUR = timedelta(hours=1)
 def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[TimedJob, ...]:
     """Built once per app; a client resolves its credentials only when it calls out."""
     receipts = clients.etsy_receipts(workspace.root)
+    runs = DesignRuns(workspace, T3Client(clients.cli_host))
 
     def etsy_receipts() -> None:
         """Intake of new paid receipts on custom listings, and cancellations."""
@@ -29,8 +32,11 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         TimedJob(
             "deadlines", timedelta(minutes=10), deadlines, label="Checking custom order deadlines"
         ),
-        TimedJob("design_runs", timedelta(minutes=1), design_runs, label="Starting design runs"),
-        TimedJob("blocked_retry", HOUR, blocked_retry, label="Retrying blocked design runs"),
+        # Starts queued runs up to the concurrency limit; a run past its time limit is
+        # stopped by its own deadline, which kills the process tree.
+        TimedJob("design_runs", timedelta(minutes=1), runs.tick, label="Starting design runs"),
+        # Retries runs blocked because T3 Code was not running.
+        TimedJob("blocked_retry", HOUR, runs.retry_blocked, label="Retrying blocked design runs"),
         TimedJob("retention", timedelta(days=1), retention, label="Clearing old custom orders"),
     )
 
@@ -41,14 +47,6 @@ def printify_orders() -> None:
 
 def deadlines() -> None:
     """Reminders and print-anyway at the stated hours."""
-
-
-def design_runs() -> None:
-    """Starts queued design runs up to the concurrency limit and times out stuck ones."""
-
-
-def blocked_retry() -> None:
-    """Retries design runs blocked because T3 Code was not running."""
 
 
 def retention() -> None:

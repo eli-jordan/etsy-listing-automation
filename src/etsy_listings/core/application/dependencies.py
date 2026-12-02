@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from etsy_listings.core import connections
+from etsy_listings.core.ai.host import LOCAL_CLI_HOST, CliHost
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.etsy.listings import EtsyListingClient
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient
@@ -59,6 +60,9 @@ class ClientFactories:
     etsy_receipts: Callable[[Path], EtsyReceiptClient]
     etsy_upload: Callable[[str], bytes]
     """A buyer's upload from its public URL on a receipt; no credentials."""
+    cli_host: CliHost
+    """Runs local commands: ``t3`` for design runs (AGENTS.md: external commands go through
+    a ``CliHost``)."""
 
 
 DEFAULT_CLIENTS = ClientFactories(
@@ -69,6 +73,7 @@ DEFAULT_CLIENTS = ClientFactories(
     etsy_market=default_market_client,
     etsy_receipts=connections.etsy_receipt_client,
     etsy_upload=fetch_upload,
+    cli_host=LOCAL_CLI_HOST,
 )
 """The real clients, built by ``connections``: what every real host passes."""
 

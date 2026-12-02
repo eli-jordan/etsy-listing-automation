@@ -17,6 +17,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
+from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.clients.etsy.receipts import (
     EtsyReceiptClient,
     Receipt,
@@ -206,7 +207,7 @@ class _Intake:
         if order.status == "paid":
             if not any(event.kind == "order" for event in self.store.events(order.receipt)):
                 self.store.append(order.receipt, _placed(order, self._photo_count(order.receipt)))
-            transitions.run_requested(self.store, order.receipt, job="photo-check", at=self.at)
+            request_run(self.store.workspace, order.receipt, job="photo-check", at=self.at)
         return "created" if created else "unchanged"
 
     def _create(self, receipt: Receipt, items: Sequence[_Item]) -> bool:
