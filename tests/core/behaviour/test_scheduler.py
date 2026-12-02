@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -108,3 +109,80 @@ def test_a_job_runs_again_each_time_its_interval_passes(workspace: Workspace) ->
         workspace, FixedClock(START), TimedJob("tick", timedelta(seconds=0.05), probe, label="Tick")
     ):
         assert probe.wait_for(3)
+
+
+def test_a_job_due_while_a_backup_pauses_jobs_runs_after_the_pause(workspace: Workspace) -> None:
+    gate = JobGate()
+    gate.pause()
+    probe = Probe()
+    job = TimedJob("receipts", HOUR, probe, label="Checking receipts")
+    with running(workspace, FixedClock(START), job, gate=gate):
+        assert not probe.wait_for(1, timeout=STAYS_OUT)
+        gate.resume()
+        assert probe.wait_for(1)
+
+
+def test_stopping_the_gate_drops_a_job_still_waiting_for_the_pause(workspace: Workspace) -> None:
+    gate = JobGate()
+    gate.pause()
+    probe = Probe()
+    clock = FixedClock(START)
+    with running(workspace, clock, TimedJob("receipts", HOUR, probe, label="Receipts"), gate=gate):
+        gate.stop()
+    assert probe.runs == 0
+
+    clock.now = START + timedelta(minutes=1)
+    with running(workspace, clock, TimedJob("receipts", HOUR, probe, label="Receipts")):
+        assert probe.wait_for(1), "a job the gate dropped is still due at the next start"
+
+
+class Failing(Probe):
+    def __call__(self) -> None:
+        super().__call__()
+        raise RuntimeError("Etsy was down")
+
+
+def test_a_failing_job_is_logged_and_the_others_keep_running(
+    workspace: Workspace, caplog: pytest.LogCaptureFixture
+) -> None:
+    failing, other = Failing(), Probe()
+    tick = timedelta(seconds=0.05)
+    with (
+        caplog.at_level(logging.ERROR),
+        running(
+            workspace,
+            FixedClock(START),
+            TimedJob("printify", tick, failing, label="Printify"),
+            TimedJob("receipts", tick, other, label="Receipts"),
+        ),
+    ):
+        assert other.wait_for(3)
+        assert failing.wait_for(3), "a failure stopped the failing job's own schedule"
+    assert "'printify'" in caplog.text
+    assert "Etsy was down" in caplog.text
+
+
+def test_a_failed_run_does_not_count_as_completed(workspace: Workspace) -> None:
+    clock = FixedClock(START)
+    failing = Failing()
+    with running(workspace, clock, TimedJob("printify", HOUR, failing, label="Printify")):
+        assert failing.wait_for(1)
+
+    clock.now = START + timedelta(minutes=1)
+    retried = Probe()
+    with running(workspace, clock, TimedJob("printify", HOUR, retried, label="Printify")):
+        assert retried.wait_for(1)
+
+
+def test_an_unreadable_schedule_runs_every_job_once_at_start(
+    workspace: Workspace, caplog: pytest.LogCaptureFixture
+) -> None:
+    workspace.schedule_file().parent.mkdir(parents=True)
+    workspace.schedule_file().write_bytes(b"{not json")
+    probe = Probe()
+    with (
+        caplog.at_level(logging.WARNING),
+        running(workspace, FixedClock(START), TimedJob("receipts", HOUR, probe, label="Receipts")),
+    ):
+        assert probe.wait_for(1)
+    assert "schedule.json is unreadable" in caplog.text
