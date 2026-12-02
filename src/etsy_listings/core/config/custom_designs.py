@@ -1,0 +1,107 @@
+"""``settings.yaml``'s ``custom_designs:`` section (customizable designs
+technical design, *Shop-wide settings*), and the buyer message kinds it names
+a template for."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Final, Literal, Self, get_args
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+BuyerMessageKind = Literal["proof", "revised-proof", "photo-request", "reminder", "printing-notice"]
+"""design.md, *Buyer messages*: one shop-wide template per kind."""
+
+BUYER_MESSAGE_KINDS: Final[tuple[BuyerMessageKind, ...]] = get_args(BuyerMessageKind)
+
+DEFAULT_MESSAGE_REFS: Final[dict[BuyerMessageKind, str]] = {
+    kind: f"common-copy/buyer-message-{kind}.md" for kind in BUYER_MESSAGE_KINDS
+}
+"""The shop's default templates, which `setup` seeds into ``common-copy/``."""
+
+
+def _absent_is_empty(value: object) -> object:
+    return {} if value is None else value
+
+
+class DesignRunSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
+
+    max_concurrent: int = Field(10, ge=1)
+    """Design agent runs at once (plan P9: the technical design's default)."""
+    timeout_minutes: int = Field(20, ge=1)
+    """The wall-clock limit the app enforces on a run."""
+    t3_project: str | None = None
+    """The T3 project rooted at the workspace."""
+    provider: str | None = None
+    model: str | None = None
+    options: dict[str, str] = {}
+    """Passed to ``t3 thread start`` as ``--option key=value``."""
+
+
+class DesignBudgetSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    max_generations: int = Field(8, ge=1)
+    max_spend: Decimal = Field(Decimal("0.60"), ge=0, decimal_places=2)
+    """US dollars, as Kie and Kittl bill."""
+
+
+class UpscalerSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    model: str | None = None
+    """The Real-ESRGAN model; the upscaler spike (plan PR 16) picks the default."""
+
+
+class CustomDesignsSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
+
+    reply_within_hours: int = Field(24, ge=1)
+    """Stated to the buyer in each proof; the reminder is drafted after it (P5)."""
+    print_anyway_after_hours: int = Field(48, ge=1)
+    """The latest proof counts as approved after it. Never shown to the buyer (P5)."""
+    free_revisions: int = Field(2, ge=0)
+    processing_profile_id: int | None = None
+    """The 3 to 7 day processing profile, created once by the app."""
+    design_runs: DesignRunSettings = Field(default_factory=DesignRunSettings)
+    budget: DesignBudgetSettings = Field(default_factory=DesignBudgetSettings)
+    upscaler: UpscalerSettings = Field(default_factory=UpscalerSettings)
+    messages: dict[BuyerMessageKind, str] = Field(
+        default_factory=lambda: dict(DEFAULT_MESSAGE_REFS)
+    )
+    """Which ``common-copy/`` file each buyer message uses."""
+
+    _design_runs_absent = field_validator("design_runs", mode="before")(_absent_is_empty)
+    _budget_absent = field_validator("budget", mode="before")(_absent_is_empty)
+    _upscaler_absent = field_validator("upscaler", mode="before")(_absent_is_empty)
+
+    @field_validator("messages", mode="before")
+    @classmethod
+    def _over_the_defaults(cls, value: object) -> object:
+        """A written ``messages:`` names only the templates it changes."""
+        if value is None:
+            return dict(DEFAULT_MESSAGE_REFS)
+        if isinstance(value, dict):
+            return {**DEFAULT_MESSAGE_REFS, **value}
+        return value
+
+    @field_validator("messages")
+    @classmethod
+    def _common_copy_refs(
+        cls, messages: dict[BuyerMessageKind, str]
+    ) -> dict[BuyerMessageKind, str]:
+        for kind, ref in messages.items():
+            if not ref.startswith("common-copy/"):
+                raise ValueError(f"{kind}: {ref!r} must be a file under common-copy/")
+        return messages
+
+    @model_validator(mode="after")
+    def _print_anyway_after_the_stated_time(self) -> Self:
+        if self.print_anyway_after_hours < self.reply_within_hours:
+            raise ValueError(
+                f"print_anyway_after_hours ({self.print_anyway_after_hours}) is shorter than "
+                f"reply_within_hours ({self.reply_within_hours}); a design must not print "
+                f"before the time the buyer was told they have to reply"
+            )
+        return self
