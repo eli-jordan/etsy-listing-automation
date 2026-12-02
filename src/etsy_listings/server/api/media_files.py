@@ -53,7 +53,7 @@ def common_media_file(request: Request, name: str) -> FileResponse:
     """The shared file at its own size, for the preview pane and the
     lightbox -- the bytes as they sit on disk, which are exactly what Etsy
     would receive."""
-    return _file(_existing(app_state.workspace(request).common_media_file(name), name))
+    return serve_file(_existing(app_state.workspace(request).common_media_file(name), name))
 
 
 @router.get(
@@ -91,7 +91,9 @@ def listing_media_thumbnail(request: Request, listing: str, path: str) -> Respon
 
 @router.get("/api/listings/{listing}/media-files/{path:path}/file")
 def listing_media_file(request: Request, listing: str, path: str) -> FileResponse:
-    return _file(_existing(app_state.workspace(request).listing_media_file(listing, path), path))
+    return serve_file(
+        _existing(app_state.workspace(request).listing_media_file(listing, path), path)
+    )
 
 
 @router.get("/api/listing-templates/{template}/media-files", response_model=list[MediaFileSummary])
@@ -129,7 +131,7 @@ def listing_template_media_thumbnail(request: Request, template: str, path: str)
 @router.get("/api/listing-templates/{template}/media-files/{path:path}/file")
 def listing_template_media_file(request: Request, template: str, path: str) -> FileResponse:
     workspace = app_state.workspace(request)
-    return _file(_existing(workspace.listing_template_media_file(template, path), path))
+    return serve_file(_existing(workspace.listing_template_media_file(template, path), path))
 
 
 def _summary(path: Path, directory: Path, *, file: str, ref: str) -> MediaFileSummary:
@@ -152,7 +154,7 @@ def _thumbnail(path: Path) -> Response:
     return thumbnail_response(path)
 
 
-def _file(path: Path) -> FileResponse:
+def serve_file(path: Path) -> FileResponse:
     """The file as-is; `FileResponse` answers ``Range`` with ``206`` for ``<video>`` seeking."""
     return FileResponse(
         path,
