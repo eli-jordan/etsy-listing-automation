@@ -10101,6 +10101,114 @@
         "title": "ScoredListing",
         "type": "object"
       },
+      "Sent": {
+        "properties": {
+          "duplicate": {
+            "title": "Duplicate",
+            "type": "boolean"
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof"
+          },
+          "status": {
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "proof",
+          "duplicate"
+        ],
+        "title": "Sent",
+        "type": "object"
+      },
+      "SentMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "message_id": {
+            "minLength": 1,
+            "title": "Message Id",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt",
+          "message_id",
+          "kind",
+          "text"
+        ],
+        "title": "SentMessage",
+        "type": "object"
+      },
       "SeoProposalSnapshot": {
         "description": "The generation inputs, frozen before the provider starts: the\nrequest's fields but the image, plus the design's name and content hash.",
         "properties": {
@@ -14730,6 +14838,86 @@
           }
         },
         "summary": "Capture Messages",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/extension/sent": {
+      "post": {
+        "description": "The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the\nreply clock, a reminder or an answer moves it on, anything else is logged.",
+        "operationId": "message_sent_api_extension_sent_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SentMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No custom order with that receipt"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order's status doesn't take what was sent"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Message Sent",
         "tags": [
           "extension"
         ]

@@ -1,0 +1,113 @@
+"""What the seller sent the buyer on Etsy, as the Chrome extension saw it go (technical
+design, *Sending through the extension*; design.md, *Buyer messages*).
+
+The app never sends: the seller presses Etsy's Send, and the extension reports it. A sent
+proof moves the order to ``proof_sent``, starts the reply clock and is kept in
+``proofs/<n>/``; a reminder or an answer to the buyer's question moves the order as the
+transition table says; anything else is recorded on the timeline.
+"""
+
+from __future__ import annotations
+
+import shutil
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
+
+from etsy_listings.core.application.orders.replies import known_message_ids
+from etsy_listings.core.config.custom_designs import BuyerMessageKind
+from etsy_listings.core.config.custom_listing import ProofMockup
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.model import Order, Status, new_event
+from etsy_listings.core.orders.store import OrderStore
+from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.atomic import write_json_atomic
+from etsy_listings.core.workspace.workspace import Workspace
+
+PROOF_KINDS: frozenset[BuyerMessageKind] = frozenset({"proof", "revised-proof"})
+_ANSWERING: frozenset[Status] = frozenset({"question", "awaiting_seller"})
+
+
+class SentMessage(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    receipt: int
+    message_id: str = Field(min_length=1)
+    """Etsy's id for the sent message: the same message is applied once."""
+    kind: BuyerMessageKind | None
+    """The template the panel filled, or ``None`` for the seller's own words."""
+    text: str
+    at: datetime | None = None
+    """When Etsy shows it sent; the reply clock starts there."""
+
+
+class Sent(BaseModel):
+    status: Status
+    proof: int | None
+    """``n`` of the ``proofs/<n>/`` this message recorded."""
+    duplicate: bool
+    """The message was already on the order, so nothing changed."""
+
+
+def record_sent(workspace: Workspace, sent: SentMessage, *, at: datetime) -> Sent:
+    store = OrderStore(workspace)
+    receipt = sent.receipt
+    when = sent.at or at
+    with store.lock(receipt):
+        order = store.require(receipt)
+        if sent.message_id in known_message_ids(store, receipt):
+            return Sent(status=order.status, proof=None, duplicate=True)
+        payload: dict[str, JsonValue] = {"message_id": sent.message_id, "text": sent.text}
+        proof = None
+        if sent.kind is not None:
+            payload["message"] = sent.kind
+        if sent.kind in PROOF_KINDS:
+            settings = workspace.capture_settings().custom_designs
+            order = transitions.proof_sent(store, receipt, at=when, settings=settings)
+            proof = _keep_proof(workspace, order, sent, when)
+            payload |= {"proof": proof, "versions": [order.proofs_sent[-1].version]}
+        elif sent.kind == "reminder":
+            order = transitions.reminder_sent(store, receipt, at=when)
+        elif sent.kind is None and order.status in _ANSWERING:
+            settings = workspace.capture_settings().custom_designs
+            order = transitions.question_answered(store, receipt, at=when, settings=settings)
+        store.append(receipt, new_event("seller_message", when, **payload))
+        return Sent(status=order.status, proof=proof, duplicate=False)
+
+
+def proof_mockup(workspace: Workspace, order: Order) -> ProofMockup | None:
+    """The order's own mockup, else its listing's ``proof_mockup``."""
+    if order.mockup is not None:
+        return ProofMockup(template=order.mockup.template, position=order.mockup.position)
+    try:
+        custom = workspace.load_listing(order.listing).custom
+    except (OSError, ValueError):
+        return None
+    return custom.proof_mockup if custom else None
+
+
+def _keep_proof(workspace: Workspace, order: Order, sent: SentMessage, at: datetime) -> int:
+    """``proofs/<n>/``: the design the buyer saw, and the mockup it was shown on (template,
+    position and colour, which re-render it)."""
+    n = len(order.proofs_sent)
+    version = order.proofs_sent[-1].version
+    order_dir = workspace.order_dir(order.receipt)
+    folder = order_dir / layout.ORDER_PROOFS_DIR / str(n)
+    folder.mkdir(parents=True, exist_ok=True)
+    design = order_dir / layout.ORDER_VERSIONS_DIR / f"{version}.png"
+    if design.is_file():
+        shutil.copyfile(design, folder / "design.png")
+    mockup = proof_mockup(workspace, order)
+    write_json_atomic(
+        folder / "proof.json",
+        {
+            "version": version,
+            "message_id": sent.message_id,
+            "kind": sent.kind,
+            "sent_at": at.isoformat(),
+            "colour": order.variant.colour,
+            "size": order.variant.size,
+            "mockup": None if mockup is None else mockup.model_dump(mode="json"),
+        },
+    )
+    return n

@@ -924,6 +924,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/sent": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Message Sent
+     * @description The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the
+     *     reply clock, a reminder or an answer moves it on, anything else is logged.
+     */
+    post: operations["message_sent_api_extension_sent_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/extension/version": {
     parameters: {
       query?: never;
@@ -7102,6 +7123,51 @@ export interface components {
       /** Views Per Day */
       views_per_day: number | null;
     };
+    /** Sent */
+    Sent: {
+      /** Duplicate */
+      duplicate: boolean;
+      /** Proof */
+      proof: number | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+    };
+    /** SentMessage */
+    SentMessage: {
+      /** At */
+      at?: string | null;
+      /** Kind */
+      kind: ("proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice") | null;
+      /** Message Id */
+      message_id: string;
+      /** Receipt */
+      receipt: number;
+      /** Text */
+      text: string;
+    };
     /**
      * SeoProposalSnapshot
      * @description The generation inputs, frozen before the provider starts: the
@@ -9894,6 +9960,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  message_sent_api_extension_sent_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SentMessage"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Sent"];
+        };
+      };
+      /** @description No custom order with that receipt */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order's status doesn't take what was sent */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
       /** @description Validation Error */

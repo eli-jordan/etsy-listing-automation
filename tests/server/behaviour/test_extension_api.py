@@ -400,3 +400,120 @@ def test_a_third_change_request_goes_to_the_seller_as_a_question(
     assert _shown(client) == ("awaiting_seller", "Buyer asked a question")
     assert [r.job for r in runs_of(store, RECEIPT)] == ["classify"]
     assert "2 free revisions" in _classified(store)["action"]
+
+
+SENT_AT = "2026-12-02T18:30:00Z"
+"""A proof sent in the evening: design.md's reason for the 48-hour print-anyway time."""
+
+
+def _sent(client: TestClient, kind: str | None, message: str, **extra: Any) -> Any:
+    body = {"receipt": RECEIPT, "message_id": message, "kind": kind, "text": "Hi Marco"}
+    return client.post("/api/extension/sent", json={**body, "at": SENT_AT, **extra})
+
+
+def _version_files(store: OrderStore) -> None:
+    folder = store.workspace.order_dir(RECEIPT) / "versions"
+    folder.mkdir(parents=True, exist_ok=True)
+    for n in (1, 2, 3):
+        (folder / f"v{n}.png").write_bytes(key_design((64 + n, 80)))
+
+
+def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    """technical design, *Sending through the extension*; P5: the hours come from settings."""
+    _settings(workspace.root, reply_within_hours=12, print_anyway_after_hours=30)
+    _picked(store)
+    _version_files(store)
+
+    answer = _sent(client, "proof", "13021990001")
+
+    assert answer.status_code == 200
+    assert answer.json() == {"status": "proof_sent", "proof": 1, "duplicate": False}
+    order = store.require(RECEIPT)
+    assert order.deadlines is not None
+    assert order.deadlines.reminder.isoformat() == "2026-12-03T06:30:00+00:00"
+    assert order.deadlines.print_anyway.isoformat() == "2026-12-04T00:30:00+00:00"
+    proof = workspace.order_dir(RECEIPT) / "proofs" / "1"
+    versions = workspace.order_dir(RECEIPT) / "versions"
+    assert (proof / "design.png").read_bytes() == (versions / "v1.png").read_bytes()
+    recorded = json.loads((proof / "proof.json").read_bytes())
+    assert (recorded["version"], recorded["message_id"], recorded["colour"]) == (
+        "v1",
+        "13021990001",
+        "Black",
+    )
+    sent = [e.payload for e in store.events(RECEIPT) if e.kind == "seller_message"]
+    assert sent == [
+        {
+            "message_id": "13021990001",
+            "text": "Hi Marco",
+            "message": "proof",
+            "proof": 1,
+            "versions": ["v1"],
+        }
+    ]
+
+
+def test_a_sent_message_is_applied_once(client: TestClient, store: OrderStore) -> None:
+    _picked(store)
+    _version_files(store)
+    _sent(client, "proof", "13021990001")
+
+    again = _sent(client, "proof", "13021990001").json()
+
+    assert again == {"status": "proof_sent", "proof": None, "duplicate": True}
+    assert len(store.require(RECEIPT).proofs_sent) == 1
+
+
+def test_a_revision_is_the_next_proof_and_uses_a_free_revision(
+    client: TestClient, store: OrderStore
+) -> None:
+    _proof_sent(store)
+    _version_files(store)
+    transitions.reply_classified(
+        store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
+    )
+    transitions.run_requested(store, RECEIPT, job="edit", at=NOW)
+    transitions.run_finished(store, RECEIPT, at=NOW, current="v2")
+
+    answer = _sent(client, "revised-proof", "13021990002").json()
+
+    assert answer["proof"] == 2
+    order = store.require(RECEIPT)
+    assert (order.revisions_used, [p.version for p in order.proofs_sent]) == (1, ["v1", "v2"])
+
+
+def test_a_sent_reminder_is_recorded_on_the_order(client: TestClient, store: OrderStore) -> None:
+    _proof_sent(store)
+
+    assert _sent(client, "reminder", "13021990003").json()["status"] == "reminder_sent"
+
+
+def test_answering_the_buyers_question_waits_on_them_again(
+    client: TestClient, store: OrderStore
+) -> None:
+    """interactions, *Order statuses*: Buyer asked a question leaves when the seller answers
+    on Etsy; the answer restarts the reply clock."""
+    _proof_sent(store)
+    transitions.reply_classified(
+        store, RECEIPT, classification="question", at=NOW, settings=SETTINGS
+    )
+
+    answer = _sent(client, None, "13021990004", text="It's screen printed, so it lasts.")
+
+    assert answer.json()["status"] == "proof_sent"
+    deadlines = store.require(RECEIPT).deadlines
+    assert deadlines is not None
+    assert deadlines.reminder.isoformat() == "2026-12-03T18:30:00+00:00"
+
+
+def test_a_proof_sent_while_none_is_being_picked_is_refused(
+    client: TestClient, store: OrderStore
+) -> None:
+    _proof_sent(store)
+
+    answer = _sent(client, "proof", "13021990005")
+
+    assert answer.status_code == 409
+    assert len(store.require(RECEIPT).proofs_sent) == 1

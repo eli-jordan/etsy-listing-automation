@@ -14,7 +14,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
-from etsy_listings.core.application.orders import replies
+from etsy_listings.core.application.orders import proofs, replies
+from etsy_listings.core.application.orders.proofs import Sent, SentMessage
 from etsy_listings.core.application.orders.replies import Captured
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.server.api import app_state
@@ -77,6 +78,16 @@ def capture_messages(request: Request, body: CapturedMessages) -> Captured:
     return replies.capture_messages(
         app_state.workspace(request), body.receipt, body.messages, at=_now()
     )
+
+
+@checked.post(
+    "/sent",
+    responses=refusals(_NO_ORDER | {409: "The order's status doesn't take what was sent"}),
+)
+def message_sent(request: Request, body: SentMessage) -> Sent:
+    """The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the
+    reply clock, a reminder or an answer moves it on, anything else is logged."""
+    return proofs.record_sent(app_state.workspace(request), body, at=_now())
 
 
 def _now() -> datetime:
