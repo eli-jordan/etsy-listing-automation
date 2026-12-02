@@ -212,6 +212,19 @@ def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(
     assert client.get(f"/api/orders/{RECEIPT}").json()["colour_slug"] == "blue-jean"
 
 
+def test_the_ordered_colour_follows_the_workspace_s_colour_exceptions(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    workspace.exceptions_file().write_bytes(b"Heather Prism Peach: prism-peach\n")
+    _order(store)
+    store.update(
+        RECEIPT,
+        lambda o: o.model_copy(update={"variant": Variant(colour="Heather Prism Peach", size="L")}),
+    )
+
+    assert client.get(f"/api/orders/{RECEIPT}").json()["colour_slug"] == "prism-peach"
+
+
 def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
