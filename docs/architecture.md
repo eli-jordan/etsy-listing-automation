@@ -1001,16 +1001,32 @@ receipt cancels its order through the transition table, which records
 `printify_cancel_needed` when Printify may hold it; one already in production
 is flagged to the seller instead.
 
-**The design-run boundary** (planned). Generation, photo checks, edits and
-reply classification run as T3 Code sessions of one skill,
-`custom-order-design`, started through the `t3` CLI behind the injected
-`CliHost` (ADR-0065). Model providers (Kie, Kittl) live in the skill, not the
-app. The agent reaches the app only through `etsy-listings design …`, a thin
-HTTP client over `/api/design-runs/{run}/…`, so the server stays the only
-writer of order state: the agent adds versions and log lines and has no
-command that changes status, sends a message or touches Printify. The run
-queue lives in `core/application/orders/design_runs.py` and is rebuilt from the
-order folders at start.
+**Design runs**. Generation, photo checks, edits and reply classification run
+as T3 Code sessions of one skill, `custom-order-design` (ADR-0065).
+`core/clients/t3.py` runs `t3 thread start <project> - --output-schema … --wait
+--json` through the injected `CliHost` with the brief on stdin, and reads spike
+10's answers: exit 0 with the schema output, 1 a failed run, 2 an agent that
+stopped to ask, and "No running T3 Code server" for T3 not running.
+`core/application/orders/design_runs.py` is the queue. Each run is a folder,
+`runs/<receipt>-<n>/` with `run.json` (its state), `brief.txt` and
+`budget.json` (generations, spend, the version cap and the listing's models),
+so the queue is the order folders and nothing is held only in memory. The
+`design_runs` job tends every order each minute: a run a previous server left
+`running` is queued again, a run whose order moved on (cancelled on Etsy) is
+dropped or its process stopped, an order in `photo_check` or `generating` with
+no run in hand gets one, and queued runs start on their own threads while fewer
+than `design_runs.max_concurrent` run. A run's deadline is
+`timeout_minutes`; past it the host kills the process tree. A finished run
+appends an `agent_run` event (thread, link, summary, spend and the versions
+`add-version` saved) and moves the order on through the transition table; exit
+2 leaves it waiting with the thread to open; T3 not running blocks it
+(`t3_not_running`, retried by the hourly `blocked_retry` job); a failed or
+timed-out run blocks it as `run_failed`, which waits for the seller's retry.
+Model providers (Kie, Kittl) live in the skill, not the app. The agent changes
+an order only through `core/application/orders/agent_api.py` (today
+`add_version`), which the planned `etsy-listings design …` CLI reaches over
+`/api/design-runs/{run}/…`, so the server stays the only writer; nothing there
+changes status, sends a message or touches Printify.
 
 **The Chrome extension** (planned). `src/browser-extension/chrome/` is a local
 client of the app (ADR-0066): its service worker talks to the app on
