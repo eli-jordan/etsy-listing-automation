@@ -280,7 +280,14 @@ def closed(store: OrderStore, receipt: int, *, at: datetime) -> Order:
 
 
 def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> Order:
-    return _move(store, receipt, "cancelled", at, lambda o: _to(o, "cancelled", deadlines=None))
+    """Cancelled on Etsy. An order with a Printify order, or ``finishing`` (a create that
+    timed out may have made one), records that Printify's needs cancelling."""
+
+    def decide(order: Order) -> Order:
+        in_printify = order.printify_order_id is not None or order.status == "finishing"
+        return _to(order, "cancelled", deadlines=None, printify_cancel_needed=in_printify)
+
+    return _move(store, receipt, "cancelled", at, decide)
 
 
 def _approve_latest_proof(order: Order) -> Order:

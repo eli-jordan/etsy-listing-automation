@@ -126,6 +126,9 @@ class Order(BaseModel):
     photo_problem: str | None = None
     """The photo check's sentence when it failed; the photo request quotes it."""
     printify_order_id: str | None = None
+    printify_cancel_needed: bool = False
+    """Cancelled on Etsy while Printify may hold its order on hold; fulfilment cancels it
+    there (plan PR 17)."""
     tracking: list[Tracking] = []
     deadlines: Deadlines | None = None
     blocked_reason: BlockedReason | None = None
