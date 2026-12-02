@@ -1,0 +1,21 @@
+/* The mockup picker: only what the Listing Images classes don't already cover. */
+.mockup-picker {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+.mockup-picker .locator {
+  align-self: start;
+}
+.mockup-picker .loc-tmpl__body > * + * {
+  margin-top: var(--space-2);
+}
+.loc-tmpl--dimmed .loc-tmpl__mini img {
+  opacity: 0.45;
+}
+.loc-tmpl--dimmed .loc-tmpl__name {
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.cchip--none {
+  opacity: 0.45;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}

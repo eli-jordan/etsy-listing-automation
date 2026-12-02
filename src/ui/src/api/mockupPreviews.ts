@@ -1,0 +1,24 @@
+import type { components } from "./schema";
+
+/** A mockup template and the position on it: a listing's proof mockup or an order's own. */
+export type MockupChoice = components["schemas"]["ProofMockup"];
+
+const BASE = "/api/mockup-preview";
+
+/** `design` (a workspace path) on `template` in `colour`, at `position` or the template's own boxes. */
+export function mockupPreviewUrl(
+  design: string,
+  template: string,
+  colour: string | null,
+  position: MockupChoice["position"],
+): string {
+  const params = new URLSearchParams({ design, template });
+  if (colour !== null) params.set("colour", colour);
+  if (position != null) params.set("position", JSON.stringify(position));
+  return `${BASE}?${params.toString()}`;
+}
+
+/** `design` as Position mode draws it under a drag. */
+export function mockupArtworkUrl(design: string): string {
+  return `${BASE}/artwork?${new URLSearchParams({ design }).toString()}`;
+}
