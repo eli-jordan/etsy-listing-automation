@@ -981,7 +981,9 @@ APScheduler counts the wait on the wall clock. Every run waits in
 drops is not recorded and runs at the next start. A failing job is logged, is
 not recorded as completed and runs again on its next interval; the other jobs
 are unaffected. A late run still runs once (`misfire_grace_time` is off).
-The backup coordinator keeps its own loop.
+`Scheduler.run_now` runs a job in the caller's thread through the same gate,
+after any run of it already going (a lock per job keeps the two apart), and
+answers whether it completed. The backup coordinator keeps its own loop.
 
 **Intake**. The `etsy_receipts` job runs `core/application/orders/intake.py`.
 It finds the `kind: custom` listings by the Etsy id in their lockfile, then
@@ -1045,9 +1047,14 @@ first records `resumed_at`. `photo-crop` saves the crop and the `needs_photo`
 sentence on the run, which its end applies through `photo_checked`.
 
 **The orders API**. `server/api/orders.py` serves the Custom orders page and
-the order page: `GET /api/orders` lists each order with its presentation and
-the needs-you count, and `GET /api/orders/{receipt}` returns the snapshot, the
-presentation, the timeline (`events.jsonl`) and the order's runs. Its actions
+the order page: `GET /api/orders` lists each order with its presentation, the
+needs-you count and when `etsy_receipts` last completed, `POST /api/orders/sync`
+(**Sync orders**) runs that job now and answers the same list, and
+`GET /api/orders/{receipt}` returns the snapshot, the presentation, the
+timeline (`events.jsonl`), the order's runs, and from the listing its
+questions and proof mockup. Intake keeps Etsy's expected ship date as
+`ship_by`. A finished generate or edit run makes the first version it saved
+current. Its actions
 change status only through `transitions`: picking the current version
 (`version_picked`), *Not right?* on a buyer message (`reply_classified` again,
 recorded as an `app` event naming the message, since the log is append-only),
@@ -1066,6 +1073,15 @@ the stream ends once the order is closed or cancelled. Each version
 `step`, so a run's progress reaches the page while it works.
 `GET /api/orders/{receipt}/images/{path}/file|thumbnail` serves pictures under
 the order's `photo/` and `versions/` only (`Workspace.order_image`).
+
+**The order pages**. `/orders` (`CustomOrdersPage`) and `/orders/:receipt`
+(`OrderPage`, parts in `src/ui/src/pages/orders/`) read the orders API. The
+order page follows its order's stream from the last event it loaded and loads
+the page again on each event, numbering loads so a slow answer never replaces
+a newer one. A status event, or an action the page took, announces that the
+orders changed, and the list and the nav's needs-you badge (`useOrderList`)
+load again then and whenever the window regains focus. Send buttons open the
+receipt on Etsy; nothing on the page sends there.
 
 **The mockup picker**. `src/ui/src/mockups/` holds what the Listing Images
 tab shares with the custom-design screens: `TemplateLocator` and
