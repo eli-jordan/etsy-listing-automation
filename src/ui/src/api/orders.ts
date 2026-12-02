@@ -8,7 +8,10 @@ export type OrderPage = components["schemas"]["OrderPage"];
 export type OrderEvent = components["schemas"]["OrderEvent"];
 export type OrderRun = components["schemas"]["OrderRun"];
 export type OrderMockup = components["schemas"]["OrderMockup"];
+export type OrderStatus = OrderRow["status"];
+export type OrderVersion = components["schemas"]["Version"];
 export type NextCard = components["schemas"]["NextCard"];
+export type NextAction = components["schemas"]["NextAction"];
 export type StartRun = components["schemas"]["StartRunRequest"];
 export type Classification = components["schemas"]["ReclassifyRequest"]["classification"];
 
@@ -45,6 +48,13 @@ function path(receipt: number) {
 export async function listOrders(): Promise<OrderList> {
   const { data, error } = await api.GET("/api/orders");
   if (error || !data) throw new OrdersApiError(detailMessage(error, "Could not load the orders"));
+  return data;
+}
+
+/** **Sync orders**: take in new receipts from Etsy now, then the list. */
+export async function syncOrders(): Promise<OrderList> {
+  const { data, error } = await api.POST("/api/orders/sync");
+  if (error || !data) throw new OrdersApiError(detailMessage(error, "The orders were not synced"));
   return data;
 }
 

@@ -9,6 +9,7 @@ import {
   pickVersion,
   setOrderMockup,
   startDesignRun,
+  syncOrders,
 } from "./orders";
 
 /* The orders API goes through the typed client's `api` seam. An order-page action answers
@@ -33,6 +34,26 @@ describe("reading orders", () => {
     vi.spyOn(api, "GET").mockResolvedValue(answer(404, undefined, { detail: "no custom order 1" }));
 
     await expect(getOrder(1)).rejects.toThrow(new OrdersApiError("no custom order 1"));
+  });
+});
+
+describe("syncing", () => {
+  it("takes in receipts now and answers the list", async () => {
+    const list = { orders: [], needs_you: 0, synced_at: "2026-12-02T12:00:00Z" };
+    const post = vi.spyOn(api, "POST").mockResolvedValue(answer(200, list));
+
+    await expect(syncOrders()).resolves.toEqual(list);
+    expect(post).toHaveBeenCalledWith("/api/orders/sync");
+  });
+
+  it("throws the server's sentence when the sync failed", async () => {
+    vi.spyOn(api, "POST").mockResolvedValue(
+      answer(502, undefined, { detail: "The sync with Etsy didn't finish." }),
+    );
+
+    await expect(syncOrders()).rejects.toThrow(
+      new OrdersApiError("The sync with Etsy didn't finish."),
+    );
   });
 });
 

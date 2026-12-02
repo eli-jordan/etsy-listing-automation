@@ -1,0 +1,224 @@
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { orderImageUrl, syncOrders, type OrderRow } from "../api/orders";
+import { useNow } from "../hooks/useNow";
+import { OrderStatusTag } from "./orders/OrderStatusTag";
+import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
+import { useOrderList } from "./orders/useOrderList";
+import "./orders/orders.css";
+
+const GROUPS = [
+  { key: "needs_you", title: "Needs you" },
+  { key: "waiting", title: "Waiting" },
+  { key: "done", title: "Done" },
+] as const;
+
+function matches(row: OrderRow, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return true;
+  const pets = Object.values(row.answers).filter((answer) => !isPhotoAnswer(answer));
+  return [String(row.receipt), row.buyer_first_name ?? "", ...pets].some((text) =>
+    text.toLowerCase().includes(needle),
+  );
+}
+
+function OrderRows({ rows }: { rows: OrderRow[] }) {
+  const navigate = useNavigate();
+  const now = useNow();
+  return (
+    <table className="listings co-table">
+      <colgroup>
+        <col style={{ width: "26%" }} />
+        <col style={{ width: "19%" }} />
+        <col style={{ width: "17%" }} />
+        <col />
+        <col style={{ width: "9%" }} />
+      </colgroup>
+      <thead>
+        <tr>
+          <th>Order</th>
+          <th>Listing</th>
+          <th>Status</th>
+          <th>Next</th>
+          <th>Ship by</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr
+            key={row.receipt}
+            className="co-row"
+            onClick={() => navigate(`/orders/${row.receipt}`)}
+          >
+            <td>
+              <span className="co-order-cell">
+                {row.photo ? (
+                  <img
+                    className="co-thumb"
+                    src={orderImageUrl(row.receipt, row.photo, "thumbnail")}
+                    alt=""
+                  />
+                ) : (
+                  <span className="co-thumb" aria-hidden="true" />
+                )}
+                <span>
+                  <Link
+                    className="co-order-cell__id co-num"
+                    to={`/orders/${row.receipt}`}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    #{row.receipt}
+                  </Link>
+                  <br />
+                  <span className="co-muted co-small">
+                    {`${buyerName(row.buyer_first_name)} · ${since(row.ordered_at, now)}`}
+                  </span>
+                </span>
+              </span>
+            </td>
+            <td>
+              {row.listing}
+              <br />
+              <span className="co-muted co-small">{`${row.variant.colour} · ${row.variant.size}`}</span>
+            </td>
+            <td>
+              <OrderStatusTag status={row.status} label={row.label} />
+            </td>
+            <td className="co-small">{row.next}</td>
+            <td className="co-num co-nowrap">{row.ship_by ? monthDay(row.ship_by) : ""}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function SyncButton({
+  onSynced,
+}: {
+  onSynced: (list: Awaited<ReturnType<typeof syncOrders>>) => void;
+}) {
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState("");
+
+  function sync() {
+    setSyncing(true);
+    setError("");
+    syncOrders()
+      .then(onSynced)
+      .catch((failure: unknown) =>
+        setError(failure instanceof Error ? failure.message : "The orders were not synced."),
+      )
+      .finally(() => setSyncing(false));
+  }
+
+  return (
+    <>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        title="Fetch new orders and replies from Etsy now (it also runs every hour)"
+        disabled={syncing}
+        onClick={sync}
+      >
+        <ArrowsClockwiseIcon aria-hidden="true" />
+        {syncing ? "Syncing…" : "Sync orders"}
+      </button>
+      {error && (
+        <p className="app__status co-sync-error" role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+export function CustomOrdersPage() {
+  const { list, setList, error } = useOrderList();
+  const [query, setQuery] = useState("");
+  const [listing, setListing] = useState("");
+  const now = useNow();
+  const orders = useMemo(() => list?.orders ?? [], [list]);
+  const listings = useMemo(() => [...new Set(orders.map((row) => row.listing))].sort(), [orders]);
+  const shown = orders.filter(
+    (row) => matches(row, query) && (listing === "" || row.listing === listing),
+  );
+
+  return (
+    <>
+      <div className="page-head">
+        <h1 className="page-head__title">Custom orders</h1>
+        {list && (
+          <span className="page-head__meta">
+            {list.synced_at
+              ? `Synced with Etsy ${since(list.synced_at, now)}`
+              : "Not synced with Etsy yet"}
+          </span>
+        )}
+        <div className="page-head__actions">
+          <SyncButton onSynced={setList} />
+        </div>
+      </div>
+
+      {error && (
+        <p className="app__status" role="alert">
+          {error}
+        </p>
+      )}
+
+      {list && orders.length === 0 && (
+        <div className="bc-empty">
+          <p className="bc-empty__title">No custom orders yet</p>
+          <p className="co-muted co-small">
+            Orders on custom listings appear here when Etsy reports them, every hour or when you
+            sync.
+          </p>
+        </div>
+      )}
+
+      {orders.length > 0 && (
+        <>
+          <div className="toolbar">
+            <input
+              className="input toolbar__search"
+              type="text"
+              placeholder="Search by order, buyer or pet…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <label className="toolbar__filter">
+              <span className="toolbar__filter-label">Listing</span>
+              <select
+                className="input"
+                value={listing}
+                onChange={(event) => setListing(event.target.value)}
+              >
+                <option value="">All custom listings</option>
+                {listings.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {GROUPS.map(({ key, title }) => {
+            const rows = shown.filter((row) => row.group === key);
+            if (rows.length === 0) return null;
+            return (
+              <section key={key} className="co-group" aria-label={title}>
+                <div className="co-group__head">
+                  <h2 className="co-group__title">{title}</h2>
+                  <span className="co-muted co-num">{rows.length}</span>
+                </div>
+                <OrderRows rows={rows} />
+              </section>
+            );
+          })}
+          {shown.length === 0 && <p className="text-muted">No orders match.</p>}
+        </>
+      )}
+    </>
+  );
+}
