@@ -96,14 +96,12 @@ class OrderStore:
             return after
 
     def create(self, order: Order, status_event: Event) -> bool:
-        """Make ``orders/<receipt>/`` with the order and its first status event, only if the
-        folder does not exist yet (*Idempotency*). ``transitions.intake`` is the caller."""
+        """Write the order and its first status event, only if it has no snapshot yet
+        (*Idempotency*). A folder a crash left without ``order.json`` is finished, not skipped.
+        ``transitions.intake`` is the caller."""
         _check_status_event(order, status_event)
         with self.lock(order.receipt):
-            self._workspace.orders_dir().mkdir(parents=True, exist_ok=True)
-            try:
-                self._workspace.order_dir(order.receipt).mkdir()
-            except FileExistsError:
+            if self._workspace.order_file(order.receipt).exists():
                 return False
             self._save(order)
             self.append(order.receipt, status_event)
@@ -125,8 +123,11 @@ class OrderStore:
             stream.write(line)
 
     def events(self, receipt: int) -> list[Event]:
+        """Under the lock, so an append in progress never reads as torn; only a crash leaves
+        a torn last line."""
         try:
-            data = read_bytes_retrying(self._workspace.order_events_file(receipt))
+            with self.lock(receipt):
+                data = read_bytes_retrying(self._workspace.order_events_file(receipt))
         except FileNotFoundError:
             return []
         lines = data.split(_NEWLINE)

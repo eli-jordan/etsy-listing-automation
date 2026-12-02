@@ -173,3 +173,12 @@ def test_an_event_round_trips_through_json() -> None:
 
     assert Event.model_validate_json(event.model_dump_json()) == event
     assert event.id
+
+
+def test_a_folder_a_crash_left_without_its_snapshot_is_created_again(
+    store: OrderStore, workspace: Workspace
+) -> None:
+    (workspace.order_dir(RECEIPT) / "photo").mkdir(parents=True)
+
+    assert store.create(_order(), new_event("status", ORDERED, to="paid", trigger="intake"))
+    assert store.require(RECEIPT).status == "paid"
