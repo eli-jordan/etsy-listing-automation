@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Studio assist",
+  "description": "Naturally Inked Studio's helper for custom-design orders on Etsy Messages. Talks only to the app on this computer.",
+  "version": "0.0.1",
+  "version_name": "dev",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsyWOjddiCG92720sm/FwHKB13lnbCi9yV+iTqpn9zXB6LHxiWZJ2dpfT85XasuEnBFa9MqVGjldOsBCFMDTPJhrzryTEDSqDkbikoW8d/ZZ2l0Ue7ye406KOYGyxKjS17Ap9YZFGk7Gj0mqVJlQWfKflt51TX75Dy8nnQUBgG7+ICwvgFKk7K3/QedDx6Q52J6FNOvsjcC6RvCXDRWBYBOxP1kzB/W/CG4GGwxVT+ThaVQIsjHnmpWXFFElKJ6Yq1U7rFd/X+tKESrTmS535sVOrVHSrad3f7HJkhzhBEv8ffU5Ti1Ned8Whc9VXKL5mNjTXsJCcEvX4np5eTaxy4QIDAQAB",
+  "minimum_chrome_version": "120",
+  "background": { "service_worker": "service-worker.js" },
+  "permissions": ["alarms", "storage", "scripting", "tabs"],
+  "host_permissions": ["http://localhost:8000/*", "https://www.etsy.com/*"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.etsy.com/messages*", "https://www.etsy.com/your/conversations*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_title": "Studio assist", "default_popup": "popup.html" }
+}
