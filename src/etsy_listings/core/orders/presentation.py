@@ -1,0 +1,367 @@
+"""How an order's status reads to the seller, so the API and the UI agree
+(technical design, *Orders › Statuses*; interactions, *Order statuses* and
+*The order page › Next card*).
+
+design.md's internal states fold into the shorter list the Order statuses
+frame proposes. That list is still open for review (plan, *Follow-ups*), so
+this module follows interactions.md until it is agreed.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from datetime import datetime
+from typing import Final, Literal
+
+from pydantic import BaseModel, ConfigDict
+
+from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
+from etsy_listings.core.orders.model import Order, Status
+
+Group = Literal["needs_you", "waiting", "done"]
+"""The Custom orders page's groups, in order; the nav badge counts ``needs_you``."""
+
+STAGES: Final = ("Photo", "Proof", "Buyer approval", "Printing", "Shipped")
+"""The order page's stepper (the prototype's ``STAGE_OF``)."""
+
+_PHOTO, _PROOF, _APPROVAL, _PRINTING, _SHIPPED = range(len(STAGES))
+
+_STAGE: Final[dict[Status, int]] = {
+    "paid": _PHOTO,
+    "photo_check": _PHOTO,
+    "needs_photo": _PHOTO,
+    "generating": _PROOF,
+    "awaiting_review": _PROOF,
+    "proof_ready": _PROOF,
+    "changes_requested": _PROOF,
+    "proof_sent": _APPROVAL,
+    "silent": _APPROVAL,
+    "reminder_sent": _APPROVAL,
+    "question": _APPROVAL,
+    "awaiting_seller": _APPROVAL,
+    "approved": _PRINTING,
+    "finishing": _PRINTING,
+    "on_hold_in_printify": _PRINTING,
+    "in_production": _PRINTING,
+    "shipped": _SHIPPED,
+    "closed": _SHIPPED,
+    "cancelled": _PHOTO,
+    "blocked": _PROOF,
+}
+
+_LABEL: Final[dict[Status, str]] = {
+    "paid": "Generating",
+    "photo_check": "Generating",
+    "needs_photo": "Needs a clearer photo",
+    "generating": "Generating",
+    "awaiting_review": "Pick a proof",
+    "proof_ready": "Pick a proof",
+    "changes_requested": "Generating",
+    "proof_sent": "Proof sent",
+    "silent": "Proof sent",
+    "reminder_sent": "Proof sent",
+    # A change request past the free revisions waits on the seller as a question until
+    # design.md decides what a third one does (plan, PR 14).
+    "question": "Buyer asked a question",
+    "awaiting_seller": "Buyer asked a question",
+    # interactions: Generating "leaves when the print file is ready", so the print-file step
+    # folds into it (open in the Order statuses frame).
+    "approved": "Generating",
+    "finishing": "Generating",
+    "on_hold_in_printify": "Approve in Printify",
+    "in_production": "In production",
+    "shipped": "Shipped",
+    "closed": "Shipped",
+    "cancelled": "Cancelled",
+    "blocked": "Blocked",
+}
+
+_NEEDS_YOU: Final[frozenset[Status]] = frozenset(
+    {
+        "needs_photo",
+        "awaiting_review",
+        "proof_ready",
+        "question",
+        "awaiting_seller",
+        "on_hold_in_printify",
+        "blocked",
+    }
+)
+_DONE: Final[frozenset[Status]] = frozenset({"shipped", "closed", "cancelled"})
+
+
+class _Frozen(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class Action(_Frozen):
+    """The Next card's main button: open the Etsy conversation through the extension (with the
+    message it fills, if any), open the order in Printify, track the parcel, retry, or wait."""
+
+    label: str
+    does: Literal["etsy", "printify", "track", "wait", "retry"]
+    message: BuyerMessageKind | None = None
+
+
+class Tool(_Frozen):
+    """A Next card button that opens the Design editor or the Mockup dialog."""
+
+    label: str
+    tool: Literal["design", "mockup"]
+
+
+class NextCard(_Frozen):
+    title: str
+    body: str
+    primary: Action | None = None
+    secondary: list[Tool] = []
+    reminder_at: datetime | None = None
+    print_anyway_at: datetime | None = None
+    """While waiting on the buyer: when the reminder is drafted and the proof prints anyway (P5)."""
+
+
+class Presentation(_Frozen):
+    label: str
+    group: Group
+    stage: int
+    """An index into :data:`STAGES`."""
+    stage_warning: bool
+    next: NextCard
+
+
+_GENERATING_NOW = Action(label="Generating…", does="wait")
+_ADJUST_MOCKUP = Tool(label="Adjust mockup", tool="mockup")
+_EDIT_AGAIN = Tool(label="Edit again", tool="design")
+
+
+def present(order: Order, settings: CustomDesignsSettings) -> Presentation:
+    blocked_at = order.blocked_reason.resume if order.blocked_reason else None
+    stage = _STAGE[blocked_at] if order.status == "blocked" and blocked_at else _STAGE[order.status]
+    card = _CARDS[order.status](order, order.buyer_first_name or "the buyer", settings)
+    return Presentation(
+        label=_label(order),
+        group=_group(order.status),
+        stage=stage,
+        stage_warning=order.status in ("needs_photo", "blocked"),
+        next=card,
+    )
+
+
+def _label(order: Order) -> str:
+    if order.status in ("awaiting_review", "proof_ready") and order.proofs_sent:
+        return "Review revision"
+    return _LABEL[order.status]
+
+
+def _group(status: Status) -> Group:
+    if status in _NEEDS_YOU:
+        return "needs_you"
+    return "done" if status in _DONE else "waiting"
+
+
+def _checking_card(_order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title="Checking the photo",
+        body=f"The design agent checks {_possessive(name)} photo and crops it to the subject, "
+        "then generates the designs.",
+        primary=_GENERATING_NOW,
+    )
+
+
+def _photo_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title=f"Ask {name} for a new photo",
+        body=f"{order.photo_problem or 'The photo check failed.'} Nothing was generated. Send "
+        "the drafted message, or generate anyway if you think the photo is good enough.",
+        primary=Action(label="Ask for a new photo", does="etsy", message="photo-request"),
+        secondary=[Tool(label="Generate anyway", tool="design")],
+    )
+
+
+def _generating_card(order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+    then = "Review revision" if order.proofs_sent else "Pick a proof"
+    return NextCard(
+        title="The design agent is working",
+        body=f"The order moves to {then} when the run finishes, usually within a few minutes. "
+        "Open the agent session from the timeline to watch it.",
+        primary=_GENERATING_NOW,
+    )
+
+
+def _pick_card(order: Order, name: str, settings: CustomDesignsSettings) -> NextCard:
+    if not order.proofs_sent:
+        return NextCard(
+            title=f"Pick the design for {_possessive(name)} proof",
+            body=f"Pick a version and check the mockup. Sending opens {_possessive(name)} Etsy "
+            "conversation with both images and the message filled in; you press Send there.",
+            primary=Action(label="Send proof for approval", does="etsy", message="proof"),
+            secondary=[Tool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
+        )
+    revision = order.revisions_used + 1
+    free = settings.free_revisions
+    uses = (
+        f"Sending it uses {revision} of {_possessive(name)} {free} free revisions."
+        if revision <= free
+        else f"{name} has used the {free} free revisions, so this one is extra."
+    )
+    return NextCard(
+        title=f"Check revision {revision}, then send it to {name}",
+        body=f"Revision {revision} answers {_possessive(name)} change request. {uses}",
+        primary=Action(
+            label=f"Send revision {revision} for approval", does="etsy", message="revised-proof"
+        ),
+        secondary=[_EDIT_AGAIN, _ADJUST_MOCKUP],
+    )
+
+
+def _waiting_card(order: Order, name: str, settings: CustomDesignsSettings) -> NextCard:
+    """P5: the hours come from ``custom_designs``; the times are the order's own clock."""
+    within, anyway = settings.reply_within_hours, settings.print_anyway_after_hours
+    prints = (
+        f"After {anyway} hours the proof counts as approved and prints, and the app drafts a "
+        "printing notice"
+    )
+    if order.status == "silent":
+        card = NextCard(
+            title=f"No reply from {name} yet",
+            body=f"{name} hasn't replied within {within} hours, so a reminder is drafted. "
+            f"{prints}.",
+            primary=Action(label="Send the reminder", does="etsy", message="reminder"),
+        )
+    elif order.status == "reminder_sent":
+        card = NextCard(title=f"Reminder sent to {name}", body=f"{prints}.")
+    else:
+        card = NextCard(
+            title=f"Waiting for {name} to reply",
+            body=f"If {name} hasn't replied within {within} hours, the app drafts a reminder. "
+            f"{prints}, as the listing says.",
+            primary=Action(label="Send a reminder now", does="etsy", message="reminder"),
+        )
+    if order.deadlines is None:
+        return card
+    return card.model_copy(
+        update={
+            "reminder_at": order.deadlines.reminder,
+            "print_anyway_at": order.deadlines.print_anyway,
+        }
+    )
+
+
+def _question_card(_order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title=f"Answer {_possessive(name)} question",
+        body=f"{name} asked a question about the proof. Answer on Etsy; the order waits on "
+        f"{name} again once you reply.",
+        primary=Action(label="Answer on Etsy", does="etsy"),
+        secondary=[_EDIT_AGAIN],
+    )
+
+
+def _another_change_card(_order: Order, name: str, settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title=f"{name} asked for another change",
+        body=f"{name} has used the {settings.free_revisions} free revisions and asked for "
+        "another change. Answer on Etsy, or edit the design again.",
+        primary=Action(label="Answer on Etsy", does="etsy"),
+        secondary=[_EDIT_AGAIN],
+    )
+
+
+def _print_file_card(_order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title="Making the print file",
+        body=f"{name} approved the proof. The app upscales the design, removes the background "
+        "and checks the print area, then creates the Printify order on hold.",
+        primary=_GENERATING_NOW,
+    )
+
+
+def _creating_card(_order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title="Creating the Printify order",
+        body="The print file is ready. The app uploads it and creates the Printify order on hold.",
+        primary=_GENERATING_NOW,
+    )
+
+
+def _printify_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title="Approve the order in Printify",
+        body=f"{name} approved the proof. Printify order {order.printify_order_id} is on hold "
+        "until you approve it there, like every other order.",
+        primary=Action(label="Approve in Printify", does="printify"),
+    )
+
+
+def _production_card(_order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title="In production",
+        body="Printify is making the shirt. The tracking goes to Etsy when it ships.",
+    )
+
+
+def _shipped_card(order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+    carrier = order.tracking[-1].carrier if order.tracking else None
+    known = carrier is not None and carrier != "other"
+    return NextCard(
+        title="Shipped",
+        body="Tracking sent to Etsy. Etsy completes the order when it's delivered.",
+        primary=Action(label=f"Track on {carrier}" if known else "Track shipment", does="track"),
+    )
+
+
+def _delivered_card(_order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(title="Delivered", body="Etsy completed the order.")
+
+
+def _cancelled_card(_order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+    return NextCard(
+        title="Cancelled", body="The order was cancelled on Etsy. Nothing more happens to it."
+    )
+
+
+def _blocked_card(order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+    retry = Action(label="Retry now", does="retry")
+    reason = order.blocked_reason
+    if reason is None or reason.cause == "t3_not_running":
+        # interactions, *Blocked*.
+        return NextCard(
+            title="Start T3 Code",
+            body="The design agent runs through T3 Code, and T3 isn't running on this "
+            "computer. Open T3 Code and the app retries at the next hourly sync, or retry now.",
+            primary=retry,
+        )
+    return NextCard(
+        title="The order is blocked",
+        body=f"{reason.detail} The app retries at the next hourly sync, or retry now.",
+        primary=retry,
+    )
+
+
+_CARDS: Final[dict[Status, Callable[[Order, str, CustomDesignsSettings], NextCard]]] = {
+    "paid": _checking_card,
+    "photo_check": _checking_card,
+    "needs_photo": _photo_card,
+    "generating": _generating_card,
+    "changes_requested": _generating_card,
+    "awaiting_review": _pick_card,
+    "proof_ready": _pick_card,
+    "proof_sent": _waiting_card,
+    "silent": _waiting_card,
+    "reminder_sent": _waiting_card,
+    "question": _question_card,
+    "awaiting_seller": _another_change_card,
+    "approved": _print_file_card,
+    "finishing": _creating_card,
+    "on_hold_in_printify": _printify_card,
+    "in_production": _production_card,
+    "shipped": _shipped_card,
+    "closed": _delivered_card,
+    "cancelled": _cancelled_card,
+    "blocked": _blocked_card,
+}
+"""interactions, *Next card*: one card per status."""
+
+
+def _possessive(name: str) -> str:
+    return f"{name}'" if name.endswith("s") else f"{name}'s"

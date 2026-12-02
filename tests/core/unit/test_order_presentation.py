@@ -1,0 +1,261 @@
+"""How each order status reads to the seller (interactions, *Order statuses* and
+*The order page › Next card*; technical design, *Orders › Statuses*).
+
+The expected labels, groups, stages and Next cards are copied from
+interactions.md's tables and the prototype's cards (``_order.ts``), not from
+the code.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.orders import (
+    STATUSES,
+    BlockedReason,
+    Deadlines,
+    Order,
+    ProofSent,
+    Status,
+    Tracking,
+    Variant,
+    Version,
+)
+from etsy_listings.core.orders.presentation import STAGES, Action, Presentation, Tool, present
+
+SENT = datetime(2026, 12, 2, 9, 41, tzinfo=UTC)
+SETTINGS = CustomDesignsSettings()
+
+
+def _order(status: Status, **fields: object) -> Order:
+    values: dict[str, object] = {
+        "receipt": 4269902218,
+        "listing": "western-pet-portrait-tee",
+        "ordered_at": SENT - timedelta(days=2),
+        "buyer_first_name": "Lena",
+        "variant": Variant(colour="Ivory", size="M"),
+        "status": status,
+        "versions": [Version(id="a", model="gpt-image-2", made_at=SENT)],
+        "current_version": "a",
+    }
+    return Order.model_validate(values | fields)
+
+
+def _show(status: Status, **fields: object) -> Presentation:
+    return present(_order(status, **fields), SETTINGS)
+
+
+# Status → (label, group, stage, stage marked as a warning). interactions, *Order statuses*;
+# the stage is the prototype's STAGE_OF, with design.md's internal states folded in.
+EXPECTED: dict[Status, tuple[str, str, str, bool]] = {
+    "paid": ("Generating", "waiting", "Photo", False),
+    "photo_check": ("Generating", "waiting", "Photo", False),
+    "needs_photo": ("Needs a clearer photo", "needs_you", "Photo", True),
+    "generating": ("Generating", "waiting", "Proof", False),
+    "awaiting_review": ("Pick a proof", "needs_you", "Proof", False),
+    "proof_ready": ("Pick a proof", "needs_you", "Proof", False),
+    "changes_requested": ("Generating", "waiting", "Proof", False),
+    "proof_sent": ("Proof sent", "waiting", "Buyer approval", False),
+    "silent": ("Proof sent", "waiting", "Buyer approval", False),
+    "reminder_sent": ("Proof sent", "waiting", "Buyer approval", False),
+    "question": ("Buyer asked a question", "needs_you", "Buyer approval", False),
+    "awaiting_seller": ("Buyer asked a question", "needs_you", "Buyer approval", False),
+    "approved": ("Generating", "waiting", "Printing", False),
+    "finishing": ("Generating", "waiting", "Printing", False),
+    "on_hold_in_printify": ("Approve in Printify", "needs_you", "Printing", False),
+    "in_production": ("In production", "waiting", "Printing", False),
+    "shipped": ("Shipped", "done", "Shipped", False),
+    "closed": ("Shipped", "done", "Shipped", False),
+    "cancelled": ("Cancelled", "done", "Photo", False),
+    "blocked": ("Blocked", "needs_you", "Proof", True),
+}
+
+
+def test_every_status_is_presented() -> None:
+    assert set(EXPECTED) == set(STATUSES)
+    assert STAGES == ("Photo", "Proof", "Buyer approval", "Printing", "Shipped")
+
+
+@pytest.mark.parametrize("status", STATUSES)
+def test_each_status_has_its_label_group_and_stage(status: Status) -> None:
+    blocked = BlockedReason(cause="t3_not_running", detail="T3 isn't running", resume="generating")
+    shown = _show(status, blocked_reason=blocked if status == "blocked" else None)
+
+    label, group, stage, warning = EXPECTED[status]
+    assert (shown.label, shown.group, STAGES[shown.stage], shown.stage_warning) == (
+        label,
+        group,
+        stage,
+        warning,
+    )
+
+
+def test_a_revision_waiting_to_be_sent_reads_review_revision() -> None:
+    shown = _show(
+        "awaiting_review",
+        proofs_sent=[ProofSent(at=SENT, version="a")],
+        versions=[
+            Version(id="a", model="gpt-image-2", made_at=SENT, role="sent"),
+            Version(id="b", model="nano-banana-2", made_at=SENT),
+        ],
+        current_version="b",
+    )
+
+    assert shown.label == "Review revision"
+    assert shown.next.title == "Check revision 1, then send it to Lena"
+    assert shown.next.body.endswith("Sending it uses 1 of Lena's 2 free revisions.")
+    assert shown.next.primary == Action(
+        label="Send revision 1 for approval", does="etsy", message="revised-proof"
+    )
+    assert shown.next.secondary == [
+        Tool(label="Edit again", tool="design"),
+        Tool(label="Adjust mockup", tool="mockup"),
+    ]
+
+
+def test_a_revision_past_the_free_ones_says_so() -> None:
+    shown = _show(
+        "proof_ready",
+        proofs_sent=[ProofSent(at=SENT, version="a")] * 3,
+        revisions_used=2,
+    )
+
+    assert shown.next.title == "Check revision 3, then send it to Lena"
+    assert "Lena has used the 2 free revisions" in shown.next.body
+
+
+def test_pick_a_proof_sends_the_proof_and_offers_both_tools() -> None:
+    card = _show("awaiting_review").next
+
+    assert card.title == "Pick the design for Lena's proof"
+    assert card.primary == Action(label="Send proof for approval", does="etsy", message="proof")
+    assert card.secondary == [
+        Tool(label="Refine design", tool="design"),
+        Tool(label="Adjust mockup", tool="mockup"),
+    ]
+
+
+def test_proof_sent_gives_the_reminder_and_print_anyway_times_from_settings() -> None:
+    deadlines = Deadlines(
+        reminder=SENT + timedelta(hours=12), print_anyway=SENT + timedelta(hours=36)
+    )
+    order = _order("proof_sent", deadlines=deadlines, proofs_sent=[ProofSent(at=SENT, version="a")])
+    settings = CustomDesignsSettings(reply_within_hours=12, print_anyway_after_hours=36)
+
+    card = present(order, settings).next
+
+    assert card.title == "Waiting for Lena to reply"
+    assert card.body == (
+        "If Lena hasn't replied within 12 hours, the app drafts a reminder. After 36 hours the "
+        "proof counts as approved and prints, and the app drafts a printing notice, as the "
+        "listing says."
+    )
+    assert card.primary == Action(label="Send a reminder now", does="etsy", message="reminder")
+    assert (card.reminder_at, card.print_anyway_at) == (deadlines.reminder, deadlines.print_anyway)
+
+
+def test_proof_sent_uses_the_default_24_and_48_hours() -> None:
+    body = _show("proof_sent").next.body
+
+    assert "within 24 hours" in body
+    assert "After 48 hours" in body
+
+
+def test_a_silent_buyer_has_a_reminder_drafted_and_a_sent_one_has_none_left_to_send() -> None:
+    silent = _show("silent").next
+    assert silent.title == "No reply from Lena yet"
+    assert silent.primary == Action(label="Send the reminder", does="etsy", message="reminder")
+
+    reminded = _show("reminder_sent").next
+    assert reminded.title == "Reminder sent to Lena"
+    assert reminded.primary is None
+    assert "After 48 hours" in reminded.body
+
+
+def test_needs_a_clearer_photo_quotes_the_photo_check() -> None:
+    card = _show("needs_photo", photo_problem="Half of Maple's face is in shadow.").next
+
+    assert card.title == "Ask Lena for a new photo"
+    assert card.body.startswith("Half of Maple's face is in shadow. Nothing was generated.")
+    assert card.primary == Action(label="Ask for a new photo", does="etsy", message="photo-request")
+    assert card.secondary == [Tool(label="Generate anyway", tool="design")]
+
+
+@pytest.mark.parametrize("status", ["paid", "photo_check", "generating", "changes_requested"])
+def test_generating_waits_with_a_disabled_button(status: Status) -> None:
+    card = _show(status).next
+
+    assert card.primary == Action(label="Generating…", does="wait")
+    assert card.secondary == []
+
+
+def test_the_design_agent_card_says_where_the_order_goes_next() -> None:
+    first = _show("generating").next
+    assert first.title == "The design agent is working"
+    assert "moves to Pick a proof" in first.body
+
+    revising = _show("generating", proofs_sent=[ProofSent(at=SENT, version="a")]).next
+    assert "moves to Review revision" in revising.body
+
+
+def test_blocked_because_t3_is_not_running_asks_to_start_it() -> None:
+    reason = BlockedReason(cause="t3_not_running", detail="T3 isn't running", resume="generating")
+
+    card = _show("blocked", blocked_reason=reason).next
+
+    assert card.title == "Start T3 Code"
+    assert card.body == (
+        "The design agent runs through T3 Code, and T3 isn't running on this computer. Open T3 "
+        "Code and the app retries at the next hourly sync, or retry now."
+    )
+    assert card.primary == Action(label="Retry now", does="retry")
+
+
+def test_blocked_for_another_reason_shows_it_on_the_stage_it_stopped() -> None:
+    reason = BlockedReason(
+        cause="print_file", detail="The print file is too small.", resume="finishing"
+    )
+
+    shown = _show("blocked", blocked_reason=reason)
+
+    assert STAGES[shown.stage] == "Printing"
+    assert shown.next.title == "The order is blocked"
+    assert shown.next.body.startswith("The print file is too small.")
+    assert shown.next.primary == Action(label="Retry now", does="retry")
+
+
+def test_approve_in_printify_names_the_on_hold_order() -> None:
+    card = _show("on_hold_in_printify", printify_order_id="6748F2C1").next
+
+    assert card.title == "Approve the order in Printify"
+    assert "Printify order 6748F2C1 is on hold" in card.body
+    assert card.primary == Action(label="Approve in Printify", does="printify")
+
+
+def test_shipped_tracks_with_the_carrier() -> None:
+    card = _show("shipped", tracking=[Tracking(number="1Z999AA10123456784", carrier="UPS")]).next
+
+    assert card.title == "Shipped"
+    assert card.primary == Action(label="Track on UPS", does="track")
+
+
+@pytest.mark.parametrize("status", ["question", "awaiting_seller"])
+def test_a_question_is_answered_on_etsy(status: Status) -> None:
+    card = _show(status).next
+
+    assert card.primary == Action(label="Answer on Etsy", does="etsy")
+    assert card.secondary == [Tool(label="Edit again", tool="design")]
+
+
+@pytest.mark.parametrize("status", ["in_production", "closed", "cancelled"])
+def test_nothing_to_do_has_no_button(status: Status) -> None:
+    assert _show(status).next.primary is None
+
+
+def test_a_buyer_without_a_first_name_is_the_buyer() -> None:
+    assert _show("awaiting_review", buyer_first_name=None).next.title == (
+        "Pick the design for the buyer's proof"
+    )
