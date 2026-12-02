@@ -27,7 +27,10 @@ the lockfile and retire the same for both kinds.
 - ADR-0026: the app creates the one 3 to 7 day processing profile custom
   listings share, with `shops_w`, and adds `transactions_r` and
   `transactions_w` to read receipts and post tracking. Shipping profiles stay
-  in Shop Manager.
+  in Shop Manager. Deleting a custom listing calls Etsy's `deleteListing`,
+  since no Printify cascade removes it, so the app also asks for `listings_d`
+  (added 2026-12-02 with the custom stage set). A token granted before keeps
+  working; only deleting a custom listing needs the seller to run `auth` again.
 
 `kind` is explicit in `listing.yaml` rather than inferred from the `custom:`
 block, so the kind is visible at a glance and a custom listing missing its
