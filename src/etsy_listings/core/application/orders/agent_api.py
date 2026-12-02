@@ -6,7 +6,10 @@ The agent reads the order folder directly but writes only through these, so the
 server stays the only writer. Nothing here changes status, sends a message or
 touches Printify: a run's end moves the order, through the transition table.
 A run takes writes while it runs, and after it stopped to ask (exit 2), since the
-seller answers in its T3 thread and the agent carries on there.
+seller answers in its T3 thread and the agent carries on there. Each saved version
+and log line is also an ``app`` event with ``run`` and ``step``, so the order's
+SSE stream shows the run's progress while it works; its ``agent_run`` event
+sums them up at the end.
 """
 
 from __future__ import annotations
@@ -202,6 +205,8 @@ def add_version(
         )
         store.update(receipt, lambda o: o.model_copy(update={"versions": [*o.versions, version]}))
         save_run(store, record.model_copy(update={"versions": [*record.versions, version.id]}))
+        step = f"Saved version {version.id} with {version.model}."
+        store.append(receipt, new_event("app", at, run=run, step=step, version=version.id))
         return version
 
 
@@ -215,6 +220,7 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
         record = _taking(store, run, at)
         line = RunLogLine(at=at, text=text.strip())
         save_run(store, record.model_copy(update={"log": [*record.log, line]}))
+        store.append(record.receipt, new_event("app", at, run=run, step=line.text))
         return line
 
 
