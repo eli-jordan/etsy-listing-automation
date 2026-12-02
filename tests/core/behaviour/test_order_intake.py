@@ -20,7 +20,7 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
     AppliedQuestion,
     record_question_texts,
 )
-from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -232,3 +232,59 @@ def test_an_answer_that_matches_no_question_is_kept_with_a_warning(
     assert (
         workspace.order_dir(receipt.receipt_id) / "photo" / "2.jpg"
     ).read_bytes() == b"extra-jpeg"
+
+
+def test_a_new_order_records_what_was_ordered_and_asks_for_its_photo_check(
+    workspace: Workspace,
+) -> None:
+    receipt = _paid()
+
+    _intake(workspace, _etsy(receipt))
+
+    store = OrderStore(workspace)
+    assert store.require(receipt.receipt_id).status == "photo_check"
+    events = store.events(receipt.receipt_id)
+    assert [(e.kind, e.payload.get("to")) for e in events] == [
+        ("status", "paid"),
+        ("order", None),
+        ("status", "photo_check"),
+    ]
+    placed = events[1].payload
+    assert placed["colour"] == "Black"
+    assert placed["size"] == "S"
+    assert placed["photos"] == 2
+    assert placed["answers"] == {"photo": "photo/1.jpg", "name": "Biscuit"}
+    assert events[2].payload["job"] == "photo-check"
+
+
+def test_the_buyer_s_note_at_checkout_is_the_first_buyer_message(workspace: Workspace) -> None:
+    receipt = _paid(message_from_buyer="It's Biscuit, our Frenchie!")
+
+    _intake(workspace, _etsy(receipt))
+
+    [message] = [
+        e for e in OrderStore(workspace).events(receipt.receipt_id) if e.kind == "buyer_message"
+    ]
+    assert message.payload["text"] == "It's Biscuit, our Frenchie!"
+
+
+def test_an_order_a_crash_left_at_paid_gets_its_order_event_and_photo_check(
+    workspace: Workspace,
+) -> None:
+    receipt = _paid()
+    store = OrderStore(workspace)
+    order = Order(
+        receipt=receipt.receipt_id,
+        listing=LISTING,
+        ordered_at=NOW,
+        variant=Variant(colour="Black", size="S"),
+        answers={"name": "Biscuit"},
+    )
+    transitions.intake(store, order, at=NOW)
+
+    result = _intake(workspace, _etsy(receipt))
+
+    assert result.created == ()
+    assert store.require(receipt.receipt_id).status == "photo_check"
+    kinds = [e.kind for e in store.events(receipt.receipt_id)]
+    assert kinds == ["status", "order", "status"]

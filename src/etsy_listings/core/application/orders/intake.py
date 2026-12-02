@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from etsy_listings.core.clients.etsy.receipts import (
@@ -27,7 +27,7 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
 )
 from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.model import Order, Variant, new_event
+from etsy_listings.core.orders.model import Event, Order, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -123,30 +123,49 @@ class _Intake:
     at: datetime
 
     def take_in(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> bool:
-        if self.store.load(receipt.receipt_id) is not None:
-            return False
+        """``True`` when this call made the order. An order a crash left at ``paid`` gets
+        what it is missing: its order event and the photo check's run."""
+        created = False
+        if self.store.load(receipt.receipt_id) is None:
+            created = self._create(receipt, transaction, listing)
+        order = self.store.require(receipt.receipt_id)
+        if order.status == "paid":
+            if not any(event.kind == "order" for event in self.store.events(order.receipt)):
+                self.store.append(order.receipt, _placed(order, self._photo_count(order.receipt)))
+            transitions.run_requested(self.store, order.receipt, job="photo-check", at=self.at)
+        return created
+
+    def _create(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> bool:
         answers = self._download_answers(receipt.receipt_id, transaction, listing)
         order = Order(
             receipt=receipt.receipt_id,
             listing=listing.name,
-            ordered_at=self.at,
+            ordered_at=_ordered_at(receipt, self.at),
             buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
             variant=_variant(transaction),
             answers=answers.matched,
         )
         if not transitions.intake(self.store, order, at=self.at):
             return False
-        if answers.unmatched:
-            self.store.append(
-                receipt.receipt_id,
-                new_event(
-                    "warning",
-                    self.at,
-                    title="Answers that match none of the listing's questions",
-                    unmatched=list(answers.unmatched),
-                ),
+        self.store.append(order.receipt, _placed(order, answers.photos))
+        if receipt.message_from_buyer:
+            note = new_event(
+                "buyer_message", order.ordered_at, text=receipt.message_from_buyer, at_checkout=True
             )
+            self.store.append(order.receipt, note)
+        if answers.unmatched:
+            warning = new_event(
+                "warning",
+                self.at,
+                title="Answers that match none of the listing's questions",
+                unmatched=list(answers.unmatched),
+            )
+            self.store.append(order.receipt, warning)
         return True
+
+    def _photo_count(self, receipt: int) -> int:
+        photo_dir = self.store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR
+        return len(list(photo_dir.glob(f"*{PHOTO_SUFFIX}"))) if photo_dir.is_dir() else 0
 
     def _download_answers(
         self, receipt: int, transaction: Transaction, listing: CustomListing
@@ -184,6 +203,24 @@ class _Answers:
     """Our question id → the text, or the first photo's path in the order folder."""
     unmatched: list[str] = field(default_factory=list)
     photos: int = 0
+
+
+def _placed(order: Order, photos: int) -> Event:
+    """interactions.md, *Timeline*: Order placed shows the variant, photo count and answers."""
+    return new_event(
+        "order",
+        order.ordered_at,
+        title="Order placed",
+        colour=order.variant.colour,
+        size=order.variant.size,
+        photos=photos,
+        answers=dict(order.answers),
+    )
+
+
+def _ordered_at(receipt: Receipt, fallback: datetime) -> datetime:
+    stamp = receipt.created_timestamp
+    return fallback if stamp is None else datetime.fromtimestamp(stamp, UTC)
 
 
 def _by_question(transaction: Transaction) -> dict[int | None, list[TransactionVariation]]:
