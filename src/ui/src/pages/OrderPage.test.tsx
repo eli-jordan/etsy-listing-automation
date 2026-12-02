@@ -250,7 +250,7 @@ describe("design and versions", () => {
     expect(src.pathname).toBe("/api/mockup-preview");
     expect(src.searchParams.get("design")).toBe("orders/4271093384/versions/v1.png");
     expect(src.searchParams.get("template")).toBe("flat-lay-01");
-    expect(src.searchParams.get("colour")).toBe("Ivory");
+    expect(src.searchParams.get("colour")).toBe("ivory");
     expect(screen.getByText("Ivory · L · listing's mockup")).toBeInTheDocument();
   });
 

@@ -31,7 +31,7 @@ function Mockup({
     mockupPreviewUrl(
       `${page.folder}/versions/${version.id}.png`,
       choice.template,
-      order.variant.colour,
+      page.colour_slug,
       choice.position ?? null,
     );
   if (!src) return <p className="ox-stage__none">The listing has no proof mockup yet.</p>;

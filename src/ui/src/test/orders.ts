@@ -88,6 +88,7 @@ export function orderPage(
       { id: "name", type: "text", label: "Name on shirt" },
     ],
     listing_mockup: { template: "flat-lay-01", position: null },
+    colour_slug: "ivory",
     presentation: {
       label: "Pick a proof",
       group: "needs_you",
