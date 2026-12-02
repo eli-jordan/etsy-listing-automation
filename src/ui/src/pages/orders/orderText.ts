@@ -90,6 +90,16 @@ export function modelName(model: string): string {
   return MODEL_NAMES[model] ?? model;
 }
 
+/** What each model is better at, as the Design editor offers them. */
+const MODEL_HINTS: Record<string, string> = {
+  "nano-banana-2.1": "Closer to the style reference",
+  "gpt-image-2": "Closer likeness",
+};
+
+export function modelHint(model: string): string | undefined {
+  return MODEL_HINTS[model];
+}
+
 /** Candidates A, B… until the first proof; then the version the buyer saw is revision 0
  * and each made after it counts up. */
 export function versionLabels(order: Order): Map<string, string> {

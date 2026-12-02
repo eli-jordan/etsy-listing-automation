@@ -51,17 +51,23 @@ export function useOrderPage(receipt: number) {
     };
   }, [receipt, show]);
 
-  /** An order-page action: shows the page it answers, or why the order refused it. */
+  /** An order-page action: shows the page it answers, or why the order refused it. The
+   * promise gives a dialog the refusal to show too: empty once the order took it. */
   const act = useCallback(
-    (action: () => Promise<OrderActionResult>) => {
+    (action: () => Promise<OrderActionResult>): Promise<string> => {
       setRefusal("");
       const result = action().then((answer) => {
         if (answer.kind === "refused") throw new Error(answer.message);
         announceOrdersChanged();
         return answer.page;
       });
-      show(result).catch((failure: unknown) =>
-        setRefusal(message(failure, "The order did not take that.")),
+      return show(result).then(
+        () => "",
+        (failure: unknown) => {
+          const why = message(failure, "The order did not take that.");
+          setRefusal(why);
+          return why;
+        },
       );
     },
     [show],

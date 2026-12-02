@@ -111,7 +111,7 @@ describe("the Next card", () => {
     expect(within(card).getByText(`${title} body.`)).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: primary.label })).toBeEnabled();
     for (const tool of tools)
-      expect(within(card).getByRole("button", { name: tool })).toBeDisabled();
+      expect(within(card).getByRole("button", { name: tool })).toBeEnabled();
   });
 
   it("shows Generating as a disabled wait", async () => {

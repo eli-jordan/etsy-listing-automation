@@ -99,6 +99,15 @@ export function orderPage(
     stages: ["Photo", "Proof", "Buyer approval", "Printing", "Shipped"],
     timeline: [],
     runs: [],
+    editor: {
+      models: [
+        { id: "nano-banana-2.1", cost: "0.03" },
+        { id: "gpt-image-2", cost: "0.05" },
+      ],
+      free_revisions: 2,
+      max_generations: 8,
+      style_reference: false,
+    },
     ...rest,
   } as OrderPage;
 }

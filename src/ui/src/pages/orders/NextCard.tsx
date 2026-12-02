@@ -7,6 +7,7 @@ import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import { useState, type ReactNode } from "react";
 import { finishDesignRun, retryOrder, type NextAction, type OrderPage } from "../../api/orders";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
+import type { Tool } from "./tools";
 import type { OrderActions } from "./useOrderPage";
 
 type Does = NextAction["does"];
@@ -32,22 +33,24 @@ function openIn(url: string) {
   window.open(url, "_blank", "noopener");
 }
 
-/** The one thing to do now. The main button acts directly; the tool buttons show disabled. */
+/** The one thing to do now. The main button acts directly; the others open a tool. */
 export function NextCard({
   page,
   act,
   refusal,
+  onTool,
 }: {
   page: OrderPage;
   act: OrderActions;
   refusal: string;
+  onTool: (tool: Tool) => void;
 }) {
   const { order } = page;
   const { title, body, primary, secondary } = page.presentation.next;
   const [opened, setOpened] = useState<Does | null>(null);
 
   function press(does: Does) {
-    if (does === "retry") return act(() => retryOrder(order.receipt));
+    if (does === "retry") return void act(() => retryOrder(order.receipt));
     if (does === "etsy") openIn(etsyOrderUrl(order.receipt));
     if (does === "printify") openIn(PRINTIFY_ORDERS_URL);
     if (does === "track") openIn(trackingUrl(order.receipt, order.tracking));
@@ -76,7 +79,12 @@ export function NextCard({
             </button>
           )}
           {secondary.map((tool) => (
-            <button key={tool.label} type="button" className="btn btn-ghost" disabled>
+            <button
+              key={tool.label}
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => onTool(tool.tool)}
+            >
               {tool.label}
             </button>
           ))}
@@ -110,7 +118,7 @@ function ResumedRuns({ page, act }: { page: OrderPage; act: OrderActions }) {
       <button
         type="button"
         className="btn btn-secondary"
-        onClick={() => act(() => finishDesignRun(page.order.receipt, run.id))}
+        onClick={() => void act(() => finishDesignRun(page.order.receipt, run.id))}
       >
         Finish the run
       </button>

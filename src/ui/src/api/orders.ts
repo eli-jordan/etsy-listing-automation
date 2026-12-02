@@ -13,6 +13,7 @@ export type OrderVersion = components["schemas"]["Version"];
 export type NextCard = components["schemas"]["NextCard"];
 export type NextAction = components["schemas"]["NextAction"];
 export type StartRun = components["schemas"]["StartRunRequest"];
+export type EditorModel = components["schemas"]["EditorModel"];
 export type Classification = components["schemas"]["ReclassifyRequest"]["classification"];
 
 /** An order event on `GET /api/orders/{receipt}/events`: `seq` is the frame id, so a
@@ -103,6 +104,21 @@ export async function reclassifyMessage(
 export async function startDesignRun(receipt: number, run: StartRun): Promise<OrderActionResult> {
   const answer = await api.POST("/api/orders/{receipt}/runs", { ...path(receipt), body: run });
   return settle(answer, "The design run was not started.");
+}
+
+/** **Work on this with an agent**: opens the design skill in a T3 Code thread the seller
+ * works in; the page's runs carry the session and its link. */
+export async function startDesignSession(
+  receipt: number,
+  run: StartRun,
+): Promise<OrderActionResult> {
+  const answer = await api.POST("/api/orders/{receipt}/sessions", { ...path(receipt), body: run });
+  return settle(answer, "The design session was not opened.");
+}
+
+/** The listing's style reference, beside the buyer's photo in the Design editor. */
+export function styleReferenceUrl(receipt: number): string {
+  return `/api/orders/${encodeURIComponent(String(receipt))}/style-reference`;
 }
 
 /** **Retry now** on a blocked order. */

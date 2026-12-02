@@ -1,8 +1,10 @@
+import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { mockupPreviewUrl } from "../../api/mockupPreviews";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
 import { buyerPhoto, modelName, versionLabels } from "./orderText";
+import { hasEditPills, type Tool, workingStep } from "./tools";
 import type { OrderActions } from "./useOrderPage";
 
 type Order = OrderPage["order"];
@@ -69,7 +71,7 @@ function VersionStrip({
             aria-checked={on}
             disabled={!canPick && !on}
             className={on ? "ox-version ox-version--on" : "ox-version"}
-            onClick={() => on || act(() => pickVersion(order.receipt, version.id))}
+            onClick={() => on || void act(() => pickVersion(order.receipt, version.id))}
           >
             <img src={versionFile(order, version, "thumbnail")} alt="" />
             <span className="ox-version__label">
@@ -115,19 +117,54 @@ function NoDesign({ order }: { order: Order }) {
   );
 }
 
-/** The current design beside its mockup on the ordered colour, and every version under it. */
-export function DesignStage({ page, act }: { page: OrderPage; act: OrderActions }) {
+/** The pill in an image's upper-left corner that opens its tool. */
+function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="ox-edit" aria-label={label} title={label} onClick={onClick}>
+      <PencilSimpleIcon weight="bold" aria-hidden="true" />
+      Edit
+    </button>
+  );
+}
+
+/** The current design beside its mockup on the ordered colour, and every version under it.
+ * With `onTool`, Edit pills on the design and the mockup open their dialogs; the Design
+ * editor shows it `compact`, without them. */
+export function DesignStage({
+  page,
+  act,
+  onTool,
+  compact = false,
+}: {
+  page: OrderPage;
+  act: OrderActions;
+  onTool?: (tool: Tool) => void;
+  compact?: boolean;
+}) {
   const { order } = page;
   const current = order.versions.find((version) => version.id === order.current_version);
   if (!current) return <NoDesign order={order} />;
   const labels = versionLabels(order);
   const label = labels.get(current.id) ?? current.id;
+  const pills = onTool !== undefined && hasEditPills(order) ? onTool : null;
+  const working = workingStep(page) !== null;
   return (
-    <section className="ox-stage" aria-label="Design">
+    <section className={compact ? "ox-stage ox-stage--compact" : "ox-stage"} aria-label="Design">
       <div className="ox-stage__pair">
         <figure className="ox-stage__fig">
           <div className="ox-stage__art">
-            <img src={versionFile(order, current)} alt={label} />
+            {pills && <EditPill label="Edit design" onClick={() => pills("design")} />}
+            <img
+              src={versionFile(order, current)}
+              alt={label}
+              className={working ? "ox-stage__img--busy" : undefined}
+            />
+            {working && (
+              <span className="co-state co-state--busy ox-stage__busy">
+                <span className="co-state__dot" aria-hidden="true" />
+                Design agent working…
+              </span>
+            )}
           </div>
           <figcaption>
             <strong>{label}</strong> · {modelName(current.model)}
@@ -136,6 +173,7 @@ export function DesignStage({ page, act }: { page: OrderPage; act: OrderActions 
         </figure>
         <figure className="ox-stage__fig">
           <div className="ox-stage__mock">
+            {pills && <EditPill label="Edit mockup" onClick={() => pills("mockup")} />}
             <Mockup key={current.id} page={page} version={current} label={label} />
           </div>
           <figcaption>

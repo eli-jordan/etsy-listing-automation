@@ -4,9 +4,17 @@ import { ShoppingBagIcon } from "@phosphor-icons/react/dist/csr/ShoppingBag";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { orderImageUrl, type OrderEvent, type OrderPage } from "../../api/orders";
+import {
+  type Classification,
+  orderImageUrl,
+  type OrderEvent,
+  type OrderPage,
+  reclassifyMessage,
+} from "../../api/orders";
 import { etsyOrderUrl } from "./links";
 import { buyerName, dayHeading, timeOfDay } from "./orderText";
+import { classificationOf } from "./tools";
+import type { OrderActions } from "./useOrderPage";
 
 type Filter = "all" | "messages" | "app";
 type Payload = OrderEvent["payload"];
@@ -17,7 +25,7 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "app", label: "App" },
 ];
 
-const CLASSIFIED: Record<string, string> = {
+const CLASSIFIED: Record<Classification, string> = {
   changes: "Changes requested",
   approval: "Approval",
   question: "Question",
@@ -40,20 +48,19 @@ function isMessage(event: OrderEvent): boolean {
   return event.kind === "buyer_message" || event.kind === "seller_message";
 }
 
-/** Status changes show in the head; a finished run's progress lines fold into its summary. */
+/** Status changes show in the head; a finished run's progress lines fold into its summary. A
+ * session's entry marks its start, so its lines stay. */
 function shownEvents(events: OrderEvent[]): OrderEvent[] {
-  const ended = new Set(events.filter((e) => e.kind === "agent_run").map((e) => e.payload.run));
+  const ended = new Set(
+    events
+      .filter((e) => e.kind === "agent_run" && e.payload.outcome !== "interactive")
+      .map((e) => e.payload.run),
+  );
   return events.filter(
     (e) =>
       e.kind !== "status" &&
       !(e.kind === "app" && text(e.payload, "step") && ended.has(e.payload.run)),
   );
-}
-
-/** A buyer message's latest classification: the seller's last re-run, or the agent's. */
-function classification(message: OrderEvent, events: OrderEvent[]): string | undefined {
-  const reruns = events.filter((e) => e.payload.reclassified === message.id);
-  return text(reruns.at(-1)?.payload ?? message.payload, "classification");
 }
 
 function plural(count: number, one: string): string {
@@ -67,6 +74,7 @@ function orderDetail(payload: Payload): string {
 
 function runTitle(payload: Payload): string {
   const outcome = text(payload, "outcome");
+  if (outcome === "interactive") return "Design session opened in T3 Code";
   if (outcome === "asking") return "Design agent run stopped to ask a question";
   if (outcome && outcome !== "completed" && outcome !== "finished")
     return "Design agent run failed";
@@ -142,15 +150,18 @@ function TimelineItem({
   event,
   page,
   events,
+  act,
 }: {
   event: OrderEvent;
   page: OrderPage;
   events: OrderEvent[];
+  act: OrderActions;
 }) {
   const shown = describe(event, page);
   const link = event.kind === "agent_run" ? text(event.payload, "link") : undefined;
-  const classified = event.kind === "buyer_message" ? classification(event, events) : undefined;
-  const action = text(event.payload, "action");
+  const classified = event.kind === "buyer_message" ? classificationOf(event, events) : undefined;
+  const reclassified = events.some((e) => e.payload.reclassified === event.id);
+  const action = reclassified ? undefined : text(event.payload, "action");
   return (
     <li className={`ox-tl__item ox-tl__item--${event.kind}`}>
       <span className="ox-tl__icon">{shown.icon}</span>
@@ -180,21 +191,90 @@ function TimelineItem({
           </div>
         )}
         {classified && (
-          <div className="ox-tl__class">
-            <span className={`ox-chip ox-chip--${classified}`}>
-              {CLASSIFIED[classified] ?? classified}
-            </span>
-            {action && <span className="ox-tl__action">→ {action}</span>}
-          </div>
+          <Classified
+            classified={classified}
+            action={action}
+            onRerun={(c) => act(() => reclassifyMessage(page.order.receipt, event.id, c))}
+          />
         )}
       </div>
     </li>
   );
 }
 
+/** A buyer message's chip and what it did, and **Not right?**: the seller picks what it really
+ * was and confirms before the order re-runs as that (interactions, *Timeline*). */
+function Classified({
+  classified,
+  action,
+  onRerun,
+}: {
+  classified: Classification;
+  action: string | undefined;
+  onRerun: (classification: Classification) => Promise<string>;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [chosen, setChosen] = useState<Classification | null>(null);
+  const others = (Object.keys(CLASSIFIED) as Classification[]).filter((c) => c !== classified);
+  return (
+    <div className="ox-tl__class">
+      <span className={`ox-chip ox-chip--${classified}`}>{CLASSIFIED[classified]}</span>
+      {chosen === null && action && <span className="ox-tl__action">→ {action}</span>}
+      {chosen !== null && (
+        <>
+          <span className="ox-tl__action">
+            {`→ Re-run as ${CLASSIFIED[chosen].toLowerCase()}: the order updates when you confirm.`}
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => void onRerun(chosen).then(() => setChosen(null))}
+          >
+            Confirm
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setChosen(null)}>
+            Cancel
+          </button>
+        </>
+      )}
+      {chosen === null && (
+        <span className="row-menu ox-tl__fix">
+          <button
+            type="button"
+            className="ox-link"
+            aria-haspopup="menu"
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+          >
+            Not right?
+          </button>
+          {menu && (
+            <span className="row-menu__panel ox-tl__menu" role="menu">
+              {others.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="menuitem"
+                  className="row-menu__item"
+                  onClick={() => {
+                    setChosen(c);
+                    setMenu(false);
+                  }}
+                >
+                  Mark as {CLASSIFIED[c].toLowerCase()}
+                </button>
+              ))}
+            </span>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Etsy messages and the app's steps in time order, in their own scroll area that opens at
  * the newest entry. */
-export function TimelinePanel({ page }: { page: OrderPage }) {
+export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderActions }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -253,7 +333,13 @@ export function TimelinePanel({ page }: { page: OrderPage }) {
                 {events
                   .filter((e) => dayHeading(e.at) === day)
                   .map((e) => (
-                    <TimelineItem key={e.id} event={e} page={page} events={page.timeline} />
+                    <TimelineItem
+                      key={e.id}
+                      event={e}
+                      page={page}
+                      events={page.timeline}
+                      act={act}
+                    />
                   ))}
               </ol>
             </li>
