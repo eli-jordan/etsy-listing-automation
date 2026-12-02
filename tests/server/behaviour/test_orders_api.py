@@ -4,6 +4,7 @@ transition table; no route sends on Etsy or touches Printify."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -300,6 +301,59 @@ def test_not_right_is_refused_once_the_order_moved_past_the_reply(
         f"/api/orders/{RECEIPT}/messages/{message}/classification",
         json={"classification": "changes"},
     )
+
+    assert response.status_code == 409
+    assert store.require(RECEIPT).status == "approved"
+
+
+def test_the_design_editor_queues_an_edit_run_with_its_notes_and_budget(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+    transitions.version_picked(store, RECEIPT, version="v2", at=NOW)
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/runs",
+        json={
+            "job": "edit",
+            "notes": "Greener eyes",
+            "budget": {"max_generations": 3, "max_spend": "0.30"},
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["order"]["status"] == "generating"
+    run = response.json()["runs"][-1]
+    assert (run["job"], run["state"], run["notes"]) == ("edit", "queued", "Greener eyes")
+    budget = json.loads(
+        (store.workspace.order_dir(RECEIPT) / "runs" / run["id"] / "budget.json").read_bytes()
+    )
+    assert (budget["max_generations"], budget["max_spend"], budget["max_versions"]) == (3, 0.3, 3)
+    assert budget["allowed_models"] == [MODEL]
+
+
+def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    transitions.run_requested(store, RECEIPT, job="photo-check", at=NOW)
+    transitions.photo_checked(store, RECEIPT, problem="Too dark.", at=NOW)
+
+    response = client.post(f"/api/orders/{RECEIPT}/runs", json={"job": "generate"})
+
+    assert response.status_code == 201
+    assert response.json()["runs"][-1]["job"] == "generate"
+    assert store.require(RECEIPT).status == "generating"
+
+
+def test_a_design_run_is_refused_once_the_buyer_approved(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _approved(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/runs", json={"job": "generate", "notes": "x"})
 
     assert response.status_code == 409
     assert store.require(RECEIPT).status == "approved"

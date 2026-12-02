@@ -31,6 +31,7 @@ from etsy_listings.core.application.deploy.events import (
 from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
+from etsy_listings.core.config.custom_designs import DesignBudgetSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import MediaEntry, MediaKind
@@ -1264,3 +1265,14 @@ class PickVersionRequest(ApiModel):
 class ReclassifyRequest(ApiModel):
     classification: Classification
     """What the buyer's message really was; the order updates as if it had been classified so."""
+
+
+class StartRunRequest(ApiModel):
+    """The design editor's **Run design agent** (interactions, *Design editor*)."""
+
+    job: Literal["edit", "generate"]
+    """Edit the current version, or generate new ones."""
+    notes: str = ""
+    """What should change; the agent reads it from the run's brief."""
+    budget: DesignBudgetSettings | None = None
+    """This run's generations and spend; the shop's ``custom_designs.budget`` when absent."""

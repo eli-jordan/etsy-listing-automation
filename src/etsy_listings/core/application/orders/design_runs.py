@@ -25,7 +25,7 @@ from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
-from etsy_listings.core.config.custom_designs import DesignRunSettings
+from etsy_listings.core.config.custom_designs import DesignBudgetSettings, DesignRunSettings
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
@@ -74,24 +74,38 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
-def request_run(
-    workspace: Workspace, receipt: int, *, job: RunJob, at: datetime, notes: str = ""
+def request_run(  # noqa: PLR0913 -- the run's job, notes and budget
+    workspace: Workspace,
+    receipt: int,
+    *,
+    job: RunJob,
+    at: datetime,
+    notes: str = "",
+    budget: DesignBudgetSettings | None = None,
 ) -> RunRecord:
     """Queue a run: the photo check after intake, or a generate or edit run the seller (or a
-    change request) asked for. The ``design_runs`` job starts it."""
+    change request) asked for, with the design editor's budget when the seller set one. The
+    ``design_runs`` job starts it."""
     store = OrderStore(workspace)
     with store.lock(receipt):
         transitions.run_requested(store, receipt, job=job, at=at)
-        return _queue_run(store, receipt, job=job, notes=notes, at=at)
+        return _queue_run(store, receipt, job=job, notes=notes, at=at, budget=budget)
 
 
-def _queue_run(
-    store: OrderStore, receipt: int, *, job: RunJob, notes: str, at: datetime
+def _queue_run(  # noqa: PLR0913 -- the run's job, notes and budget
+    store: OrderStore,
+    receipt: int,
+    *,
+    job: RunJob,
+    notes: str,
+    at: datetime,
+    budget: DesignBudgetSettings | None = None,
 ) -> RunRecord:
     record = new_run(store, receipt, job=job, notes=notes, at=at)
     folder = run_dir(store, record)
     (folder / BRIEF_FILE).write_bytes(_brief(record).encode("utf-8"))
-    write_json_atomic(folder / BUDGET_FILE, run_budget(store.workspace, store.require(receipt)))
+    order = store.require(receipt)
+    write_json_atomic(folder / BUDGET_FILE, run_budget(store.workspace, order, budget))
     return record
 
 
@@ -108,10 +122,13 @@ def _brief(record: RunRecord) -> str:
     )
 
 
-def run_budget(workspace: Workspace, order: Order) -> dict[str, JsonValue]:
+def run_budget(
+    workspace: Workspace, order: Order, budget: DesignBudgetSettings | None = None
+) -> dict[str, JsonValue]:
     """``budget.json``: the skill's helpers count generations and spend against it; the app
-    backstops the versions a run may add and the models (*Providers and budgets*)."""
-    budget = workspace.capture_settings().custom_designs.budget
+    backstops the versions a run may add and the models (*Providers and budgets*). Without the
+    design editor's budget, the shop's ``custom_designs.budget`` applies."""
+    budget = budget or workspace.capture_settings().custom_designs.budget
     return {
         "max_generations": budget.max_generations,
         "max_spend": float(budget.max_spend),

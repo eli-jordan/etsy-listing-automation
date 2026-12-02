@@ -10,7 +10,7 @@ from typing import Final
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from etsy_listings.core.application.orders import seller_actions
+from etsy_listings.core.application.orders import design_runs, seller_actions
 from etsy_listings.core.orders import (
     Event,
     Order,
@@ -24,7 +24,11 @@ from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, 
 from etsy_listings.core.orders.runs import RunRecord, runs_of
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
-from etsy_listings.server.api.schemas import PickVersionRequest, ReclassifyRequest
+from etsy_listings.server.api.schemas import (
+    PickVersionRequest,
+    ReclassifyRequest,
+    StartRunRequest,
+)
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -154,6 +158,23 @@ def reclassify_message(
     store = OrderStore(app_state.workspace(request))
     seller_actions.reclassify(store, receipt, message, body.classification, at=_now())
     return _page(store, receipt)
+
+
+@router.post(
+    "/{receipt}/runs",
+    status_code=201,
+    responses=refusals(
+        _MISSING | {409: "The order's status forbids a design run, or has nothing to edit"}
+    ),
+)
+def start_run(request: Request, receipt: int, body: StartRunRequest) -> OrderPage:
+    """Queue an edit or generate run with the seller's notes and budget; the ``design_runs``
+    job starts it within a minute."""
+    workspace = app_state.workspace(request)
+    design_runs.request_run(
+        workspace, receipt, job=body.job, at=_now(), notes=body.notes, budget=body.budget
+    )
+    return _page(OrderStore(workspace), receipt)
 
 
 def _now() -> datetime:
