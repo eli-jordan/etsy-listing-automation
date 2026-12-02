@@ -469,7 +469,10 @@ def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
     )
 
     assert response.status_code == 200
-    assert store.require(RECEIPT).status == "changes_requested"
+    # design.md, *Revise*: a change request queues the edit run, on the buyer's words.
+    assert store.require(RECEIPT).status == "generating"
+    [run] = runs_of(store, RECEIPT)
+    assert (run.job, run.notes) == ("edit", "Could her eyes be greener?")
     [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("reclassified")]
     assert note == {
         "reclassified": message,
@@ -477,6 +480,27 @@ def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
         "previous": "note",
         "note": "Re-run as Changes requested.",
     }
+
+
+def test_not_right_names_the_agents_classification_as_the_previous_one(
+    store: OrderStore, client: TestClient
+) -> None:
+    """A classify run's reading is an ``app`` event naming the message (plan PR 14)."""
+    _order(store)
+    _proof_sent(store)
+    message = _message(store, "buyer_message", text="Thanks!", message_id="130219")
+    store.append(
+        RECEIPT,
+        new_event("app", NOW, classified=["130219"], classification="note", action="Logged"),
+    )
+
+    client.post(
+        f"/api/orders/{RECEIPT}/messages/{message}/classification",
+        json={"classification": "question"},
+    )
+
+    [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("reclassified")]
+    assert note["previous"] == "note"
 
 
 def test_a_seller_message_cannot_be_reclassified(store: OrderStore, client: TestClient) -> None:

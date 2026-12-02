@@ -10,6 +10,7 @@ from typing import Final
 
 from pydantic import JsonValue
 
+from etsy_listings.core.application.orders.design_runs import follow_up_reply
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Event, Order, OrderMockup, Status, new_event
@@ -99,6 +100,9 @@ def reclassify(
         order = transitions.reply_classified(
             store, receipt, classification=classification, at=at, settings=settings
         )
+        text = found.payload.get("text")
+        notes = text if isinstance(text, str) else ""
+        follow_up_reply(store.workspace, order, classification, notes=notes, at=at)
         store.append(
             receipt,
             new_event(
@@ -110,12 +114,21 @@ def reclassify(
                 note=f"Re-run as {_SHOWN[classification]}.",
             ),
         )
-        return order
+        return store.require(receipt)
 
 
 def _classification(message: Event, events: list[Event]) -> JsonValue:
-    """The message's latest classification: the last re-run, or the agent's."""
-    reruns = [
-        e.payload["classification"] for e in events if e.payload.get("reclassified") == message.id
+    """The message's latest classification: the seller's last re-run, or the classify run's
+    reading (an ``app`` event naming its Etsy message id), or one recorded on the message."""
+    etsy_id = message.payload.get("message_id")
+    readings = [
+        e.payload["classification"]
+        for e in events
+        if e.payload.get("reclassified") == message.id
+        or (etsy_id is not None and _names(e.payload.get("classified"), etsy_id))
     ]
-    return reruns[-1] if reruns else message.payload.get("classification")
+    return readings[-1] if readings else message.payload.get("classification")
+
+
+def _names(classified: JsonValue, etsy_id: JsonValue) -> bool:
+    return isinstance(classified, list) and etsy_id in classified
