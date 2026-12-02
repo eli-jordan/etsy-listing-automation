@@ -40,6 +40,7 @@ from etsy_listings.server.api.listing_templates import router as listing_templat
 from etsy_listings.server.api.listings import router as listings_router
 from etsy_listings.server.api.listings import support_router as listings_support_router
 from etsy_listings.server.api.media_files import router as media_files_router
+from etsy_listings.server.api.mockup_previews import router as mockup_previews_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS
@@ -159,6 +160,7 @@ API_ROUTERS = (
     listing_templates_router,
     batches_router,
     media_files_router,
+    mockup_previews_router,
     runs_router,
     ai_runs_router,
     seo_router,
