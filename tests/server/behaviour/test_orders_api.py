@@ -566,6 +566,7 @@ def test_the_design_editor_s_models_narrow_what_the_run_may_use(
         (store.workspace.order_dir(RECEIPT) / "runs" / run / "budget.json").read_bytes()
     )
     assert budget["allowed_models"] == ["gpt-image-2"]
+    assert budget["model_costs"] == {"gpt-image-2": 0.05}
 
 
 def test_a_model_the_listing_does_not_allow_is_refused_before_the_run_queues(
