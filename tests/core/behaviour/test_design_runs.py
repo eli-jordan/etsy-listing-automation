@@ -298,12 +298,16 @@ def test_a_restart_queues_the_runs_that_were_in_flight_again(
     after = _queue(workspace, DesignAgent({"photo-check": _photo_ok, "generate": _photo_ok}))
     started.append(after)
     _run_until_idle(after)
+
+    # Read before releasing the old queue: in a real restart its process is gone, but
+    # here its thread would write "cancelled" over the finished run once released.
+    [first, *_] = runs_of(OrderStore(workspace), RECEIPT)
+    status = _status(workspace)
     release.set()
 
-    [first, *_] = runs_of(OrderStore(workspace), RECEIPT)
     assert first.id == record.id
     assert first.state == "finished"
-    assert _status(workspace) == "awaiting_review"
+    assert status == "awaiting_review"
 
 
 def test_exit_2_records_the_stopped_run_and_leaves_the_order_waiting(
