@@ -4,21 +4,23 @@ sends on Etsy or touches Printify."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Final
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
-from etsy_listings.core.orders import Event, Order, OrderStore, Status, Variant
+from etsy_listings.core.orders import Event, Order, OrderStore, Status, Variant, transitions
 from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, present
 from etsy_listings.core.orders.runs import RunRecord, runs_of
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.schemas import PickVersionRequest
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 _MISSING: Final = {404: "No such custom order"}
+_REFUSED: Final = {409: "The order's status forbids it"}
 _GROUP_ORDER: Final[dict[Group, int]] = {"needs_you": 0, "waiting": 1, "done": 2}
 
 
@@ -91,6 +93,19 @@ def list_orders(request: Request) -> OrderList:
 @router.get("/{receipt}", responses=refusals(_MISSING))
 def get_order(request: Request, receipt: int) -> OrderPage:
     return _page(OrderStore(app_state.workspace(request)), receipt)
+
+
+@router.post("/{receipt}/current-version", responses=refusals(_MISSING | _REFUSED))
+def pick_version(request: Request, receipt: int, body: PickVersionRequest) -> OrderPage:
+    """The version strip: only at Pick a proof or Review revision (interactions, *Design and
+    versions*); a version the order doesn't have is refused too."""
+    store = OrderStore(app_state.workspace(request))
+    transitions.version_picked(store, receipt, version=body.version, at=_now())
+    return _page(store, receipt)
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
 
 
 def _page(store: OrderStore, receipt: int) -> OrderPage:

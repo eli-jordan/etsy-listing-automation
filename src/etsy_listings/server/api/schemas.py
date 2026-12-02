@@ -1253,3 +1253,8 @@ class BackupRepairResponse(ApiModel):
 class DesignRunLogRequest(ApiModel):
     text: str = Field(min_length=1)
     """One line for the run's timeline step."""
+
+
+class PickVersionRequest(ApiModel):
+    version: str = Field(min_length=1)
+    """The version the order page shows and the next proof uses."""

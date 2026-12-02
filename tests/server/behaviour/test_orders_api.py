@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -70,6 +71,16 @@ def _with_versions(store: OrderStore, receipt: int = RECEIPT, count: int = 2) ->
     transitions.run_finished(store, receipt, at=NOW)
 
 
+def _approved(store: OrderStore, receipt: int = RECEIPT) -> None:
+    _with_versions(store, receipt)
+    settings = CustomDesignsSettings()
+    transitions.version_picked(store, receipt, version="v1", at=NOW)
+    transitions.proof_sent(store, receipt, at=NOW, settings=settings)
+    transitions.reply_classified(
+        store, receipt, classification="approval", at=NOW, settings=settings
+    )
+
+
 def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_count(
     store: OrderStore, client: TestClient
 ) -> None:
@@ -121,3 +132,44 @@ def test_an_unknown_order_is_404(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert str(RECEIPT) in response.json()["detail"]
+
+
+def test_picking_a_version_makes_it_current_for_the_proof(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v2"})
+
+    assert response.status_code == 200
+    assert (response.json()["order"]["current_version"], response.json()["order"]["status"]) == (
+        "v2",
+        "proof_ready",
+    )
+    assert store.require(RECEIPT).current_version == "v2"
+
+
+def test_picking_a_version_is_refused_once_the_buyer_approved(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _approved(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v2"})
+
+    assert response.status_code == 409
+    assert "approved" in response.json()["detail"]
+    assert store.require(RECEIPT).current_version == "v1"
+
+
+def test_picking_a_version_the_order_does_not_have_is_refused(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _with_versions(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v9"})
+
+    assert response.status_code == 409
+    assert store.require(RECEIPT).current_version is None
