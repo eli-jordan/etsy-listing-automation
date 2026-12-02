@@ -473,6 +473,11 @@ class Workspace:
     def lock_file(self, listing: str) -> Path:
         return self.listing_dir(listing) / layout.LOCK_FILE
 
+    def generated_file(self, listing: str) -> Path:
+        """What a deploy learnt that ``listing.yaml`` cannot say, such as the
+        personalization question texts Etsy has had under each id (ADR-0064)."""
+        return self.listing_dir(listing) / layout.GENERATED_FILE
+
     def designs_dir(self) -> Path:
         return self.root / layout.DESIGNS_DIR
 

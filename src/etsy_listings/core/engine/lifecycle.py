@@ -8,11 +8,15 @@ from contextlib import suppress
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Literal
 
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import AnyStage
+from etsy_listings.core.engine.stages import pipeline_for
+from etsy_listings.core.engine.stages.etsy_draft import EtsyDraftStage
 from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
 from etsy_listings.core.engine.stages.gates import check_lifecycle_verb, check_listing_yaml_present
+from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY, PrintifyProductStage
 from etsy_listings.core.engine.stages.retract import RetractStage
 from etsy_listings.core.engine.status import is_live_etsy_state
 from etsy_listings.core.listing_artifacts import remove_listing
@@ -31,13 +35,25 @@ UNREADABLE_ETSY = (
     "Connect Etsy (`etsy-listings auth`) and re-run."
 )
 
-CUSTOM_LISTINGS_NOT_DEPLOYABLE = (
-    "Custom listings can't be deployed yet: the stock stages would create a Printify "
-    "product, and custom listings get their own stages later.\n"
-    "Leave this listing undeployed, or set kind: stock to deploy it as a stock listing."
-)
-"""Customizable designs plan, PR 1: the guard until PR 4 adds the custom stage
-set. PR 4 deletes it and its check in :func:`walk`."""
+
+def kind_switch_refused(deployed: ListingKind, kind: ListingKind) -> str:
+    """A stock listing's Etsy listing belongs to its Printify product, and a
+    custom one's to no product at all, so neither stage set can take over the
+    other's (ADR-0064)."""
+    return (
+        f"this listing was deployed as a {deployed} listing, so it cannot become a "
+        f"{kind} one.\n"
+        f"Set kind: {deployed} again, or make a new listing for the {kind} design."
+    )
+
+
+def deployed_kind(lock: Lockfile) -> ListingKind | None:
+    """The kind of the stages that last applied, ``None`` before any did."""
+    if EtsyDraftStage.name in lock.applied:
+        return "custom"
+    if PRODUCT_ID_KEY in lock.remote or PrintifyProductStage.name in lock.applied:
+        return "stock"
+    return None
 
 
 @dataclass(frozen=True)
@@ -77,22 +93,16 @@ def walk(
     lock: Lockfile,
     stages: Sequence[AnyStage],
 ) -> LifecycleWalk:
-    pipeline = list(stages)
-    present = ListingDocuments(ctx.workspace).exists(listing)
-    if not present:
-        # yaml gone, lockfile still there: the row appears, Blocked. With
-        # neither it is an unknown listing and load_listing raises.
-        if not ctx.workspace.lock_file(listing).is_file():
-            ctx.workspace.load_listing(listing)
-        yaml_block = check_listing_yaml_present(present=False)
-        if yaml_block is not None:
-            return LifecycleWalk(stages=pipeline, published=False, blocked=yaml_block.message)
+    without_yaml = _without_yaml(ctx, listing, lock, stages)
+    if without_yaml is not None:
+        return without_yaml
 
     config = ctx.workspace.load_listing(listing)
-    if config.kind == "custom":
-        return LifecycleWalk(
-            stages=pipeline, published=False, blocked=CUSTOM_LISTINGS_NOT_DEPLOYABLE
-        )
+    pipeline = pipeline_for(config.kind, stages)
+    deployed = deployed_kind(lock)
+    if deployed is not None and deployed != config.kind:
+        refusal = kind_switch_refused(deployed, config.kind)
+        return LifecycleWalk(stages=pipeline, published=False, blocked=refusal)
     publication = published_on_etsy(ctx, lock)
     if publication == "unknown" and config.lifecycle in {"deleted", "retired"}:
         return LifecycleWalk(stages=pipeline, published=False, blocked=UNREADABLE_ETSY)
@@ -101,12 +111,30 @@ def walk(
     if verb_block is not None:
         return LifecycleWalk(stages=pipeline, published=proven, blocked=verb_block.message)
     if config.lifecycle == "deleted":
-        return LifecycleWalk(stages=[RetractStage()], published=proven)
+        retract = RetractStage(delete_on_etsy=config.kind == "custom")
+        return LifecycleWalk(stages=[retract], published=proven)
     return LifecycleWalk(
         stages=pipeline,
         published=proven,
         activatable=not proven and config.lifecycle is None,
     )
+
+
+def _without_yaml(
+    ctx: RunContext, listing: str, lock: Lockfile, stages: Sequence[AnyStage]
+) -> LifecycleWalk | None:
+    """yaml gone, lockfile still there: the row appears, Blocked, under the
+    stages that deployed it. With neither it is an unknown listing and
+    load_listing raises."""
+    if ListingDocuments(ctx.workspace).exists(listing):
+        return None
+    if not ctx.workspace.lock_file(listing).is_file():
+        ctx.workspace.load_listing(listing)
+    yaml_block = check_listing_yaml_present(present=False)
+    if yaml_block is None:
+        return None
+    pipeline = pipeline_for(deployed_kind(lock) or "stock", stages)
+    return LifecycleWalk(stages=pipeline, published=False, blocked=yaml_block.message)
 
 
 def after_apply(ctx: RunContext, listing: str, planned: PlannedRun) -> None:

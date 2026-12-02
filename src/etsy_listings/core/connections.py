@@ -9,7 +9,7 @@ from pathlib import Path
 
 import httpx
 
-from etsy_listings.core.clients.etsy.listings import EtsyListingClient, HttpEtsyListingClient
+from etsy_listings.core.clients.etsy.listings import HttpEtsyListingClient
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient, HttpEtsyMarketClient
 from etsy_listings.core.clients.etsy.oauth import TokenResponse
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient, HttpEtsyShopClient
@@ -101,7 +101,7 @@ def etsy_transport(
 
 def etsy_listing_client(
     root: Path, *, http: httpx.Client | None = None, oauth: OAuthFactory = OAuthClient
-) -> EtsyListingClient:
+) -> HttpEtsyListingClient:
     return HttpEtsyListingClient(etsy_transport(root, http=http, oauth=oauth))
 
 

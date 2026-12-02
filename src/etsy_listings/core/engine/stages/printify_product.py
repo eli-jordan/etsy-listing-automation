@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import override
 
@@ -277,6 +277,9 @@ class ResolvedVariantPricing:
     print_provider_id: int
     variants: tuple[PricedVariant, ...]
     missing: tuple[tuple[str, str], ...]
+    colour_names: Mapping[str, str] = field(default_factory=dict)
+    """Printify's garment colour name per listing colour slug, which a
+    custom listing's inventory shows on Etsy (ADR-0064)."""
 
 
 def resolve_variant_pricing(ctx: RunContext, listing: str) -> ResolvedVariantPricing:
@@ -323,6 +326,7 @@ def resolve_variant_pricing(ctx: RunContext, listing: str) -> ResolvedVariantPri
         print_provider_id=provider.id,
         variants=variants,
         missing=resolution.missing,
+        colour_names={variant.colour_slug: variant.colour for variant in resolution.variants},
     )
 
 

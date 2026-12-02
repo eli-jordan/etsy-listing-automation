@@ -12,6 +12,8 @@ from etsy_listings.core.clients.etsy.shopcatalog import (
     ShopCatalogError,
 )
 from etsy_listings.core.config.defaults import EtsyReturnPolicyDefaults
+from etsy_listings.core.config.garment_profile import GarmentProfile
+from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.engine.change import (
     Change,
     Drift,
@@ -200,12 +202,16 @@ class EtsyListingStage(Stage[EtsyListingDesired, AppliedEtsyListing, EtsyListing
                 )
             shipping_profile = catalog.shipping_profile(shipping_profile_name)
 
-            return_policy = catalog.return_policy(_terms(listing_defaults.return_policy))
+            return_policy = catalog.return_policy(
+                return_policy_terms(listing_defaults.return_policy)
+            )
 
             partner_names: tuple[str, ...] = ()
             partner_ids: tuple[int, ...] = ()
             if listing_defaults.who_made == "someone_else":
-                partner = catalog.production_partner(listing_defaults.production_partner)
+                partner = catalog.production_partner(
+                    partner_name(config, profile, listing_defaults.production_partner)
+                )
                 partner_names = (partner.partner_name or "",)
                 partner_ids = (partner.production_partner_id,)
         except ShopCatalogError as exc:
@@ -341,7 +347,14 @@ def _desired_state(
     return None
 
 
-def _terms(config: EtsyReturnPolicyDefaults | None) -> ReturnPolicyTerms | None:
+def partner_name(config: Listing, profile: GarmentProfile, configured: str | None) -> str | None:
+    """ADR-0028 as ADR-0064 amends it: a custom listing's partner is whoever
+    prints the garment, by the garment profile's provider name. A stock
+    listing names the shop's (Printify)."""
+    return profile.print_provider if config.kind == "custom" else configured
+
+
+def return_policy_terms(config: EtsyReturnPolicyDefaults | None) -> ReturnPolicyTerms | None:
     if config is None:
         return None
     return ReturnPolicyTerms(

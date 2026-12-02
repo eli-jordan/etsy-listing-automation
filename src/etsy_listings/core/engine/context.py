@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from etsy_listings.core.clients.etsy.listings import EtsyListingClient
+from etsy_listings.core.clients.etsy.listings import EtsyDeployClient
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -45,7 +45,7 @@ class RunContext:
     catalog: CatalogClient
     printify: PrintifyClient | None = None
     """``plan`` runs without a token for a workspace that only renders mockups."""
-    etsy: EtsyListingClient | None = None
+    etsy: EtsyDeployClient | None = None
     """``plan`` runs for a workspace that has never signed in to Etsy."""
     on_event: EventSink = field(default=_noop_sink)
     rewrites: Mapping[Path, Path | None] = field(default_factory=dict)
@@ -70,7 +70,7 @@ class RunContext:
             raise MissingClientError("Printify")
         return self.printify
 
-    def require_etsy(self) -> EtsyListingClient:
+    def require_etsy(self) -> EtsyDeployClient:
         if self.etsy is None:
             raise MissingClientError("Etsy")
         return self.etsy
