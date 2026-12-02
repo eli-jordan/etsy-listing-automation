@@ -312,3 +312,42 @@ describe("the picker in order mode", () => {
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 });
+
+describe("the picker locked", () => {
+  const REASON = "Locked: the buyer approved this design.";
+
+  function locked(value: MockupChoice | null) {
+    const onChange = vi.fn();
+    render(
+      <MockupPicker
+        mode="order"
+        colours={["ivory"]}
+        design={DESIGN}
+        value={value}
+        listingDefault={{ template: "folded", position: null }}
+        onChange={onChange}
+        locked={REASON}
+      />,
+    );
+    return onChange;
+  }
+
+  it("says why, and still previews the order's mockup", async () => {
+    locked({ template: "porch", position: null });
+
+    expect(await screen.findByText(REASON)).toBeInTheDocument();
+    await waitFor(() => expect(preview().searchParams.get("template")).toBe("porch"));
+  });
+
+  it("offers no change: no template to use, no reset and no position to adjust", async () => {
+    const onChange = locked({ template: "porch", position: null });
+    expect(await screen.findByRole("switch", { name: "Adjust position" })).toBeDisabled();
+    const folded = await openRow("folded");
+
+    const use = within(folded).getByRole("button", { name: "Use for this order" });
+    expect(use).toBeDisabled();
+    fireEvent.click(use);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Reset to listing" })).not.toBeInTheDocument();
+  });
+});

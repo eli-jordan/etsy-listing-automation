@@ -40,6 +40,9 @@ interface Props {
   /** Order mode: the listing's proof mockup, the Listing default badge and what Reset
    * to listing returns to. Ignored in listing mode. */
   listingDefault?: MockupChoice | null;
+  /** Why nothing may change, shown above a read-only picker: the order page passes it once
+   * the buyer approved, the order was cancelled or it is blocked, as the order API refuses. */
+  locked?: string | null;
 }
 
 interface Shown {
@@ -47,7 +50,18 @@ interface Shown {
   colour: string | null;
 }
 
-export function MockupPicker({ mode, colours, design, value, onChange, listingDefault }: Props) {
+export function MockupPicker({
+  mode,
+  colours,
+  design,
+  value,
+  onChange: change,
+  listingDefault,
+  locked = null,
+}: Props) {
+  const onChange = (choice: MockupChoice | null) => {
+    if (locked === null) change(choice);
+  };
   const templates = useTemplates();
   const [query, setQuery] = useState("");
   const [pills, setPills] = useState<string[]>([]);
@@ -66,59 +80,71 @@ export function MockupPicker({ mode, colours, design, value, onChange, listingDe
 
   const badges = (name: string) => badgeOf(mode, name, chosen, isDefault, listingDefault ?? null);
   return (
-    <div className="images-tab mockup-picker">
-      <div className="locator">
-        <div className="locator__head">
-          <span className="locator__title">Mockup template</span>
-        </div>
-        <TemplateLocator
-          templates={templates}
-          query={query}
-          onQuery={setQuery}
-          pills={pills}
-          onPills={setPills}
-          row={(t) => (
-            <TemplateRow
-              key={t.name}
-              template={t}
-              open={open === t.name}
-              onToggleOpen={() => {
-                setOpen(open === t.name ? null : t.name);
-                setShown({ template: t.name, colour: shownColour(t, colours, colour) });
-              }}
-              badge={badges(t.name)}
-              dimmed={covered(t, colours).length === 0}
-            >
-              <ChoiceBody
-                template={t}
-                colours={colours}
-                mode={mode}
-                shown={showing?.template === t.name ? colour : null}
-                chosen={chosen?.template === t.name}
-                onPreview={(c) => setShown({ template: t.name, colour: c })}
-                onUse={() => use(t)}
-              />
-            </TemplateRow>
-          )}
-        />
+    <>
+      {locked !== null && (
+        <p className="mockup-picker__locked" role="status">
+          {locked}
+        </p>
+      )}
+      <div className="images-tab mockup-picker">
+        {/* A disabled fieldset makes every control in it read-only at once. */}
+        <fieldset className="mockup-picker__fields" disabled={locked !== null}>
+          <div className="locator">
+            <div className="locator__head">
+              <span className="locator__title">Mockup template</span>
+            </div>
+            <TemplateLocator
+              templates={templates}
+              query={query}
+              onQuery={setQuery}
+              pills={pills}
+              onPills={setPills}
+              row={(t) => (
+                <TemplateRow
+                  key={t.name}
+                  template={t}
+                  open={open === t.name}
+                  onToggleOpen={() => {
+                    setOpen(open === t.name ? null : t.name);
+                    setShown({ template: t.name, colour: shownColour(t, colours, colour) });
+                  }}
+                  badge={badges(t.name)}
+                  dimmed={covered(t, colours).length === 0}
+                >
+                  <ChoiceBody
+                    template={t}
+                    colours={colours}
+                    mode={mode}
+                    shown={showing?.template === t.name ? colour : null}
+                    chosen={chosen?.template === t.name}
+                    onPreview={(c) => setShown({ template: t.name, colour: c })}
+                    onUse={() => use(t)}
+                  />
+                </TemplateRow>
+              )}
+            />
+          </div>
+          <div className="images-right">
+            <ChoicePreview
+              design={design}
+              summary={summary}
+              colour={colour}
+              choice={chosen?.template === summary?.name ? chosen : null}
+              onChange={onChange}
+              use={
+                summary === undefined || covered(summary, colours).length === 0
+                  ? null
+                  : () => use(summary)
+              }
+              mode={mode}
+              resetToListing={
+                mode === "order" && !isDefault && locked === null ? () => onChange(null) : null
+              }
+            />
+          </div>
+        </fieldset>
       </div>
-      <div className="images-right">
-        <ChoicePreview
-          design={design}
-          summary={summary}
-          colour={colour}
-          choice={chosen?.template === summary?.name ? chosen : null}
-          onChange={onChange}
-          use={
-            summary === undefined || covered(summary, colours).length === 0
-              ? null
-              : () => use(summary)
-          }
-          mode={mode}
-          resetToListing={mode === "order" && !isDefault ? () => onChange(null) : null}
-        />
-      </div>
-    </div>
+    </>
   );
 }
 
