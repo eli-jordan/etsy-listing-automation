@@ -201,6 +201,17 @@ def test_the_order_page_names_the_listing_s_questions_mockup_and_the_order_folde
     assert body["folder"] == f"orders/{RECEIPT}"
 
 
+def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    store.update(
+        RECEIPT, lambda o: o.model_copy(update={"variant": Variant(colour="Blue Jean", size="L")})
+    )
+
+    assert client.get(f"/api/orders/{RECEIPT}").json()["colour_slug"] == "blue-jean"
+
+
 def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:

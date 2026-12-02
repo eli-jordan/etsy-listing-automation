@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.orders import design_runs, seller_actions
 from etsy_listings.core.config.custom_listing import CustomListing, ProofMockup, QuestionType
+from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.orders import (
     Event,
     Order,
@@ -107,6 +108,8 @@ class OrderPage(BaseModel):
     """The listing's questions now; empty once the listing is gone."""
     listing_mockup: ProofMockup | None
     """The listing's proof mockup, which the order uses unless it has its own."""
+    colour_slug: str
+    """The ordered colour as mockup templates name their photos."""
     presentation: Presentation
     stages: list[str]
     timeline: list[OrderEvent]
@@ -372,6 +375,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
             for q in (custom.questions if custom else [])
         ],
         listing_mockup=custom.proof_mockup if custom else None,
+        colour_slug=slugify(order.variant.colour),
         presentation=present(order, settings),
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
