@@ -24,11 +24,7 @@ from etsy_listings.core.engine.change import Drift, FieldChange, Verdict, scalar
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
-from etsy_listings.core.engine.stages.etsy_target import (
-    check_etsy_shop,
-    etsy_listing_id,
-    require_etsy_listing_id,
-)
+from etsy_listings.core.engine.stages import etsy_target
 from etsy_listings.core.workspace.workspace import Workspace
 
 NO_SHOP_CONSEQUENCE = "this custom listing's questions will not be set on Etsy"
@@ -98,7 +94,7 @@ class EtsyPersonalizationStage(
         self, ctx: RunContext, listing: str, applied: AppliedPersonalization | None
     ) -> EtsyPersonalizationDesired | Blocked:
         del applied
-        blocked = check_etsy_shop(ctx, consequence=NO_SHOP_CONSEQUENCE)
+        blocked = etsy_target.check_etsy_shop(ctx, consequence=NO_SHOP_CONSEQUENCE)
         if blocked is not None:
             return blocked
         custom = ctx.workspace.load_listing(listing).custom
@@ -117,7 +113,7 @@ class EtsyPersonalizationStage(
         applied: AppliedPersonalization | None,
     ) -> tuple[PersonalizationQuestion, ...] | None:
         del listing, applied
-        listing_id = etsy_listing_id(lock)
+        listing_id = etsy_target.etsy_listing_id(lock)
         if listing_id is None:
             return None
         return ctx.require_etsy().get_personalization(listing_id)
@@ -152,7 +148,9 @@ class EtsyPersonalizationStage(
         lock: Lockfile,
     ) -> StageApplyResult:
         del applied, live
-        listing_id = require_etsy_listing_id(lock, to="write the custom listing's questions")
+        listing_id = etsy_target.require_etsy_listing_id(
+            lock, to="write the custom listing's questions"
+        )
         shop_id = ctx.workspace.defaults.etsy.require_shop_id()
         ctx.emit(f"writing the buyer questions of Etsy listing {listing_id}")
         written = ctx.require_etsy().update_personalization(

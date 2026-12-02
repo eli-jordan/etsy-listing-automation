@@ -26,11 +26,7 @@ from etsy_listings.core.engine.change import Change, Drift, FieldChange, PriceCh
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
-from etsy_listings.core.engine.stages.etsy_target import (
-    check_etsy_shop,
-    etsy_listing_id,
-    require_etsy_listing_id,
-)
+from etsy_listings.core.engine.stages import etsy_target
 from etsy_listings.core.engine.stages.gates import check_garment_profile_chosen
 from etsy_listings.core.engine.stages.printify_product import resolve_variant_pricing
 from etsy_listings.core.engine.stages.product_document import money
@@ -85,7 +81,7 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
         self, ctx: RunContext, listing: str, applied: AppliedEtsyInventory | None
     ) -> EtsyInventoryDesired | Blocked:
         del applied
-        blocked = check_etsy_shop(ctx, consequence=NO_SHOP_CONSEQUENCE)
+        blocked = etsy_target.check_etsy_shop(ctx, consequence=NO_SHOP_CONSEQUENCE)
         if blocked is not None:
             return blocked
         config = ctx.workspace.load_listing(listing)
@@ -113,7 +109,7 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
         self, ctx: RunContext, listing: str, lock: Lockfile, applied: AppliedEtsyInventory | None
     ) -> Inventory | None:
         del listing, applied
-        listing_id = etsy_listing_id(lock)
+        listing_id = etsy_target.etsy_listing_id(lock)
         if listing_id is None:
             return None
         return ctx.require_etsy().get_listing_inventory(listing_id)
@@ -146,7 +142,9 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
     ) -> StageApplyResult:
         del applied, live
         client = ctx.require_etsy()
-        listing_id = require_etsy_listing_id(lock, to="write the custom listing's inventory")
+        listing_id = etsy_target.require_etsy_listing_id(
+            lock, to="write the custom listing's inventory"
+        )
         listing = client.get_listing(listing_id)
         readiness = listing.readiness_state_id if listing is not None else None
         if readiness is None:
