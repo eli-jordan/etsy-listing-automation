@@ -1006,7 +1006,10 @@ as T3 Code sessions of one skill, `custom-order-design` (ADR-0065).
 `core/clients/t3.py` runs `t3 thread start <project> - --output-schema … --wait
 --json` through the injected `CliHost` with the brief on stdin, and reads spike
 10's answers: exit 0 with the schema output, 1 a failed run, 2 an agent that
-stopped to ask, and "No running T3 Code server" for T3 not running.
+stopped to ask, and "No running T3 Code server" for T3 not running. The answer
+carries `threadId` but no link, so the client reads it from `t3 thread show <id>
+--json`; `t3` has no command to stop a thread, so a stopped run leaves its
+thread running in T3 Code.
 `core/application/orders/design_runs.py` is the queue. Each run is a folder,
 `runs/<receipt>-<n>/` with `run.json` (its state), `brief.txt` and
 `budget.json` (generations, spend, the version cap and the listing's models),
@@ -1023,10 +1026,17 @@ appends an `agent_run` event (thread, link, summary, spend and the versions
 (`t3_not_running`, retried by the hourly `blocked_retry` job); a failed or
 timed-out run blocks it as `run_failed`, which waits for the seller's retry.
 Model providers (Kie, Kittl) live in the skill, not the app. The agent changes
-an order only through `core/application/orders/agent_api.py` (today
-`add_version`), which the planned `etsy-listings design …` CLI reaches over
-`/api/design-runs/{run}/…`, so the server stays the only writer; nothing there
-changes status, sends a message or touches Printify.
+an order only through `core/application/orders/agent_api.py`, which
+`etsy-listings design context|check|add-version|log|print-file|photo-crop`
+(`cli/design.py`, an HTTP client opening no workspace) reaches over
+`/api/design-runs/{run}/…` (`server/api/design_runs.py`), so the server stays
+the only writer; nothing there changes status, sends a message or touches
+Printify. `add-version` refuses a model outside the run's `budget.json` and a
+run past its version cap, and runs `core/imaging/checks.py` (key colour left,
+clear of the edge, 2K), keeping a failure in the version's warning. A run that
+stopped to ask still takes writes, since the seller answers in its thread; the
+first records `resumed_at`. `photo-crop` saves the crop and the `needs_photo`
+sentence on the run, which its end applies through `photo_checked`.
 
 **The Chrome extension** (planned). `src/browser-extension/chrome/` is a local
 client of the app (ADR-0066): its service worker talks to the app on
