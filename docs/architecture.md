@@ -927,6 +927,65 @@ writes, no shared registry across multiple ASGI workers or servers on one
 workspace, and CLI `apply` neither consults nor joins the server's queue.
 Atomic file replacement prevents torn files; it does not prevent lost updates.
 
+## Custom designs: orders, timed work, design runs and the extension
+
+The [customizable designs](features/customizable-designs-20261201/plan.md)
+feature is being built as a stacked PR series; this section is the target the
+stack builds towards, and it states which parts have landed. The
+[technical design](features/customizable-designs-20261201/technical-design.md)
+holds the detail and ADRs 0063 to 0068 the decisions.
+
+**Custom listings** (landed). A listing's `kind` is `stock` (the default,
+today's listings) or `custom`. A custom listing carries a `custom:` block in
+`listing.yaml` (`core/config/custom_listing.py`): the style `brief`, the
+`style_reference` image, the buyer `questions`, one `proofs` row per proof each
+order gets, and the `proof_mockup` template and position. The listing checks
+put its problems on the editor's `customisation` tab. Nothing about the
+feature runs until a listing has `kind: custom`, and no setting hides it.
+`settings.yaml`'s `custom_designs:` section holds the shop-wide reply and
+print-anyway hours, revisions, design-run limits and budgets, and which
+`common-copy/` file each buyer message uses. Buyer message templates are
+common copy with the `buyer-message` target; `core/application/buyer_messages.py`
+fills their placeholders and no AI rewrites them.
+
+**The orders store** (planned). Each custom order is a folder in the workspace,
+`orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
+days and must survive restarts: `order.json` is the snapshot, `events.jsonl`
+the append-only history the timeline reads, beside the buyer's photo, the
+versions, the sent proofs, the print file and each design run's files
+(ADR-0063). `core/orders/store.py` reuses the batch record pattern: a pydantic
+model with a schema version, a per-order lock and an atomic snapshot write;
+events append under the same lock and a reader tolerates a torn last line.
+Every status change goes through one transition table,
+`core/orders/transitions.py`; nothing else writes `status`.
+
+**The scheduler** (planned). One APScheduler `BackgroundScheduler` with an
+in-memory job store, started and stopped in the FastAPI lifespan beside the
+deployment and AI services (ADR-0067). Each job's last completed run persists
+in `.state/schedule.json`, so a job whose interval passed while the server was
+down runs once at start. Every job runs through `JobGate`, so a backup or
+restore pauses it. The jobs are receipt intake, Printify order status and
+tracking, deadlines, the design-run queue, blocked-run retry and retention.
+The backup coordinator keeps its own loop for now.
+
+**The design-run boundary** (planned). Generation, photo checks, edits and
+reply classification run as T3 Code sessions of one skill,
+`custom-order-design`, started through the `t3` CLI behind the injected
+`CliHost` (ADR-0065). Model providers (Kie, Kittl) live in the skill, not the
+app. The agent reaches the app only through `etsy-listings design …`, a thin
+HTTP client over `/api/design-runs/{run}/…`, so the server stays the only
+writer of order state: the agent adds versions and log lines and has no
+command that changes status, sends a message or touches Printify. The run
+queue lives in `core/application/orders/design_runs.py` and is rebuilt from the
+order folders at start.
+
+**The Chrome extension** (planned). `src/browser-extension/chrome/` is a local
+client of the app (ADR-0066): its service worker talks to the app on
+localhost, unauthenticated like the rest of the app, through
+`/api/extension/*`, and imports the SPA's generated OpenAPI types so a changed
+endpoint breaks its type check. It only moves messages and attachments between
+Etsy's conversation pages and the app; the seller presses Send.
+
 ## Workspace references and media ownership
 
 `Workspace.discover()` honors an explicit root, then `ETSY_LISTINGS_ROOT`, then

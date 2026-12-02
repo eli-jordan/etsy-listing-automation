@@ -105,3 +105,41 @@ A revision-checked write refused because the file changed since the page read
 it. Nothing was written; the page reloads before trying again. Every other
 refusal is **refused**, with the server's reason and the fields it names.
 _Avoid_: conflict (the server's word for a folder that holds files)
+
+**Custom listing**:
+A listing with `kind: custom`: each buyer answers its questions, usually with a
+photo, and gets a design made for them in the listing's style. Its `custom:`
+block holds the style brief, the style reference, the questions, the proofs
+each order gets and the proof mockup. Every other listing is a stock listing.
+_Avoid_: personalised listing (Etsy's personalization is only the questions),
+template listing
+
+**Custom order**:
+One Etsy receipt for a custom listing, kept as `orders/<receipt_id>/` in the
+workspace from intake until it ships and is closed. Its status changes only
+through the app's transition table.
+_Avoid_: job, request, ticket
+
+**Version**:
+One design image a design run added to a custom order, with the model that made
+it, the agent's verdict and any warning. A version is never changed; an edit
+adds a new one.
+_Avoid_: candidate (the old name), draft, option
+
+**Proof**:
+What the buyer is sent to approve: a version and a mockup of it on the colour
+they ordered. A listing's `proofs` rows say how many versions, and from which
+models, each order starts with.
+_Avoid_: preview, mockup (only half of a proof)
+
+**Design run**:
+One T3 Code session of the design skill working on one order or listing:
+checking the photo, generating, editing, classifying a reply or making samples.
+It adds versions and log lines through the app and never changes an order's
+status.
+_Avoid_: generation (one model call within a run), job (a timed job)
+
+**Revision**:
+A new proof made after the buyer asked for changes. The shop includes a set
+number free (`custom_designs.free_revisions`); the seller decides about more.
+_Avoid_: retry, redo (a retry within a run is not a revision)
