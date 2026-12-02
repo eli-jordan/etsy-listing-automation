@@ -36,7 +36,9 @@ Server = Annotated[
         help="The running etsy-listings server.",
     ),
 ]
-Run = Annotated[str, typer.Argument(help="The run id, <receipt>-<n>, from the brief.")]
+Run = Annotated[
+    str, typer.Argument(help="The run id, <receipt>-<n>, from the brief.", metavar="RUN")
+]
 ImageFile = Annotated[str, typer.Argument(help="A PNG file.", metavar="IMAGE")]
 
 
@@ -47,8 +49,8 @@ def connect(server: str) -> httpx.Client:
 
 @app.command()
 def context(run: Run, server: Server = DEFAULT_SERVER) -> None:
-    """Print the order or listing, answers, notes, brief, allowed models, budget and the
-    paths to read, as JSON."""
+    """Print the run's order, answers, notes, brief, allowed models, budget and the paths
+    to read, as JSON."""
     _call(server, "GET", run, "context")
 
 
@@ -79,7 +81,9 @@ def add_version(  # noqa: PLR0913 -- the version's fields
 @app.command()
 def log(
     run: Run,
-    text: Annotated[str, typer.Argument(help="One line for the run's timeline step.")],
+    text: Annotated[
+        str, typer.Argument(help="One line for the run's timeline step.", metavar="TEXT")
+    ],
     server: Server = DEFAULT_SERVER,
 ) -> None:
     """Add a line to the run's timeline step."""
