@@ -1104,12 +1104,35 @@ where its samples live), on a template at a colour
 and a `template_positions`-shaped position, through `saved_scene`; `/artwork`
 serves the file as Position mode draws it under a drag.
 
-**The Chrome extension** (planned). `src/browser-extension/chrome/` is a local
+**The Chrome extension** (planned, plan PR 15). `src/browser-extension/chrome/` is a local
 client of the app (ADR-0066): its service worker talks to the app on
 localhost, unauthenticated like the rest of the app, through
 `/api/extension/*`, and imports the SPA's generated OpenAPI types so a changed
 endpoint breaks its type check. It only moves messages and attachments between
 Etsy's conversation pages and the app; the seller presses Send.
+
+**The extension API** (`server/api/extension.py`). `GET /api/extension/version`
+reads the built extension's stamp from its install folder
+(`core/browser_extension.py`: `~/.etsy-listings/browser-extension/chrome`, a
+`create_app(extension_dir=…)` seam for tests), and every other route refuses a
+request whose `X-Extension-Version` differs with 409, so a stale extension
+reloads instead of writing. CORS allows only the pinned extension origin.
+`GET /api/extension/orders/{receipt}` is the panel: the message *Insert* fills
+(the kind the Next card handed off in the Etsy URL's `#studio-assist=<kind>`,
+else a drafted reminder or printing notice not yet sent, else the status's),
+the design and proof-mockup URLs, and the buyer's latest reply as the app read
+it (`core/application/orders/panel.py`). `POST /messages` records captured
+messages once by Etsy message id and queues a `classify` run for new buyer
+messages on an order waiting on the buyer (`orders/replies.py`); the run's end
+applies the reply transition and, for changes within the free revisions, an
+`edit` run on the change notes (`design_runs.apply_reply`); the reading is an
+`app` event naming the message ids, since messages are never rewritten.
+`POST /sent` applies what the seller sent once: a proof runs `proof_sent` from
+Etsy's send time and keeps `proofs/<n>/` (`orders/proofs.py`). `POST /health`
+keeps the last capture report in `.state/extension-health.json` and raises an
+alert when a capture read nothing. The `deadlines` job
+(`orders/deadlines.py`) drafts the reminder at the stated reply time and
+approves the latest proof with a printing notice at the print-anyway time.
 
 ## Workspace references and media ownership
 
