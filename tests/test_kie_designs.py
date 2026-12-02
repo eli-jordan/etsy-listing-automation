@@ -44,15 +44,13 @@ class FakeKie:
         _key: str,
         ratio: str,
         *,
-        model: str,
-        image_field: str,
+        model: Any,
     ) -> None:
         if self.fail_with:
             raise self.fail_with
         prompt = brief.read_text(encoding="utf-8")
-        self.tasks.append(
-            {"urls": urls, "prompt": prompt, "ratio": ratio, "model": model, "field": image_field}
-        )
+        task = {"urls": urls, "prompt": prompt, "ratio": ratio, "model": model.slug}
+        self.tasks.append({**task, "field": model.image_field, "format": model.output_format})
         output.parent.mkdir(parents=True, exist_ok=True)
         Image.new("RGB", (1856, 2304), MAGENTA).save(output)
 
@@ -106,6 +104,7 @@ def test_a_generation_saves_the_design_and_counts_it_in_the_ledger(
     assert (run / "out" / "gpt-image-2.png").is_file()
     assert kie.tasks[0]["model"] == "gpt-image-2-image-to-image"
     assert kie.tasks[0]["field"] == "input_urls"
+    assert kie.tasks[0]["format"] is None  # Kie's GPT Image 2 task has no output_format
     assert kie.tasks[0]["urls"] == ["https://kie/crop.png"]
     assert designs.Ledger(run).totals() == designs.Totals(generations=1, spend=0.05)
 
@@ -236,3 +235,25 @@ def test_the_api_key_never_reaches_the_ledger_or_the_prompt_file(
 
     written = [p.read_bytes() for p in run.rglob("*") if p.is_file() and p.suffix != ".png"]
     assert all(b"secret-key" not in data for data in written)
+
+
+def test_with_no_style_reference_the_prompt_names_only_the_photo(designs: ModuleType) -> None:
+    with_reference = designs.generate_prompt("A badge.", text="REX", reference=True)
+    without = designs.generate_prompt("A badge.", text="REX", reference=False)
+
+    assert "second attached image is the style reference" in with_reference
+    assert "second attached image" not in without
+    assert "attached image is the buyer's photo" in without
+    assert "\n\n\n" not in without
+
+
+def test_a_crop_box_is_given_as_shares_of_the_photo(designs: ModuleType, tmp_path: Path) -> None:
+    photo = tmp_path / "photo.jpg"
+    Image.new("RGB", (400, 300), (120, 90, 60)).save(photo)
+
+    designs.main(
+        ["crop", str(photo), str(tmp_path / "crop.png"), "--box", "0.25", "0", "0.75", "0.5"]
+    )
+
+    with Image.open(tmp_path / "crop.png") as crop:
+        assert crop.size == (200, 150)

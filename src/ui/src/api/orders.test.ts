@@ -5,6 +5,7 @@ import {
   getOrder,
   listOrders,
   orderEventsUrl,
+  orderImageUrl,
   pickVersion,
   setOrderMockup,
   startDesignRun,
@@ -76,5 +77,14 @@ describe("order-page actions", () => {
 describe("live updates", () => {
   it("streams from the order's events route", () => {
     expect(orderEventsUrl(4270811257)).toBe("/api/orders/4270811257/events");
+  });
+});
+
+describe("pictures", () => {
+  it("names a picture by its path in the order folder, each segment escaped", () => {
+    expect(orderImageUrl(1, "photo/crop.png")).toBe("/api/orders/1/images/photo/crop.png/file");
+    expect(orderImageUrl(1, "versions/v 2.png", "thumbnail")).toBe(
+      "/api/orders/1/images/versions/v%202.png/thumbnail",
+    );
   });
 });

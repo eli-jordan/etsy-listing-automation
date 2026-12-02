@@ -147,6 +147,7 @@ def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_cou
     assert (rows[RECEIPT]["label"], rows[RECEIPT]["group"]) == ("Pick a proof", "needs_you")
     assert (rows[OTHER]["label"], rows[OTHER]["group"]) == ("Generating", "waiting")
     assert rows[RECEIPT]["next"] == "Pick the design for Ana's proof"
+    assert rows[RECEIPT]["photo"] == "photo/1.jpg"
     assert (rows[RECEIPT]["listing"], rows[RECEIPT]["variant"]) == (
         LISTING,
         {"colour": "Black", "size": "L"},
@@ -587,3 +588,71 @@ def test_the_order_stream_replays_what_came_after_last_event_id(
 
 def test_streaming_an_unknown_order_is_404(client: TestClient) -> None:
     assert client.get(f"/api/orders/{RECEIPT}/events").status_code == 404
+
+
+def _picture(store: OrderStore, path: str) -> bytes:
+    image = key_design(size=(64, 64))
+    target = store.workspace.order_dir(RECEIPT) / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(image)
+    return image
+
+
+@pytest.mark.parametrize("path", ["photo/1.jpg", "photo/crop.png", "versions/v1.png"])
+def test_the_order_serves_its_photo_crop_and_versions(
+    store: OrderStore, client: TestClient, path: str
+) -> None:
+    _order(store)
+    image = _picture(store, path)
+
+    full = client.get(f"/api/orders/{RECEIPT}/images/{path}/file")
+    thumbnail = client.get(f"/api/orders/{RECEIPT}/images/{path}/thumbnail")
+
+    assert (full.status_code, full.content) == (200, image)
+    assert full.headers["content-type"].startswith("image/")
+    assert (thumbnail.status_code, thumbnail.headers["content-type"]) == (200, "image/png")
+
+
+def test_an_image_the_order_does_not_have_is_404(store: OrderStore, client: TestClient) -> None:
+    _order(store)
+
+    assert client.get(f"/api/orders/{RECEIPT}/images/versions/v9.png/file").status_code == 404
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "order.json",
+        "events.jsonl",
+        "print%2Fsupplied.png",
+        "runs%2F4270811257-1%2Fbrief.txt",
+        "photo%2F..%2Forder.json",
+        "versions%2F..%2F..%2F..%2Fshop.yaml",
+        "..%2F..%2Fshop.yaml",
+        "photo%5C..%5C..%5Cshop.yaml",
+        "C%3Ax.png",
+    ],
+)
+@pytest.mark.parametrize("endpoint", ["file", "thumbnail"])
+def test_only_pictures_in_the_photo_and_versions_folders_are_served(
+    store: OrderStore, client: TestClient, path: str, endpoint: str
+) -> None:
+    """Every other file of the order folder, and every spelling of a way out of it."""
+    _order(store)
+    _picture(store, "print/supplied.png")
+
+    response = client.get(f"/api/orders/{RECEIPT}/images/{path}/{endpoint}")
+
+    assert response.status_code == 400
+    assert response.headers["content-type"] == "application/json"
+
+
+def test_a_row_shows_the_photo_check_s_crop_once_there_is_one(
+    store: OrderStore, client: TestClient
+) -> None:
+    _order(store)
+    _picture(store, "photo/crop.png")
+
+    [row] = client.get("/api/orders").json()["orders"]
+
+    assert row["photo"] == "photo/crop.png"

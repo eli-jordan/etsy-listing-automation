@@ -241,12 +241,14 @@ def test_no_more_than_max_concurrent_runs_run_at_once(
 ) -> None:
     _design_runs(workspace.root, max_concurrent=2)
     release, lock = threading.Event(), threading.Lock()
+    entered = threading.Semaphore(0)
     running, most = [0], [0]
 
     def held(_run: str) -> ProcessResult:
         with lock:
             running[0] += 1
             most[0] = max(most[0], running[0])
+        entered.release()
         release.wait(10)
         with lock:
             running[0] -= 1
@@ -261,6 +263,10 @@ def test_no_more_than_max_concurrent_runs_run_at_once(
     queue.tick()
     queue.tick()
     states = [r.state for n in range(3) for r in runs_of(OrderStore(workspace), RECEIPT + n)]
+    # Both runs must be inside the agent before release; otherwise a slow runner lets
+    # the first finish before the second starts and most[0] reads 1.
+    assert entered.acquire(timeout=10)
+    assert entered.acquire(timeout=10)
     release.set()
     _run_until_idle(queue)
 
@@ -292,12 +298,16 @@ def test_a_restart_queues_the_runs_that_were_in_flight_again(
     after = _queue(workspace, DesignAgent({"photo-check": _photo_ok, "generate": _photo_ok}))
     started.append(after)
     _run_until_idle(after)
+
+    # Read before releasing the old queue: in a real restart its process is gone, but
+    # here its thread would write "cancelled" over the finished run once released.
+    [first, *_] = runs_of(OrderStore(workspace), RECEIPT)
+    status = _status(workspace)
     release.set()
 
-    [first, *_] = runs_of(OrderStore(workspace), RECEIPT)
     assert first.id == record.id
     assert first.state == "finished"
-    assert _status(workspace) == "awaiting_review"
+    assert status == "awaiting_review"
 
 
 def test_exit_2_records_the_stopped_run_and_leaves_the_order_waiting(

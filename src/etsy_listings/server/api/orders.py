@@ -6,10 +6,11 @@ from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Final
 
-from fastapi import APIRouter, Request
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from etsy_listings.core.application.orders import design_runs, seller_actions
@@ -24,7 +25,10 @@ from etsy_listings.core.orders import (
 )
 from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, present
 from etsy_listings.core.orders.runs import RunMissingError, RunRecord, receipt_of, runs_of
+from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.media_files import serve_file
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     PickVersionRequest,
@@ -32,6 +36,7 @@ from etsy_listings.server.api.schemas import (
     StartRunRequest,
 )
 from etsy_listings.server.api.sse import event_stream
+from etsy_listings.server.api.thumbnails import thumbnail_response
 
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
@@ -56,6 +61,9 @@ class OrderRow(BaseModel):
     group: Group
     next: str
     """The Next column: the Next card's title."""
+    photo: str | None
+    """The row's picture under ``/images/``: the photo check's crop once there is one, else
+    the buyer's first photo."""
 
 
 class OrderList(BaseModel):
@@ -143,11 +151,20 @@ def list_orders(request: Request) -> OrderList:
                 label=shown.label,
                 group=shown.group,
                 next=shown.next.title,
+                photo=_row_photo(workspace, order),
             )
         )
     rows.sort(key=lambda row: row.ordered_at, reverse=True)
     rows.sort(key=lambda row: _GROUP_ORDER[row.group])
     return OrderList(orders=rows, needs_you=sum(row.group == "needs_you" for row in rows))
+
+
+def _row_photo(workspace: Workspace, order: Order) -> str | None:
+    crop = f"{layout.ORDER_PHOTO_DIR}/{layout.ORDER_CROP_FILE}"
+    if (workspace.order_dir(order.receipt) / crop).is_file():
+        return crop
+    photos = (a for a in order.answers.values() if a.startswith(f"{layout.ORDER_PHOTO_DIR}/"))
+    return next(photos, None)
 
 
 @router.get("/{receipt}", responses=refusals(_MISSING))
@@ -259,6 +276,30 @@ def stream_events(request: Request, receipt: int) -> StreamingResponse:
     store = OrderStore(app_state.workspace(request))
     store.require(receipt)
     return event_stream(request, OrderEventLog(store, receipt), lambda event: event.seq)
+
+
+_IMAGES = refusals(
+    {400: "Not a picture in the order's photo/ or versions/ folder", 404: "No such picture"}
+)
+
+
+@router.get("/{receipt}/images/{path:path}/file", responses=_IMAGES)
+def order_image(request: Request, receipt: int, path: str) -> FileResponse:
+    """The buyer's photo and crop (``photo/…``, as the order's answers name them) and the
+    versions (``versions/<id>.png``)."""
+    return serve_file(_order_image(request, receipt, path))
+
+
+@router.get("/{receipt}/images/{path:path}/thumbnail", responses=_IMAGES)
+def order_image_thumbnail(request: Request, receipt: int, path: str) -> Response:
+    return thumbnail_response(_order_image(request, receipt, path))
+
+
+def _order_image(request: Request, receipt: int, path: str) -> Path:
+    image = app_state.workspace(request).order_image(receipt, path)
+    if not image.is_file():
+        raise HTTPException(status_code=404, detail=f"order {receipt} has no picture {path!r}")
+    return image
 
 
 def _now() -> datetime:
