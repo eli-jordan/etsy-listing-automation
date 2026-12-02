@@ -1,0 +1,123 @@
+"""``core/clients/t3.py``: the ``t3`` CLI run through the injected ``CliHost``, answered
+as spike 10 saw it (plan P4)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from etsy_listings.core.ai.models import Deadline
+from etsy_listings.core.ai.process import ProcessResult
+from etsy_listings.core.clients.t3 import T3Client, ThreadStart
+
+from tests.support.cli_host import ScriptedCliHost
+from tests.support.t3 import (
+    T3_NOT_RUNNING,
+    T3_PATH,
+    THREAD,
+    t3_asking,
+    t3_completed,
+    t3_failed,
+)
+
+SCHEMA = Path("C:/schemas/design-run.schema.json")
+START = ThreadStart(
+    project="shop-workspace",
+    brief="Job: generate\nRun: 4270811257-1\n",
+    output_schema=SCHEMA,
+    provider="claudeAgent",
+    model="claude-haiku-5-5",
+    options={"effort": "low"},
+)
+
+
+def _start(answer: ProcessResult, tmp_path: Path) -> tuple[ScriptedCliHost, object]:
+    host = ScriptedCliHost(installed={"t3": T3_PATH}, managed={("thread", "start"): answer})
+    run = T3Client(host).start_thread(
+        START, cwd=tmp_path, deadline=Deadline.starting_now(seconds=60)
+    )
+    return host, run
+
+
+def test_a_run_starts_with_spike_10_s_command_and_the_brief_on_stdin(tmp_path: Path) -> None:
+    host, _ = _start(t3_completed({"summary": "ok"}), tmp_path)
+
+    call = host.last_managed
+    assert call.argv == [
+        T3_PATH,
+        "thread",
+        "start",
+        "shop-workspace",
+        "-",
+        "--provider",
+        "claudeAgent",
+        "--model",
+        "claude-haiku-5-5",
+        "--option",
+        "effort=low",
+        "--output-schema",
+        str(SCHEMA),
+        "--wait",
+        "--json",
+    ]
+    assert call.input_text == START.brief
+    assert call.cwd == tmp_path
+
+
+def test_unset_provider_and_model_leave_t3_s_project_defaults(tmp_path: Path) -> None:
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH}, managed={("thread", "start"): t3_completed({})}
+    )
+    bare = ThreadStart(project="p", brief="b", output_schema=SCHEMA)
+
+    T3Client(host).start_thread(bare, cwd=tmp_path, deadline=Deadline.starting_now(seconds=60))
+
+    assert "--provider" not in host.last_managed.argv
+    assert "--model" not in host.last_managed.argv
+
+
+def test_exit_0_returns_the_schema_output_and_the_thread(tmp_path: Path) -> None:
+    _, run = _start(t3_completed({"summary": "two versions"}), tmp_path)
+
+    assert run.outcome == "completed"
+    assert run.output == {"summary": "two versions"}
+    assert run.thread_id == THREAD
+    assert run.link == f"t3code://threads/{THREAD}"
+
+
+def test_exit_1_is_a_failed_run_with_its_error(tmp_path: Path) -> None:
+    _, run = _start(t3_failed("Kie refused the request"), tmp_path)
+
+    assert (run.outcome, run.error, run.thread_id) == ("failed", "Kie refused the request", THREAD)
+
+
+def test_exit_2_means_the_agent_stopped_to_ask(tmp_path: Path) -> None:
+    _, run = _start(t3_asking(), tmp_path)
+
+    assert (run.outcome, run.thread_id) == ("asking", THREAD)
+
+
+def test_t3_not_running_is_recognised_by_its_message(tmp_path: Path) -> None:
+    _, run = _start(T3_NOT_RUNNING, tmp_path)
+
+    assert run.outcome == "not_running"
+    assert run.error is not None
+    assert "Start T3 Code" in run.error
+
+
+def test_a_machine_without_t3_is_t3_not_running(tmp_path: Path) -> None:
+    host = ScriptedCliHost()
+
+    run = T3Client(host).start_thread(
+        START, cwd=tmp_path, deadline=Deadline.starting_now(seconds=60)
+    )
+
+    assert run.outcome == "not_running"
+    assert host.managed_calls == []
+
+
+def test_a_run_past_its_deadline_is_timed_out(tmp_path: Path) -> None:
+    killed = ProcessResult(None, "", "", timed_out=True, cancelled=False)
+
+    _, run = _start(killed, tmp_path)
+
+    assert run.outcome == "timed_out"
