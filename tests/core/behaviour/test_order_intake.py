@@ -407,3 +407,14 @@ def test_an_order_cancelled_in_production_is_flagged_to_the_seller_once(
     assert [w.payload["title"] for w in warnings] == [
         "Cancelled on Etsy while in production: cancel it in Printify yourself"
     ]
+
+
+def test_a_receipt_not_yet_paid_waits_for_the_run_that_sees_it_paid(
+    workspace: Workspace,
+) -> None:
+    receipt = _paid()
+
+    _intake(workspace, _etsy(_paid(status="Payment Processing", is_paid=False)))
+    assert OrderStore(workspace).receipts() == []
+
+    assert _intake(workspace, _etsy(receipt)).created == (receipt.receipt_id,)
