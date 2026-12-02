@@ -67,6 +67,8 @@ dev = [
     "complexipy>=8.0,<9",
     "types-cachetools>=7,<8",
     "pytest-xdist>=3.6,<4",
+    "jsonschema>=4.23,<5",
+    "types-jsonschema>=4.23,<5",
 ]
 
 # Every check is defined once, here (spec S09). `uv run poe check` is what you
