@@ -197,21 +197,29 @@ def finished_url(task_id: str, key: str) -> str:
     )
 
 
-def task_for(
-    image_url: str | None, prompt: str, ticket: Path, key: str, aspect_ratio: str = "1:1"
+def task_for(  # noqa: PLR0913 -- the task's fields
+    image_url: str | list[str] | None,
+    prompt: str,
+    ticket: Path,
+    key: str,
+    aspect_ratio: str = "1:1",
+    *,
+    model: str = MODEL,
+    image_field: str = "image_input",
 ) -> str:
-    """The task for this prompt: one an earlier run left waiting, or a new one.
+    """The task for this prompt and model: one an earlier run left waiting, or a new one.
 
-    With no image_url it's a text-to-image task.
+    With no image_url it's a text-to-image task. Kie names the image list per model.
     """
-    digest = hashlib.sha256(prompt.encode()).hexdigest()
+    digest = hashlib.sha256(f"{model} {prompt}".encode()).hexdigest()
     if ticket.is_file():
         saved, _, task_id = ticket.read_text(encoding="utf-8").partition(" ")
         if saved == digest:
             return task_id
-    source = {"image_input": [image_url]} if image_url else {}
+    images = [image_url] if isinstance(image_url, str) else image_url
+    source = {image_field: images} if images else {}
     task = {
-        "model": MODEL,
+        "model": model,
         "input": {
             "prompt": prompt,
             **source,
@@ -235,13 +243,24 @@ def keep_previous(output: Path) -> None:
         output.replace(output.with_name(f"{output.stem}-round{rounds + 1}.keep"))
 
 
-def generate(
-    image_url: str | None, brief: Path, output: Path, key: str, aspect_ratio: str = "1:1"
+def generate(  # noqa: PLR0913 -- the task's fields
+    image_url: str | list[str] | None,
+    brief: Path,
+    output: Path,
+    key: str,
+    aspect_ratio: str = "1:1",
+    *,
+    model: str = MODEL,
+    image_field: str = "image_input",
 ) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     ticket = output.with_suffix(".task")
+    prompt = prompt_text(brief)
     try:
-        url = finished_url(task_for(image_url, prompt_text(brief), ticket, key, aspect_ratio), key)
+        task_id = task_for(
+            image_url, prompt, ticket, key, aspect_ratio, model=model, image_field=image_field
+        )
+        url = finished_url(task_id, key)
         request = urllib.request.Request(url, headers={"User-Agent": AGENT})
         raw = retrying(lambda: fetch(request))
     except TransientError:
