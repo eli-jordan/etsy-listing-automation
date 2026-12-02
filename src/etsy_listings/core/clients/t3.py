@@ -5,14 +5,22 @@ What it answers is spike 10's: ``--wait --json`` prints one JSON object with
 ``output`` (matching ``--output-schema``), ``status``, ``error`` and the thread;
 exit 0 is a finished run, 1 a failed one, 2 an agent that stopped to ask. With
 no T3 Code server it fails at once, exit 1, with :data:`NOT_RUNNING_MESSAGE`.
+
+Checked against T3 Code 0.1.12-nightly on 2026-12-02 (plan PR 8b): the object's
+keys are ``threadId``, ``runId``, ``status``, ``reply``, ``error`` and
+``output``, with no link; ``t3 thread show <id> --json`` has it as
+``thread.link``. ``t3 thread`` has no command that interrupts or stops a thread
+(only ``list``, ``start``, ``send`` and ``show``), so a run stopped here leaves
+its T3 thread to finish or be stopped in T3 Code.
 """
 
 from __future__ import annotations
 
 import json
+import subprocess
 import threading
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final, Literal
 
@@ -63,7 +71,8 @@ class T3Client:
         cancel: threading.Event | None = None,
     ) -> ThreadRun:
         """Blocks until the run ends. Past ``deadline`` or on ``cancel`` the host kills the
-        process tree; the T3 thread itself is left for the seller to open."""
+        process tree; the T3 thread itself is left for the seller to open (``t3`` cannot
+        stop it)."""
         executable = self._host.which(self._command)
         if executable is None:
             return ThreadRun("not_running", error=_NOT_INSTALLED)
@@ -77,7 +86,20 @@ class T3Client:
             )
         except CliProcessError as exc:
             return ThreadRun("failed", error=str(exc))
-        return _ended(result)
+        run = _ended(result)
+        if run.thread_id is None:
+            return run
+        return replace(run, link=self._link(executable, run.thread_id))
+
+    def _link(self, executable: str, thread_id: str) -> str | None:
+        """The link the seller opens, which ``thread start`` doesn't print. A run's outcome
+        doesn't depend on it, so a failed lookup leaves it unset."""
+        try:
+            shown = self._host.run([executable, "thread", "show", thread_id, "--json"])
+        except (OSError, subprocess.SubprocessError):
+            return None
+        thread = _payload(shown.stdout).get("thread") if shown.returncode == 0 else None
+        return _text(thread, "link") if isinstance(thread, dict) else None
 
 
 _EXITS: Final[dict[int | None, Outcome]] = {0: "completed", 2: "asking"}
@@ -97,7 +119,7 @@ def _ended(result: ProcessResult) -> ThreadRun:
         output = None
         error = _text(payload, "error") or _last_line(result.stderr)
         error = error or (f"t3 exited {result.returncode}" if outcome == "failed" else None)
-    return ThreadRun(outcome, _text(payload, "threadId"), _text(payload, "link"), output, error)
+    return ThreadRun(outcome, _text(payload, "threadId"), None, output, error)
 
 
 def _argv(executable: str, start: ThreadStart) -> list[str]:

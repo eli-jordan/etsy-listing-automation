@@ -9,14 +9,16 @@ from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.clients.t3 import T3Client, ThreadStart
 
-from tests.support.cli_host import ScriptedCliHost
+from tests.support.cli_host import ScriptedCliHost, completed
 from tests.support.t3 import (
+    LINK,
     T3_NOT_RUNNING,
     T3_PATH,
     THREAD,
     t3_asking,
     t3_completed,
     t3_failed,
+    t3_shown,
 )
 
 SCHEMA = Path("C:/schemas/design-run.schema.json")
@@ -31,7 +33,11 @@ START = ThreadStart(
 
 
 def _start(answer: ProcessResult, tmp_path: Path) -> tuple[ScriptedCliHost, object]:
-    host = ScriptedCliHost(installed={"t3": T3_PATH}, managed={("thread", "start"): answer})
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): answer},
+        runs={("thread", "show"): t3_shown()},
+    )
     run = T3Client(host).start_thread(
         START, cwd=tmp_path, deadline=Deadline.starting_now(seconds=60)
     )
@@ -65,7 +71,9 @@ def test_a_run_starts_with_spike_10_s_command_and_the_brief_on_stdin(tmp_path: P
 
 def test_unset_provider_and_model_leave_t3_s_project_defaults(tmp_path: Path) -> None:
     host = ScriptedCliHost(
-        installed={"t3": T3_PATH}, managed={("thread", "start"): t3_completed({})}
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): t3_completed({})},
+        runs={("thread", "show"): t3_shown()},
     )
     bare = ThreadStart(project="p", brief="b", output_schema=SCHEMA)
 
@@ -81,7 +89,27 @@ def test_exit_0_returns_the_schema_output_and_the_thread(tmp_path: Path) -> None
     assert run.outcome == "completed"
     assert run.output == {"summary": "two versions"}
     assert run.thread_id == THREAD
-    assert run.link == f"t3code://threads/{THREAD}"
+    assert run.link == LINK
+
+
+def test_the_link_is_read_with_thread_show_as_start_prints_none(tmp_path: Path) -> None:
+    host, _ = _start(t3_completed({"summary": "ok"}), tmp_path)
+
+    assert host.ran == [[T3_PATH, "thread", "show", THREAD, "--json"]]
+
+
+def test_a_thread_show_that_fails_leaves_the_run_without_its_link(tmp_path: Path) -> None:
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): t3_completed({"summary": "ok"})},
+        runs={("thread", "show"): completed("", returncode=1)},
+    )
+
+    run = T3Client(host).start_thread(
+        START, cwd=tmp_path, deadline=Deadline.starting_now(seconds=60)
+    )
+
+    assert (run.outcome, run.thread_id, run.link) == ("completed", THREAD, None)
 
 
 def test_exit_1_is_a_failed_run_with_its_error(tmp_path: Path) -> None:

@@ -18,7 +18,7 @@ from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
 from tests.support.etsy_cassettes import cassette
 from tests.support.listings import applied
-from tests.support.t3 import T3_PATH, t3_asking
+from tests.support.t3 import T3_PATH, t3_asking, t3_shown
 
 SHOP_ID = 67961328
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
@@ -85,7 +85,9 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
 
     clients = FakeClients()
     clients.cli_host = ScriptedCliHost(
-        installed={"t3": T3_PATH}, managed={("thread", "start"): ask}
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): ask},
+        runs={("thread", "show"): t3_shown()},
     )
     jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}
 
