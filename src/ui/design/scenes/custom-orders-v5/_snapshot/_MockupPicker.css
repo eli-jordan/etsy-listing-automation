@@ -1,0 +1,12 @@
+/* MockupPicker: only what the app's images-tab classes don't already cover. */
+.mp { grid-template-columns: 300px minmax(0, 1fr); }
+.mp .locator { align-self: start; }
+.mp-head { width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.mp-tmpl--off .loc-tmpl__mini img { opacity: 0.45; }
+.mp-tmpl--off .loc-tmpl__name { color: color-mix(in srgb, var(--color-text) 55%, transparent); }
+.mp-chip--none { opacity: 0.45; text-decoration: line-through; cursor: not-allowed; }
+.mp .loc-tmpl__body > * + * { margin-top: var(--space-2); }
+.mp-stage { min-height: 0; aspect-ratio: 1; max-height: min(560px, calc(100vh - 300px)); margin: 0 auto; width: 100%; }
+.mp-stage .tp-stage, .mp-composite .tp-stage { width: 100%; height: 100%; }
+.mp-stage .tp-print, .mp-composite .tp-print { mix-blend-mode: normal; opacity: 0.97; }
+.mp-composite { aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden; background: var(--color-surface); }

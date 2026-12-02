@@ -1,7 +1,7 @@
 # Customizable designs: spikes
 
 These spikes test the unknowns in the [draft design](design.md), smallest
-first. Each one is a throwaway test that settles one question; write the result
+first. Results from the first run are in the [spike report](spike-report.md). Each one is a throwaway test that settles one question; write the result
 under its heading and update the design where it changes.
 
 | # | Question | Blocks |
@@ -28,12 +28,23 @@ appear, and whether the address fields (`first_line`, `city`, `zip`) come back
 to a personal app. Without the address the Printify order cannot be created.
 Needs the `transactions_r` scope on a test token. Refund and cancel afterwards.
 
+**Result (2026-12-02, receipt 4259189703):** each upload slot comes back as its
+own variation (property 54, slot label as the name) with a public `image/jpeg`
+URL that downloads without OAuth. Etsy rejects HEIC at upload and re-encodes
+PNG as JPEG. The full address comes back; buyer email does not. The live token
+took the extra scopes with one new sign-in. URL lifetime is rechecked on
+2026-12-03. Details in the [spike report](spike-report.md#spikes-1-and-2-receipt-data-and-tracking).
+
 ## 2. `createReceiptShipment` access
 
 On the receipt from spike 1, call `createReceiptShipment` with a dummy tracking
 code and carrier `other`. Record whether it returns 200 or the partner-program
 403, and what the buyer receives. The docs exempt personal apps owned by the
 seller; this confirms our app counts.
+
+**Result (2026-12-02):** 200. The receipt moved to *Completed* with carrier
+`other` and the tracking code, and Etsy emailed the buyer. Our app counts as
+exempt.
 
 ## 3. API order in the Etsy-connected Printify shop
 
@@ -93,3 +104,11 @@ history: which states appear on Etsy ("In production", pre-transit, in transit,
 delivered), and when, relative to Printify events. Check whether any public
 endpoint sets "In production". If it is partner-only, custom orders skip that
 state on Etsy and the design says so.
+
+## 10. T3 Code as the agent integration
+
+Instead of driving each harness CLI (`claude -p`, `codex`, `grok`) directly,
+start agent runs through T3 Code's local server. Check that the port-8000 server
+can start a thread with a chosen provider and model, get a structured result,
+learn when it finishes, and that the agent can call the app. Record what
+happens when T3 isn't running.

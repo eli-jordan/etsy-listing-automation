@@ -1,0 +1,127 @@
+/* Phone-only layout for the order page (oxp-) and the listing setup (lsp-). The desktop
+   parts (ox-, oxd-, ls-, lse-) are reused; these rules only rearrange them for a phone held
+   upright or on its side. */
+
+/* ---------- order page ---------- */
+.oxp { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-4); }
+.oxp .ox-proto { flex-wrap: nowrap; overflow-x: auto; margin: 0; padding: 3px 6px; font-size: 10.5px; white-space: nowrap; scrollbar-width: none; }
+.oxp .ox-proto__opt { flex: none; }
+
+.oxp-head { display: flex; flex-direction: column; gap: 4px; }
+.oxp-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 2px 0; font: inherit; font-size: 14px; color: var(--color-accent-700); cursor: pointer; }
+.oxp-head__title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.oxp-head__title h1 { margin: 0; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 22px; line-height: 1.1; }
+.oxp-head__meta { font-size: 13px; color: color-mix(in srgb, var(--color-text) 65%, transparent); }
+
+.oxp-steps { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: color-mix(in srgb, var(--color-text) 70%, transparent); }
+.oxp-steps ol { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; flex: 1; max-width: 160px; }
+.oxp-steps li { flex: 1; height: 5px; border-radius: 3px; background: var(--color-divider); }
+.oxp-steps li.is-done { background: var(--color-accent-2); }
+.oxp-steps li.is-now { background: var(--color-accent); }
+.oxp-steps li.is-warn { background: var(--color-warning); }
+.oxp-steps strong { color: var(--color-text); }
+
+/* Upright: the timeline keeps its own scroll area, opened at the newest. */
+.oxp .oxd-tl { gap: var(--space-2); }
+.oxp .oxd-tl__scroll { flex: none; height: 380px; border-top: 1px solid var(--color-divider); padding-top: 4px; }
+.oxp .oxd-tl__bar { flex-wrap: wrap; row-gap: 6px; }
+.oxp .ox-next { padding: var(--space-3); }
+.oxp .ox-next__title { font-size: 18px; }
+.oxp .ox-next__actions { flex-direction: column; align-items: stretch; }
+.oxp .ox-next__actions .btn { justify-content: center; }
+.ox-next__phone-note { margin: 0; font-size: 12.5px; color: color-mix(in srgb, var(--color-text) 65%, transparent); }
+.oxp .ox-stage__fig figcaption { font-size: 12px; }
+.oxp .ox-versions { gap: 6px; }
+.oxp .ox-version { padding-right: 8px; }
+.oxp .ox-tl__item { grid-template-columns: 24px 1fr; gap: 8px; }
+.oxp .ox-tl__icon, .oxp .ox-tl__avatar { width: 24px; height: 24px; font-size: 13px; }
+.oxp .ox-tl__date { margin-left: 32px; }
+.oxp .ox-tl__fix { margin-left: 0; }
+.oxp-buyer { padding-top: var(--space-3); border-top: 1px solid var(--color-divider); }
+.oxp-buyer .ox-buyer__photo { width: 72px; }
+
+/* On its side: two columns, compact, the timeline beside the design. */
+.oxp--land { gap: var(--space-2); }
+.oxp--land .oxp-head { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.oxp--land .oxp-head__title h1 { font-size: 19px; }
+.oxp-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: var(--space-4); align-items: start; }
+.oxp-col { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.oxp--land .ox-stage__pair { gap: 6px; }
+.oxp--land .oxd-tl__scroll { height: 250px; }
+.oxp--land .ox-next__actions { flex-direction: row; flex-wrap: wrap; }
+.oxp--land .ox-next__title { font-size: 16px; }
+.oxp--land .ox-next__body { font-size: 12.5px; }
+
+/* Tools: a full-screen sheet over the page. */
+.oxp-sheet { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--color-bg); animation: oxp-up 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes oxp-up { from { transform: translateY(40px); opacity: 0; } }
+.oxp-sheet__head { flex: none; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--color-divider); }
+.oxp-sheet__head h2 { margin: 0; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 18px; }
+.oxp-sheet__close { border: 0; background: none; padding: 4px; font-size: 20px; line-height: 1; color: inherit; cursor: pointer; }
+.oxp-sheet__done { margin-left: auto; }
+.oxp-sheet__body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-3); }
+/* Desktop tool layouts, folded to one column on a phone. */
+.oxp-sheet .oxd-design { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.oxp-sheet .oxd-result { position: static; order: -1; }
+.oxp-sheet .ox-refs { grid-template-columns: 1fr 1fr; }
+.oxp-sheet .oxd-said { grid-column: 1 / -1; }
+.oxp-sheet .oxd-run-opts { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+.oxp-sheet .ox-tool__foot { flex-direction: column; align-items: stretch; }
+.oxp-sheet .ox-tool__foot .btn { justify-content: center; }
+.oxp-sheet .mp { grid-template-columns: minmax(0, 1fr); }
+.oxp-sheet .mp-stage { max-height: 340px; }
+.oxp--land .oxp-sheet .oxd-design { grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); }
+.oxp--land .oxp-sheet .oxd-result { order: 0; position: sticky; top: 0; }
+.oxp--land .oxp-sheet .mp { grid-template-columns: 240px minmax(0, 1fr); }
+.oxp--land .oxp-sheet .mp-stage { max-height: 260px; }
+
+/* ---------- listing setup ---------- */
+.lsp { display: flex; flex-direction: column; gap: var(--space-4); padding-bottom: var(--space-6); }
+.lsp-group { display: flex; align-items: baseline; gap: 10px; padding-bottom: 4px; border-bottom: 2px solid var(--color-text); }
+.lsp-group h2 { margin: 0; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 20px; }
+.lsp-sec { display: flex; flex-direction: column; gap: var(--space-2); }
+.lsp-sec > h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.lsp-sec > .le-help { margin-top: -4px; }
+.lsp .ls-slot { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 2px; }
+.lsp .ls-slot__why { grid-column: 1 / -1; grid-row: 2; white-space: normal; }
+.lsp .ls-slot__model { min-width: 0; }
+.lsp-samples { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--color-divider); border-radius: var(--radius-lg); background: var(--color-neutral-100); }
+.lsp-samples__head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.lsp-samples__head h2 { margin: 0; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 18px; }
+.lsp-samples__head .ls-runbar { flex: 1; gap: var(--space-2); flex-wrap: wrap; }
+.lsp-samples__head .le-budget { margin-left: auto; }
+.lsp-samples__head .le-budget .input { width: 44px; }
+.lsp .ls-detail--dock .ls-detail__proofs { grid-template-columns: 1fr; }
+.lsp .ls-strip { border-top: 1px solid var(--color-divider); padding-top: var(--space-2); }
+.lsp .ls-answers { flex-direction: row; flex-wrap: wrap; gap: 4px var(--space-4); }
+.lsp-mock-sheet .mp { grid-template-columns: minmax(0, 1fr); }
+.lsp-mock-sheet .mp-stage { max-height: 320px; }
+.lsp-cols { display: contents; }
+.lsp-form-sheet .ls-form, .lsp-form-sheet form { max-width: none; }
+
+/* On its side: inputs and outputs left, samples right and kept in view. */
+.lsp--land .lsp-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr); gap: var(--space-4); align-items: start; }
+.lsp--land .lsp-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.lsp--land .lsp-samples { position: sticky; top: 0; max-height: calc(100vh - 16px); overflow: auto; }
+.lsp--land .ls-detail--dock .ls-detail__proofs { grid-template-columns: 1fr 1fr; }
+.lsp--land .lsp-mock-sheet .mp { grid-template-columns: 220px minmax(0, 1fr); }
+.lsp--land .lsp-mock-sheet .mp-stage { max-height: 250px; }
+
+/* Fixes after the first look. */
+.oxp-sheet { z-index: 1000; }
+.oxp .ox-next__actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); }
+.oxp .ox-next__actions .btn-primary, .oxp .ox-next__actions .btn-secondary:first-child { flex-basis: 100%; }
+.oxp--land .ox-next__actions .btn-primary, .oxp--land .ox-next__actions .btn-secondary:first-child { flex-basis: auto; }
+.oxp--land .ox-next__phone-note { font-size: 12px; }
+.oxp--land .oxp-sheet .mp { grid-template-columns: 290px minmax(0, 1fr); }
+.lsp-main { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.lsp-sec > h3 { font-family: var(--font-body); }
+.lsp-group { margin-top: var(--space-2); }
+.lsp-samples__head .ls-runbar { flex-basis: 100%; flex-wrap: nowrap; }
+.lsp-samples__head .le-budget .input { width: 58px; }
+.lsp-form-sheet .btn { white-space: nowrap; }
+.lsp--samples-only .lsp-main { display: none; }
+.lsp-samples__head .ls-runbar > *, .lsp-samples__head .le-budget { white-space: nowrap; flex: none; }
+.lsp-samples__head .ls-runbar { gap: var(--space-3); }
+/* Sideways the samples card is narrow: let Generate / Agent session / max $ wrap between items. */
+.lsp-samples__head .ls-runbar { flex-wrap: wrap; row-gap: var(--space-2); }

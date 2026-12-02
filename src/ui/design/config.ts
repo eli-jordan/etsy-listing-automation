@@ -11,6 +11,7 @@ export default {
   // Device widths for frames and the Devices view. Rename, retune, or uncomment tv.
   viewports: {
     mobile: { width: 390, height: 844 },
+    "phone-landscape": { width: 844, height: 390 },
     tablet: { width: 768, height: 1024 },
     laptop: { width: 1280, height: 800 },
     monitor: { width: 1920, height: 1080 },

@@ -1,0 +1,12 @@
+**Play mode (P) walkthrough**
+
+- **Custom orders:** [list](goto:custom-orders-v5/orders). Any row opens that order on the [order page](goto:custom-orders-v5/order).
+- **Order page:** design and mockup on the left, each with an **Edit** button in its corner. On the right, the Next card sits on top and the timeline below it scrolls on its own, opening at the newest message. The dashed *Prototype · show* strip switches orders, one per status. Try:
+  - pick a candidate
+  - the **Edit** buttons open the Design editor and Mockup as large dialogs
+  - drag the design with Adjust position on
+  - correct a classification ("Not right?")
+- **Next card:** acts directly. *Send…* opens the Etsy conversation through the extension (Hannah's lands on the extension screen). *Approve in Printify* opens Printify.
+- **Mockups:** the listing's default is set on [Custom listing setup](goto:custom-orders-v5/custom-listing) → Proof mockup. The order's Mockup tool uses the same picker, starts from that default, and has *Reset to listing*.
+- **Statuses:** [proposal](goto:custom-orders-v5/order-states).
+- **Phone:** [Custom orders · phone](goto:custom-orders-v5/orders-phone). The phone order page is still the old design.
