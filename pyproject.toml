@@ -284,6 +284,11 @@ ignore_missing_imports = true
 module = "questionary.*"
 ignore_missing_imports = true
 
+# APScheduler 3.x ships no type information (4.x does, but is not stable).
+[[tool.mypy.overrides]]
+module = "apscheduler.*"
+ignore_missing_imports = true
+
 [tool.pydantic-mypy]
 init_forbid_extra = true
 init_typed = true
