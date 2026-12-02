@@ -45,7 +45,8 @@ class ThreadStart:
     provider: str | None = None
     model: str | None = None
     options: Mapping[str, str] = field(default_factory=dict)
-    """Each passed as ``--option key=value``. Unset provider and model leave the project's."""
+    """Each passed as ``--option key=value``, only with both provider and model set. Unset
+    provider and model leave the project's."""
 
 
 @dataclass(frozen=True)
@@ -128,8 +129,11 @@ def _argv(executable: str, start: ThreadStart) -> list[str]:
         argv += ["--provider", start.provider]
     if start.model:
         argv += ["--model", start.model]
-    for key, value in start.options.items():
-        argv += ["--option", f"{key}={value}"]
+    # t3's help: --option "needs --provider and --model". With either unset the run takes
+    # the project's defaults, so the options are left out rather than refused by t3.
+    if start.provider and start.model:
+        for key, value in start.options.items():
+            argv += ["--option", f"{key}={value}"]
     return [*argv, "--output-schema", str(start.output_schema), "--wait", "--json"]
 
 

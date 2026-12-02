@@ -1061,7 +1061,11 @@ plain snapshot update, locked once approved and while blocked. The queue's
 minute tick starts any run these queue. `GET /api/orders/{receipt}/events` is
 `sse.event_stream` over the events log, polled five times a second; a frame's
 id is the event's place in the log, so `Last-Event-ID` replays the rest, and
-the stream ends once the order is closed or cancelled.
+the stream ends once the order is closed or cancelled. Each version
+`add-version` saves and each `log` line is also an `app` event with `run` and
+`step`, so a run's progress reaches the page while it works.
+`GET /api/orders/{receipt}/images/{path}/file|thumbnail` serves pictures under
+the order's `photo/` and `versions/` only (`Workspace.order_image`).
 
 **The mockup picker**. `src/ui/src/mockups/` holds what the Listing Images
 tab shares with the custom-design screens: `TemplateLocator` and

@@ -4,7 +4,7 @@ The design only: no t-shirt, model, mockup, room, furniture, scene or border aro
 
 The first attached image is the buyer's photo of the subject. Keep the subject recognisable as that individual: the same markings, patches and colours, the same ear shape and the same eye colour.
 
-The second attached image is the style reference. Take only its style: none of its subject, composition or lettering.
+__REFERENCE__
 
 Look: __LOOK__
 

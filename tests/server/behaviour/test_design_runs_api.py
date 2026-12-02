@@ -153,7 +153,8 @@ def test_a_run_that_stopped_to_ask_takes_versions_and_records_that_it_resumed(
 
     resumed = load_run(OrderStore(workspace), run.id)
     assert (resumed.versions, resumed.resumed_at is not None) == (["v1"], True)
-    notes = [e.payload for e in OrderStore(workspace).events(RECEIPT) if e.kind == "app"]
+    events = OrderStore(workspace).events(RECEIPT)
+    notes = [e.payload for e in events if e.kind == "app" and "note" in e.payload]
     assert notes == [{"run": run.id, "note": "The design run resumed in its T3 thread."}]
 
 
@@ -223,6 +224,15 @@ def test_log_lines_land_on_the_run_and_its_context(
     assert response.status_code == 201
     log = client.get(f"/api/design-runs/{run.id}/context").json()["run"]["log"]
     assert [line["text"] for line in log] == ["Cropped to her head."]
+
+
+def test_a_blank_log_line_is_refused(workspace: Workspace, client: TestClient) -> None:
+    run = _run(workspace)
+
+    response = client.post(f"/api/design-runs/{run.id}/log", json={"text": "   "})
+
+    assert response.status_code == 422
+    assert load_run(OrderStore(workspace), run.id).log == []
 
 
 def test_print_file_saves_the_supplied_file_with_its_problems(
@@ -296,3 +306,25 @@ def test_no_route_changes_status(workspace: Workspace, client: TestClient) -> No
         [e for e in store.events(RECEIPT) if e.kind == "status"],
     )
     assert after == before
+
+
+def test_each_version_and_log_line_is_a_step_on_the_order_s_timeline(
+    workspace: Workspace, client: TestClient
+) -> None:
+    """The order page's SSE stream carries the order's events, so a run's progress shows
+    while it works (interactions, *Design editor*: "Design agent working" and the step)."""
+    run = _run(workspace, job="generate")
+
+    assert _add(client, run.id, key_design()).status_code == 201
+    assert (
+        client.post(
+            f"/api/design-runs/{run.id}/log", json={"text": "Regenerating for stray text"}
+        ).status_code
+        == 201
+    )
+
+    steps = [e.payload for e in OrderStore(workspace).events(RECEIPT) if "step" in e.payload]
+    assert steps == [
+        {"run": run.id, "step": f"Saved version v1 with {MODEL}.", "version": "v1"},
+        {"run": run.id, "step": "Regenerating for stray text"},
+    ]

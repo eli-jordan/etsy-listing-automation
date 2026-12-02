@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.clients.t3 import T3Client, ThreadStart
@@ -81,6 +83,32 @@ def test_unset_provider_and_model_leave_t3_s_project_defaults(tmp_path: Path) ->
 
     assert "--provider" not in host.last_managed.argv
     assert "--model" not in host.last_managed.argv
+
+
+@pytest.mark.parametrize(
+    ("provider", "model"), [(None, None), ("claudeAgent", None), (None, "claude-haiku-5-5")]
+)
+def test_options_are_left_out_unless_both_provider_and_model_are_set(
+    tmp_path: Path, provider: str | None, model: str | None
+) -> None:
+    """t3's help: ``--option`` needs ``--provider`` and ``--model``."""
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): t3_completed({})},
+        runs={("thread", "show"): t3_shown()},
+    )
+    start = ThreadStart(
+        project="p",
+        brief="b",
+        output_schema=SCHEMA,
+        provider=provider,
+        model=model,
+        options={"effort": "low"},
+    )
+
+    T3Client(host).start_thread(start, cwd=tmp_path, deadline=Deadline.starting_now(seconds=60))
+
+    assert "--option" not in host.last_managed.argv
 
 
 def test_exit_0_returns_the_schema_output_and_the_thread(tmp_path: Path) -> None:
