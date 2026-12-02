@@ -201,7 +201,7 @@ def test_the_order_page_carries_its_versions_timeline_and_next_card(
     assert triggers == ["intake", "run_requested", "photo_checked", "run_finished"]
 
 
-def test_the_order_page_names_the_listing_s_questions_mockup_and_the_order_folder(
+def test_the_order_page_names_the_listing_s_questions_and_mockup(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     edit_listing(
@@ -220,7 +220,6 @@ def test_the_order_page_names_the_listing_s_questions_mockup_and_the_order_folde
 
     assert body["questions"] == [{"id": "photo", "type": "photo", "label": "Photo of your pet"}]
     assert body["listing_mockup"] == {"template": "flat-lay-01", "position": None}
-    assert body["folder"] == f"orders/{RECEIPT}"
 
 
 def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(
@@ -232,6 +231,19 @@ def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(
     )
 
     assert client.get(f"/api/orders/{RECEIPT}").json()["colour_slug"] == "blue-jean"
+
+
+def test_the_ordered_colour_follows_the_workspace_s_colour_exceptions(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    workspace.exceptions_file().write_bytes(b"Heather Prism Peach: prism-peach\n")
+    _order(store)
+    store.update(
+        RECEIPT,
+        lambda o: o.model_copy(update={"variant": Variant(colour="Heather Prism Peach", size="L")}),
+    )
+
+    assert client.get(f"/api/orders/{RECEIPT}").json()["colour_slug"] == "prism-peach"
 
 
 def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(

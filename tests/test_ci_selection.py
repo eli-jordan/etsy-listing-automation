@@ -131,6 +131,8 @@ CAPTURE_SCENES = {
     "test_capture_multiple_editor_screenshot",
     "test_capture_workbench_screenshot",
     "test_capture_approved_marigold_states",
+    "test_capture_custom_orders_screens",
+    "test_capture_order_tool_dialogs",
 }
 # The Admin journeys run once, in light; their dark pass only feeds review
 # screenshots, so the `theme` fixture puts it under `capture` too.
@@ -183,7 +185,7 @@ def test_required_browser_selection_excludes_only_the_opt_in_captures(tmp_path: 
     assert everything - required == {n for n in everything if _is_capture(_names({n}).pop())}
 
 
-def test_the_capture_marker_selects_the_six_scenes_and_each_journey_s_dark_pass(
+def test_the_capture_marker_selects_the_capture_scenes_and_each_journey_s_dark_pass(
     tmp_path: Path,
 ) -> None:
     root = ROOT

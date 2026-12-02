@@ -1,11 +1,11 @@
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
-import { mockupPreviewUrl } from "../../api/mockupPreviews";
+import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
 import { buyerPhoto, modelName, versionLabels } from "./orderText";
-import { hasEditPills, type Tool, workingStep } from "./tools";
-import type { OrderActions } from "./useOrderPage";
+import { hasEditPills, workingStep } from "./tools";
+import type { OpenTool, OrderActions } from "./useOrderPage";
 
 type Order = OrderPage["order"];
 
@@ -31,7 +31,7 @@ function Mockup({
   const src =
     choice &&
     mockupPreviewUrl(
-      `${page.folder}/versions/${version.id}.png`,
+      orderDesign(order.receipt, `versions/${version.id}.png`),
       choice.template,
       page.colour_slug,
       choice.position ?? null,
@@ -138,7 +138,7 @@ export function DesignStage({
 }: {
   page: OrderPage;
   act: OrderActions;
-  onTool?: (tool: Tool) => void;
+  onTool?: OpenTool;
   compact?: boolean;
 }) {
   const { order } = page;
