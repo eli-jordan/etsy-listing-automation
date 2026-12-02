@@ -1,13 +1,19 @@
 """Everything this tool says to Printify: :class:`CatalogClient`, the read-only
-reference data, and :class:`PrintifyClient`, the shop-scoped half that writes and
-caches nothing, so ``plan`` never diffs against a stale shop.
+reference data, :class:`PrintifyClient`, the shop-scoped half that writes and
+caches nothing, so ``plan`` never diffs against a stale shop, and
+:class:`PrintifyOrderClient`, the orders custom listings place.
 
 Withheld: ``unofficial_variant_costs``, which only the pricing-plan wizard may
 call."""
 
 from etsy_listings.core.clients.printify.cache import DEFAULT_TTL, CachedCatalogClient
+from etsy_listings.core.clients.printify.carriers import etsy_carrier_name
 from etsy_listings.core.clients.printify.catalog import HttpCatalogClient
-from etsy_listings.core.clients.printify.fakes import FakeCatalogClient, FakePrintifyClient
+from etsy_listings.core.clients.printify.fakes import (
+    FakeCatalogClient,
+    FakePrintifyClient,
+    FakePrintifyOrderClient,
+)
 from etsy_listings.core.clients.printify.models import (
     Blueprint,
     PrintAreaPlaceholder,
@@ -18,6 +24,17 @@ from etsy_listings.core.clients.printify.models import (
     Variant,
     VariantOptions,
     VariantSet,
+)
+from etsy_listings.core.clients.printify.orders import (
+    HttpPrintifyOrderClient,
+    Order,
+    OrderCreateUncertainError,
+    OrderLineItem,
+    OrderLineItemSpec,
+    OrderSpec,
+    PrintifyOrderClient,
+    Shipment,
+    ShippingAddress,
 )
 from etsy_listings.core.clients.printify.products import HttpPrintifyClient
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
@@ -48,14 +65,24 @@ __all__ = [
     "CatalogResolutionError",
     "FakeCatalogClient",
     "FakePrintifyClient",
+    "FakePrintifyOrderClient",
     "HttpCatalogClient",
     "HttpPrintifyClient",
+    "HttpPrintifyOrderClient",
+    "Order",
+    "OrderCreateUncertainError",
+    "OrderLineItem",
+    "OrderLineItemSpec",
+    "OrderSpec",
     "PrintAreaPlaceholder",
     "PrintProvider",
     "PrintifyApiError",
     "PrintifyAuthError",
     "PrintifyClient",
+    "PrintifyOrderClient",
     "ResolvedVariant",
+    "Shipment",
+    "ShippingAddress",
     "ShippingProfile",
     "ShippingRates",
     "Shop",
@@ -65,6 +92,7 @@ __all__ = [
     "VariantOptions",
     "VariantResolution",
     "VariantSet",
+    "etsy_carrier_name",
     "resolve_blueprint",
     "resolve_print_provider",
     "resolve_variants",

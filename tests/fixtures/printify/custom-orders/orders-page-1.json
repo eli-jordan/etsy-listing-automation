@@ -1,0 +1,291 @@
+{
+  "current_page": 1,
+  "data": [
+    {
+      "id": "6b0dc50368f254a2f4022d14",
+      "app_order_id": "28877318.5",
+      "shop_id": 28877318,
+      "address_to": {
+        "first_name": "<redacted>",
+        "last_name": "<redacted>",
+        "email": "<redacted>",
+        "phone": "<redacted>",
+        "country": "<redacted>",
+        "region": "<redacted>",
+        "address1": "<redacted>",
+        "address2": "",
+        "city": "<redacted>",
+        "zip": "<redacted>",
+        "company": null
+      },
+      "line_items": [
+        {
+          "id": "6b0dc50268f254a2f4022d12",
+          "quantity": 1,
+          "product_id": "6b0dceeaec79e9c1cb0d541e",
+          "blueprint_id": 706,
+          "variant_id": 79109,
+          "print_provider_id": 137,
+          "shipping_cost": 367,
+          "cost": 1265,
+          "status": "fulfilled",
+          "metadata": {
+            "title": "In The End It Doesn't Even Compile T-Shirt, Linkin Park Fan Programmer Tee, Distressed Coding Humor Shirt",
+            "price": 28200,
+            "variant_label": "XL / Yam",
+            "sku": "19488035175181189935",
+            "country": "United States"
+          },
+          "sent_to_production_at": "2026-11-30 19:31:11+00:00",
+          "fulfilled_at": "2026-12-01 17:10:21+00:00"
+        },
+        {
+          "id": "6b0dc50268f254a2f4022d13",
+          "quantity": 1,
+          "product_id": "6b0dceea2140564520014d84",
+          "blueprint_id": 706,
+          "variant_id": 78899,
+          "print_provider_id": 137,
+          "shipping_cost": 368,
+          "cost": 1265,
+          "status": "fulfilled",
+          "metadata": {
+            "title": "Uluru Shirt, Australia Outback Tee, Ayers Rock Desert Sunset Line Art Shirt, Australia Souvenir, Aussie Gift, Comfort Colors® 1717",
+            "price": 28200,
+            "variant_label": "XL / Blue Spruce",
+            "sku": "89241018328732967782",
+            "country": "United States"
+          },
+          "sent_to_production_at": "2026-11-30 19:31:11+00:00",
+          "fulfilled_at": "2026-12-01 17:10:21+00:00"
+        }
+      ],
+      "metadata": {
+        "order_type": "api",
+        "shop_order_id": "4200000001",
+        "shop_order_label": "4200000001",
+        "shop_fulfilled_at": "58887-07-27 19:26:15+00:00",
+        "is_reprint": false,
+        "costs_covered": false,
+        "reprinted_order_ids": [],
+        "child_reprinted_order_ids": []
+      },
+      "total_price": 2530,
+      "total_shipping": 775,
+      "total_tax": 0,
+      "status": "fulfilled",
+      "shipping_method": 1,
+      "created_at": "2026-11-30 18:48:35+00:00",
+      "sent_to_production_at": "2026-11-30 19:31:11+00:00",
+      "fulfilled_at": "2026-12-01 17:10:21+00:00",
+      "fulfilment_type": "ordinary",
+      "shipments": [
+        {
+          "carrier": "UPS_MAIL_INNOVATIONS",
+          "number": "TEST00000000000001",
+          "url": "https://easyordertracking.aftership.com/TEST00000000000001",
+          "delivered_at": null,
+          "line_item_ids": [
+            "6b0dc50268f254a2f4022d12"
+          ]
+        },
+        {
+          "carrier": "UPS_MAIL_INNOVATIONS",
+          "number": "TEST00000000000001",
+          "url": "https://easyordertracking.aftership.com/TEST00000000000001",
+          "delivered_at": null,
+          "line_item_ids": [
+            "6b0dc50268f254a2f4022d13"
+          ]
+        }
+      ],
+      "printify_connect": {
+        "url": "https://trackorder.site/TEST-connect-28877318.5",
+        "id": "TEST-connect-28877318.5"
+      },
+      "sales_channel_type_id": 4
+    },
+    {
+      "id": "6b0cf747a044c0bac2078638",
+      "app_order_id": "28877318.4",
+      "shop_id": 28877318,
+      "address_to": {
+        "first_name": "<redacted>",
+        "last_name": "<redacted>",
+        "email": "<redacted>",
+        "phone": "<redacted>",
+        "country": "<redacted>",
+        "region": "<redacted>",
+        "address1": "<redacted>",
+        "address2": "",
+        "city": "<redacted>",
+        "zip": "<redacted>",
+        "company": null
+      },
+      "line_items": [
+        {
+          "id": "6b0cf746a044c0bac2078635",
+          "quantity": 1,
+          "product_id": "6b0d1c277175b418ec06dbad",
+          "blueprint_id": 706,
+          "variant_id": 78895,
+          "print_provider_id": 411,
+          "shipping_cost": 495,
+          "cost": 1389,
+          "status": "shipment_in_transit",
+          "metadata": {
+            "title": "In The End It Doesn't Even Compile T-Shirt, Linkin Park Fan Programmer Tee, Distressed Coding Humor Shirt",
+            "price": 30900,
+            "variant_label": "2XL / Blue Jean",
+            "sku": "23296091876134840455",
+            "country": "United States"
+          },
+          "sent_to_production_at": "2026-11-30 06:48:33+00:00",
+          "fulfilled_at": "2026-11-30 21:44:43+00:00"
+        }
+      ],
+      "metadata": {
+        "order_type": "api",
+        "shop_order_id": "4200000002",
+        "shop_order_label": "4200000002",
+        "shop_fulfilled_at": "58885-05-09 03:37:07+00:00",
+        "is_reprint": false,
+        "costs_covered": false,
+        "reprinted_order_ids": [],
+        "child_reprinted_order_ids": []
+      },
+      "total_price": 1389,
+      "total_shipping": 535,
+      "total_tax": 0,
+      "status": "fulfilled",
+      "shipping_method": 1,
+      "created_at": "2026-11-30 04:10:47+00:00",
+      "sent_to_production_at": "2026-11-30 06:48:33+00:00",
+      "fulfilled_at": "2026-11-30 21:44:43+00:00",
+      "fulfilment_type": "ordinary",
+      "shipments": [
+        {
+          "carrier": "UPS_MAIL_INNOVATIONS",
+          "number": "TEST00000000000002",
+          "url": "https://easyordertracking.aftership.com/TEST00000000000002",
+          "delivered_at": null,
+          "line_item_ids": [
+            "6b0cf746a044c0bac2078635"
+          ]
+        }
+      ],
+      "printify_connect": {
+        "url": "https://trackorder.site/TEST-connect-28877318.4",
+        "id": "TEST-connect-28877318.4"
+      },
+      "sales_channel_type_id": 4
+    },
+    {
+      "id": "6afe3042a14df690b702c9a6",
+      "app_order_id": "28877318.3",
+      "shop_id": 28877318,
+      "address_to": {
+        "first_name": "<redacted>",
+        "last_name": "<redacted>",
+        "email": "<redacted>",
+        "phone": "<redacted>",
+        "country": "<redacted>",
+        "region": "<redacted>",
+        "address1": "<redacted>",
+        "address2": "",
+        "city": "<redacted>",
+        "zip": "<redacted>",
+        "company": null
+      },
+      "line_items": [
+        {
+          "id": "6afe3041a14df690b702c9a5",
+          "quantity": 1,
+          "product_id": "6afe9567a972c3a95f0e9b19",
+          "blueprint_id": 706,
+          "variant_id": 78938,
+          "print_provider_id": 411,
+          "shipping_cost": 495,
+          "cost": 1265,
+          "status": "shipment_delivered",
+          "metadata": {
+            "title": "Accountant Christmas Shirt, Vintage Santa Year-End Close Tee, Funny CPA Gift, Bookkeeper Office Holiday Party, Comfort Colors® 1717",
+            "price": 28200,
+            "variant_label": "L / Crimson",
+            "sku": "13034798869830528712",
+            "country": "United States"
+          },
+          "sent_to_production_at": "2026-11-19 06:22:00+00:00",
+          "fulfilled_at": "2026-11-19 21:32:24+00:00"
+        }
+      ],
+      "metadata": {
+        "order_type": "api",
+        "shop_order_id": "4200000003",
+        "shop_order_label": "4200000003",
+        "shop_fulfilled_at": "58855-03-19 17:00:27+00:00",
+        "is_reprint": false,
+        "costs_covered": false,
+        "reprinted_order_ids": [],
+        "child_reprinted_order_ids": []
+      },
+      "total_price": 1265,
+      "total_shipping": 535,
+      "total_tax": 0,
+      "status": "fulfilled",
+      "shipping_method": 1,
+      "created_at": "2026-11-18 23:09:54+00:00",
+      "sent_to_production_at": "2026-11-19 06:22:00+00:00",
+      "fulfilled_at": "2026-11-19 21:32:24+00:00",
+      "fulfilment_type": "ordinary",
+      "shipments": [
+        {
+          "carrier": "UPS_MAIL_INNOVATIONS",
+          "number": "TEST00000000000003",
+          "url": "https://easyordertracking.aftership.com/TEST00000000000003",
+          "delivered_at": "2026-11-25 18:20:00+00:00",
+          "line_item_ids": [
+            "6afe3041a14df690b702c9a5"
+          ]
+        }
+      ],
+      "printify_connect": {
+        "url": "https://trackorder.site/TEST-connect-28877318.3",
+        "id": "TEST-connect-28877318.3"
+      },
+      "sales_channel_type_id": 4
+    }
+  ],
+  "first_page_url": "/?page=1",
+  "from": 1,
+  "last_page": 2,
+  "last_page_url": "/?page=2",
+  "next_page_url": "/?page=2",
+  "path": "/",
+  "per_page": 3,
+  "prev_page_url": null,
+  "to": 3,
+  "total": 5,
+  "links": [
+    {
+      "url": null,
+      "label": "&laquo; Previous",
+      "active": false
+    },
+    {
+      "url": "/?page=1",
+      "label": "1",
+      "active": true
+    },
+    {
+      "url": "/?page=2",
+      "label": "2",
+      "active": false
+    },
+    {
+      "url": "/?page=2",
+      "label": "Next &raquo;",
+      "active": false
+    }
+  ]
+}
