@@ -1025,7 +1025,13 @@ appends an `agent_run` event (thread, link, summary, spend and the versions
 2 leaves it waiting with the thread to open; T3 not running blocks it
 (`t3_not_running`, retried by the hourly `blocked_retry` job); a failed or
 timed-out run blocks it as `run_failed`, which waits for the seller's retry.
-Model providers (Kie, Kittl) live in the skill, not the app. The agent changes
+Model providers (Kie, Kittl) live in the skill, not the app
+(`.claude/skills/custom-order-design/`): its `kie_designs.py` reserves each
+generation in the run's `ledger.jsonl` and refuses one past `budget.json`'s
+generations, spend or models, and the run reports the ledger's spend in its
+output. The output schema the app passes,
+`core/application/resources/design-run.schema.json`, is the only copy; the
+skill's examples are tested against it. The agent changes
 an order only through `core/application/orders/agent_api.py`, which
 `etsy-listings design context|check|add-version|log|print-file|photo-crop`
 (`cli/design.py`, an HTTP client opening no workspace) reaches over
