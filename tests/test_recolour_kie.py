@@ -394,11 +394,15 @@ def test_a_task_can_name_another_model_and_send_several_images(
         tmp_path / "x.task",
         KEY,
         "3:4",
-        model="gpt-image-2-image-to-image",
-        image_field="input_urls",
+        model=kie.Model("gpt-image-2-image-to-image", "input_urls", output_format=None),
     )
     assert sent["model"] == "gpt-image-2-image-to-image"
-    assert sent["input"]["input_urls"] == ["photo", "reference"]
+    assert sent["input"] == {
+        "prompt": "Draw it",
+        "input_urls": ["photo", "reference"],
+        "aspect_ratio": "3:4",
+        "resolution": "2K",
+    }
 
 
 def test_a_waiting_task_for_another_model_is_not_collected(
@@ -407,7 +411,7 @@ def test_a_waiting_task_for_another_model_is_not_collected(
     ids = iter(["t1", "t2"])
     monkeypatch.setattr(kie, "call", lambda *_args: {"taskId": next(ids)})
     ticket = tmp_path / "x.task"
-    gpt = "gpt-image-2-image-to-image"
+    gpt = kie.Model("gpt-image-2-image-to-image", "input_urls", output_format=None)
 
     first = kie.task_for("url", "Draw it", ticket, KEY)
     other_model = kie.task_for("url", "Draw it", ticket, KEY, model=gpt)

@@ -13597,7 +13597,7 @@
     },
     "/api/design-runs/{run}/context": {
       "get": {
-        "description": "The order or listing, answers, notes, brief, allowed models, budget and paths.",
+        "description": "The run's order, answers, notes, brief, allowed models, budget and paths.",
         "operationId": "run_context_api_design_runs__run__context_get",
         "parameters": [
           {

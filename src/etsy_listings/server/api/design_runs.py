@@ -32,7 +32,7 @@ _ENDED = {409: "The run has ended: it is neither running nor stopped to ask"}
 
 @router.get("/{run}/context", responses=refusals(_MISSING))
 def run_context(request: Request, run: str) -> RunContext:
-    """The order or listing, answers, notes, brief, allowed models, budget and paths."""
+    """The run's order, answers, notes, brief, allowed models, budget and paths."""
     return agent_api.context(app_state.workspace(request), run)
 
 

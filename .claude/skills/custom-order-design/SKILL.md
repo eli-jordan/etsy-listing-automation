@@ -33,9 +33,9 @@ Kie.ai is the provider. When it reports Kie is out of credits, use Kittl for the
 
 ### photo-check
 
-Look at every photo answer. A usable photo shows the whole subject's face clearly enough to keep its markings and eye colour. Crop it tightly to the subject with a small margin, leaving out the room and anything else around it: a sofa left in the crop ends up painted into the design.
+Look at every photo answer: PHOTO is `paths.order` joined with the answer, such as `<paths.order>/photo/1.jpg`. A usable photo shows the whole subject's face clearly enough to keep its markings and eye colour. Crop it tightly to the subject with a small margin, leaving out the room and anything else around it: a sofa left in the crop ends up painted into the design.
 
-- Usable: `kie_designs.py crop PHOTO RUN/crop.png --box L T R B`, look at the crop, then `etsy-listings design photo-crop RUN RUN/crop.png`.
+- Usable: `kie_designs.py crop PHOTO RUN/crop.png --box L T R B`, with the box's left, top, right and bottom as shares of the photo's width and height (`0.2 0.1 0.8 0.7`). Look at the crop, widen or tighten it until it holds the whole subject and little else, then `etsy-listings design photo-crop RUN RUN/crop.png`.
 - Not usable (blurred, too dark, the subject cut off or hidden, a different subject from the one ordered): `etsy-listings design photo-crop RUN --problem "<one sentence to the buyer>"`. The photo request quotes it word for word, so write it to the buyer, plainly and kindly.
 
 Done when `photo-crop` has saved a crop or a problem.
@@ -44,9 +44,9 @@ Done when `photo-crop` has saved a crop or a problem.
 
 Make one version per entry in `custom.proofs`, with that entry's model.
 
-1. Write the look: `custom.brief` with each `{placeholder}` replaced by the answer of the question that fills it. Save it to `RUN/look.txt`.
+1. Write the look: `custom.brief` with each `{placeholder}` replaced by the answer of the question that fills it. A photo question's placeholder becomes a few words naming the subject in the crop, such as "brindle French bulldog". Save it to `RUN/look.txt`.
 2. The buyer's text is the answer to a text question, exactly as typed; none when the buyer gave none.
-3. For each proof: `kie_designs.py generate RUN MODEL RUN/<model>-<n>.png --look RUN/look.txt [--text "TEXT"] --image <paths.photo>/crop.png --image <paths.style_reference>`. The crop goes first and the reference second, as the prompt names them.
+3. For each proof: `kie_designs.py generate RUN MODEL RUN/<model>-<n>.png --look RUN/look.txt [--text "TEXT"] --image <paths.photo>/crop.png --image <paths.style_reference>`. The crop goes first and the reference second, as the prompt names them; with no `paths.style_reference`, send the crop alone.
 4. Inspect it (below). A design that fails is generated again within the budget, with one added sentence in the look naming the fix.
 5. Add it (below).
 
@@ -66,7 +66,7 @@ Done when one edited version is added, or the budget refused the next generation
 
 ### classify
 
-The notes hold a buyer's message about their order. Read it beside the order's sent proofs (`order.versions`, the files in `paths.versions`) and say what it is:
+The notes hold a buyer's message about their order. Read it beside the proofs the buyer has seen (`order.proofs_sent` names their versions; the files are `<paths.versions>/<version>.png`) and say what it is:
 
 - `approval`: the buyer approves a proof as it is;
 - `changes`: the buyer wants something changed; write `change_notes` as the instruction an edit run would follow;

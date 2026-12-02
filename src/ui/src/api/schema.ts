@@ -703,7 +703,7 @@ export interface paths {
     };
     /**
      * Run Context
-     * @description The order or listing, answers, notes, brief, allowed models, budget and paths.
+     * @description The run's order, answers, notes, brief, allowed models, budget and paths.
      */
     get: operations["run_context_api_design_runs__run__context_get"];
     put?: never;
