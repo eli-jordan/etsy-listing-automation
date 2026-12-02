@@ -691,7 +691,7 @@ def test_a_session_takes_no_versions_once_the_buyer_approved(
         store, RECEIPT, classification="approval", at=NOW, settings=settings
     )
 
-    with pytest.raises(agent_api.RunNotRunningError):
+    with pytest.raises(agent_api.SessionClosedError, match="approved"):
         agent_api.add_version(
             workspace, session["runs"][-1]["id"], key_design(), agent_api.AgentVersion(MODEL, "")
         )
