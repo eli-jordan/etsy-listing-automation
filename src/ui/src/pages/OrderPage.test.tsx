@@ -1,0 +1,519 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as ordersApi from "../api/orders";
+import type { NextCard, OrderPage as Page, OrderStreamEvent } from "../api/orders";
+import type { EventStreamOptions } from "../api/sse";
+import { NOW, nextCard, orderEvent, orderPage } from "../test/orders";
+import { OrderPage } from "./OrderPage";
+
+const RECEIPT = 4271093384;
+
+let stream: EventStreamOptions<OrderStreamEvent> | null = null;
+let streamFrom: number | undefined;
+
+function renderOrder(page: Page = orderPage()) {
+  vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
+  return render(
+    <MemoryRouter initialEntries={[`/orders/${page.order.receipt}`]}>
+      <Routes>
+        <Route path="/orders/:receipt" element={<OrderPage />} />
+        <Route path="/orders" element={<p>orders list</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function withCard(card: Partial<NextCard>, order: Parameters<typeof orderPage>[0] = {}): Page {
+  const page = orderPage(order);
+  return { ...page, presentation: { ...page.presentation, next: nextCard(card) } };
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+  vi.spyOn(ordersApi, "getOrder");
+  vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
+    stream = options;
+    streamFrom = options.lastEventId;
+    return { close: vi.fn() };
+  });
+  vi.spyOn(window, "open").mockReturnValue(null);
+});
+
+afterEach(() => {
+  stream = null;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("the head", () => {
+  it("names the order, its status, buyer, listing, variant and ship-by date", async () => {
+    renderOrder();
+
+    expect(await screen.findByRole("heading", { name: "#4271093384" })).toBeInTheDocument();
+    expect(screen.getAllByText("Pick a proof")[0]).toHaveClass("co-state");
+    expect(
+      screen.getByText("Hannah · Western Pet Portrait Tee · Ivory · L · ship by Dec 9"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Custom orders" })).toHaveAttribute("href", "/orders");
+  });
+
+  it("marks the stage the order is in, and the stages before it done", async () => {
+    renderOrder();
+
+    const steps = await screen.findByRole("list", { name: "Order progress" });
+    const items = within(steps).getAllByRole("listitem");
+    expect(items[0]).toHaveClass("ox-step--done");
+    expect(items[1]).toHaveAttribute("aria-current", "step");
+    expect(items[1]).toHaveClass("ox-step--now");
+    expect(items[2]).toHaveClass("ox-step--todo");
+  });
+
+  it("marks a blocked order's stage as a warning", async () => {
+    const page = orderPage({ status: "blocked" });
+    renderOrder({ ...page, presentation: { ...page.presentation, stage_warning: true } });
+
+    const steps = await screen.findByRole("list", { name: "Order progress" });
+    expect(within(steps).getAllByRole("listitem")[1]).toHaveClass("ox-step--warn");
+  });
+});
+
+describe("the Next card", () => {
+  const ETSY = {
+    label: "Send proof for approval",
+    does: "etsy" as const,
+    message: "proof" as const,
+  };
+  it.each([
+    ["Pick a proof", ETSY, ["Refine design", "Adjust mockup"]],
+    ["Proof sent", { label: "Send a reminder now", does: "etsy" as const }, []],
+    [
+      "Review revision",
+      { label: "Send revision 1 for approval", does: "etsy" as const },
+      ["Edit again"],
+    ],
+    [
+      "Needs a clearer photo",
+      { label: "Ask for a new photo", does: "etsy" as const },
+      ["Generate anyway"],
+    ],
+    ["Buyer asked a question", { label: "Answer on Etsy", does: "etsy" as const }, ["Edit again"]],
+    ["Approve in Printify", { label: "Approve in Printify", does: "printify" as const }, []],
+    ["Shipped", { label: "Track on UPS", does: "track" as const }, []],
+    ["Blocked", { label: "Retry now", does: "retry" as const }, []],
+  ])("shows %s's main button and its tools", async (title, primary, tools) => {
+    const secondary = tools.map((label) => ({ label, tool: "design" as const }));
+    renderOrder(withCard({ title, body: `${title} body.`, primary, secondary }));
+
+    const card = await screen.findByRole("region", { name: "Next step" });
+    expect(within(card).getByRole("heading", { name: title })).toBeInTheDocument();
+    expect(within(card).getByText(`${title} body.`)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: primary.label })).toBeEnabled();
+    for (const tool of tools)
+      expect(within(card).getByRole("button", { name: tool })).toBeDisabled();
+  });
+
+  it("shows Generating as a disabled wait", async () => {
+    renderOrder(
+      withCard({
+        title: "The design agent is working",
+        primary: { label: "Generating…", does: "wait" },
+        secondary: [],
+      }),
+    );
+
+    expect(await screen.findByRole("button", { name: "Generating…" })).toBeDisabled();
+  });
+
+  it.each(["In production", "Cancelled"])("shows %s with no button", async (title) => {
+    renderOrder(withCard({ title, body: "Nothing to do.", primary: null, secondary: [] }));
+
+    const card = await screen.findByRole("region", { name: "Next step" });
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("opens the order's Etsy conversation for a send, and says what happens next", async () => {
+    renderOrder();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Send proof for approval" }));
+
+    expect(window.open).toHaveBeenCalledWith(
+      "https://www.etsy.com/your/orders/sold?order_id=4271093384",
+      "_blank",
+      "noopener",
+    );
+    expect(screen.getByText(/Opened the order on Etsy in a new tab/)).toBeInTheDocument();
+  });
+
+  it("opens Printify for Approve in Printify", async () => {
+    renderOrder(
+      withCard(
+        {
+          title: "Approve the order in Printify",
+          primary: { label: "Approve in Printify", does: "printify" },
+        },
+        { status: "on_hold_in_printify", printify_order_id: "6748F2C1" },
+      ),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Approve in Printify" }));
+
+    expect(window.open).toHaveBeenCalledWith(
+      "https://printify.com/app/orders",
+      "_blank",
+      "noopener",
+    );
+  });
+
+  it("tracks the parcel with its carrier", async () => {
+    renderOrder(
+      withCard(
+        { title: "Shipped", primary: { label: "Track on UPS", does: "track" } },
+        { status: "shipped", tracking: [{ number: "1Z999", carrier: "UPS" }] },
+      ),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Track on UPS" }));
+
+    expect(window.open).toHaveBeenCalledWith(
+      "https://www.ups.com/track?tracknum=1Z999",
+      "_blank",
+      "noopener",
+    );
+  });
+
+  it("retries a blocked order now and shows where it went", async () => {
+    const blocked = withCard(
+      { title: "Start T3 Code", primary: { label: "Retry now", does: "retry" }, secondary: [] },
+      { status: "blocked" },
+    );
+    const back = withCard({
+      title: "Checking the photo",
+      primary: { label: "Generating…", does: "wait" },
+    });
+    const retry = vi.spyOn(ordersApi, "retryOrder").mockResolvedValue({ kind: "done", page: back });
+    renderOrder(blocked);
+
+    await userEvent.click(await screen.findByRole("button", { name: "Retry now" }));
+
+    expect(retry).toHaveBeenCalledWith(RECEIPT);
+    expect(await screen.findByRole("heading", { name: "Checking the photo" })).toBeInTheDocument();
+  });
+
+  it("says why a retry was refused", async () => {
+    vi.spyOn(ordersApi, "retryOrder").mockResolvedValue({
+      kind: "refused",
+      message: "order 4271093384 isn't blocked",
+    });
+    renderOrder(
+      withCard({ title: "Start T3 Code", primary: { label: "Retry now", does: "retry" } }),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Retry now" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("isn't blocked");
+  });
+
+  it("finishes a design run that carried on in its T3 thread after asking", async () => {
+    const run = {
+      id: `${RECEIPT}-2`,
+      receipt: RECEIPT,
+      job: "generate" as const,
+      notes: "",
+      state: "asking" as const,
+      queued_at: "2026-12-02T13:00:00Z",
+      resumed_at: "2026-12-02T14:30:00Z",
+      link: "t3://thread/abc",
+      log: [],
+      versions: ["v1"],
+    };
+    const finish = vi
+      .spyOn(ordersApi, "finishDesignRun")
+      .mockResolvedValue({ kind: "done", page: orderPage() });
+    renderOrder(orderPage({}, { runs: [run] }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Finish the run" }));
+
+    expect(finish).toHaveBeenCalledWith(RECEIPT, `${RECEIPT}-2`);
+  });
+});
+
+describe("design and versions", () => {
+  it("shows the current design beside its mockup on the ordered colour", async () => {
+    renderOrder();
+
+    const design = await screen.findByRole("img", { name: "Candidate A" });
+    expect(design).toHaveAttribute("src", "/api/orders/4271093384/images/versions/v1.png/file");
+    const mockup = screen.getByRole("img", { name: "Candidate A on the Ivory mockup" });
+    const src = new URL(mockup.getAttribute("src") ?? "", "https://app.test");
+    expect(src.pathname).toBe("/api/mockup-preview");
+    expect(src.searchParams.get("design")).toBe("orders/4271093384/versions/v1.png");
+    expect(src.searchParams.get("template")).toBe("flat-lay-01");
+    expect(src.searchParams.get("colour")).toBe("Ivory");
+    expect(screen.getByText("Ivory · L · listing's mockup")).toBeInTheDocument();
+  });
+
+  it("makes a picked version current while picking a proof", async () => {
+    const picked = orderPage({ current_version: "v2" });
+    const pick = vi
+      .spyOn(ordersApi, "pickVersion")
+      .mockResolvedValue({ kind: "done", page: picked });
+    renderOrder();
+
+    await userEvent.click(await screen.findByRole("radio", { name: /Candidate B/ }));
+
+    expect(pick).toHaveBeenCalledWith(RECEIPT, "v2");
+    expect(await screen.findByRole("img", { name: "Candidate B" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Candidate B/ })).toBeChecked();
+  });
+
+  it("warns about a failed check in the strip, and under the design when it is current", async () => {
+    renderOrder(orderPage({ current_version: "v2" }));
+
+    const strip = await screen.findByRole("radiogroup", { name: "Versions" });
+    expect(within(strip).getByLabelText("Failed a check")).toBeInTheDocument();
+    expect(screen.getByText("Stray text in the corner")).toBeInTheDocument();
+  });
+
+  it("keeps the strip read-only once the proof is sent", async () => {
+    renderOrder(orderPage({ status: "proof_sent" }));
+
+    expect(await screen.findByRole("radio", { name: /Candidate B/ })).toBeDisabled();
+  });
+
+  it("names revisions after the first proof, and the version the buyer saw", async () => {
+    renderOrder(
+      orderPage({
+        status: "proof_ready",
+        proofs_sent: [{ at: "2026-12-02T14:20:00Z", version: "v1" }],
+        versions: [
+          { id: "v1", model: "nano-banana-2.1", made_at: "2026-12-02T14:10:00Z", role: "sent" },
+          {
+            id: "v3",
+            model: "nano-banana-2.1",
+            made_at: "2026-12-02T14:40:00Z",
+            role: "candidate",
+          },
+        ],
+        current_version: "v3",
+      }),
+    );
+
+    expect(
+      await screen.findByRole("radio", { name: /Revision 0.*Buyer saw this/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Revision 1/ })).toBeChecked();
+  });
+
+  it("shows the buyer's photo and the problem when it needs a clearer photo", async () => {
+    renderOrder(
+      orderPage({
+        status: "needs_photo",
+        versions: [],
+        current_version: null,
+        photo_problem: "Too dark.",
+      }),
+    );
+
+    expect(await screen.findByRole("img", { name: "The buyer's photo" })).toBeInTheDocument();
+    expect(screen.getByText(/Too dark\. Nothing was generated\./)).toBeInTheDocument();
+  });
+
+  it("says nothing was generated while blocked", async () => {
+    renderOrder(
+      orderPage({
+        status: "blocked",
+        versions: [],
+        current_version: null,
+        blocked_reason: {
+          cause: "t3_not_running",
+          detail: "T3 Code isn't running.",
+          resume: "photo_check",
+        },
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Nothing generated yet: the design agent couldn't start because T3 Code isn't running.",
+      ),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the buyer", () => {
+  it("lists the answers under the listing's question labels", async () => {
+    renderOrder(orderPage({ answers: { photo: "photo/1.jpg", name: "Biscuit" } }));
+
+    const buyer = await screen.findByRole("region", { name: "From the buyer" });
+    expect(within(buyer).getByText("Name on shirt")).toBeInTheDocument();
+    expect(within(buyer).getByText("Biscuit")).toBeInTheDocument();
+    expect(within(buyer).getByText("Ivory · L")).toBeInTheDocument();
+    expect(within(buyer).getByRole("link", { name: "Western Pet Portrait Tee" })).toHaveAttribute(
+      "href",
+      "/listings/Western%20Pet%20Portrait%20Tee",
+    );
+  });
+
+  it("says when a question went unanswered", async () => {
+    renderOrder(orderPage({ answers: { photo: "photo/1.jpg" } }));
+
+    const buyer = await screen.findByRole("region", { name: "From the buyer" });
+    expect(within(buyer).getByText("None given")).toBeInTheDocument();
+  });
+});
+
+const TIMELINE = [
+  orderEvent(
+    "order",
+    { title: "Order placed", colour: "Ivory", size: "L", photos: 1 },
+    "2026-12-01T10:00:00Z",
+  ),
+  orderEvent(
+    "buyer_message",
+    { text: "Can his ears stay floppy?", at_checkout: true },
+    "2026-12-01T10:00:00Z",
+  ),
+  orderEvent(
+    "agent_run",
+    {
+      run: `${RECEIPT}-1`,
+      job: "generate",
+      outcome: "finished",
+      link: "https://t3.example/thread/abc",
+      summary: "Two versions; one regenerated for stray text.",
+      spend: 0.11,
+      versions: ["v1", "v2"],
+    },
+    "2026-12-02T14:17:00Z",
+  ),
+  orderEvent("seller_message", { text: "Thanks Hannah!" }, "2026-12-02T15:02:00Z"),
+];
+
+describe("the timeline", () => {
+  it("opens scrolled to the newest entry", async () => {
+    const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+
+    const scroller = await screen.findByTestId("timeline-scroll");
+    await waitFor(() => expect(scroller.scrollTop).toBe(900));
+    expect(screen.getByText("Scroll up for older")).toBeInTheDocument();
+    height.mockRestore();
+  });
+
+  it("shows messages and the app's steps by day", async () => {
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+
+    expect(await screen.findByText("Can his ears stay floppy?")).toBeInTheDocument();
+    expect(screen.getByText("Before the order")).toBeInTheDocument();
+    expect(screen.getByText("Order placed")).toBeInTheDocument();
+    expect(screen.getByText("Ivory · L · 1 photo")).toBeInTheDocument();
+    expect(screen.getByText("Design agent run · 2 versions")).toBeInTheDocument();
+    expect(screen.getByText("Thanks Hannah!")).toBeInTheDocument();
+    expect(screen.getByText("Tue, Dec 1")).toBeInTheDocument();
+    expect(screen.getByText("Wed, Dec 2")).toBeInTheDocument();
+  });
+
+  it("links an agent run to its session", async () => {
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+
+    const link = await screen.findByRole("link", { name: "Open agent session" });
+    expect(link).toHaveAttribute("href", "https://t3.example/thread/abc");
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(
+      screen.getByText("Two versions; one regenerated for stray text. · $0.11"),
+    ).toBeInTheDocument();
+  });
+
+  it("filters to messages or the app's steps", async () => {
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    await screen.findByText("Order placed");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Messages" }));
+    expect(screen.getByText("Thanks Hannah!")).toBeInTheDocument();
+    expect(screen.queryByText("Order placed")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "App" }));
+    expect(screen.getByText("Order placed")).toBeInTheDocument();
+    expect(screen.queryByText("Thanks Hannah!")).not.toBeInTheDocument();
+  });
+
+  it("folds a finished run's progress lines into its summary", async () => {
+    const step = orderEvent(
+      "app",
+      { run: `${RECEIPT}-1`, step: "Checking likeness" },
+      "2026-12-02T14:15:00Z",
+    );
+    renderOrder(orderPage({}, { timeline: [step] }));
+    expect(await screen.findByText("Checking likeness")).toBeInTheDocument();
+
+    renderOrder(orderPage({}, { timeline: [step, ...TIMELINE] }));
+    await screen.findAllByText("Design agent run · 2 versions");
+    expect(screen.getAllByText("Checking likeness")).toHaveLength(1);
+  });
+
+  it("opens the order on Etsy from its bar", async () => {
+    renderOrder();
+
+    expect(await screen.findByRole("link", { name: "Etsy" })).toHaveAttribute(
+      "href",
+      "https://www.etsy.com/your/orders/sold?order_id=4271093384",
+    );
+  });
+});
+
+describe("live updates", () => {
+  it("follows the order's stream from the last event the page holds", async () => {
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+
+    await screen.findByText("Order placed");
+    expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(RECEIPT, expect.anything());
+    expect(streamFrom).toBe(TIMELINE.length);
+  });
+
+  it("updates the page when the order's status changes", async () => {
+    renderOrder();
+    await screen.findByRole("heading", { name: "Pick the design for Hannah's proof" });
+    const sent = orderPage(
+      { status: "proof_sent" },
+      {
+        presentation: {
+          label: "Proof sent",
+          group: "waiting",
+          stage: 2,
+          stage_warning: false,
+          next: nextCard({ title: "Waiting for Hannah to reply", primary: null, secondary: [] }),
+        },
+      },
+    );
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(sent);
+
+    act(() => {
+      stream?.onEvent({
+        ...orderEvent("status", { from: "proof_ready", to: "proof_sent", trigger: "proof_sent" }),
+        seq: 1,
+      });
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: "Waiting for Hannah to reply" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Proof sent")[0]).toHaveClass("co-state");
+  });
+});
+
+it("says when the order cannot be loaded", async () => {
+  vi.mocked(ordersApi.getOrder).mockRejectedValue(
+    new ordersApi.OrdersApiError("No such custom order"),
+  );
+  render(
+    <MemoryRouter initialEntries={["/orders/1"]}>
+      <Routes>
+        <Route path="/orders/:receipt" element={<OrderPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("No such custom order");
+});

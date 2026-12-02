@@ -1,0 +1,119 @@
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
+import { useState, type ReactNode } from "react";
+import { finishDesignRun, retryOrder, type NextAction, type OrderPage } from "../../api/orders";
+import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
+import type { OrderActions } from "./useOrderPage";
+
+type Does = NextAction["does"];
+
+const ICON: Record<Does, ReactNode> = {
+  etsy: <PaperPlaneTiltIcon aria-hidden="true" />,
+  printify: <ArrowSquareOutIcon aria-hidden="true" />,
+  track: <TruckIcon aria-hidden="true" />,
+  wait: <HourglassIcon aria-hidden="true" />,
+  retry: <ArrowsClockwiseIcon aria-hidden="true" />,
+};
+
+/** The status moves on only when the app sees the message sent or Printify reports the
+ * approval; the app never sends on Etsy itself. */
+const OPENED: Partial<Record<Does, string>> = {
+  etsy: "Opened the order on Etsy in a new tab. Send the message there; the status moves on when the app sees it sent.",
+  printify:
+    "Opened Printify in a new tab. The status moves to In production when Printify reports it approved.",
+  track: "Opened the tracking in a new tab.",
+};
+
+function openIn(url: string) {
+  window.open(url, "_blank", "noopener");
+}
+
+/** The one thing to do now. The main button acts directly; the tool buttons show disabled. */
+export function NextCard({
+  page,
+  act,
+  refusal,
+}: {
+  page: OrderPage;
+  act: OrderActions;
+  refusal: string;
+}) {
+  const { order } = page;
+  const { title, body, primary, secondary } = page.presentation.next;
+  const [opened, setOpened] = useState<Does | null>(null);
+
+  function press(does: Does) {
+    if (does === "retry") return act(() => retryOrder(order.receipt));
+    if (does === "etsy") openIn(etsyOrderUrl(order.receipt));
+    if (does === "printify") openIn(PRINTIFY_ORDERS_URL);
+    if (does === "track") openIn(trackingUrl(order.receipt, order.tracking));
+    setOpened(does);
+  }
+
+  const note = opened && OPENED[opened];
+  return (
+    <section className="ox-next" aria-label="Next step">
+      <div>
+        <span className="ox-next__eyebrow">Next</span>
+        <h2 className="ox-next__title">{title}</h2>
+        <p className="ox-next__body">{body}</p>
+      </div>
+      {(primary || secondary.length > 0) && (
+        <div className="ox-next__actions">
+          {primary && (
+            <button
+              type="button"
+              className={primary.does === "wait" ? "btn btn-secondary" : "btn btn-primary"}
+              disabled={primary.does === "wait"}
+              onClick={() => press(primary.does)}
+            >
+              {ICON[primary.does]}
+              {primary.label}
+            </button>
+          )}
+          {secondary.map((tool) => (
+            <button key={tool.label} type="button" className="btn btn-ghost" disabled>
+              {tool.label}
+            </button>
+          ))}
+        </div>
+      )}
+      {note && (
+        <p className="ox-done">
+          <CheckIcon weight="bold" aria-hidden="true" /> {note}
+        </p>
+      )}
+      <ResumedRuns page={page} act={act} />
+      {refusal && (
+        <p className="ox-refused" role="alert">
+          {refusal}
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** A run that stopped to ask, then carried on in its T3 thread once the seller answered
+ * there: its versions count only once the seller finishes it here. */
+function ResumedRuns({ page, act }: { page: OrderPage; act: OrderActions }) {
+  const resumed = page.runs.filter((run) => run.state === "asking" && run.resumed_at);
+  return resumed.map((run) => (
+    <div key={run.id} className="ox-next__actions">
+      <p className="ox-next__body">
+        The design agent asked a question in its T3 thread and carried on after your answer. Finish
+        the run to use what it saved.
+      </p>
+      <button
+        type="button"
+        className="btn btn-secondary"
+        onClick={() => act(() => finishDesignRun(page.order.receipt, run.id))}
+      >
+        Finish the run
+      </button>
+    </div>
+  ));
+}
