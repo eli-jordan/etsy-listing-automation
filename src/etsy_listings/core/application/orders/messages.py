@@ -1,0 +1,91 @@
+"""An order's buyer messages, filled from the shop's templates (design.md, *Buyer
+messages*): the extension's panel shows the text before *Insert*, and the timeline keeps
+the drafts the deadlines job made. Nothing rewrites the text."""
+
+from __future__ import annotations
+
+import re
+from typing import Final
+
+from etsy_listings.core.application.buyer_messages import (
+    BuyerMessageError,
+    Value,
+    draft_buyer_message,
+    reply_within_text,
+)
+from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
+from etsy_listings.core.config.listing import Listing
+from etsy_listings.core.orders.model import Event, Order
+from etsy_listings.core.workspace.workspace import Workspace
+
+_TITLE_BREAK: Final = re.compile(r"\s*[,|–—-]\s+|\s+[|–—-]\s*")
+"""Etsy titles run on after the product: "Custom Pet Portrait Shirt, Woodcut Dog Tee"."""
+
+
+def draft(
+    workspace: Workspace, order: Order, kind: BuyerMessageKind, settings: CustomDesignsSettings
+) -> str | None:
+    """The ``kind`` message for ``order``, or ``None`` when its template can't be filled."""
+    try:
+        return draft_buyer_message(
+            workspace, kind, message_values(workspace, order, kind, settings), settings=settings
+        )
+    except BuyerMessageError:
+        return None
+
+
+def message_values(
+    workspace: Workspace, order: Order, kind: BuyerMessageKind, settings: CustomDesignsSettings
+) -> dict[str, Value]:
+    """design.md's placeholders for ``order``. ``{revisions_left}`` counts what is left after
+    the proof being sent: a revised proof uses one."""
+    listing = _listing(workspace, order.listing)
+    used = order.revisions_used + (1 if kind == "revised-proof" else 0)
+    return {
+        "buyer_first_name": order.buyer_first_name,
+        "subject_name": _subject_name(order, listing),
+        "product": _product(listing),
+        "colour": order.variant.colour,
+        "size": order.variant.size,
+        "revisions_left": max(settings.free_revisions - used, 0),
+        "reply_within": reply_within_text(settings.reply_within_hours),
+        "shop_name": workspace.defaults.etsy.shop_name,
+        "photo_problem": order.photo_problem,
+    }
+
+
+def pending_draft(events: list[Event]) -> Event | None:
+    """The latest message the deadlines job drafted, while the seller hasn't sent that kind
+    since."""
+    drafts = [e for e in events if e.kind == "app" and "drafted" in e.payload]
+    if not drafts:
+        return None
+    latest = drafts[-1]
+    kind = latest.payload["drafted"]
+    sent = any(
+        e.kind == "seller_message" and e.payload.get("message") == kind and e.at >= latest.at
+        for e in events
+    )
+    return None if sent else latest
+
+
+def _listing(workspace: Workspace, name: str) -> Listing | None:
+    try:
+        return workspace.load_listing(name)
+    except (OSError, ValueError):
+        return None
+
+
+def _product(listing: Listing | None) -> str:
+    title = listing.etsy.title.strip() if listing else ""
+    return _TITLE_BREAK.split(title, maxsplit=1)[0] if title else "shirt"
+
+
+def _subject_name(order: Order, listing: Listing | None) -> str | None:
+    """The answer to the question that fills a name (``{name}``, ``{pet_name}`` …), when the
+    buyer gave one."""
+    questions = listing.custom.questions if listing and listing.custom else []
+    for question in questions:
+        if question.type == "text" and question.fills.endswith("name"):
+            return order.answers.get(question.id) or None
+    return None
