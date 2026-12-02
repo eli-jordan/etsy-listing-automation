@@ -125,6 +125,9 @@ export const STAGE_LABELS: Record<string, string> = {
   etsy_media: "Etsy media",
   etsy_videos: "Etsy videos",
   retract: "Remove from Etsy",
+  etsy_draft: "Etsy draft",
+  etsy_inventory: "Sizes and prices",
+  etsy_personalization: "Buyer questions",
   etsy_activate: "Go live on Etsy",
 };
 

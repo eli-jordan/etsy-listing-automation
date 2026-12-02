@@ -3614,6 +3614,54 @@ export interface components {
        */
       stage: "etsy_activate";
     };
+    /**
+     * EtsyDraftStagePlanDTO
+     * @description A custom listing's stages (ADR-0064) carry no snapshot: their changes
+     *     are the review.
+     */
+    EtsyDraftStagePlanDTO: {
+      /**
+       * Drift
+       * @default []
+       */
+      drift: components["schemas"]["DriftDTO"][];
+      /** Group */
+      group?: string | null;
+      /** Outcome */
+      outcome:
+        | components["schemas"]["IdleOutcomeDTO"]
+        | components["schemas"]["WorkOutcomeDTO"]
+        | components["schemas"]["BlockedOutcomeDTO"];
+      /** Snapshot */
+      snapshot?: null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      stage: "etsy_draft";
+    };
+    /** EtsyInventoryStagePlanDTO */
+    EtsyInventoryStagePlanDTO: {
+      /**
+       * Drift
+       * @default []
+       */
+      drift: components["schemas"]["DriftDTO"][];
+      /** Group */
+      group?: string | null;
+      /** Outcome */
+      outcome:
+        | components["schemas"]["IdleOutcomeDTO"]
+        | components["schemas"]["WorkOutcomeDTO"]
+        | components["schemas"]["BlockedOutcomeDTO"];
+      /** Snapshot */
+      snapshot?: null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      stage: "etsy_inventory";
+    };
     /** EtsyListingConfig */
     EtsyListingConfig: {
       /**
@@ -3750,6 +3798,28 @@ export interface components {
        * @enum {string}
        */
       stage: "etsy_media";
+    };
+    /** EtsyPersonalizationStagePlanDTO */
+    EtsyPersonalizationStagePlanDTO: {
+      /**
+       * Drift
+       * @default []
+       */
+      drift: components["schemas"]["DriftDTO"][];
+      /** Group */
+      group?: string | null;
+      /** Outcome */
+      outcome:
+        | components["schemas"]["IdleOutcomeDTO"]
+        | components["schemas"]["WorkOutcomeDTO"]
+        | components["schemas"]["BlockedOutcomeDTO"];
+      /** Snapshot */
+      snapshot?: null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      stage: "etsy_personalization";
     };
     /**
      * EtsySectionSummary
@@ -4902,6 +4972,9 @@ export interface components {
         | components["schemas"]["EtsyVideosStagePlanDTO"]
         | components["schemas"]["RetractStagePlanDTO"]
         | components["schemas"]["EtsyActivateStagePlanDTO"]
+        | components["schemas"]["EtsyDraftStagePlanDTO"]
+        | components["schemas"]["EtsyInventoryStagePlanDTO"]
+        | components["schemas"]["EtsyPersonalizationStagePlanDTO"]
       )[];
     };
     /** PlanRunDetail */
@@ -6223,7 +6296,10 @@ export interface components {
         | components["schemas"]["EtsyMediaStagePlanDTO"]
         | components["schemas"]["EtsyVideosStagePlanDTO"]
         | components["schemas"]["RetractStagePlanDTO"]
-        | components["schemas"]["EtsyActivateStagePlanDTO"];
+        | components["schemas"]["EtsyActivateStagePlanDTO"]
+        | components["schemas"]["EtsyDraftStagePlanDTO"]
+        | components["schemas"]["EtsyInventoryStagePlanDTO"]
+        | components["schemas"]["EtsyPersonalizationStagePlanDTO"];
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}

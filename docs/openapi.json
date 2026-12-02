@@ -3247,6 +3247,129 @@
         "title": "EtsyActivateStagePlanDTO",
         "type": "object"
       },
+      "EtsyDraftStagePlanDTO": {
+        "additionalProperties": false,
+        "description": "A custom listing's stages (ADR-0064) carry no snapshot: their changes\nare the review.",
+        "properties": {
+          "drift": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DriftDTO"
+            },
+            "title": "Drift",
+            "type": "array"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "outcome": {
+            "discriminator": {
+              "mapping": {
+                "blocked": "#/components/schemas/BlockedOutcomeDTO",
+                "idle": "#/components/schemas/IdleOutcomeDTO",
+                "work": "#/components/schemas/WorkOutcomeDTO"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IdleOutcomeDTO"
+              },
+              {
+                "$ref": "#/components/schemas/WorkOutcomeDTO"
+              },
+              {
+                "$ref": "#/components/schemas/BlockedOutcomeDTO"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "snapshot": {
+            "title": "Snapshot",
+            "type": "null"
+          },
+          "stage": {
+            "const": "etsy_draft",
+            "default": "etsy_draft",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "EtsyDraftStagePlanDTO",
+        "type": "object"
+      },
+      "EtsyInventoryStagePlanDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "drift": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DriftDTO"
+            },
+            "title": "Drift",
+            "type": "array"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "outcome": {
+            "discriminator": {
+              "mapping": {
+                "blocked": "#/components/schemas/BlockedOutcomeDTO",
+                "idle": "#/components/schemas/IdleOutcomeDTO",
+                "work": "#/components/schemas/WorkOutcomeDTO"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IdleOutcomeDTO"
+              },
+              {
+                "$ref": "#/components/schemas/WorkOutcomeDTO"
+              },
+              {
+                "$ref": "#/components/schemas/BlockedOutcomeDTO"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "snapshot": {
+            "title": "Snapshot",
+            "type": "null"
+          },
+          "stage": {
+            "const": "etsy_inventory",
+            "default": "etsy_inventory",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "EtsyInventoryStagePlanDTO",
+        "type": "object"
+      },
       "EtsyListingConfig": {
         "additionalProperties": false,
         "properties": {
@@ -3621,6 +3744,67 @@
           "outcome"
         ],
         "title": "EtsyMediaStagePlanDTO",
+        "type": "object"
+      },
+      "EtsyPersonalizationStagePlanDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "drift": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DriftDTO"
+            },
+            "title": "Drift",
+            "type": "array"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "outcome": {
+            "discriminator": {
+              "mapping": {
+                "blocked": "#/components/schemas/BlockedOutcomeDTO",
+                "idle": "#/components/schemas/IdleOutcomeDTO",
+                "work": "#/components/schemas/WorkOutcomeDTO"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IdleOutcomeDTO"
+              },
+              {
+                "$ref": "#/components/schemas/WorkOutcomeDTO"
+              },
+              {
+                "$ref": "#/components/schemas/BlockedOutcomeDTO"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "snapshot": {
+            "title": "Snapshot",
+            "type": "null"
+          },
+          "stage": {
+            "const": "etsy_personalization",
+            "default": "etsy_personalization",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "EtsyPersonalizationStagePlanDTO",
         "type": "object"
       },
       "EtsySectionSummary": {
@@ -6138,8 +6322,11 @@
               "discriminator": {
                 "mapping": {
                   "etsy_activate": "#/components/schemas/EtsyActivateStagePlanDTO",
+                  "etsy_draft": "#/components/schemas/EtsyDraftStagePlanDTO",
+                  "etsy_inventory": "#/components/schemas/EtsyInventoryStagePlanDTO",
                   "etsy_listing": "#/components/schemas/EtsyListingStagePlanDTO",
                   "etsy_media": "#/components/schemas/EtsyMediaStagePlanDTO",
+                  "etsy_personalization": "#/components/schemas/EtsyPersonalizationStagePlanDTO",
                   "etsy_videos": "#/components/schemas/EtsyVideosStagePlanDTO",
                   "printify_product": "#/components/schemas/ProductStagePlanDTO",
                   "publish": "#/components/schemas/PublishStagePlanDTO",
@@ -6172,6 +6359,15 @@
                 },
                 {
                   "$ref": "#/components/schemas/EtsyActivateStagePlanDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/EtsyDraftStagePlanDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/EtsyInventoryStagePlanDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/EtsyPersonalizationStagePlanDTO"
                 }
               ]
             },
@@ -9198,8 +9394,11 @@
             "discriminator": {
               "mapping": {
                 "etsy_activate": "#/components/schemas/EtsyActivateStagePlanDTO",
+                "etsy_draft": "#/components/schemas/EtsyDraftStagePlanDTO",
+                "etsy_inventory": "#/components/schemas/EtsyInventoryStagePlanDTO",
                 "etsy_listing": "#/components/schemas/EtsyListingStagePlanDTO",
                 "etsy_media": "#/components/schemas/EtsyMediaStagePlanDTO",
+                "etsy_personalization": "#/components/schemas/EtsyPersonalizationStagePlanDTO",
                 "etsy_videos": "#/components/schemas/EtsyVideosStagePlanDTO",
                 "printify_product": "#/components/schemas/ProductStagePlanDTO",
                 "publish": "#/components/schemas/PublishStagePlanDTO",
@@ -9232,6 +9431,15 @@
               },
               {
                 "$ref": "#/components/schemas/EtsyActivateStagePlanDTO"
+              },
+              {
+                "$ref": "#/components/schemas/EtsyDraftStagePlanDTO"
+              },
+              {
+                "$ref": "#/components/schemas/EtsyInventoryStagePlanDTO"
+              },
+              {
+                "$ref": "#/components/schemas/EtsyPersonalizationStagePlanDTO"
               }
             ],
             "title": "Stage Plan"
