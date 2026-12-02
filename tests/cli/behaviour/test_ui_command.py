@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from etsy_listings.cli.app import app
+from etsy_listings.core.workspace.atomic import read_bytes_retrying
 
 from tests.support.ai_runs import wait_for
 
@@ -85,7 +86,7 @@ def test_the_served_app_runs_custom_orders_timed_jobs(
 
     def completed() -> set[str]:
         return (
-            set(json.loads(schedule.read_bytes())["last_completed"])
+            set(json.loads(read_bytes_retrying(schedule))["last_completed"])
             if schedule.is_file()
             else set()
         )
