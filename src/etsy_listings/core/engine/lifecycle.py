@@ -31,6 +31,14 @@ UNREADABLE_ETSY = (
     "Connect Etsy (`etsy-listings auth`) and re-run."
 )
 
+CUSTOM_LISTINGS_NOT_DEPLOYABLE = (
+    "Custom listings can't be deployed yet: the stock stages would create a Printify "
+    "product, and custom listings get their own stages later.\n"
+    "Leave this listing undeployed, or set kind: stock to deploy it as a stock listing."
+)
+"""Customizable designs plan, PR 1: the guard until PR 4 adds the custom stage
+set. PR 4 deletes it and its check in :func:`walk`."""
+
 
 @dataclass(frozen=True)
 class LifecycleWalk:
@@ -81,6 +89,10 @@ def walk(
             return LifecycleWalk(stages=pipeline, published=False, blocked=yaml_block.message)
 
     config = ctx.workspace.load_listing(listing)
+    if config.kind == "custom":
+        return LifecycleWalk(
+            stages=pipeline, published=False, blocked=CUSTOM_LISTINGS_NOT_DEPLOYABLE
+        )
     publication = published_on_etsy(ctx, lock)
     if publication == "unknown" and config.lifecycle in {"deleted", "retired"}:
         return LifecycleWalk(stages=pipeline, published=False, blocked=UNREADABLE_ETSY)
