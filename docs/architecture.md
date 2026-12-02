@@ -1044,6 +1044,25 @@ stopped to ask still takes writes, since the seller answers in its thread; the
 first records `resumed_at`. `photo-crop` saves the crop and the `needs_photo`
 sentence on the run, which its end applies through `photo_checked`.
 
+**The orders API**. `server/api/orders.py` serves the Custom orders page and
+the order page: `GET /api/orders` lists each order with its presentation and
+the needs-you count, and `GET /api/orders/{receipt}` returns the snapshot, the
+presentation, the timeline (`events.jsonl`) and the order's runs. Its actions
+change status only through `transitions`: picking the current version
+(`version_picked`), *Not right?* on a buyer message (`reply_classified` again,
+recorded as an `app` event naming the message, since the log is append-only),
+an edit or generate run with the seller's notes and budget
+(`design_runs.request_run`), **Retry now** (`design_runs.retry`, which the
+hourly `blocked_retry` shares: a run T3 never started is queued again, a
+failed one is replaced by a run with its job, notes and budget), and finishing
+a run that stopped to ask and then resumed in its thread, which ends it through
+the queue's own end-of-run path on what it saved. The order's own mockup is a
+plain snapshot update, locked once approved and while blocked. The queue's
+minute tick starts any run these queue. `GET /api/orders/{receipt}/events` is
+`sse.event_stream` over the events log, polled five times a second; a frame's
+id is the event's place in the log, so `Last-Event-ID` replays the rest, and
+the stream ends once the order is closed or cancelled.
+
 **The Chrome extension** (planned). `src/browser-extension/chrome/` is a local
 client of the app (ADR-0066): its service worker talks to the app on
 localhost, unauthenticated like the rest of the app, through
