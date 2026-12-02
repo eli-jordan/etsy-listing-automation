@@ -35,6 +35,12 @@ from etsy_listings.core.clients.etsy.models import (
     ShopSection,
     VariationImageLink,
 )
+from etsy_listings.core.clients.etsy.receipts import (
+    EtsyReceiptClient,
+    Receipt,
+    ReceiptShipment,
+    ShipmentRequest,
+)
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient, ShopMetadataClient
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.media import MAX_IMAGES
@@ -388,6 +394,64 @@ class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient):
         self, shop_id: int, listing_id: int, links: list[VariationImageLink]
     ) -> None:
         self._variation_images[listing_id] = list(links)
+
+
+RECEIPT_NOT_FOUND = "Could not find a Shop Receipt"
+
+
+class FakeEtsyReceiptClient(EtsyReceiptClient):
+    """A shop's receipts, seeded by a test. Posting tracking does what it did
+    to spike 2's order: the receipt is Completed and shipped, with the
+    shipment recorded; a receipt outside the shop is a 404."""
+
+    def __init__(self, *, clock: Callable[[], float] = time.time) -> None:
+        self._clock = clock
+        self._receipts: dict[tuple[int, int], Receipt] = {}
+        self._next_shipment_id = 1538062933000
+        self.shipments_sent: list[tuple[int, ShipmentRequest]] = []
+
+    def seed_receipt(self, shop_id: int, receipt: Receipt) -> None:
+        self._receipts[(shop_id, receipt.receipt_id)] = receipt
+
+    def receipt(self, shop_id: int, receipt_id: int) -> Receipt:
+        return self._receipts[(shop_id, receipt_id)]
+
+    @override
+    def receipts_changed_since(self, shop_id: int, since: int) -> list[Receipt]:
+        """Newest first, as Etsy lists them; ``since`` is inclusive."""
+        changed = [
+            receipt
+            for (shop, _), receipt in self._receipts.items()
+            if shop == shop_id and (receipt.updated_timestamp or 0) >= since
+        ]
+        return sorted(changed, key=lambda r: r.created_timestamp or 0, reverse=True)
+
+    @override
+    def create_receipt_shipment(
+        self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
+    ) -> Receipt:
+        receipt = self._receipts.get((shop_id, receipt_id))
+        if receipt is None:
+            raise EtsyApiError(404, error=RECEIPT_NOT_FOUND)
+        now = int(self._clock())
+        self._next_shipment_id += 1
+        shipped = ReceiptShipment(
+            receipt_shipping_id=self._next_shipment_id,
+            carrier_name=shipment.carrier_name,
+            tracking_code=shipment.tracking_code,
+            shipment_notification_timestamp=now,
+        )
+        receipt = receipt.model_copy(
+            update={
+                "status": "Completed",
+                "is_shipped": True,
+                "updated_timestamp": now,
+                "shipments": (*receipt.shipments, shipped),
+            }
+        )
+        self._receipts[(shop_id, receipt_id)] = receipt
+        self.shipments_sent.append((receipt_id, shipment))
+        return receipt
 
 
 MarketMethod = Literal["search_active", "listings_by_ids", "review_count"]
