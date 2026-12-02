@@ -62,6 +62,9 @@ def _pick(page, name: str, *, after_swipe: bool = False) -> None:
     press(page.locator(".tswitch__current"))
     sheet = page.get_by_role("dialog", name="Templates")
     sheet.wait_for(state="visible")
+    # A tap while the sheet is still sliding in can land beside the moving item,
+    # which leaves the sheet open.
+    page.wait_for_function("() => document.getAnimations().length === 0")
     press(sheet.locator(f".template-rail__item[data-template='{name}']"))
     sheet.wait_for(state="detached")
     page.wait_for_function(
