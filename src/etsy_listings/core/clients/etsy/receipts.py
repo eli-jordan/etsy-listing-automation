@@ -22,6 +22,10 @@ PERSONALIZATION_PROPERTY_ID = 54
 PAGE_SIZE = 100
 """Etsy's ceiling on ``limit`` for ``getShopReceipts``."""
 
+CANCELLED_STATUSES = frozenset({"canceled", "fully refunded"})
+"""Etsy's receipt statuses for an order that will not be made. A partial refund still
+is."""
+
 
 class TransactionVariation(BaseModel):
     """One choice on a transaction: a variation (size, colour) or a
@@ -116,6 +120,10 @@ class Receipt(BaseModel):
     shipments: tuple[ReceiptShipment, ...] = ()
 
     _lists = field_validator("transactions", "shipments", mode="before")(_null_is_empty)
+
+    @property
+    def is_cancelled(self) -> bool:
+        return self.status.casefold() in CANCELLED_STATUSES
 
 
 @dataclass(frozen=True)

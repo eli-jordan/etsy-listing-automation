@@ -66,9 +66,15 @@ class CustomListing:
         return next((self.labels[text] for text in texts if text in self.labels), None)
 
 
+Outcome = Literal["created", "cancelled", "unchanged", "failed"]
+
+_TOO_LATE = "Cancelled on Etsy while in production: cancel it in Printify yourself"
+
+
 @dataclass(frozen=True)
 class IntakeResult:
     created: tuple[int, ...] = ()
+    cancelled: tuple[int, ...] = ()
 
 
 def custom_listings(workspace: Workspace) -> dict[int, CustomListing]:
@@ -107,19 +113,18 @@ def take_in_receipts(
     started = now()
     watermark = _Watermark(workspace.receipts_file())
     intake = _Intake(OrderStore(workspace), fetch_photo, started)
-    created: list[int] = []
     failed: list[int] = []
+    done: dict[Outcome, list[int]] = {"created": [], "cancelled": [], "unchanged": [], "failed": []}
     for receipt in etsy.receipts_changed_since(shop_id, watermark.since(started)):
         found = _custom_transaction(receipt, listings)
-        if found is None or not receipt.is_paid:
+        if found is None:
             continue
-        outcome = intake.attempt(receipt, *found)
-        if outcome == "created":
-            created.append(receipt.receipt_id)
-        elif outcome == "failed":
+        outcome = intake.handle(receipt, *found)
+        done[outcome].append(receipt.receipt_id)
+        if outcome == "failed":
             failed.append(receipt.updated_timestamp or 0)
     watermark.advance(started, failed)
-    return IntakeResult(created=tuple(created))
+    return IntakeResult(created=tuple(done["created"]), cancelled=tuple(done["cancelled"]))
 
 
 class _Record(BaseModel):
@@ -162,19 +167,38 @@ class _Intake:
     fetch_photo: PhotoFetch
     at: datetime
 
-    def attempt(
-        self, receipt: Receipt, transaction: Transaction, listing: CustomListing
-    ) -> Literal["created", "known", "failed"]:
+    def handle(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> Outcome:
+        """A receipt not yet paid is left for a later run, which sees it change."""
         try:
-            return "created" if self.take_in(receipt, transaction, listing) else "known"
+            if receipt.is_cancelled:
+                return self.cancel(receipt)
+            if receipt.is_paid:
+                return self.take_in(receipt, transaction, listing)
         except Exception:
             logger.exception(
                 "intake of receipt %s failed; it is read again next run", receipt.receipt_id
             )
             return "failed"
+        return "unchanged"
 
-    def take_in(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> bool:
-        """``True`` when this call made the order. An order a crash left at ``paid`` gets
+    def cancel(self, receipt: Receipt) -> Outcome:
+        """design.md, *Flow*: a cancellation reaches any state before in production. An
+        order already there is flagged to the seller, once; one never taken in is left."""
+        order = self.store.load(receipt.receipt_id)
+        if order is None or order.status == "cancelled":
+            return "unchanged"
+        if order.status in transitions.RULES["cancelled"]:
+            transitions.cancelled(self.store, order.receipt, at=self.at)
+            return "cancelled"
+        events = self.store.events(order.receipt)
+        if not any(event.payload.get("title") == _TOO_LATE for event in events):
+            self.store.append(order.receipt, new_event("warning", self.at, title=_TOO_LATE))
+        return "unchanged"
+
+    def take_in(
+        self, receipt: Receipt, transaction: Transaction, listing: CustomListing
+    ) -> Outcome:
+        """``created`` when this call made the order. An order a crash left at ``paid`` gets
         what it is missing: its order event and the photo check's run."""
         created = False
         if self.store.load(receipt.receipt_id) is None:
@@ -184,7 +208,7 @@ class _Intake:
             if not any(event.kind == "order" for event in self.store.events(order.receipt)):
                 self.store.append(order.receipt, _placed(order, self._photo_count(order.receipt)))
             transitions.run_requested(self.store, order.receipt, job="photo-check", at=self.at)
-        return created
+        return "created" if created else "unchanged"
 
     def _create(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> bool:
         answers = self._download_answers(receipt.receipt_id, transaction, listing)

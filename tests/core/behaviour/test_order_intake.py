@@ -20,7 +20,7 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
     AppliedQuestion,
     record_question_texts,
 )
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import Order, OrderStore, Status, Variant, new_event, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -342,3 +342,68 @@ def test_a_receipt_whose_photo_failed_is_read_again_next_run_and_the_rest_go_ahe
 
     assert etsy.since[-1] <= failing.updated_timestamp
     assert OrderStore(workspace).require(failing.receipt_id).status == "photo_check"
+
+
+def _cancelled(status: str = "Canceled") -> Receipt:
+    return _paid(status=status, updated_timestamp=int(NOW.timestamp()) + 60)
+
+
+def _ordered(workspace: Workspace, status: Status, **fields: Any) -> None:
+    """An order already at ``status``, as the steps after intake would leave it."""
+    order = Order(
+        receipt=_paid().receipt_id,
+        listing=LISTING,
+        ordered_at=NOW,
+        variant=Variant(colour="Black", size="S"),
+        status=status,
+        **fields,
+    )
+    OrderStore(workspace).create(order, new_event("status", NOW, to=status))
+
+
+@pytest.mark.parametrize("status", ["Canceled", "Fully Refunded"])
+def test_a_cancelled_receipt_moves_its_order_to_cancelled(
+    workspace: Workspace, status: str
+) -> None:
+    _intake(workspace, _etsy(_paid()))
+
+    _intake(workspace, _etsy(_cancelled(status)))
+
+    order = OrderStore(workspace).require(_paid().receipt_id)
+    assert order.status == "cancelled"
+    assert not order.printify_cancel_needed
+
+
+def test_cancelling_an_order_on_hold_in_printify_records_that_printify_s_needs_cancelling(
+    workspace: Workspace,
+) -> None:
+    _ordered(workspace, "on_hold_in_printify", printify_order_id="65f1c0de")
+
+    _intake(workspace, _etsy(_cancelled()))
+
+    order = OrderStore(workspace).require(_paid().receipt_id)
+    assert (order.status, order.printify_cancel_needed) == ("cancelled", True)
+
+
+def test_a_receipt_cancelled_before_intake_makes_no_order(workspace: Workspace) -> None:
+    _intake(workspace, _etsy(_cancelled()))
+
+    assert OrderStore(workspace).receipts() == []
+
+
+def test_an_order_cancelled_in_production_is_flagged_to_the_seller_once(
+    workspace: Workspace,
+) -> None:
+    """design.md, *Flow*: an order already in production is flagged, not cancelled."""
+    _ordered(workspace, "in_production", printify_order_id="65f1c0de")
+    etsy = _etsy(_cancelled())
+
+    _intake(workspace, etsy)
+    _intake(workspace, etsy)
+
+    store = OrderStore(workspace)
+    assert store.require(_paid().receipt_id).status == "in_production"
+    warnings = [e for e in store.events(_paid().receipt_id) if e.kind == "warning"]
+    assert [w.payload["title"] for w in warnings] == [
+        "Cancelled on Etsy while in production: cancel it in Printify yourself"
+    ]
