@@ -42,9 +42,9 @@
     display: none;
   }
 
-  /* Five page links and Admin share the bar in sixths. */
+  /* Six page links and Admin share the bar in sevenths. */
   .sidebar__nav {
-    flex: 5 1 0;
+    flex: 6 1 0;
     min-width: 0;
     flex-direction: row;
     gap: 0;
