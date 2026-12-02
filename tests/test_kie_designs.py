@@ -1,0 +1,238 @@
+"""The custom-order-design skill's ``kie_designs.py``: generations through Kie.ai, counted in
+the run's ledger and refused past the run's budget."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+from types import ModuleType
+from typing import Any
+
+import pytest
+from PIL import Image
+
+SCRIPT = Path(__file__).parents[1] / ".claude/skills/custom-order-design/kie_designs.py"
+MAGENTA = (255, 0, 255)
+
+
+@pytest.fixture(scope="module")
+def designs() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("kie_designs", SCRIPT)
+    assert spec
+    assert spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["kie_designs"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+@dataclass
+class FakeKie:
+    """Stands in for Kie.ai: records each task and saves a design on magenta."""
+
+    tasks: list[dict[str, Any]] = field(default_factory=list)
+    fail_with: Exception | None = None
+
+    def generate(
+        self,
+        urls: list[str],
+        brief: Path,
+        output: Path,
+        _key: str,
+        ratio: str,
+        *,
+        model: str,
+        image_field: str,
+    ) -> None:
+        if self.fail_with:
+            raise self.fail_with
+        prompt = brief.read_text(encoding="utf-8")
+        self.tasks.append(
+            {"urls": urls, "prompt": prompt, "ratio": ratio, "model": model, "field": image_field}
+        )
+        output.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (1856, 2304), MAGENTA).save(output)
+
+
+@pytest.fixture
+def kie(designs: ModuleType, monkeypatch: pytest.MonkeyPatch) -> FakeKie:
+    fake = FakeKie()
+    monkeypatch.setattr(designs.kie, "generate", fake.generate)
+    monkeypatch.setattr(designs.kie, "upload", lambda path, _key: f"https://kie/{path.name}")
+    monkeypatch.setattr(designs.kie, "api_key", lambda: "secret-key")
+    return fake
+
+
+def run_folder(tmp_path: Path, **budget: Any) -> Path:
+    run = tmp_path / "orders" / "3301" / "runs" / "3301-1"
+    run.mkdir(parents=True)
+    defaults = {
+        "max_generations": 6,
+        "max_spend": 1.0,
+        "max_versions": 6,
+        "allowed_models": ["nano-banana-2.1", "gpt-image-2"],
+    }
+    (run / "budget.json").write_text(json.dumps({**defaults, **budget}), encoding="utf-8")
+    return run
+
+
+@pytest.fixture
+def photo(tmp_path: Path) -> Path:
+    path = tmp_path / "crop.png"
+    Image.new("RGB", (64, 64), (120, 90, 60)).save(path)
+    return path
+
+
+def make(designs: ModuleType, run: Path, photo: Path, model: str = "nano-banana-2.1") -> Any:
+    prompt = designs.generate_prompt("A woodcut badge of the dog.", text="REX")
+    return designs.generate(run, model, prompt, [photo], run / "out" / f"{model}.png")
+
+
+def ledger_lines(run: Path) -> list[dict[str, Any]]:
+    text = (run / "ledger.jsonl").read_text(encoding="utf-8")
+    return [json.loads(line) for line in text.splitlines()]
+
+
+def test_a_generation_saves_the_design_and_counts_it_in_the_ledger(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path)
+
+    make(designs, run, photo, "gpt-image-2")
+
+    assert (run / "out" / "gpt-image-2.png").is_file()
+    assert kie.tasks[0]["model"] == "gpt-image-2-image-to-image"
+    assert kie.tasks[0]["field"] == "input_urls"
+    assert kie.tasks[0]["urls"] == ["https://kie/crop.png"]
+    assert designs.Ledger(run).totals() == designs.Totals(generations=1, spend=0.05)
+
+
+def test_the_ledger_refuses_past_max_generations(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path, max_generations=2)
+    make(designs, run, photo)
+    make(designs, run, photo)
+
+    with pytest.raises(designs.BudgetError, match="2 generations"):
+        make(designs, run, photo)
+
+    assert len(kie.tasks) == 2
+    assert designs.Ledger(run).totals().generations == 2
+
+
+def test_the_ledger_refuses_past_max_spend(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path, max_spend=0.07)
+    make(designs, run, photo, "gpt-image-2")
+
+    with pytest.raises(designs.BudgetError, match=r"\$0\.07"):
+        make(designs, run, photo, "nano-banana-2.1")
+
+    assert len(kie.tasks) == 1
+    assert designs.Ledger(run).totals().spend == pytest.approx(0.05)
+
+
+def test_a_model_the_listing_does_not_allow_is_refused_before_spending(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path, allowed_models=["nano-banana-2.1"])
+
+    with pytest.raises(designs.BudgetError, match="gpt-image-2"):
+        make(designs, run, photo, "gpt-image-2")
+
+    assert kie.tasks == []
+    assert not (run / "ledger.jsonl").exists()
+
+
+def test_a_failed_generation_costs_nothing(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path, max_generations=1)
+    kie.fail_with = designs.kie.KieError("task t1: content policy")
+
+    with pytest.raises(designs.kie.KieError):
+        make(designs, run, photo)
+
+    assert designs.Ledger(run).totals() == designs.Totals(generations=0, spend=0.0)
+    kie.fail_with = None
+    make(designs, run, photo)
+    assert [line["state"] for line in ledger_lines(run)] == ["reserved", "failed", "reserved"]
+
+
+def test_a_kittl_generation_is_counted_against_the_same_budget(
+    designs: ModuleType, tmp_path: Path
+) -> None:
+    run = run_folder(tmp_path, max_generations=1)
+    entry = designs.Ledger(run).reserve("nano-banana-2.1", provider="kittl")
+
+    with pytest.raises(designs.BudgetError):
+        designs.Ledger(run).reserve("gpt-image-2", provider="kittl")
+
+    designs.Ledger(run).refund(entry)
+    assert designs.Ledger(run).totals().generations == 0
+
+
+def test_the_generate_prompt_holds_the_rules_and_states_the_key_colour_twice(
+    designs: ModuleType,
+) -> None:
+    prompt = designs.generate_prompt("A woodcut badge of the dog.", text="REX")
+
+    first, last = prompt.split("\n\n")[0], prompt.split("\n\n")[-1]
+    assert "#FF00FF" in first
+    assert "#FF00FF" in last
+    assert "A woodcut badge of the dog." in prompt
+    assert '"REX"' in prompt
+    assert "shirt colour" not in prompt.lower()
+
+
+def test_with_no_buyer_text_the_prompt_asks_for_no_lettering(designs: ModuleType) -> None:
+    prompt = designs.generate_prompt("A woodcut badge of the dog.", text=None)
+    assert "no text" in prompt.lower()
+
+
+def test_an_edit_sends_the_current_version_with_the_change(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path
+) -> None:
+    run = run_folder(tmp_path)
+    current = tmp_path / "versions" / "v1.png"
+    current.parent.mkdir()
+    Image.new("RGB", (1856, 2304), MAGENTA).save(current)
+
+    prompt = designs.edit_prompt("Make the collar red.", "#FF00FF")
+    designs.generate(run, "nano-banana-2.1", prompt, [current], run / "out" / "edit.png")
+
+    assert kie.tasks[0]["urls"] == ["https://kie/v1.png"]
+    assert "Make the collar red." in kie.tasks[0]["prompt"]
+    assert "#FF00FF" in kie.tasks[0]["prompt"]
+
+
+def test_spend_prints_the_runs_total_for_the_output(
+    designs: ModuleType,
+    kie: FakeKie,
+    tmp_path: Path,
+    photo: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    run = run_folder(tmp_path)
+    make(designs, run, photo, "gpt-image-2")
+    make(designs, run, photo, "nano-banana-2.1")
+    capsys.readouterr()
+
+    designs.main(["spend", str(run)])
+
+    assert json.loads(capsys.readouterr().out) == {"generations": 2, "spend": 0.08}
+
+
+def test_the_api_key_never_reaches_the_ledger_or_the_prompt_file(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path)
+    make(designs, run, photo)
+
+    written = [p.read_bytes() for p in run.rglob("*") if p.is_file() and p.suffix != ".png"]
+    assert all(b"secret-key" not in data for data in written)

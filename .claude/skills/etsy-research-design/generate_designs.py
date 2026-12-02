@@ -50,8 +50,11 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 # One copy of the key colour, shared with the app's design checks (plan PR 8b).
 from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, key_colour
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "create-mockup-template-cc1717"))
-import kie
+# The Kie helper lives with the custom-order-design skill, which runs it for buyer
+# orders; kie_designs re-exports the shared Kie transport.
+sys.path.insert(0, str(Path(__file__).parents[1] / "custom-order-design"))
+import kie_designs
+from kie_designs import kie
 
 ASPECT_RATIO = "4:5"  # the closest the generator offers to the 5:6 print area
 CANVAS = (4500, 5400)
@@ -76,14 +79,6 @@ PER_ROW = 4
 SHIRT_HEX = re.compile(r"printed on an? [^(]*\((#[0-9a-f]{6})\)", re.IGNORECASE)
 KEY_HEX = re.compile(r"background \((#[0-9a-f]{6})\)", re.IGNORECASE)
 NEUTRAL_SHIRT = "#b4b4b4"
-EDIT_PROMPT = """Edit the attached t-shirt design. Change only this:
-
-{change}
-
-Keep everything else exactly as it is: the composition, style, colours, line weights and \
-every word. The background stays a perfectly flat solid {hex} filling the whole canvas, and \
-{hex} appears nowhere in the artwork. Flat screen-print colour with crisp edges: no glows, \
-soft shadows, sheen or semi-transparent areas."""
 
 
 # ---------------------------------------------------------------- cutting out
@@ -276,7 +271,7 @@ def revise(idea: Path, change: Path) -> None:
     brief = idea / "raw" / f"{idea.name}-edit.md"
     source = edit_source(idea, colour)
     hex_code = "#{:02X}{:02X}{:02X}".format(*colour)
-    brief.write_bytes(EDIT_PROMPT.format(change=text, hex=hex_code).encode("utf-8"))
+    brief.write_bytes(kie_designs.edit_prompt(text, hex_code).encode("utf-8"))
     key = kie.api_key()
     paid_for(key, [idea.name])
     try:

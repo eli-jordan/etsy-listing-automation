@@ -1,0 +1,335 @@
+"""Designs through Kie.ai for a design run, counted in the run's ledger.
+
+    kie_designs.py generate RUN MODEL OUTPUT --look LOOK_FILE [--text TEXT] \
+        --image CROP [--image REFERENCE]
+    kie_designs.py edit RUN MODEL CURRENT OUTPUT --change CHANGE_FILE
+    kie_designs.py reserve RUN MODEL --provider kittl
+    kie_designs.py refund RUN ENTRY
+    kie_designs.py spend RUN
+    kie_designs.py crop PHOTO OUTPUT --box LEFT TOP RIGHT BOTTOM
+
+`kie_designs.py` is `uv run python .claude/skills/custom-order-design/kie_designs.py`,
+run from the repo root. RUN is the run folder `design context` prints as `paths.run`.
+It holds the app's budget.json; every generation is reserved in ledger.jsonl beside it
+first, and refused when it would pass max_generations or max_spend or use a model the
+listing doesn't allow (ADR-0065: the limits live in the tools, not the prompt). A job
+that fails costs nothing, so its reservation is given back; one that may still finish
+on Kie (a timeout) stays counted.
+
+`generate` writes the prompt from the skill's design-prompt.md with the listing's
+look (its brief, filled with the buyer's answers) and the buyer's text, and sends the
+crop and the style reference, in that order. `edit` sends the current version with a
+change. Both save the design on its magenta key colour to OUTPUT, with the prompt beside
+it as OUTPUT.prompt.md. `reserve` and `refund` count a Kittl generation against the same
+budget. `spend` prints the run's totals as JSON, for the output's `spend`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import time
+import uuid
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from PIL import Image
+
+from etsy_listings.core.imaging.checks import key_colour
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "create-mockup-template-cc1717"))
+import kie
+
+HERE = Path(__file__).parent
+PROMPT_TEMPLATE = HERE / "design-prompt.md"
+BUDGET_FILE = "budget.json"
+LEDGER_FILE = "ledger.jsonl"
+LOCK_FILE = "ledger.lock"
+LOCK_WAIT_SECONDS = 30
+LOCK_STALE_SECONDS = 120
+LOCK_POLL_SECONDS = 0.1
+KEY_HEX = "#FF00FF"  # magenta: a green key cuts holes in green eyes (design.md, Generation)
+CENTS = 4
+WITH_TEXT = 'Letter exactly this text, spelled as written, and no other words: "{text}".'
+NO_TEXT = (
+    "No text anywhere in the design: no letters, numbers, names, signatures or words from "
+    "the style reference."
+)
+EDIT_PROMPT = """Edit the attached t-shirt design. Change only this:
+
+{change}
+
+Keep everything else exactly as it is: the composition, style, colours, line weights and \
+every word. The background stays a perfectly flat solid {hex} filling the whole canvas, and \
+{hex} appears nowhere in the artwork. Flat screen-print colour with crisp edges: no glows, \
+soft shadows, sheen or semi-transparent areas."""
+
+
+@dataclass(frozen=True)
+class KieModel:
+    slug: str
+    image_field: str
+    aspect_ratio: str
+    cost: float
+    """US dollars per 2K image, as spike 7 paid."""
+
+
+MODELS = {
+    "nano-banana-2.1": KieModel("nano-banana-2-1", "image_input", "4:5", 0.03),
+    "gpt-image-2": KieModel("gpt-image-2-image-to-image", "input_urls", "3:4", 0.05),
+}
+"""The listing's model ids (``custom.proofs``) and what Kie calls them."""
+
+
+class BudgetError(Exception):
+    """A generation the run's budget doesn't allow."""
+
+
+@dataclass(frozen=True)
+class Totals:
+    generations: int
+    spend: float
+
+
+# ---------------------------------------------------------------- prompts
+
+
+def generate_prompt(look: str, text: str | None) -> str:
+    template = PROMPT_TEMPLATE.read_text(encoding="utf-8").strip()
+    lettering = WITH_TEXT.format(text=text.strip()) if text and text.strip() else NO_TEXT
+    return template.replace("__LOOK__", look.strip()).replace("__TEXT__", lettering)
+
+
+def edit_prompt(change: str, hex_code: str) -> str:
+    return EDIT_PROMPT.format(change=change.strip(), hex=hex_code)
+
+
+def image_key_hex(path: Path) -> str:
+    with Image.open(path) as image:
+        colour = key_colour(np.asarray(image.convert("RGB")))
+    return "#{:02X}{:02X}{:02X}".format(*colour)
+
+
+# ---------------------------------------------------------------- ledger
+
+
+class Ledger:
+    """The run's generations and spend, against the budget the app wrote."""
+
+    def __init__(self, run: Path) -> None:
+        self.run = run
+        self.path = run / LEDGER_FILE
+
+    def budget(self) -> dict[str, Any]:
+        loaded = json.loads((self.run / BUDGET_FILE).read_text(encoding="utf-8"))
+        return loaded if isinstance(loaded, dict) else {}
+
+    def totals(self) -> Totals:
+        entries = self._entries()
+        failed = {e["id"] for e in entries if e.get("state") == "failed"}
+        kept = [e for e in entries if e.get("state") == "reserved" and e["id"] not in failed]
+        spend = round(sum(float(e.get("cost", 0)) for e in kept), CENTS)
+        return Totals(generations=len(kept), spend=spend)
+
+    def reserve(self, model: str, *, provider: str = "kie") -> str:
+        """Count one generation before it starts, or refuse it with the reason."""
+        cost = model_spec(model).cost
+        with self._lock():
+            self._refusal(model, cost)
+            entry = uuid.uuid4().hex[:12]
+            self._append(
+                {
+                    "id": entry,
+                    "state": "reserved",
+                    "model": model,
+                    "provider": provider,
+                    "cost": cost,
+                },
+            )
+        return entry
+
+    def refund(self, entry: str) -> None:
+        with self._lock():
+            self._append({"id": entry, "state": "failed"})
+
+    def _refusal(self, model: str, cost: float) -> None:
+        budget = self.budget()
+        allowed = [m for m in budget.get("allowed_models", []) if isinstance(m, str)]
+        if model not in allowed:
+            raise BudgetError(
+                f"{model} isn't a model this listing allows; it allows {', '.join(allowed)}"
+            )
+        used = self.totals()
+        cap = int(budget.get("max_generations", 0))
+        if used.generations >= cap:
+            raise BudgetError(
+                f"the run's budget allows {cap} generations and it has used {used.generations}"
+            )
+        limit = float(budget.get("max_spend", 0))
+        if round(used.spend + cost, CENTS) > limit:
+            raise BudgetError(
+                f"${cost:.2f} more would pass the run's ${limit:.2f} spending cap "
+                f"(${used.spend:.2f} spent)"
+            )
+
+    def _entries(self) -> list[dict[str, Any]]:
+        if not self.path.is_file():
+            return []
+        lines = self.path.read_text(encoding="utf-8").splitlines()
+        return [json.loads(line) for line in lines if line.strip()]
+
+    def _append(self, entry: dict[str, Any]) -> None:
+        line = json.dumps({"at": datetime.now(UTC).isoformat(timespec="seconds"), **entry})
+        with self.path.open("ab") as ledger:
+            ledger.write(f"{line}\n".encode())
+
+    @contextmanager
+    def _lock(self) -> Iterator[None]:
+        """Two generations the agent starts at once must not both fit the last slot."""
+        lock = self.run / LOCK_FILE
+        deadline = time.monotonic() + LOCK_WAIT_SECONDS
+        while True:
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+                break
+            except FileExistsError:
+                if _stale(lock):
+                    lock.unlink(missing_ok=True)
+                elif time.monotonic() > deadline:
+                    raise BudgetError(f"{lock} is held; try again") from None
+                time.sleep(LOCK_POLL_SECONDS)
+        try:
+            yield
+        finally:
+            lock.unlink(missing_ok=True)
+
+
+def _stale(lock: Path) -> bool:
+    try:
+        return time.time() - lock.stat().st_mtime > LOCK_STALE_SECONDS
+    except FileNotFoundError:
+        return False
+
+
+def model_spec(model: str) -> KieModel:
+    try:
+        return MODELS[model]
+    except KeyError:
+        raise BudgetError(f"no Kie model for {model}; known: {', '.join(MODELS)}") from None
+
+
+# ---------------------------------------------------------------- generating
+
+
+def generate(run: Path, model: str, prompt: str, images: list[Path], output: Path) -> str:
+    """One design on the key colour, reserved in the ledger first. Returns its entry."""
+    spec = model_spec(model)
+    ledger = Ledger(run)
+    entry = ledger.reserve(model)
+    try:
+        key = kie.api_key()
+        urls = [kie.upload(image, key) for image in images]
+        brief = output.with_name(f"{output.name}.prompt.md")
+        brief.parent.mkdir(parents=True, exist_ok=True)
+        brief.write_bytes(prompt.encode("utf-8"))
+        kie.generate(
+            urls,
+            brief,
+            output,
+            key,
+            spec.aspect_ratio,
+            model=spec.slug,
+            image_field=spec.image_field,
+        )
+    except kie.TransientError:
+        raise  # the task may still finish and be paid for; a rerun collects it
+    except BaseException:
+        ledger.refund(entry)
+        raise
+    return entry
+
+
+def crop(photo: Path, output: Path, box: tuple[int, int, int, int]) -> None:
+    with Image.open(photo) as image:
+        cut = image.convert("RGB").crop(box)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    cut.save(output, "PNG")
+
+
+# ---------------------------------------------------------------- command line
+
+
+def parser() -> argparse.ArgumentParser:
+    top = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    commands = top.add_subparsers(dest="command", required=True)
+    make = commands.add_parser("generate")
+    make.add_argument("run", type=Path)
+    make.add_argument("model", choices=sorted(MODELS))
+    make.add_argument("output", type=Path)
+    make.add_argument("--look", type=Path, required=True, help="the filled-in brief")
+    make.add_argument("--text", help="the buyer's text, exactly; omit for none")
+    make.add_argument("--image", type=Path, action="append", required=True)
+    change = commands.add_parser("edit")
+    change.add_argument("run", type=Path)
+    change.add_argument("model", choices=sorted(MODELS))
+    change.add_argument("current", type=Path)
+    change.add_argument("output", type=Path)
+    change.add_argument("--change", type=Path, required=True, help="a file saying what to change")
+    hold = commands.add_parser("reserve")
+    hold.add_argument("run", type=Path)
+    hold.add_argument("model", choices=sorted(MODELS))
+    hold.add_argument("--provider", default="kittl")
+    give = commands.add_parser("refund")
+    give.add_argument("run", type=Path)
+    give.add_argument("entry")
+    commands.add_parser("spend").add_argument("run", type=Path)
+    cut = commands.add_parser("crop")
+    cut.add_argument("photo", type=Path)
+    cut.add_argument("output", type=Path)
+    cut.add_argument("--box", type=int, nargs=4, required=True, metavar=("L", "T", "R", "B"))
+    return top
+
+
+def run_command(args: argparse.Namespace) -> None:
+    def make() -> None:
+        prompt = generate_prompt(args.look.read_text(encoding="utf-8"), args.text)
+        say(generate(args.run, args.model, prompt, args.image, args.output))
+
+    def change() -> None:
+        prompt = edit_prompt(args.change.read_text(encoding="utf-8"), image_key_hex(args.current))
+        say(generate(args.run, args.model, prompt, [args.current], args.output))
+
+    commands: dict[str, Callable[[], None]] = {
+        "generate": make,
+        "edit": change,
+        "reserve": lambda: say(Ledger(args.run).reserve(args.model, provider=args.provider)),
+        "refund": lambda: Ledger(args.run).refund(args.entry),
+        "spend": lambda: say(json.dumps(Ledger(args.run).totals().__dict__)),
+        "crop": lambda: crop(args.photo, args.output, tuple(args.box)),
+    }
+    commands[args.command]()
+
+
+def say(message: str) -> None:
+    sys.stdout.write(f"{message}\n")
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parser().parse_args(argv)
+    try:
+        run_command(args)
+    except (BudgetError, kie.KieError, OSError, ValueError) as error:
+        sys.exit(str(error))
+
+
+if __name__ == "__main__":
+    main()
