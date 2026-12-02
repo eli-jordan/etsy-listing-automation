@@ -52,6 +52,7 @@ class Scheduler:
         self._gate = gate
         self._clock = clock
         self._record_lock = threading.Lock()
+        self._job_locks = {job.name: threading.Lock() for job in self._jobs}
         # APScheduler skips a run more than a second late by default; a job
         # late because the machine slept or the gate held it still runs, once.
         self._scheduler = BackgroundScheduler(
@@ -87,17 +88,35 @@ class Scheduler:
         if self._scheduler.running:
             self._scheduler.shutdown(wait=True)
 
-    def _run(self, job: TimedJob) -> None:
+    @property
+    def job_names(self) -> frozenset[str]:
+        return frozenset(self._job_locks)
+
+    def run_now(self, name: str) -> bool:
+        """Runs the job in this thread, after any run of it already going; True once it
+        completed. The job gate still holds it during a backup."""
+        job = next(job for job in self._jobs if job.name == name)
+        return self._run(job)
+
+    def last_completed(self, name: str) -> datetime | None:
+        return self._read().last_completed.get(name)
+
+    def _run(self, job: TimedJob) -> bool:
+        with self._job_locks[job.name]:
+            return self._run_locked(job)
+
+    def _run_locked(self, job: TimedJob) -> bool:
         ticket = self._gate.wait_admit(job.label)
         if ticket is None:
-            return
+            return False
         with ticket:
             try:
                 job.run()
             except Exception:
                 logger.exception("timed job %r failed", job.name)
-                return
+                return False
             self._completed(job.name)
+            return True
 
     def _completed(self, name: str) -> None:
         with self._record_lock:

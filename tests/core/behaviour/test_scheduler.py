@@ -186,3 +186,52 @@ def test_an_unreadable_schedule_runs_every_job_once_at_start(
     ):
         assert probe.wait_for(1)
     assert "schedule.json is unreadable" in caplog.text
+
+
+def test_running_a_job_now_runs_it_once_and_records_it_completed(workspace: Workspace) -> None:
+    probe = Probe()
+    scheduler = Scheduler(
+        workspace,
+        (TimedJob("receipts", HOUR, probe, label="Receipts"),),
+        gate=JobGate(),
+        clock=FixedClock(START),
+    )
+    assert scheduler.last_completed("receipts") is None
+
+    assert scheduler.run_now("receipts")
+
+    assert probe.runs == 1
+    assert scheduler.last_completed("receipts") == START
+
+
+def test_a_job_run_now_that_fails_answers_false_and_is_not_completed(
+    workspace: Workspace,
+) -> None:
+    job = TimedJob("receipts", HOUR, Failing(), label="Receipts")
+    scheduler = Scheduler(workspace, (job,), gate=JobGate(), clock=FixedClock(START))
+
+    assert not scheduler.run_now("receipts")
+    assert scheduler.last_completed("receipts") is None
+
+
+def test_a_job_run_now_never_overlaps_its_scheduled_run(workspace: Workspace) -> None:
+    inside, release = threading.Event(), threading.Event()
+    overlapped: list[bool] = []
+    active = threading.Lock()
+
+    def slow() -> None:
+        overlapped.append(not active.acquire(blocking=False))
+        inside.set()
+        release.wait(GATE_TIMEOUT)
+        active.release()
+
+    job = TimedJob("receipts", HOUR, slow, label="Receipts")
+    with running(workspace, FixedClock(START), job) as scheduler:
+        assert inside.wait(GATE_TIMEOUT)
+        inside.clear()
+        manual = threading.Thread(target=scheduler.run_now, args=("receipts",))
+        manual.start()
+        assert not inside.wait(STAYS_OUT), "the manual run started during the scheduled one"
+        release.set()
+        manual.join(GATE_TIMEOUT)
+    assert overlapped == [False, False]
