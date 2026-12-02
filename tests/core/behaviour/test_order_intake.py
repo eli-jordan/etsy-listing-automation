@@ -6,9 +6,9 @@ buyer email."""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, override
 
 import pytest
 
@@ -288,3 +288,57 @@ def test_an_order_a_crash_left_at_paid_gets_its_order_event_and_photo_check(
     assert store.require(receipt.receipt_id).status == "photo_check"
     kinds = [e.kind for e in store.events(receipt.receipt_id)]
     assert kinds == ["status", "order", "status"]
+
+
+class Asked(FakeEtsyReceiptClient):
+    """Remembers each ``since`` intake asked Etsy for."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.since: list[int] = []
+
+    @override
+    def receipts_changed_since(self, shop_id: int, since: int) -> list[Receipt]:
+        self.since.append(since)
+        return super().receipts_changed_since(shop_id, since)
+
+
+def test_each_run_asks_only_for_receipts_changed_since_the_last_with_an_hour_s_overlap(
+    workspace: Workspace,
+) -> None:
+    """The watermark is on disk, so a restarted server does not re-read the shop."""
+    etsy = Asked()
+    later = NOW + timedelta(hours=1)
+
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW)
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: later)
+
+    first_run = NOW - timedelta(days=30)
+    assert etsy.since == [
+        int(first_run.timestamp()),
+        int((NOW - timedelta(hours=1)).timestamp()),
+    ]
+
+
+def test_a_receipt_whose_photo_failed_is_read_again_next_run_and_the_rest_go_ahead(
+    workspace: Workspace,
+) -> None:
+    failing = _paid(updated_timestamp=int(NOW.timestamp()) - 600)
+    other_transaction = cassette("receipt-paid.json")["transactions"][0]
+    other_transaction["variations"] = other_transaction["variations"][:2]
+    other = _paid(receipt_id=4259189800, transactions=[other_transaction])
+    etsy = Asked()
+    for receipt in (failing, other):
+        etsy.seed_receipt(SHOP_ID, receipt)
+    broken = Photos()
+    del broken.files[MAIN_PHOTO]
+
+    result = take_in_receipts(workspace, etsy, fetch_photo=broken, now=lambda: NOW)
+
+    assert result.created == (other.receipt_id,)
+    assert OrderStore(workspace).load(failing.receipt_id) is None
+
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))
+
+    assert etsy.since[-1] <= failing.updated_timestamp
+    assert OrderStore(workspace).require(failing.receipt_id).status == "photo_check"

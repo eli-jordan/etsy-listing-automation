@@ -11,8 +11,11 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ValidationError
 
 from etsy_listings.core.clients.etsy.receipts import (
     EtsyReceiptClient,
@@ -30,12 +33,16 @@ from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Event, Order, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
 PhotoFetch = Callable[[str], bytes]
 """A buyer upload's bytes from its public ``i.etsystatic.com`` URL (spike 1)."""
+
+FIRST_LOOKBACK = timedelta(days=30)
+_OVERLAP = int(timedelta(hours=1).total_seconds())
 
 PHOTO_SUFFIX = ".jpg"
 """Etsy re-encodes every upload as JPEG and refuses HEIC (spike 1), so nothing converts."""
@@ -91,19 +98,52 @@ def take_in_receipts(
     fetch_photo: PhotoFetch,
     now: Callable[[], datetime],
 ) -> IntakeResult:
+    """Read the receipts changed since the last run and take in the new orders. A
+    receipt that fails is logged and read again next run; the rest go ahead."""
     listings = custom_listings(workspace)
     shop_id = workspace.defaults.etsy.shop_id
     if not listings or shop_id is None:
         return IntakeResult()
-    intake = _Intake(OrderStore(workspace), fetch_photo, now())
+    started = now()
+    watermark = _Watermark(workspace.receipts_file())
+    intake = _Intake(OrderStore(workspace), fetch_photo, started)
     created: list[int] = []
-    for receipt in etsy.receipts_changed_since(shop_id, 0):
+    failed: list[int] = []
+    for receipt in etsy.receipts_changed_since(shop_id, watermark.since(started)):
         found = _custom_transaction(receipt, listings)
         if found is None or not receipt.is_paid:
             continue
-        if intake.take_in(receipt, *found):
+        outcome = intake.attempt(receipt, *found)
+        if outcome == "created":
             created.append(receipt.receipt_id)
+        elif outcome == "failed":
+            failed.append(receipt.updated_timestamp or 0)
+    watermark.advance(started, failed)
     return IntakeResult(created=tuple(created))
+
+
+class _Record(BaseModel):
+    read_at: int
+    """Epoch seconds, as ``min_last_modified`` takes them."""
+
+
+@dataclass(frozen=True)
+class _Watermark:
+    path: Path
+
+    def since(self, now: datetime) -> int:
+        """An hour before the last run started, so a receipt Etsy had not yet listed,
+        or a clock a little ahead of Etsy's, is not missed; intake is idempotent, so
+        reading a receipt twice costs nothing. The first run looks back
+        ``FIRST_LOOKBACK``, long enough for any order still waiting on a proof."""
+        try:
+            return _Record.model_validate_json(read_bytes_retrying(self.path)).read_at - _OVERLAP
+        except (OSError, ValidationError):
+            return int((now - FIRST_LOOKBACK).timestamp())
+
+    def advance(self, started: datetime, failed: list[int]) -> None:
+        """To the run's start, or back to the earliest receipt that failed."""
+        write_json_atomic(self.path, {"read_at": min([int(started.timestamp()), *failed])})
 
 
 def _custom_transaction(
@@ -121,6 +161,17 @@ class _Intake:
     store: OrderStore
     fetch_photo: PhotoFetch
     at: datetime
+
+    def attempt(
+        self, receipt: Receipt, transaction: Transaction, listing: CustomListing
+    ) -> Literal["created", "known", "failed"]:
+        try:
+            return "created" if self.take_in(receipt, transaction, listing) else "known"
+        except Exception:
+            logger.exception(
+                "intake of receipt %s failed; it is read again next run", receipt.receipt_id
+            )
+            return "failed"
 
     def take_in(self, receipt: Receipt, transaction: Transaction, listing: CustomListing) -> bool:
         """``True`` when this call made the order. An order a crash left at ``paid`` gets

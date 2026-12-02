@@ -412,6 +412,9 @@ class Workspace:
     def schedule_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.SCHEDULE_FILE
 
+    def receipts_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.RECEIPTS_FILE
+
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
         parent = self.cache(directory)
         if not parent.is_dir():

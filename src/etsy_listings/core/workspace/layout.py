@@ -72,6 +72,9 @@ STATE_DIR = ".state"
 but are not the seller's content."""
 SCHEDULE_FILE = "schedule.json"
 """Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
+RECEIPTS_FILE = "etsy-receipts.json"
+"""Inside :data:`STATE_DIR`: when intake last read the shop's receipts, so a restart
+asks Etsy only for what changed since."""
 
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"
