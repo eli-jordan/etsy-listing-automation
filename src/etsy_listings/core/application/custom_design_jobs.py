@@ -3,14 +3,26 @@ work is not built yet has an empty body."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
+from etsy_listings.core.application.dependencies import ClientFactories
+from etsy_listings.core.application.orders.intake import take_in_receipts
 from etsy_listings.core.application.scheduler import TimedJob
+from etsy_listings.core.workspace.workspace import Workspace
 
 HOUR = timedelta(hours=1)
 
 
-def custom_design_jobs() -> tuple[TimedJob, ...]:
+def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[TimedJob, ...]:
+    """Built once per app; a client resolves its credentials only when it calls out."""
+    receipts = clients.etsy_receipts(workspace.root)
+
+    def etsy_receipts() -> None:
+        """Intake of new paid receipts on custom listings, and cancellations."""
+        take_in_receipts(
+            workspace, receipts, fetch_photo=clients.etsy_upload, now=lambda: datetime.now(UTC)
+        )
+
     return (
         TimedJob("etsy_receipts", HOUR, etsy_receipts, label="Checking Etsy for custom orders"),
         TimedJob("printify_orders", HOUR, printify_orders, label="Checking Printify orders"),
@@ -21,10 +33,6 @@ def custom_design_jobs() -> tuple[TimedJob, ...]:
         TimedJob("blocked_retry", HOUR, blocked_retry, label="Retrying blocked design runs"),
         TimedJob("retention", timedelta(days=1), retention, label="Clearing old custom orders"),
     )
-
-
-def etsy_receipts() -> None:
-    """Intake of new paid receipts on custom listings, and cancellations."""
 
 
 def printify_orders() -> None:

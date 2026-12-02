@@ -11,7 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from etsy_listings.core.application.dependencies import ClientFactories
-from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient, FakeEtsyShopClient
+from etsy_listings.core.clients.etsy.fakes import (
+    FakeEtsyListingClient,
+    FakeEtsyReceiptClient,
+    FakeEtsyShopClient,
+)
 from etsy_listings.core.clients.etsy.listings import EtsyListingClient
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient
@@ -33,6 +37,9 @@ class FakeClients:
     printify: PrintifyClient = field(default_factory=FakePrintifyClient)
     catalog: CatalogClient = field(default_factory=_empty_catalog)
     etsy_market: EtsyMarketClient | None = None
+    etsy_receipts: FakeEtsyReceiptClient = field(default_factory=FakeEtsyReceiptClient)
+    uploads: dict[str, bytes] = field(default_factory=dict)
+    """Buyer uploads by URL; a URL not here fails as a missing upload would."""
 
     def factories(self) -> ClientFactories:
         return ClientFactories(
@@ -41,4 +48,6 @@ class FakeClients:
             printify=lambda _workspace: self.printify,
             catalog=lambda _workspace: self.catalog,
             etsy_market=lambda _workspace: self.etsy_market,
+            etsy_receipts=lambda _root: self.etsy_receipts,
+            etsy_upload=lambda url: self.uploads[url],
         )

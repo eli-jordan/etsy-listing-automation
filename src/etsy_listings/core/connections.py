@@ -12,6 +12,7 @@ import httpx
 from etsy_listings.core.clients.etsy.listings import HttpEtsyListingClient
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient, HttpEtsyMarketClient
 from etsy_listings.core.clients.etsy.oauth import TokenResponse
+from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, HttpEtsyReceiptClient
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient, HttpEtsyShopClient
 from etsy_listings.core.clients.etsy.tokens import TokenStore, utcnow
 from etsy_listings.core.clients.etsy.transport import OAuthClient
@@ -103,6 +104,12 @@ def etsy_listing_client(
     root: Path, *, http: httpx.Client | None = None, oauth: OAuthFactory = OAuthClient
 ) -> HttpEtsyListingClient:
     return HttpEtsyListingClient(etsy_transport(root, http=http, oauth=oauth))
+
+
+def etsy_receipt_client(
+    root: Path, *, http: httpx.Client | None = None, oauth: OAuthFactory = OAuthClient
+) -> EtsyReceiptClient:
+    return HttpEtsyReceiptClient(etsy_transport(root, http=http, oauth=oauth))
 
 
 def etsy_shop_client(

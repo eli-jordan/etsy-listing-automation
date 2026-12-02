@@ -19,4 +19,4 @@ def serve(
     host: str = "0.0.0.0",
     port: int = 8000,
 ) -> None:
-    uvicorn.run(create_app(workspace, timed_jobs=custom_design_jobs()), host=host, port=port)
+    uvicorn.run(create_app(workspace, timed_jobs=custom_design_jobs), host=host, port=port)

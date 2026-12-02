@@ -35,7 +35,10 @@ def test_the_server_runs_its_timed_jobs_while_it_serves_and_stops_them_on_shutdo
 ) -> None:
     ticks = Ticks()
     job = TimedJob("tick", timedelta(seconds=0.05), ticks, label="Tick")
-    app = create_app(Workspace.discover(root_override=workspace_root), timed_jobs=(job,))
+    app = create_app(
+        Workspace.discover(root_override=workspace_root),
+        timed_jobs=lambda _workspace, _clients: (job,),
+    )
 
     with TestClient(app) as client:
         assert ticks.wait_for(3)

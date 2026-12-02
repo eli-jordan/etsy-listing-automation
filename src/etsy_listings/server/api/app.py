@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -21,13 +21,14 @@ from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
     ClientFactories,
     ContextFactory,
+    TimedJobFactory,
 )
 from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.scene_warming import SceneWarmer
-from etsy_listings.core.application.scheduler import Scheduler, TimedJob
+from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.batches import BatchStore, StagingStore
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
@@ -67,7 +68,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     clients: ClientFactories = DEFAULT_CLIENTS,
     backup: BackupEnvironment | None = None,
     model_discovery: ModelDiscovery | None = None,
-    timed_jobs: Sequence[TimedJob] = (),
+    timed_jobs: TimedJobFactory | None = None,
 ) -> FastAPI:
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
@@ -89,7 +90,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     scene_warmer = SceneWarmer(workspace, gate=job_gate)
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
     discovery = ModelDiscovery() if model_discovery is None else model_discovery
-    scheduler = Scheduler(workspace, timed_jobs, gate=job_gate)
+    jobs = () if timed_jobs is None else timed_jobs(workspace, clients)
+    scheduler = Scheduler(workspace, jobs, gate=job_gate)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
