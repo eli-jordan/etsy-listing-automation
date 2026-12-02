@@ -33,7 +33,8 @@ function openIn(url: string) {
   window.open(url, "_blank", "noopener");
 }
 
-/** The one thing to do now. The main button acts directly; the others open a tool. */
+/** The one thing to do now. The main button acts directly; a tool button opens its tool
+ * through `onTool`, and is disabled without one. */
 export function NextCard({
   page,
   act,
@@ -43,7 +44,7 @@ export function NextCard({
   page: OrderPage;
   act: OrderActions;
   refusal: string;
-  onTool: (tool: Tool) => void;
+  onTool?: (tool: Tool) => void;
 }) {
   const { order } = page;
   const { title, body, primary, secondary } = page.presentation.next;
@@ -83,7 +84,8 @@ export function NextCard({
               key={tool.label}
               type="button"
               className="btn btn-ghost"
-              onClick={() => onTool(tool.tool)}
+              disabled={!onTool}
+              onClick={() => onTool?.(tool.tool)}
             >
               {tool.label}
             </button>

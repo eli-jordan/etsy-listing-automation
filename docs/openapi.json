@@ -6867,10 +6867,6 @@
           "editor": {
             "$ref": "#/components/schemas/DesignEditorFacts"
           },
-          "folder": {
-            "title": "Folder",
-            "type": "string"
-          },
           "listing_mockup": {
             "anyOf": [
               {
@@ -6918,7 +6914,6 @@
         },
         "required": [
           "order",
-          "folder",
           "questions",
           "listing_mockup",
           "colour_slug",

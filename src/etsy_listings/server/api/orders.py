@@ -128,8 +128,6 @@ class OrderPage(BaseModel):
     (oldest first) and the order's design runs (oldest first)."""
 
     order: Order
-    folder: str
-    """The order's folder in the workspace, where ``versions/<id>.png`` are."""
     questions: list[OrderQuestion]
     """The listing's questions now; empty once the listing is gone."""
     listing_mockup: ProofMockup | None
@@ -452,6 +450,11 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+def _colour_slug(workspace: Workspace, colour: str) -> str:
+    """As the deploy names Etsy's colour values: ``exceptions.yaml``, else the slug."""
+    return workspace.load_exceptions().get(colour) or slugify(colour)
+
+
 def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
     try:
         return workspace.load_listing(name).custom
@@ -466,13 +469,12 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
     custom = _custom_listing(workspace, order.listing)
     return OrderPage(
         order=order,
-        folder=workspace.order_dir(receipt).relative_to(workspace.root).as_posix(),
         questions=[
             OrderQuestion(id=q.id, type=q.type, label=q.label)
             for q in (custom.questions if custom else [])
         ],
         listing_mockup=custom.proof_mockup if custom else None,
-        colour_slug=slugify(order.variant.colour),
+        colour_slug=_colour_slug(workspace, order.variant.colour),
         presentation=present(order, settings),
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],

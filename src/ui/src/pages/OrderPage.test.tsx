@@ -54,7 +54,7 @@ describe("the head", () => {
     expect(await screen.findByRole("heading", { name: "#4271093384" })).toBeInTheDocument();
     expect(screen.getAllByText("Pick a proof")[0]).toHaveClass("co-state");
     expect(
-      screen.getByText("Hannah · Western Pet Portrait Tee · Ivory · L · ship by Dec 9"),
+      screen.getByText("Hannah · Western Pet Portrait Tee · Ivory · L · ship by 9 Dec"),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Custom orders" })).toHaveAttribute("href", "/orders");
   });
@@ -413,8 +413,16 @@ describe("the timeline", () => {
     expect(screen.getByText("Ivory · L · 1 photo")).toBeInTheDocument();
     expect(screen.getByText("Design agent run · 2 versions")).toBeInTheDocument();
     expect(screen.getByText("Thanks Hannah!")).toBeInTheDocument();
-    expect(screen.getByText("Tue, Dec 1")).toBeInTheDocument();
-    expect(screen.getByText("Wed, Dec 2")).toBeInTheDocument();
+    expect(screen.getByText("Tue 1 Dec")).toBeInTheDocument();
+    expect(screen.getByText("Wed 2 Dec")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        new Date("2026-12-02T15:02:00Z").toLocaleTimeString("en-GB", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      ),
+    ).toBeInTheDocument();
   });
 
   it("links an agent run to its session", async () => {
