@@ -2382,6 +2382,106 @@
         "title": "CaptureReport",
         "type": "object"
       },
+      "Captured": {
+        "properties": {
+          "classify_run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Classify Run"
+          },
+          "duplicates": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Duplicates",
+            "type": "array"
+          },
+          "recorded": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recorded",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recorded",
+          "duplicates",
+          "classify_run"
+        ],
+        "title": "Captured",
+        "type": "object"
+      },
+      "CapturedMessage": {
+        "additionalProperties": false,
+        "description": "One message the extension read from the buyer's Etsy conversation.",
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "sender": {
+            "enum": [
+              "buyer",
+              "seller"
+            ],
+            "title": "Sender",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender",
+          "text"
+        ],
+        "title": "CapturedMessage",
+        "type": "object"
+      },
+      "CapturedMessages": {
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/CapturedMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "receipt": {
+            "description": "The order, from the conversation sidebar's ``#<receipt>`` link (spike 6).",
+            "title": "Receipt",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipt",
+          "messages"
+        ],
+        "title": "CapturedMessages",
+        "type": "object"
+      },
       "ChangedFile": {
         "properties": {
           "actual_size": {
@@ -2761,7 +2861,8 @@
             "enum": [
               "photo-check",
               "generate",
-              "edit"
+              "edit",
+              "classify"
             ],
             "title": "Job",
             "type": "string"
@@ -7201,7 +7302,8 @@
             "enum": [
               "photo-check",
               "generate",
-              "edit"
+              "edit",
+              "classify"
             ],
             "title": "Job",
             "type": "string"
@@ -7223,6 +7325,14 @@
               "$ref": "#/components/schemas/RunLogLine"
             },
             "title": "Log",
+            "type": "array"
+          },
+          "messages": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Messages",
             "type": "array"
           },
           "notes": {
@@ -14540,6 +14650,86 @@
           }
         },
         "summary": "Extension Health",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/extension/messages": {
+      "post": {
+        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id; new\nbuyer messages on an order waiting on the buyer queue a classify run.",
+        "operationId": "capture_messages_api_extension_messages_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CapturedMessages"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Captured"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No custom order with that receipt"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtension"
+                }
+              }
+            },
+            "description": "The request came from another build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Capture Messages",
         "tags": [
           "extension"
         ]

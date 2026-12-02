@@ -20,7 +20,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from importlib import resources
 from pathlib import Path
-from typing import Final
+from typing import Final, cast, get_args
 
 from pydantic import JsonValue
 
@@ -45,7 +45,8 @@ from etsy_listings.core.orders.runs import (
     save_run,
 )
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.orders.transitions import TransitionRefusedError
+from etsy_listings.core.orders.transitions import Classification, TransitionRefusedError
+from etsy_listings.core.orders.transitions import RunJob as DesignJob
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -59,10 +60,16 @@ SCHEMA_FILE: Final = Path(
 _JOB_FOR: Final[dict[Status, RunJob]] = {"photo_check": "photo-check", "generating": "generate"}
 """An order in one of these with no run in hand gets this job."""
 _RUNS_IN: Final[dict[RunJob, Status]] = {
+    # classify leaves the status as it is: see ``CLASSIFIABLE``.
     "photo-check": "photo_check",
     "generate": "generating",
     "edit": "generating",
 }
+CLASSIFIABLE: Final[frozenset[Status]] = frozenset(
+    {"proof_sent", "silent", "reminder_sent", "question", "awaiting_seller"}
+)
+"""Where a buyer message is read as a reply to a proof (``reply_classified`` in the
+transition table); a classify run whose order left these is dropped."""
 _STOPPED: Final[frozenset[RunState]] = frozenset({"failed", "timed_out"})
 """Ended runs that block their order until the seller's Retry now."""
 _ENDED: Final[dict[str, RunState]] = {
@@ -83,7 +90,7 @@ def request_run(  # noqa: PLR0913 -- the run's job, notes and budget
     workspace: Workspace,
     receipt: int,
     *,
-    job: RunJob,
+    job: DesignJob,
     at: datetime,
     notes: str = "",
     budget: DesignBudgetSettings | None = None,
@@ -119,7 +126,21 @@ def _chosen_models(workspace: Workspace, order: Order, models: list[str] | None)
     return [m for m in allowed if m in models]
 
 
-def _queue_run(  # noqa: PLR0913 -- the run's job, notes and budget
+def request_classify(
+    workspace: Workspace, receipt: int, *, messages: list[str], notes: str, at: datetime
+) -> RunRecord:
+    """Queue a classify run for buyer messages the extension captured: the skill reads the
+    buyer's words in the brief's Notes beside the proofs they saw (``order.proofs_sent``).
+    The order's status stays; the run's end applies the classification."""
+    store = OrderStore(workspace)
+    with store.lock(receipt):
+        order = store.require(receipt)
+        if order.status not in CLASSIFIABLE:
+            raise TransitionRefusedError(receipt, "classify", order.status)
+        return _queue_run(store, receipt, job="classify", notes=notes, at=at, messages=messages)
+
+
+def _queue_run(  # noqa: PLR0913 -- the run's job, notes, budget and messages
     store: OrderStore,
     receipt: int,
     *,
@@ -128,8 +149,9 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes and budget
     at: datetime,
     budget: DesignBudgetSettings | None = None,
     models: list[str] | None = None,
+    messages: list[str] | None = None,
 ) -> RunRecord:
-    record = new_run(store, receipt, job=job, notes=notes, at=at)
+    record = new_run(store, receipt, job=job, notes=notes, at=at, messages=messages)
     folder = run_dir(store, record)
     (folder / BRIEF_FILE).write_bytes(_brief(record).encode("utf-8"))
     order = store.require(receipt)
@@ -147,7 +169,7 @@ def retry(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
         order = transitions.retried(store, receipt, at=at)
         runs = runs_of(store, receipt)
         last = runs[-1] if runs else None
-        if last is None or _RUNS_IN[last.job] != order.status:
+        if last is None or _RUNS_IN.get(last.job) != order.status:
             return order
         if last.state == "blocked":
             save_run(store, last.model_copy(update={"state": "queued", "ended_at": None}))
@@ -194,7 +216,7 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
     receipt: int,
     t3: T3Client,
     *,
-    job: RunJob,
+    job: DesignJob,
     at: datetime,
     notes: str = "",
     budget: DesignBudgetSettings | None = None,
@@ -244,6 +266,12 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
         }
         store.append(receipt, new_event("agent_run", at, **payload))
         return record
+
+
+def _wanted(record: RunRecord, order: Order) -> bool:
+    if record.job == "classify":
+        return order.status in CLASSIFIABLE
+    return _RUNS_IN[record.job] == order.status
 
 
 def _brief(record: RunRecord) -> str:
@@ -326,10 +354,20 @@ class DesignRuns:
         with self._lock:
             for order in self._store.all():
                 reason = order.blocked_reason
+                self._requeue_classify(order.receipt)
                 if order.status != "blocked" or reason is None or reason.cause != "t3_not_running":
                     continue
                 retry(self._workspace, order.receipt, at=at)
             self._fill()
+
+    def _requeue_classify(self, receipt: int) -> None:
+        """A classify run T3 Code never started leaves its order as it was, so it is retried
+        on its own."""
+        for record in runs_of(self._store, receipt):
+            if record.job == "classify" and record.state == "blocked":
+                save_run(
+                    self._store, record.model_copy(update={"state": "queued", "ended_at": None})
+                )
 
     def wait(self, timeout: float) -> bool:
         """Whether every run this queue started has ended within ``timeout`` seconds."""
@@ -361,7 +399,9 @@ class DesignRuns:
         job = _JOB_FOR.get(order.status)
         # A run still on its thread is in hand even once its end is on disk: its order's
         # transition comes just after.
-        in_hand = any(r.state in ACTIVE or r.id in self._running for r in tended)
+        in_hand = any(
+            r.job != "classify" and (r.state in ACTIVE or r.id in self._running) for r in tended
+        )
         if job is not None and not in_hand:
             at = self._clock()
             tended.append(_queue_run(self._store, order.receipt, job=job, notes="", at=at))
@@ -371,7 +411,7 @@ class DesignRuns:
         """A run a previous server left ``running`` is queued again; one whose order moved on
         is dropped, or stopped when it is running here."""
         mine = self._running.get(record.id)
-        wanted = _RUNS_IN[record.job] == order.status
+        wanted = _wanted(record, order)
         if mine is not None:
             if not wanted:
                 mine.cancel.set()
@@ -499,7 +539,9 @@ def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: dateti
 
 def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
     receipt = record.receipt
-    if result.outcome == "completed":
+    if record.job == "classify":
+        _apply_classify(store, record, result, at)
+    elif result.outcome == "completed":
         _apply_completed(store, record, result, at)
     elif result.outcome == "not_running":
         detail = result.error or "T3 Code isn't running."
@@ -519,6 +561,91 @@ def _apply_completed(store: OrderStore, record: RunRecord, result: ThreadRun, at
     else:
         first = record.versions[0] if record.versions else None
         transitions.run_finished(store, record.receipt, at=at, current=first)
+
+
+def _apply_classify(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
+    """The order waits on the buyer while its reply is read, so a classify run that fails
+    leaves it there with a warning instead of blocking it; one T3 Code never started waits
+    for ``blocked_retry``."""
+    classification = _output_text(result.output, "classification")
+    if result.outcome == "completed" and classification in _CLASSIFICATIONS:
+        apply_reply(
+            store.workspace,
+            record.receipt,
+            messages=record.messages,
+            classification=cast(Classification, classification),
+            notes=_output_text(result.output, "change_notes") or record.notes,
+            summary=_output_text(result.output, "summary"),
+            at=at,
+        )
+    elif result.outcome != "not_running":
+        detail = result.error or "The run answered without a classification."
+        store.append(
+            record.receipt,
+            new_event(
+                "warning",
+                at,
+                title="Couldn't read the buyer's message",
+                detail=f"{detail} Read it on the timeline and act on it from the Next card.",
+                run=record.id,
+            ),
+        )
+
+
+_CLASSIFICATIONS: Final = frozenset(get_args(Classification))
+
+
+def apply_reply(  # noqa: PLR0913 -- the reply, how it reads, and what to change
+    workspace: Workspace,
+    receipt: int,
+    *,
+    messages: list[str],
+    classification: Classification,
+    notes: str,
+    summary: str | None,
+    at: datetime,
+) -> Order:
+    """A classified buyer reply (technical design, *Jobs*): the reply transition, then an
+    ``edit`` run on the change notes while free revisions are left. The classification is an
+    ``app`` event naming the messages, since buyer messages are never rewritten; the timeline
+    shows it under them."""
+    store = OrderStore(workspace)
+    with store.lock(receipt):
+        settings = workspace.capture_settings().custom_designs
+        try:
+            order = transitions.reply_classified(
+                store, receipt, classification=classification, at=at, settings=settings
+            )
+        except TransitionRefusedError:
+            order = store.require(receipt)
+            action = f"Nothing changed: the order is {order.status.replace('_', ' ')}"
+        else:
+            action = follow_up_reply(workspace, order, classification, notes=notes, at=at)
+        payload: dict[str, JsonValue] = {
+            "classified": list(messages),
+            "classification": classification,
+            "summary": summary,
+            "action": action,
+        }
+        store.append(receipt, new_event("app", at, **payload))
+        return store.require(receipt)
+
+
+def follow_up_reply(
+    workspace: Workspace, order: Order, classification: Classification, *, notes: str, at: datetime
+) -> str:
+    """What a reply the transition table applied does next, as the timeline says it: a change
+    request within the free revisions queues the edit run (design.md, *Revise*)."""
+    free = workspace.capture_settings().custom_designs.free_revisions
+    if classification == "changes" and order.status == "changes_requested":
+        request_run(workspace, order.receipt, job="edit", notes=notes, at=at)
+        return f"Revision {order.revisions_used + 1} of {free} free: the design agent edits it"
+    return {
+        "approval": "Approved: the proof the buyer last saw goes to print",
+        "changes": f"Past the {free} free revisions: waiting on you",
+        "question": "Waiting on your answer on Etsy",
+        "note": "Logged; no reply needed",
+    }[classification]
 
 
 def _agent_run(record: RunRecord, result: ThreadRun) -> dict[str, JsonValue]:

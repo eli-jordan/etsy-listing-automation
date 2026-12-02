@@ -20,7 +20,7 @@ from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 
-RunJob = Literal["photo-check", "generate", "edit"]
+RunJob = Literal["photo-check", "generate", "edit", "classify"]
 RunState = Literal[
     "queued",
     "running",
@@ -74,6 +74,8 @@ class RunRecord(BaseModel):
     log: list[RunLogLine] = []
     photo_problem: str | None = None
     """photo-check only: the sentence ``design photo-crop`` saved, which the run ends on."""
+    messages: list[str] = []
+    """classify only: the Etsy message ids of the buyer messages the run reads."""
     resumed_at: datetime | None = None
     """When a run that stopped to ask (exit 2) first wrote again: the seller answered in its
     T3 thread and the agent carried on."""
@@ -97,7 +99,7 @@ def receipt_of(run_id: str) -> int:
     return int(receipt)
 
 
-def new_run(  # noqa: PLR0913 -- the run's job, notes and first state
+def new_run(  # noqa: PLR0913 -- the run's job, notes, first state and messages
     store: OrderStore,
     receipt: int,
     *,
@@ -105,6 +107,7 @@ def new_run(  # noqa: PLR0913 -- the run's job, notes and first state
     notes: str,
     at: datetime,
     state: RunState = "queued",
+    messages: list[str] | None = None,
 ) -> RunRecord:
     with store.lock(receipt):
         number = len(runs_of(store, receipt)) + 1
@@ -115,6 +118,7 @@ def new_run(  # noqa: PLR0913 -- the run's job, notes and first state
             notes=notes,
             queued_at=at,
             state=state,
+            messages=messages or [],
         )
         save_run(store, record)
         return record

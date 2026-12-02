@@ -21,7 +21,11 @@ from etsy_listings.core.application.orders.agent_api import (
     log,
     photo_crop,
 )
-from etsy_listings.core.application.orders.design_runs import DesignRuns, request_run
+from etsy_listings.core.application.orders.design_runs import (
+    DesignRuns,
+    request_classify,
+    request_run,
+)
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
@@ -205,6 +209,67 @@ def test_t3_not_running_blocks_the_order_and_blocked_retry_runs_it_once_t3_is_up
         "finished",
         "finished",
     ]
+
+
+def _one_version(workspace: Workspace) -> JobAnswer:
+    def generate(run: str) -> ProcessResult:
+        add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Likeness ok"))
+        return t3_completed({"summary": "One version."})
+
+    return generate
+
+
+def _waiting_on_the_buyer(workspace: Workspace, queue: DesignRuns) -> None:
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    _run_until_idle(queue)
+    transitions.proof_sent(OrderStore(workspace), RECEIPT, at=NOW, settings=CustomDesignsSettings())
+
+
+def test_a_failed_classify_run_warns_and_leaves_the_order_waiting_on_the_buyer(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    """The buyer's message is on the timeline either way; blocking the order would stop its
+    reply clock for a run that only reads."""
+    answers: dict[str, JobAnswer] = {
+        "photo-check": _photo_ok,
+        "generate": _one_version(workspace),
+        "classify": lambda _run: t3_failed("The model refused."),
+    }
+    queue = _queue(workspace, DesignAgent(answers))
+    started.append(queue)
+    _waiting_on_the_buyer(workspace, queue)
+
+    request_classify(workspace, RECEIPT, messages=["1"], notes="Looks great!", at=NOW)
+    _run_until_idle(queue)
+
+    assert _status(workspace) == "proof_sent"
+    warnings = [e.payload for e in OrderStore(workspace).events(RECEIPT) if e.kind == "warning"]
+    assert warnings[-1]["title"] == "Couldn't read the buyer's message"
+    assert "The model refused." in str(warnings[-1]["detail"])
+
+
+def test_a_classify_run_t3_never_started_runs_again_at_blocked_retry(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    answers: dict[str, JobAnswer] = {
+        "photo-check": _photo_ok,
+        "generate": _one_version(workspace),
+        "classify": lambda _run: T3_NOT_RUNNING,
+    }
+    queue = _queue(workspace, DesignAgent(answers))
+    started.append(queue)
+    _waiting_on_the_buyer(workspace, queue)
+    request_classify(workspace, RECEIPT, messages=["1"], notes="Approved!", at=NOW)
+    _run_until_idle(queue)
+    assert _status(workspace) == "proof_sent"
+
+    answers["classify"] = lambda _run: t3_completed(
+        {"summary": "Approves the proof.", "classification": "approval"}
+    )
+    queue.retry_blocked()
+    _run_until_idle(queue)
+
+    assert _status(workspace) == "approved"
 
 
 def test_a_failed_run_blocks_the_order_with_its_error(

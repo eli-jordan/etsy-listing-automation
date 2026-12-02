@@ -903,6 +903,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Capture Messages
+     * @description Messages read from the buyer's conversation, deduplicated by Etsy message id; new
+     *     buyer messages on an order waiting on the buyer queue a classify run.
+     */
+    post: operations["capture_messages_api_extension_messages_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/extension/version": {
     parameters: {
       query?: never;
@@ -3690,6 +3711,42 @@ export interface components {
        */
       page: "conversation" | "inbox";
     };
+    /** Captured */
+    Captured: {
+      /** Classify Run */
+      classify_run: string | null;
+      /** Duplicates */
+      duplicates: string[];
+      /** Recorded */
+      recorded: string[];
+    };
+    /**
+     * CapturedMessage
+     * @description One message the extension read from the buyer's Etsy conversation.
+     */
+    CapturedMessage: {
+      /** At */
+      at?: string | null;
+      /** Id */
+      id: string;
+      /**
+       * Sender
+       * @enum {string}
+       */
+      sender: "buyer" | "seller";
+      /** Text */
+      text: string;
+    };
+    /** CapturedMessages */
+    CapturedMessages: {
+      /** Messages */
+      messages: components["schemas"]["CapturedMessage"][];
+      /**
+       * Receipt
+       * @description The order, from the conversation sidebar's ``#<receipt>`` link (spike 6).
+       */
+      receipt: number;
+    };
     /** ChangedFile */
     ChangedFile: {
       /** Actual Size */
@@ -3859,7 +3916,7 @@ export interface components {
        * Job
        * @enum {string}
        */
-      job: "photo-check" | "generate" | "edit";
+      job: "photo-check" | "generate" | "edit" | "classify";
       /** Log */
       log: components["schemas"]["RunLogLine"][];
       /** Notes */
@@ -5819,7 +5876,7 @@ export interface components {
        * Job
        * @enum {string}
        */
-      job: "photo-check" | "generate" | "edit";
+      job: "photo-check" | "generate" | "edit" | "classify";
       /** Link */
       link?: string | null;
       /**
@@ -5827,6 +5884,11 @@ export interface components {
        * @default []
        */
       log: components["schemas"]["RunLogLine"][];
+      /**
+       * Messages
+       * @default []
+       */
+      messages: string[];
       /**
        * Notes
        * @default
@@ -9770,6 +9832,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Health"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  capture_messages_api_extension_messages_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CapturedMessages"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Captured"];
+        };
+      };
+      /** @description No custom order with that receipt */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
       /** @description The request came from another build */

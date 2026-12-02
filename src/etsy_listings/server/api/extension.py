@@ -14,9 +14,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
+from etsy_listings.core.application.orders import replies
+from etsy_listings.core.application.orders.replies import Captured
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.schemas import ExtensionVersion, StaleBuild, StaleExtension
+from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.schemas import (
+    CapturedMessages,
+    ExtensionVersion,
+    StaleBuild,
+    StaleExtension,
+)
 
 VERSION_HEADER = "X-Extension-Version"
 STALE = "Extension out of date, reloading"
@@ -56,6 +64,18 @@ def extension_health(request: Request, report: CaptureReport) -> Health:
         report,
         version=built_version(app_state.extension_dir(request)),
         at=_now(),
+    )
+
+
+_NO_ORDER = {404: "No custom order with that receipt"}
+
+
+@checked.post("/messages", responses=refusals(_NO_ORDER))
+def capture_messages(request: Request, body: CapturedMessages) -> Captured:
+    """Messages read from the buyer's conversation, deduplicated by Etsy message id; new
+    buyer messages on an order waiting on the buyer queue a classify run."""
+    return replies.capture_messages(
+        app_state.workspace(request), body.receipt, body.messages, at=_now()
     )
 
 

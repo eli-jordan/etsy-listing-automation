@@ -28,6 +28,7 @@ from etsy_listings.core.application.deploy.events import (
     RunEvent,
     RunScope,
 )
+from etsy_listings.core.application.orders.replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
@@ -1297,3 +1298,9 @@ class StaleExtension(ApiModel):
     """409 from an extension endpoint: the request came from another build."""
 
     detail: StaleBuild
+
+
+class CapturedMessages(ApiModel):
+    receipt: int
+    """The order, from the conversation sidebar's ``#<receipt>`` link (spike 6)."""
+    messages: list[CapturedMessage]

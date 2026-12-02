@@ -9,17 +9,32 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.ai.process import ProcessResult
+from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
+from etsy_listings.core.application.orders.design_runs import DesignRuns
+from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders.runs import run_dir, runs_of
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
+from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
+from tests.support.t3 import T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
 
+RECEIPT = 4270811257
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
+SETTINGS = CustomDesignsSettings()
+MODEL = "nano-banana-2.1"
 BUILD = "1db59937-20261202200230"
 """``scripts/build_extension.py``'s stamp: ``<commit>[-dirty]-<UTC stamp>``."""
 EXTENSION_ID = "gldimlijihppolajjcnaokplbapnimfj"
@@ -32,9 +47,47 @@ def workspace(workspace_root: Path) -> Workspace:
     edit_listing(
         workspace_root,
         kind="custom",
-        custom={"questions": [PHOTO], "proofs": [{"model": "nano-banana-2.1"}]},
+        custom={"questions": [PHOTO], "proofs": [{"model": MODEL}]},
     )
+    _settings(workspace_root, design_runs={"t3_project": "shop-workspace"})
     return Workspace.discover(root_override=workspace_root)
+
+
+def _settings(root: Path, **custom_designs: object) -> None:
+    """Merges ``custom_designs`` keys into the workspace's ``settings.yaml``."""
+    path = root / "settings.yaml"
+    document = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None) or {}
+    document.setdefault("custom_designs", {}).update(custom_designs)
+    path.write_bytes(yaml.safe_dump(document).encode())
+
+
+@pytest.fixture
+def store(workspace: Workspace) -> OrderStore:
+    return OrderStore(workspace)
+
+
+def _picked(store: OrderStore, receipt: int = RECEIPT) -> None:
+    """An order at Pick a proof with two candidates and ``v1`` picked."""
+    order = Order(
+        receipt=receipt,
+        listing=LISTING,
+        ordered_at=NOW,
+        buyer_first_name="Marco",
+        variant=Variant(colour="Black", size="L"),
+        answers={"photo": "photo/1.jpg"},
+    )
+    transitions.intake(store, order, at=NOW)
+    transitions.run_requested(store, receipt, job="photo-check", at=NOW)
+    transitions.photo_checked(store, receipt, problem=None, at=NOW)
+    versions = [Version(id=f"v{n}", model=MODEL, made_at=NOW) for n in (1, 2)]
+    store.update(receipt, lambda o: o.model_copy(update={"versions": versions}))
+    transitions.run_finished(store, receipt, at=NOW)
+    transitions.version_picked(store, receipt, version="v1", at=NOW)
+
+
+def _proof_sent(store: OrderStore, receipt: int = RECEIPT) -> None:
+    _picked(store, receipt)
+    transitions.proof_sent(store, receipt, at=NOW, settings=SETTINGS)
 
 
 def _built(folder: Path, version: str = BUILD) -> Path:
@@ -149,3 +202,201 @@ def test_a_capture_that_found_nothing_raises_an_alert(
     saved = json.loads((workspace.root / ".state" / "extension-health.json").read_bytes())
     assert saved["alert"] == inbox["alert"]
     assert saved["version"] == BUILD
+
+
+REPLY = "Love it! Could his collar be red instead of blue?"
+
+
+def _capture(client: TestClient, *messages: dict[str, str], receipt: int = RECEIPT) -> Any:
+    return client.post(
+        "/api/extension/messages", json={"receipt": receipt, "messages": list(messages)}
+    )
+
+
+def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
+    client: TestClient, store: OrderStore
+) -> None:
+    """design.md, *Reply*; technical design, *Idempotency*: a captured message is ignored if
+    its Etsy message id is already in the events. The classify brief carries the buyer's
+    words in its Notes, as the skill reads them."""
+    _proof_sent(store)
+    reply = {"id": "13021991552", "sender": "buyer", "text": REPLY}
+
+    first = _capture(client, reply).json()
+    again = _capture(client, reply).json()
+
+    assert first["recorded"] == ["13021991552"]
+    assert again == {"recorded": [], "duplicates": ["13021991552"], "classify_run": None}
+    messages = [e for e in store.events(RECEIPT) if e.kind == "buyer_message"]
+    assert [(m.payload["message_id"], m.payload["text"]) for m in messages] == [
+        ("13021991552", REPLY)
+    ]
+    (run,) = runs_of(store, RECEIPT)
+    assert (run.id, run.job, run.state, run.messages) == (
+        first["classify_run"],
+        "classify",
+        "queued",
+        ["13021991552"],
+    )
+    brief = (run_dir(store, run) / "brief.txt").read_text(encoding="utf-8")
+    assert "Job: classify" in brief
+    assert f"Notes: {REPLY}" in brief
+    assert store.require(RECEIPT).status == "proof_sent"
+
+
+def test_the_sellers_own_messages_are_recorded_and_classify_nothing(
+    client: TestClient, store: OrderStore
+) -> None:
+    _proof_sent(store)
+
+    answer = _capture(client, {"id": "13021990001", "sender": "seller", "text": "Here it is!"})
+
+    assert answer.json()["classify_run"] is None
+    sent = [e.payload for e in store.events(RECEIPT) if e.kind == "seller_message"]
+    assert sent == [{"message_id": "13021990001", "text": "Here it is!"}]
+    assert runs_of(store, RECEIPT) == []
+
+
+def test_a_buyer_message_while_no_proof_waits_on_them_is_only_recorded(
+    client: TestClient, store: OrderStore
+) -> None:
+    """Classifying reads a message against the proofs the buyer saw: before the first proof
+    there is nothing to approve or change, so the seller reads it on the timeline."""
+    _picked(store)
+
+    answer = _capture(client, {"id": "13021990002", "sender": "buyer", "text": "Any news?"})
+
+    assert answer.json()["classify_run"] is None
+    assert runs_of(store, RECEIPT) == []
+
+
+def test_messages_for_an_order_the_app_doesnt_have_are_refused(client: TestClient) -> None:
+    answer = _capture(client, {"id": "1", "sender": "buyer", "text": "Hi"}, receipt=1234)
+
+    assert answer.status_code == 404
+
+
+CHANGE_NOTES = "Make his collar red instead of blue; change nothing else."
+
+
+def _agent(workspace: Workspace, classification: str, briefs: list[str]) -> DesignRuns:
+    """The custom-order-design skill as a scripted ``t3``: classify answers ``classification``
+    with the skill's output shape; an edit saves one version."""
+
+    def classify(_run: str) -> ProcessResult:
+        output = {"summary": "The buyer read the proof.", "classification": classification}
+        if classification == "changes":
+            output["change_notes"] = CHANGE_NOTES
+        return t3_completed({**output, "spend": 0})
+
+    def edit(run: str) -> ProcessResult:
+        add_version(workspace, run, key_design(), AgentVersion(MODEL, "Collar now red"))
+        return t3_completed({"summary": "Collar recoloured."})
+
+    agent = DesignAgent({"classify": classify, "edit": edit}, briefs)
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): agent},
+        runs={("thread", "show"): t3_shown()},
+    )
+    return DesignRuns(workspace, T3Client(host), clock=lambda: NOW)
+
+
+def _run_agent(queue: DesignRuns) -> None:
+    for _ in range(3):
+        queue.tick()
+        assert queue.wait(timeout=10)
+
+
+def _reply_and_classify(
+    client: TestClient, workspace: Workspace, classification: str, message: str = "13021991552"
+) -> list[str]:
+    briefs: list[str] = []
+    _capture(client, {"id": message, "sender": "buyer", "text": REPLY})
+    _run_agent(_agent(workspace, classification, briefs))
+    return briefs
+
+
+def _shown(client: TestClient) -> tuple[str, str]:
+    page = client.get(f"/api/orders/{RECEIPT}").json()
+    return page["order"]["status"], page["presentation"]["label"]
+
+
+def _classified(store: OrderStore) -> dict[str, Any]:
+    (event,) = [e.payload for e in store.events(RECEIPT) if "classified" in e.payload]
+    return event
+
+
+def test_an_approval_approves_the_proof_the_buyer_saw(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    _proof_sent(store)
+
+    _reply_and_classify(client, workspace, "approval")
+
+    order = store.require(RECEIPT)
+    assert (order.status, order.current_version, order.deadlines) == ("approved", "v1", None)
+    assert order.version("v1").role == "approved"
+    assert _classified(store)["classification"] == "approval"
+    assert _classified(store)["classified"] == ["13021991552"]
+
+
+def test_a_change_request_edits_the_proof_and_comes_back_as_review_revision(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    """design.md, *Revise*: the edit run takes the classify run's change notes."""
+    _proof_sent(store)
+
+    briefs = _reply_and_classify(client, workspace, "changes")
+
+    assert _shown(client) == ("awaiting_review", "Review revision")
+    edit_brief = next(b for b in briefs if "Job: edit" in b)
+    assert f"Notes: {CHANGE_NOTES}" in edit_brief
+    assert [r.job for r in runs_of(store, RECEIPT)] == ["classify", "edit"]
+    assert "Revision 1 of 2" in _classified(store)["action"]
+
+
+def test_a_question_waits_on_the_seller(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    _proof_sent(store)
+
+    _reply_and_classify(client, workspace, "question")
+
+    assert _shown(client) == ("question", "Buyer asked a question")
+    assert store.require(RECEIPT).deadlines is None
+
+
+def test_a_note_is_logged_and_changes_nothing(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    _proof_sent(store)
+    before = store.require(RECEIPT)
+
+    _reply_and_classify(client, workspace, "note")
+
+    assert store.require(RECEIPT) == before
+    assert _classified(store)["classification"] == "note"
+
+
+def test_a_third_change_request_goes_to_the_seller_as_a_question(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    """plan PR 14: design.md doesn't say what a change request past the two free revisions
+    does (plan, *Follow-ups*), so it reaches the seller as Buyer asked a question and no
+    edit run starts."""
+    _proof_sent(store)
+    for revision in (1, 2):
+        transitions.reply_classified(
+            store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
+        )
+        transitions.run_requested(store, RECEIPT, job="edit", at=NOW)
+        transitions.run_finished(store, RECEIPT, at=NOW)
+        transitions.proof_sent(store, RECEIPT, at=NOW, settings=SETTINGS)
+        assert store.require(RECEIPT).revisions_used == revision
+
+    _reply_and_classify(client, workspace, "changes")
+
+    assert _shown(client) == ("awaiting_seller", "Buyer asked a question")
+    assert [r.job for r in runs_of(store, RECEIPT)] == ["classify"]
+    assert "2 free revisions" in _classified(store)["action"]
