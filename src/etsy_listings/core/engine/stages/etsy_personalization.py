@@ -8,6 +8,7 @@ order placed before a rewording by the text the buyer saw."""
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final, override
@@ -25,7 +26,10 @@ from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
 from etsy_listings.core.engine.stages import etsy_target
+from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.workspace import Workspace
+
+_log = logging.getLogger(__name__)
 
 NO_SHOP_CONSEQUENCE = "this custom listing's questions will not be set on Etsy"
 
@@ -195,7 +199,12 @@ def recorded_questions(workspace: Workspace, listing: str) -> dict[int, Recorded
     path = workspace.generated_file(listing)
     if not path.is_file():
         return {}
-    document = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    try:
+        document = yaml.safe_load(path.read_bytes()) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        # Intake reads every custom listing's record: one bad file mustn't stop it for all.
+        _log.warning("%s: its question record doesn't read: %s", listing, exc)
+        return {}
     recorded = document.get(GENERATED_KEY) if isinstance(document, dict) else None
     if not isinstance(recorded, dict):
         return {}
@@ -222,4 +231,5 @@ def record_question_texts(
         if answer.question_id is not None:
             recorded[answer.question_id] = {"question": question.id, "text": question.text}
     document[GENERATED_KEY] = recorded
-    path.write_bytes(yaml.safe_dump(document, sort_keys=False, allow_unicode=True).encode())
+    # Etsy has just replaced every question id, so this is the only map from the new ones.
+    write_bytes_atomic(path, yaml.safe_dump(document, sort_keys=False, allow_unicode=True).encode())

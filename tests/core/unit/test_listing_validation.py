@@ -189,6 +189,14 @@ class TestDesignResolution:
         assert len(blocking) == 1
         assert "10" in blocking[0].message
 
+    def test_a_custom_listing_s_design_is_never_printed_so_its_size_doesn_t_block(
+        self, tmp_path: Path
+    ) -> None:
+        """Each custom order prints its own file; the listing's design only shows the style."""
+        custom = _listing().model_copy(update={"kind": "custom"})
+        issues = _check(custom, design_paths={"default": _design(tmp_path, (10, 10))})
+        assert _where(issues, "variants") == []
+
     def test_a_resolvable_design_raises_no_issue(self, tmp_path: Path) -> None:
         path = _design(tmp_path)
         assert _check(_listing(), design_paths={"default": path}) == []

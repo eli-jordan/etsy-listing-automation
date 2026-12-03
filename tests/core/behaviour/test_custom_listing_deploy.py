@@ -17,9 +17,11 @@ import yaml
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.listings import DraftListing
 from etsy_listings.core.clients.etsy.models import Listing, ProductionPartner
+from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import ListingOutcome, apply_listings, plan_listings
+from etsy_listings.core.engine.stages.etsy_personalization import recorded_questions
 from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -280,6 +282,26 @@ def test_a_draft_etsy_left_without_its_partner_fails_and_leaves_no_draft(
     assert etsy_listing_id(_lock(workspace_root)) is None
 
 
+class _NoDeleteScopeEtsy(_PartnerDroppingEtsy):
+    """A token granted before listings_d: Etsy answers the cleanup delete with 403."""
+
+    def delete_listing(self, listing_id: int) -> None:
+        raise EtsyAuthError("Etsy refused: the token lacks listings_d")
+
+
+def test_a_draft_without_its_partner_that_can_t_be_deleted_names_the_draft(
+    workspace_root: Path,
+) -> None:
+    ctx = _custom_context(workspace_root, _NoDeleteScopeEtsy)
+
+    outcome = apply_listings(ctx, [LISTING], real_stages()).outcomes[0]
+
+    assert outcome.error is not None
+    assert "production partner" in str(outcome.error)
+    assert len(_fake(ctx).created_drafts) == 1
+    assert "Delete draft" in str(outcome.error)
+
+
 def test_retiring_a_live_custom_listing_deactivates_it_on_etsy(workspace_root: Path) -> None:
     ctx = _custom_context(workspace_root)
     _deployed(ctx)
@@ -333,3 +355,11 @@ def test_a_listing_deployed_as_one_kind_cannot_switch_to_the_other(
     assert planned is not None
     assert all(sp.blocked is not None for sp in planned.plan.stage_plans)
     assert f"deployed as a {kind} listing" in (planned.plan.stage_plans[0].blocked or "")
+
+
+def test_a_question_record_that_doesn_t_read_is_skipped_not_raised(workspace_root: Path) -> None:
+    """Intake reads every custom listing's record; one bad file mustn't stop it for all."""
+    workspace = Workspace.discover(root_override=workspace_root)
+    workspace.generated_file(LISTING).write_bytes(b"questions: [unclosed")
+
+    assert recorded_questions(workspace, LISTING) == {}

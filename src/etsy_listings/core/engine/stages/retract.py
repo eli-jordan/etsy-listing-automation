@@ -142,8 +142,9 @@ class RetractStage(Stage[RetractDesired, AppliedRetract, RetractLive]):
         if live.etsy_listing_id is not None:
             ctx.emit(f"checking Etsy listing {live.etsy_listing_id} is gone")
             if not self._wait_for_gone(ctx, live.etsy_listing_id):
+                deleter = "its Etsy delete" if self._delete_on_etsy else "Printify DELETE"
                 raise UserFacingError(
-                    f"Etsy listing {live.etsy_listing_id} survived Printify DELETE.\n"
+                    f"Etsy listing {live.etsy_listing_id} survived {deleter}.\n"
                     "Remove it in Shop Manager, then re-apply. Local files were "
                     "kept so the handle is not lost."
                 )
