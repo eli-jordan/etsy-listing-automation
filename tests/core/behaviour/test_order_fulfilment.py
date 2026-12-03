@@ -142,3 +142,24 @@ def test_the_job_makes_print_files_only_for_approved_orders(store: OrderStore) -
     assert store.require(RECEIPT).status == "finishing"
     assert store.require(OTHER).status == "blocked"
     assert len(upscaler.calls) == 1
+
+
+def test_an_order_cancelled_while_it_upscales_is_left_cancelled_and_the_job_goes_on(
+    store: OrderStore,
+) -> None:
+    approved_order(store, OTHER, key_design())
+    first = min(RECEIPT, OTHER)
+
+    class CancelledMeanwhile(FakeUpscaler):
+        def upscale(self, source: Path, target: Path) -> None:
+            super().upscale(source, target)
+            if len(self.calls) == 1:
+                transitions.cancelled(store, first, at=AT)
+
+    upscaler = CancelledMeanwhile()
+
+    make_print_files(store.workspace, upscaler, now=AT)
+
+    assert store.require(first).status == "cancelled"
+    assert store.require(max(RECEIPT, OTHER)).status == "finishing"
+    assert len(upscaler.calls) == 2

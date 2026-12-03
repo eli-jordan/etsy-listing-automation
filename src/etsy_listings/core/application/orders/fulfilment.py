@@ -13,6 +13,7 @@ to ``finishing``, where PR 17 uploads it and creates the Printify order.
 
 from __future__ import annotations
 
+import contextlib
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
@@ -35,11 +36,13 @@ class _StepFailedError(Exception):
 
 
 def make_print_files(workspace: Workspace, upscaler: Upscaler, *, now: datetime) -> None:
-    """The ``print_files`` job: every approved order's print file, one at a time."""
+    """The ``print_files`` job: every approved order's print file, one at a time. An order
+    that moves on meanwhile (cancelled on Etsy while it upscales) keeps its new status."""
     store = OrderStore(workspace)
     for order in store.all():
         if order.status == "approved":
-            make_print_file(workspace, order.receipt, upscaler, at=now)
+            with contextlib.suppress(TransitionRefusedError):
+                make_print_file(workspace, order.receipt, upscaler, at=now)
 
 
 def make_print_file(
