@@ -190,3 +190,23 @@ def test_a_labeled_upload_with_one_slot_is_refused(client: EtsyPersonalizationCl
             message="MAX_FILES validation value should be greater or equal to 2",
         ),
     )
+
+
+def test_the_fake_refuses_an_unlabeled_upload_with_no_file_limit() -> None:
+    """As Etsy refused the first real custom deploy's photo question (2026-12-03)."""
+    fake = FakeEtsyListingClient()
+    fake.seed_listing(LISTING_ID)
+    no_limit = PersonalizationQuestion(
+        question_type="unlabeled_upload", question_text="Main photo", required=True
+    )
+
+    with pytest.raises(PersonalizationRefusedError) as refused:
+        fake.update_personalization(SHOP_ID, LISTING_ID, [no_limit, NAME])
+
+    assert refused.value.problems == (
+        PersonalizationProblem(
+            question=0, field="validations", message="cannot be less than 2 items"
+        ),
+    )
+    one_file = no_limit.model_copy(update={"max_allowed_files": 1})
+    assert len(fake.update_personalization(SHOP_ID, LISTING_ID, [one_file, NAME])) == 2

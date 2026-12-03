@@ -195,6 +195,8 @@ def _project(workspace: Workspace, view: ListingView) -> ListingDetail:
             **garment_fields(profile),
             "description_composed": view.description_composed,
             "design_content_hash": view.design_content_hash,
+            "kind_locked": view.kind_lock is not None,
+            "kind_lock_reason": view.kind_lock,
         },
         context={"currency": workspace.defaults.etsy.currency},
     )

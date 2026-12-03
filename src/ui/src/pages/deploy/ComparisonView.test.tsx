@@ -38,6 +38,7 @@ function detail(): ListingDetail {
     colors: ["black"],
     brief: "",
     kind: "stock",
+    kind_locked: false,
     prices: {},
     price_overrides: {},
     pricing_plan: null,

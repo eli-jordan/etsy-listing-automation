@@ -155,7 +155,12 @@ E2E hits the real Printify and Etsy APIs and is excluded by default (`addopts = 
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e
 E2E_REAL_AI=1 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_ai_run_e2e.py # full market AI, signed-in local providers
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_phase3_publish_e2e.py::test_the_full_cycle_from_nothing_to_a_media_complete_draft # the Phase 3 journey alone
+E2E_REAL_T3=1 env -u ETSY_LISTINGS_ROOT uv run pytest -m e2e -s tests/e2e/test_custom_design_real_t3_e2e.py # a custom order's design runs through real T3 Code, fake Kie, real Real-ESRGAN (local only)
 ```
+
+Agent shells on the seller's machine export `ETSY_LISTINGS_ROOT` naming the seller's **live** workspace, so a local `pytest -m e2e` there runs against the real shop and rotates the live Etsy token. Prefix every local test or `etsy-listings` command with `env -u ETSY_LISTINGS_ROOT`, and run real-API e2e only on GitHub.
+
+`e2e.yml`'s dispatch inputs: `k` passes a `-k` filter (empty runs the whole layer); `real_printify_order` makes the custom deploy e2e place a real Printify order on hold and cancel it at once. Printify can't delete an order, so use it only when the Printify order code changes and before launch.
 
 Before merging, run it on GitHub Actions, not locally: once CI is green and the branch is up to date with `main`, `gh workflow run e2e --ref <branch>`. A dispatched run is not attached to the PR, so a PR watch never sees it finish. Wait on it directly instead, which this repo allows whatever host guidance says about `gh --watch`: take the run ID from the URL the command prints, run `gh run watch <id> --exit-status` as a background command, and merge when it exits 0. Run one e2e workflow at a time: Etsy rotates the refresh token on every use, so two concurrent runs race and the loser fails with `invalid_grant`. If CI's Etsy sign-in goes stale (refresh tokens rotate on use), run `etsy-listings auth etsy` locally and update the `ETSY_TOKENS_JSON` secret.
 </important>

@@ -309,6 +309,25 @@ def test_a_cancellation_during_an_unresolved_create_cancels_what_the_lookup_find
     assert printify.orders.cancelled == ["fake-order-1"]
 
 
+def test_a_cancellation_waits_while_printify_is_still_costing_the_order(
+    store: OrderStore, printify: Printify
+) -> None:
+    """A real API order reads ``cost-calculation`` after ``pending`` (2026-12-03): not yet
+    cancellable, and not yet made, so the next run cancels it."""
+    finishing_order(store, RECEIPT, key_design())
+    _place(store, printify)
+    live = printify.orders.get_order(SHOP_ID, "fake-order-1")
+    assert live is not None
+    printify.orders.seed_order(SHOP_ID, live.model_copy(update={"status": "cost-calculation"}))
+    transitions.cancelled(store, RECEIPT, at=AT)
+
+    order = _cancel(store, printify)
+
+    assert printify.orders.cancelled == []
+    assert order.printify_cancel_needed is True
+    assert [e for e in store.events(RECEIPT) if e.kind == "warning"] == []
+
+
 def test_an_order_printify_already_makes_is_flagged_to_the_seller_not_cancelled(
     store: OrderStore, printify: Printify
 ) -> None:

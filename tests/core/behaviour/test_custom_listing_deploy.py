@@ -23,6 +23,7 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import ListingOutcome, apply_listings, plan_listings
+from etsy_listings.core.engine.stages.etsy_inventory import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.engine.stages.etsy_personalization import recorded_questions
 from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
 from etsy_listings.core.workspace.workspace import Workspace
@@ -170,6 +171,22 @@ def test_the_inventory_offers_every_size_and_colour_at_the_listing_price(
     assert str(price.to_money()) == "349 NOK"
 
 
+def test_each_size_and_colour_has_its_own_stock_price_and_sku(workspace_root: Path) -> None:
+    """As on the listings Printify creates: price, quantity and SKU vary by both properties,
+    so one sold-out cell doesn't empty the listing's shared stock."""
+    ctx = _custom_context(workspace_root)
+
+    _deployed(ctx)
+
+    listing_id = etsy_listing_id(_lock(workspace_root))
+    assert listing_id is not None
+    inventory = _fake(ctx).get_listing_inventory(listing_id)
+    both = {SIZE_PROPERTY, COLOUR_PROPERTY}
+    assert set(inventory.price_on_property) == both
+    assert set(inventory.quantity_on_property) == both
+    assert set(inventory.sku_on_property) == both
+
+
 def test_the_questions_are_written_and_their_text_recorded_per_etsy_id(
     workspace_root: Path,
 ) -> None:
@@ -185,6 +202,7 @@ def test_the_questions_are_written_and_their_text_recorded_per_etsy_id(
         PHOTO["label"],
         True,
     )
+    assert photo.max_allowed_files == 1, "Etsy refuses an upload question with no file limit"
     assert (name.question_type, name.max_allowed_characters) == ("text_input", 12)
     generated = yaml.safe_load(
         (workspace_root / "listings" / LISTING / "generated.yaml").read_text(encoding="utf-8")

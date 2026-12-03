@@ -316,6 +316,11 @@ class ListingDetail(EditorTabFields, Listing):
     """Hash of the selected design refs and bytes, for AI proposal
     staleness; an unreadable file hashes as a stable marker. ``None`` only with
     no design."""
+    kind_locked: bool = False
+    """The listing deployed as its ``kind``, so the editor's design switch may not
+    change it (ADR-0064); always false for the unsaved draft."""
+    kind_lock_reason: str | None = None
+    """Why, in the seller's words, when ``kind_locked``."""
 
 
 class GarmentProfileSummary(ApiModel):

@@ -33,3 +33,11 @@ export function orderDesign(receipt: number, path: string): string {
 export function listingDesign(listing: string, path: string): string {
   return `listings/${listing}/${path}`;
 }
+
+/** `template` in `colour` with a dashed outline where a design prints, at the editor's size:
+ * what a listing that designs per order previews before it has a sample. */
+export function printAreaUrl(template: string, colour: string | null): string {
+  const params = new URLSearchParams({ template, scale: "editor" });
+  if (colour !== null) params.set("colour", colour);
+  return `${BASE}/print-area?${params.toString()}`;
+}

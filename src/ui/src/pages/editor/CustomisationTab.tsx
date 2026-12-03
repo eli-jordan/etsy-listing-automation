@@ -9,15 +9,8 @@ import type { ListingDetail } from "../../types";
 import { ProofsPerOrder } from "./customisation/ProofsPerOrder";
 import { QuestionsEditor } from "./customisation/QuestionsEditor";
 import { BriefField, StyleReference } from "./customisation/StyleFields";
+import { EMPTY_CUSTOM } from "./perOrder";
 import "./customisation/customisation.css";
-
-const EMPTY: CustomListing = {
-  brief: "",
-  style_reference: null,
-  questions: [],
-  proofs: [{ model: "nano-banana-2.1" }, { model: "gpt-image-2" }],
-  proof_mockup: null,
-};
 
 /**
  * A custom listing's Customisation tab (interactions, *Customisation tab*): one page in two
@@ -39,7 +32,7 @@ export function CustomisationTab({
    * current questions. */
   samples: (custom: CustomListing) => ReactNode;
 }) {
-  const custom = detail.custom ?? EMPTY;
+  const custom = detail.custom ?? EMPTY_CUSTOM;
   const phone = useIsPhone();
   const [picking, setPicking] = useState(false);
   // The latest block, not this render's: a style reference upload answers after the seller may

@@ -1085,3 +1085,71 @@
     width: 100%;
   }
 }
+
+/* — Phone: the design switch, the per-order summary and the samples the preview prints —
+   The switch takes the full width with its hint under it; the summary's button gets a line
+   of its own; the sample chips shrink to fit four to a row (a sideways scroll would fight the
+   tab swipe). */
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .design-source__head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+  }
+
+  .design-source__head > .design-source__seg {
+    display: flex;
+  }
+
+  .design-source__head .design-source__opt {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 var(--space-2);
+  }
+
+  .design-source__summary {
+    flex-wrap: wrap;
+  }
+
+  .design-source__summary > .btn-like {
+    flex: 1 0 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+
+  .preview-with__head {
+    flex-wrap: wrap;
+  }
+
+  .preview-with__head .design-source__opt {
+    min-height: 36px;
+  }
+
+  .preview-with__sample {
+    width: 76px;
+  }
+}
+
+/* — Sideways phone: the design switch on one row —
+   Beside its hint, so the tabs stay on the first screen under the issues banner. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .design-source__head {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .design-source__head > .design-source__seg {
+    display: inline-flex;
+  }
+
+  .design-source__head .design-source__opt {
+    flex: none;
+    min-height: 40px;
+  }
+
+  .design-source__hint {
+    font-size: 12px;
+  }
+}

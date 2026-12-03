@@ -1875,6 +1875,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/mockup-preview/print-area": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mockup Print Area
+     * @description ``template`` in ``colour`` with a dashed outline where a design prints, for a
+     *     listing that designs per order before it has a sample to show.
+     */
+    get: operations["mockup_print_area_api_mockup_preview_print_area_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders": {
     parameters: {
       query?: never;
@@ -5514,6 +5535,18 @@ export interface components {
        * @enum {string}
        */
       kind: "stock" | "custom";
+      /**
+       * Kind Lock Reason
+       * @description Why, in the seller's words, when ``kind_locked``.
+       */
+      kind_lock_reason?: string | null;
+      /**
+       * Kind Locked
+       * @description The listing deployed as its ``kind``, so the editor's design switch may not
+       *     change it (ADR-0064); always false for the unsaved draft.
+       * @default false
+       */
+      kind_locked: boolean;
       /** Lifecycle */
       lifecycle?: ("retired" | "deleted" | "renew") | null;
       /** Media */
@@ -12821,6 +12854,48 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  mockup_print_area_api_mockup_preview_print_area_get: {
+    parameters: {
+      query: {
+        template: string;
+        colour?: string | null;
+        scale?: "editor" | "full";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such template or colour photo */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

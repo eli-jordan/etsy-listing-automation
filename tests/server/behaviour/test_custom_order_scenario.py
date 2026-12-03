@@ -5,49 +5,33 @@ the proofs and the buyer's replies, the upscaler and Printify finish it, and Ets
 tracking. It drives the app's API and its timed jobs the way the UI and the extension would,
 not the transitions, and asserts every status and timeline event along the way.
 
-The receipt is spike 1's real test order (one photo question with two upload slots, a text
-answer), pointed at the deployed draft's listing, questions and variant and ordering two
-Black / S shirts; the Printify order is spike 3's shape, and the shipment a UPS Mail
-Innovations parcel as the shop's real orders carry."""
+The receipt is spike 1's real test order, ordering two Black / S shirts from the deployed
+draft (``tests.support.custom_journey``); the Printify order is spike 3's shape, and the
+shipment a UPS Mail Innovations parcel as the shop's real orders carry."""
 
 from __future__ import annotations
 
-import io
-import json
-import time
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pytest
 import yaml
-from fastapi.testclient import TestClient
-from PIL import Image
 
 from etsy_listings.core.ai.process import ProcessResult
-from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version, photo_crop
-from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import ProductionPartner, ReturnPolicy, ShippingProfile
-from etsy_listings.core.clients.etsy.personalization import PersonalizationQuestion
-from etsy_listings.core.clients.etsy.receipts import Receipt, ShipmentRequest
+from etsy_listings.core.clients.etsy.receipts import ShipmentRequest
 from etsy_listings.core.clients.printify import ShippingAddress
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.models import Shop
 from etsy_listings.core.clients.printify.orders import STANDARD_SHIPPING
-from etsy_listings.core.clients.t3 import T3Client
-from etsy_listings.core.engine.context import EventSink, RunContext
-from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stages.etsy_inventory import COLOUR_PROPERTY, SIZE_PROPERTY
-from etsy_listings.core.imaging.checks import semi_transparent_share
-from etsy_listings.core.imaging.cutout import ART_SHARE, CANVAS, TOP_SHARE
+from etsy_listings.core.imaging.cutout import CANVAS
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
-from etsy_listings.core.orders import Event, OrderStore
+from etsy_listings.core.orders import Event
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import (
     set_etsy_listing_defaults,
@@ -55,9 +39,17 @@ from tests.support.builders import (
     set_shop_id,
     write_design,
 )
-from tests.support.cli_host import ScriptedCliHost, finished
+from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
-from tests.support.etsy_cassettes import cassette
+from tests.support.custom_journey import (
+    MODEL,
+    CustomOrderApp,
+    EditorListing,
+    Upscaler,
+    assert_print_file,
+    extension_folder,
+    jpeg,
+)
 from tests.support.pipeline import FULL_PRINT_AREA, SIZES, a_catalog
 from tests.support.t3 import T3_PATH, THREAD, DesignAgent, key_design, t3_completed, t3_shown
 
@@ -71,44 +63,11 @@ MONSTER_DIGITAL = ProductionPartner(
 )
 BLACK_S = 1000
 """``tests.support.pipeline.variants``' id for Black / S, on blueprint 706 at provider 29."""
-MODEL = "nano-banana-2.1"
-BUILD = "1db59937-20261202200230"
 UPS_MI = "92748901234567890123456789"
-BRIEF = "A vintage western woodcut badge of the {subject}, with {name} on a ribbon below."
-QUESTIONS = [
-    {
-        "id": "photo",
-        "type": "photo",
-        "label": "Main photo",
-        "required": True,
-        "max_length": None,
-        "options": [],
-        "fills": "subject",
-    },
-    {
-        "id": "name",
-        "type": "text",
-        "label": "Name to add (optional)",
-        "required": False,
-        "max_length": 12,
-        "options": [],
-        "fills": "name",
-    },
-]
-"""As the Customisation tab saves them."""
 SELLER_NOTES = "Give the badge a thicker rope border."
 CHANGES = "Make his collar red instead of blue; change nothing else."
 GENERATED, REFINED, REVISED = (32, 32, 32), (32, 64, 192), (192, 32, 32)
 """Each version's artwork colour, so the print file shows which version it was cut from."""
-CUSTOM_STAGES = [
-    "render",
-    "etsy_draft",
-    "etsy_inventory",
-    "etsy_personalization",
-    "etsy_listing",
-    "etsy_media",
-    "etsy_videos",
-]
 ETSY_READS = frozenset(
     {
         "gallery",
@@ -132,21 +91,13 @@ DEPLOY_WRITES = [
 """Every Etsy listing write the deploy makes, in order (ADR-0064): the made-to-order
 processing profile, the draft, its offerings, its questions, its copy, its one photo and the
 photos' order."""
-TERMINAL = frozenset({"ready", "applied", "failed", "stale", "cancelled"})
-DOCUMENT_KEYS = (
-    "garment_profile",
-    "colors",
-    "design",
-    "brief",
-    "prices",
-    "pricing_plan",
-    "price_overrides",
-    "etsy",
-    "media",
-    "kind",
-    "custom",
+EDITOR = EditorListing(
+    name=LISTING,
+    title="Custom Pet Portrait Western Tee",
+    prices=dict.fromkeys(SIZES, "349 NOK"),
+    colours=["black", "ivory"],
+    tags=["custom pet shirt", "pet portrait tee"],
 )
-"""What the listing editor saves of the draft it opened."""
 
 
 @pytest.fixture
@@ -164,18 +115,6 @@ def workspace(workspace_root: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: P
     settings = {"custom_designs": {"design_runs": {"t3_project": "shop-workspace"}}}
     (workspace_root / "settings.yaml").write_bytes(yaml.safe_dump(settings).encode())
     return Workspace.discover(root_override=workspace_root)
-
-
-def _png(colour: tuple[int, int, int], size: tuple[int, int] = (64, 80)) -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", size, colour).save(buffer, "PNG")
-    return buffer.getvalue()
-
-
-def _jpeg() -> bytes:
-    buffer = io.BytesIO()
-    Image.new("RGB", (640, 480), (120, 100, 80)).save(buffer, "JPEG")
-    return buffer.getvalue()
 
 
 def _hex(colour: tuple[int, int, int]) -> str:
@@ -198,32 +137,16 @@ def _recording(method: Callable[..., Any], name: str, calls: list[str]) -> Calla
     return call
 
 
-class Upscaler:
-    """The upscaler binary, faked: it copies the version to the output at its own size, since a
-    real 4x of a 2K design takes the cutout seconds and gigabytes. Every call's ``argv``."""
-
-    def __init__(self) -> None:
-        self.calls: list[list[str]] = []
-
-    def __call__(self, argv: list[str], **_: object) -> ProcessResult:
-        self.calls.append(argv)
-        source, target = Path(argv[argv.index("-i") + 1]), Path(argv[argv.index("-o") + 1])
-        target.write_bytes(source.read_bytes())
-        return finished()
-
-
-class Loop:
+class Loop(CustomOrderApp):
     """The app with every vendor faked, and the design agent scripted as the
     custom-order-design skill answers each job."""
 
     def __init__(self, workspace: Workspace, extension_dir: Path) -> None:
-        self.workspace = workspace
-        self.store = OrderStore(workspace)
         self.classification = "changes"
         self.edits = [REFINED, REVISED]
         self.upscaler = Upscaler()
-        self.clients = self._fakes()
-        agent = DesignAgent(
+        clients = self._fakes(workspace)
+        self.agent = DesignAgent(
             {
                 "photo-check": self._photo_check,
                 "generate": self._version("Likeness ok", GENERATED),
@@ -231,25 +154,17 @@ class Loop:
                 "edit": self._edit,
             }
         )
-        self.agent = agent
-        self.clients.cli_host = ScriptedCliHost(
+        clients.cli_host = ScriptedCliHost(
             installed={"t3": T3_PATH},
-            managed={("thread", "start"): agent, (): self.upscaler},
+            managed={("thread", "start"): self.agent, (): self.upscaler},
             runs={("thread", "show"): t3_shown()},
         )
-        factories = self.clients.factories()
-        self.app = create_app(
-            workspace,
-            clients=factories,
-            context_factory=self._deploy_context,
-            timed_jobs=custom_design_jobs,
-            extension_dir=extension_dir,
-        )
-        self.api = TestClient(self.app, headers={"X-Extension-Version": BUILD})
-        self.jobs = {job.name: job for job in custom_design_jobs(workspace, factories)}
-        self.runs = DesignRuns(workspace, T3Client(self.clients.cli_host))
+        etsy = clients.etsy_listing
+        assert isinstance(etsy, FakeEtsyListingClient)
+        super().__init__(workspace, clients, etsy, receipt=RECEIPT, extension_dir=extension_dir)
 
-    def _fakes(self) -> FakeClients:
+    def _fakes(self, workspace: Workspace) -> FakeClients:
+        del workspace
         etsy = FakeEtsyListingClient(
             shipping_profiles=[ShippingProfile(shipping_profile_id=1, title="US tees")],
             policies=[
@@ -278,17 +193,6 @@ class Loop:
         _record_calls(printify, self.printify_calls)
         _record_calls(clients.printify_orders, self.order_calls)
         return clients
-
-    def _deploy_context(self, workspace: Workspace, on_event: EventSink | None) -> RunContext:
-        """What the Deploy button's runs talk to: the same fakes as the order loop."""
-        sink: dict[str, Any] = {} if on_event is None else {"on_event": on_event}
-        return RunContext(
-            workspace=workspace,
-            catalog=self.clients.catalog,
-            printify=self.clients.printify,
-            etsy=self.etsy,
-            **sink,
-        )
 
     @property
     def etsy(self) -> FakeEtsyListingClient:
@@ -319,7 +223,7 @@ class Loop:
 
     def _photo_check(self, run: str) -> ProcessResult:
         """The skill crops the buyer's photo to the dog: the generate run works from it."""
-        photo_crop(self.workspace, run, _jpeg(), None)
+        photo_crop(self.workspace, run, jpeg(), None)
         return t3_completed({"summary": "One dog, sharp."})
 
     def _edit(self, run: str) -> ProcessResult:
@@ -332,131 +236,15 @@ class Loop:
             output["change_notes"] = CHANGES
         return t3_completed(output)
 
-    def deploy(self, kind: str, **body: Any) -> dict[str, Any]:
-        """A Deploy button run, until it ends."""
-        request = {"kind": kind, "scope": "listings", "listings": [LISTING], **body}
-        created = self.api.post("/api/runs", json=request)
-        assert created.status_code == 202, created.text
-        for _ in range(600):
-            detail: dict[str, Any] = self.api.get(f"/api/runs/{created.json()['id']}").json()
-            if detail["phase"] in TERMINAL:
-                return detail
-            time.sleep(0.05)
-        pytest.fail(f"the {kind} run never ended")
-
-    def design_runs(self) -> None:
-        """The ``design_runs`` job, every minute until nothing is left to start."""
-        for _ in range(4):
-            self.runs.tick()
-            assert self.runs.wait(timeout=10)
-
-    def sent(self, kind: str, message_id: str) -> dict[str, Any]:
-        body = {
-            "receipt": RECEIPT,
-            "message_id": message_id,
-            "kind": kind,
-            "text": "Hi! Here's your design.",
-            "at": datetime.now(UTC).isoformat(),
-        }
-        answer = self.api.post("/api/extension/sent", json=body)
-        assert answer.status_code == 200, answer.text
-        return answer.json()
-
-    def reply(self, message_id: str, text: str) -> None:
-        message = {"id": message_id, "sender": "buyer", "text": text}
-        answer = self.api.post(
-            "/api/extension/messages", json={"receipt": RECEIPT, "messages": [message]}
-        )
-        assert answer.status_code == 200, answer.text
-
-    def shown(self) -> tuple[str, str]:
-        page = self.api.get(f"/api/orders/{RECEIPT}").json()
-        return page["order"]["status"], page["presentation"]["label"]
-
     def version_file(self, version: str | None) -> bytes:
         return (self.workspace.order_dir(RECEIPT) / "versions" / f"{version}.png").read_bytes()
 
 
 @pytest.fixture
 def loop(workspace: Workspace, tmp_path: Path) -> Iterator[Loop]:
-    """The deploy worker runs; the scheduler doesn't, so only the test runs the timed jobs."""
-    folder = tmp_path / "browser-extension" / "chrome"
-    folder.mkdir(parents=True)
-    manifest = {"manifest_version": 3, "version": "0.0.1", "version_name": BUILD}
-    (folder / "manifest.json").write_bytes(json.dumps(manifest).encode())
-    loop = Loop(workspace, folder)
-    loop.app.state.deployments.start()
-    try:
-        yield loop
-    finally:
-        loop.app.state.deployments.stop()
-
-
-def _custom_block() -> dict[str, Any]:
-    return {
-        "brief": BRIEF,
-        "questions": QUESTIONS,
-        "proofs": [{"model": MODEL}],
-        "proof_mockup": {"template": "flat-lay-01"},
-    }
-
-
-def _create_listing(loop: Loop) -> None:
-    """Step 1, the listing editor: *Custom design listing* opens a draft with a ``custom:``
-    block, the seller fills it in and names it, then sets the Customisation tab's style
-    reference, which saves through the listing document like any other field."""
-    draft = loop.api.get("/api/listing-draft", params={"kind": "custom"}).json()
-    document = {key: draft[key] for key in DOCUMENT_KEYS}
-    document |= {
-        "garment_profile": "comfort-colors-1717",
-        "brief": "Custom pet portrait tees in a western style. Audience: dog and cat owners.",
-        "colors": ["black", "ivory"],
-        "design": {"default": "designs/western-sample.png"},
-        "prices": dict.fromkeys(SIZES, "349 NOK"),
-        "media": [{"template": "flat-lay-01", "colour": "black"}],
-        "etsy": {
-            **draft["etsy"],
-            "title": "Custom Pet Portrait Western Tee",
-            "description": {"lead": "Your pet as a vintage western badge, drawn for you."},
-            "tags": ["custom pet shirt", "pet portrait tee"],
-        },
-        "custom": {**draft["custom"], **_custom_block()},
-    }
-    created = loop.api.post("/api/listings", json={"name": LISTING, "document": document})
-    assert created.status_code == 200, created.text
-    assert created.json()["field_errors"] == {}
-    reference = loop.api.put(
-        f"/api/listings/{LISTING}/style-reference",
-        files={"file": ("western.png", _png((140, 90, 50)), "image/png")},
-    )
-    assert reference.status_code == 200, reference.text
-    custom = {**_custom_block(), "style_reference": reference.json()["ref"]}
-    saved = loop.api.patch(f"/api/listings/{LISTING}", json={"custom": custom}).json()
-    assert saved["field_errors"] == {}
-    assert (saved["kind"], saved["custom"]["questions"]) == ("custom", QUESTIONS)
-    assert saved["custom"]["proofs"] == [{"model": MODEL}]
-    assert saved["custom"]["proof_mockup"]["template"] == "flat-lay-01"
-    assert [i for i in saved["issues"] if i["severity"] == "block"] == []
-
-
-def _deploy_listing(loop: Loop) -> int:
-    """Step 2, the Deploy button: plan, then apply exactly what was reviewed. Answers the
-    Etsy listing id the deploy recorded."""
-    planned = loop.deploy("plan")
-    assert planned["phase"] == "ready", planned
-    plan = [e for e in planned["events"] if e["type"] == "listing_planned"][-1]
-    stages = plan["plan"]["stage_plans"]
-    assert [s["stage"] for s in stages] == CUSTOM_STAGES
-    assert [s["stage"] for s in stages if s["outcome"]["type"] == "blocked"] == []
-    applied = loop.deploy("apply", expect={LISTING: plan["fingerprint"]})
-    assert applied["phase"] == "applied", applied
-    listing = loop.api.get(f"/api/listings/{LISTING}").json()
-    assert listing["printify_product_id"] is None
-    lock = Lockfile.read(loop.workspace.lock_file(LISTING))
-    assert lock is not None
-    assert "printify_product_id" not in lock.remote
-    assert lock.remote["etsy_listing_id"] == listing["etsy_listing_id"]
-    return int(listing["etsy_listing_id"])
+    with Loop(workspace, extension_folder(tmp_path)).deploying() as running:
+        assert isinstance(running, Loop)
+        yield running
 
 
 def _assert_etsy_draft(loop: Loop, listing_id: int) -> None:
@@ -525,61 +313,12 @@ def _assert_questions(loop: Loop, listing_id: int) -> None:
     }
 
 
-def _order(loop: Loop, listing_id: int) -> None:
-    """Step 3: spike 1's receipt, bought now from the deployed draft: its listing id, its
-    questions' ids and its Black / S offering, two shirts, both photos uploaded."""
-    raw = cassette("receipt-paid.json")
-    now = int(time.time())
-    receipt = Receipt.model_validate(
-        raw
-        | {
-            "transactions": [_bought_from(loop, listing_id, raw["transactions"][0])],
-            "created_timestamp": now,
-            "updated_timestamp": now,
-        }
-    )
-    loop.clients.etsy_receipts.seed_receipt(ETSY_SHOP_ID, receipt)
-    photos = receipt.transactions[0].photo_answers
-    loop.clients.uploads.update({p.photo_url: _jpeg() for p in photos if p.photo_url})
-
-
-def _bought_from(loop: Loop, listing_id: int, transaction: dict[str, Any]) -> dict[str, Any]:
-    photo, name = loop.etsy.get_personalization(listing_id)
-    asked = {"Main photo": photo, "Extra angle": photo, "Name to add (optional)": name}
-    black_s = next(
-        product
-        for product in loop.etsy.get_listing_inventory(listing_id).products
-        if [v.values[0] for v in product.property_values] == ["S", "Black"]
-    )
-    chosen = {v.property_id: v.value_ids[0] for v in black_s.property_values}
-    variations = [_answered(v, asked, chosen) for v in transaction["variations"]]
-    product_data = [
-        {**p, "value_ids": [chosen[p["property_id"]]]} for p in transaction["product_data"]
-    ]
-    return transaction | {
-        "listing_id": listing_id,
-        "quantity": 2,
-        "variations": variations,
-        "product_data": product_data,
-    }
-
-
-def _answered(
-    variation: dict[str, Any], asked: dict[str, PersonalizationQuestion], chosen: dict[int, int]
-) -> dict[str, Any]:
-    """A personalization answer under its question's id, or a variant under its value's."""
-    question = asked.get(variation["formatted_name"])
-    if question is not None:
-        return variation | {"question_id": question.question_id}
-    return variation | {"value_id": chosen[variation["property_id"]]}
-
-
 def test_a_custom_listing_goes_from_the_editor_to_tracking_on_etsy(loop: Loop) -> None:
-    _create_listing(loop)
-    listing_id = _deploy_listing(loop)
+    loop.create_listing(EDITOR)
+    listing_id = loop.deploy_listing(LISTING)
     _assert_etsy_draft(loop, listing_id)
 
-    _order(loop, listing_id)
+    loop.buy(ETSY_SHOP_ID, listing_id, cell=("Black", "S"), quantity=2)
     sync = loop.api.post("/api/orders/sync")
     assert sync.status_code == 200, sync.text
     order = loop.store.require(RECEIPT)
@@ -680,7 +419,8 @@ def _assert_printify_order(loop: Loop, printed: bytes) -> None:
     """Step 11 (design.md, *Fulfilment*; technical design, *Print files and fulfilment*)."""
     [(upload_id, uploaded)] = loop.printify.uploads.items()
     assert uploaded == printed
-    _assert_print_file(printed)
+    assert CANVAS == FULL_PRINT_AREA, "the garment profile's front print area"
+    assert_print_file(printed, REVISED)
     [spec] = loop.clients.printify_orders.created
     [item] = spec.line_items
     assert spec.external_id == str(RECEIPT)
@@ -711,24 +451,6 @@ def _assert_printify_order(loop: Loop, printed: bytes) -> None:
     assert loop.printify_calls == ["upload_image"]
     assert loop.order_calls.count("create_order") == 1
     assert "cancel_order" not in loop.order_calls
-
-
-def _assert_print_file(printed: bytes) -> None:
-    """The revised version cut out of its key colour onto the 4500x5400 front print area:
-    transparent around the artwork, hard-edged, and the revision's colour."""
-    image = Image.open(io.BytesIO(printed))
-    assert (image.mode, image.size) == ("RGBA", CANVAS)
-    assert CANVAS == FULL_PRINT_AREA, "the garment profile's front print area"
-    pixels = np.asarray(image)
-    alpha = pixels[..., 3]
-    assert alpha[0, 0] == alpha[-1, -1] == 0
-    ys, xs = np.nonzero(alpha)
-    assert ys.min() == round(CANVAS[1] * TOP_SHARE)
-    assert xs.max() - xs.min() + 1 <= round(CANVAS[0] * ART_SHARE[0])
-    assert abs((xs.min() + xs.max()) / 2 - CANVAS[0] / 2) <= 1
-    art = pixels[alpha == 255][:, :3].mean(axis=0)
-    assert np.abs(art - REVISED).max() < 8, art
-    assert semi_transparent_share(image) <= 0.025
 
 
 def _ship(loop: Loop) -> None:

@@ -310,3 +310,27 @@ def test_a_crop_box_is_given_as_shares_of_the_photo(designs: ModuleType, tmp_pat
 
     with Image.open(tmp_path / "crop.png") as crop:
         assert crop.size == (200, 150)
+
+
+def test_a_base_url_points_every_kie_call_at_another_host(
+    designs: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The seam the real-T3 e2e run uses to reach its fake Kie server."""
+    monkeypatch.setattr(designs.kie, "API", designs.kie.API)
+    monkeypatch.setattr(designs.kie, "UPLOAD", designs.kie.UPLOAD)
+    monkeypatch.setenv("KIE_BASE_URL", "http://127.0.0.1:8123/")
+
+    designs.use_base_url()
+
+    assert designs.kie.API == "http://127.0.0.1:8123/api/v1"
+    assert designs.kie.UPLOAD == "http://127.0.0.1:8123/api/file-stream-upload"
+
+
+def test_without_a_base_url_kie_calls_go_to_kie_ai(
+    designs: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("KIE_BASE_URL", raising=False)
+
+    designs.use_base_url()
+
+    assert designs.kie.API == "https://api.kie.ai/api/v1"

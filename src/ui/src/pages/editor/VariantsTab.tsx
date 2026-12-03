@@ -30,6 +30,19 @@ import {
 import { mediaLostBy, selectColours, selectGarmentProfile } from "./colourSelection";
 import { PrintsCard } from "./PrintsCard";
 import { useIsPhone } from "../../phone/usePhone";
+import { printAreaUrl } from "../../api/mockupPreviews";
+import type { Sample } from "../../api/samples";
+import { pickedProof, type SamplePick, sampleMockupUrl } from "./perOrder";
+import { PreviewWith } from "./SamplePreview";
+
+/** A listing that designs per order: the stage prints a sample's proof, picked under it. */
+export interface PerOrderPreview {
+  /** `null` until they load. */
+  samples: readonly Sample[] | null;
+  pick: SamplePick;
+  onPick: (pick: SamplePick) => void;
+  onAddSample: () => void;
+}
 
 interface Props {
   detail: ListingDetail;
@@ -38,6 +51,7 @@ interface Props {
   onPreview: (colour: string) => void;
   onChooseSlot?: (tone: Tone) => void;
   artwork?: Artwork | null;
+  perOrder?: PerOrderPreview;
 }
 
 function previewTemplate(
@@ -58,6 +72,7 @@ export function VariantsTab({
   onPreview,
   onChooseSlot = () => undefined,
   artwork,
+  perOrder,
 }: Props) {
   const [profiles, setProfiles] = useState<GarmentProfileSummary[]>([]);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
@@ -102,7 +117,9 @@ export function VariantsTab({
   const tones: Record<string, Tone> = profile?.colors ?? {};
 
   usePreloadedPictures(
-    template === null ? [] : colourNames.map((colour) => templatePicture(template, colour, scene)),
+    template === null || perOrder !== undefined
+      ? []
+      : colourNames.map((colour) => templatePicture(template, colour, scene)),
   );
 
   useEffect(() => {
@@ -156,7 +173,8 @@ export function VariantsTab({
   }
 
   const hasShades = profile !== undefined && Object.keys(profile.colors).length > 0;
-  const ownable = ownArtwork && canHaveOwnDesign(detail.design);
+  const printsOwnArtwork = ownArtwork && perOrder === undefined;
+  const ownable = printsOwnArtwork && canHaveOwnDesign(detail.design);
 
   return (
     <div className="layout--variants">
@@ -300,15 +318,24 @@ export function VariantsTab({
 
       <div className="variants-preview">
         <div className="preview-stage preview-stage--large">
-          {template !== null && shown !== null ? (
-            <img src={templatePicture(template, shown, scene)} alt={`${shown} on ${template}`} />
-          ) : (
-            <div className="image-placeholder">
-              <span>Set preview_template on the garment profile to a colour-matrix mockup.</span>
-            </div>
-          )}
+          <Stage
+            listing={detail.name}
+            template={template}
+            colour={shown}
+            scene={scene}
+            perOrder={perOrder}
+          />
         </div>
-        {ownArtwork && shown !== null && profile !== undefined && (
+        {perOrder?.samples != null && (
+          <PreviewWith
+            listing={detail.name}
+            samples={perOrder.samples}
+            pick={perOrder.pick}
+            onPick={perOrder.onPick}
+            onAdd={perOrder.onAddSample}
+          />
+        )}
+        {printsOwnArtwork && shown !== null && profile !== undefined && (
           <PrintsCard
             colour={shown}
             enabled={detail.colors.includes(shown)}
@@ -343,6 +370,68 @@ export function VariantsTab({
         />
       )}
     </div>
+  );
+}
+
+function Stage({
+  listing,
+  template,
+  colour,
+  scene,
+  perOrder,
+}: {
+  listing: string;
+  template: string | null;
+  colour: string | null;
+  scene: Artwork | null;
+  perOrder: PerOrderPreview | undefined;
+}) {
+  if (template === null || colour === null) {
+    return (
+      <div className="image-placeholder">
+        <span>Set preview_template on the garment profile to a colour-matrix mockup.</span>
+      </div>
+    );
+  }
+  if (perOrder !== undefined) {
+    return (
+      <PerOrderStage listing={listing} preview={perOrder} template={template} colour={colour} />
+    );
+  }
+  return <img src={templatePicture(template, colour, scene)} alt={`${colour} on ${template}`} />;
+}
+
+/** The picked sample's proof on `colour`, or, before any proof, where each order prints. */
+function PerOrderStage({
+  listing,
+  preview,
+  template,
+  colour,
+}: {
+  listing: string;
+  preview: PerOrderPreview;
+  template: string;
+  colour: string;
+}) {
+  if (preview.samples === null) return null;
+  const picked = pickedProof(preview.samples, preview.pick);
+  if (picked?.proof == null) {
+    return (
+      <img
+        src={printAreaUrl(template, colour)}
+        alt={`${colour} on ${template}, where each order’s design prints`}
+      />
+    );
+  }
+  const { sample, proof } = picked;
+  return (
+    <>
+      <img
+        src={sampleMockupUrl(listing, sample, proof, template, colour)}
+        alt={`${colour} on ${template}, printing the ${sample.label} sample`}
+      />
+      <span className="preview-stage__tag">Sample · {sample.label}</span>
+    </>
   );
 }
 

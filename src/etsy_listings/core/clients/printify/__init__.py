@@ -26,6 +26,7 @@ from etsy_listings.core.clients.printify.models import (
     VariantSet,
 )
 from etsy_listings.core.clients.printify.orders import (
+    BEFORE_ON_HOLD,
     HttpPrintifyOrderClient,
     Order,
     OrderCreateUncertainError,
@@ -57,6 +58,7 @@ from etsy_listings.core.clients.printify.transport import (
 
 __all__ = [
     "BASE_URL",
+    "BEFORE_ON_HOLD",
     "DEFAULT_TTL",
     "AmbiguousBlueprintError",
     "Blueprint",

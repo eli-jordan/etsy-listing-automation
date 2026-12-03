@@ -424,6 +424,22 @@ class TestArtwork:
             Issue("block", "variants", "Artwork", "No design is chosen for this listing yet")
         ]
 
+    def test_a_custom_listing_with_no_design_and_its_own_photos_has_no_artwork_issue(
+        self,
+    ) -> None:
+        listing = _with_design(_listing(media=["./front.jpg"]), {}).model_copy(
+            update={"kind": "custom"}
+        )
+        assert not [i for i in _check(listing) if i.where in {"Artwork", "Listing Images"}]
+
+    def test_a_custom_listing_with_mockups_and_no_design_blocks_on_listing_images(
+        self,
+    ) -> None:
+        listing = _with_design(_listing(), {}).model_copy(update={"kind": "custom"})
+        [issue] = [i for i in _check(listing) if i.where in {"Artwork", "Listing Images"}]
+        assert (issue.severity, issue.tab) == ("block", "images")
+        assert "One design file" in issue.message
+
     def test_a_design_that_is_set_does_not_block(self) -> None:
         assert not [i for i in _check(_listing()) if i.where.startswith("Artwork")]
 

@@ -27,6 +27,21 @@ on:
   # pull_request event runs at refs/pull/<n>/merge and this workflow rightly
   # never triggers on one.
   workflow_dispatch:
+    inputs:
+      k:
+        description: "pytest -k filter, to run part of the layer (empty: all of it)"
+        type: string
+        default: ""
+      # Off by default because Printify can't delete an order, only cancel it: every real one
+      # stays in the shop's order list. Turn it on when the Printify order code changes, and
+      # before launch. The custom deploy e2e then sends its order for real, on hold, to a
+      # recipient named "etsy-listings e2e -- cancel", reads it back and cancels it at once;
+      # nothing calls send_to_production. The store's order approval must be Manual (new
+      # stores auto-approve after 24 hours).
+      real_printify_order:
+        description: "Create (and cancel) a real Printify order in the custom deploy e2e"
+        type: boolean
+        default: false
 
 concurrency:
   # Not `cancel-in-progress`, unlike CI. A cancelled run leaves the Printify
@@ -91,6 +106,8 @@ jobs:
           } > "$workspace/shop.yaml"
           printf '%s' "$ETSY_TOKENS_JSON" > "$workspace/.auth/etsy-tokens.json"
           echo "ETSY_LISTINGS_ROOT=$workspace" >> "$GITHUB_ENV"
+          # The custom deploy e2e writes its field-by-field listing comparison here.
+          echo "E2E_ARTIFACT_DIR=$RUNNER_TEMP/e2e-artifacts" >> "$GITHUB_ENV"
 
       - name: e2e products on the shop before the run
         env:
@@ -113,6 +130,18 @@ jobs:
               if page >= body["last_page"]:
                   break
               page += 1
+          # The custom deploy e2e's opt-in Printify order goes to this recipient and is
+          # cancelled at once; one still open has to be cancelled by hand.
+          test_buyer = ("etsy-listings", "e2e -- cancel")
+          open_orders = []
+          for page in (1, 2, 3):
+              listed = api.get("/shops/28877318/orders.json", params={"page": page, "limit": 10})
+              for o in listed.json()["data"]:
+                  to = o.get("address_to") or {}
+                  if (to.get("first_name"), to.get("last_name")) == test_buyer and o.get("status") != "canceled":
+                      open_orders.append(f'{o["id"]} ({o.get("status")})')
+          for order_id in open_orders:
+              print(f"e2e Printify order still open, CANCEL IT: {order_id}")
           if mode == "before":
               open(path, "w").write("".join(f"{i}\n" for i in found))
               print(f"{len(found)} e2e products on the shop before this run")
@@ -123,7 +152,7 @@ jobs:
               print(f"left behind ({origin}): {product_id} {title}")
           new = [i for i in found if i not in before]
           print(f"{len(new)} e2e products left behind by this run")
-          sys.exit(1 if new else 0)
+          sys.exit(1 if new or open_orders else 0)
           PY
 
       # The layer skips itself, every test, when a credential is missing --
@@ -146,9 +175,22 @@ jobs:
           PRINTIFY_API_TOKEN: ${{ secrets.PRINTIFY_API_TOKEN }}
           ETSY_KEYSTRING: ${{ secrets.ETSY_KEYSTRING }}
           ETSY_SHARED_SECRET: ${{ secrets.ETSY_SHARED_SECRET }}
+          K: ${{ inputs.k }}
+          E2E_REAL_PRINTIFY_ORDER: ${{ inputs.real_printify_order && '1' || '' }}
         # -rA names every case's outcome, so a skip is visible in the log
         # rather than folded into a count.
-        run: uv run pytest -m e2e -rA
+        run: |
+          args=(-m e2e -rA)
+          if [ -n "$K" ]; then args+=(-k "$K"); fi
+          uv run pytest "${args[@]}"
+
+      - name: upload the listing comparison
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: e2e-artifacts
+          path: ${{ runner.temp }}/e2e-artifacts
+          if-no-files-found: ignore
 
       # Read-only: every product this layer makes carries "etsy-listings e2e"
       # in its title and is deleted in teardown. The shop is listed before and
@@ -177,6 +219,18 @@ jobs:
               if page >= body["last_page"]:
                   break
               page += 1
+          # The custom deploy e2e's opt-in Printify order goes to this recipient and is
+          # cancelled at once; one still open has to be cancelled by hand.
+          test_buyer = ("etsy-listings", "e2e -- cancel")
+          open_orders = []
+          for page in (1, 2, 3):
+              listed = api.get("/shops/28877318/orders.json", params={"page": page, "limit": 10})
+              for o in listed.json()["data"]:
+                  to = o.get("address_to") or {}
+                  if (to.get("first_name"), to.get("last_name")) == test_buyer and o.get("status") != "canceled":
+                      open_orders.append(f'{o["id"]} ({o.get("status")})')
+          for order_id in open_orders:
+              print(f"e2e Printify order still open, CANCEL IT: {order_id}")
           if mode == "before":
               open(path, "w").write("".join(f"{i}\n" for i in found))
               print(f"{len(found)} e2e products on the shop before this run")
@@ -187,5 +241,5 @@ jobs:
               print(f"left behind ({origin}): {product_id} {title}")
           new = [i for i in found if i not in before]
           print(f"{len(new)} e2e products left behind by this run")
-          sys.exit(1 if new else 0)
+          sys.exit(1 if new or open_orders else 0)
           PY

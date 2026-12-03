@@ -486,6 +486,26 @@ def _check_template_tones(template: ListingTemplate, profile: GarmentProfile) ->
     return _unclassified_issue("warn", template.garment_profile, unclassified)
 
 
+def _no_design(listing: Listing) -> list[Issue]:
+    """A custom listing prints each buyer's design, so only its mockup photos need a file."""
+    if listing.kind == "stock":
+        return [
+            Issue("block", "variants", _ARTWORK_WHERE, "No design is chosen for this listing yet")
+        ]
+    if not any(isinstance(entry, TemplateMediaEntry) for entry in listing.media):
+        return []
+    return [
+        Issue(
+            "block",
+            "images",
+            "Listing Images",
+            "Mockup photos print the listing's design file, and this listing designs per order, "
+            "so it has none. Use your own photos, or choose a file under One design file: it "
+            "stays when you switch back.",
+        )
+    ]
+
+
 def check_artwork(
     listing: Listing,
     profile: GarmentProfile | None,
@@ -493,9 +513,7 @@ def check_artwork(
 ) -> list[Issue]:
     design = listing.design
     if representative(design) is None:
-        return [
-            Issue("block", "variants", _ARTWORK_WHERE, "No design is chosen for this listing yet")
-        ]
+        return _no_design(listing)
     if profile is None:
         return []
 
@@ -893,19 +911,11 @@ def _check_proof_mockup(
 
 
 def check_customisation(listing: Listing, inputs: CheckInputs) -> list[Issue]:
-    """The customisation tab's issues. A stock listing has none, unless it
-    carries a ``custom:`` block, which only ``kind: custom`` uses."""
+    """The customisation tab's issues. A stock listing has none: a ``custom:`` block it
+    carries is the setup kept from when it designed per order, unused until it does again."""
     custom = listing.custom
     if listing.kind == "stock":
-        if custom is None:
-            return []
-        return [
-            _custom_issue(
-                _CUSTOMISATION,
-                "This listing has a custom: block but is not kind: custom, so the block is "
-                "ignored. Set kind: custom, or remove the block.",
-            )
-        ]
+        return []
     if custom is None:
         return [
             _custom_issue(

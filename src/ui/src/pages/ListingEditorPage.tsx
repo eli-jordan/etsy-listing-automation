@@ -26,6 +26,8 @@ import { representative, type SlotTarget, type Tone } from "./editor/artwork";
 import { DesignSelect } from "./editor/DesignSelect";
 import { DEFAULT_PREVIEW, type PreviewDesign, previewArtwork } from "./editor/previewDesign";
 import { CustomisationTab } from "./editor/CustomisationTab";
+import { CustomSummary, DesignSource } from "./editor/DesignSource";
+import { type PerOrder, usePerOrder } from "./editor/usePerOrder";
 import { SamplesPanel } from "./editor/customisation/SamplesPanel";
 import { DetailsTab } from "./editor/DetailsTab";
 import { PricingTab } from "./editor/PricingTab";
@@ -433,6 +435,12 @@ export function ListingEditorShell(props: ShellProps) {
   }
 
   usePager(pager, { items: tabs.map((t) => t.id), current: tab, onPick: pickTab });
+  const perOrder = usePerOrder({
+    detail,
+    tab,
+    commit,
+    openCustomisation: () => pickTab("customisation"),
+  });
 
   return (
     <div className="editor">
@@ -467,6 +475,7 @@ export function ListingEditorShell(props: ShellProps) {
       ) : (
         <ListingArtwork
           kind={detail.kind}
+          perOrder={perOrder}
           design={detail.design}
           colours={detail.colors}
           garmentProfile={detail.garment_profile}
@@ -503,6 +512,7 @@ export function ListingEditorShell(props: ShellProps) {
             onPreview={setPreviewed}
             onChooseSlot={chooseSlot}
             {...(artwork === undefined ? {} : { artwork })}
+            {...perOrder.variants}
           />
         )}
         {tab === "pricing" && <PricingTab detail={detail} onUpdate={update} onFlush={flush} />}
@@ -527,21 +537,43 @@ export function ListingEditorShell(props: ShellProps) {
             onUpdate={update}
             onFlush={flush}
             samples={(custom) => (
-              <SamplesPanel listing={detail.name} custom={custom} colours={detail.colors} />
+              <SamplesPanel
+                listing={detail.name}
+                custom={custom}
+                colours={detail.colors}
+                addOnOpen={perOrder.addingSample}
+                onAddOpened={perOrder.sampleFormOpened}
+              />
             )}
           />
         )}
       </TabPanel>
+      {perOrder.dialog}
     </div>
   );
 }
 
-/** A custom listing prints the buyer's design, so it has no artwork to choose. */
+/** The design switch over the picker, or, while the listing designs per order and so has
+ * no artwork to choose, over the summary of its setup. */
 function ListingArtwork({
   kind,
+  perOrder,
   ...strip
-}: { kind: ListingDetail["kind"] } & ComponentProps<typeof ArtworkStrip>) {
-  return kind === "custom" ? null : <ArtworkStrip {...strip} />;
+}: { kind: ListingDetail["kind"]; perOrder: PerOrder } & ComponentProps<typeof ArtworkStrip>) {
+  return (
+    <DesignSource kind={kind} lockReason={perOrder.lockReason} onPick={perOrder.pickKind}>
+      {kind === "custom" ? (
+        <CustomSummary
+          styleReference={perOrder.styleReference}
+          styleUrl={perOrder.styleUrl}
+          counts={perOrder.counts}
+          onOpen={perOrder.openCustomisation}
+        />
+      ) : (
+        <ArtworkStrip {...strip} />
+      )}
+    </DesignSource>
+  );
 }
 
 /** A stuck strip's rect says where it is pinned, not where the content starts: work from its CSS `top`. */

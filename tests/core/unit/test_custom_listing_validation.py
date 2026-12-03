@@ -84,11 +84,11 @@ def test_kind_custom_without_a_custom_block_is_an_issue() -> None:
     assert "custom:" in issue.message
 
 
-def test_a_custom_block_on_a_stock_listing_is_an_issue(reference: Path) -> None:
-    [issue] = _customisation(_listing(kind="stock", custom=_custom()), style_reference=reference)
+def test_a_custom_block_kept_on_a_stock_listing_is_not_an_issue(reference: Path) -> None:
+    """Switching to One design file keeps the setup for switching back."""
+    listing = _listing(kind="stock", custom=_custom(questions=[]))
 
-    assert issue.severity == "block"
-    assert "kind: custom" in issue.message
+    assert _customisation(listing, style_reference=reference) == []
 
 
 def test_more_than_five_questions_is_an_issue(reference: Path) -> None:

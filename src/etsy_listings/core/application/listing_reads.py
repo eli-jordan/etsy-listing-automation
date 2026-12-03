@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from etsy_listings.core.application.dependencies import EtsyStates
 from etsy_listings.core.application.refusals import ListingMissingError, field_errors_of
 from etsy_listings.core.config.artwork import Resolved, resolve
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing
@@ -26,6 +27,8 @@ from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.pricing_plan import PricingPlan
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import TemplatePositions, layer_boxes
+from etsy_listings.core.engine.lifecycle import deployed_kind
+from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.status import (
     ListingGesture,
     ListingStatus,
@@ -75,6 +78,8 @@ class ListingView:
     etsy_listing_id: int | None = None
     printify_product_id: str | None = None
     field_errors: dict[str, str] = field(default_factory=dict)
+    kind_lock: str | None = None
+    """Why ``kind`` can no longer change, once the listing deployed as that kind."""
 
 
 @dataclass(frozen=True)
@@ -88,6 +93,23 @@ class ListingRow:
     printify_product_id: str | None
 
 
+_KIND_LOCKS: dict[ListingKind, str] = {
+    "stock": "Deployed with one design file, so it stays one: its Etsy listing belongs to its "
+    "Printify product. Make a new listing to design per order.",
+    "custom": "Deployed as designed per order, so it stays that way: its Etsy listing has no "
+    "Printify product behind it. Make a new listing for one design file.",
+}
+
+
+def kind_lock(workspace: Workspace, name: str, kind: ListingKind) -> str | None:
+    """Why the editor may not switch ``kind`` away from the kind the listing deployed as;
+    ``None`` before a deploy, or when ``kind`` has already moved off it, so the way back
+    stays open."""
+    lock = Lockfile.read(workspace.lock_file(name))
+    deployed = deployed_kind(lock) if lock is not None else None
+    return _KIND_LOCKS[kind] if deployed == kind else None
+
+
 def read_listing(workspace: Workspace, name: str, *, etsy_states: EtsyStates) -> ListingView:
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
@@ -95,7 +117,7 @@ def read_listing(workspace: Workspace, name: str, *, etsy_states: EtsyStates) ->
     etsy_listing_id, printify_product_id = remote_ids(workspace, name)
     etsy_state = _etsy_state(etsy_states, etsy_listing_id)
     published = is_live_etsy_state(etsy_state)
-    return _describe(
+    view = _describe(
         workspace,
         WorkspaceFacts.gather(workspace),
         listing,
@@ -116,6 +138,7 @@ def read_listing(workspace: Workspace, name: str, *, etsy_states: EtsyStates) ->
             printify_product_id=printify_product_id,
         ),
     )
+    return replace(view, kind_lock=kind_lock(workspace, name, listing.kind))
 
 
 @dataclass(frozen=True)
