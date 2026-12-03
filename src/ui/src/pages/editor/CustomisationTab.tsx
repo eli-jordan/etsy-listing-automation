@@ -42,7 +42,6 @@ export function CustomisationTab({
   const custom = detail.custom ?? EMPTY;
   const phone = useIsPhone();
   const [picking, setPicking] = useState(false);
-  const proofColour = useProofColour(custom.proof_mockup?.template, detail.colors);
   const save = (patch: Partial<CustomListing>) => onUpdate({ custom: { ...custom, ...patch } });
   const commit = (patch: Partial<CustomListing>) => {
     save(patch);
@@ -68,7 +67,7 @@ export function CustomisationTab({
     phone ? (
       <ProofMockupSummary
         design={on}
-        colour={proofColour}
+        colours={detail.colors}
         value={custom.proof_mockup ?? null}
         onChange={() => setPicking(true)}
       />
@@ -144,18 +143,20 @@ export function CustomisationTab({
   );
 }
 
-/** A phone's proof mockup: the template on the reference, its picker a sheet away. */
+/** A phone's proof mockup: the template on the reference, in the colour samples are shown
+ * in, its picker a sheet away. */
 function ProofMockupSummary({
   design,
-  colour,
+  colours,
   value,
   onChange,
 }: {
   design: string;
-  colour: string | null;
+  colours: string[];
   value: MockupChoice | null;
   onChange: () => void;
 }) {
+  const colour = useProofColour(value?.template, colours);
   if (value === null)
     return (
       <div className="lse-mock-sum">
