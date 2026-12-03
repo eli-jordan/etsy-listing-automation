@@ -14,9 +14,10 @@ import pytest
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.backup_run import BackupRunner
-from etsy_listings.core.application.orders.retention import KEEP_FOR, clear_delivered_orders
+from etsy_listings.core.application.orders.retention import KEEP_FOR, clear_finished_orders
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
 from etsy_listings.core.clients.printify import (
+    OrderCreateUncertainError,
     OrderLineItemSpec,
     OrderSpec,
     PrintifyApiError,
@@ -92,12 +93,12 @@ def store(workspace: Workspace, printify: FakePrintifyOrderClient) -> OrderStore
     return store
 
 
-def _spec() -> OrderSpec:
+def _spec(*, receipt: int = RECEIPT) -> OrderSpec:
     address = ShippingAddress(
         first_name="Sam", last_name="Buyer", country="US", address1="1 Elm", city="c", zip="z"
     )
     item = OrderLineItemSpec(706, 29, 1021, {"front": "https://images.printify.test/x.png"})
-    return OrderSpec(external_id=str(RECEIPT), line_items=(item,), address_to=address)
+    return OrderSpec(external_id=str(receipt), line_items=(item,), address_to=address)
 
 
 def _files(folder: Path) -> set[str]:
@@ -110,7 +111,7 @@ def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
     printify: FakePrintifyOrderClient,
     products: FakePrintifyClient,
 ) -> None:
-    clear_delivered_orders(workspace, printify, products, now=DUE)
+    clear_finished_orders(workspace, printify, products, now=DUE)
 
     folder = workspace.order_dir(RECEIPT)
     assert _files(folder) == {"order.json", "events.jsonl", "print/print.png"}
@@ -129,7 +130,7 @@ def test_an_order_delivered_less_than_ninety_days_ago_keeps_everything(
 ) -> None:
     before = _files(workspace.order_dir(RECEIPT))
 
-    clear_delivered_orders(workspace, printify, products, now=DUE - timedelta(minutes=1))
+    clear_finished_orders(workspace, printify, products, now=DUE - timedelta(minutes=1))
 
     assert _files(workspace.order_dir(RECEIPT)) == before
     assert store.require(RECEIPT).buyer_data_deleted_at is None
@@ -143,7 +144,7 @@ def test_orders_not_yet_delivered_are_left_alone(
     store = OrderStore(workspace)
     finishing_order(store, 1, key_design())
 
-    clear_delivered_orders(workspace, printify, products, now=AT + timedelta(days=365))
+    clear_finished_orders(workspace, printify, products, now=AT + timedelta(days=365))
 
     assert (workspace.order_dir(1) / layout.ORDER_VERSIONS_DIR / "v1.png").is_file()
     assert store.require(1).buyer_data_deleted_at is None
@@ -157,8 +158,8 @@ def test_the_one_off_printify_product_is_deleted_once(
 ) -> None:
     [product] = list(products.products)
 
-    clear_delivered_orders(workspace, printify, products, now=DUE)
-    clear_delivered_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+    clear_finished_orders(workspace, printify, products, now=DUE)
+    clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
 
     assert products.deleted == [product]
     assert products.products == {}
@@ -178,12 +179,12 @@ def test_a_product_delete_that_fails_still_deletes_the_buyer_s_data_and_retries_
         raise PrintifyApiError(503, code=None, reason="Service Unavailable")
 
     monkeypatch.setattr(products, "delete_product", unavailable)
-    clear_delivered_orders(workspace, printify, products, now=DUE)
+    clear_finished_orders(workspace, printify, products, now=DUE)
 
     assert _files(workspace.order_dir(RECEIPT)) == {"order.json", "events.jsonl", "print/print.png"}
     assert store.require(RECEIPT).buyer_data_deleted_at is None
     monkeypatch.setattr(products, "delete_product", working)
-    clear_delivered_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+    clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
 
     assert products.deleted == [product]
     assert store.require(RECEIPT).buyer_data_deleted_at == DUE + timedelta(days=1)
@@ -196,7 +197,7 @@ def test_the_backup_rewrites_the_deleted_folders_before_its_next_prune(
     products: FakePrintifyClient,
     tmp_path: Path,
 ) -> None:
-    clear_delivered_orders(workspace, printify, products, now=DUE)
+    clear_finished_orders(workspace, printify, products, now=DUE)
     restic = InMemoryRestic(lambda: DUE)
     home = tmp_path / "home"
 
@@ -216,10 +217,10 @@ def test_a_second_sweep_asks_for_no_second_rewrite(
     printify: FakePrintifyOrderClient,
     products: FakePrintifyClient,
 ) -> None:
-    clear_delivered_orders(workspace, printify, products, now=DUE)
+    clear_finished_orders(workspace, printify, products, now=DUE)
     BackupRewrites(workspace).done(DELETED)
 
-    clear_delivered_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+    clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
 
     assert BackupRewrites(workspace).pending() == ()
 
@@ -247,10 +248,10 @@ def test_a_cancelled_order_s_buyer_data_goes_90_days_after_cancellation(
     transitions.cancelled(store, 2, at=CANCELLED)
     versions = workspace.order_dir(2) / layout.ORDER_VERSIONS_DIR
 
-    clear_delivered_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR - DAY)
+    clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR - DAY)
     assert versions.is_dir()
 
-    clear_delivered_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
+    clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
     assert not versions.exists()
     assert store.require(2).buyer_data_deleted_at == CANCELLED + KEEP_FOR
     assert products.deleted == []
@@ -267,11 +268,31 @@ def test_a_cancelled_order_s_printify_product_goes_once_its_printify_order_is_ca
     [product] = list(products.products)
     due = CANCELLED + KEEP_FOR
 
-    clear_delivered_orders(workspace, printify, products, now=due)
+    clear_finished_orders(workspace, printify, products, now=due)
     assert not (workspace.order_dir(2) / layout.ORDER_VERSIONS_DIR).exists()
     assert (products.deleted, store.require(2).buyer_data_deleted_at) == ([], None)
 
     store.update(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
-    clear_delivered_orders(workspace, printify, products, now=due + DAY)
+    clear_finished_orders(workspace, printify, products, now=due + DAY)
     assert products.deleted == [product]
     assert store.require(2).buyer_data_deleted_at == due + DAY
+
+
+def test_an_order_cancelled_while_its_printify_create_timed_out_loses_its_product(
+    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
+) -> None:
+    """The create landed but its answer never came, so the order has no Printify id
+    (*Idempotency*); its product is found by the receipt as external id."""
+    store = OrderStore(workspace)
+    finishing_order(store, 2, key_design())
+    store.update(2, lambda o: o.model_copy(update={"printify_create_started": AT}))
+    printify.create_times_out = "landed"
+    with pytest.raises(OrderCreateUncertainError):
+        printify.create_order(SHOP_ID, _spec(receipt=2))
+    transitions.cancelled(store, 2, at=CANCELLED)
+    store.update(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
+    [product] = list(products.products)
+
+    clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
+
+    assert products.deleted == [product]

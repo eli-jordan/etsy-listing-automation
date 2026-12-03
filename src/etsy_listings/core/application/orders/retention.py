@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 from typing import Final
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
+from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.orders import Order, OrderStore, new_event
 from etsy_listings.core.workspace import layout
@@ -38,21 +39,21 @@ BUYER_DATA_DIRS: Final = (
 )
 
 
-def clear_delivered_orders(
+def clear_finished_orders(
     workspace: Workspace,
     orders: PrintifyOrderClient,
     products: PrintifyClient,
     *,
     now: datetime,
 ) -> None:
-    """Every order delivered at least :data:`KEEP_FOR` ago and not yet cleared; one that fails
-    is logged and tried again on the next run."""
+    """Every order delivered or cancelled at least :data:`KEEP_FOR` ago and not yet cleared;
+    one that fails is logged and tried again on the next run."""
     store = OrderStore(workspace)
     for order in store.all():
-        delivered = _finished_at(store, order)
-        if order.buyer_data_deleted_at is not None or delivered is None:
+        if order.buyer_data_deleted_at is not None:
             continue
-        if now - delivered < KEEP_FOR:
+        finished = _finished_at(store, order)
+        if finished is None or now - finished < KEEP_FOR:
             continue
         try:
             _clear(store, order, orders, products, now=now)
@@ -111,18 +112,29 @@ def _delete_product(
     product already deleted, so a repeat is harmless, and an order Printify no longer has leaves
     no product to find. A Printify order still to cancel keeps its product until fulfilment has
     cancelled it."""
-    if order.printify_order_id is None:
-        return True
     if order.printify_cancel_needed:
         logger.info("order %s: its Printify product waits for the order's cancel", order.receipt)
         return False
+    if order.printify_order_id is None and order.printify_create_started is None:
+        return True
     shop_id = workspace.defaults.printify.shop_id
     if shop_id is None:
         raise ValueError("shop.yaml has no Printify shop id, so the order's product can't be found")
+    made = _printify_orders(order, orders, shop_id)
+    items = (item for live in made for item in live.line_items)
+    for product_id in dict.fromkeys(item.product_id for item in items if item.product_id):
+        products.delete_product(shop_id, product_id)
+    return True
+
+
+def _printify_orders(
+    order: Order, orders: PrintifyOrderClient, shop_id: int
+) -> list[PrintifyOrder]:
+    """By its id, or by the receipt as external id when a create timed out before the id came
+    back and the order was cancelled meanwhile (*Idempotency*)."""
+    if order.printify_order_id is None:
+        return orders.orders_by_external_id(shop_id, str(order.receipt))
     live = orders.get_order(shop_id, order.printify_order_id)
     if live is None:
         logger.info("order %s: Printify has no order %s", order.receipt, order.printify_order_id)
-        return True
-    for product_id in dict.fromkeys(i.product_id for i in live.line_items if i.product_id):
-        products.delete_product(shop_id, product_id)
-    return True
+    return [] if live is None else [live]
