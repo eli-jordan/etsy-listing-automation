@@ -7947,6 +7947,16 @@ export interface components {
       saved_at: string;
     };
     /**
+     * SampleChoice
+     * @description One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``.
+     */
+    SampleChoice: {
+      /** Id */
+      id: string;
+      /** Proof */
+      proof: string;
+    };
+    /**
      * SampleRun
      * @description A ``samples`` design run as the Customisation tab shows it.
      */
@@ -8803,6 +8813,7 @@ export interface components {
     TemplateMediaEntry: {
       /** Colour */
       colour?: string | null;
+      sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
     };

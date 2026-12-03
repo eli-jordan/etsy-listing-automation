@@ -23,6 +23,7 @@ from etsy_listings.core.config.listing_validation import (
     CUSTOM_T_SHIRTS_ONLY,
     CheckInputs,
     Issue,
+    SampleFacts,
     TemplateInfo,
     check_lifecycle_verb,
     check_listing,
@@ -30,7 +31,7 @@ from etsy_listings.core.config.listing_validation import (
     check_listing_yaml_present,
     check_videos,
 )
-from etsy_listings.core.config.media import ProbeFailure, VideoFacts
+from etsy_listings.core.config.media import ProbeFailure, SampleChoice, VideoFacts
 
 PROFILE = GarmentProfile(
     blueprint=BlueprintRef(
@@ -94,6 +95,7 @@ def _check(
     published: bool | None = None,
     description_ref_error: str | None = None,
     videos: dict[str, VideoFacts | ProbeFailure] | None = None,
+    samples: dict[str, SampleFacts] | None = None,
 ) -> list[Issue]:
     return check_listing(
         listing,
@@ -107,6 +109,7 @@ def _check(
             templates=templates if templates is not None else {"flat-lay-01": FLAT_LAY},
             description_ref_error=description_ref_error,
             videos=videos if videos is not None else {},
+            samples=samples if samples is not None else {},
         ),
         design_paths=design_paths if design_paths is not None else {},
         published=published,
@@ -431,14 +434,6 @@ class TestArtwork:
             update={"kind": "custom"}
         )
         assert not [i for i in _check(listing) if i.where in {"Artwork", "Listing Images"}]
-
-    def test_a_custom_listing_with_mockups_and_no_design_blocks_on_listing_images(
-        self,
-    ) -> None:
-        listing = _with_design(_listing(), {}).model_copy(update={"kind": "custom"})
-        [issue] = [i for i in _check(listing) if i.where in {"Artwork", "Listing Images"}]
-        assert (issue.severity, issue.tab) == ("block", "images")
-        assert "One design file" in issue.message
 
     def test_a_design_that_is_set_does_not_block(self) -> None:
         assert not [i for i in _check(_listing()) if i.where.startswith("Artwork")]
@@ -889,3 +884,65 @@ class TestListingTemplateCompleteness:
         template = self._template(media=[{"template": "flat-lay-01", "colour": "black"}, clip])
         issues = self._check(template, videos={clip: ProbeFailure("is missing")})
         assert [(i.severity, i.where) for i in issues] == [("block", f"Listing Images › {clip}")]
+
+
+SAMPLES = {"s1": SampleFacts("Frenchie", frozenset({"v1", "v2"}))}
+
+
+class TestGallerySamples:
+    """A custom listing's mockup photos print one of its samples' proofs each."""
+
+    @staticmethod
+    def _custom(*media: TemplateMediaEntry | str) -> Listing:
+        return _listing(media=list(media)).model_copy(update={"kind": "custom"})
+
+    @staticmethod
+    def _mockup(sample: SampleChoice | None = None, colour: str = "black") -> TemplateMediaEntry:
+        return TemplateMediaEntry(template="flat-lay-01", colour=colour, sample=sample)
+
+    def _gallery(
+        self, listing: Listing, samples: dict[str, SampleFacts] | None = None
+    ) -> list[Issue]:
+        found = _check(listing, samples=SAMPLES if samples is None else samples)
+        return [i for i in found if i.where in {"Artwork", "Listing Images"}]
+
+    def test_a_mockup_naming_a_proof_that_exists_is_fine(self) -> None:
+        listing = self._custom(self._mockup(SampleChoice(id="s1", proof="v2")))
+        assert self._gallery(listing) == []
+
+    def test_a_mockup_naming_no_sample_blocks_naming_its_scene(self) -> None:
+        listing = self._custom(
+            self._mockup(SampleChoice(id="s1", proof="v1")), self._mockup(colour="white")
+        )
+        assert self._gallery(listing) == [
+            Issue("block", "images", "Listing Images", "Choose a sample for flat-lay-01 · white")
+        ]
+
+    def test_a_removed_sample_blocks(self) -> None:
+        listing = self._custom(self._mockup(SampleChoice(id="s2", proof="v1")))
+        [issue] = self._gallery(listing)
+        assert (issue.severity, issue.tab) == ("block", "images")
+        assert issue.message.startswith("Sample s2 was removed")
+
+    def test_a_proof_made_again_since_blocks(self) -> None:
+        listing = self._custom(self._mockup(SampleChoice(id="s1", proof="v3")))
+        [issue] = self._gallery(listing)
+        assert issue.message.startswith("Frenchie's proof v3 is gone")
+
+    def test_with_no_samples_the_issue_says_to_add_one(self) -> None:
+        listing = self._custom(self._mockup())
+        [issue] = self._gallery(listing, samples={})
+        assert issue.severity == "block"
+        assert "Add a sample on the Customisation tab" in issue.message
+
+    def test_samples_without_proofs_say_to_generate_them(self) -> None:
+        listing = self._custom(self._mockup())
+        [issue] = self._gallery(listing, samples={"s1": SampleFacts("Frenchie", frozenset())})
+        assert "Generate proofs for the samples" in issue.message
+
+    def test_the_listings_own_photos_need_no_sample(self) -> None:
+        assert self._gallery(self._custom("./front.jpg"), samples={}) == []
+
+    def test_a_stock_listing_ignores_a_kept_sample_choice(self) -> None:
+        listing = _listing(media=[self._mockup(SampleChoice(id="gone", proof="v9"))])
+        assert self._gallery(listing, samples={}) == []

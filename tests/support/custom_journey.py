@@ -39,6 +39,7 @@ from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
+from tests.support.builders import write_sample
 from tests.support.cli_host import finished
 from tests.support.clients import FakeClients
 from tests.support.etsy_cassettes import cassette
@@ -126,6 +127,10 @@ def extension_folder(root: Path) -> Path:
     return folder
 
 
+GALLERY_SAMPLE = {"id": "s1", "proof": "v1"}
+"""The sample proof the listing's mockup prints, which the Customisation tab's samples run made."""
+
+
 @dataclass(frozen=True)
 class EditorListing:
     """What the seller fills in on the listing editor for a custom listing."""
@@ -139,9 +144,12 @@ class EditorListing:
     design: str = "designs/western-sample.png"
     brief: str = "Custom pet portrait tees in a western style. Audience: dog and cat owners."
     lead: str = "Your pet as a vintage western badge, drawn for you."
-    media: list[dict[str, str]] = field(
-        default_factory=lambda: [{"template": "flat-lay-01", "colour": "black"}]
+    media: list[dict[str, Any]] = field(
+        default_factory=lambda: [
+            {"template": "flat-lay-01", "colour": "black", "sample": dict(GALLERY_SAMPLE)}
+        ]
     )
+    """A custom listing's mockups each print a sample's proof: :data:`GALLERY_SAMPLE`."""
     etsy: dict[str, Any] = field(default_factory=dict)
     """More of the Etsy tab's fields, such as ``section``."""
 
@@ -240,6 +248,13 @@ class CustomOrderApp:
             files={"file": ("western.png", png((140, 90, 50)), "image/png")},
         )
         assert reference.status_code == 200, reference.text
+        write_sample(
+            self.workspace.root,
+            GALLERY_SAMPLE["id"],
+            label="Biscuit",
+            proofs={GALLERY_SAMPLE["proof"]: ("2026-12-01T10:00:00Z", (140, 90, 50))},
+            listing=listing.name,
+        )
         custom = {**custom_block(), "style_reference": reference.json()["ref"]}
         saved = self.api.patch(f"/api/listings/{listing.name}", json={"custom": custom}).json()
         assert saved["field_errors"] == {}

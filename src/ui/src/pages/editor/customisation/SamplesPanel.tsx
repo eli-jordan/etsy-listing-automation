@@ -24,6 +24,9 @@ import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
 import { useProofColour } from "../../../mockups/useProofColour";
 import { PhoneScreen } from "../../../phone/PhoneScreen";
 import { useIsPhone } from "../../../phone/usePhone";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import type { MediaEntry } from "../../../types";
+import { imagesUsing } from "../gallerySamples";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
 
@@ -42,10 +45,13 @@ export function SamplesPanel({
   listing,
   custom,
   colours,
+  media = [],
 }: {
   listing: string;
   custom: CustomListing;
   colours: string[];
+  /** The listing's gallery, whose mockups each print a sample's proof. */
+  media?: readonly MediaEntry[];
 }) {
   const [page, setPage] = useState<SamplesPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +62,7 @@ export function SamplesPanel({
   const [open, setOpen] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [actualSize, setActualSize] = useState(false);
+  const [removing, setRemoving] = useState<{ sample: Sample; images: string[] } | null>(null);
   const working = isWorking(page?.run ?? null);
   const phone = useIsPhone();
 
@@ -201,7 +208,11 @@ export function SamplesPanel({
               photo: null,
             })
           }
-          onRemove={() => void act(() => removeSample(listing, current.id))}
+          onRemove={() => {
+            const images = imagesUsing(media, current.id);
+            if (images.length === 0) void act(() => removeSample(listing, current.id));
+            else setRemoving({ sample: current, images });
+          }}
           onOpen={(proof, kind) => setOpen(itemId(current, proof, kind))}
         />
       ) : (
@@ -238,6 +249,17 @@ export function SamplesPanel({
           onActualSizeChange={setActualSize}
           onIndexChange={(index) => setOpen(items[index]?.id ?? null)}
           onClose={() => setOpen(null)}
+        />
+      )}
+      {removing !== null && (
+        <RemoveUsedSampleDialog
+          sample={removing.sample}
+          images={removing.images}
+          onConfirm={() => {
+            setRemoving(null);
+            void act(() => removeSample(listing, removing.sample.id));
+          }}
+          onCancel={() => setRemoving(null)}
         />
       )}
     </>
@@ -584,4 +606,32 @@ function textAnswers(s: Sample, custom: CustomListing): Record<string, string> {
 
 function ranAt(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** Removing a sample a gallery image prints leaves that image without one: the deploy then
+ * waits until another sample is chosen for it on the Listing Images tab. */
+export function RemoveUsedSampleDialog({
+  sample,
+  images,
+  onConfirm,
+  onCancel,
+}: {
+  sample: Sample;
+  images: string[];
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const count = images.length === 1 ? "1 listing image" : `${images.length} listing images`;
+  return (
+    <ConfirmDialog
+      title={`Remove ${sample.label}?`}
+      confirmLabel="Remove sample"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    >
+      <p>
+        {`${count} print${images.length === 1 ? "s" : ""} its proof: ${images.join(", ")}. Choose another sample for ${images.length === 1 ? "it" : "them"} on the Listing Images tab before you deploy.`}
+      </p>
+    </ConfirmDialog>
+  );
 }

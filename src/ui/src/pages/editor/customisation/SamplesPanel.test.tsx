@@ -348,3 +348,47 @@ describe("the run bar", () => {
     expect(link.getAttribute("title")).toMatch(/^Last run /);
   });
 });
+
+describe("removing a sample", () => {
+  const media = [
+    { template: "flat-lay-01", colour: "black", sample: { id: "s1", proof: "v2" } },
+    { template: "flat-lay-01", colour: "ivory", sample: { id: "s2", proof: "v1" } },
+  ];
+
+  function renderWithGallery() {
+    vi.spyOn(samplesApi, "listSamples").mockResolvedValue(
+      pageOf([sample("s1", "Golden"), sample("s2", "Calico")]),
+    );
+    return vi.spyOn(samplesApi, "removeSample").mockResolvedValue(pageOf([sample("s2", "Calico")]));
+  }
+
+  it("warns which listing images print it before removing it", async () => {
+    const remove = renderWithGallery();
+    render(
+      <SamplesPanel
+        listing="western-pet-tee"
+        custom={custom()}
+        colours={["ivory"]}
+        media={media}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Remove Golden?" });
+    expect(dialog).toHaveTextContent("1 listing image prints its proof: flat-lay-01 · black.");
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove sample" }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("western-pet-tee", "s1"));
+  });
+
+  it("removes one no listing image prints at once", async () => {
+    const remove = renderWithGallery();
+    render(<SamplesPanel listing="western-pet-tee" custom={custom()} colours={["ivory"]} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("western-pet-tee", "s1"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});

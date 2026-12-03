@@ -32,6 +32,7 @@ from etsy_listings.core.orders.runs import (
     run_dir,
     save_run,
 )
+from etsy_listings.core.orders.samples import list_samples
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -120,7 +121,7 @@ def test_the_queue_runs_the_samples_job_and_its_proofs_land_on_each_sample(
     )
     assert (ended.thread_id, ended.link) == (THREAD, LINK)
     assert [line.text for line in ended.log] == ["Four proofs made."]
-    found = samples.list_samples(workspace, LISTING)
+    found = list_samples(workspace, LISTING)
     assert [[p.model for p in s.proofs] for s in found] == [[NB, GPT], [NB, GPT]]
     assert (workspace.listing_samples_dir(LISTING) / "s2" / "proofs" / "v2.png").is_file()
 
@@ -143,7 +144,7 @@ def test_a_new_run_replaces_a_samples_older_proofs(workspace: Workspace) -> None
     second = _running(workspace)
     _add(workspace, second, "s1", GPT)
 
-    [s1, _] = samples.list_samples(workspace, LISTING)
+    [s1, _] = list_samples(workspace, LISTING)
     assert [(p.id, p.model) for p in s1.proofs] == [("v1", GPT)]
     assert s1.run == second
 
@@ -206,7 +207,7 @@ def test_agent_session_opens_a_samples_thread_the_seller_works_in(workspace: Wor
     assert (record.state, record.link) == ("interactive", LINK)
     assert "--sample" in (run_dir(workspace, record) / "brief.txt").read_text("utf-8")
     _add(workspace, record.id, "s2")
-    assert samples.list_samples(workspace, LISTING)[1].proofs[0].model == NB
+    assert list_samples(workspace, LISTING)[1].proofs[0].model == NB
 
 
 def test_runs_named_for_another_listing_are_left_out(workspace: Workspace) -> None:
@@ -219,4 +220,4 @@ def test_runs_named_for_another_listing_are_left_out(workspace: Workspace) -> No
 
     assert listing_runs(workspace, "pet-copy") == []
     assert [r.id for r in all_listing_runs(workspace)] == [run.id]
-    assert len(samples.list_samples(workspace, "pet-copy")) == 2
+    assert len(list_samples(workspace, "pet-copy")) == 2

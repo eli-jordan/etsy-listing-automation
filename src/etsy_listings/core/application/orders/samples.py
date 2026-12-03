@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Final
 
 from PIL import Image, UnidentifiedImageError
-from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
+from pydantic import BaseModel, JsonValue
 
 from etsy_listings.core.config.custom_listing import (
     PROOF_MODEL_COSTS,
@@ -46,29 +46,15 @@ from etsy_listings.core.orders.runs import (
     save_run,
     update_run,
 )
+from etsy_listings.core.orders.samples import PROOFS_DIR, Sample, list_samples, sample_number
 from etsy_listings.core.workspace import layout, locks
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.atomic import write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
-PROOFS_DIR: Final = "proofs"
 _PHOTO_SUFFIXES: Final = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
 _IN_HAND: Final[frozenset[RunState]] = frozenset({"queued", "running"})
 """A run in one of these holds Generate back. One that stopped to ask doesn't: nothing ends it
 but the seller, who answers in its T3 thread."""
-
-
-class Sample(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    id: str
-    label: str
-    answers: dict[str, str] = {}
-    """Question id → answer; a photo answer is its file's name in the sample's folder."""
-    proofs: list[Version] = []
-    """The latest run's proofs, ``proofs/<id>.png``; empty until a run makes them (Not run)."""
-    run: str | None = None
-    """The run that made ``proofs``."""
-    saved_at: datetime
 
 
 class ContextSample(BaseModel):
@@ -129,17 +115,6 @@ def custom_of(workspace: Workspace, listing: str) -> CustomListing:
     return custom
 
 
-def list_samples(workspace: Workspace, listing: str) -> list[Sample]:
-    """The listing's samples in the order they were added; an unreadable one is skipped."""
-    found: list[Sample] = []
-    for path in workspace.listing_samples_dir(listing).glob(f"s*/{layout.SAMPLE_FILE}"):
-        try:
-            found.append(Sample.model_validate_json(read_bytes_retrying(path)))
-        except (OSError, ValidationError):
-            continue
-    return sorted(found, key=lambda sample: _number(sample.id))
-
-
 def require_sample(workspace: Workspace, listing: str, sample: str) -> Sample:
     for found in list_samples(workspace, listing):
         if found.id == sample:
@@ -168,7 +143,7 @@ def save_sample(  # noqa: PLR0913 -- the form's fields
         photo = None if photo is None else _servable(photo)
         photo_file = kept if photo is None else f"photo{_photo_suffix(photo)}"
         checked = _checked(custom, answers, has_photo=photo_file is not None)
-        number = _number(existing.id) if existing else _next_number(workspace, listing)
+        number = sample_number(existing.id) if existing else _next_number(workspace, listing)
         folder = workspace.listing_samples_dir(listing) / f"s{number}"
         folder.mkdir(parents=True, exist_ok=True)
         _replace_photo(folder, photo_file, photo)
@@ -252,14 +227,11 @@ def _photo_suffix(photo: bytes) -> str:
     return suffix
 
 
-def _number(identifier: str) -> int:
-    tail = identifier.rpartition("-")[2] if "-" in identifier else identifier[1:]
-    return int(tail) if tail.isdigit() else 0
-
-
 def _next_number(workspace: Workspace, listing: str) -> int:
     folder = workspace.listing_samples_dir(listing)
-    taken = [_number(p.name) for p in folder.glob("s*") if p.is_dir()] if folder.is_dir() else []
+    taken = (
+        [sample_number(p.name) for p in folder.glob("s*") if p.is_dir()] if folder.is_dir() else []
+    )
     return max(taken, default=0) + 1
 
 

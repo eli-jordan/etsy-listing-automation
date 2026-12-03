@@ -11017,6 +11017,28 @@
         "title": "Sample",
         "type": "object"
       },
+      "SampleChoice": {
+        "additionalProperties": false,
+        "description": "One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``.",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "proof": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Proof",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "proof"
+        ],
+        "title": "SampleChoice",
+        "type": "object"
+      },
       "SampleRun": {
         "description": "A ``samples`` design run as the Customisation tab shows it.",
         "properties": {
@@ -13008,6 +13030,16 @@
               }
             ],
             "title": "Colour"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "template": {
             "title": "Template",

@@ -5354,6 +5354,33 @@ table.listings tbody tr:last-child td {
   color: color-mix(in srgb, var(--color-text) 62%, transparent);
 }
 
+/* A custom listing's mockup: which sample's proof it prints. */
+.sample-picker {
+  max-width: 100%;
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.sample-picker--missing {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+
+.rtile__sample {
+  display: block;
+  width: 100%;
+  min-height: 24px;
+  margin-top: 3px;
+  padding: 1px 4px;
+  font-size: 10.5px;
+}
+
+.preview-pane__sample {
+  max-width: 220px;
+}
+
 /* — "find a design"-style modal shell (available for a future create/edit
    flow that needs it; the current New listing page doesn't) — */
 .modal-root {
