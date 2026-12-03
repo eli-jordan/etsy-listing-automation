@@ -61,15 +61,15 @@ QUESTIONS = [
 
 @pytest.fixture
 def workspace_root(workspace_root: Path) -> Path:
-    """The fixture listing as a custom listing on the folded shirts, ivory first, with a T3
-    project for design runs."""
+    """The fixture listing as a custom listing on the folded shirts, with a T3 project for
+    design runs. It sells black first, which the folded template has no photo for, so its
+    proofs are mocked up on ivory, the first colour it has."""
     use_folded_shirt_photos(workspace_root)
     seed_custom_orders(workspace_root, BOARD)
     folder = workspace_root / "listings" / FIXTURE_LISTING
     Image.open(PETS / "ref-western-notext.webp").save(folder / "style-reference.png")
     edit_listing(
         workspace_root,
-        colors=["ivory", "black", "blue-jean", "moss"],
         custom={
             "brief": "A vintage western woodcut badge of the {subject}.",
             "style_reference": "./style-reference.png",
