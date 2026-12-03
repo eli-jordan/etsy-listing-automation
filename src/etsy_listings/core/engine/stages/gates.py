@@ -11,7 +11,12 @@ from etsy_listings.core.config.artwork import DesignMap, Resolved, Tone, resolve
 from etsy_listings.core.config.description import DescriptionConfig
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import EtsyListingConfig, Listing
-from etsy_listings.core.config.listing_validation import Issue, TemplateInfo
+from etsy_listings.core.config.listing_validation import (
+    NO_SAMPLES,
+    Issue,
+    SampleFacts,
+    TemplateInfo,
+)
 from etsy_listings.core.config.media import ProbeFailure, VideoFacts
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.engine.stage import Blocked
@@ -54,9 +59,12 @@ def custom_garment_shape(listing: Listing, profile: GarmentProfile) -> GarmentSh
 
 
 def check_artwork(
-    listing: Listing, profile: GarmentProfile, templates: Mapping[str, TemplateInfo]
+    listing: Listing,
+    profile: GarmentProfile,
+    templates: Mapping[str, TemplateInfo],
+    samples: Mapping[str, SampleFacts] = NO_SAMPLES,
 ) -> Blocked | None:
-    return _refuse(rules.check_artwork(listing, profile, templates))
+    return _refuse(rules.check_artwork(listing, profile, templates, samples))
 
 
 def resolved_design(

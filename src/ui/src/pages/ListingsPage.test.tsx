@@ -573,26 +573,15 @@ describe("ListingsPage", () => {
     expect(within(rowFor("paused")).getByRole("button", { name: "Renew" })).toBeInTheDocument();
   });
 
-  it("+ New listing opens a menu: Stock listing opens the new-listing page", async () => {
+  it("+ New listing opens the new-listing page straight away, with no menu", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "+ New listing" }));
-    const menu = screen.getByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: /Custom design listing/ })).toHaveTextContent(
-      "Buyer sends a photo, you send a proof",
-    );
-    fireEvent.click(within(menu).getByRole("menuitem", { name: /Stock listing/ }));
+    const button = await screen.findByRole("button", { name: "+ New listing" });
+    expect(button).not.toHaveAttribute("aria-haspopup");
+    fireEvent.click(button);
 
     expect(await screen.findByText("new-listing page")).toBeInTheDocument();
-  });
-
-  it("Custom design listing opens a custom draft", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "+ New listing" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Custom design listing/ }));
-
-    expect(await screen.findByText("new-listing page ?kind=custom")).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 });
 

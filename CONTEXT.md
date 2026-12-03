@@ -135,6 +135,13 @@ workspace from intake until it ships and is closed. Its status changes only
 through the app's transition table.
 _Avoid_: job, request, ticket
 
+**Order log**:
+A custom order's `events.jsonl`: everything that happened to it, oldest first,
+one typed event a line (a status change, a message either way, a design run's
+step, a reading of a reply, a warning). It is only appended to; a correction is
+a new event. The order page's timeline is the log as the seller reads it.
+_Avoid_: history, activity, events (the code's word for the lines)
+
 **Version**:
 One design image a design run added to a custom order, with the model that made
 it, the agent's verdict and any warning. A version is never changed; an edit
@@ -153,6 +160,14 @@ checking the photo, generating, editing, classifying a reply or making samples.
 It adds versions and log lines through the app and never changes an order's
 status.
 _Avoid_: generation (one model call within a run), job (a timed job)
+
+**Reading**:
+How a buyer's reply reads: approval, changes requested, question, or a note
+needing no reply. The classify run gives the first; the seller's *Not right?*
+gives a new one. The latest reading is how the reply reads now, and applying a
+reading is what moves the order on.
+_Avoid_: classification (the field's name, not the concept), verdict (a version's
+check)
 
 **Revision**:
 A new proof made after the buyer asked for changes. The shop includes a set

@@ -21,12 +21,12 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from importlib import resources
 from pathlib import Path
-from typing import Final, Literal, cast, get_args
+from typing import Final, Literal
 
 from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
-from etsy_listings.core.application.orders import samples
+from etsy_listings.core.application.orders import buyer_replies, samples
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import (
     UNANSWERED_QUESTION_LIMIT,
@@ -36,6 +36,7 @@ from etsy_listings.core.config.custom_designs import (
 from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.events import AgentRunStep, Changed
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
     ACTIVE,
@@ -55,8 +56,8 @@ from etsy_listings.core.orders.runs import (
     update_run,
 )
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.orders.transitions import Classification, TransitionRefusedError
 from etsy_listings.core.orders.transitions import RunJob as DesignJob
+from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -71,23 +72,11 @@ SCHEMA_FILE: Final = Path(
 _JOB_FOR: Final[dict[Status, RunJob]] = {"photo_check": "photo-check", "generating": "generate"}
 """An order in one of these with no run in hand gets this job."""
 _RUNS_IN: Final[dict[RunJob, Status]] = {
-    # classify leaves the status as it is: see ``CLASSIFIABLE``.
+    # classify leaves the status as it is: it is wanted while ``reply_classified`` may move it.
     "photo-check": "photo_check",
     "generate": "generating",
     "edit": "generating",
 }
-CLASSIFIABLE: Final[frozenset[Status]] = frozenset(
-    {
-        "proof_sent",
-        "silent",
-        "reminder_sent",
-        "question",
-        "awaiting_seller",
-        "extra_revision_requested",
-    }
-)
-"""Where a buyer message is read as a reply to a proof (``reply_classified`` in the
-transition table); a classify run whose order left these is dropped."""
 _STOPPED: Final[frozenset[RunState]] = frozenset({"failed", "timed_out"})
 """Ended runs that block their order until the seller's Retry now."""
 _ENDED: Final[dict[str, RunState]] = {
@@ -152,9 +141,7 @@ def request_classify(
     The order's status stays; the run's end applies the classification."""
     store = OrderStore(workspace)
     with store.lock(receipt):
-        order = store.require(receipt)
-        if order.status not in CLASSIFIABLE:
-            raise TransitionRefusedError(receipt, "classify", order.status)
+        transitions.require(store.require(receipt), "reply_classified", trigger="classify")
         return _queue_run(store, receipt, job="classify", notes=notes, at=at, messages=messages)
 
 
@@ -308,14 +295,14 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
             raise SessionNotOpenedError(opened.error or "T3 Code didn't start the session.")
         thread = {"thread_id": opened.thread_id, "link": opened.link}
         record = update_run(workspace, record.id, lambda r: r.model_copy(update=thread))
-        payload: dict[str, JsonValue] = {
-            "run": record.id,
-            "job": job,
-            "outcome": "interactive",
-            "thread": opened.thread_id,
-            "link": opened.link,
-        }
-        store.append(receipt, new_event("agent_run", at, **payload))
+        opened_step = AgentRunStep(
+            run=record.id,
+            job=job,
+            outcome="interactive",
+            thread=opened.thread_id,
+            link=opened.link,
+        )
+        store.append(receipt, new_event(opened_step, at))
         return record
 
 
@@ -327,18 +314,12 @@ _SAMPLES_SESSION: Final = (
 
 
 def _check_session(order: Order, job: SessionJob) -> None:
-    receipt = order.receipt
-    if job == "print-file":
-        reason = order.blocked_reason
-        if order.status != "blocked" or reason is None or reason.cause != "print_file":
-            raise TransitionRefusedError(
-                receipt, "open_session", order.status, "its print file isn't what's blocking it"
-            )
-        return
-    if order.status not in transitions.RULES[f"run_requested {job}"]:
-        raise TransitionRefusedError(receipt, "open_session", order.status)
-    if job == "edit" and order.current_version is None:
-        raise TransitionRefusedError(receipt, "open_session", order.status, "nothing to edit")
+    if job != "print-file":
+        transitions.require(order, f"run_requested {job}", trigger="open_session")
+    elif transitions.blocked_on(order) != "print_file":
+        raise TransitionRefusedError(
+            order.receipt, "open_session", order.status, "its print file isn't what's blocking it"
+        )
 
 
 def _session_words(order: Order, job: SessionJob) -> str:
@@ -380,7 +361,7 @@ def open_samples_session(
 
 def _wanted(record: RunRecord, order: Order) -> bool:
     if record.job == "classify":
-        return order.status in CLASSIFIABLE
+        return transitions.allows(order, "reply_classified")
     return _RUNS_IN[record.job] == order.status
 
 
@@ -429,6 +410,8 @@ def run_budget(
         "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
         # The order the skill tries providers in, from the Admin page's Custom designs panel.
         "providers": [*shop.providers],
+        # The Kittl credits a day the seller keeps; the skill's `order` puts Kie first below it.
+        "kittl_reserve_per_day": shop.kittl_reserve_per_day,
     }
 
 
@@ -480,11 +463,9 @@ class DesignRuns:
         at = self._clock()
         with self._lock:
             for order in self._store.all():
-                reason = order.blocked_reason
                 self._requeue_classify(order.receipt)
-                if order.status != "blocked" or reason is None or reason.cause != "t3_not_running":
-                    continue
-                retry(self._workspace, order.receipt, at=at)
+                if transitions.blocked_on(order) == "t3_not_running":
+                    retry(self._workspace, order.receipt, at=at)
             self._fill()
 
     def _requeue_classify(self, receipt: int) -> None:
@@ -590,7 +571,9 @@ class DesignRuns:
         def start(fresh: RunRecord) -> RunRecord:
             if fresh.state != "queued":
                 return fresh
-            return fresh.model_copy(update={"state": "running", "started_at": started})
+            # A run a restart queued again starts a new thread: the old one's is no longer it.
+            update = {"state": "running", "started_at": started, "thread_id": None, "link": None}
+            return fresh.model_copy(update=update)
 
         running = update_run(self._workspace, record.id, start)
         if running.state != "running":
@@ -650,13 +633,37 @@ class DesignRuns:
             provider=settings.provider,
             model=settings.model,
             options=settings.options,
+            title=thread_title(record),
         )
         deadline = Deadline.starting_now(
             seconds=settings.timeout_minutes * 60, clock=self._monotonic
         )
         return self._t3.start_thread(
-            start, cwd=self._workspace.root, deadline=deadline, cancel=cancel
+            start,
+            cwd=self._workspace.root,
+            deadline=deadline,
+            cancel=cancel,
+            on_thread=lambda thread, link: self._thread_found(record, thread, link),
         )
+
+    def _thread_found(self, record: RunRecord, thread_id: str, link: str | None) -> None:
+        """The running run's T3 thread showed up: saved so **Open agent session** works while
+        it goes. The order's open pages reload on a silent ``changed`` event; the samples
+        panel polls while a run works."""
+
+        def found(fresh: RunRecord) -> RunRecord:
+            if fresh.state != "running":
+                return fresh
+            return fresh.model_copy(update={"thread_id": thread_id, "link": link})
+
+        if record.receipt is None:
+            update_run(self._workspace, record.id, found)
+            return
+        with self._store.lock(record.receipt):
+            saved = update_run(self._workspace, record.id, found)
+            if saved.state == "running":
+                event = new_event(Changed(what="run", run=record.id), self._clock())
+                self._store.append(record.receipt, event)
 
     def _finish(self, record: RunRecord, result: ThreadRun) -> None:
         if record.receipt is not None:
@@ -673,6 +680,13 @@ class DesignRuns:
             spend=_output_number(result.output, "spend"),
             error=result.error,
         )
+
+
+def thread_title(record: RunRecord) -> str:
+    """The run's T3 thread title, unique to this start of it: a run a restart queued again
+    starts at another time, and its thread must not be taken for the first one's."""
+    started = (record.started_at or record.queued_at).astimezone()
+    return f"Design run {record.id} ({record.job}) {started:%Y-%m-%d %H:%M:%S}"
 
 
 UNANSWERED: Final = (
@@ -735,16 +749,15 @@ class RunNotFinishableError(ConflictError):
 
 def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
     """Record how the run ended, add its timeline step and move its order on."""
-    update = {
-        "state": _ENDED[result.outcome],
-        "ended_at": at,
-        "thread_id": result.thread_id,
-        "link": result.link,
-    }
-    ended = update_run(store.workspace, record.id, lambda r: r.model_copy(update=update))
+    update = {"state": _ENDED[result.outcome], "ended_at": at}
+
+    def end(fresh: RunRecord) -> RunRecord:
+        thread = fresh.ended_thread(result.thread_id, result.link)
+        return fresh.model_copy(update=update | thread)
+
+    ended = update_run(store.workspace, record.id, end)
     if result.outcome != "not_running":
-        event = new_event("agent_run", at, **_agent_run(ended, result))
-        store.append(record.order_receipt, event)
+        store.append(record.order_receipt, new_event(_agent_run(ended, result), at))
     try:
         _apply(store, ended, result, at)
     except TransitionRefusedError as refused:
@@ -799,111 +812,52 @@ def _apply_photo_check(
 
 
 def _apply_classify(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-    """The order waits on the buyer while its reply is read, so a classify run that fails
-    leaves it there with a warning instead of blocking it; one T3 Code never started waits
-    for ``blocked_retry``."""
-    classification = _output_text(result.output, "classification")
-    if result.outcome == "completed" and classification in _CLASSIFICATIONS:
-        apply_reply(
-            store.workspace,
-            record.order_receipt,
-            messages=record.messages,
-            classification=cast(Classification, classification),
-            notes=_output_text(result.output, "change_notes") or record.notes,
-            summary=_output_text(result.output, "summary"),
-            at=at,
-        )
-    elif result.outcome != "not_running":
-        detail = result.error or "The run answered without a classification."
-        store.append(
-            record.order_receipt,
-            new_event(
-                "warning",
-                at,
-                title="Couldn't read the buyer's message",
-                detail=f"{detail} Read it on the timeline and act on it from the Next card.",
-                run=record.id,
-            ),
-        )
+    """A classify run T3 Code never started waits for ``blocked_retry``; any other end is the
+    reply's to apply."""
+    if result.outcome == "not_running":
+        return
+    ended = buyer_replies.ClassifyEnded(
+        run=record.id,
+        messages=list(record.messages),
+        notes=record.notes,
+        completed=result.outcome == "completed",
+        output=result.output,
+        error=result.error,
+    )
+    runs = QueuedReplyRuns(store.workspace)
+    buyer_replies.classify_ended(store.workspace, record.order_receipt, ended, runs, at=at)
 
 
-_CLASSIFICATIONS: Final = frozenset(get_args(Classification))
+@dataclass(frozen=True)
+class QueuedReplyRuns:
+    """A buyer reply's runs, through this queue: the ``design_runs`` job starts them."""
+
+    workspace: Workspace
+
+    def classify(self, receipt: int, *, messages: list[str], notes: str, at: datetime) -> str:
+        return request_classify(self.workspace, receipt, messages=messages, notes=notes, at=at).id
+
+    def edit(self, receipt: int, *, notes: str, at: datetime) -> None:
+        request_run(self.workspace, receipt, job="edit", notes=notes, at=at)
 
 
-def apply_reply(  # noqa: PLR0913 -- the reply, how it reads, and what to change
-    workspace: Workspace,
-    receipt: int,
-    *,
-    messages: list[str],
-    classification: Classification,
-    notes: str,
-    summary: str | None,
-    at: datetime,
-) -> Order:
-    """A classified buyer reply (technical design, *Jobs*): the reply transition, then an
-    ``edit`` run on the change notes when the revision limits allow it. The classification is
-    an ``app`` event naming the messages, since buyer messages are never rewritten; the
-    timeline shows it under them. A change request's event keeps the notes its edit works from,
-    so **Make it anyway** works from the same ones."""
-    store = OrderStore(workspace)
-    with store.lock(receipt):
-        settings = workspace.capture_settings().custom_designs
-        try:
-            order = transitions.reply_classified(
-                store, receipt, classification=classification, at=at, settings=settings
-            )
-        except TransitionRefusedError:
-            order = store.require(receipt)
-            action = f"Nothing changed: the order is {order.status.replace('_', ' ')}"
-        else:
-            action = follow_up_reply(workspace, order, classification, notes=notes, at=at)
-        payload: dict[str, JsonValue] = {
-            "classified": list(messages),
-            "classification": classification,
-            "summary": summary,
-            "action": action,
-        }
-        if classification == "changes":
-            payload["change_notes"] = notes
-        store.append(receipt, new_event("app", at, **payload))
-        return store.require(receipt)
-
-
-def follow_up_reply(
-    workspace: Workspace, order: Order, classification: Classification, *, notes: str, at: datetime
-) -> str:
-    """What a reply the transition table applied does next, as the timeline says it: a change
-    request the revision limits allow queues the edit run (design.md, *Revise*)."""
-    free = workspace.capture_settings().custom_designs.free_revisions
-    if classification == "changes" and order.status == "changes_requested":
-        request_run(workspace, order.receipt, job="edit", notes=notes, at=at)
-        revision = order.revisions_used + 1
-        cost = f"of {free} free" if revision <= free else f"past the {free} free, at no extra cost"
-        return f"Revision {revision} {cost}: the design agent edits it"
-    return {
-        "approval": "Approved: the proof the buyer last saw goes to print",
-        "changes": "An extra revision: waiting on you to reply with the price or make it",
-        "question": "Waiting on your answer on Etsy",
-        "note": "Logged; no reply needed",
-    }[classification]
-
-
-def _agent_run(record: RunRecord, result: ThreadRun) -> dict[str, JsonValue]:
-    """The timeline's Design agent run: the thread to open, what the run said and the
-    versions ``add-version`` saved."""
+def _agent_run(record: RunRecord, result: ThreadRun) -> AgentRunStep:
+    """The timeline's Design agent run: the thread to open (the ended ``record``'s, which keeps
+    one found while it went), what the run said and the versions ``add-version`` saved. Only
+    what the run gave is written."""
     payload: dict[str, JsonValue] = {
         "run": record.id,
         "job": record.job,
         "outcome": result.outcome,
-        "thread": result.thread_id,
-        "link": result.link,
+        "thread": record.thread_id,
+        "link": record.link,
         "summary": _output_text(result.output, "summary"),
         "spend": _output_number(result.output, "spend"),
         "versions": list(record.versions),
         "log": [line.text for line in record.log] or None,
         "error": result.error,
     }
-    return {key: value for key, value in payload.items() if value is not None}
+    return AgentRunStep.model_validate({k: v for k, v in payload.items() if v is not None})
 
 
 def _output_text(output: JsonValue, key: str) -> str | None:

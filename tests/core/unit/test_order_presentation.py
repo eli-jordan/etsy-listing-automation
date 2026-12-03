@@ -25,6 +25,7 @@ from etsy_listings.core.orders import (
     Tracking,
     Variant,
     Version,
+    transitions,
 )
 from etsy_listings.core.orders.presentation import (
     STAGES,
@@ -390,4 +391,221 @@ def test_nothing_to_do_has_no_button(status: Status) -> None:
 def test_a_buyer_without_a_first_name_is_the_buyer() -> None:
     assert _show("awaiting_review", buyer_first_name=None).next.title == (
         "Pick the design for the buyer's proof"
+    )
+
+
+_T3_DOWN = BlockedReason(
+    cause="t3_not_running", detail="T3 Code isn't running.", resume="generating"
+)
+_SENT_V1 = {
+    "versions": [
+        Version(id="v1", model="gpt-image-2", made_at=SENT - timedelta(hours=2), role="sent"),
+        Version(id="v2", model="gpt-image-2", made_at=SENT + timedelta(hours=1)),
+    ],
+    "current_version": "v2",
+    "proofs_sent": [ProofSent(at=SENT - timedelta(hours=1), version="v1")],
+}
+
+
+@pytest.mark.parametrize(
+    ("fields", "line"),
+    [
+        ({"proofs_sent": []}, "Free until the first proof is sent."),
+        ({}, "Sending the result uses revision 1 of 2 free."),
+        ({"revisions_used": 1}, "Sending the result uses revision 2 of 2 free."),
+        (
+            {"revisions_used": 2},
+            "Sending the result uses revision 3, the first past the 2 free, at no extra cost.",
+        ),
+        ({"revisions_used": 3}, "Sending the result uses revision 4, past the 2 free."),
+    ],
+)
+def test_the_design_editor_counts_revisions_in_its_footer(
+    fields: dict[str, object], line: str
+) -> None:
+    assert _show("awaiting_review", **(_SENT_V1 | fields)).tools.revision_line == line
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        (
+            "blocked",
+            "T3 Code isn't running, so the design agent can't start. Start T3 Code, then retry "
+            "the order.",
+        ),
+        ("proof_sent", "The proof is with the buyer. The editor opens again when they reply."),
+        ("photo_check", "The photo check hasn't finished yet."),
+        ("cancelled", "Locked: the order was cancelled."),
+        (
+            "approved",
+            "Locked: the buyer approved this design. A new design would need a new approval.",
+        ),
+    ],
+)
+def test_the_design_editor_is_locked_with_its_reason(status: Status, reason: str) -> None:
+    tools = _show(status, blocked_reason=_T3_DOWN if status == "blocked" else None).tools
+
+    assert (tools.design_lock, tools.can_edit, tools.can_generate) == (reason, False, False)
+
+
+def test_a_block_with_another_cause_names_it_in_the_design_editor() -> None:
+    reason = BlockedReason(cause="provider", detail="Kie has no credits.", resume="generating")
+
+    assert _show("blocked", blocked_reason=reason).tools.design_lock == (
+        "The order is blocked: Kie has no credits. Retry the order first."
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "starts"),
+    [
+        ("proof_ready", ("edit", "generate")),
+        ("question", ("edit", "generate")),
+        ("extra_revision_requested", ("edit", "generate")),
+        ("needs_photo", ("generate",)),
+        ("generating", ()),
+    ],
+)
+def test_the_design_editor_starts_what_the_transition_table_allows(
+    status: Status, starts: tuple[str, ...]
+) -> None:
+    tools = _show(status).tools
+
+    assert tools.design_lock is None
+    assert (tools.can_edit, tools.can_generate) == ("edit" in starts, "generate" in starts)
+
+
+def test_an_order_without_a_version_has_nothing_to_edit() -> None:
+    tools = _show("proof_ready", versions=[], current_version=None).tools
+
+    assert (tools.can_edit, tools.can_generate) == (False, True)
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        ("blocked", "Locked while the order is blocked: start T3 Code, then retry the order."),
+        ("approved", "Locked: the buyer approved this design."),
+        ("cancelled", "Locked: the order was cancelled."),
+        ("proof_sent", None),
+    ],
+)
+def test_the_mockup_dialog_is_locked_with_its_reason(status: Status, reason: str | None) -> None:
+    shown = _show(status, blocked_reason=_T3_DOWN if status == "blocked" else None)
+
+    assert shown.tools.mockup_lock == reason
+
+
+def test_the_edit_pills_go_once_the_buyer_approved_and_stay_while_blocked() -> None:
+    assert not _show("on_hold_in_printify").tools.edit_pills
+    assert _show("blocked", blocked_reason=_T3_DOWN).tools.edit_pills
+
+
+def test_an_order_blocked_on_its_print_file_is_settled() -> None:
+    reason = BlockedReason(
+        cause="print_file", detail="Too small.", resume="approved", problems=["Too small."]
+    )
+    tools = _show("blocked", blocked_reason=reason).tools
+
+    assert not tools.edit_pills
+    assert tools.design_lock == (
+        "Locked: the buyer approved this design. A new design would need a new approval."
+    )
+    assert tools.mockup_lock == "Locked: the buyer approved this design."
+
+
+def test_versions_are_candidates_until_the_first_proof_then_revisions() -> None:
+    made = [SENT - timedelta(hours=3), SENT - timedelta(hours=2), SENT + timedelta(hours=1)]
+    versions = [
+        Version(id=f"v{n}", model="gpt-image-2", made_at=at) for n, at in enumerate(made, 1)
+    ]
+    sent = [ProofSent(at=SENT - timedelta(hours=1), version="v2")]
+
+    assert _show("proof_ready", versions=versions, current_version="v3").version_labels == {
+        "v1": "Candidate A",
+        "v2": "Candidate B",
+        "v3": "Candidate C",
+    }
+    shown = _show("proof_ready", versions=versions, current_version="v3", proofs_sent=sent)
+    assert shown.version_labels == {"v1": "Candidate A", "v2": "Revision 0", "v3": "Revision 1"}
+
+
+@pytest.mark.parametrize(
+    ("status", "tone"),
+    [
+        ("generating", "busy"),
+        ("needs_photo", "warn"),
+        ("proof_ready", "accent"),
+        ("proof_sent", "neutral"),
+        ("shipped", "ok"),
+        ("blocked", "error"),
+    ],
+)
+def test_each_status_has_its_tag_tone(status: Status, tone: str) -> None:
+    assert _show(status).tone == tone
+
+
+_SENDS: dict[str | None, str] = {
+    "proof": "proof_sent",
+    "revised-proof": "proof_sent",
+    "extra-revised-proof": "proof_sent",
+    "reminder": "reminder_sent",
+    None: "question_answered",
+}
+"""What the Next card's Etsy button moves once the extension sees it sent; the other messages
+(photo request, price, printing notice) move nothing."""
+
+
+def _offered(shown: Presentation) -> set[str]:
+    """The transition-table rules each control ``present`` offers would run."""
+    card, tools = shown.next, shown.tools
+    rules: set[str] = set()
+    primary = card.primary
+    if primary is not None and primary.does == "retry":
+        rules.add("retried")
+    if primary is not None and primary.does == "etsy" and primary.message in _SENDS:
+        rules.add(_SENDS[primary.message])
+    if card.make_anyway:
+        rules.add("run_requested edit")
+    if card.print_file is not None and card.print_file.problems:
+        rules.add("print_anyway")
+    rules |= {"run_requested edit"} if tools.can_edit else set()
+    rules |= {"run_requested generate"} if tools.can_generate else set()
+    return rules
+
+
+def _blocked(cause: BlockCause, resume: Status, problems: list[str] | None = None) -> Order:
+    reason = BlockedReason(
+        cause=cause, detail="It stopped.", resume=resume, problems=problems or []
+    )
+    return _order("blocked", blocked_reason=reason)
+
+
+_EVERY_ORDER: list[Order] = [
+    *(_order(status) for status in STATUSES if status != "blocked"),
+    *(_order(status, **_SENT_V1) for status in ("awaiting_review", "proof_ready")),
+    _order("extra_revision_requested", revisions_used=3),
+    _blocked("t3_not_running", "generating"),
+    _blocked("run_failed", "photo_check"),
+    _blocked("provider", "generating"),
+    _blocked("print_file", "approved"),
+    _blocked("print_file", "approved", ["Too small."]),
+    _blocked("printify", "finishing"),
+]
+
+
+@pytest.mark.parametrize("order", _EVERY_ORDER, ids=lambda o: o.status)
+def test_every_action_present_offers_is_one_the_transition_table_allows(order: Order) -> None:
+    shown = present(order, SETTINGS, shop_currency="USD")
+
+    refused = {rule for rule in _offered(shown) if not transitions.allows(order, rule)}
+
+    assert refused == set()
+    assert all(
+        tool.tool != "design" or shown.tools.can_edit or shown.tools.can_generate
+        for tool in shown.next.secondary
+    )
+    assert all(
+        tool.tool != "mockup" or shown.tools.mockup_lock is None for tool in shown.next.secondary
     )

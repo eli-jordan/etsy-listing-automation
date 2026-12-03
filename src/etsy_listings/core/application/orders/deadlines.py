@@ -15,25 +15,24 @@ import logging
 from datetime import datetime
 from typing import Final
 
+from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.messages import draft
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.model import Order, Status, new_event
-from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs
+from etsy_listings.core.orders.events import Drafted
+from etsy_listings.core.orders.model import new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import Deadline, TransitionRefusedError
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
-_WAITING: Final[frozenset[Status]] = frozenset({"proof_sent", "silent", "reminder_sent"})
-
 
 def check_deadlines(workspace: Workspace, *, now: datetime) -> None:
     store = OrderStore(workspace)
     for order in store.all():
-        due = _due(order, now)
-        if due is None or _reply_unread(store, order.receipt):
+        due = transitions.deadline_due(order, now)
+        if due is None or buyer_replies.unread(workspace, order.receipt):
             continue
         try:
             _pass(store, order.receipt, due, now)
@@ -41,29 +40,6 @@ def check_deadlines(workspace: Workspace, *, now: datetime) -> None:
             logger.info("deadline for order %s no longer applies: %s", order.receipt, refused)
         except Exception:
             logger.exception("order %s: its deadline failed; trying again next run", order.receipt)
-
-
-_READING: Final[frozenset[RunState]] = ACTIVE | {"blocked"}
-
-
-def _reply_unread(store: OrderStore, receipt: int) -> bool:
-    """A buyer reply has a classify run that hasn't finished (``blocked`` retries hourly)."""
-    return any(
-        r.job == "classify" and r.state in _READING for r in order_runs(store.workspace, receipt)
-    )
-
-
-def _due(order: Order, now: datetime) -> Deadline | None:
-    """Print anyway wins: a reminder after it would say there is still time when there
-    isn't (a server down past both times)."""
-    clock = order.deadlines
-    if clock is None or order.status not in _WAITING:
-        return None
-    if now >= clock.print_anyway:
-        return "print_anyway"
-    if order.status == "proof_sent" and now >= clock.reminder:
-        return "reminder"
-    return None
 
 
 _DRAFTS: Final[dict[Deadline, tuple[BuyerMessageKind, str, str]]] = {
@@ -92,5 +68,5 @@ def _pass(store: OrderStore, receipt: int, deadline: Deadline, now: datetime) ->
         if text is None:
             filled += f" The {kind} template couldn't be filled; check Settings → Buyer messages."
         store.append(
-            receipt, new_event("app", now, title=title, detail=filled, drafted=kind, text=text)
+            receipt, new_event(Drafted(title=title, detail=filled, drafted=kind, text=text), now)
         )

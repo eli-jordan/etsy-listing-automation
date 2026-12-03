@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ordersApi from "../api/orders";
 import type { NextCard, OrderPage as Page, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
-import { NOW, nextCard, orderEvent, orderPage } from "../test/orders";
+import { nextCard, NOW, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import { OrderPage } from "./OrderPage";
 
 const RECEIPT = 4271093384;
@@ -405,28 +405,40 @@ describe("design and versions", () => {
   });
 
   it("keeps the strip read-only once the proof is sent", async () => {
-    renderOrder(orderPage({ status: "proof_sent" }));
+    renderOrder(
+      orderPage(
+        { status: "proof_sent" },
+        { presentation: presentation({ tools: { can_pick: false } }) },
+      ),
+    );
 
     expect(await screen.findByRole("radio", { name: /Candidate B/ })).toBeDisabled();
   });
 
-  it("names revisions after the first proof, and the version the buyer saw", async () => {
+  it("names the versions as the server does, and the version the buyer saw", async () => {
     renderOrder(
-      orderPage({
-        status: "proof_ready",
-        proofs_sent: [{ at: "2026-12-02T14:20:00Z", version: "v1" }],
-        versions: [
-          { id: "v1", model: "nano-banana-2.1", made_at: "2026-12-02T14:10:00Z", role: "sent" },
-          { id: "v2", model: "gpt-image-2", made_at: "2026-12-02T14:10:00Z", role: "candidate" },
-          {
-            id: "v3",
-            model: "nano-banana-2.1",
-            made_at: "2026-12-02T14:40:00Z",
-            role: "candidate",
-          },
-        ],
-        current_version: "v3",
-      }),
+      orderPage(
+        {
+          status: "proof_ready",
+          proofs_sent: [{ at: "2026-12-02T14:20:00Z", version: "v1" }],
+          versions: [
+            { id: "v1", model: "nano-banana-2.1", made_at: "2026-12-02T14:10:00Z", role: "sent" },
+            { id: "v2", model: "gpt-image-2", made_at: "2026-12-02T14:10:00Z", role: "candidate" },
+            {
+              id: "v3",
+              model: "nano-banana-2.1",
+              made_at: "2026-12-02T14:40:00Z",
+              role: "candidate",
+            },
+          ],
+          current_version: "v3",
+        },
+        {
+          presentation: presentation({
+            version_labels: { v1: "Revision 0", v2: "Candidate B", v3: "Revision 1" },
+          }),
+        },
+      ),
     );
 
     expect(
@@ -495,32 +507,38 @@ describe("the buyer", () => {
   });
 });
 
+/** The timeline as the server presents it: Etsy's order line, the buyer's checkout note, a
+ * finished run and the seller's reply. */
 const TIMELINE = [
-  orderEvent(
+  timelineEntry(
     "order",
-    { title: "Order placed", colour: "Ivory", size: "L", photos: 1 },
+    { who: "Etsy", icon: "etsy", title: "Order placed", detail: "Ivory · L · 1 photo" },
     "2026-12-01T10:00:00Z",
   ),
-  orderEvent(
+  timelineEntry(
     "buyer_message",
-    { text: "Can his ears stay floppy?", at_checkout: true },
+    { who: "Hannah", icon: "buyer", message: "Can his ears stay floppy?", at_checkout: true },
     "2026-12-01T10:00:00Z",
   ),
-  orderEvent(
+  timelineEntry(
     "agent_run",
     {
-      run: `${RECEIPT}-1`,
-      job: "generate",
-      outcome: "finished",
+      title: "Design agent run · 2 versions",
+      detail: "Two versions; one regenerated for stray text. · $0.11",
       link: "https://t3.example/thread/abc",
-      summary: "Two versions; one regenerated for stray text.",
-      spend: 0.11,
       versions: ["v1", "v2"],
     },
     "2026-12-02T14:17:00Z",
   ),
-  orderEvent("seller_message", { text: "Thanks Hannah!" }, "2026-12-02T15:02:00Z"),
+  timelineEntry(
+    "seller_message",
+    { who: "You", icon: "seller", message: "Thanks Hannah!" },
+    "2026-12-02T15:02:00Z",
+  ),
 ];
+
+/** The stored log behind `TIMELINE`: the stream counts its lines. */
+const LOG = TIMELINE.map((e) => orderEvent(e.kind, {}, e.at, e.id));
 
 describe("the timeline", () => {
   /** The first day's heading `top` px from the scroll area's top edge. */
@@ -535,7 +553,7 @@ describe("the timeline", () => {
   it("opens scrolled to the newest entry", async () => {
     const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
     const rect = firstDayAt(-400);
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { entries: TIMELINE }));
 
     const scroller = await screen.findByTestId("timeline-scroll");
     await waitFor(() => expect(scroller.scrollTop).toBe(900));
@@ -546,27 +564,29 @@ describe("the timeline", () => {
 
   it("offers no older entries when every entry fits", async () => {
     const rect = firstDayAt(16);
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { entries: TIMELINE }));
 
     await screen.findByText("Order placed");
     expect(screen.queryByText("Scroll up for older")).toBeNull();
     rect.mockRestore();
   });
 
-  it("shows the photo the buyer sent and the one it replaced, and no silent change", async () => {
-    const timeline = [
-      orderEvent(
+  it("shows the photos an entry carries, and no hidden entry", async () => {
+    const entries = [
+      timelineEntry(
         "app",
         {
-          note: "The buyer sent a new photo in Etsy Messages; the photo check runs again.",
-          photo: "photo/message-1.jpg",
-          replaced: "photo/1.jpg",
+          title: "The buyer sent a new photo in Etsy Messages; the photo check runs again.",
+          photos: [
+            { path: "photo/message-1.jpg", alt: "The photo the buyer sent" },
+            { path: "photo/1.jpg", alt: "The photo it replaced" },
+          ],
         },
         "2026-12-02T15:00:00Z",
       ),
-      orderEvent("changed", { what: "mockup" }, "2026-12-02T15:01:00Z"),
+      timelineEntry("changed", { title: "mockup", hidden: true }, "2026-12-02T15:01:00Z"),
     ];
-    renderOrder(orderPage({}, { timeline }));
+    renderOrder(orderPage({}, { entries }));
 
     const sent = await screen.findByRole("img", { name: "The photo the buyer sent" });
     expect(sent.getAttribute("src")).toContain("photo/message-1.jpg");
@@ -575,7 +595,7 @@ describe("the timeline", () => {
   });
 
   it("shows messages and the app's steps by day", async () => {
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { entries: TIMELINE }));
 
     expect(await screen.findByText("Can his ears stay floppy?")).toBeInTheDocument();
     expect(screen.getByText("Before the order")).toBeInTheDocument();
@@ -596,7 +616,7 @@ describe("the timeline", () => {
   });
 
   it("links an agent run to its session", async () => {
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { entries: TIMELINE }));
 
     const link = await screen.findByRole("link", { name: "Open agent session" });
     expect(link).toHaveAttribute("href", "https://t3.example/thread/abc");
@@ -607,7 +627,7 @@ describe("the timeline", () => {
   });
 
   it("filters to messages or the app's steps", async () => {
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { entries: TIMELINE }));
     await screen.findByText("Order placed");
 
     fireEvent.click(screen.getByRole("radio", { name: "Messages" }));
@@ -619,64 +639,51 @@ describe("the timeline", () => {
     expect(screen.queryByText("Thanks Hannah!")).not.toBeInTheDocument();
   });
 
-  it("folds a finished run's progress lines into its summary", async () => {
-    const step = orderEvent(
-      "app",
-      { run: `${RECEIPT}-1`, step: "Checking likeness" },
-      "2026-12-02T14:15:00Z",
-    );
-    renderOrder(orderPage({}, { timeline: [step] }));
+  it("leaves out the progress lines the server folds into a run's summary", async () => {
+    const step = timelineEntry("app", { title: "Checking likeness" }, "2026-12-02T14:15:00Z");
+    renderOrder(orderPage({}, { entries: [step] }));
     expect(await screen.findByText("Checking likeness")).toBeInTheDocument();
 
-    renderOrder(orderPage({}, { timeline: [step, ...TIMELINE] }));
+    renderOrder(orderPage({}, { entries: [{ ...step, hidden: true }, ...TIMELINE] }));
     await screen.findAllByText("Design agent run · 2 versions");
     expect(screen.getAllByText("Checking likeness")).toHaveLength(1);
   });
 
-  it("shows how a classify run read a buyer message, under the message", async () => {
-    const reply = orderEvent(
+  it("shows how a buyer message reads, under the message", async () => {
+    const reply = timelineEntry(
       "buyer_message",
-      { message_id: "13021991552", text: "Could his collar be red?" },
+      {
+        who: "Hannah",
+        icon: "buyer",
+        message: "Could his collar be red?",
+        reading: {
+          classification: "changes",
+          action: "Revision 1 of 2 free: the design agent edits it",
+        },
+      },
       "2026-12-02T14:30:00Z",
     );
-    const reading = orderEvent(
-      "app",
-      {
-        classified: ["13021991552"],
-        classification: "changes",
-        summary: "Wants a red collar.",
-        action: "Revision 1 of 2 free: the design agent edits it",
-      },
-      "2026-12-02T14:32:00Z",
-    );
-    renderOrder(orderPage({}, { timeline: [reply, reading] }));
+    renderOrder(orderPage({}, { entries: [reply] }));
 
     expect(await screen.findByText("Changes requested")).toBeInTheDocument();
     expect(
       screen.getByText("→ Revision 1 of 2 free: the design agent edits it"),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Wants a red collar.")).not.toBeInTheDocument();
   });
 
-  it("shows a sent proof's design and a classify run as reading the message", async () => {
-    const proof = orderEvent(
+  it("shows a sent proof's design beside the message", async () => {
+    const proof = timelineEntry(
       "seller_message",
-      { message_id: "1", text: "Here is your proof", message: "proof", proof: 1, versions: ["v1"] },
+      { who: "You", icon: "seller", message: "Here is your proof", versions: ["v1"] },
       "2026-12-02T14:40:00Z",
     );
-    const classify = orderEvent(
-      "agent_run",
-      { run: `${RECEIPT}-2`, job: "classify", outcome: "completed", summary: "Approves it." },
-      "2026-12-02T14:50:00Z",
-    );
-    renderOrder(orderPage({}, { timeline: [proof, classify] }));
+    renderOrder(orderPage({}, { entries: [proof] }));
 
     const sent = (await screen.findByText("Here is your proof")).closest("li");
     expect(sent?.querySelector("img")).toHaveAttribute(
       "src",
       expect.stringContaining("versions/v1.png"),
     );
-    expect(screen.getByText("Design agent read the buyer's message")).toBeInTheDocument();
   });
 
   it("opens the order on Etsy from its bar", async () => {
@@ -691,7 +698,7 @@ describe("the timeline", () => {
 
 describe("live updates", () => {
   it("follows the order's stream from the last event the page holds", async () => {
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { timeline: LOG, entries: TIMELINE }));
 
     await screen.findByText("Order placed");
     expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(RECEIPT, expect.anything());
@@ -699,7 +706,7 @@ describe("live updates", () => {
   });
 
   it("reopens the stream after it drops, from the events the page then holds", async () => {
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { timeline: LOG, entries: TIMELINE }));
     await screen.findByText("Order placed");
     const first = stream;
 
@@ -725,13 +732,13 @@ describe("live updates", () => {
     const sent = orderPage(
       { status: "proof_sent" },
       {
-        presentation: {
+        presentation: presentation({
           label: "Proof sent",
+          tone: "neutral",
           group: "waiting",
           stage: 2,
-          stage_warning: false,
           next: nextCard({ title: "Waiting for Hannah to reply", primary: null, secondary: [] }),
-        },
+        }),
       },
     );
     vi.mocked(ordersApi.getOrder).mockResolvedValue(sent);
@@ -768,8 +775,12 @@ it("says when the order cannot be loaded", async () => {
 describe("an order cleared by retention", () => {
   // Technical design, *Retention and backups*: 90 days after delivery the photo, the
   // versions and the proofs are deleted, so the page asks for none of them.
+  // The server leaves a cleared order's entries without thumbnails.
   const cleared = (status: Page["order"]["status"] = "closed") =>
-    orderPage({ status, buyer_data_deleted_at: "2027-03-10T09:00:00Z" }, { timeline: TIMELINE });
+    orderPage(
+      { status, buyer_data_deleted_at: "2027-03-10T09:00:00Z" },
+      { entries: TIMELINE.map((e) => ({ ...e, versions: [] })) },
+    );
   const pictures = () =>
     Array.from(document.querySelectorAll("img")).map((img) => img.getAttribute("src") ?? "");
 

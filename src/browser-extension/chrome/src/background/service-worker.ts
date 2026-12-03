@@ -1,15 +1,9 @@
 // The service worker: the only part that talks to the app (ADR-0066). It wires Chrome's APIs
-// to the logic in conversation.ts, updates.ts and hourly.ts, which the tests drive directly.
-import {
-  DEFAULT_APP_URL,
-  NotCustomOrder,
-  StaleExtension,
-  appClient,
-  type MessageKind,
-} from "../api";
+// to the logic in send-flow.ts, updates.ts and hourly.ts, which the tests drive directly.
+import { DEFAULT_APP_URL, NotCustomOrder, StaleExtension, appClient } from "../api";
 import type { Replies, Request, Status } from "../messages";
-import { capture, rememberInsert } from "./conversation";
 import { runHourly, type TabResults } from "./hourly";
+import { sendFlow } from "./send-flow";
 import { chromeStore as store } from "./store";
 import { checkForUpdate } from "./updates";
 
@@ -17,28 +11,27 @@ const LOADED = chrome.runtime.getManifest().version_name ?? "dev";
 const VERSION_ALARM = "check-version"; // extension-updates.md: every five minutes
 const HOURLY_ALARM = "hourly-check";
 const ETSY_TABS = ["https://www.etsy.com/messages*", "https://www.etsy.com/your/orders/sold*"];
-const HANDOFF_MS = 2 * 3_600_000;
-const INSERT_MS = 60_000;
 // Under Chrome's 30-second idle stop: a pending timer doesn't keep the worker alive, so a
 // longer wait could die with the worker and leave the hourly tab open.
 const TAB_STEP_MS = 25_000;
 
-// The worker can be stopped mid-insert or mid-check, so these outlive it in storage.
-const insertingUntil = async () => (await store.get<number>("insertingUntil")) ?? 0;
+// The worker can be stopped mid-check, so this outlives it in storage.
 const hourlyTab = async () => (await store.get<number | null>("hourlyTab")) ?? null;
 
 const appUrl = async () => (await store.get<string>("appUrl")) ?? DEFAULT_APP_URL;
 const app = async () => appClient(await appUrl(), LOADED);
+const flow = async () => sendFlow({ app: await app(), store });
 
 async function update() {
+  const client = await app();
   return checkForUpdate({
-    app: await app(),
+    app: client,
     store,
     loaded: LOADED,
     now: Date.now,
     // After a beat, so the request that found the new build still gets its answer.
     reload: () => setTimeout(() => chrome.runtime.reload(), 500),
-    busy: async () => Date.now() < (await insertingUntil()),
+    busy: () => sendFlow({ app: client, store }).inserting(),
   });
 }
 
@@ -49,11 +42,6 @@ function describe(error: unknown): string {
   }
   if (error instanceof TypeError) return "The app isn't reachable. Is it running?";
   return error instanceof Error ? error.message : String(error);
-}
-
-async function handoffKind(receipt: number): Promise<MessageKind | undefined> {
-  const handoff = await store.get<{ kind: MessageKind; at: number }>(`handoff:${receipt}`);
-  return handoff && Date.now() - handoff.at < HANDOFF_MS ? handoff.kind : undefined;
 }
 
 function dataUrl(blob: Blob, bytes: Uint8Array): string {
@@ -88,6 +76,7 @@ function next<K extends keyof TabResults>(tab: number, kind: K): Promise<TabResu
 
 async function hourly(force: boolean) {
   const client = await app();
+  const sends = sendFlow({ app: client, store });
   return runHourly(
     {
       store,
@@ -108,7 +97,7 @@ async function hourly(force: boolean) {
         },
       },
       next,
-      capture: (receipt, messages) => capture({ app: client, store }, receipt, messages),
+      capture: (receipt, messages) => sends.captured(receipt, messages),
       health: (report) => client.health(report),
       ready: () => client.version(),
     },
@@ -136,6 +125,9 @@ async function status(): Promise<Status> {
   return { build: LOADED, appUrl: url, connected, detail, hourly: hourlyResult ?? null, nextHourly: alarm?.scheduledTime ?? null };
 }
 
+const OK = { ok: true } as const;
+const done = (step: Promise<void>) => step.then(() => OK);
+
 type Handlers = { [K in Request["type"]]: (request: Extract<Request, { type: K }>, sender: chrome.runtime.MessageSender) => Promise<Replies[K]> };
 
 const handlers: Handlers = {
@@ -143,7 +135,7 @@ const handlers: Handlers = {
     await update();
     const url = await appUrl();
     try {
-      const order = await (await app()).order(receipt, await handoffKind(receipt));
+      const order = await (await app()).order(receipt, await (await flow()).kindFor(receipt));
       const updatedAt = (await store.get<number>("updatedAt")) ?? 0;
       return { ok: true, order, appUrl: url, updated: Date.now() - updatedAt < 2 * 60_000 };
     } catch (error) {
@@ -153,7 +145,7 @@ const handlers: Handlers = {
   async attachments({ receipt }) {
     try {
       const client = await app();
-      const order = await client.order(receipt, await handoffKind(receipt));
+      const order = await client.order(receipt, await (await flow()).kindFor(receipt));
       const files = await Promise.all(
         order.attachments.map(async ({ role, url }) => {
           const blob = await client.image(url);
@@ -167,32 +159,28 @@ const handlers: Handlers = {
       return { ok: false, error: describe(error) };
     }
   },
-  async insertStarted() {
-    await store.set("insertingUntil", Date.now() + INSERT_MS);
-    return { ok: true };
-  },
-  async insertEnded({ receipt, kind, ok }) {
-    await store.set("insertingUntil", 0);
-    if (ok) await rememberInsert(store, receipt, kind);
-    void update(); // a reload the insert held back
-    return { ok: true };
-  },
   async captured({ receipt, messages }) {
     try {
       await update();
-      const report = await capture({ app: await app(), store }, receipt, messages);
-      if (receipt !== null && report.sent.some((s) => s.kind !== null)) {
-        await store.set(`handoff:${receipt}`, null);
-      }
-      return { ok: true, report };
+      return { ok: true, report: await (await flow()).captured(receipt, messages) };
     } catch (error) {
       return { ok: false, error: describe(error) };
     }
   },
-  async handoff({ receipt, kind }) {
-    await store.set(`handoff:${receipt}`, { kind, at: Date.now() });
-    return { ok: true };
+  handoff: async ({ receipt, kind }) => done((await flow()).handedOff(receipt, kind)),
+  async insertStarted({ receipt, messages }) {
+    try {
+      return { ok: true, report: await (await flow()).insertStarted(receipt, messages) };
+    } catch (error) {
+      return { ok: false, error: describe(error) };
+    }
   },
+  async insertEnded({ receipt, kind, ok }) {
+    await (await flow()).insertEnded(receipt, kind, ok);
+    void update(); // a reload the insert held back
+    return OK;
+  },
+  undone: async ({ receipt }) => done((await flow()).undone(receipt)),
   status,
   checkNow: () => hourly(true),
   async setAppUrl({ url }) {
@@ -203,12 +191,12 @@ const handlers: Handlers = {
   },
   async openApp({ path }) {
     await chrome.tabs.create({ url: (await appUrl()) + (path ?? "/orders") });
-    return { ok: true };
+    return OK;
   },
   async refreshResult(request, sender) {
     const waiter = sender.tab?.id === undefined ? undefined : waiters.get(sender.tab.id);
     if (waiter?.kind === request.kind) waiter.resolve(request.data);
-    return { ok: true };
+    return OK;
   },
 };
 

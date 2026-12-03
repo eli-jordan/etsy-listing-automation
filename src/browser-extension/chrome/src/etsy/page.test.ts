@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import conversation from "./fixtures/conversation.html?raw";
 import inbox from "./fixtures/inbox.html?raw";
 import newPhoto from "./fixtures/conversation-new-photo.html?raw";
 import sentProof from "./fixtures/sent-proof.html?raw";
 import {
+  inboxLoaded,
   insertProof,
   listInbox,
   markUnread,
@@ -12,7 +13,9 @@ import {
   readThread,
   receiptOnPage,
   route,
+  threadLoaded,
   undoInsert,
+  watchThread,
 } from "./page";
 
 const NOW = new Date(2026, 11, 3, 12, 0); // Thu, Dec 3 2026, local time
@@ -287,5 +290,43 @@ describe("insert proof", () => {
 
     expect(document.querySelectorAll('button[aria-label^="Remove "]')).toHaveLength(0);
     expect(document.querySelector("textarea")!.value).toBe("");
+  });
+});
+
+describe("waiting on Etsy's page", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("finds the thread and the inbox once Etsy renders them, and gives up after a while", async () => {
+    load("");
+    const brief = { ...fast, timeoutMs: 20 };
+    expect(await threadLoaded(document, brief)).toBeNull();
+    expect(await inboxLoaded(document, brief)).toBeNull();
+
+    load(conversation);
+    expect(await threadLoaded(document, fast)).not.toBeNull();
+    load(inbox);
+    expect(await inboxLoaded(document, fast)).not.toBeNull();
+  });
+
+  it("calls back when the thread shows a new message, until it stops watching", () => {
+    vi.useFakeTimers();
+    load(conversation);
+    const onNew = vi.fn();
+    const stop = watchThread(document, onNew, { stepMs: 2000 });
+    const list = document.querySelector(".scrolling-message-list")!;
+    const addRow = () => list.append(list.lastElementChild!.cloneNode(true));
+
+    vi.advanceTimersByTime(2000);
+    expect(onNew).not.toHaveBeenCalled();
+    addRow();
+    vi.advanceTimersByTime(2000);
+    expect(onNew).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(2000);
+    expect(onNew).toHaveBeenCalledOnce();
+
+    stop();
+    addRow();
+    vi.advanceTimersByTime(4000);
+    expect(onNew).toHaveBeenCalledOnce();
   });
 });

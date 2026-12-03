@@ -2593,6 +2593,39 @@
         "title": "BuyerMessagesResponse",
         "type": "object"
       },
+      "BuyerReading": {
+        "additionalProperties": false,
+        "description": "How a buyer message reads now: the seller's last *Not right?*, else the classify run's\nreading.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "classification": {
+            "enum": [
+              "approval",
+              "changes",
+              "question",
+              "note"
+            ],
+            "title": "Classification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "action"
+        ],
+        "title": "BuyerReading",
+        "type": "object"
+      },
       "CalibrationSaveRequest": {
         "additionalProperties": false,
         "description": "A single recoverable calibration transaction.",
@@ -3493,6 +3526,13 @@
             "title": "Free Revisions",
             "type": "integer"
           },
+          "kittl_reserve_per_day": {
+            "default": 10,
+            "description": "Kittl credits a day the seller keeps for using Kittl by hand. When Kittl comes before Kie\nand its monthly credits left, shared over the days until they renew, fall below this, the\nskill tries Kie first. 0 turns the check off.",
+            "minimum": 0.0,
+            "title": "Kittl Reserve Per Day",
+            "type": "integer"
+          },
           "messages": {
             "additionalProperties": {
               "type": "string"
@@ -3930,6 +3970,65 @@
         "title": "DesignSummary",
         "type": "object"
       },
+      "DesignTools": {
+        "additionalProperties": false,
+        "description": "What the Design editor and the Mockup dialog may do now (interactions, *Design editor*\nand *Design and versions*).",
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_generate": {
+            "title": "Can Generate",
+            "type": "boolean"
+          },
+          "can_pick": {
+            "title": "Can Pick",
+            "type": "boolean"
+          },
+          "design_lock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Lock"
+          },
+          "edit_pills": {
+            "title": "Edit Pills",
+            "type": "boolean"
+          },
+          "mockup_lock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mockup Lock"
+          },
+          "revision_line": {
+            "title": "Revision Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edit_pills",
+          "design_lock",
+          "mockup_lock",
+          "can_edit",
+          "can_generate",
+          "can_pick",
+          "revision_line"
+        ],
+        "title": "DesignTools",
+        "type": "object"
+      },
       "DesiredImageSnapshot": {
         "description": "One manifest entry, as this run wants to send it.",
         "properties": {
@@ -4186,6 +4285,25 @@
           "cost"
         ],
         "title": "EditorModel",
+        "type": "object"
+      },
+      "EntryPhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "alt"
+        ],
+        "title": "EntryPhoto",
         "type": "object"
       },
       "EtsyActivateStagePlanDTO": {
@@ -7894,12 +8012,23 @@
       "OrderPage": {
         "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
         "properties": {
+          "change_request": {
+            "title": "Change Request",
+            "type": "string"
+          },
           "colour_slug": {
             "title": "Colour Slug",
             "type": "string"
           },
           "editor": {
             "$ref": "#/components/schemas/DesignEditorFacts"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            },
+            "title": "Entries",
+            "type": "array"
           },
           "listing_mockup": {
             "anyOf": [
@@ -7954,6 +8083,8 @@
           "presentation",
           "stages",
           "timeline",
+          "entries",
+          "change_request",
           "runs",
           "editor"
         ],
@@ -8090,6 +8221,18 @@
             "title": "Status",
             "type": "string"
           },
+          "tone": {
+            "enum": [
+              "accent",
+              "ok",
+              "warn",
+              "error",
+              "neutral",
+              "busy"
+            ],
+            "title": "Tone",
+            "type": "string"
+          },
           "variant": {
             "$ref": "#/components/schemas/Variant"
           }
@@ -8104,6 +8247,7 @@
           "answers",
           "status",
           "label",
+          "tone",
           "group",
           "next",
           "photo"
@@ -9273,14 +9417,39 @@
           "stage_warning": {
             "title": "Stage Warning",
             "type": "boolean"
+          },
+          "tone": {
+            "enum": [
+              "accent",
+              "ok",
+              "warn",
+              "error",
+              "neutral",
+              "busy"
+            ],
+            "title": "Tone",
+            "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/DesignTools"
+          },
+          "version_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Version Labels",
+            "type": "object"
           }
         },
         "required": [
           "label",
+          "tone",
           "group",
           "stage",
           "stage_warning",
-          "next"
+          "next",
+          "tools",
+          "version_labels"
         ],
         "title": "Presentation",
         "type": "object"
@@ -11017,6 +11186,28 @@
         "title": "Sample",
         "type": "object"
       },
+      "SampleChoice": {
+        "additionalProperties": false,
+        "description": "One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``.",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "proof": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Proof",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "proof"
+        ],
+        "title": "SampleChoice",
+        "type": "object"
+      },
       "SampleRun": {
         "description": "A ``samples`` design run as the Customisation tab shows it.",
         "properties": {
@@ -11618,6 +11809,12 @@
             "default": false,
             "description": "A UI plan or apply holds this listing: the editor asks again\nuntil the deploy lets it go.",
             "title": "Deploying",
+            "type": "boolean"
+          },
+          "has_design": {
+            "default": false,
+            "description": "Whether the run has an image to look at, whatever else fails: the selected design,\nor on a custom listing a sample proof or the style reference. AI Mode's *A sample or\nstyle reference* requirement shows it.",
+            "title": "Has Design",
             "type": "boolean"
           },
           "ready": {
@@ -13009,6 +13206,16 @@
             ],
             "title": "Colour"
           },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "template": {
             "title": "Template",
             "type": "string"
@@ -13270,6 +13477,138 @@
           "status"
         ],
         "title": "TemplateSummary",
+        "type": "object"
+      },
+      "TimelineEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "at_checkout": {
+            "default": false,
+            "title": "At Checkout",
+            "type": "boolean"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "icon": {
+            "enum": [
+              "buyer",
+              "seller",
+              "etsy",
+              "app",
+              "warning"
+            ],
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "order",
+              "buyer_message",
+              "seller_message",
+              "app",
+              "agent_run",
+              "warning",
+              "status",
+              "changed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "photos": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EntryPhoto"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuyerReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "array"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "who",
+          "icon"
+        ],
+        "title": "TimelineEntry",
         "type": "object"
       },
       "Tracking": {

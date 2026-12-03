@@ -963,10 +963,20 @@ model with a schema version, a per-order lock and an atomic snapshot write;
 events append under the same lock and a reader tolerates a torn last line.
 Every status change goes through one transition table,
 `core/orders/transitions.py`; nothing else writes `status`, and the store
-refuses a status change that comes without its status event.
+refuses a status change that comes without its status event. The same table
+answers questions (`allows`, `deadline_due`, `blocked_on`, `revisions`), so jobs,
+routes and the presentation ask it instead of keeping their own status sets.
+`core/orders/events.py` names each event kind as a typed variant: writers build
+one, and `Event.body` reads a stored line as one. Old lines keep reading because
+a variant keeps keys it doesn't name and a line no variant reads is kept as it
+is; nothing rewrites the log. `core/orders/log.py` (`OrderLog`) is the one place
+that asks the log (a message's reading, the pending draft, missing attachments,
+the last move to a status).
 `core/orders/presentation.py` maps the internal states to what the seller
-sees (label, Needs you / Waiting / Done, the stepper stage and the Next card),
-so the API and the UI agree. The daily `retention` job
+sees (label, tone, Needs you / Waiting / Done, the stepper stage, the Next card,
+the Design editor and Mockup dialog locks and the version labels), and
+`core/orders/timeline.py` turns the log into the timeline's entries, so the API
+and the UI agree and the UI keeps no rules of its own. The daily `retention` job
 (`core/application/orders/retention.py`) clears an order 90 days after it closed on
 delivery, or after it was cancelled: it deletes `photo/`, `versions/` and `proofs/` and the one-off product
 Printify made for the order, keeps `order.json`, `events.jsonl`, the run records and
@@ -1188,10 +1198,14 @@ else a drafted reminder or printing notice not yet sent, else the status's),
 the design and proof-mockup URLs, and the buyer's latest reply as the app read
 it (`core/application/orders/panel.py`). `POST /messages` records captured
 messages once by Etsy message id and queues a `classify` run for new buyer
-messages on an order waiting on the buyer (`orders/replies.py`); the run's end
-applies the reply transition and, for changes within the free revisions, an
-`edit` run on the change notes (`design_runs.apply_reply`); the reading is an
-`app` event naming the message ids, since messages are never rewritten.
+messages on an order waiting on the buyer. `orders/buyer_replies.py` owns a
+reply from there: capture, whether it is still unread (its classify run in
+hand), and applying a reading, the classify run's (design runs hand it the
+run's output) or the seller's *Not right?*: the reply transition and, for
+changes within the free revisions, an `edit` run on the change notes. It asks
+for runs through a small `ReplyRuns` port that `design_runs.QueuedReplyRuns`
+fills, so its tests need no T3 Code or queue threads. A reading is an `app`
+event naming the messages, since messages are never rewritten.
 `POST /sent` applies what the seller sent once: a proof runs `proof_sent` from
 Etsy's send time and keeps `proofs/<n>/` (`orders/proofs.py`). `POST /health`
 keeps the last capture report in `.state/extension-health.json` and raises an

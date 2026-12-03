@@ -52,7 +52,7 @@ def _reason(
     workspace: Workspace, providers: list[AiProvider] = READY, *, draft_brief: bool = True
 ) -> str | None:
     return unready_reason(
-        workspace, workspace.load_listing(LISTING), providers, draft_brief=draft_brief
+        workspace, workspace.load_listing(LISTING), providers, name=LISTING, draft_brief=draft_brief
     )
 
 

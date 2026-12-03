@@ -2,6 +2,7 @@
 transition table that changes an order's status, and how each status reads to
 the seller."""
 
+from etsy_listings.core.orders.events import EventBody, EventKind
 from etsy_listings.core.orders.model import (
     SCHEMA,
     STATUSES,
@@ -9,7 +10,6 @@ from etsy_listings.core.orders.model import (
     BlockedReason,
     Deadlines,
     Event,
-    EventKind,
     Order,
     OrderMockup,
     ProofSent,
@@ -29,6 +29,7 @@ __all__ = [
     "BlockedReason",
     "Deadlines",
     "Event",
+    "EventBody",
     "EventKind",
     "Order",
     "OrderMockup",

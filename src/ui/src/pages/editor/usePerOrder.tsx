@@ -3,7 +3,7 @@ import { styleReferenceUrl } from "../../api/customListings";
 import { listSamples, type Sample } from "../../api/samples";
 import type { ListingDetail } from "../../types";
 import { TurnOffDialog } from "./DesignSource";
-import { EMPTY_CUSTOM, keptSetup, NO_PICK, type SamplePick, type SetupCounts } from "./perOrder";
+import { EMPTY_CUSTOM, keptSetup, type SetupCounts } from "./perOrder";
 import type { PerOrderPreview } from "./VariantsTab";
 
 export interface PerOrder {
@@ -13,11 +13,11 @@ export interface PerOrder {
   styleReference: string | null;
   styleUrl: string | null;
   openCustomisation: () => void;
+  /** The listing's samples while it designs per order, which its mockups print; `null`
+   * otherwise and until they load. */
+  samples: Sample[] | null;
   /** The Variants tab's `perOrder`, only while the listing designs per order. */
   variants: { perOrder?: PerOrderPreview };
-  /** Add sample was pressed under the Variants stage: the samples panel opens its form. */
-  addingSample: boolean;
-  sampleFormOpened: () => void;
   dialog: ReactNode;
 }
 
@@ -59,9 +59,7 @@ export function usePerOrder({
 }): PerOrder {
   const custom = detail.kind === "custom";
   const samples = useListingSamples(detail.name, custom, tab);
-  const [pick, setPick] = useState<SamplePick>(NO_PICK);
   const [kept, setKept] = useState<string[] | null>(null);
-  const [addingSample, setAddingSample] = useState(false);
   const ref = detail.custom?.style_reference ?? null;
 
   function pickKind(next: ListingDetail["kind"]) {
@@ -81,21 +79,12 @@ export function usePerOrder({
     styleReference: ref,
     styleUrl: ref !== null && detail.name !== "" ? styleReferenceUrl(detail.name, ref) : null,
     openCustomisation,
+    samples,
     variants: custom
       ? {
-          perOrder: {
-            samples,
-            pick,
-            onPick: setPick,
-            onAddSample: () => {
-              setAddingSample(true);
-              openCustomisation();
-            },
-          },
+          perOrder: { samples },
         }
       : {},
-    addingSample,
-    sampleFormOpened: () => setAddingSample(false),
     dialog: kept !== null && (
       <TurnOffDialog
         listing={detail.name}

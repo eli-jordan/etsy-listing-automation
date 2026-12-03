@@ -165,30 +165,30 @@ def test_a_listing_deployed_as_its_kind_cannot_switch(
     assert "Make a new listing" in (custom.get_attribute("title") or "")
 
 
-def test_preview_with_picks_the_sample_and_the_proof_the_stage_prints(
+def test_the_stage_prints_the_newest_sample_proof_with_no_picker(
     page, calibrator_server: str, workspace_root: Path
 ) -> None:
     _make_custom(workspace_root)
     _seed_samples(workspace_root)
     _open(page, calibrator_server)
-    samples = page.get_by_role("radiogroup", name="Sample")
-    samples.get_by_role("radio").first.wait_for()
+    stage = _stage(page)
+    page.wait_for_function(
+        "(document.querySelector('.variants-preview .preview-stage img')?.src ?? '')"
+        ".includes('samples')"
+    )
 
-    first = unquote(_stage(page).get_attribute("src") or "")
-    assert "listings/take-a-hike/samples/s1/proofs/v1.png" in first
-
-    samples.get_by_role("radio", name="Golden, BISCUIT").click()
-    page.get_by_role("radiogroup", name="Proof").get_by_role("radio", name="GPT Image 2").click()
-    shown = unquote(_stage(page).get_attribute("src") or "")
-    assert "samples/s2/proofs/v2.png" in shown
+    shown = unquote(stage.get_attribute("src") or "")
+    assert "listings/take-a-hike/samples/s1/proofs/v1.png" in shown
     assert "colour=black" in shown
+    assert page.get_by_text("Preview with").count() == 0
+    assert page.get_by_role("radiogroup", name="Sample").count() == 0
     page.wait_for_function(
         "document.querySelector('.variants-preview .preview-stage img').naturalWidth > 0"
     )
 
     page.get_by_role("button", name="Preview ivory").click()
     assert "colour=ivory" in (_stage(page).get_attribute("src") or "")
-    assert "samples/s2/proofs/v2.png" in unquote(_stage(page).get_attribute("src") or "")
+    assert "samples/s1/proofs/v1.png" in unquote(_stage(page).get_attribute("src") or "")
     assert "kind: custom" not in str(_written(workspace_root).get("design"))
 
 
@@ -204,11 +204,8 @@ def test_with_no_samples_the_stage_shows_where_the_design_prints(
     page.wait_for_function(
         "document.querySelector('.variants-preview .preview-stage img').naturalWidth > 0"
     )
-    assert page.get_by_role("radiogroup", name="Sample").get_by_role("radio").count() == 0
-
-    page.get_by_role("button", name="Add sample").click()
-    assert "seg-opt--on" in (_tab(page, "Customisation").get_attribute("class") or "")
-    assert page.get_by_role("button", name="Save sample").is_visible()
+    assert page.get_by_text("Preview with").count() == 0
+    assert page.get_by_role("button", name="Add sample").count() == 0
 
 
 def test_a_new_listing_from_the_dashboard_can_design_per_order(
@@ -238,10 +235,11 @@ def test_the_switch_card_and_samples_fit_a_phone(
     assert_mobile_page_fits(page)
     card = page.locator(".design-source__summary")
     assert card.get_by_role("button", name="Edit in Customisation").is_visible()
-    samples = page.get_by_role("radiogroup", name="Sample")
-    samples.scroll_into_view_if_needed()
-    samples.get_by_role("radio", name="Calico, SIR WAFFLES").click()
-    assert "samples/s3/proofs/v1.png" in unquote(_stage(page).get_attribute("src") or "")
+    page.wait_for_function(
+        "(document.querySelector('.variants-preview .preview-stage img')?.src ?? '')"
+        ".includes('samples')"
+    )
+    assert "samples/s1/proofs/v1.png" in unquote(_stage(page).get_attribute("src") or "")
     assert_mobile_page_fits(page)
 
     _switch(page).get_by_role("radio", name="One design file").click()

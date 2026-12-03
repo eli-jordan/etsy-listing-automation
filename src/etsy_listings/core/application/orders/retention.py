@@ -28,6 +28,8 @@ from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders.events import AppNote
+from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.runs import BUDGET_FILE, LEDGER_FILE, RUN_FILE
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -84,7 +86,7 @@ def close_unreported(store: OrderStore, *, now: datetime) -> None:
             continue
         days = CLOSE_UNREPORTED_AFTER.days
         note = f"Closed: no delivery was reported in the {days} days after the last shipment."
-        store.append(order.receipt, new_event("app", now, note=note))
+        store.append(order.receipt, new_event(AppNote(note=note), now))
 
 
 def _last_shipment(store: OrderStore, order: Order) -> datetime | None:
@@ -93,12 +95,7 @@ def _last_shipment(store: OrderStore, order: Order) -> datetime | None:
     pushed = [t.at for t in order.tracking if t.at is not None]
     if pushed:
         return max(pushed)
-    moves = [
-        e.at
-        for e in store.events(order.receipt)
-        if e.kind == "status" and e.payload.get("to") == "shipped"
-    ]
-    return moves[-1] if moves else None
+    return OrderLog(store.events(order.receipt)).last_moved_to("shipped")
 
 
 def _finished_at(store: OrderStore, order: Order) -> datetime | None:
@@ -106,12 +103,7 @@ def _finished_at(store: OrderStore, order: Order) -> datetime | None:
     package delivered) or was cancelled."""
     if order.status not in ("closed", "cancelled"):
         return None
-    closings = [
-        e.at
-        for e in store.events(order.receipt)
-        if e.kind == "status" and e.payload.get("to") == order.status
-    ]
-    return closings[-1] if closings else None
+    return OrderLog(store.events(order.receipt)).last_moved_to(order.status)
 
 
 def _clear(
@@ -137,7 +129,7 @@ def _clear(
     if not _delete_product(workspace, order, orders, products):
         return
     store.update(order.receipt, lambda o: o.model_copy(update={"buyer_data_deleted_at": now}))
-    store.append(order.receipt, new_event("app", now, note=_note(order)))
+    store.append(order.receipt, new_event(AppNote(note=_note(order)), now))
 
 
 def _run_buyer_files(runs: Path) -> list[Path]:

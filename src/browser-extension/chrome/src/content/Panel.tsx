@@ -1,10 +1,10 @@
 // The Studio assist panel on an Etsy conversation (interactions, *Etsy extension*; frame
 // **Etsy extension**): proof ready, proof inserted, reply captured. It never sends: the seller
-// presses Etsy's Send, and the next capture reports what went out.
+// presses Etsy's Send, and the next capture reports what went out. The service worker keeps
+// the send flow (background/send-flow.ts); the panel reports each step and renders the state.
 import { useCallback, useEffect, useState } from "react";
 import type { ExtensionOrder } from "../api";
-import { insertProof, messageCount, readThread, receiptOnPage, undoInsert, waitFor } from "../etsy/page";
-import { SEL } from "../etsy/selectors";
+import { insertProof, readThread, receiptOnPage, threadLoaded, undoInsert, watchThread } from "../etsy/page";
 import { ask, type Replies } from "../messages";
 import { AppMark } from "../shared";
 
@@ -36,9 +36,7 @@ export function Panel({ receipt, docked }: { receipt: number; docked: boolean })
 
   const load = useCallback(async () => setShown(await ask({ type: "order", receipt })), [receipt]);
 
-  const capture = useCallback(async () => {
-    const messages = readThread(document, new Date()) ?? [];
-    const result = await ask({ type: "captured", receipt, messages });
+  const settle = useCallback(async (result: Replies["captured"]) => {
     if (!result.ok) setError(result.error);
     else {
       setCapturedAt(Date.now());
@@ -46,11 +44,16 @@ export function Panel({ receipt, docked }: { receipt: number; docked: boolean })
     }
     await load();
     return result.ok;
-  }, [receipt, load]);
+  }, [load]);
+
+  const capture = useCallback(async () => {
+    const messages = readThread(document, new Date()) ?? [];
+    return settle(await ask({ type: "captured", receipt, messages }));
+  }, [receipt, settle]);
 
   // Opening the page captures the buyer's latest messages (design.md, *Assist mode*).
   useEffect(() => {
-    void waitFor(() => document.querySelector(SEL.messageList)).then(capture);
+    void threadLoaded(document).then(capture);
   }, [capture]);
 
   // Etsy's page can't load the app's http://localhost images, so they come as data URLs.
@@ -67,24 +70,18 @@ export function Panel({ receipt, docked }: { receipt: number; docked: boolean })
   // After an insert, a new message in the thread is the seller's Send.
   useEffect(() => {
     if (!inserted) return;
-    let seen = messageCount(document);
-    const timer = setInterval(() => {
-      const count = messageCount(document);
-      if (count > seen) void capture();
-      seen = count;
-    }, 2000);
-    return () => clearInterval(timer);
+    return watchThread(document, () => void capture());
   }, [inserted, capture]);
 
   async function insert(order: ExtensionOrder) {
     setBusy(true);
     setError(null);
-    // The seller messages already there must be on record as history first, or the sent
-    // proof would be taken for history too and never reach /sent.
-    if (!(await capture())) return setBusy(false);
+    // The service worker holds back a reload and captures the thread first, so the seller
+    // messages already there go on record as history, not as this send.
+    const messages = readThread(document, new Date()) ?? [];
+    if (!(await settle(await ask({ type: "insertStarted", receipt, messages })))) return setBusy(false);
     const kind = order.message?.kind ?? null;
     const text = order.message?.text ?? "";
-    await ask({ type: "insertStarted" }); // holds back a reload (extension-updates.md)
     const where = location.pathname;
     const stillHere = () => location.pathname === where && receiptOnPage(document) === receipt;
     const result = await insertProof(document, { files: files.map(toFile), text }, { stillHere });
@@ -100,8 +97,7 @@ export function Panel({ receipt, docked }: { receipt: number; docked: boolean })
   function undo() {
     if (inserted) undoInsert(document, inserted.names);
     setInserted(null);
-    // What the seller sends next is their own message, not the proof.
-    void ask({ type: "insertEnded", receipt, kind: null, ok: true });
+    void ask({ type: "undone", receipt }); // what the seller sends next is their own message
   }
 
   const openApp = (path?: string) => void ask(path ? { type: "openApp", path } : { type: "openApp" });

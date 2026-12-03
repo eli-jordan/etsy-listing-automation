@@ -166,6 +166,7 @@ export const staleAiSeo: AiSeoMode = {
   cancel: noop,
   failure: null,
   startedAt: null,
+  recheck: noop,
   run: {
     phase: "idle",
     busy: false,

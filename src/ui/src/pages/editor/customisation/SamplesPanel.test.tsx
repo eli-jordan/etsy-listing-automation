@@ -117,7 +117,7 @@ describe("the sample form", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
 
     const form = screen.getByRole("dialog", { name: "Add sample" });
-    expect(within(form).getByRole("button", { name: /Upload a photo/ })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: /Drop a photo here/ })).toBeInTheDocument();
     expect(within(form).getByLabelText(/Name on the shirt/)).toHaveAttribute("maxlength", "12");
 
     rerenderWith([PHOTO, NAME, SHAPE]);
@@ -156,6 +156,22 @@ describe("the sample form", () => {
       }),
     );
     expect(await screen.findByText("Not run")).toBeInTheDocument();
+  });
+
+  it("takes a photo dropped on the empty photo field, and ignores a file that isn't one", async () => {
+    renderPanel(pageOf([]), [PHOTO, NAME]);
+    fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
+    const form = screen.getByRole("dialog", { name: "Add sample" });
+    const drop = within(form).getByRole("button", { name: /Drop a photo here/ });
+
+    const text = new File(["x"], "notes.txt", { type: "text/plain" });
+    fireEvent.drop(drop, { dataTransfer: { files: [text] } });
+    expect(within(form).queryByRole("img", { name: "Sample photo" })).toBeNull();
+
+    const photo = new File(["x"], "pet.png", { type: "image/png" });
+    fireEvent.dragOver(drop, { dataTransfer: { files: [photo] } });
+    fireEvent.drop(drop, { dataTransfer: { files: [photo] } });
+    expect(await within(form).findByRole("img", { name: "Sample photo" })).toBeInTheDocument();
   });
 
   it("edits a sample's inputs, keeping its photo", async () => {
@@ -330,5 +346,88 @@ describe("the run bar", () => {
     const link = await screen.findByRole("link", { name: /Agent session/ });
     expect(link).toHaveAttribute("href", "https://app.t3.codes/threads/t");
     expect(link.getAttribute("title")).toMatch(/^Last run /);
+  });
+
+  it("Agent session links the working run's thread once the app has found it", async () => {
+    const working = {
+      id: "samples-western-pet-tee-2",
+      listing: "western-pet-tee",
+      job: "samples" as const,
+      notes: "",
+      state: "running" as const,
+      queued_at: AT,
+      started_at: AT,
+      ended_at: null,
+      thread_id: null,
+      link: null,
+      versions: [],
+      log: [],
+      summary: null,
+      spend: null,
+      error: null,
+    };
+    const older = { ...working, id: "samples-western-pet-tee-1", state: "finished" as const };
+    const session = { ...older, thread_id: "old", link: "https://app.t3.codes/threads/old" };
+    const list = vi
+      .spyOn(samplesApi, "listSamples")
+      .mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working, session }))
+      .mockResolvedValue(
+        pageOf([sample("s1", "Golden")], {
+          run: { ...working, thread_id: "t2", link: "https://app.t3.codes/threads/t2" },
+          session,
+        }),
+      );
+    render(<SamplesPanel listing="western-pet-tee" custom={custom()} colours={["ivory"]} />);
+
+    expect(await screen.findByText("1 × 2 proofs")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Agent session/ })).not.toBeInTheDocument();
+
+    const link = await screen.findByRole("link", { name: /Agent session/ }, { timeout: 4000 });
+    expect(link).toHaveAttribute("href", "https://app.t3.codes/threads/t2");
+    expect(list.mock.calls.length).toBeGreaterThan(1);
+  });
+});
+
+describe("removing a sample", () => {
+  const media = [
+    { template: "flat-lay-01", colour: "black", sample: { id: "s1", proof: "v2" } },
+    { template: "flat-lay-01", colour: "ivory", sample: { id: "s2", proof: "v1" } },
+  ];
+
+  function renderWithGallery() {
+    vi.spyOn(samplesApi, "listSamples").mockResolvedValue(
+      pageOf([sample("s1", "Golden"), sample("s2", "Calico")]),
+    );
+    return vi.spyOn(samplesApi, "removeSample").mockResolvedValue(pageOf([sample("s2", "Calico")]));
+  }
+
+  it("warns which listing images print it before removing it", async () => {
+    const remove = renderWithGallery();
+    render(
+      <SamplesPanel
+        listing="western-pet-tee"
+        custom={custom()}
+        colours={["ivory"]}
+        media={media}
+      />,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Remove Golden?" });
+    expect(dialog).toHaveTextContent("1 listing image prints its proof: flat-lay-01 · black.");
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove sample" }));
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("western-pet-tee", "s1"));
+  });
+
+  it("removes one no listing image prints at once", async () => {
+    const remove = renderWithGallery();
+    render(<SamplesPanel listing="western-pet-tee" custom={custom()} colours={["ivory"]} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("western-pet-tee", "s1"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

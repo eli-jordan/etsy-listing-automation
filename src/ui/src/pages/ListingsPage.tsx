@@ -22,13 +22,7 @@ import {
   type Gesture,
   LIFECYCLE_OF,
 } from "./listingLifecycle";
-import {
-  CustomTag,
-  KindFilter,
-  NewListingMenu,
-  OrdersLink,
-  PhoneKindSwitch,
-} from "./listings/customListings";
+import { CustomTag, KindFilter, OrdersLink, PhoneKindSwitch } from "./listings/customListings";
 import { isKind, KINDS, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { PhoneListingList, PhoneStatusChips } from "./phoneLists/PhoneListingList";
@@ -337,9 +331,8 @@ export function ListingsPage() {
             names={candidateNames(listings ?? [])}
             onDeploy={() => void startBatchPlan()}
           />
-          {/* A phone keeps one button: a custom listing is set up on the computer. */}
-          {!floatingNew && !isPhone && <NewListingMenu />}
-          {!floatingNew && isPhone && (
+          {/* The editor's design switch picks one design file or designed per order. */}
+          {!floatingNew && (
             <button
               type="button"
               className="btn btn-primary"

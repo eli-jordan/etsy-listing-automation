@@ -4,7 +4,7 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
 import { listingDesign, mockupPreviewUrl } from "../../../api/mockupPreviews";
 import {
@@ -24,6 +24,9 @@ import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
 import { useProofColour } from "../../../mockups/useProofColour";
 import { PhoneScreen } from "../../../phone/PhoneScreen";
 import { useIsPhone } from "../../../phone/usePhone";
+import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import type { MediaEntry } from "../../../types";
+import { imagesUsing } from "../gallerySamples";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
 
@@ -42,15 +45,13 @@ export function SamplesPanel({
   listing,
   custom,
   colours,
-  addOnOpen = false,
-  onAddOpened,
+  media = [],
 }: {
   listing: string;
   custom: CustomListing;
   colours: string[];
-  /** Open on Add sample's form, as **Add sample** under the Variants preview asks. */
-  addOnOpen?: boolean;
-  onAddOpened?: () => void;
+  /** The listing's gallery, whose mockups each print a sample's proof. */
+  media?: readonly MediaEntry[];
 }) {
   const [page, setPage] = useState<SamplesPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +62,7 @@ export function SamplesPanel({
   const [open, setOpen] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [actualSize, setActualSize] = useState(false);
+  const [removing, setRemoving] = useState<{ sample: Sample; images: string[] } | null>(null);
   const working = isWorking(page?.run ?? null);
   const phone = useIsPhone();
 
@@ -73,18 +75,12 @@ export function SamplesPanel({
     }
   }, []);
 
-  const addOnLoad = useRef(addOnOpen);
-  const added = useRef(onAddOpened);
   useEffect(() => {
     let live = true;
     listSamples(listing).then(
       (loaded) => {
         if (!live) return;
         setPage(loaded);
-        if (!addOnLoad.current) return;
-        addOnLoad.current = false;
-        setDraft(blankDraft(loaded.samples.length));
-        added.current?.();
       },
       (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
     );
@@ -212,7 +208,11 @@ export function SamplesPanel({
               photo: null,
             })
           }
-          onRemove={() => void act(() => removeSample(listing, current.id))}
+          onRemove={() => {
+            const images = imagesUsing(media, current.id);
+            if (images.length === 0) void act(() => removeSample(listing, current.id));
+            else setRemoving({ sample: current, images });
+          }}
           onOpen={(proof, kind) => setOpen(itemId(current, proof, kind))}
         />
       ) : (
@@ -251,6 +251,17 @@ export function SamplesPanel({
           onClose={() => setOpen(null)}
         />
       )}
+      {removing !== null && (
+        <RemoveUsedSampleDialog
+          sample={removing.sample}
+          images={removing.images}
+          onConfirm={() => {
+            setRemoving(null);
+            void act(() => removeSample(listing, removing.sample.id));
+          }}
+          onCancel={() => setRemoving(null)}
+        />
+      )}
     </>
   );
 }
@@ -287,10 +298,23 @@ function RunBar({
         {working ? "Generating…" : "Generate"}
       </button>
       {working ? (
-        <span className="ls-busy" role="status">
-          <span className="ls-busy__dot" aria-hidden="true" />
-          {count} × {proofs} proofs
-        </span>
+        <>
+          <span className="ls-busy" role="status">
+            <span className="ls-busy__dot" aria-hidden="true" />
+            {count} × {proofs} proofs
+          </span>
+          {page.run?.link && (
+            <a
+              className="le-link"
+              href={page.run.link}
+              target="_blank"
+              rel="noreferrer"
+              title="Opens this run's T3 thread while it works"
+            >
+              Agent session <ArrowSquareOutIcon aria-hidden="true" />
+            </a>
+          )}
+        </>
       ) : (
         <SessionLink session={page.session} disabled={count === 0} onOpen={onSession} />
       )}
@@ -595,4 +619,32 @@ function textAnswers(s: Sample, custom: CustomListing): Record<string, string> {
 
 function ranAt(iso: string): string {
   return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** Removing a sample a gallery image prints leaves that image without one: the deploy then
+ * waits until another sample is chosen for it on the Listing Images tab. */
+export function RemoveUsedSampleDialog({
+  sample,
+  images,
+  onConfirm,
+  onCancel,
+}: {
+  sample: Sample;
+  images: string[];
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  const count = images.length === 1 ? "1 listing image" : `${images.length} listing images`;
+  return (
+    <ConfirmDialog
+      title={`Remove ${sample.label}?`}
+      confirmLabel="Remove sample"
+      onConfirm={onConfirm}
+      onCancel={onCancel}
+    >
+      <p>
+        {`${count} print${images.length === 1 ? "s" : ""} its proof: ${images.join(", ")}. Choose another sample for ${images.length === 1 ? "it" : "them"} on the Listing Images tab before you deploy.`}
+      </p>
+    </ConfirmDialog>
+  );
 }
