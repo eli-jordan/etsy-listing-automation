@@ -1130,3 +1130,26 @@
     width: 76px;
   }
 }
+
+/* — Sideways phone: the design switch on one row —
+   Beside its hint, so the tabs stay on the first screen under the issues banner. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .design-source__head {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .design-source__head > .design-source__seg {
+    display: inline-flex;
+  }
+
+  .design-source__head .design-source__opt {
+    flex: none;
+    min-height: 40px;
+  }
+
+  .design-source__hint {
+    font-size: 12px;
+  }
+}

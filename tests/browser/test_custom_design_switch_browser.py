@@ -2,8 +2,8 @@
 order* over the design section of every listing, the Customisation tab coming and going with
 it, the dialog that keeps the setup when it goes off, the switch locked once the listing
 deployed as its kind, and the Variants preview printing a sample's proof. The `capture`
-journey only writes review screenshots at 1280x800 and on a phone
-(`CUSTOM_DESIGN_SWITCH_SCREENSHOT_DIR`), so it is opt-in: `uv run pytest -m capture`."""
+journey only writes review screenshots at 1280x800 and on a phone, as `design-switch-*.png`
+in `CUSTOM_ORDERS_SCREENSHOT_DIR`, so it is opt-in: `uv run pytest -m capture`."""
 
 from __future__ import annotations
 
@@ -133,6 +133,7 @@ def test_one_design_file_asks_first_and_keeps_the_setup(
     _seed_samples(workspace_root)
     _open(page, calibrator_server)
     assert _tab(page, "Customisation").is_visible()
+    page.locator(".design-source__summary", has_text="3 samples").wait_for()
 
     _switch(page).get_by_role("radio", name="One design file").click()
     dialog = page.get_by_role("dialog", name="Print one design file instead?")
@@ -265,9 +266,7 @@ def _folded_listing(root: Path) -> None:
 def test_capture_custom_design_switch(
     browser_type, calibrator_server: str, workspace_root: Path, tmp_path: Path
 ) -> None:
-    destination = Path(
-        os.environ.get("CUSTOM_DESIGN_SWITCH_SCREENSHOT_DIR", str(tmp_path / "shots"))
-    )
+    destination = Path(os.environ.get("CUSTOM_ORDERS_SCREENSHOT_DIR", str(tmp_path / "shots")))
     destination.mkdir(parents=True, exist_ok=True)
     loaded = "[...document.images].every((image) => image.complete && image.naturalWidth > 0)"
     _folded_listing(workspace_root)
@@ -277,31 +276,35 @@ def test_capture_custom_design_switch(
     page.goto(f"{calibrator_server}/listings/new")
     page.locator(".tabs").wait_for()
     page.wait_for_timeout(500)
-    page.screenshot(path=str(destination / "new-listing.png"))
+    page.screenshot(path=str(destination / "design-switch-new-listing.png"))
 
     _make_custom(workspace_root)
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
     page.locator(".tabs").wait_for()
     page.wait_for_function(loaded)
-    page.screenshot(path=str(destination / "custom-no-samples.png"))
-    page.locator(".variants-preview").screenshot(path=str(destination / "no-samples-stage.png"))
+    page.screenshot(path=str(destination / "design-switch-custom-no-samples.png"))
+    page.locator(".variants-preview").screenshot(
+        path=str(destination / "design-switch-no-samples-stage.png")
+    )
 
     _seed_samples(workspace_root)
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
     page.get_by_role("radio", name="Golden, BISCUIT").click()
     page.get_by_role("radio", name="GPT Image 2").click()
     page.wait_for_function(loaded)
-    page.screenshot(path=str(destination / "custom-sample-preview.png"), full_page=True)
+    page.screenshot(
+        path=str(destination / "design-switch-custom-sample-preview.png"), full_page=True
+    )
 
     page.get_by_role("radio", name="One design file").click()
     page.get_by_role("dialog").wait_for()
-    page.screenshot(path=str(destination / "turn-off-dialog.png"))
+    page.screenshot(path=str(destination / "design-switch-turn-off-dialog.png"))
     page.get_by_role("button", name="Cancel").click()
 
     a_lock(remote={PRODUCT_ID_KEY: "p-1"}).write(_listing_dir(workspace_root) / "state.lock.json")
     edit_listing(workspace_root, kind="stock")
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".design-source").screenshot(path=str(destination / "locked.png"))
+    page.locator(".design-source").screenshot(path=str(destination / "design-switch-locked.png"))
     context.close()
 
     (_listing_dir(workspace_root) / "state.lock.json").unlink()
@@ -311,8 +314,8 @@ def test_capture_custom_design_switch(
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
     page.locator(".tabs").wait_for()
     page.wait_for_function(loaded)
-    page.screenshot(path=str(destination / "phone-switch-and-card.png"))
+    page.screenshot(path=str(destination / "design-switch-phone-switch-and-card.png"))
     page.locator(".preview-with").evaluate("(e) => e.scrollIntoView({ block: 'end' })")
     page.wait_for_function(loaded)
-    page.screenshot(path=str(destination / "phone-preview-with.png"))
+    page.screenshot(path=str(destination / "design-switch-phone-preview-with.png"))
     phone.close()
