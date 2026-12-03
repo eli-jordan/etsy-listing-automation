@@ -6,6 +6,7 @@ import {
   getBuyerMessages,
   saveBuyerMessage,
 } from "../../api/buyerMessages";
+import { getT3ProjectStatus, setUpT3Project, type T3ProjectStatus } from "../../api/t3Project";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 
 // The Admin page's Custom designs panel (technical design, *Shop-wide settings* and *Buyer
@@ -119,6 +120,7 @@ export function CustomDesignsSettings({
           saved={runs?.t3_project ?? null}
           onCommit={(value) => onSave({ design_runs: { t3_project: value } })}
         />
+        <T3ProjectSetup />
         <NumberField
           label="Design runs at once"
           hint="Ships at 10, the technical design's default. Set it to 1 until parallel T3 runs are shown to work (launch checklist)."
@@ -172,6 +174,67 @@ export function CustomDesignsSettings({
         </p>
       ))}
     </section>
+  );
+}
+
+/** Whether the workspace's T3 project lets design runs find the skill, the repo, the
+ * commands and this app, with Set up for what the app can write itself. */
+function T3ProjectSetup() {
+  const [status, setStatus] = useState<T3ProjectStatus | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const shown = useCallback((work: Promise<T3ProjectStatus>) => {
+    return work
+      .then(
+        (read) => {
+          setStatus(read);
+          setError(null);
+        },
+        (failed: unknown) =>
+          setError(failed instanceof Error ? failed.message : "Could not check the T3 project"),
+      )
+      .finally(() => setBusy(false));
+  }, []);
+  useEffect(() => {
+    void shown(getT3ProjectStatus());
+  }, [shown]);
+  const setUp = () => {
+    setBusy(true);
+    void shown(setUpT3Project());
+  };
+  const fixable = status?.gaps.some((gap) => gap.fixable) ?? false;
+  return (
+    <div className="sa-field" role="group" aria-label="T3 project setup">
+      <span className="sd-label sd-label__name">T3 project setup</span>
+      {status === null && error === null && <p className="sp-limit-hint">Checking…</p>}
+      {status?.ready && (
+        <p className="sp-limit-hint" role="status">
+          Ready. Design runs find the skill, the repo, etsy-listings, t3 and this app.
+        </p>
+      )}
+      {status && !status.ready && (
+        <>
+          <p className="sp-limit-hint">Design runs in {status.root} still need:</p>
+          <ul className="sa-gaps">
+            {status.gaps.map((gap) => (
+              <li key={`${gap.key}:${gap.message}`} className="sp-limit-hint">
+                {gap.message}
+              </li>
+            ))}
+          </ul>
+          {fixable && (
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={setUp}>
+              Set up
+            </button>
+          )}
+        </>
+      )}
+      {error && (
+        <p className="adm-error-text" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
   );
 }
 

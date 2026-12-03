@@ -4789,6 +4789,67 @@
         "title": "EtsyPersonalizationStagePlanDTO",
         "type": "object"
       },
+      "EtsyPropertiesStagePlanDTO": {
+        "additionalProperties": false,
+        "properties": {
+          "drift": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/DriftDTO"
+            },
+            "title": "Drift",
+            "type": "array"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group"
+          },
+          "outcome": {
+            "discriminator": {
+              "mapping": {
+                "blocked": "#/components/schemas/BlockedOutcomeDTO",
+                "idle": "#/components/schemas/IdleOutcomeDTO",
+                "work": "#/components/schemas/WorkOutcomeDTO"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IdleOutcomeDTO"
+              },
+              {
+                "$ref": "#/components/schemas/WorkOutcomeDTO"
+              },
+              {
+                "$ref": "#/components/schemas/BlockedOutcomeDTO"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "snapshot": {
+            "title": "Snapshot",
+            "type": "null"
+          },
+          "stage": {
+            "const": "etsy_properties",
+            "default": "etsy_properties",
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "EtsyPropertiesStagePlanDTO",
+        "type": "object"
+      },
       "EtsySectionSummary": {
         "description": "One row for the Details tab's Section dropdown.\n\nExisting rows come from the unscoped `EtsyShopClient.shop_sections`;\ncreating one returns the same shape through the signed-in client.",
         "properties": {
@@ -8533,6 +8594,7 @@
                   "etsy_listing": "#/components/schemas/EtsyListingStagePlanDTO",
                   "etsy_media": "#/components/schemas/EtsyMediaStagePlanDTO",
                   "etsy_personalization": "#/components/schemas/EtsyPersonalizationStagePlanDTO",
+                  "etsy_properties": "#/components/schemas/EtsyPropertiesStagePlanDTO",
                   "etsy_videos": "#/components/schemas/EtsyVideosStagePlanDTO",
                   "printify_product": "#/components/schemas/ProductStagePlanDTO",
                   "publish": "#/components/schemas/PublishStagePlanDTO",
@@ -8571,6 +8633,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/EtsyInventoryStagePlanDTO"
+                },
+                {
+                  "$ref": "#/components/schemas/EtsyPropertiesStagePlanDTO"
                 },
                 {
                   "$ref": "#/components/schemas/EtsyPersonalizationStagePlanDTO"
@@ -12244,6 +12309,7 @@
                 "etsy_listing": "#/components/schemas/EtsyListingStagePlanDTO",
                 "etsy_media": "#/components/schemas/EtsyMediaStagePlanDTO",
                 "etsy_personalization": "#/components/schemas/EtsyPersonalizationStagePlanDTO",
+                "etsy_properties": "#/components/schemas/EtsyPropertiesStagePlanDTO",
                 "etsy_videos": "#/components/schemas/EtsyVideosStagePlanDTO",
                 "printify_product": "#/components/schemas/ProductStagePlanDTO",
                 "publish": "#/components/schemas/PublishStagePlanDTO",
@@ -12282,6 +12348,9 @@
               },
               {
                 "$ref": "#/components/schemas/EtsyInventoryStagePlanDTO"
+              },
+              {
+                "$ref": "#/components/schemas/EtsyPropertiesStagePlanDTO"
               },
               {
                 "$ref": "#/components/schemas/EtsyPersonalizationStagePlanDTO"
@@ -12746,6 +12815,57 @@
           "hex"
         ],
         "title": "SwatchResponse",
+        "type": "object"
+      },
+      "T3ProjectGap": {
+        "properties": {
+          "fixable": {
+            "description": "Set up can write it; otherwise the seller has to.",
+            "title": "Fixable",
+            "type": "boolean"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "message",
+          "fixable"
+        ],
+        "title": "T3ProjectGap",
+        "type": "object"
+      },
+      "T3ProjectStatus": {
+        "description": "What the design runs' T3 project, rooted at the workspace, still needs.",
+        "properties": {
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/T3ProjectGap"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "root",
+          "ready",
+          "gaps"
+        ],
+        "title": "T3ProjectStatus",
         "type": "object"
       },
       "TemplateDescriptionConfig": {
@@ -13971,6 +14091,50 @@
           }
         },
         "summary": "Model Catalogs",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/settings/t3-project": {
+      "get": {
+        "description": "Whether the workspace's T3 project lets design runs find the skill, the repo, the\n``etsy-listings`` and ``t3`` commands and this app.",
+        "operationId": "t3_project_status_api_admin_settings_t3_project_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/T3ProjectStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "T3 Project Status",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/settings/t3-project/set-up": {
+      "post": {
+        "description": "Write what the T3 project lacks and can be written: the skill link, the repo note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and\nserver address. Answers what is still missing.",
+        "operationId": "set_up_t3_project_api_admin_settings_t3_project_set_up_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/T3ProjectStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Set Up T3 Project",
         "tags": [
           "admin"
         ]

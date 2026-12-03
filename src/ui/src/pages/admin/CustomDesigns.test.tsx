@@ -2,6 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
 import * as messagesApi from "../../api/buyerMessages";
 import type { BuyerMessages, BuyerMessageTemplate } from "../../api/buyerMessages";
+import * as t3Api from "../../api/t3Project";
+import type { T3ProjectStatus } from "../../api/t3Project";
 import * as api from "../../api/workspaceSettings";
 import type { SettingsOutcome, WorkspaceSettings } from "../../api/workspaceSettings";
 import { CUSTOM_DESIGNS, CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
@@ -49,6 +51,17 @@ const MESSAGES: BuyerMessages = {
   ],
 };
 
+const READY: T3ProjectStatus = { root: "C:/shop", ready: true, gaps: [] };
+const NO_T3 = { key: "command:t3", message: "The app can't find t3.", fixable: false };
+const NOT_SET_UP: T3ProjectStatus = {
+  root: "C:/shop",
+  ready: false,
+  gaps: [
+    { key: "note", message: "AGENTS.md doesn't name the etsy-listings repo.", fixable: true },
+    NO_T3,
+  ],
+};
+
 let save: MockInstance<typeof api.saveSettings>;
 let saveMessage: MockInstance<typeof messagesApi.saveBuyerMessage>;
 beforeEach(() => {
@@ -57,6 +70,7 @@ beforeEach(() => {
     .spyOn(api, "saveSettings")
     .mockResolvedValue({ kind: "saved", settings: settings({ revision: "s2" }) });
   vi.spyOn(messagesApi, "getBuyerMessages").mockResolvedValue(MESSAGES);
+  vi.spyOn(t3Api, "getT3ProjectStatus").mockResolvedValue(READY);
   saveMessage = vi
     .spyOn(messagesApi, "saveBuyerMessage")
     .mockImplementation(async (kind, _revision, body) => ({
@@ -293,4 +307,44 @@ it("a template changed on disk asks for a reload before saving again", async () 
   );
   fireEvent.click(within(messages).getByRole("button", { name: "Reload messages" }));
   await waitFor(() => expect(messagesApi.getBuyerMessages).toHaveBeenCalledTimes(2));
+});
+
+it("says the T3 project is ready when nothing is missing", async () => {
+  const panel = await open();
+
+  const setup = within(panel).getByRole("group", { name: "T3 project setup" });
+  expect(await within(setup).findByRole("status")).toHaveTextContent("Ready");
+  expect(within(setup).queryByRole("button", { name: "Set up" })).toBeNull();
+});
+
+it("lists what the T3 project lacks and sets it up", async () => {
+  vi.mocked(t3Api.getT3ProjectStatus).mockResolvedValue(NOT_SET_UP);
+  const setUp = vi.spyOn(t3Api, "setUpT3Project").mockResolvedValue({
+    ...NOT_SET_UP,
+    gaps: [NO_T3],
+  });
+  const panel = await open();
+  const setup = within(panel).getByRole("group", { name: "T3 project setup" });
+  expect(
+    await within(setup).findByText("AGENTS.md doesn't name the etsy-listings repo."),
+  ).toBeTruthy();
+
+  fireEvent.click(within(setup).getByRole("button", { name: "Set up" }));
+
+  await waitFor(() =>
+    expect(within(setup).queryByText("AGENTS.md doesn't name the etsy-listings repo.")).toBeNull(),
+  );
+  expect(setUp).toHaveBeenCalledOnce();
+  expect(within(setup).getByText("The app can't find t3.")).toBeTruthy();
+  expect(within(setup).queryByRole("button", { name: "Set up" })).toBeNull();
+});
+
+it("shows why the T3 project couldn't be checked", async () => {
+  vi.mocked(t3Api.getT3ProjectStatus).mockRejectedValue(
+    new Error("Could not check the T3 project"),
+  );
+  const panel = await open();
+
+  const setup = within(panel).getByRole("group", { name: "T3 project setup" });
+  expect(await within(setup).findByRole("alert")).toHaveTextContent("Could not check");
 });

@@ -30,6 +30,7 @@ import pytest
 import yaml
 
 from etsy_listings.core.ai.host import LocalCliHost
+from etsy_listings.core.application.orders.t3_project import AgentHost, set_up
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import ProductionPartner, ReturnPolicy, ShippingProfile
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
@@ -86,10 +87,9 @@ EDITOR = EditorListing(
     colours=["black", "ivory"],
     tags=["custom pet shirt"],
 )
-PROJECT_NOTE = """# Automated test workspace
+PROJECT_NOTE = b"""# Automated test workspace
 
-An automated test created this T3 project and removes it afterwards. The etsy-listings
-repo, REPO for the custom-order-design skill's helper, is `{repo}`. Generations go to a
+An automated test created this T3 project and removes it afterwards. Generations go to a
 fake Kie server through `KIE_BASE_URL`; never use Kittl tools here.
 """
 
@@ -103,27 +103,27 @@ def _t3(*args: str) -> str:
 
 
 def _project_settings(root: Path, server: str, kie: str) -> None:
-    """What the T3 project's agents run with (``.claude/settings.json`` env, which T3's
-    Claude sessions read): the test's server and fake Kie, a fake key, this workspace, and
-    the repo's ``etsy-listings`` on PATH, which no T3 session on this machine has."""
-    scripts = REPO / ".venv" / "Scripts"
-    env = {
-        "ETSY_LISTINGS_SERVER": server,
+    """The project as Admin's Set up writes it (the skill link, the repo note, ``PATH`` with
+    the repo's ``etsy-listings`` and ``t3``, the server), plus the test's fake Kie, a fake
+    key and this workspace."""
+    (root / "AGENTS.md").write_bytes(PROJECT_NOTE)
+    host = AgentHost(
+        repo=REPO,
+        command_dirs={"etsy-listings": REPO / ".venv" / "Scripts", "t3": T3_BIN},
+        server_url=server,
+        path=os.environ["PATH"],
+    )
+    state = set_up(root, host)
+    assert state.ready, state.gaps
+    path = root / ".claude" / "settings.json"
+    settings = json.loads(path.read_bytes())
+    settings["env"] |= {
         "ETSY_LISTINGS_ROOT": str(root),
         "KIE_BASE_URL": kie,
         "KIE_API_KEY": "fake-e2e-key",
         "ETSY_API_WORKSPACE": str(root),
-        "PATH": os.pathsep.join([str(scripts), os.environ["PATH"]]),
     }
-    (root / ".claude").mkdir(exist_ok=True)
-    (root / ".claude" / "settings.json").write_bytes(json.dumps({"env": env}, indent=1).encode())
-    link = root / ".claude" / "skills"
-    subprocess.run(
-        ["cmd", "/c", "mklink", "/J", str(link), str(REPO / ".claude" / "skills")],
-        capture_output=True,
-        check=True,
-    )
-    (root / "CLAUDE.md").write_bytes(PROJECT_NOTE.format(repo=REPO).encode())
+    path.write_bytes(json.dumps(settings, indent=1).encode())
 
 
 def _workspace(root: Path, project: str) -> Workspace:

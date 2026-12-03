@@ -1052,6 +1052,21 @@ class ProcessingTime(ApiModel):
     max_days: int
 
 
+class T3ProjectGap(ApiModel):
+    key: str
+    message: str
+    fixable: bool
+    """Set up can write it; otherwise the seller has to."""
+
+
+class T3ProjectStatus(ApiModel):
+    """What the design runs' T3 project, rooted at the workspace, still needs."""
+
+    root: str
+    ready: bool
+    gaps: list[T3ProjectGap]
+
+
 class WorkspaceSettingsResponse(ApiModel):
     revision: str
     template_positions: TemplatePositionLimits
