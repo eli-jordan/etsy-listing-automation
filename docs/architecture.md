@@ -1071,6 +1071,27 @@ model file checked against its own digest, installed under
 the `CliHost` and needs a Vulkan GPU: it has no CPU path
 (`docs/features/customizable-designs-20261201/upscaler-spike.md`).
 
+**Printify orders and shipping**. The same tick then runs step 4
+(`core/application/orders/printify_orders.py`) on every `finishing` order: it
+reads the receipt's address with `getShopReceipt`, uploads `print/print.png`,
+and creates the Printify order with `external_id` = receipt id, the garment
+profile's blueprint and provider (never Printify Choice's pick) and the
+upload's `preview_url` as the print area. Nothing calls `send_to_production`:
+the seller approves the order in Printify. `printify_create_started` is written
+before the create, so a run after a timeout or a crash lists the shop's orders
+by external id before creating again. A refusal blocks the order as `printify`;
+a timeout or a 5xx leaves it for the next tick. A cancelled order with
+`printify_cancel_needed` has its on-hold order cancelled there, and one already
+in production is flagged. The hourly `printify_orders` job
+(`core/application/orders/shipping.py`) reads each on-hold, in-production and
+shipped order's Printify order: the seller's approval moves it to
+`in_production`, each distinct tracking number goes to Etsy once with
+`createReceiptShipment` and the carrier map (a number the receipt already
+shows is recorded, not posted again), and every package delivered closes it.
+The Next card's **Approve in Printify** opens the store's order list searched
+by Printify's order number, `<store id>.<n>`, since Printify has no
+documented per-order page.
+
 **The orders API**. `server/api/orders.py` serves the Custom orders page and
 the order page: `GET /api/orders` lists each order with its presentation, the
 needs-you count and when `etsy_receipts` last completed, `POST /api/orders/sync`
