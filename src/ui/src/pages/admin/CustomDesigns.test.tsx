@@ -206,9 +206,12 @@ it("shows a refusal from settings.yaml's validation", async () => {
   );
 });
 
+/** Once the templates have loaded: the section shows before they arrive. */
 async function openMessages() {
   await open();
-  return screen.findByRole("region", { name: "Buyer messages" });
+  const messages = await screen.findByRole("region", { name: "Buyer messages" });
+  await within(messages).findByLabelText("Proof");
+  return messages;
 }
 
 it("lists each buyer message template with its file and placeholders", async () => {
