@@ -11,6 +11,7 @@ from typing import Final
 
 import cv2
 import numpy as np
+from numpy.typing import NDArray
 from PIL import Image
 
 from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, key_colour
@@ -41,8 +42,8 @@ def despill(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
 def art_mask(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
     """255 where a pixel is far enough from the key colour to be artwork, specks removed."""
     distance = np.linalg.norm(pixels.astype(np.int32) - np.array(key), axis=2)
-    mask = (distance > ART_DISTANCE).astype(np.uint8) * 255
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+    mask: NDArray[np.uint8] = (distance > ART_DISTANCE).astype(np.uint8) * 255
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     for label in range(1, count):
         if stats[label, cv2.CC_STAT_AREA] < SPECK_PIXELS:
             mask[labels == label] = 0
