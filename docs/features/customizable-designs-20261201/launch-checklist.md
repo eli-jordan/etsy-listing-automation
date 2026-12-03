@@ -1,0 +1,117 @@
+# Customizable designs launch checklist
+
+Written 2026-12-03 for plan PR 20. No automated test places a real order (plan P4), so
+before launch the seller and an agent walk one real test order through the whole loop,
+on the machine that runs the app. Tick each item, and write down anything that differs
+from what it says, with the date.
+
+The items come from the plan's PR 20 section (including what PRs 16 and 17 added to it),
+from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
+
+## Before the test order
+
+- [ ] **The real extension replaced the skeleton.** The skeleton build (`b09d4354`)
+  stays in the seller's Chrome until this stack merges. After the merge, the app's
+  start-up build installs the real extension into the same folder. The popup shows the
+  app's version, and **Test connection** passes.
+- [ ] **Printify order submission is still Manual** in the store's settings (Settings →
+  Order settings → Order submission). No API reads it, and automatic approval sends API
+  orders to production.
+- [ ] **Custom designs settings** on the Admin page (Settings → Custom designs):
+  - T3 project names the workspace's T3 project;
+  - Design runs at once is **1**. Raise it only once parallel T3 runs are shown to work
+    (spike 10 follow-up);
+  - the provider order, reply and print-anyway hours, and free revisions are what the
+    seller wants to state;
+  - each buyer message reads right in the Buyer messages list.
+- [ ] **The design agent's T3 runtime.** The workspace's T3 project finds the
+  `custom-order-design` skill, and a run can call its helper:
+  `uv run --project <repo> python <repo>/.claude/skills/custom-order-design/kie_designs.py --help`
+  from the workspace. Write down how the project finds the skill (a link, a copy, or a
+  setting).
+- [ ] **The unattended runtime mode** (spike 10 follow-up): which T3 runtime mode runs a
+  design agent without the seller watching, and without full access. Write down the mode
+  and where it is set.
+- [ ] A custom listing is deployed and active, with one photo question and at least one
+  proof.
+
+## The test order
+
+1. [ ] **Intake.** Buy the listing with a real photo. Within an hour (or **Sync orders**)
+   the order appears on Custom orders, with the photo and the answers matched to the
+   questions.
+2. [ ] **Photo check.** The photo check run starts, crops to the subject and passes, or
+   asks for a clearer photo with a reason the seller agrees with.
+3. [ ] **A design run.** The generate run adds one version per proof.
+   - This is the first real generation: the prompt template has never run against Kie
+     (PR 9). Check each version against the listing's brief and the skill's generic rules.
+   - GPT Image 2's Kie values (model id, sizes, prices) were checked against
+     docs.kie.ai only. If a proof uses it, compare the run's spend in the timeline with
+     Kie's billing.
+4. [ ] **The proof through the extension.** **Send proof** on the Next card opens the
+   Etsy conversation; **Insert proof** attaches the design and the mockup and fills the
+   reply box; the seller presses Etsy's Send; the order moves to Proof sent.
+   - In the real-page check (PR 15), the panel, Insert proof, Undo and the hand-off
+     through the order drawer's message-date link all worked.
+   - Never exercised on the live page: the popup, **Check now**, the hourly check and
+     Mark Unread. Exercise each once here.
+5. [ ] **A change request and a revision.** The buyer asks for a change. The reply is
+   captured, classified as changes, and an edit run adds a revised version. Send the
+   revised proof.
+   - A third change request, past the two free revisions, goes to "Buyer asked a
+     question" (`awaiting_seller`). That rule is one of the statuses still to agree
+     (below).
+6. [ ] **Approval.** The buyer approves. The order moves to approved, then to finishing.
+7. [ ] **The print file**, made on the machine that runs the app. The upscaler needs a
+   working Vulkan GPU and has no CPU mode, so without one every print file blocks (PR 16,
+   [upscaler-spike.md](upscaler-spike.md)). The seller's RTX 3070 works, at about 20 s
+   per design. `print/print.png` passes the print gates.
+8. [ ] **The Printify order on hold, approved, shipped** (PR 17):
+   - Printify accepts the order with no `email` or `phone` in `address_to`, since Etsy
+     gives no buyer email;
+   - the upload's `preview_url` works as the print area's URL, and the plain URL form
+     prints the 4500x5400 file at the expected size and place;
+   - the order names the garment profile's provider, and Printify Choice doesn't
+     reroute it;
+   - **Approve in Printify** opens the store's order list showing this order. The
+     `searchKey=<app_order_id>` link was never tried on the dashboard;
+   - the statuses pending → on-hold → in-production → fulfilled arrive as the job reads
+     them, and `delivered_at` fills so the order closes.
+9. [ ] **Tracking on Etsy**, with the carrier Etsy shows. The carrier map's names (`UPS`,
+   `DHL eCommerce`, `USPS`, `FedEx`, `DHL`) are unverified, since Etsy's docs list none.
+   Compare them with one read-only `getShippingCarriers?origin_country_iso=US` call or
+   with this first real shipment (PR 17).
+10. [ ] **Cancel and refund** the test order on Etsy once it has done its job. If it is
+    still on hold in Printify, the app cancels it there.
+
+## Retention, 90 days after delivery
+
+The `retention` job deletes the order's `photo/`, `versions/` and `proofs/` and the
+one-off product Printify made for the order. It keeps `order.json`, `events.jsonl`, the
+run records and `print/print.png`, and asks the next backup to rewrite the deleted
+folders out of every snapshot before its prune (technical design, *Retention and
+backups*; ADR-0063).
+
+- [ ] **The Printify product deletion recheck** (due 2026-12-03, plan *Follow-ups*;
+  spike 3 findings, *Side effect: a product per order*). Every API order adds an
+  unpublished product to the Etsy shop's product list, and nobody has tried whether
+  deleting it affects the order. Delete the spike order's product after cancelling the
+  order, and watch the order and the next Etsy sync. Until then the retention step stays
+  as designed. If deleting breaks the order or the sync, the step changes: keep the
+  product, or delete it at another point.
+- [ ] **The first rewrite against the real repository.** A restic test on a temporary
+  repository on Windows shows the relative patterns (`orders/<receipt>/photo` and so
+  on) take the files out of every snapshot. After the first real retention run, the
+  backup history shows the next run succeeded, and a restore of an older snapshot has
+  no `photo/` folder for that order.
+- [ ] **Cancelled orders.** Retention starts at delivery, so a cancelled order keeps its
+  buyer photo. Decide whether cancelled orders are cleared too, and when.
+
+## Still to agree (plan *Follow-ups*)
+
+- [ ] **Statuses:** the status names, folding the print-file step into Generating, and
+  what a third change request does (today: "Buyer asked a question",
+  `awaiting_seller`).
+- [ ] **Raising `design_runs.max_concurrent`** above 1, after the spike-10 follow-up
+  shows parallel T3 runs work.
+- [ ] **Moving the backup coordinator's loop onto the scheduler**, a later cleanup.

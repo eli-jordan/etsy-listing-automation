@@ -943,10 +943,14 @@ order gets, and the `proof_mockup` template and position. The listing checks
 put its problems on the editor's `customisation` tab. Nothing about the
 feature runs until a listing has `kind: custom`, and no setting hides it.
 `settings.yaml`'s `custom_designs:` section holds the shop-wide reply and
-print-anyway hours, revisions, design-run limits and budgets, and which
-`common-copy/` file each buyer message uses. Buyer message templates are
-common copy with the `buyer-message` target; `core/application/buyer_messages.py`
-fills their placeholders and no AI rewrites them.
+print-anyway hours, revisions, design-run limits and budgets, the order the design
+agent tries Kie and Kittl in (written into each run's `budget.json`), the print-file
+settings, and which `common-copy/` file each buyer message uses. The Admin page's
+Custom designs panel edits the section through the settings save, which writes only
+the leaves a save changes. Buyer message templates are common copy with the
+`buyer-message` target; `core/application/buyer_messages.py` fills their placeholders
+and no AI rewrites them, and its `save_buyer_message` replaces a template's text from
+the panel with a revision check, keeping the front matter.
 
 **The orders store**. Each custom order is a folder in the workspace,
 `orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
@@ -961,7 +965,13 @@ Every status change goes through one transition table,
 refuses a status change that comes without its status event.
 `core/orders/presentation.py` maps the internal states to what the seller
 sees (label, Needs you / Waiting / Done, the stepper stage and the Next card),
-so the API and the UI agree.
+so the API and the UI agree. The daily `retention` job
+(`core/application/orders/retention.py`) clears an order 90 days after it closed on
+delivery: it deletes `photo/`, `versions/` and `proofs/` and the one-off product
+Printify made for the order, keeps `order.json`, `events.jsonl`, the run records and
+`print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
+`core/application/backup_rewrites.py` to have the backup rewrite those folders out of
+its snapshots; the requests wait in `.state/backup-rewrites.json` (ADR-0063).
 
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
@@ -1786,7 +1796,8 @@ Linter admits only `binary.py` to `installation.py`.
 application modules and restic. Its operations are the backup's own: `init`,
 `snapshots` (with or without a lock), `back_up` a folder with excludes
 (reporting `BackupFigures`, returning a `BackupSummary` whose warnings name
-unreadable files), `forget` by the retention, `prune`, `check` (a
+unreadable files), `forget` by the retention, `prune`, `rewrite` every snapshot
+without the paths some excludes match, `check` (a
 `RepositoryCheck`), `restore` a snapshot into a target (reporting
 `RestoreProgress`), and `verify_password`. Every operation that takes `cancel`
 checks it before it starts. No application module knows a subcommand, flag,
@@ -1835,8 +1846,11 @@ recorded.
 
 `core/application/backup_run.py`'s `BackupRunner.run` is one backup. Given the
 server's `JobGate`, it pauses, waits for work in flight, and resumes jobs as
-soon as `restic backup` ends, whether it succeeded or not. `forget`, and the
-weekly `prune` and `check`, run after the resume. The CLI's `backup run`
+soon as `restic backup` ends, whether it succeeded or not. `forget`, any rewrite the
+custom orders' retention asked for (`restic rewrite --forget --exclude`, drained from
+`.state/backup-rewrites.json` so deleted buyer data leaves the snapshots before the
+prune), and the weekly `prune` and `check`, run after the resume. A restore holding the
+repository skips them all and leaves the requests for the next run. The CLI's `backup run`
 passes no gate. A failed or interrupted check blocks copying and repair until
 the repository passes a check. `EXCLUDES` leaves out the temporary names the app's own
 writers use, and `tests/core/behaviour/test_backup_excludes.py` fails when a
