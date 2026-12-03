@@ -52,11 +52,13 @@ export function NextCard({
   const { order } = page;
   const { title, body, primary, secondary } = page.presentation.next;
   const [opened, setOpened] = useState<Does | null>(null);
-  const [handedOver, setHandedOver] = useState(false);
+  // The card it was handed over on: a live update to another card drops the note.
+  const [handedOverOn, setHandedOverOn] = useState<string | null>(null);
   const fromComputer = phone && primary?.does === "etsy";
+  const handedOver = handedOverOn === title;
 
   function press({ does, message, url }: NextAction) {
-    if (fromComputer) return setHandedOver(true);
+    if (fromComputer) return setHandedOverOn(title);
     if (does === "retry") return void act(() => retryOrder(order.receipt));
     if (does === "etsy") openIn(etsyOrderUrl(order.receipt, message));
     if (does === "printify") openIn(url ?? PRINTIFY_ORDERS_URL);

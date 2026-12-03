@@ -1,11 +1,12 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ordersApi from "../api/orders";
-import type { OrderPage as Page } from "../api/orders";
+import type { OrderPage as Page, OrderStreamEvent } from "../api/orders";
+import type { EventStreamOptions } from "../api/sse";
 import { must } from "../test/helpers";
-import { NOW, orderEvent, orderPage } from "../test/orders";
+import { NOW, nextCard, orderEvent, orderPage } from "../test/orders";
 import { onPhone } from "../test/touch";
 import { OrderPage } from "./OrderPage";
 
@@ -30,6 +31,8 @@ function before(a: Element, b: Element): boolean {
   return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
+let stream: EventStreamOptions<OrderStreamEvent> | null = null;
+
 const TIMELINE = [
   orderEvent("buyer_message", { text: "That's Biscuit!" }, "2026-12-01T11:00:00Z"),
   orderEvent("agent_run", { outcome: "completed", versions: ["v1"] }, "2026-12-02T14:12:00Z"),
@@ -38,7 +41,10 @@ const TIMELINE = [
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "getOrder");
-  vi.spyOn(ordersApi, "openOrderEvents").mockReturnValue({ close: vi.fn() });
+  vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
+    stream = options;
+    return { close: vi.fn() };
+  });
   vi.spyOn(window, "open").mockReturnValue(null);
 });
 
@@ -104,6 +110,38 @@ describe("sending on a phone", () => {
     expect(
       within(card).getByText(
         "Ready on your computer: open this order there and press Send proof for approval. The extension fills in the Etsy message.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("drops the hand-over note when the order moves on to another send", async () => {
+    renderOrder();
+    await userEvent.click(await screen.findByRole("button", { name: "Send from your computer" }));
+    const sent = orderPage({ status: "proof_sent" });
+    vi.mocked(ordersApi.getOrder).mockResolvedValue({
+      ...sent,
+      presentation: {
+        ...sent.presentation,
+        next: nextCard({
+          title: "Waiting for Hannah to reply",
+          primary: { label: "Send a reminder now", does: "etsy", message: "reminder" },
+          secondary: [],
+        }),
+      },
+    });
+
+    act(() => {
+      stream?.onEvent({
+        ...orderEvent("status", { from: "proof_ready", to: "proof_sent", trigger: "proof_sent" }),
+        seq: 1,
+      });
+    });
+
+    await screen.findByRole("heading", { name: "Waiting for Hannah to reply" });
+    expect(screen.queryByText(/Ready on your computer/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Sending goes through the Etsy extension in Chrome, so it happens on your computer.",
       ),
     ).toBeInTheDocument();
   });
