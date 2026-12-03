@@ -152,7 +152,8 @@ processing profile the app creates.
 | `design_runs.t3_project` | none | T3 project rooted at the workspace |
 | `design_runs.provider`, `model`, `options` | none | Passed to `t3 thread start` |
 | `budget.max_generations`, `budget.max_spend` | 8, 0.60 | Default per-run budget |
-| `upscaler.model` | from the spike | Real-ESRGAN model for print files |
+| `upscaler.model` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files |
+| `print_files.semi_transparent_limit` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8% |
 | `messages.<kind>` | the shop's defaults | Which common-copy file each message uses |
 
 `KIE_API_KEY` stays out of the app: the skill reads it from the workspace

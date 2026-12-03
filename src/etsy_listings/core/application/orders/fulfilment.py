@@ -18,6 +18,7 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
+from etsy_listings.core.config.custom_designs import PrintFileSettings
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.imaging.checks import print_gate_problems
 from etsy_listings.core.imaging.cutout import cut_out
@@ -57,7 +58,7 @@ def make_print_file(
     supplied = folder / layout.ORDER_SUPPLIED_PRINT_FILE
     try:
         candidate = supplied if supplied.is_file() else _upscaled_and_cut(order, folder, upscaler)
-        _check(candidate)
+        _check(candidate, workspace.capture_settings().custom_designs.print_files)
     except _StepFailedError as failed:
         return transitions.blocked(store, receipt, cause="print_file", detail=str(failed), at=at)
     printed = folder / layout.ORDER_PRINT_FILE
@@ -90,9 +91,10 @@ def _upscaled_and_cut(order: Order, folder: Path, upscaler: Upscaler) -> Path:
     return cut
 
 
-def _check(candidate: Path) -> None:
+def _check(candidate: Path, settings: PrintFileSettings) -> None:
     try:
-        problems = print_gate_problems(candidate.read_bytes())
+        limit = settings.semi_transparent_limit
+        problems = print_gate_problems(candidate.read_bytes(), semi_limit=limit)
     except RefusedError as exc:
         raise _StepFailedError(str(exc)) from exc
     if problems:

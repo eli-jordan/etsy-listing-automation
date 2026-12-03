@@ -1059,7 +1059,8 @@ approved version 4x with realesrgan-ncnn-vulkan (`core/imaging/realesrgan.py`,
 ADR-0068), cuts out the key colour (`core/imaging/cutout.py`, which the
 etsy-research-design skill's `generate_designs.py` imports) and checks the
 result with `checks.print_gate_problems`: the print-file checks plus a
-semi-transparency share that allows engraving hatching. A passing file becomes
+semi-transparency share under `custom_designs.print_files.semi_transparent_limit`
+(2.5%, which lets engraving hatching through). A passing file becomes
 `print/print.png` and the order moves to `finishing`; a failed step blocks it
 as `print_file` with the step's sentence, and **Retry now** returns it to
 `approved` for the next tick. A `print/supplied.png` from `design print-file`
