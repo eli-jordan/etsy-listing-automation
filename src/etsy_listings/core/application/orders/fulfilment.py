@@ -47,7 +47,8 @@ class _StepFailedError(Exception):
 
 
 def make_print_files(workspace: Workspace, upscaler: Upscaler, *, now: datetime) -> None:
-    """The ``print_files`` job: every approved order's print file, one at a time. An order
+    """Steps 1 to 3 of the ``print_files`` job: every approved order's print file, one at a
+    time. An order
     that moves on meanwhile (cancelled on Etsy while it upscales) keeps its new status."""
     store = OrderStore(workspace)
     for order in store.all():
