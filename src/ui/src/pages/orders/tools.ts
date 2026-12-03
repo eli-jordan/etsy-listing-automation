@@ -1,3 +1,4 @@
+import type { OpenTool } from "./useOrderPage";
 import type {
   Classification,
   OrderEvent,
@@ -8,7 +9,8 @@ import type {
 
 type Order = OrderPage["order"];
 
-export type Tool = "design" | "mockup";
+/** The two order-page tools, as PR 12's `onTool` opens them. */
+export type Tool = Parameters<OpenTool>[0];
 
 /** interactions, *Design and versions*: the Edit pills go once the buyer approved. Cancelled
  * orders take no design work either. Matches the order API's `DESIGN_SETTLED`. */

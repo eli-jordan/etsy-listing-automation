@@ -58,6 +58,17 @@ class RunNotRunningError(ConflictError):
         )
 
 
+class SessionClosedError(ConflictError):
+    """A T3 session the seller opened takes no versions once its order is settled."""
+
+    def __init__(self, record: RunRecord, order: Order) -> None:
+        settled = "was cancelled" if order.status == "cancelled" else "has been approved"
+        super().__init__(
+            f"design session {record.id} is closed: order {order.receipt} {settled}, so it "
+            "takes no more versions"
+        )
+
+
 class ModelNotAllowedError(RefusedError):
     def __init__(self, model: str, allowed: list[str]) -> None:
         super().__init__(
@@ -280,8 +291,9 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
     record = load_run(store, run)
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
-    if record.state == "interactive" and store.require(record.receipt).status in DESIGN_SETTLED:
-        raise RunNotRunningError(record.model_copy(update={"state": "finished"}))
+    order = store.require(record.receipt)
+    if record.state == "interactive" and order.status in DESIGN_SETTLED:
+        raise SessionClosedError(record, order)
     if record.state == "asking" and record.resumed_at is None:
         record = record.model_copy(update={"resumed_at": at})
         save_run(store, record)

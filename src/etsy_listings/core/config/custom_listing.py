@@ -36,8 +36,8 @@ PROOF_MODEL_COSTS: Final[dict[str, Decimal]] = {
     "nano-banana-2.1": Decimal("0.03"),
     "gpt-image-2": Decimal("0.05"),
 }
-"""US dollars per generation on Kie, as the design skill's helper charges its budget: the
-design editor's most-a-run-can-cost line."""
+"""US dollars per generation on Kie: the design editor's most-a-run-can-cost line, and what
+the design skill's helper charges, since each run's ``budget.json`` carries them."""
 
 DEFAULT_PROOFS: Final[tuple[str, ...]] = ("nano-banana-2.1", "gpt-image-2")
 """design.md, *Custom listing*: one Nano Banana 2.1 and one GPT Image 2."""

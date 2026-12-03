@@ -132,6 +132,7 @@ CAPTURE_SCENES = {
     "test_capture_workbench_screenshot",
     "test_capture_approved_marigold_states",
     "test_capture_custom_orders_screens",
+    "test_capture_order_tool_dialogs",
 }
 # The Admin journeys run once, in light; their dark pass only feeds review
 # screenshots, so the `theme` fixture puts it under `capture` too.

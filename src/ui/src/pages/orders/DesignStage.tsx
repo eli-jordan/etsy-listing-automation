@@ -4,8 +4,8 @@ import { useState } from "react";
 import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
 import { buyerPhoto, modelName, versionLabels } from "./orderText";
-import { hasEditPills, type Tool, workingStep } from "./tools";
-import type { OrderActions } from "./useOrderPage";
+import { hasEditPills, workingStep } from "./tools";
+import type { OpenTool, OrderActions } from "./useOrderPage";
 
 type Order = OrderPage["order"];
 
@@ -138,7 +138,7 @@ export function DesignStage({
 }: {
   page: OrderPage;
   act: OrderActions;
-  onTool?: (tool: Tool) => void;
+  onTool?: OpenTool;
   compact?: boolean;
 }) {
   const { order } = page;

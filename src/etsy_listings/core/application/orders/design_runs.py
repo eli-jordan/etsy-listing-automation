@@ -27,6 +27,7 @@ from pydantic import JsonValue
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import DesignBudgetSettings, DesignRunSettings
+from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status, new_event
@@ -304,6 +305,8 @@ def run_budget(
         "max_spend": float(budget.max_spend),
         "max_versions": budget.max_generations,
         "allowed_models": [*allowed],
+        # The skill's helper charges these, so the app is the one copy of the prices.
+        "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
     }
 
 

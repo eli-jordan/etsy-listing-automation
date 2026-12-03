@@ -25,7 +25,7 @@ Done when you know the job, the answers and every path you need.
 
 `kie_designs.py` is `uv run --project REPO python REPO/.claude/skills/custom-order-design/kie_designs.py`, where REPO is the folder that holds this skill's `.claude` folder. Its `--help` lists the commands. RUN below is `paths.run`.
 
-Every generation goes through it, because it keeps the run's ledger (`ledger.jsonl` in RUN): it reserves each generation first and refuses one that would pass `max_generations` or `max_spend` or use a model outside `allowed_models`. A refusal means the budget is spent: stop generating and finish with what you have. There is no other stop signal; the app's timeout is the backstop.
+Every generation goes through it, because it keeps the run's ledger (`ledger.jsonl` in RUN): it reserves each generation first and refuses one that would pass `max_generations` or `max_spend` or use a model outside `allowed_models`. It charges each generation the price the app wrote in the budget's `model_costs`. A refusal means the budget is spent: stop generating and finish with what you have. There is no other stop signal; the app's timeout is the backstop.
 
 Kie.ai is the provider. When it reports Kie is out of credits, use Kittl for the same model: `kie_designs.py reserve RUN MODEL --provider kittl` before each generation (it refuses like `generate`), then `kittl-get-ai-generation-guidance` and `kittl-generate-media` with the model at 2K and the crop and style reference uploaded through `kittl-upload-image`. Save the result where `generate` would, and `kie_designs.py refund RUN ENTRY` when the Kittl job fails. Kittl's URLs are public, so use it for buyer photos only when Kie can't run.
 

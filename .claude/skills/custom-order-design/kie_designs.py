@@ -85,7 +85,8 @@ class KieModel:
     aspect_ratio: str
     """The closest to the print area that the model takes at 2K: GPT Image 2 refuses 4:5."""
     cost: float
-    """US dollars per 2K image: 6 and 10 Kie credits, as spike 7 paid."""
+    """US dollars per 2K image: 6 and 10 Kie credits, as spike 7 paid. Only a fallback: the
+    app prices each allowed model in the run's ``budget.json`` (``model_costs``)."""
 
 
 GPT_IMAGE_2 = kie.Model("gpt-image-2-image-to-image", "input_urls", output_format=None)
@@ -148,6 +149,13 @@ class Ledger:
         loaded = json.loads((self.run / BUDGET_FILE).read_text(encoding="utf-8"))
         return loaded if isinstance(loaded, dict) else {}
 
+    def cost(self, model: str) -> float:
+        """What one generation costs: the app's price in the budget, else this helper's."""
+        priced = self.budget().get("model_costs")
+        if isinstance(priced, dict) and isinstance(priced.get(model), int | float):
+            return float(priced[model])
+        return model_spec(model).cost
+
     def totals(self) -> Totals:
         entries = self._entries()
         failed = {e["id"] for e in entries if e.get("state") == "failed"}
@@ -157,7 +165,7 @@ class Ledger:
 
     def reserve(self, model: str, *, provider: str = "kie") -> str:
         """Count one generation before it starts, or refuse it with the reason."""
-        cost = model_spec(model).cost
+        cost = self.cost(model)
         with self._lock():
             self._refusal(model, cost)
             entry = uuid.uuid4().hex[:12]

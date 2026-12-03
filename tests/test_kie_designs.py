@@ -136,6 +136,27 @@ def test_the_ledger_refuses_past_max_spend(
     assert designs.Ledger(run).totals().spend == pytest.approx(0.05)
 
 
+def test_a_generation_costs_what_the_app_priced_it_at_in_the_budget(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path, model_costs={"nano-banana-2.1": 0.04})
+
+    make(designs, run, photo)
+
+    assert designs.Ledger(run).totals().spend == pytest.approx(0.04)
+    assert ledger_lines(run)[0]["cost"] == pytest.approx(0.04)
+
+
+def test_a_budget_without_a_price_falls_back_to_the_helper_s_own(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path, model_costs={"nano-banana-2.1": 0.04})
+
+    make(designs, run, photo, "gpt-image-2")
+
+    assert designs.Ledger(run).totals().spend == pytest.approx(0.05)
+
+
 def test_a_model_the_listing_does_not_allow_is_refused_before_spending(
     designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
 ) -> None:

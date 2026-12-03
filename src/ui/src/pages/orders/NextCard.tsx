@@ -7,8 +7,7 @@ import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import { useState, type ReactNode } from "react";
 import { finishDesignRun, retryOrder, type NextAction, type OrderPage } from "../../api/orders";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
-import type { Tool } from "./tools";
-import type { OrderActions } from "./useOrderPage";
+import type { OpenTool, OrderActions } from "./useOrderPage";
 
 type Does = NextAction["does"];
 
@@ -44,7 +43,7 @@ export function NextCard({
   page: OrderPage;
   act: OrderActions;
   refusal: string;
-  onTool?: (tool: Tool) => void;
+  onTool?: OpenTool;
 }) {
   const { order } = page;
   const { title, body, primary, secondary } = page.presentation.next;
