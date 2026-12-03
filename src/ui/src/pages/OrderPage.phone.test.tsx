@@ -230,3 +230,27 @@ describe("on its side", () => {
     expect(must(screen.getByRole("dialog", { name: "Design editor" }))).toHaveClass("phone-screen");
   });
 });
+
+describe.each([
+  ["upright", false],
+  ["on its side", true],
+])("an order cleared by retention, on a phone held %s", (_held, sideways) => {
+  beforeEach(() => onPhone({ sideways }));
+
+  it("shows the placeholders in place of the design and the photo, with no Edit pills", async () => {
+    renderOrder(
+      orderPage(
+        { status: "closed", buyer_data_deleted_at: "2027-03-10T09:00:00Z" },
+        { timeline: TIMELINE },
+      ),
+    );
+
+    const stage = await screen.findByRole("region", { name: "Design" });
+    expect(stage).toHaveTextContent("Removed 90 days after delivery");
+    expect(screen.getByRole("region", { name: "From the buyer" })).toHaveTextContent(
+      "Photo removed 90 days after delivery",
+    );
+    expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
+    expect(before(stage, screen.getByRole("region", { name: "Next step" }))).toBe(true);
+  });
+});
