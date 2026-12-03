@@ -51,9 +51,10 @@
 
 .ls-proofs { display: flex; flex-direction: column; gap: var(--space-2); }
 .ls-slots { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.ls-slot { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: var(--color-neutral-100); }
-.ls-slot__model { padding: 4px 8px; font-size: 13px; }
-.ls-slot__why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-slot { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--color-divider); border-radius: var(--radius-md); background: var(--color-neutral-100); }
+.ls-slot__model { justify-self: start; width: auto; min-width: 170px; padding: 4px 8px; font-size: 13px; }
+/* Under the model, full width, so the seller can read why to pick it. */
+.ls-slot__why { grid-column: 1 / -1; grid-row: 2; }
 .ls-slot__cost { font-size: 13px; font-variant-numeric: tabular-nums; }
 .ls-slot__del { border: 0; background: none; padding: 4px; border-radius: var(--radius-sm); color: color-mix(in srgb, var(--color-text) 60%, transparent); cursor: pointer; display: grid; place-items: center; font-size: 16px; }
 .ls-slot__del:hover:not(:disabled) { background: var(--color-neutral-200); color: var(--color-danger); }
@@ -75,6 +76,7 @@
 .lse-dock__head { display: flex; align-items: center; gap: 10px; }
 .lse-dock__head h2 { margin: 0; font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: 18px; }
 /* The shared mockup picker sits inside a section here, so keep its preview modest. */
-.lse .mockup-picker .preview-stage--large { min-height: 0; }
+/* The Images tab holds its stage at the largest picture it can show; here it fits the shirt. */
+.lse .mockup-picker .preview-stage--large { height: auto; min-height: 0; }
 .lse .mockup-picker .preview-stage--large img { max-height: 380px; }
 .lse .mockup-picker { grid-template-columns: 260px minmax(0, 1fr); }
