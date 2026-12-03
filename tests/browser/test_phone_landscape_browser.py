@@ -82,7 +82,11 @@ def test_listings_put_new_listing_in_the_head_and_search_beside_the_chips(
     assert new.bounding_box()["y"] < title["y"] + title["height"]
 
     search = page.get_by_placeholder("Search listings…").bounding_box()
-    chip = page.get_by_role("radio", name=re.compile("^All")).bounding_box()
+    chip = (
+        page.get_by_role("radiogroup", name="Status")
+        .get_by_role("radio", name=re.compile("^All"))
+        .bounding_box()
+    )
     assert abs((search["y"] + search["height"] / 2) - (chip["y"] + chip["height"] / 2)) < 4
     new.tap()
     page.wait_for_url("**/listings/new")
