@@ -2298,6 +2298,125 @@
         "title": "BoxPosition",
         "type": "object"
       },
+      "BuyerMessageSave": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "body"
+        ],
+        "title": "BuyerMessageSave",
+        "type": "object"
+      },
+      "BuyerMessageTemplateBody": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "kind": {
+            "enum": [
+              "proof",
+              "revised-proof",
+              "photo-request",
+              "reminder",
+              "printing-notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the file can't be edited on the Admin page; ``body`` is then empty.",
+            "title": "Problem"
+          },
+          "ref": {
+            "description": "The ``common-copy/`` file ``custom_designs.messages`` names for this kind.",
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "description": "The file's revision, or ``absent`` while the shop's default stands in for it.",
+            "title": "Revision",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "kind",
+          "ref",
+          "revision"
+        ],
+        "title": "BuyerMessageTemplateBody",
+        "type": "object"
+      },
+      "BuyerMessagesResponse": {
+        "properties": {
+          "placeholders": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Placeholders",
+            "type": "array"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/BuyerMessageTemplateBody"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "placeholders",
+          "templates"
+        ],
+        "title": "BuyerMessagesResponse",
+        "type": "object"
+      },
       "CalibrationSaveRequest": {
         "additionalProperties": false,
         "description": "A single recoverable calibration transaction.",
@@ -3123,6 +3242,87 @@
         "title": "CurrencyOption",
         "type": "object"
       },
+      "CustomDesignsSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/DesignBudgetSettings-Output"
+          },
+          "design_runs": {
+            "$ref": "#/components/schemas/DesignRunSettings"
+          },
+          "free_revisions": {
+            "default": 2,
+            "minimum": 0.0,
+            "title": "Free Revisions",
+            "type": "integer"
+          },
+          "messages": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Which ``common-copy/`` file each buyer message uses.",
+            "propertyNames": {
+              "enum": [
+                "proof",
+                "revised-proof",
+                "photo-request",
+                "reminder",
+                "printing-notice"
+              ]
+            },
+            "title": "Messages",
+            "type": "object"
+          },
+          "print_anyway_after_hours": {
+            "default": 48,
+            "description": "The latest proof counts as approved after it. Never shown to the buyer (P5).",
+            "minimum": 1.0,
+            "title": "Print Anyway After Hours",
+            "type": "integer"
+          },
+          "print_files": {
+            "$ref": "#/components/schemas/PrintFileSettings"
+          },
+          "processing_profile_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The 3 to 7 day processing profile, created once by the app.",
+            "title": "Processing Profile Id"
+          },
+          "providers": {
+            "description": "The order the design agent tries providers in: the next when one is out of credits\n(interactions, *Open questions*: it left the listing for shop settings).",
+            "items": {
+              "enum": [
+                "kie",
+                "kittl"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Providers",
+            "type": "array"
+          },
+          "reply_within_hours": {
+            "default": 24,
+            "description": "Stated to the buyer in each proof; the reminder is drafted after it (P5).",
+            "minimum": 1.0,
+            "title": "Reply Within Hours",
+            "type": "integer"
+          },
+          "upscaler": {
+            "$ref": "#/components/schemas/UpscalerSettings"
+          }
+        },
+        "title": "CustomDesignsSettings",
+        "type": "object"
+      },
       "CustomListing": {
         "additionalProperties": false,
         "properties": {
@@ -3291,7 +3491,7 @@
         "title": "DescriptionConfig",
         "type": "object"
       },
-      "DesignBudgetSettings": {
+      "DesignBudgetSettings-Input": {
         "additionalProperties": false,
         "properties": {
           "max_generations": {
@@ -3313,6 +3513,25 @@
             ],
             "default": "0.60",
             "title": "Max Spend"
+          }
+        },
+        "title": "DesignBudgetSettings",
+        "type": "object"
+      },
+      "DesignBudgetSettings-Output": {
+        "additionalProperties": false,
+        "properties": {
+          "max_generations": {
+            "default": 8,
+            "minimum": 1.0,
+            "title": "Max Generations",
+            "type": "integer"
+          },
+          "max_spend": {
+            "default": "0.60",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+            "title": "Max Spend",
+            "type": "string"
           }
         },
         "title": "DesignBudgetSettings",
@@ -3379,6 +3598,70 @@
           "text"
         ],
         "title": "DesignRunLogRequest",
+        "type": "object"
+      },
+      "DesignRunSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "max_concurrent": {
+            "default": 10,
+            "description": "Design agent runs at once (plan P9: the technical design's default).",
+            "minimum": 1.0,
+            "title": "Max Concurrent",
+            "type": "integer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "options": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "Passed to ``t3 thread start`` as ``--option key=value``.",
+            "title": "Options",
+            "type": "object"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "t3_project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The T3 project rooted at the workspace.",
+            "title": "T3 Project"
+          },
+          "timeout_minutes": {
+            "default": 20,
+            "description": "The wall-clock limit the app enforces on a run.",
+            "minimum": 1.0,
+            "title": "Timeout Minutes",
+            "type": "integer"
+          }
+        },
+        "title": "DesignRunSettings",
         "type": "object"
       },
       "DesignSummary": {
@@ -8761,6 +9044,20 @@
         "title": "PrintFileSaved",
         "type": "object"
       },
+      "PrintFileSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "semi_transparent_limit": {
+            "default": 0.025,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Semi Transparent Limit",
+            "type": "number"
+          }
+        },
+        "title": "PrintFileSettings",
+        "type": "object"
+      },
       "PrintifyLookupsBody": {
         "properties": {
           "available": {
@@ -11689,7 +11986,7 @@
           "budget": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/DesignBudgetSettings"
+                "$ref": "#/components/schemas/DesignBudgetSettings-Input"
               },
               {
                 "type": "null"
@@ -12203,6 +12500,22 @@
         "title": "Undo",
         "type": "object"
       },
+      "UpscalerSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "default": "realesrgan-x4plus",
+            "enum": [
+              "realesrgan-x4plus",
+              "realesrgan-x4plus-anime"
+            ],
+            "title": "Model",
+            "type": "string"
+          }
+        },
+        "title": "UpscalerSettings",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -12551,6 +12864,19 @@
             ],
             "title": "Concurrency"
           },
+          "custom_designs": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Part of the section; only the leaves it changes are written.",
+            "title": "Custom Designs"
+          },
           "providers": {
             "anyOf": [
               {
@@ -12666,6 +12992,24 @@
             "title": "Concurrency",
             "type": "integer"
           },
+          "custom_designs": {
+            "$ref": "#/components/schemas/CustomDesignsSettings"
+          },
+          "custom_processing_days": {
+            "description": "The made-to-order processing time custom listings deploy with, in business days. Fixed\nby the app, so the Custom designs panel shows it without editing it.",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Custom Processing Days",
+            "type": "array"
+          },
           "default_weights": {
             "additionalProperties": {
               "type": "integer"
@@ -12714,7 +13058,9 @@
           "default_weights",
           "providers",
           "step_limit_minutes",
-          "run_limit_minutes"
+          "run_limit_minutes",
+          "custom_designs",
+          "custom_processing_days"
         ],
         "title": "WorkspaceSettingsResponse",
         "type": "object"
@@ -12821,6 +13167,97 @@
           }
         },
         "summary": "Edit Settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/settings/buyer-messages": {
+      "get": {
+        "operationId": "read_buyer_messages_api_admin_settings_buyer_messages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuyerMessagesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Buyer Messages",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/settings/buyer-messages/{kind}": {
+      "put": {
+        "description": "The template's text, through ``common-copy/``; its front matter is kept.",
+        "operationId": "save_buyer_message_api_admin_settings_buyer_messages__kind__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "proof",
+                "revised-proof",
+                "photo-request",
+                "reminder",
+                "printing-notice"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuyerMessageSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BuyerMessageTemplateBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                }
+              }
+            },
+            "description": "The file changed since `revision`"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                }
+              }
+            },
+            "description": "A text it refuses"
+          }
+        },
+        "summary": "Save Buyer Message",
         "tags": [
           "admin"
         ]
