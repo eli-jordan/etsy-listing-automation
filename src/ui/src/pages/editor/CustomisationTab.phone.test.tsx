@@ -1,12 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as calibrator from "../../api/calibrator";
 import * as customApi from "../../api/customListings";
 import type { CustomListing } from "../../api/customListings";
 import { must } from "../../test/helpers";
 import { listingDetail } from "../../test/listings";
 import { onPhone } from "../../test/touch";
-import type { ListingDetail } from "../../types";
+import type { ListingDetail, TemplateSummary } from "../../types";
 import { CustomisationTab } from "./CustomisationTab";
 
 vi.mock("../../mockups/MockupPicker", () => ({
@@ -35,14 +36,14 @@ function custom(over: Partial<CustomListing> = {}): CustomListing {
   };
 }
 
-function renderTab(over: Partial<CustomListing> = {}) {
+function renderTab(over: Partial<CustomListing> = {}, colors = ["ivory", "black"]) {
   const saves: CustomListing[] = [];
   function Harness() {
     const [detail, setDetail] = useState<ListingDetail>(
       listingDetail({
         name: "western-pet-tee",
         kind: "custom",
-        colors: ["ivory", "black"],
+        colors,
         custom: custom(over),
       }),
     );
@@ -65,6 +66,7 @@ function renderTab(over: Partial<CustomListing> = {}) {
 const mockup = () => screen.getByRole("region", { name: "Proof mockup" });
 
 beforeEach(() => {
+  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
   vi.spyOn(customApi, "listProofModels").mockResolvedValue([
     { id: "nano-banana-2.1", label: "Nano Banana 2.1", why: "Follows the style", cost: 0.03 },
   ]);
@@ -90,6 +92,22 @@ describe.each([
       "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fstyle-reference.png&template=folded&colour=ivory",
     );
     expect(screen.queryByTestId("picker")).toBeNull();
+  });
+
+  it("shows it in the first listing colour the template has a photo for, as samples are", async () => {
+    vi.mocked(calibrator.listTemplates).mockResolvedValue([
+      {
+        name: "folded",
+        kind: "colour-matrix",
+        photos: [{ colour: "comfort-colors-ivory", file: "mockup-templates/folded/ivory.png" }],
+      } as unknown as TemplateSummary,
+    ]);
+    renderTab({}, ["black", "ivory"]);
+
+    const img = within(mockup()).getByRole("img", { name: "folded mockup" });
+    await waitFor(() =>
+      expect(img).toHaveAttribute("src", expect.stringContaining("colour=ivory")),
+    );
   });
 
   it("opens the picker in a full-screen sheet, and saves the template picked there", () => {

@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import type { CustomListing } from "../../api/customListings";
 import { listingDesign, type MockupChoice, mockupPreviewUrl } from "../../api/mockupPreviews";
 import { MockupPicker } from "../../mockups/MockupPicker";
+import { useProofColour } from "../../mockups/useProofColour";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
@@ -41,6 +42,7 @@ export function CustomisationTab({
   const custom = detail.custom ?? EMPTY;
   const phone = useIsPhone();
   const [picking, setPicking] = useState(false);
+  const proofColour = useProofColour(custom.proof_mockup?.template, detail.colors);
   const save = (patch: Partial<CustomListing>) => onUpdate({ custom: { ...custom, ...patch } });
   const commit = (patch: Partial<CustomListing>) => {
     save(patch);
@@ -66,7 +68,7 @@ export function CustomisationTab({
     phone ? (
       <ProofMockupSummary
         design={on}
-        colour={detail.colors[0] ?? null}
+        colour={proofColour}
         value={custom.proof_mockup ?? null}
         onChange={() => setPicking(true)}
       />
