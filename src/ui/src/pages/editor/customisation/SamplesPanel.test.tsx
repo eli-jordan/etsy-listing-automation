@@ -117,7 +117,7 @@ describe("the sample form", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
 
     const form = screen.getByRole("dialog", { name: "Add sample" });
-    expect(within(form).getByRole("button", { name: /Upload a photo/ })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: /Drop a photo here/ })).toBeInTheDocument();
     expect(within(form).getByLabelText(/Name on the shirt/)).toHaveAttribute("maxlength", "12");
 
     rerenderWith([PHOTO, NAME, SHAPE]);
@@ -156,6 +156,22 @@ describe("the sample form", () => {
       }),
     );
     expect(await screen.findByText("Not run")).toBeInTheDocument();
+  });
+
+  it("takes a photo dropped on the empty photo field, and ignores a file that isn't one", async () => {
+    renderPanel(pageOf([]), [PHOTO, NAME]);
+    fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
+    const form = screen.getByRole("dialog", { name: "Add sample" });
+    const drop = within(form).getByRole("button", { name: /Drop a photo here/ });
+
+    const text = new File(["x"], "notes.txt", { type: "text/plain" });
+    fireEvent.drop(drop, { dataTransfer: { files: [text] } });
+    expect(within(form).queryByRole("img", { name: "Sample photo" })).toBeNull();
+
+    const photo = new File(["x"], "pet.png", { type: "image/png" });
+    fireEvent.dragOver(drop, { dataTransfer: { files: [photo] } });
+    fireEvent.drop(drop, { dataTransfer: { files: [photo] } });
+    expect(await within(form).findByRole("img", { name: "Sample photo" })).toBeInTheDocument();
   });
 
   it("edits a sample's inputs, keeping its photo", async () => {

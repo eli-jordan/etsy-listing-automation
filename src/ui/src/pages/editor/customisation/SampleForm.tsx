@@ -1,5 +1,5 @@
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { CustomQuestion } from "../../../api/customListings";
 import type { SampleDraft } from "../../../api/samples";
 import { QuestionTypeIcon, TEXT_LIMIT } from "./QuestionsEditor";
@@ -158,6 +158,8 @@ function AnswerField({
   );
 }
 
+const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
 function PhotoField({
   id,
   question,
@@ -170,6 +172,21 @@ function PhotoField({
   onPick: (photo: File) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  // A photo dropped on the empty field or on the chosen one, as a click-to-upload would pick.
+  const dropTarget = {
+    onDragOver: (e: DragEvent) => {
+      e.preventDefault();
+      setOver(true);
+    },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: DragEvent) => {
+      e.preventDefault();
+      setOver(false);
+      const file = e.dataTransfer.files[0];
+      if (file && PHOTO_TYPES.includes(file.type)) onPick(file);
+    },
+  };
   return (
     <>
       <input
@@ -177,7 +194,7 @@ function PhotoField({
         id={id}
         type="file"
         hidden
-        accept="image/jpeg,image/png,image/webp"
+        accept={PHOTO_TYPES.join(",")}
         aria-label={`Photo for ${question}`}
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -186,7 +203,10 @@ function PhotoField({
         }}
       />
       {preview ? (
-        <span className="ls-form__photo">
+        <span
+          className={over ? "ls-form__photo ls-form__photo--over" : "ls-form__photo"}
+          {...dropTarget}
+        >
           <img src={preview} alt="Sample photo" />
           <button
             type="button"
@@ -199,11 +219,12 @@ function PhotoField({
       ) : (
         <button
           type="button"
-          className="le-drop ls-form__drop"
+          className={over ? "le-drop ls-form__drop le-drop--over" : "le-drop ls-form__drop"}
           onClick={() => input.current?.click()}
+          {...dropTarget}
         >
           <UploadSimpleIcon aria-hidden="true" />
-          <strong>Upload a photo</strong>
+          <strong>Drop a photo here or click to upload</strong>
           <span>JPG or PNG, like a buyer&apos;s phone photo</span>
         </button>
       )}
