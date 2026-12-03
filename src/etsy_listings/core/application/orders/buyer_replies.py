@@ -30,7 +30,7 @@ from etsy_listings.core.orders.events import (
 )
 from etsy_listings.core.orders.log import Logged, OrderLog, Reading
 from etsy_listings.core.orders.model import Event, Order, new_event
-from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs
+from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs, output_text
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -165,13 +165,13 @@ def classify_ended(
 ) -> None:
     """The order waits on the buyer while its reply is read, so a classify run that fails
     leaves it there with a warning instead of blocking it."""
-    classification = _classification(_output_text(ended.output, "classification"))
+    classification = _classification(output_text(ended.output, "classification"))
     if ended.completed and classification is not None:
         reading = AgentReading(
             messages=ended.messages,
             classification=classification,
-            notes=_output_text(ended.output, "change_notes") or ended.notes,
-            summary=_output_text(ended.output, "summary"),
+            notes=output_text(ended.output, "change_notes") or ended.notes,
+            summary=output_text(ended.output, "summary"),
         )
         apply_reading(workspace, receipt, reading, runs, at=at)
         return
@@ -386,8 +386,3 @@ def latest_reply(log: OrderLog) -> LatestReply | None:
 
 def _classification(value: str | None) -> Classification | None:
     return next((c for c in get_args(Classification) if c == value), None)
-
-
-def _output_text(output: JsonValue, key: str) -> str | None:
-    value = output.get(key) if isinstance(output, dict) else None
-    return value if isinstance(value, str) and value.strip() else None
