@@ -125,7 +125,8 @@ class T3Client:
         """The link the seller opens, which ``thread start`` doesn't print. A run's outcome
         doesn't depend on it, so a failed lookup leaves it unset."""
         try:
-            shown = self._host.run([executable, "thread", "show", thread_id, "--json"])
+            argv = [executable, "thread", "show", thread_id, "--json"]
+            shown = self._host.run(argv, timeout=_SHOWING)
         except (OSError, subprocess.SubprocessError):
             return None
         thread = _payload(shown.stdout).get("thread") if shown.returncode == 0 else None
@@ -134,6 +135,9 @@ class T3Client:
 
 _OPENING: Final = 60.0
 """Seconds ``thread start`` without ``--wait`` may take to answer."""
+_SHOWING: Final = 15.0
+"""Seconds ``thread show`` may take: past the run's own deadline, a hung T3 would otherwise
+hold the run's slot in the queue."""
 
 _EXITS: Final[dict[int | None, Outcome]] = {0: "completed", 2: "asking"}
 """Spike 10's exit codes; any other is a failed run."""

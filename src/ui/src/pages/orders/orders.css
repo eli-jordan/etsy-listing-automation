@@ -109,6 +109,18 @@
 .co-table th {
   white-space: nowrap;
 }
+/* A narrow window wraps a cell rather than run it into the next column. */
+.co-table td {
+  overflow-wrap: anywhere;
+}
+.co-table .co-state {
+  white-space: normal;
+}
+@media (max-width: 1100px) {
+  .co-table .co-thumb {
+    display: none;
+  }
+}
 .co-thumb {
   width: 44px;
   height: 44px;
@@ -185,6 +197,23 @@
   flex-direction: column;
   gap: var(--space-3);
   padding-right: 2px;
+}
+/* Too narrow for two columns (a laptop window at half width): the design stacks above the
+   Next card and the timeline, and the page scrolls. */
+@media (max-width: 1100px) {
+  .ox-page:not(.ox-page--phone) {
+    height: auto;
+  }
+  .ox-page:not(.ox-page--phone) .ox-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ox-page:not(.ox-page--phone) .ox-left {
+    overflow: visible;
+  }
+  .ox-page:not(.ox-page--phone) .ox-tl-scroll {
+    flex: none;
+    height: 420px;
+  }
 }
 .ox-buyer-wrap {
   padding-top: var(--space-3);
@@ -628,6 +657,8 @@
   font-size: 13.5px;
   line-height: 1.45;
   white-space: pre-line;
+  /* A pasted tracking link has no break point and would scroll the timeline sideways. */
+  overflow-wrap: anywhere;
 }
 .ox-tl__item--buyer_message .ox-tl__msg {
   background: color-mix(in srgb, var(--color-accent) 9%, var(--color-neutral-100));
@@ -753,6 +784,11 @@
   left: auto;
   min-width: 220px;
   z-index: 5;
+}
+/* Opened near the bottom of the timeline's scroll area, it opens upward so none is cut off. */
+.ox-tl__menu--up {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 .ox-tl__class .btn {
   padding: 2px 10px;

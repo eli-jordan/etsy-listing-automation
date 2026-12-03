@@ -80,6 +80,10 @@ def printify() -> Printify:
     return Printify()
 
 
+MINUTE = timedelta(minutes=1)
+GRACE = timedelta(minutes=10)
+
+
 def _place(store: OrderStore, printify: Printify) -> Order:
     return place_printify_order(store.workspace, RECEIPT, printify.fulfilment, at=AT)
 
@@ -122,7 +126,7 @@ def test_a_finishing_order_is_created_on_hold_with_the_receipt_s_address(
     assert live.status == "on-hold"
 
 
-def test_the_line_item_prints_as_many_shirts_as_the_buyer_paid_for(
+def test_the_order_prints_as_many_shirts_as_the_buyer_paid_for(
     store: OrderStore, printify: Printify
 ) -> None:
     finishing_order(store, RECEIPT, key_design())
@@ -165,10 +169,13 @@ def test_a_create_that_timed_out_before_landing_is_looked_up_then_made_on_the_ne
     printify.orders.create_times_out = "lost"
 
     waiting = _place(store, printify)
-    order = _place(store, printify)
+    soon = place_printify_order(store.workspace, RECEIPT, printify.fulfilment, at=AT + MINUTE)
+    order = place_printify_order(store.workspace, RECEIPT, printify.fulfilment, at=AT + GRACE)
 
     assert waiting.status == "finishing"
     assert waiting.printify_create_started == AT
+    # A slow create can still land: it is only looked for until the grace period ends.
+    assert soon.status == "finishing"
     warnings = [e.payload["title"] for e in store.events(RECEIPT) if e.kind == "warning"]
     assert warnings == ["Printify didn't answer the create; the app looks it up before retrying"]
     assert (order.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")

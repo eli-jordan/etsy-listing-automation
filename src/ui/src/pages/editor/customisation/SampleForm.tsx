@@ -2,7 +2,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CustomQuestion } from "../../../api/customListings";
 import type { SampleDraft } from "../../../api/samples";
-import { QuestionTypeIcon } from "./QuestionsEditor";
+import { QuestionTypeIcon, TEXT_LIMIT } from "./QuestionsEditor";
 
 /**
  * **Add sample** and **Edit inputs** (interactions, *Samples*): one field per current buyer
@@ -137,7 +137,7 @@ function AnswerField({
       <input
         id={id}
         className="input"
-        maxLength={q.max_length ?? undefined}
+        maxLength={q.max_length ?? TEXT_LIMIT}
         value={draft.answers[q.id] ?? ""}
         placeholder={q.required ? "" : "Leave blank to test no answer"}
         onChange={(e) => onAnswer(q.id, e.target.value)}

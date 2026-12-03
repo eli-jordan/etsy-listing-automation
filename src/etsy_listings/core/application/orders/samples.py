@@ -111,6 +111,17 @@ class SampleMissingError(MissingError):
 class SampleRefusedError(RefusedError): ...
 
 
+class SampleEditedError(ConflictError):
+    """The run read the sample's old inputs: a proof of them would show under the new ones."""
+
+    def __init__(self, record: SampleRun, sample: Sample) -> None:
+        super().__init__(
+            f"sample {sample.id} was saved again after samples run {record.id} started, so a "
+            "proof from this run would show its old inputs; it shows Not run until the next "
+            "Generate"
+        )
+
+
 class NoSamplesError(ConflictError):
     def __init__(self) -> None:
         super().__init__("add a sample first: Generate makes proofs for the listing's samples")
@@ -173,6 +184,7 @@ def save_sample(  # noqa: PLR0913 -- the form's fields
         existing = None if sample is None else require_sample(workspace, listing, sample)
         photo_question = next((q.id for q in custom.questions if q.type == "photo"), None)
         kept = existing.answers.get(photo_question or "") if existing else None
+        photo = None if photo is None else _servable(photo)
         photo_file = kept if photo is None else f"photo{_photo_suffix(photo)}"
         checked = _checked(custom, answers, has_photo=photo_file is not None)
         number = _number(existing.id) if existing else _next_number(workspace, listing)
@@ -223,7 +235,7 @@ def _checked(custom: CustomListing, answers: dict[str, str], *, has_photo: bool)
 
 
 def _allowed(question: CustomQuestion, value: str) -> str:
-    limit = question.max_length
+    limit = question.text_limit
     if limit is not None and len(value) > limit:
         raise SampleRefusedError(f"{question.label!r} takes up to {limit} characters")
     if question.type == "choice" and value not in question.options:
@@ -231,6 +243,19 @@ def _allowed(question: CustomQuestion, value: str) -> str:
     if question.type == "photo":
         raise SampleRefusedError(f"{question.label!r} takes a photo file, not text")
     return value
+
+
+def _servable(photo: bytes) -> bytes:
+    """A WebP photo as PNG: the listing's media routes serve PNG and JPEG only."""
+    try:
+        with Image.open(BytesIO(photo)) as image:
+            if image.format != "WEBP":
+                return photo
+            converted = BytesIO()
+            image.save(converted, "PNG")
+            return converted.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError):
+        return photo  # _photo_suffix refuses it with the reason
 
 
 def _photo_suffix(photo: bytes) -> str:
@@ -421,6 +446,8 @@ def add_proof(  # noqa: PLR0913 -- the proof's fields
     """Save a proof for ``sample``; the first a run saves replaces the sample's older proofs.
     The caller holds the listing's lock and has checked the run's budget."""
     found = require_sample(workspace, record.listing, sample)
+    if found.saved_at > (record.started_at or record.queued_at):
+        raise SampleEditedError(record, found)
     folder = workspace.listing_samples_dir(record.listing) / found.id / PROOFS_DIR
     kept = found.proofs if found.run == record.id else []
     if not kept:

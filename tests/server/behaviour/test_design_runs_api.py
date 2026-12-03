@@ -4,6 +4,7 @@ of them changes status, sends a message or touches Printify."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,15 @@ import yaml
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.orders.design_runs import request_run
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
-from etsy_listings.core.orders.runs import RunRecord, RunState, load_run, new_run, save_run
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders.runs import (
+    RunRecord,
+    RunState,
+    load_run,
+    new_run,
+    run_dir,
+    save_run,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -66,9 +74,16 @@ def _run(workspace: Workspace, job: Any = "photo-check", state: RunState = "runn
         store = OrderStore(workspace)
         transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
         record = new_run(store, RECEIPT, job=job, notes="", at=NOW)
+        (run_dir(store, record) / "brief.txt").write_bytes(b"Use the custom-order-design skill.")
     started = record.model_copy(update={"state": state, "started_at": NOW})
     save_run(OrderStore(workspace), started)
     return started
+
+
+def _with_version(workspace: Workspace) -> None:
+    """A print file is made for the order's newest version."""
+    version = Version(id="v1", model=MODEL, made_at=NOW)
+    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
 
 
 @pytest.fixture
@@ -88,7 +103,7 @@ def _add(client: TestClient, run: str, image: bytes, **form: str) -> Any:
 def test_add_version_saves_the_design_and_records_it_on_the_run(
     workspace: Workspace, client: TestClient
 ) -> None:
-    run = _run(workspace)
+    run = _run(workspace, job="generate")
 
     response = _add(client, run.id, key_design())
 
@@ -101,7 +116,7 @@ def test_add_version_saves_the_design_and_records_it_on_the_run(
 def test_add_version_refuses_a_model_the_listing_does_not_allow(
     workspace: Workspace, client: TestClient
 ) -> None:
-    run = _run(workspace)
+    run = _run(workspace, job="generate")
 
     response = _add(client, run.id, key_design(), model="gpt-image-2")
 
@@ -114,7 +129,7 @@ def test_add_version_refuses_a_run_past_its_version_cap(
     workspace: Workspace, client: TestClient
 ) -> None:
     _budget(workspace.root, max_generations=1)
-    run = _run(workspace)
+    run = _run(workspace, job="generate")
     assert _add(client, run.id, key_design()).status_code == 201
 
     response = _add(client, run.id, key_design())
@@ -127,7 +142,7 @@ def test_add_version_refuses_a_run_past_its_version_cap(
 def test_an_image_that_fails_the_checks_keeps_its_warning(
     workspace: Workspace, client: TestClient
 ) -> None:
-    run = _run(workspace)
+    run = _run(workspace, job="generate")
 
     response = _add(
         client, run.id, key_design(size=(928, 1152)), warning="The markings are approximate."
@@ -144,7 +159,7 @@ def test_a_run_that_stopped_to_ask_takes_versions_and_records_that_it_resumed(
     workspace: Workspace, client: TestClient
 ) -> None:
     """The seller answered in the run's T3 thread; the agent carries on through the app."""
-    run = _run(workspace, state="asking")
+    run = _run(workspace, job="generate", state="asking")
 
     assert _add(client, run.id, key_design()).status_code == 201
     assert (
@@ -200,6 +215,44 @@ def test_context_gives_the_run_its_order_listing_budget_and_paths(
     }
 
 
+@pytest.mark.parametrize("job", ["photo-check", "classify"])
+def test_a_run_that_makes_no_designs_adds_no_version_or_print_file(
+    workspace: Workspace, client: TestClient, job: Any
+) -> None:
+    """A classify run reads the buyer's own words: they mustn't reach the order as a design."""
+    run = new_run(OrderStore(workspace), RECEIPT, job=job, notes="", at=NOW, state="running")
+    image = {"image": ("design.png", key_design(), "image/png")}
+
+    added = _add(client, run.id, key_design())
+    printed = client.post(f"/api/design-runs/{run.id}/print-file", files=image)
+
+    assert (added.status_code, printed.status_code) == (409, 409)
+    assert OrderStore(workspace).require(RECEIPT).versions == []
+
+
+def test_context_points_at_the_style_reference_uploaded_beside_the_listing(
+    workspace: Workspace, client: TestClient
+) -> None:
+    """The upload saves ``./style-reference.png``, which is relative to the listing folder."""
+    reference = workspace.listing_dir(LISTING) / "style-reference.png"
+    reference.write_bytes(key_design())
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={
+            "brief": "A woodcut of the {subject}.",
+            "questions": [PHOTO],
+            "proofs": [{"model": MODEL}],
+            "style_reference": "./style-reference.png",
+        },
+    )
+    run = _run(workspace)
+
+    body = client.get(f"/api/design-runs/{run.id}/context").json()
+
+    assert body["paths"]["style_reference"] == str(reference)
+
+
 def test_check_answers_the_problems_the_app_sees(workspace: Workspace, client: TestClient) -> None:
     run = _run(workspace)
 
@@ -239,6 +292,7 @@ def test_print_file_saves_the_supplied_file_with_its_problems(
     workspace: Workspace, client: TestClient
 ) -> None:
     run = _run(workspace, job="generate")
+    _with_version(workspace)
 
     response = client.post(
         f"/api/design-runs/{run.id}/print-file",
@@ -249,6 +303,7 @@ def test_print_file_saves_the_supplied_file_with_its_problems(
     supplied = workspace.order_dir(RECEIPT) / "print" / "supplied.png"
     assert response.json()["path"] == str(supplied)
     assert supplied.read_bytes() == key_design()
+    assert json.loads((supplied.parent / "supplied.json").read_bytes()) == {"version": "v1"}
     assert response.json()["problems"] == [
         "The print file has no transparent background: supply a PNG with the artwork cut out."
     ]
@@ -282,8 +337,9 @@ def test_photo_crop_is_only_for_a_photo_check(workspace: Workspace, client: Test
 
 
 def test_no_route_changes_status(workspace: Workspace, client: TestClient) -> None:
-    run = _run(workspace)
+    run = _run(workspace, job="generate")
     store = OrderStore(workspace)
+    check = new_run(store, RECEIPT, job="photo-check", notes="", at=NOW, state="running")
     before = (
         store.require(RECEIPT).status,
         [e for e in store.events(RECEIPT) if e.kind == "status"],
@@ -297,7 +353,9 @@ def test_no_route_changes_status(workspace: Workspace, client: TestClient) -> No
         _add(client, run.id, key_design()),
         client.post(f"{base}/log", json={"text": "Done"}),
         client.post(f"{base}/print-file", files=image),
-        client.post(f"{base}/photo-crop", files=image, data={"problem": "Too dark"}),
+        client.post(
+            f"/api/design-runs/{check.id}/photo-crop", files=image, data={"problem": "Too dark"}
+        ),
     ]
 
     assert [a.status_code for a in answers] == [200, 200, 201, 201, 201, 201]

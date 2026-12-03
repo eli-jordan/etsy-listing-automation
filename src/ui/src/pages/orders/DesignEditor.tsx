@@ -57,6 +57,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
   const [generations, setGenerations] = useState(() => startingGenerations(page, job));
   const [refusal, setRefusal] = useState("");
   const [opened, setOpened] = useState(false);
+  const [sending, setSending] = useState(false);
   const locked = designLock(order);
   const step = workingStep(page);
   const blocked = locked !== null || !canStart(order, job);
@@ -79,16 +80,28 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
     };
   }
 
+  // One request at a time: a second click while T3 opens a session would open a second one.
+  function once(send: () => Promise<string>, then: (why: string) => void) {
+    if (sending) return;
+    setSending(true);
+    void send()
+      .then(then)
+      .finally(() => setSending(false));
+  }
+
   function run() {
     setOpened(false);
-    void act(() => startDesignRun(order.receipt, request())).then(setRefusal);
+    once(() => act(() => startDesignRun(order.receipt, request())), setRefusal);
   }
 
   function work() {
-    void act(() => startDesignSession(order.receipt, request())).then((why) => {
-      setRefusal(why);
-      setOpened(why === "");
-    });
+    once(
+      () => act(() => startDesignSession(order.receipt, request())),
+      (why) => {
+        setRefusal(why);
+        setOpened(why === "");
+      },
+    );
   }
 
   return (
@@ -203,7 +216,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
             <button
               type="button"
               className="btn btn-primary"
-              disabled={blocked || models.length === 0}
+              disabled={blocked || sending || models.length === 0}
               onClick={run}
             >
               <RobotIcon aria-hidden="true" />
@@ -212,7 +225,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
             <button
               type="button"
               className="btn btn-ghost"
-              disabled={blocked}
+              disabled={blocked || sending || models.length === 0}
               onClick={work}
               title="Open the same design skill in T3 Code and work on it together"
             >

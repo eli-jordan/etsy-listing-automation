@@ -26,6 +26,7 @@ from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.design_runs import run_budget
 from etsy_listings.core.application.orders.samples import ContextSample, SampleRun
 from etsy_listings.core.application.orders.seller_actions import DESIGN_SETTLED
+from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
@@ -93,9 +94,19 @@ class SampleNotNamedError(RefusedError):
         )
 
 
+class NotADesignRunError(ConflictError):
+    def __init__(self, record: RunRecord) -> None:
+        super().__init__(f"design run {record.id} is a {record.job} run: it makes no designs")
+
+
 class NotAPhotoCheckError(ConflictError):
     def __init__(self, record: RunRecord) -> None:
         super().__init__(f"design run {record.id} is a {record.job} run, not a photo check")
+
+
+class NoVersionToPrintError(ConflictError):
+    def __init__(self, run: str) -> None:
+        super().__init__(f"design run {run}: the order has no version for a print file to print")
 
 
 class BlankLogLineError(RefusedError):
@@ -201,8 +212,10 @@ def _run_context(  # noqa: PLR0913 -- what the context gathers
     order: Order | None = None,
     listed: list[ContextSample] | None = None,
 ) -> RunContext:
-    if custom is not None and custom.style_reference:
-        paths["style_reference"] = workspace.root / custom.style_reference
+    listing = record.listing if isinstance(record, SampleRun) else order.listing if order else None
+    reference = style_reference_file(workspace, listing, custom) if listing else None
+    if reference is not None:
+        paths["style_reference"] = reference
     return RunContext(
         run=ContextRun.model_validate(record.model_dump(include=set(ContextRun.model_fields))),
         order=order,
@@ -244,7 +257,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
-        record = _taking(store, run, at)
+        record = _designing(store, run, at)
         order = store.require(receipt)
         warning = _within_budget(record, _budget(store, record, order), said, problems)
         version = Version(
@@ -348,19 +361,23 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
 def print_file(
     workspace: Workspace, run: str, image: bytes, *, at: datetime | None = None
 ) -> PrintFileSaved:
-    """The override: a hand-made print file, which fulfilment uses instead of upscaling and
-    cutting out the approved version (plan PR 16)."""
+    """The override: a hand-made print file for the order's newest version, which fulfilment
+    uses instead of upscaling and cutting out that version once it is approved."""
     at = at or datetime.now(UTC)
     problems = print_file_problems(image)
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
-        _taking(store, run, at)
-        path = (
-            workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR / layout.ORDER_SUPPLIED_PRINT_FILE
-        )
+        _designing(store, run, at)
+        order = store.require(receipt)
+        if not order.versions:
+            raise NoVersionToPrintError(run)
+        version = order.versions[-1].id
+        folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
+        path = folder / layout.ORDER_SUPPLIED_PRINT_FILE
         _write(path, image)
-        note = "The design agent supplied the print file."
+        write_json_atomic(folder / layout.ORDER_SUPPLIED_PRINT_META, {"version": version})
+        note = f"The design agent supplied the print file for {version}."
         store.append(receipt, new_event("app", at, run=run, note=note, problems=[*problems]))
         return PrintFileSaved(path=str(path), problems=problems)
 
@@ -407,6 +424,18 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
         record = record.model_copy(update={"resumed_at": at})
         save_run(store, record)
         store.append(record.receipt, new_event("app", at, run=run, note=RESUMED))
+    return record
+
+
+_DESIGNING: Final[frozenset[RunJob]] = frozenset({"generate", "edit"})
+"""The jobs that make designs. A classify run reads the buyer's own words and a photo check
+the buyer's photo; neither adds a version or a print file."""
+
+
+def _designing(store: OrderStore, run: str, at: datetime) -> RunRecord:
+    record = _taking(store, run, at)
+    if record.job not in _DESIGNING:
+        raise NotADesignRunError(record)
     return record
 
 

@@ -440,6 +440,14 @@ def test_cancelling_an_order_printify_may_hold_records_that_it_needs_cancelling(
     assert transitions.cancelled(store, RECEIPT, at=NOW).printify_cancel_needed
 
 
+def test_cancelling_an_order_blocked_after_a_create_timed_out_needs_printify_cancelled(
+    store: OrderStore,
+) -> None:
+    _at(store, "blocked", printify_create_started=NOW)
+
+    assert transitions.cancelled(store, RECEIPT, at=NOW).printify_cancel_needed
+
+
 @pytest.mark.parametrize("status", ["approved", "proof_sent"])
 def test_cancelling_an_order_printify_never_saw_needs_nothing_there(
     store: OrderStore, status: Status

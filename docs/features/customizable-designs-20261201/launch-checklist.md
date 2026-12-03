@@ -19,8 +19,9 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
   orders to production.
 - [ ] **Custom designs settings** on the Admin page (Settings → Custom designs):
   - T3 project names the workspace's T3 project;
-  - Design runs at once is **1**. Raise it only once parallel T3 runs are shown to work
-    (spike 10 follow-up);
+  - Design runs at once is **set to 1**. It ships at 10, the technical design's default
+    (plan P9); raise it again only once parallel T3 runs are shown to work (spike 10
+    follow-up);
   - the provider order, reply and print-anyway hours, and free revisions are what the
     seller wants to state;
   - each buyer message reads right in the Buyer messages list.

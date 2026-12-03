@@ -247,7 +247,7 @@ def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
     )
     brief = (run_dir(store, run) / "brief.txt").read_text(encoding="utf-8")
     assert "Job: classify" in brief
-    assert f"Notes: {REPLY}" in brief
+    assert f"\n> {REPLY}\n" in brief
     assert store.require(RECEIPT).status == "proof_sent"
 
 
@@ -358,7 +358,7 @@ def test_a_change_request_edits_the_proof_and_comes_back_as_review_revision(
 
     assert _shown(client) == ("awaiting_review", "Review revision")
     edit_brief = next(b for b in briefs if "Job: edit" in b)
-    assert f"Notes: {CHANGE_NOTES}" in edit_brief
+    assert f"\n> {CHANGE_NOTES}\n" in edit_brief
     assert [r.job for r in runs_of(store, RECEIPT)] == ["classify", "edit"]
     assert "Revision 1 of 2" in _classified(store)["action"]
 
@@ -524,15 +524,21 @@ def test_answering_the_buyers_question_waits_on_them_again(
     assert deadlines.reminder.isoformat() == "2026-12-03T18:30:00+00:00"
 
 
-def test_a_proof_sent_while_none_is_being_picked_is_refused(
+def test_a_proof_sent_while_none_is_being_picked_is_recorded_with_a_warning(
     client: TestClient, store: OrderStore
 ) -> None:
+    """The message went out on Etsy, so it is on the timeline and not reported again."""
     _proof_sent(store)
 
     answer = _sent(client, "proof", "13021990005")
+    again = _sent(client, "proof", "13021990005")
 
-    assert answer.status_code == 409
+    assert answer.status_code == 200
+    assert answer.json() == {"status": "proof_sent", "proof": None, "duplicate": False}
+    assert again.json()["duplicate"] is True
     assert len(store.require(RECEIPT).proofs_sent) == 1
+    kinds = [e.kind for e in store.events(RECEIPT)]
+    assert kinds[-2:] == ["warning", "seller_message"]
 
 
 def _panel(client: TestClient, query: str = "") -> Any:
@@ -643,3 +649,16 @@ def test_the_custom_orders_list_carries_the_capture_alert_until_a_capture_reads_
 
     assert "found no messages" in alert
     assert client.get("/api/orders").json()["extension_alert"] is None
+
+
+def test_a_drafted_reminder_is_dropped_once_the_buyer_replies(
+    client: TestClient, store: OrderStore
+) -> None:
+    """Sending the reminder after the buyer asked for changes would ask them to reply again."""
+    _proof_sent(store)
+    check_deadlines(store.workspace, now=NOW + SETTINGS_REMINDER)
+    transitions.reply_classified(
+        store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
+    )
+
+    assert _panel(client)["message"] is None

@@ -5,11 +5,12 @@ the proof. The `capture` journey only writes review screenshots at 1280x800
 from __future__ import annotations
 
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
-from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.orders import OrderStore, new_event
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
@@ -45,6 +46,41 @@ def test_a_row_opens_its_order_and_a_candidate_becomes_the_proof(
     store = OrderStore(Workspace.discover(root_override=workspace_root))
     assert store.require(orders.PICK).current_version == "v2"
     assert page.get_by_text("Stray lettering in the lower corner").is_visible()
+
+
+def test_at_half_a_laptop_s_width_the_order_page_stacks_and_long_words_wrap(
+    page, calibrator_server: str, workspace_root: Path
+) -> None:
+    """A 900 px window leaves too little room for the design beside the timeline, so the design
+    stacks above it; a pasted tracking link wraps instead of scrolling the timeline sideways."""
+    store = OrderStore(Workspace.discover(root_override=workspace_root))
+    link = "https://tools.usps.com/go/TrackConfirmAction?tLabels=" + "9400111202555842" * 4
+    store.append(
+        orders.PICK, new_event("buyer_message", datetime.now(UTC), message_id="tl-1", text=link)
+    )
+    page.set_viewport_size({"width": 900, "height": 800})
+    page.goto(f"{calibrator_server}/orders/{orders.PICK}")
+    page.get_by_role("heading", name="#4271093384").wait_for()
+    page.get_by_text("tools.usps.com", exact=False).wait_for()
+
+    design = page.locator(".ox-left").bounding_box()
+    assert design is not None
+    assert design["width"] > 500
+    scroller = page.get_by_test_id("timeline-scroll")
+    assert scroller.evaluate("e => e.scrollWidth <= e.clientWidth")
+
+
+def test_at_800_px_the_orders_table_wraps_its_cells_instead_of_overlapping(
+    page, calibrator_server: str
+) -> None:
+    page.set_viewport_size({"width": 800, "height": 800})
+    page.goto(f"{calibrator_server}/orders")
+    page.get_by_role("region", name="Needs you").get_by_text("#4271093384").wait_for()
+
+    overflowing = page.locator(".co-table td").evaluate_all(
+        "cells => cells.filter(c => c.scrollWidth > c.clientWidth).map(c => c.textContent)"
+    )
+    assert overflowing == []
 
 
 SHOTS = {

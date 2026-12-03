@@ -24,6 +24,7 @@ from etsy_listings.core.orders import (
     Variant,
     new_event,
 )
+from etsy_listings.core.orders.runs import load_run, new_run, run_dir
 from etsy_listings.core.workspace.workspace import Workspace
 
 ORDERED = datetime(2026, 12, 1, 14, 12, tzinfo=UTC)
@@ -182,3 +183,25 @@ def test_a_folder_a_crash_left_without_its_snapshot_is_created_again(
 
     assert store.create(_order(), new_event("status", ORDERED, to="paid", trigger="intake"))
     assert store.require(RECEIPT).status == "paid"
+
+
+def test_a_run_id_is_never_reused_when_an_earlier_record_is_unreadable(store: OrderStore) -> None:
+    _placed(store)
+    first = new_run(store, RECEIPT, job="generate", notes="", at=ORDERED)
+    second = new_run(store, RECEIPT, job="edit", notes="", at=ORDERED)
+    (run_dir(store, first) / "run.json").write_bytes(b"{torn")
+
+    third = new_run(store, RECEIPT, job="edit", notes="", at=ORDERED)
+
+    assert third.id == f"{RECEIPT}-3"
+    assert load_run(store, second.id).job == "edit"
+
+
+def test_an_unreadable_order_is_logged_not_silently_dropped(
+    store: OrderStore, workspace: Workspace, caplog: pytest.LogCaptureFixture
+) -> None:
+    _placed(store)
+    workspace.order_file(RECEIPT).write_bytes(b"{torn")
+
+    assert store.load(RECEIPT) is None
+    assert str(RECEIPT) in caplog.text

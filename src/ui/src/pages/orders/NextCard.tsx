@@ -23,7 +23,7 @@ const ICON: Record<Does, ReactNode> = {
 /** The status moves on only when the app sees the message sent or Printify reports the
  * approval; the app never sends on Etsy itself. */
 const OPENED: Partial<Record<Does, string>> = {
-  etsy: "Opened the order on Etsy in a new tab. Send the message there; the status moves on when the app sees it sent.",
+  etsy: "Opened the order on Etsy in a new tab. Open the buyer's conversation from it to send the message; the status moves on when the app sees it sent.",
   printify:
     "Opened Printify in a new tab. The status moves to In production when Printify reports it approved.",
   track: "Opened the tracking in a new tab.",
@@ -51,22 +51,30 @@ export function NextCard({
 }) {
   const { order } = page;
   const { title, body, primary, secondary } = page.presentation.next;
-  const [opened, setOpened] = useState<Does | null>(null);
+  // Kept with the card it was opened from, like the hand-off note below.
+  const [opened, setOpened] = useState<{ does: Does; on: string } | null>(null);
   // The card it was handed over on: a live update to another card drops the note.
   const [handedOverOn, setHandedOverOn] = useState<string | null>(null);
   const fromComputer = phone && primary?.does === "etsy";
   const handedOver = handedOverOn === title;
 
+  const [retrying, setRetrying] = useState(false);
+  function retry() {
+    if (retrying) return;
+    setRetrying(true);
+    void act(() => retryOrder(order.receipt)).finally(() => setRetrying(false));
+  }
+
   function press({ does, message, url }: NextAction) {
     if (fromComputer) return setHandedOverOn(title);
-    if (does === "retry") return void act(() => retryOrder(order.receipt));
+    if (does === "retry") return retry();
     if (does === "etsy") openIn(etsyOrderUrl(order.receipt, message));
     if (does === "printify") openIn(url ?? PRINTIFY_ORDERS_URL);
     if (does === "track") openIn(trackingUrl(order.receipt, order.tracking));
-    setOpened(does);
+    setOpened({ does, on: title });
   }
 
-  const note = opened && OPENED[opened];
+  const note = opened?.on === title && OPENED[opened.does];
   return (
     <section className="ox-next" aria-label="Next step">
       <div>
@@ -129,7 +137,13 @@ export function NextCard({
 /** A run that stopped to ask, then carried on in its T3 thread once the seller answered
  * there: its versions count only once the seller finishes it here. */
 function ResumedRuns({ page, act }: { page: OrderPage; act: OrderActions }) {
+  const [finishing, setFinishing] = useState<string | null>(null);
   const resumed = page.runs.filter((run) => run.state === "asking" && run.resumed_at);
+  const finish = (run: string) => {
+    if (finishing !== null) return;
+    setFinishing(run);
+    void act(() => finishDesignRun(page.order.receipt, run)).finally(() => setFinishing(null));
+  };
   return resumed.map((run) => (
     <div key={run.id} className="ox-next__actions">
       <p className="ox-next__body">
@@ -139,7 +153,8 @@ function ResumedRuns({ page, act }: { page: OrderPage; act: OrderActions }) {
       <button
         type="button"
         className="btn btn-secondary"
-        onClick={() => void act(() => finishDesignRun(page.order.receipt, run.id))}
+        disabled={finishing !== null}
+        onClick={() => finish(run.id)}
       >
         Finish the run
       </button>

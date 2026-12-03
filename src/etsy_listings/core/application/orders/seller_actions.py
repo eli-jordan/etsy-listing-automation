@@ -97,12 +97,20 @@ def reclassify(
         if found.kind != "buyer_message":
             raise NotABuyerMessageError(found)
         settings = store.workspace.capture_settings().custom_designs
-        order = transitions.reply_classified(
-            store, receipt, classification=classification, at=at, settings=settings
-        )
-        text = found.payload.get("text")
-        notes = text if isinstance(text, str) else ""
-        follow_up_reply(store.workspace, order, classification, notes=notes, at=at)
+        note = f"Re-run as {_SHOWN[classification]}."
+        try:
+            order = transitions.reply_classified(
+                store, receipt, classification=classification, at=at, settings=settings
+            )
+        except transitions.TransitionRefusedError:
+            # The order has moved past waiting on this reply: the reading is corrected on the
+            # timeline, and the order stays where it is.
+            status = store.require(receipt).status.replace("_", " ")
+            note = f"Marked as {_SHOWN[classification]}. Nothing changed: the order is {status}."
+        else:
+            text = found.payload.get("text")
+            notes = text if isinstance(text, str) else ""
+            follow_up_reply(store.workspace, order, classification, notes=notes, at=at)
         store.append(
             receipt,
             new_event(
@@ -111,7 +119,7 @@ def reclassify(
                 reclassified=message,
                 classification=classification,
                 previous=_classification(found, events),
-                note=f"Re-run as {_SHOWN[classification]}.",
+                note=note,
             ),
         )
         return store.require(receipt)

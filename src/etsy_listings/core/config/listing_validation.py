@@ -922,7 +922,8 @@ def check_listing(
     issues += _check_media_present(listing)
     issues += _check_copy(listing, description_ref_error=inputs.description_ref_error)
     if garment_profile is not None:
-        issues += _check_design(design_paths, garment_profile)
+        if listing.kind != "custom":  # each custom order prints its own file, not this one
+            issues += _check_design(design_paths, garment_profile)
         issues += _check_printify_variant_limit(listing, garment_profile)
     issues += _check_template_kind_colour_match(listing, templates)
     issues += _check_variation_images(listing)

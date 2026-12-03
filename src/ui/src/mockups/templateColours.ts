@@ -11,7 +11,10 @@ export function namesColour(photo: string, colour: string): boolean {
   return photo.split("-").slice(-tail.length).join("-") === colour;
 }
 
+/** Whether `t` can show a proof in `colour`. A colour chart's fixed shirts carry no colour of
+ * their own, so it can show none (interactions, *Mockup*). */
 export function hasPhoto(t: TemplateSummary, colour: string): boolean {
+  if (t.kind === "multiple") return false;
   return !perColour(t) || t.photos.some((p) => p.colour != null && namesColour(p.colour, colour));
 }
 

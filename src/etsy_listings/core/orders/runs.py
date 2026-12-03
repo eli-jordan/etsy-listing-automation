@@ -111,7 +111,7 @@ def new_run(  # noqa: PLR0913 -- the run's job, notes, first state and messages
     messages: list[str] | None = None,
 ) -> RunRecord:
     with store.lock(receipt):
-        number = len(runs_of(store, receipt)) + 1
+        number = _last_number(store, receipt) + 1
         record = RunRecord(
             id=f"{receipt}-{number}",
             receipt=receipt,
@@ -123,6 +123,18 @@ def new_run(  # noqa: PLR0913 -- the run's job, notes, first state and messages
         )
         save_run(store, record)
         return record
+
+
+def _last_number(store: OrderStore, receipt: int) -> int:
+    """From the folders, not the readable records: a torn ``run.json`` still owns its id."""
+    folder = store.workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
+    prefix = f"{receipt}-"
+    numbers = [
+        int(path.name.removeprefix(prefix))
+        for path in (folder.iterdir() if folder.is_dir() else ())
+        if path.name.startswith(prefix) and path.name.removeprefix(prefix).isdigit()
+    ]
+    return max(numbers, default=0)
 
 
 def save_run(store: OrderStore, record: RunRecord) -> None:

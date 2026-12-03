@@ -158,6 +158,30 @@ describe("ListingsPage on a phone", () => {
     expect(within(must(rows[0])).queryByText("Custom")).toBeNull();
   });
 
+  it("filters by kind with an All, Stock, Custom switch kept in the address", async () => {
+    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+      needs_you: 0,
+      synced_at: null,
+      extension_alert: null,
+      orders: [],
+    });
+    vi.mocked(listingsApi.listListings).mockResolvedValue([
+      ...LISTINGS,
+      summary({ name: "pet-portrait", kind: "custom" }),
+    ]);
+    renderAt("/listings");
+    const list = await screen.findByRole("list", { name: "Listings" });
+
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Kind" })).getByRole("radio", {
+        name: "Custom",
+      }),
+    );
+
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("pet-portrait")).toBeInTheDocument();
+  });
+
   it("puts a row's actions in a sheet, and an action runs the gesture", async () => {
     const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({} as never);
     renderAt("/listings");

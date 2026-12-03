@@ -180,10 +180,17 @@ export type InsertResult = { ok: true } | { ok: false; error: string };
 
 /** Attach the files one at a time (Etsy's input takes one), each uploaded before the next,
  * then fill the text. The seller presses Send. */
+const LEFT = "The conversation changed during the insert. Open the order's conversation and insert again.";
+
+/** ``stillHere`` is checked before each step: the seller can open another buyer's
+ * conversation while an upload runs, and that buyer must never get this proof. */
 export async function insertProof(
   doc: Document,
   { files, text: message }: { files: File[]; text: string },
-  { attach = attachThroughInput, ...timing }: Timing & { attach?: Attach } = {},
+  { attach = attachThroughInput, stillHere = () => true, ...timing }: Timing & {
+    attach?: Attach;
+    stillHere?: () => boolean;
+  } = {},
 ): Promise<InsertResult> {
   const input = doc.querySelector<HTMLInputElement>(SEL.fileInput);
   const box = composeBox(doc);
@@ -193,6 +200,7 @@ export async function insertProof(
     return { ok: false, error: "An attachment is already waiting. Remove it first." };
   }
   for (const file of files) {
+    if (!stillHere()) return { ok: false, error: LEFT };
     attach(input, file);
     const seen = await waitFor(() => {
       if (doc.querySelector(chipFor(file.name))) return "attached";
@@ -201,6 +209,7 @@ export async function insertProof(
     if (seen === "refused") return { ok: false, error: `Etsy refused ${file.name}.` };
     if (!seen) return { ok: false, error: `Etsy didn't show ${file.name} as attached.` };
   }
+  if (!stillHere()) return { ok: false, error: LEFT };
   fill(box, message);
   return { ok: true };
 }

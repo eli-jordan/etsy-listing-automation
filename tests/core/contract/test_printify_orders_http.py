@@ -204,6 +204,21 @@ def test_every_order_with_the_external_id_is_returned() -> None:
     assert [o.id for o in found] == ["6b0dc50368f254a2f4022d14", "6b0dc50368f254a2f4022d99"]
 
 
+def test_an_old_order_the_model_cant_read_doesnt_stop_the_lookup() -> None:
+    """A synced order from a country without postcodes comes with a null zip."""
+    first = cassette("orders-page-1.json")
+    odd = {**first["data"][1], "address_to": {**first["data"][1]["address_to"], "zip": None}}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.params.get("page") == "2":
+            return _pages(request)
+        return httpx.Response(200, json={**first, "data": [first["data"][0], odd]})
+
+    [order] = _client(handler).orders_by_external_id(SHOP_ID, "4200000001")
+
+    assert order.external_id == "4200000001"
+
+
 def test_shipments_come_one_per_line_item_repeating_the_tracking_number() -> None:
     """Spike 3: a two-item order had two shipment entries with one tracking
     number. Posting each would email the buyer twice for one package."""

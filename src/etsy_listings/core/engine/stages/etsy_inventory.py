@@ -146,7 +146,9 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
             lock, to="write the custom listing's inventory"
         )
         listing = client.get_listing(listing_id)
-        readiness = listing.readiness_state_id if listing is not None else None
+        readiness = ctx.workspace.capture_settings().custom_designs.processing_profile_id
+        if readiness is None and listing is not None:
+            readiness = listing.readiness_state_id
         if readiness is None:
             shop_id = ctx.workspace.defaults.etsy.require_shop_id()
             readiness = ensure_processing_profile(client, shop_id).readiness_state_id

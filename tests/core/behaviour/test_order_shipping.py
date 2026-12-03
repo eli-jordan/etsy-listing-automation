@@ -13,6 +13,7 @@ import pytest
 from etsy_listings.core.application.orders.shipping import follow_printify_orders
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
 from etsy_listings.core.clients.etsy.receipts import Receipt, ShipmentRequest
+from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import OrderLineItem
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
@@ -127,6 +128,25 @@ def test_tracking_is_pushed_once_per_distinct_number_when_printify_repeats_it(
     ]
     notes = [e.payload.get("note") for e in store.events(RECEIPT) if e.kind == "app"]
     assert notes[-1] == f"Sent tracking {UPS_MI} (UPS) to Etsy, which emailed the buyer."
+
+
+def test_tracking_etsy_refuses_is_flagged_to_the_seller_once(
+    store: OrderStore, printify: FakePrintifyOrderClient, etsy: FakeEtsyReceiptClient
+) -> None:
+    def refuse(*_: object) -> None:
+        raise EtsyApiError(400, error="carrier_name is not a known carrier")
+
+    etsy.create_receipt_shipment = refuse  # type: ignore[method-assign]  # -- Etsy refusing
+    printify.submit(SHOP_ID, PRINTIFY_ORDER)
+    printify.ship(SHOP_ID, PRINTIFY_ORDER, carrier="UPS_MAIL_INNOVATIONS", number=UPS_MI)
+
+    _follow(store, printify, etsy)
+    _follow(store, printify, etsy)
+
+    warnings = [e.payload["title"] for e in store.events(RECEIPT) if e.kind == "warning"]
+    assert len(warnings) == 1
+    assert UPS_MI in str(warnings[0])
+    assert store.require(RECEIPT).tracking == []
 
 
 def test_a_second_package_is_pushed_once_as_well(

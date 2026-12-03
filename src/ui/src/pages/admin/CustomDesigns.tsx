@@ -121,7 +121,7 @@ export function CustomDesignsSettings({
         />
         <NumberField
           label="Design runs at once"
-          hint="Keep at 1 until parallel T3 runs are shown to work."
+          hint="Ships at 10, the technical design's default. Set it to 1 until parallel T3 runs are shown to work (launch checklist)."
           saved={runs?.max_concurrent ?? 10}
           check={whole(1)}
           onCommit={(value) => onSave({ design_runs: { max_concurrent: value } })}

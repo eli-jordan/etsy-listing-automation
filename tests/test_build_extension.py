@@ -55,6 +55,39 @@ def test_a_failed_build_leaves_the_loaded_extension_alone(tmp_path: Path) -> Non
     assert (out / "manifest.json").read_bytes() == b'{"version_name": "old"}'
 
 
+def test_a_swap_that_fails_puts_the_loaded_extension_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Windows refuses a rename while something holds the folder open."""
+    out = tmp_path / "chrome"
+    out.mkdir()
+    (out / "manifest.json").write_bytes(b'{"version_name": "old"}')
+    rename = Path.rename
+
+    def refuse_staging(self: Path, target: Path) -> Path:
+        if self.name.endswith(".building"):
+            raise PermissionError("in use")
+        return rename(self, target)
+
+    monkeypatch.setattr(Path, "rename", refuse_staging)
+
+    assert build_extension.install(out, env={}, vite=fake_vite) == 1
+    assert (out / "manifest.json").read_bytes() == b'{"version_name": "old"}'
+
+
+def test_a_build_after_a_half_done_swap_keeps_the_old_build(tmp_path: Path) -> None:
+    out = tmp_path / "chrome"
+    old = tmp_path / "chrome.old"
+    old.mkdir()
+    (old / "manifest.json").write_bytes(b'{"version_name": "old"}')
+
+    def failing(staging: Path) -> None:
+        raise subprocess.CalledProcessError(2, ["npm", "run", "build"])
+
+    assert build_extension.install(out, env={}, vite=failing) == 2
+    assert (out / "manifest.json").read_bytes() == b'{"version_name": "old"}'
+
+
 def test_ci_never_installs_into_the_home_folder(tmp_path: Path) -> None:
     assert build_extension.install_target(None, {"CI": "true"}) is None
     assert build_extension.install_target(None, {}) == build_extension.DEFAULT_OUT

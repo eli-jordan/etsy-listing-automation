@@ -149,7 +149,29 @@ it("saves the nested values under their section", async () => {
   edit(within(panel).getByLabelText("Semi-transparent share (%)"), "3");
   await waitFor(() =>
     expect(save).toHaveBeenLastCalledWith("s2", {
-      custom_designs: { print_files: { semi_transparent_limit: 0.03 } },
+      custom_designs: {
+        budget: { max_spend: 0.75 },
+        print_files: { semi_transparent_limit: 0.03 },
+      },
+    }),
+  );
+});
+
+it("carries a change whose save failed in the next save, so it isn't lost", async () => {
+  save.mockResolvedValueOnce({
+    kind: "refused",
+    message: "Not saved",
+    fieldErrors: {},
+  } satisfies SettingsOutcome);
+  const panel = await open();
+
+  edit(within(panel).getByLabelText("T3 project"), "studio");
+  await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  edit(within(panel).getByLabelText("Design runs at once"), "2");
+
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(expect.any(String), {
+      custom_designs: { design_runs: { t3_project: "studio", max_concurrent: 2 } },
     }),
   );
 });
@@ -168,7 +190,10 @@ it("saves the provider order and the upscaler model when picked", async () => {
   });
   await waitFor(() =>
     expect(save).toHaveBeenLastCalledWith("s2", {
-      custom_designs: { upscaler: { model: "realesrgan-x4plus-anime" } },
+      custom_designs: {
+        providers: ["kittl", "kie"],
+        upscaler: { model: "realesrgan-x4plus-anime" },
+      },
     }),
   );
 });

@@ -329,8 +329,10 @@ class EtsyDeployClient(
     """Everything the deploy engine writes to Etsy, for both listing kinds."""
 
 
-def _matching_profile(
-    profiles: Sequence[ProcessingProfile], min_days: int, max_days: int
+def find_processing_profile(
+    profiles: Sequence[ProcessingProfile],
+    min_days: int = CUSTOM_PROCESSING_DAYS[0],
+    max_days: int = CUSTOM_PROCESSING_DAYS[1],
 ) -> ProcessingProfile | None:
     for profile in profiles:
         if (profile.readiness_state, profile.min_processing_days, profile.max_processing_days) == (
@@ -352,7 +354,7 @@ def ensure_processing_profile(
     """The shop's made-to-order profile for ``min_days`` to ``max_days``,
     created when it lacks one. Etsy answers 409 to a duplicate (its reference),
     so a profile another run created meanwhile is found on a second look."""
-    found = _matching_profile(client.processing_profiles(shop_id), min_days, max_days)
+    found = find_processing_profile(client.processing_profiles(shop_id), min_days, max_days)
     if found is not None:
         return found
     try:
@@ -360,7 +362,7 @@ def ensure_processing_profile(
     except EtsyApiError as exc:
         if exc.status_code != HTTP_CONFLICT:
             raise
-        found = _matching_profile(client.processing_profiles(shop_id), min_days, max_days)
+        found = find_processing_profile(client.processing_profiles(shop_id), min_days, max_days)
         if found is None:
             raise
         return found

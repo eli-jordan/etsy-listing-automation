@@ -43,6 +43,10 @@ DEFAULT_PROOFS: Final[tuple[str, ...]] = ("nano-banana-2.1", "gpt-image-2")
 """design.md, *Custom listing*: one Nano Banana 2.1 and one GPT Image 2."""
 
 
+TEXT_LIMIT: Final = 256
+"""A text question's limit when it sets none; Etsy requires one."""
+
+
 class CustomQuestion(BaseModel):
     """One Etsy personalization question and the brief variable it fills."""
 
@@ -57,6 +61,14 @@ class CustomQuestion(BaseModel):
     options: list[str] = []
     """Choice questions only, and at least one."""
     fills: str
+
+    @property
+    def text_limit(self) -> int | None:
+        """The characters a text answer may have: its ``max_length``, else the limit deploy
+        sends Etsy, which requires one."""
+        if self.type != "text":
+            return None
+        return self.max_length or TEXT_LIMIT
 
     @field_validator("fills")
     @classmethod

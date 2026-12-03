@@ -69,9 +69,9 @@ def test_listings_are_a_tappable_list(phone_page) -> None:
     expect(page.locator("table.listings")).to_have_count(0)
     rows = page.get_by_role("list", name="Listings").get_by_role("listitem")
     expect(rows).to_have_count(1)
-    expect(page.get_by_role("radio", name=re.compile("^All"))).to_have_attribute(
-        "aria-checked", "true"
-    )
+    expect(
+        page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
+    ).to_have_attribute("aria-checked", "true")
     assert_mobile_page_fits(page)
 
     # Search narrows the list; the whole row opens the listing.
@@ -262,7 +262,11 @@ def test_new_listing_steps_aside_while_the_list_scrolls_down(phone_page) -> None
 def test_status_chips_have_finger_sized_hit_areas(phone_page) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings")
-    box = page.get_by_role("radio", name=re.compile("^All")).bounding_box()
+    box = (
+        page.get_by_role("radiogroup", name="Status")
+        .get_by_role("radio", name=re.compile("^All"))
+        .bounding_box()
+    )
     # 44px tall to a finger, though the pill is drawn smaller.
     reach = (44 - box["height"]) / 2
     for y in (box["y"] - reach + 1, box["y"] + box["height"] + reach - 1):
@@ -320,15 +324,17 @@ def test_back_from_a_listing_keeps_the_filter_and_the_search(phone_page) -> None
     page.wait_for_url(re.compile(r"/listings\?status=draft$"))
     rows = page.get_by_role("list", name="Listings").get_by_role("listitem")
 
-    page.get_by_role("radio", name=re.compile("^All")).tap()
+    page.get_by_role("radiogroup", name="Status").get_by_role(
+        "radio", name=re.compile("^All")
+    ).tap()
     page.get_by_placeholder("Search listings…").fill("hike")
     page.wait_for_url(re.compile(r"/listings\?q=hike$"))
     rows.first.locator(".m-row__main").tap()
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     page.go_back()
-    expect(page.get_by_role("radio", name=re.compile("^All"))).to_have_attribute(
-        "aria-checked", "true"
-    )
+    expect(
+        page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
+    ).to_have_attribute("aria-checked", "true")
     expect(page.get_by_placeholder("Search listings…")).to_have_value("hike")
 
     # A chip is kept the same way, and the Listings tab drops it.
@@ -341,9 +347,9 @@ def test_back_from_a_listing_keeps_the_filter_and_the_search(phone_page) -> None
         "aria-checked", "true"
     )
     page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
-    expect(page.get_by_role("radio", name=re.compile("^All"))).to_have_attribute(
-        "aria-checked", "true"
-    )
+    expect(
+        page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
+    ).to_have_attribute("aria-checked", "true")
 
 
 def test_a_dashboard_count_opens_the_listings_it_counts(phone_page) -> None:
@@ -357,9 +363,9 @@ def test_a_dashboard_count_opens_the_listings_it_counts(phone_page) -> None:
     )
     # The Listings tab drops the filter again.
     page.get_by_role("navigation").get_by_role("link", name="Listings", exact=True).tap()
-    expect(page.get_by_role("radio", name=re.compile("^All"))).to_have_attribute(
-        "aria-checked", "true"
-    )
+    expect(
+        page.get_by_role("radiogroup", name="Status").get_by_role("radio", name=re.compile("^All"))
+    ).to_have_attribute("aria-checked", "true")
     assert_mobile_page_fits(page)
 
 

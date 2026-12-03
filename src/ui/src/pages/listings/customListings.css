@@ -47,3 +47,8 @@ table.listings td.listings__actions .cls-orders {
   align-items: center;
   gap: 6px;
 }
+
+/* The phone Kind switch, a row of its own above the status chips. */
+.cls-kind-switch {
+  align-self: flex-start;
+}
