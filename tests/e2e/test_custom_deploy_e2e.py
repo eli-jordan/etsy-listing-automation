@@ -113,8 +113,9 @@ FALLBACK_PRICE = "349 NOK"
 ART = (32, 32, 32)
 BUYER_FIRST, BUYER_LAST = "etsy-listings", "e2e -- cancel"
 """The test order's recipient: how the leftover sweep and the workflow know the order."""
-TEST_BUYER = {"name": f"{BUYER_FIRST} {BUYER_LAST}"}
-"""Spike 1's receipt already carries a made-up address (1 Example Street, Springfield NJ)."""
+TEST_BUYER = {"name": f"{BUYER_FIRST} {BUYER_LAST}", "zip": "07081"}
+"""Spike 1's receipt carries a made-up street in Springfield NJ; its zip is made a real one,
+so a real order isn't refused for the address."""
 ON_HOLD_SECONDS = 300
 """A new API order reads ``pending`` for up to 90 seconds before ``on-hold`` (spike 3), and
 Printify cancels only from ``on-hold``."""
@@ -313,7 +314,7 @@ class Leftovers:
     def clean(self, workspace: Workspace) -> None:
         self._listing_from_lock(workspace)
         problems: list[str] = []
-        for step in (self._cancel_orders, self._delete_products, self._delete_drafts):
+        for step in (self._cancel_orders, self._sweep, self._delete_products, self._delete_drafts):
             problems += step()
         if self.kept:
             self.report.append("Etsy processing profiles kept: a draft left behind uses them")
@@ -336,6 +337,14 @@ class Leftovers:
             if status != "canceled":
                 problems.append(f"CANCEL BY HAND: Printify order {order_id} is {status}")
         return problems
+
+    def _sweep(self) -> list[str]:
+        """A real order the run made but never recorded: found by its recipient."""
+        if not _real_order():
+            return []
+        swept = sweep_test_orders(self.printify_api, self.printify_shop)
+        self.report += [f"swept test order {s}" for s in swept]
+        return [f"CANCEL BY HAND: Printify order {s}" for s in swept if not s.endswith("canceled")]
 
     def _delete_products(self) -> list[str]:
         problems = []
@@ -697,7 +706,7 @@ def _expected_address() -> ShippingAddress:
         address1="1 Example Street",
         address2="Apt 2",
         city="Springfield",
-        zip="07000-0001",
+        zip="07081",
     )
 
 
@@ -763,8 +772,9 @@ def _product_for_spec(  # noqa: PLR0917 -- the order and what it is checked agai
 def _assert_product_has(
     leftovers: Leftovers, product_id: str, garment: Garment, upload: Upload
 ) -> None:
-    """Printify's own record of the product: the ordered variant is Black / S and enabled, and
-    the print file is on the front."""
+    """Printify's own record of the product: the ordered variant is Black / S, enabled in the
+    product made from the spec, and the print file is on the front. The product a real order
+    makes is reported as Printify shaped it."""
     response = leftovers.printify_api.get(
         f"/shops/{leftovers.printify_shop}/products/{product_id}.json"
     )
@@ -776,7 +786,7 @@ def _assert_product_has(
     )
     variants = {v["id"]: v for v in product["variants"]}
     ordered = variants[garment.variants[CELL]]
-    assert ordered["is_enabled"] is True
+    assert ordered["is_enabled"] is True or _real_order()
     assert set(ordered["title"].split(" / ")) == set(CELL), "Printify writes S / Black"
     images = [
         image
@@ -787,7 +797,8 @@ def _assert_product_has(
     ]
     assert images, "the print file is on the front"
     leftovers.report.append(
-        f"Printify product {product_id}: front image {images[0].get('id')} (upload {upload.id})"
+        f"Printify product {product_id} {product.get('title')!r}: ordered variant enabled "
+        f"{ordered['is_enabled']}, front image {images[0].get('id')} (upload {upload.id})"
     )
 
 
@@ -798,12 +809,12 @@ def _real_order_product(
     product Printify made for it."""
     order = shops.app.store.require(shops.app.receipt)
     assert order.printify_order_id is not None
-    leftovers.orders.append(order.printify_order_id)
     live = _order_json(leftovers.printify_api, leftovers.printify_shop, order.printify_order_id)
     leftovers.report.append(f"Printify order {order.printify_order_id} created: {live['status']}")
+    [item] = live["line_items"]
+    leftovers.products.append(str(item["product_id"]))
     assert live["status"] in {"pending", "on-hold"}
     assert live.get("sent_to_production_at") is None
-    [item] = live["line_items"]
     assert (item["blueprint_id"], item["print_provider_id"]) == (
         garment.blueprint_id,
         garment.provider_id,
@@ -812,10 +823,9 @@ def _real_order_product(
     address = live["address_to"]
     assert (address["first_name"], address["last_name"]) == (BUYER_FIRST, BUYER_LAST)
     assert live["metadata"]["shop_order_id"] == str(shops.app.receipt)
-    assert live["shipping_method"] == STANDARD_SHIPPING
+    assert live.get("shipping_method") == STANDARD_SHIPPING
     status = cancel_test_order(leftovers.printify_api, leftovers.printify_shop, live["id"])
     assert status == "canceled"
-    leftovers.products.append(str(item["product_id"]))
     return str(item["product_id"])
 
 
@@ -825,6 +835,8 @@ def _finish(shops: Shops, leftovers: Leftovers, garment: Garment, prices: dict[s
     app = shops.app
     app.jobs["print_files"].run()
     order = app.store.require(app.receipt)
+    if _real_order() and order.printify_order_id is not None:
+        leftovers.orders.append(order.printify_order_id)
     assert order.status == "on_hold_in_printify", order
     printed = (app.workspace.order_dir(app.receipt) / "print" / "print.png").read_bytes()
     assert_print_file(printed, ART)
