@@ -32,6 +32,7 @@
   --muted: color-mix(in srgb, var(--color-text) 62%, transparent);
 }
 * { box-sizing: border-box; }
+:host { display: block; max-width: 100%; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font: 400 14px/1.2 var(--font-heading); color: var(--color-text); background: transparent; border: 1px solid transparent; padding: var(--space-2) calc(var(--space-3) * 1.2); border-radius: var(--radius-sm); }
 button:disabled { opacity: 0.45; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
@@ -46,9 +47,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .sa-panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647; width: 352px; max-height: calc(100vh - 32px); overflow: auto; display: flex; flex-direction: column; border-radius: var(--radius-sm); background: var(--color-bg); box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent); color: var(--color-text); font: 13.5px/1.5 var(--font-body); }
 /* Floating only without Etsy's order card: at the top, away from the reply box and Send. */
 .sa-panel { top: 80px; bottom: auto; max-height: calc(100vh - 96px); }
-.sa-panel--docked { position: static; width: auto; max-height: none; margin: 16px 0; box-shadow: 0 0 0 1px var(--color-divider); }
-.sa-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-divider); }
-.sa-head__title { font: 17px/1 var(--font-heading); }
+.sa-panel--docked { position: static; width: auto; max-width: 100%; max-height: none; margin: 16px 0; overflow-x: hidden; container-type: inline-size; box-shadow: 0 0 0 1px var(--color-divider); }
+.sa-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-divider); }
+.sa-head__title { font: 17px/1 var(--font-heading); white-space: nowrap; }
 .sa-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: var(--color-accent); color: var(--color-bg); }
 .sa-conn { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; color: var(--color-accent-2-800); font-size: 12px; font-weight: 600; }
 .sa-conn--off { color: var(--muted); }
@@ -63,13 +64,19 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 .sa-label { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: var(--space-1); color: color-mix(in srgb, var(--color-text) 70%, transparent); font-size: 12px; font-weight: 600; }
 .sa-link { color: var(--color-accent-700); font: 600 12px var(--font-body); text-decoration: none; cursor: pointer; padding: 0; }
 .sa-link:hover { text-decoration: underline; }
-.sa-attach { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin: 0; }
+.sa-attach { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
 .sa-attach img { display: block; width: 100%; height: 70px; object-fit: contain; background: #fff; border-radius: var(--radius-sm); }
 .sa-attach figcaption { margin-top: var(--space-1); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; color: var(--muted); }
 .sa-msg { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface); font-size: 13px; line-height: 1.5; white-space: pre-line; max-height: 9em; overflow: auto; }
-.sa-actions { display: flex; gap: var(--space-2); }
+.sa-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .sa-actions button { white-space: nowrap; padding-inline: var(--space-3); font-size: 13.5px; }
 .sa-actions .btn-primary { flex: 1; }
+.sa-actions button { min-width: 0; }
+/* Etsy's sidebar is about 220 px wide on an 800 px window: one column there. */
+@container (max-width: 260px) {
+  .sa-attach { grid-template-columns: minmax(0, 1fr); }
+  .sa-actions button { flex-basis: 100%; }
+}
 .sa-result { display: flex; flex-direction: column; padding: var(--space-3); border-radius: var(--radius-sm); background: var(--color-accent-2-100); color: var(--color-accent-2-900); font-size: 13px; }
 .sa-result strong { font-weight: 700; }
 .sa-error { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-danger) 12%, var(--color-bg)); font-size: 13px; }
