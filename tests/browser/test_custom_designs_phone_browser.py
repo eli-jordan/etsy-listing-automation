@@ -65,7 +65,8 @@ DEVICES = {"upright": PHONE_CONTEXT, "sideways": PHONE_LANDSCAPE_CONTEXT}
 @pytest.fixture
 def workspace_root(workspace_root: Path, request: pytest.FixtureRequest) -> Path:
     """The seeded orders, and the fixture listing as a custom listing with a style reference,
-    two questions and a proof mockup, with a T3 project for design runs."""
+    two questions and a proof mockup, with a T3 project for design runs. It sells black first,
+    as in the samples tests, so its proofs are mocked up on ivory."""
     if request.node.get_closest_marker("capture"):
         use_folded_shirt_photos(workspace_root)
         seed_custom_orders(workspace_root, BOARD)
@@ -75,7 +76,6 @@ def workspace_root(workspace_root: Path, request: pytest.FixtureRequest) -> Path
     Image.open(PETS / "ref-western-notext.webp").save(folder / "style-reference.png")
     edit_listing(
         workspace_root,
-        colors=["ivory", "black", "blue-jean", "moss"],
         custom={
             "brief": "A vintage western woodcut badge of the {subject}.",
             "style_reference": "./style-reference.png",
