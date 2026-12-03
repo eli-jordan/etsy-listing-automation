@@ -1,6 +1,6 @@
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { orderImageUrl, syncOrders, type OrderList, type OrderRow } from "../api/orders";
 import { useNow } from "../hooks/useNow";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
@@ -133,7 +133,9 @@ function SyncButton({ onSynced }: { onSynced: (list: OrderList) => void }) {
 export function CustomOrdersPage() {
   const { list, setList, error } = useOrderList();
   const [query, setQuery] = useState("");
-  const [listing, setListing] = useState("");
+  // The Listings page's orders link opens the page on its listing.
+  const named = useSearchParams()[0].get("listing") ?? "";
+  const [listing, setListing] = useState(named);
   const now = useNow();
   const orders = useMemo(() => list?.orders ?? [], [list]);
   const listings = useMemo(() => [...new Set(orders.map((row) => row.listing))].sort(), [orders]);
