@@ -28,11 +28,13 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from PIL import Image
 from playwright.sync_api import Page, expect
 
 from etsy_listings.core.ai.errors import (
@@ -40,13 +42,17 @@ from etsy_listings.core.ai.errors import (
     ProviderGenerationError,
 )
 from etsy_listings.core.ai.models import Deadline, ProviderReadiness, RawProviderResult
+from etsy_listings.core.ai.prompt import CUSTOM_LISTING_NOTE
 from etsy_listings.core.ai.providers import AiProvider, FakeAiProvider
+from etsy_listings.core.application.orders.samples import PROOFS_DIR, Sample
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
+from etsy_listings.core.orders.model import Version
 from etsy_listings.core.workspace.layout import (
     BRIEF_PROMPT_FILE,
     COMMON_COPY_DIR,
     MARKET_QUERIES_PROMPT_FILE,
     PROMPTS_DIR,
+    SAMPLE_FILE,
     SEO_PROMPT_FILE,
 )
 from etsy_listings.core.workspace.workspace import Workspace
@@ -1399,3 +1405,71 @@ def test_a_run_fills_the_panel_as_it_researches(
         page.get_by_role("region", name="title AI suggestions").wait_for(state="visible")
         panel.get_by_role("tab", name="Phrases").click()
         assert panel.get_by_label("In your suggestions").count() >= 1
+
+
+# ===========================================================================
+# A custom listing ("Designed per order") has no design file: AI Mode looks at
+# its newest sample proof, and asks for a sample or style reference until one
+# exists (customizable designs, PR 32).
+# ===========================================================================
+
+
+def _add_sample_proof(workspace_root: Path) -> Path:
+    """Sample 1 with one proof, as a samples run leaves it on disk."""
+    folder = workspace_root / "listings" / LISTING / "samples" / "s1"
+    (folder / PROOFS_DIR).mkdir(parents=True)
+    proof = folder / PROOFS_DIR / "v1.png"
+    Image.new("RGB", (64, 80), (0, 200, 80)).save(proof)
+    made = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+    sample = Sample(
+        id="s1",
+        label="Biscuit",
+        proofs=[Version(id="v1", model="nano-banana-2.1", made_at=made)],
+        run="samples-1",
+        saved_at=made,
+    )
+    (folder / SAMPLE_FILE).write_bytes(sample.model_dump_json().encode())
+    return proof
+
+
+def test_a_custom_listing_runs_ai_mode_from_its_newest_sample_proof(
+    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+) -> None:
+    _seed_prompt(workspace_root)
+    edit_listing(
+        workspace_root,
+        kind="custom",
+        design={},
+        custom={
+            "brief": "A woodcut badge of the {subject}.",
+            "questions": [
+                {"id": "photo", "type": "photo", "label": "Your pet's photo", "fills": "subject"}
+            ],
+        },
+    )
+    provider = _ready_provider()
+
+    with (
+        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
+        _seo_page(browser_type, base_url) as page,
+    ):
+        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+        _open_details_tab(page)
+        ai_mode = page.get_by_role("button", name="AI Mode")
+        missing = page.locator(".is-missing", has_text="A sample or style reference")
+        expect(missing).to_have_count(1)
+        expect(ai_mode).to_be_disabled()
+
+        # The Customisation tab generates samples without changing the listing,
+        # so coming back to Details asks the server again.
+        proof = _add_sample_proof(workspace_root)
+        page.locator(".tabs .seg-opt", has_text="Variants").click()
+        _open_details_tab(page)
+        expect(ai_mode).to_be_enabled()
+
+        ai_mode.click()
+        page.get_by_role("region", name="title AI suggestions").wait_for(state="visible")
+        assert provider.calls == ["queries", "seo"]
+        for task in provider.tasks:
+            assert task.design_image == proof
+            assert CUSTOM_LISTING_NOTE in task.prompt_text

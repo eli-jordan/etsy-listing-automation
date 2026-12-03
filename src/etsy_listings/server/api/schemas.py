@@ -826,6 +826,10 @@ class SeoReadinessResponse(ApiModel):
 
     ready: bool
     reason: str | None = None
+    has_design: bool = False
+    """Whether the run has an image to look at, whatever else fails: the selected design,
+    or on a custom listing a sample proof or the style reference. AI Mode's *A sample or
+    style reference* requirement shows it."""
     batch_pending: bool = False
     """A batch row owns this listing's AI: the editor follows the
     batch run instead of offering its own."""

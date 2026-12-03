@@ -8224,6 +8224,14 @@ export interface components {
        * @default false
        */
       deploying: boolean;
+      /**
+       * Has Design
+       * @description Whether the run has an image to look at, whatever else fails: the selected design,
+       *     or on a custom listing a sample proof or the style reference. AI Mode's *A sample or
+       *     style reference* requirement shows it.
+       * @default false
+       */
+      has_design: boolean;
       /** Ready */
       ready: boolean;
       /** Reason */

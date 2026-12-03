@@ -11620,6 +11620,12 @@
             "title": "Deploying",
             "type": "boolean"
           },
+          "has_design": {
+            "default": false,
+            "description": "Whether the run has an image to look at, whatever else fails: the selected design,\nor on a custom listing a sample proof or the style reference. AI Mode's *A sample or\nstyle reference* requirement shows it.",
+            "title": "Has Design",
+            "type": "boolean"
+          },
           "ready": {
             "title": "Ready",
             "type": "boolean"

@@ -13,7 +13,7 @@ from etsy_listings.core.ai.codex import CodexProvider
 from etsy_listings.core.ai.grok import GrokProvider
 from etsy_listings.core.ai.host import LOCAL_CLI_HOST, CliHost
 from etsy_listings.core.ai.providers import AiProvider
-from etsy_listings.core.config.artwork import representative
+from etsy_listings.core.application.ai.design_image import listing_design, no_design_reason
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.settings import AiSettings, SettingsProblem
 from etsy_listings.core.workspace.facts import WorkspaceFacts
@@ -58,11 +58,14 @@ def unready_reason(
     listing: Listing,
     providers: Sequence[AiProvider],
     *,
+    name: str,
     draft_brief: bool,
 ) -> str | None:
+    """``name`` is the saved listing's: a custom listing's design image is one of its
+    samples' proofs or its style reference (``design_image.listing_design``)."""
     drafting = draft_brief and not listing.brief.strip()
-    if representative(listing.design) is None:
-        return "the listing has no selected design"
+    if not has_design(workspace, name, listing):
+        return no_design_reason(listing)
     if not listing.brief.strip() and not drafting:
         return "the listing brief is empty"
     if WorkspaceFacts.gather(workspace).garment_profile(listing.garment_profile) is None:
@@ -74,6 +77,11 @@ def unready_reason(
     if unready is not None:
         return f"no AI provider is ready ({unready})"
     return None
+
+
+def has_design(workspace: Workspace, name: str, listing: Listing) -> bool:
+    """AI Mode's *Design selected*, or *A sample or style reference* on a custom listing."""
+    return listing_design(workspace, name, listing) is not None
 
 
 def missing_prompt(workspace: Workspace, *, draft_brief: bool) -> Path | None:

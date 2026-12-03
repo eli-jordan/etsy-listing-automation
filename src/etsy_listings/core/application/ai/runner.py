@@ -12,7 +12,7 @@ from etsy_listings.core.ai.brief import BriefRequest
 from etsy_listings.core.ai.errors import ProviderCancelledError, SeoGenerationError
 from etsy_listings.core.ai.listing_inputs import ListingAiInputs, PreparedSeo
 from etsy_listings.core.ai.market_queries import MarketQueriesRequest
-from etsy_listings.core.ai.models import AiLimits, Deadline, RunBudget
+from etsy_listings.core.ai.models import AiLimits, CustomListingNote, Deadline, RunBudget
 from etsy_listings.core.ai.orchestrator import (
     generate_brief,
     generate_market_queries,
@@ -20,6 +20,7 @@ from etsy_listings.core.ai.orchestrator import (
 )
 from etsy_listings.core.ai.proposals import ProposalChoices, ProposalStore
 from etsy_listings.core.ai.providers import AiProvider
+from etsy_listings.core.application.ai.design_image import listing_design, no_design_reason
 from etsy_listings.core.application.ai.events import (
     STEP_IDS,
     AiBriefEvent,
@@ -186,7 +187,12 @@ class AiRunner:
             raise _CancelledBetweenStepsError
 
     def _load(self, run: AiRun, *, market_block: str = "") -> PreparedSeo:
-        return ListingAiInputs.read(self.workspace, run.listing).prepare(market_block=market_block)
+        inputs = ListingAiInputs.read(self.workspace, run.listing)
+        listing = self.workspace.load_listing(run.listing)
+        design = listing_design(self.workspace, run.listing, listing)
+        if design is None:
+            raise UserFacingError(no_design_reason(listing))
+        return inputs.prepare(market_block=market_block, design=design)
 
     def _chain(self, run: AiRun, captured: _Captured) -> None:
         # Cancel batch can land after the queue claimed the row, before this ran.
@@ -198,7 +204,7 @@ class AiRunner:
         _plan_steps(run, drafting=drafting, brief_only=brief_only)
 
         if drafting:
-            self._draft_brief(run, inputs.request.design_image, captured)
+            self._draft_brief(run, inputs.request.design_image, inputs.request.custom, captured)
 
         if brief_only:
             self._check(run)
@@ -211,10 +217,12 @@ class AiRunner:
         self._propose(run, result, snapshot, captured)
         run.finish("done")
 
-    def _draft_brief(self, run: AiRun, design: Path, captured: _Captured) -> None:
+    def _draft_brief(
+        self, run: AiRun, design: Path, custom: CustomListingNote | None, captured: _Captured
+    ) -> None:
         run.step("brief", "active", f"Reading {design.name}")
         drafted = generate_brief(
-            BriefRequest(design_image=design),
+            BriefRequest(design_image=design, custom=custom),
             _read_prompt(self.workspace.brief_prompt_file()),
             captured.providers,
             budget=captured.budget,
@@ -241,6 +249,7 @@ class AiRunner:
                 brief=inputs.request.brief,
                 garment_title=inputs.request.product_type,
                 design_image=inputs.request.design_image,
+                custom=inputs.request.custom,
             ),
             _read_prompt(workspace.market_queries_prompt_file()),
             captured.providers,
