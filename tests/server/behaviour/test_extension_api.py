@@ -247,7 +247,7 @@ def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
     )
     brief = (run_dir(store, run) / "brief.txt").read_text(encoding="utf-8")
     assert "Job: classify" in brief
-    assert f"Notes: {REPLY}" in brief
+    assert f"\n> {REPLY}\n" in brief
     assert store.require(RECEIPT).status == "proof_sent"
 
 
@@ -358,7 +358,7 @@ def test_a_change_request_edits_the_proof_and_comes_back_as_review_revision(
 
     assert _shown(client) == ("awaiting_review", "Review revision")
     edit_brief = next(b for b in briefs if "Job: edit" in b)
-    assert f"Notes: {CHANGE_NOTES}" in edit_brief
+    assert f"\n> {CHANGE_NOTES}\n" in edit_brief
     assert [r.job for r in runs_of(store, RECEIPT)] == ["classify", "edit"]
     assert "Revision 1 of 2" in _classified(store)["action"]
 

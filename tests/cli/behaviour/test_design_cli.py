@@ -18,7 +18,7 @@ from etsy_listings.cli import design
 from etsy_listings.cli.app import app
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
-from etsy_listings.core.orders.runs import load_run, save_run
+from etsy_listings.core.orders.runs import load_run, new_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -55,6 +55,16 @@ def run(workspace: Workspace, monkeypatch: pytest.MonkeyPatch) -> str:
 
 
 @pytest.fixture
+def design_run(workspace: Workspace, run: str) -> str:
+    """A running generate run, after the photo check passed."""
+    store = OrderStore(workspace)
+    save_run(store, load_run(store, run).model_copy(update={"state": "finished"}))
+    transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
+    record = new_run(store, RECEIPT, job="generate", notes="", at=NOW, state="running")
+    return record.id
+
+
+@pytest.fixture
 def image(tmp_path: Path) -> Path:
     path = tmp_path / "design.png"
     path.write_bytes(key_design())
@@ -74,10 +84,18 @@ def test_context_prints_the_run_as_json(run: str) -> None:
 
 
 def test_add_version_uploads_the_image_with_what_the_agent_says(
-    workspace: Workspace, run: str, image: Path
+    workspace: Workspace, design_run: str, image: Path
 ) -> None:
     result = _design(
-        "add-version", run, image, "--model", MODEL, "--verdict", "Likeness ok", "--warning", "Ears"
+        "add-version",
+        design_run,
+        image,
+        "--model",
+        MODEL,
+        "--verdict",
+        "Likeness ok",
+        "--warning",
+        "Ears",
     )
 
     assert result.exit_code == 0, result.output
@@ -86,8 +104,8 @@ def test_add_version_uploads_the_image_with_what_the_agent_says(
     assert json.loads(result.stdout)["id"] == "v1"
 
 
-def test_a_refusal_prints_the_server_s_reason_and_exits_1(run: str, image: Path) -> None:
-    result = _design("add-version", run, image, "--model", "gpt-image-2", "--verdict", "ok")
+def test_a_refusal_prints_the_server_s_reason_and_exits_1(design_run: str, image: Path) -> None:
+    result = _design("add-version", design_run, image, "--model", "gpt-image-2", "--verdict", "ok")
 
     assert result.exit_code == 1
     assert "gpt-image-2 isn't a model this listing allows" in result.stderr
@@ -98,9 +116,6 @@ def test_check_log_print_file_and_photo_crop_reach_their_endpoints(
 ) -> None:
     assert json.loads(_design("check", run, image).stdout) == {"problems": []}
     assert _design("log", run, "Cropped to her head.").exit_code == 0
-    version = Version(id="v1", model=MODEL, made_at=NOW)
-    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
-    assert _design("print-file", run, image).exit_code == 0
     assert _design("photo-crop", run, image, "--problem", "Too dark").exit_code == 0
 
     saved = load_run(OrderStore(workspace), run)
@@ -108,8 +123,17 @@ def test_check_log_print_file_and_photo_crop_reach_their_endpoints(
         ["Cropped to her head."],
         "Too dark",
     )
-    assert (workspace.order_dir(RECEIPT) / "print" / "supplied.png").exists()
     assert (workspace.order_dir(RECEIPT) / "photo" / "crop.png").exists()
+
+
+def test_print_file_reaches_its_endpoint(
+    workspace: Workspace, design_run: str, image: Path
+) -> None:
+    version = Version(id="v1", model=MODEL, made_at=NOW)
+    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
+
+    assert _design("print-file", design_run, image).exit_code == 0
+    assert (workspace.order_dir(RECEIPT) / "print" / "supplied.png").exists()
 
 
 def test_a_missing_image_is_refused_before_any_request(run: str, tmp_path: Path) -> None:

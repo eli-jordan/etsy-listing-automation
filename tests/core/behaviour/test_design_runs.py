@@ -111,6 +111,14 @@ def _photo_ok(_run: str) -> ProcessResult:
     return t3_completed({"summary": "One dog, sharp, cropped to her head."})
 
 
+def _saves_a_version(workspace: Workspace) -> Any:
+    def generate(run: str) -> ProcessResult:
+        add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Likeness ok"))
+        return t3_completed({"summary": "One version."})
+
+    return generate
+
+
 def _status(workspace: Workspace) -> str:
     return OrderStore(workspace).require(RECEIPT).status
 
@@ -200,7 +208,7 @@ def test_t3_not_running_blocks_the_order_and_blocked_retry_runs_it_once_t3_is_up
     assert order.blocked_reason.cause == "t3_not_running"
 
     answers["photo-check"] = _photo_ok
-    answers["generate"] = lambda _run: t3_completed({"summary": "One version."})
+    answers["generate"] = _saves_a_version(workspace)
     queue.retry_blocked()
     _run_until_idle(queue)
 
@@ -392,7 +400,8 @@ def test_a_restart_queues_the_runs_that_were_in_flight_again(
     [record] = runs_of(OrderStore(workspace), RECEIPT)
     assert record.state == "running"
 
-    after = _queue(workspace, DesignAgent({"photo-check": _photo_ok, "generate": _photo_ok}))
+    agent = DesignAgent({"photo-check": _photo_ok, "generate": _saves_a_version(workspace)})
+    after = _queue(workspace, agent)
     started.append(after)
     _run_until_idle(after)
 
@@ -405,6 +414,63 @@ def test_a_restart_queues_the_runs_that_were_in_flight_again(
     assert first.id == record.id
     assert first.state == "finished"
     assert status == "awaiting_review"
+
+
+def test_a_generate_run_that_saved_no_version_blocks_the_order(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    agent = DesignAgent({"photo-check": _photo_ok, "generate": _photo_ok})
+    queue = _queue(workspace, agent)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert order.status == "blocked"
+    assert order.blocked_reason is not None
+    assert order.blocked_reason.detail == "The design run ended without saving a version."
+
+
+def test_a_photo_check_that_saved_no_crop_of_the_buyer_s_photo_blocks_the_order(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    OrderStore(workspace).update(
+        RECEIPT, lambda o: o.model_copy(update={"answers": {"photo": "photo/1.jpg"}})
+    )
+    queue = _queue(workspace, DesignAgent({"photo-check": _photo_ok}))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert (order.status, order.blocked_reason and order.blocked_reason.cause) == (
+        "blocked",
+        "run_failed",
+    )
+
+
+def test_a_run_whose_thread_raises_ends_failed_instead_of_starting_again(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    calls: list[str] = []
+
+    def crashes(run: str) -> ProcessResult:
+        calls.append(run)
+        raise RuntimeError("brief.txt vanished")
+
+    queue = _queue(workspace, DesignAgent({"photo-check": crashes}))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+    queue.tick()
+    _run_until_idle(queue)
+
+    [record] = runs_of(OrderStore(workspace), RECEIPT)
+    assert (record.state, len(calls)) == ("failed", 1)
+    assert _status(workspace) == "blocked"
 
 
 def test_exit_2_records_the_stopped_run_and_leaves_the_order_waiting(
@@ -437,7 +503,7 @@ def test_each_run_writes_its_brief_and_budget(
     brief = (folder / "brief.txt").read_text(encoding="utf-8")
     assert agent.briefs == [brief]
     assert f"Run: {record.id}" in brief
-    assert "Notes: Crop to Bella" in brief
+    assert "\n> Crop to Bella\n" in brief
     budget = yaml.safe_load((folder / "budget.json").read_text(encoding="utf-8"))
     assert budget == {
         "max_generations": 8,
