@@ -64,7 +64,8 @@ preceding tip.
 | 5 | Orders core: model, store, transitions, presentation | hard |
 | 6 | Scheduler | hard |
 | 7 | Intake | standard |
-| 8 | Design runs: T3 client, queue and the agent API | hard |
+| 8 | Design runs: T3 client and queue | hard |
+| 8b | Design runs: agent API, design CLI and image checks | hard |
 | 9 | The custom-order-design skill | standard |
 | 10 | Orders API and live updates | standard |
 | 11 | Shared mockup picker | hard |
@@ -83,6 +84,19 @@ Size: aim for under about 1,500 changed lines per PR, not counting the
 regenerated OpenAPI and client files, lockfiles, cassettes and page fixtures.
 A PR that cannot fit splits at a seam the orchestrator agrees, not
 mid-feature.
+
+As delivered (2026-12-03):
+
+- PR 8 split at a seam into 8 (the `t3` client and the queue) and 8b (the
+  agent's API, the `etsy-listings design` CLI, the image checks and the check
+  against the real `t3`).
+- PR 16 was built from PR 14's tip while PR 15 was in progress, and PR 20 from
+  PR 17's tip while 18 and 19 were; each merged the PRs below it before its PR
+  opened, so the stack order is unchanged.
+- Several PRs ran over the size guide, mostly in tests (12, 13, 14, 15, 18, 19
+  and 20); each PR body gives its breakdown and a seam if a split is wanted.
+- PR 15's last two commits (from the real-page check, extension files only)
+  reach the top of the stack through PR 21, which merged PR 15's tip.
 
 ### PR 0 — Stack base: docs, ADRs and mockups
 

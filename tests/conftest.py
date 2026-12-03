@@ -11,6 +11,7 @@ import pytest
 from tests.support import scripted as scripted_prompts
 from tests.support.clients import FakeClients
 from tests.support.shards import Shard
+from tests.support.worker_budget import budget as worker_budget
 
 FIXTURE_WORKSPACE = Path(__file__).parent / "fixtures" / "workspace"
 
@@ -95,6 +96,24 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         metavar="INDEX/COUNT",
         help="Run only this CI shard's share of the selection, e.g. 2/3 (tests/support/shards.py).",
     )
+
+
+@pytest.hookimpl(optionalhook=True)
+def pytest_xdist_auto_num_workers(config: pytest.Config) -> int:
+    """`-n auto` starts as many workers as the machine can spare right now,
+    not one per core, so concurrent `poe check` runs do not swamp it
+    (tests/support/worker_budget.py). The header reports the choice."""
+    chosen = worker_budget()
+    config.stash[_WORKER_BUDGET] = chosen.reason
+    return chosen.workers
+
+
+_WORKER_BUDGET = pytest.StashKey[str]()
+
+
+def pytest_report_header(config: pytest.Config) -> str | None:
+    reason = config.stash.get(_WORKER_BUDGET, None)
+    return f"xdist workers: {reason}" if reason else None
 
 
 @pytest.fixture

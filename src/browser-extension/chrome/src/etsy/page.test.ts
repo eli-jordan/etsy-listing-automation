@@ -7,6 +7,7 @@ import {
   listInbox,
   markUnread,
   messageCount,
+  placePanel,
   readThread,
   receiptOnPage,
   route,
@@ -154,6 +155,26 @@ describe("conversation", () => {
     load(conversation.replace("Tue, Dec 1", "Wed, Dec 31"));
     const january = new Date(2027, 0, 2, 12, 0);
     expect(new Date(readThread(document, january)![0]!.at!)).toEqual(new Date(2026, 11, 31, 9, 48));
+  });
+
+  it("docks the panel under Etsy's order card, clear of the reply box", () => {
+    load(conversation);
+    const host = document.createElement("div");
+
+    expect(placePanel(document, host)).toBe("docked");
+    expect(host.previousElementSibling).toBe(document.querySelector(".buyer-info"));
+    expect(document.querySelector(".compose")!.contains(host)).toBe(false);
+
+    host.remove();
+    expect(placePanel(document, host)).toBe("docked"); // Etsy re-rendered the sidebar
+    expect(host.isConnected).toBe(true);
+  });
+
+  it("floats the panel when the page has no order card", () => {
+    load("<main><div class='scrolling-message-list'></div></main>");
+    const host = document.createElement("div");
+    expect(placePanel(document, host)).toBe("floating");
+    expect(host.parentElement).toBe(document.documentElement);
   });
 
   it("finds no thread on a page without Etsy's message list", () => {
