@@ -15,12 +15,12 @@ import logging
 from datetime import datetime
 from typing import Final
 
+from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.messages import draft
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Drafted
 from etsy_listings.core.orders.model import new_event
-from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import Deadline, TransitionRefusedError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -32,7 +32,7 @@ def check_deadlines(workspace: Workspace, *, now: datetime) -> None:
     store = OrderStore(workspace)
     for order in store.all():
         due = transitions.deadline_due(order, now)
-        if due is None or _reply_unread(store, order.receipt):
+        if due is None or buyer_replies.unread(workspace, order.receipt):
             continue
         try:
             _pass(store, order.receipt, due, now)
@@ -40,16 +40,6 @@ def check_deadlines(workspace: Workspace, *, now: datetime) -> None:
             logger.info("deadline for order %s no longer applies: %s", order.receipt, refused)
         except Exception:
             logger.exception("order %s: its deadline failed; trying again next run", order.receipt)
-
-
-_READING: Final[frozenset[RunState]] = ACTIVE | {"blocked"}
-
-
-def _reply_unread(store: OrderStore, receipt: int) -> bool:
-    """A buyer reply has a classify run that hasn't finished (``blocked`` retries hourly)."""
-    return any(
-        r.job == "classify" and r.state in _READING for r in order_runs(store.workspace, receipt)
-    )
 
 
 _DRAFTS: Final[dict[Deadline, tuple[BuyerMessageKind, str, str]]] = {

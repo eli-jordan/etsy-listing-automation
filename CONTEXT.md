@@ -146,6 +146,14 @@ It adds versions and log lines through the app and never changes an order's
 status.
 _Avoid_: generation (one model call within a run), job (a timed job)
 
+**Reading**:
+How a buyer's reply reads: approval, changes requested, question, or a note
+needing no reply. The classify run gives the first; the seller's *Not right?*
+gives a new one. The latest reading is how the reply reads now, and applying a
+reading is what moves the order on.
+_Avoid_: classification (the field's name, not the concept), verdict (a version's
+check)
+
 **Revision**:
 A new proof made after the buyer asked for changes. The shop includes a set
 number free (`custom_designs.free_revisions`); the seller decides about more.

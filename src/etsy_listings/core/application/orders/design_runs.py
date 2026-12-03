@@ -21,12 +21,12 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from importlib import resources
 from pathlib import Path
-from typing import Final, Literal, cast, get_args
+from typing import Final, Literal
 
 from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
-from etsy_listings.core.application.orders import samples
+from etsy_listings.core.application.orders import buyer_replies, samples
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import (
     UNANSWERED_QUESTION_LIMIT,
@@ -36,7 +36,7 @@ from etsy_listings.core.config.custom_designs import (
 from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.events import AgentRunStep, Classification, ReplyRead, Warned
+from etsy_listings.core.orders.events import AgentRunStep
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
     ACTIVE,
@@ -777,102 +777,33 @@ def _apply_photo_check(
 
 
 def _apply_classify(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-    """The order waits on the buyer while its reply is read, so a classify run that fails
-    leaves it there with a warning instead of blocking it; one T3 Code never started waits
-    for ``blocked_retry``."""
-    classification = _output_text(result.output, "classification")
-    if result.outcome == "completed" and classification in _CLASSIFICATIONS:
-        apply_reply(
-            store.workspace,
-            record.order_receipt,
-            messages=record.messages,
-            classification=cast(Classification, classification),
-            notes=_output_text(result.output, "change_notes") or record.notes,
-            summary=_output_text(result.output, "summary"),
-            at=at,
-        )
-    elif result.outcome != "not_running":
-        detail = result.error or "The run answered without a classification."
-        store.append(
-            record.order_receipt,
-            new_event(
-                Warned(
-                    title="Couldn't read the buyer's message",
-                    detail=f"{detail} Read it on the timeline and act on it from the Next card.",
-                    run=record.id,
-                ),
-                at,
-            ),
-        )
-
-
-_CLASSIFICATIONS: Final = frozenset(get_args(Classification))
-
-
-def apply_reply(  # noqa: PLR0913 -- the reply, how it reads, and what to change
-    workspace: Workspace,
-    receipt: int,
-    *,
-    messages: list[str],
-    classification: Classification,
-    notes: str,
-    summary: str | None,
-    at: datetime,
-) -> Order:
-    """A classified buyer reply (technical design, *Jobs*): the reply transition, then an
-    ``edit`` run on the change notes when the revision limits allow it. The classification is
-    an ``app`` event naming the messages, since buyer messages are never rewritten; the
-    timeline shows it under them. A change request's event keeps the notes its edit works from,
-    so **Make it anyway** works from the same ones."""
-    store = OrderStore(workspace)
-    with store.lock(receipt):
-        settings = workspace.capture_settings().custom_designs
-        try:
-            order = transitions.reply_classified(
-                store, receipt, classification=classification, at=at, settings=settings
-            )
-        except TransitionRefusedError:
-            order = store.require(receipt)
-            action = f"Nothing changed: the order is {order.status.replace('_', ' ')}"
-        else:
-            action = follow_up_reply(workspace, order, classification, notes=notes, at=at)
-        read = ReplyRead(
-            classified=list(messages), classification=classification, summary=summary, action=action
-        )
-        store.append(receipt, new_event(_keeping_notes(read, notes), at))
-        return store.require(receipt)
-
-
-def _keeping_notes(read: ReplyRead, notes: str) -> ReplyRead:
-    """A change request's reading keeps the notes its edit works from."""
-    if read.classification != "changes":
-        return read
-    return ReplyRead(
-        classified=read.classified,
-        classification=read.classification,
-        summary=read.summary,
-        action=read.action,
-        change_notes=notes,
+    """A classify run T3 Code never started waits for ``blocked_retry``; any other end is the
+    reply's to apply."""
+    if result.outcome == "not_running":
+        return
+    ended = buyer_replies.ClassifyEnded(
+        run=record.id,
+        messages=list(record.messages),
+        notes=record.notes,
+        completed=result.outcome == "completed",
+        output=result.output,
+        error=result.error,
     )
+    runs = QueuedReplyRuns(store.workspace)
+    buyer_replies.classify_ended(store.workspace, record.order_receipt, ended, runs, at=at)
 
 
-def follow_up_reply(
-    workspace: Workspace, order: Order, classification: Classification, *, notes: str, at: datetime
-) -> str:
-    """What a reply the transition table applied does next, as the timeline says it: a change
-    request the revision limits allow queues the edit run (design.md, *Revise*)."""
-    if classification == "changes" and order.status == "changes_requested":
-        request_run(workspace, order.receipt, job="edit", notes=notes, at=at)
-        left = transitions.revisions(order, workspace.capture_settings().custom_designs)
-        free = left.free
-        cost = f"of {free} free" if left.next_is_free else f"past the {free} free, at no extra cost"
-        return f"Revision {left.next} {cost}: the design agent edits it"
-    return {
-        "approval": "Approved: the proof the buyer last saw goes to print",
-        "changes": "An extra revision: waiting on you to reply with the price or make it",
-        "question": "Waiting on your answer on Etsy",
-        "note": "Logged; no reply needed",
-    }[classification]
+@dataclass(frozen=True)
+class QueuedReplyRuns:
+    """A buyer reply's runs, through this queue: the ``design_runs`` job starts them."""
+
+    workspace: Workspace
+
+    def classify(self, receipt: int, *, messages: list[str], notes: str, at: datetime) -> str:
+        return request_classify(self.workspace, receipt, messages=messages, notes=notes, at=at).id
+
+    def edit(self, receipt: int, *, notes: str, at: datetime) -> None:
+        request_run(self.workspace, receipt, job="edit", notes=notes, at=at)
 
 
 def _agent_run(record: RunRecord, result: ThreadRun) -> AgentRunStep:

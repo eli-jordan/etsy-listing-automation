@@ -16,7 +16,13 @@ from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
-from etsy_listings.core.application.orders import design_runs, fulfilment, proofs, seller_actions
+from etsy_listings.core.application.orders import (
+    buyer_replies,
+    design_runs,
+    fulfilment,
+    proofs,
+    seller_actions,
+)
 from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.browser_extension import capture_alert
@@ -350,9 +356,11 @@ def reclassify_message(
 ) -> OrderPage:
     """*Not right?* on a buyer message: re-runs the transition, not the agent. Once the order
     has moved past the reply, only the reading is corrected and the order stays."""
-    store = OrderStore(app_state.workspace(request))
-    seller_actions.reclassify(store, receipt, message, body.classification, at=_now())
-    return _page(store, receipt)
+    workspace = app_state.workspace(request)
+    reading = buyer_replies.SellerReading(message=message, classification=body.classification)
+    runs = design_runs.QueuedReplyRuns(workspace)
+    buyer_replies.apply_reading(workspace, receipt, reading, runs, at=_now())
+    return _page(OrderStore(workspace), receipt)
 
 
 @router.post(
