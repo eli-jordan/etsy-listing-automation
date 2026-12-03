@@ -3,9 +3,11 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { orderImageUrl, syncOrders, type OrderList, type OrderRow } from "../api/orders";
 import { useNow } from "../hooks/useNow";
+import { useIsPhone } from "../phone/usePhone";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
 import { useOrderList } from "./orders/useOrderList";
+import { StatusChips } from "./phoneLists/StatusChips";
 import "./orders/orders.css";
 
 const GROUPS = [
@@ -94,6 +96,70 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
   );
 }
 
+type Group = OrderRow["group"];
+
+const GROUP_LABELS = Object.fromEntries(GROUPS.map(({ key, title }) => [key, title])) as Record<
+  Group,
+  string
+>;
+
+/** The phone's list (interactions, *Phone*): one stacked row per order under the status chips,
+ * on what needs you until the seller picks another chip. */
+function PhoneOrders({ rows }: { rows: OrderRow[] }) {
+  const navigate = useNavigate();
+  const [picked, setPicked] = useState<"all" | Group | null>(null);
+  const filter = picked ?? (rows.some((row) => row.group === "needs_you") ? "needs_you" : "all");
+  const shown = rows.filter((row) => filter === "all" || row.group === filter);
+  return (
+    <>
+      <div className="co-phone-filters">
+        <StatusChips
+          statuses={rows.map((row) => row.group)}
+          labels={GROUP_LABELS}
+          value={filter}
+          onChange={setPicked}
+        />
+      </div>
+      <ul
+        className="m-list co-list"
+        aria-label={`${filter === "all" ? "All" : GROUP_LABELS[filter]} orders`}
+      >
+        {shown.map((row) => (
+          <li key={row.receipt} className="m-row">
+            <button
+              type="button"
+              className="m-row__main"
+              onClick={() => navigate(`/orders/${row.receipt}`)}
+            >
+              {row.photo ? (
+                <img
+                  className="co-thumb"
+                  src={orderImageUrl(row.receipt, row.photo, "thumbnail")}
+                  alt=""
+                />
+              ) : (
+                <span className="co-thumb" aria-hidden="true" />
+              )}
+              <span className="co-list__text">
+                <span className="co-list__id co-num">#{row.receipt}</span>
+                <OrderStatusTag status={row.status} label={row.label} />
+                <span className="co-list__sub">{`${row.listing} · ${row.variant.colour} · ${row.variant.size}`}</span>
+                <span className="co-list__next">{row.next}</span>
+              </span>
+              {row.ship_by && (
+                <span className="co-list__ship co-num">
+                  <span className="co-muted">Ship by</span>
+                  <strong>{monthDay(row.ship_by)}</strong>
+                </span>
+              )}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function SyncButton({ onSynced }: { onSynced: (list: OrderList) => void }) {
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
@@ -137,6 +203,7 @@ export function CustomOrdersPage() {
   const named = useSearchParams()[0].get("listing") ?? "";
   const [listing, setListing] = useState(named);
   const now = useNow();
+  const phone = useIsPhone();
   const orders = useMemo(() => list?.orders ?? [], [list]);
   const listings = useMemo(() => [...new Set(orders.map((row) => row.listing))].sort(), [orders]);
   const shown = orders.filter(
@@ -190,35 +257,50 @@ export function CustomOrdersPage() {
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
-            <label className="toolbar__filter">
-              <span className="toolbar__filter-label">Listing</span>
-              <select
-                className="input"
-                value={listing}
-                onChange={(event) => setListing(event.target.value)}
-              >
-                <option value="">All custom listings</option>
-                {listings.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {phone ? (
+              listing !== "" && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  aria-label="Show every listing"
+                  onClick={() => setListing("")}
+                >
+                  {listing} ✕
+                </button>
+              )
+            ) : (
+              <label className="toolbar__filter">
+                <span className="toolbar__filter-label">Listing</span>
+                <select
+                  className="input"
+                  value={listing}
+                  onChange={(event) => setListing(event.target.value)}
+                >
+                  <option value="">All custom listings</option>
+                  {listings.map((name) => (
+                    <option key={name} value={name}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
-          {GROUPS.map(({ key, title }) => {
-            const rows = shown.filter((row) => row.group === key);
-            if (rows.length === 0) return null;
-            return (
-              <section key={key} className="co-group" aria-label={title}>
-                <div className="co-group__head">
-                  <h2 className="co-group__title">{title}</h2>
-                  <span className="co-muted co-num">{rows.length}</span>
-                </div>
-                <OrderRows rows={rows} />
-              </section>
-            );
-          })}
+          {phone && <PhoneOrders rows={shown} />}
+          {!phone &&
+            GROUPS.map(({ key, title }) => {
+              const rows = shown.filter((row) => row.group === key);
+              if (rows.length === 0) return null;
+              return (
+                <section key={key} className="co-group" aria-label={title}>
+                  <div className="co-group__head">
+                    <h2 className="co-group__title">{title}</h2>
+                    <span className="co-muted co-num">{rows.length}</span>
+                  </div>
+                  <OrderRows rows={rows} />
+                </section>
+              );
+            })}
           {shown.length === 0 && <p className="text-muted">No orders match.</p>}
         </>
       )}
