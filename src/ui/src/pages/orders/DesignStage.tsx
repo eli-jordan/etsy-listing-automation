@@ -3,7 +3,7 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
-import { buyerPhoto, modelName, versionLabels } from "./orderText";
+import { buyerPhoto, modelName, removedNote, versionLabels } from "./orderText";
 import { hasEditPills, workingStep } from "./tools";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 
@@ -117,6 +117,17 @@ function NoDesign({ order }: { order: Order }) {
   );
 }
 
+/** Retention deleted the versions; the print file stays in `print/`. */
+function Removed({ note }: { note: string }) {
+  return (
+    <section className="ox-stage" aria-label="Design">
+      <p className="ox-stage__none">
+        {note}: the buyer's photo, the designs and the proofs. The print file is kept for reprints.
+      </p>
+    </section>
+  );
+}
+
 /** The pill in an image's upper-left corner that opens its tool. */
 function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
   return (
@@ -142,6 +153,8 @@ export function DesignStage({
   compact?: boolean;
 }) {
   const { order } = page;
+  const removed = removedNote(order);
+  if (removed) return <Removed note={removed} />;
   const current = order.versions.find((version) => version.id === order.current_version);
   if (!current) return <NoDesign order={order} />;
   const labels = versionLabels(order);

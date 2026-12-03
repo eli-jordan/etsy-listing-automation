@@ -186,7 +186,7 @@ function TimelineItem({
             <ArrowSquareOutIcon aria-hidden="true" /> Open agent session
           </a>
         )}
-        {shown.versions.length > 0 && (
+        {shown.versions.length > 0 && !page.order.buyer_data_deleted_at && (
           <div className="ox-tl__imgs">
             {shown.versions.map((id) => (
               <img

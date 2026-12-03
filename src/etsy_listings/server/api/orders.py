@@ -239,6 +239,9 @@ def sync_orders(request: Request) -> OrderList:
 
 
 def _row_photo(workspace: Workspace, order: Order) -> str | None:
+    """None once retention deleted the photo folder, so the list asks for no deleted file."""
+    if order.buyer_data_deleted_at is not None:
+        return None
     crop = f"{layout.ORDER_PHOTO_DIR}/{layout.ORDER_CROP_FILE}"
     if (workspace.order_dir(order.receipt) / crop).is_file():
         return crop

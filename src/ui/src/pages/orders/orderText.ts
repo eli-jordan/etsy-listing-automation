@@ -117,6 +117,15 @@ export function versionLabels(order: Order): Map<string, string> {
   return labels;
 }
 
+/** None once retention deleted the order's photo folder. */
 export function buyerPhoto(order: Order): string | null {
+  if (order.buyer_data_deleted_at) return null;
   return Object.values(order.answers).find(isPhotoAnswer) ?? null;
+}
+
+/** "Removed 90 days after delivery" once retention cleared the order's photo, versions and
+ * proofs (technical design, *Retention and backups*); null before. */
+export function removedNote(order: Order): string | null {
+  if (!order.buyer_data_deleted_at) return null;
+  return `Removed 90 days after ${order.status === "cancelled" ? "cancellation" : "delivery"}`;
 }
