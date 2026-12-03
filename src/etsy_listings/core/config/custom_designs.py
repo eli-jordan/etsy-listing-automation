@@ -113,7 +113,9 @@ def approximate_in_shop_currency(price: Decimal, currency: str) -> Decimal | Non
 DesignProvider = Literal["kie", "kittl"]
 """Where the design agent generates: Kie.ai, or Kittl for the same model (P7)."""
 
-DEFAULT_PROVIDERS: Final[tuple[DesignProvider, ...]] = ("kie", "kittl")
+DEFAULT_PROVIDERS: Final[tuple[DesignProvider, ...]] = ("kittl", "kie")
+"""Kittl first: the seller pays a fixed price for its credits (design.md, *Generation providers*,
+the seller's decision of 2026-12-03)."""
 
 
 class CustomDesignsSettings(BaseModel):
@@ -142,6 +144,10 @@ class CustomDesignsSettings(BaseModel):
     )
     """The order the design agent tries providers in: the next when one is out of credits
     (interactions, *Open questions*: it left the listing for shop settings)."""
+    kittl_reserve_per_day: int = Field(10, ge=0)
+    """Kittl credits a day the seller keeps for using Kittl by hand. When Kittl comes before Kie
+    and its monthly credits left, shared over the days until they renew, fall below this, the
+    skill tries Kie first. 0 turns the check off."""
     messages: dict[BuyerMessageKind, str] = Field(
         default_factory=lambda: dict(DEFAULT_MESSAGE_REFS)
     )

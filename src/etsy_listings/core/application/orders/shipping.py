@@ -21,13 +21,13 @@ from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, Shipment
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import BEFORE_ON_HOLD, PrintifyOrderClient
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
-from etsy_listings.core.orders import Order, OrderStore, Status, Tracking, new_event, transitions
+from etsy_listings.core.orders import Order, OrderStore, Tracking, new_event, transitions
+from etsy_listings.core.orders.events import AppNote, Warned
+from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
-FOLLOWED: Final[frozenset[Status]] = frozenset({"on_hold_in_printify", "in_production", "shipped"})
-"""Statuses whose Printify order the job reads; a closed order is no longer followed."""
 _NOT_YET_APPROVED: Final = BEFORE_ON_HOLD | {"on-hold", "payment-not-received", "canceled"}
 """Printify's statuses before the seller's approval (or instead of it)."""
 _FULFILLED = "fulfilled"
@@ -40,15 +40,15 @@ def follow_printify_orders(
     *,
     now: datetime,
 ) -> None:
-    """Every followed order, one at a time; one that fails is logged and read again next
-    run."""
+    """Every order a shipment may still move (a closed one is no longer followed), one at a
+    time; one that fails is logged and read again next run."""
     shop_id = workspace.defaults.printify.shop_id
     etsy_shop_id = workspace.defaults.etsy.shop_id
     if shop_id is None or etsy_shop_id is None:
         return
     store = OrderStore(workspace)
     for order in store.all():
-        if order.status not in FOLLOWED or order.printify_order_id is None:
+        if not transitions.allows(order, "shipment") or order.printify_order_id is None:
             continue
         try:
             _Follow(store, orders, receipts, shop_id, etsy_shop_id, now).order(order)
@@ -103,7 +103,7 @@ class _Follow:
             tracking = Tracking(number=shipment.number, carrier=carrier)
             order = transitions.shipment(self.store, order.receipt, tracking=tracking, at=self.at)
             note = f"Sent tracking {shipment.number} ({carrier}) to Etsy, which emailed the buyer."
-            self.store.append(order.receipt, new_event("app", self.at, note=note))
+            self.store.append(order.receipt, new_event(AppNote(note=note), self.at))
         return order
 
     def _posted(self, order: Order, number: str, carrier: str) -> bool:
@@ -120,9 +120,8 @@ class _Follow:
         return True
 
     def _warn_once(self, order: Order, title: str) -> None:
-        events = self.store.events(order.receipt)
-        if not any(e.kind == "warning" and e.payload.get("title") == title for e in events):
-            self.store.append(order.receipt, new_event("warning", self.at, title=title))
+        if not OrderLog(self.store.events(order.receipt)).warned(title):
+            self.store.append(order.receipt, new_event(Warned(title=title), self.at))
 
 
 def _refused(exc: EtsyApiError) -> bool:

@@ -6,6 +6,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
@@ -227,6 +228,129 @@ def test_a_kittl_generation_is_counted_against_the_same_budget(
 
     designs.Ledger(run).refund(entry)
     assert designs.Ledger(run).totals().generations == 0
+
+
+NOW = "2026-12-03T12:00:00+00:00"
+
+
+Order = Callable[..., dict[str, Any]]
+
+
+@pytest.fixture
+def order(
+    designs: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> Order:
+    """``kie_designs.py order RUN`` at NOW, with Kittl's monthly balance as the skill passes it."""
+    monkeypatch.setattr(designs, "now", lambda: designs.datetime.fromisoformat(NOW))
+
+    def ordered(run: Path, *balance: str) -> dict[str, Any]:
+        capsys.readouterr()
+        designs.main(["order", str(run), *balance])
+        answer: dict[str, Any] = json.loads(capsys.readouterr().out)
+        return answer
+
+    return ordered
+
+
+def kittl(remaining: int, expires: str) -> tuple[str, ...]:
+    return ("--kittl-monthly-remaining", str(remaining), "--kittl-monthly-expires", expires)
+
+
+@pytest.mark.parametrize(
+    ("remaining", "expires", "providers"),
+    [
+        # The real balance read on 2026-12-03: 5500 over 9 days (8 and a part) is 611 a day.
+        (5500, "2026-12-11T14:42:28.000Z", ["kittl", "kie"]),
+        (49, "2026-12-08T12:00:00.000Z", ["kie", "kittl"]),  # 9.8 a day over 5 days
+        (50, "2026-12-08T12:00:00.000Z", ["kittl", "kie"]),  # exactly 10 a day keeps Kittl
+        (55, "2026-12-08T13:00:00.000Z", ["kie", "kittl"]),  # a part day counts: 55 / 6 days
+        (5, "2026-12-03T14:00:00.000Z", ["kie", "kittl"]),  # two hours left count as a day
+    ],
+)
+def test_kittl_goes_after_kie_when_its_credits_a_day_fall_below_the_reserve(
+    order: Order,
+    tmp_path: Path,
+    remaining: int,
+    expires: str,
+    providers: list[str],
+) -> None:
+    run = run_folder(tmp_path, providers=["kittl", "kie"], kittl_reserve_per_day=10)
+
+    answer = order(run, *kittl(remaining, expires))
+
+    assert answer["providers"] == providers
+    assert answer["reserve_per_day"] == 10
+    assert "a day" in answer["reason"]
+
+
+def test_kittl_s_balance_reads_as_its_credits_a_day(
+    order: Order,
+    tmp_path: Path,
+) -> None:
+    run = run_folder(tmp_path, providers=["kittl", "kie"], kittl_reserve_per_day=10)
+
+    answer = order(run, *kittl(55, "2026-12-08T13:00:00.000Z"))
+
+    assert answer["kittl_per_day"] == 9.2
+    assert answer["reason"].startswith("Kittl has 55 monthly credits for 6 days, 9.2 a day")
+
+
+@pytest.mark.parametrize(
+    "balance",
+    [(), kittl(5500, "2026-12-03T11:00:00.000Z")],
+    ids=["unread", "expired"],
+)
+def test_kie_goes_first_without_a_current_kittl_balance(
+    order: Order,
+    tmp_path: Path,
+    balance: tuple[str, ...],
+) -> None:
+    run = run_folder(tmp_path, providers=["kittl", "kie"], kittl_reserve_per_day=10)
+
+    answer = order(run, *balance)
+
+    assert answer["providers"] == ["kie", "kittl"]
+    assert "Kie goes first" in answer["reason"]
+
+
+def test_a_reserve_of_zero_turns_the_check_off(
+    order: Order,
+    tmp_path: Path,
+) -> None:
+    run = run_folder(tmp_path, providers=["kittl", "kie"], kittl_reserve_per_day=0)
+
+    unread = order(run)
+    short = order(run, *kittl(1, "2026-12-11T14:42:28.000Z"))
+
+    assert unread["providers"] == short["providers"] == ["kittl", "kie"]
+    assert "check is off" in short["reason"]
+
+
+@pytest.mark.parametrize("providers", [["kie", "kittl"], ["kie"], ["kittl"]])
+def test_the_reserve_leaves_an_order_without_kittl_before_kie_alone(
+    order: Order,
+    tmp_path: Path,
+    providers: list[str],
+) -> None:
+    run = run_folder(tmp_path, providers=providers, kittl_reserve_per_day=10)
+
+    answer = order(run, *kittl(1, "2026-12-11T14:42:28.000Z"))
+
+    assert answer["providers"] == providers
+    assert "doesn't apply" in answer["reason"]
+
+
+def test_a_budget_without_an_order_takes_the_app_s_defaults(
+    order: Order,
+    tmp_path: Path,
+) -> None:
+    run = run_folder(tmp_path)
+
+    plenty = order(run, *kittl(5500, "2026-12-11T14:42:28.000Z"))
+    short = order(run, *kittl(49, "2026-12-08T12:00:00.000Z"))
+
+    assert (plenty["providers"], plenty["reserve_per_day"]) == (["kittl", "kie"], 10)
+    assert short["providers"] == ["kie", "kittl"]
 
 
 def test_the_generate_prompt_holds_the_rules_and_states_the_key_colour_twice(

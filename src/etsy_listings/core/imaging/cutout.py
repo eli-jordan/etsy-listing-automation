@@ -6,6 +6,9 @@ etsy-research-design skill's ``generate_designs.py``, which imports it (plan PR 
 
 from __future__ import annotations
 
+import hashlib
+import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -88,3 +91,34 @@ def cut_out(raw: Path, output: Path, canvas: tuple[int, int] = CANVAS) -> None:
     printed[printed[..., 3] == 0] = 0
     output.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(printed).save(output, "PNG", dpi=PRINT_DPI)
+
+
+def made_once(path: Path, make: Callable[[Path], None]) -> Path:
+    """``path``, made by ``make`` the first time it is asked for."""
+    if path.is_file():
+        return path
+    # Several requests may ask for one file at once: each makes a file of its own, and the
+    # first to finish wins.
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.part.png")
+    make(partial)
+    try:
+        partial.replace(path)
+    except OSError:
+        if not path.is_file():
+            raise
+        partial.unlink(missing_ok=True)
+    return path
+
+
+def printable(path: Path, cache_dir: Path) -> Path:
+    """``path`` when it has transparency of its own, else its key-colour cutout, kept in
+    ``cache_dir`` per file version: the design agent's proofs sit on a flat key colour that
+    fulfilment cuts out before printing. Raises ``ValueError`` as :func:`cut_out` does, and
+    ``OSError`` for a file that is not a readable image."""
+    with Image.open(path) as image:
+        if image.mode == "RGBA":
+            return path
+    stat = path.stat()
+    key = hashlib.sha256(f"{path}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()
+    return made_once(cache_dir / f"{key[:32]}.png", lambda partial: cut_out(path, partial))

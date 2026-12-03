@@ -133,6 +133,8 @@ SCENES_DIR = "scenes"
 """Composed Marigold scenes, one PNG per scene identity, shared by every
 listing and template (``core/preparation/scene_cache.py``). Least recently
 read go first past a byte budget, so nothing here follows a listing."""
+MOCKUP_CUTOUTS_DIR = "mockup-cutouts"
+"""Key-colour cutouts of the proofs mockups print, one PNG per file version; safe to wipe."""
 PIXEL_DIGESTS_DIR = "pixel-digests"
 """Pixel digests of photos and designs, kept across restarts for the Listing
 Images preview (``core/preparation/scene_cache.py``, ``RememberedDigests``).

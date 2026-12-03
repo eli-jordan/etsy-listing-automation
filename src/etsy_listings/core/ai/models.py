@@ -35,6 +35,26 @@ class GarmentContext:
 
 
 @dataclass(frozen=True)
+class CustomListingNote:
+    """What a task is told about a custom listing ("Designed per order"): each order is
+    designed from the buyer's photo, so the copy sells the personalised product, and the
+    design image is only an example of the style (``prompt.CUSTOM_LISTING_NOTE``)."""
+
+    style_brief: str
+    """``custom.brief``, with the ``{placeholders}`` the buyer's answers fill."""
+    buyer_questions: tuple[str, ...]
+    """The labels of the questions the buyer answers, such as "Your pet's name"."""
+
+
+@dataclass(frozen=True)
+class ListingDesign:
+    """The image a listing's AI tasks look at, and the note a custom listing adds."""
+
+    image: Path
+    custom: CustomListingNote | None = None
+
+
+@dataclass(frozen=True)
 class SeoRequest:
     brief: str
     product_type: str
@@ -46,6 +66,8 @@ class SeoRequest:
     market_block: str = ""
     """`market.market_block()`'s delimited market data, appended after the listing context;
     empty, and not sent, when a search found nothing comparable."""
+    custom: CustomListingNote | None = None
+    """Set on a custom listing; a stock listing's prompt carries no note."""
 
 
 @dataclass(frozen=True)

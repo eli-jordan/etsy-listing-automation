@@ -33,6 +33,7 @@ from etsy_listings.core.clients.printify import (
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders.events import AppNote, Warned
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -108,7 +109,7 @@ class _Step:
         except OrderCreateUncertainError:
             found = self.find()
             if found is None:
-                self.store.append(self.receipt, new_event("warning", self.at, title=UNANSWERED))
+                self.store.append(self.receipt, new_event(Warned(title=UNANSWERED), self.at))
                 return self.store.require(self.receipt)
             order_id = found.id
         except PrintifyApiError as exc:
@@ -129,7 +130,7 @@ class _Step:
         if newer:
             title = f"Printify has {len(live)} orders for this receipt: cancel the extra ones there"
             extra: list[JsonValue] = [o.app_order_id or o.id for o in newer]
-            warning = new_event("warning", self.at, title=title, orders=extra)
+            warning = new_event(Warned(title=title, orders=extra), self.at)
             self.store.append(self.receipt, warning)
         return oldest
 
@@ -154,7 +155,7 @@ class _Step:
             ids = {"printify_order_id": order_id, "printify_order_label": label}
             return self.store.update(self.receipt, lambda o: o.model_copy(update=ids))
         note = f"Uploaded the print file and created Printify order {label or order_id} on hold."
-        self.store.append(self.receipt, new_event("app", self.at, note=note))
+        self.store.append(self.receipt, new_event(AppNote(note=note), self.at))
         return order
 
     def _started(self, at: datetime | None) -> None:
@@ -251,13 +252,13 @@ def cancel_printify_order(
         if live.status in CANCELLABLE:
             printify.orders.cancel_order(shop_id, live.id)
             store.append(
-                receipt, new_event("app", at, note=f"Cancelled Printify order {name} too.")
+                receipt, new_event(AppNote(note=f"Cancelled Printify order {name} too."), at)
             )
         elif live.status != "canceled":
             title = (
                 f"Printify order {name} is already {live.status}: cancel it in Printify yourself"
             )
-            store.append(receipt, new_event("warning", at, title=title))
+            store.append(receipt, new_event(Warned(title=title), at))
     return store.update(receipt, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
 
 

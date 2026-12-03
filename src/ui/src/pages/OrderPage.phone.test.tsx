@@ -6,7 +6,7 @@ import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
 import { must } from "../test/helpers";
-import { NOW, nextCard, orderEvent, orderPage } from "../test/orders";
+import { nextCard, NOW, orderEvent, orderPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 import { OrderPage } from "./OrderPage";
 
@@ -34,8 +34,16 @@ function before(a: Element, b: Element): boolean {
 let stream: EventStreamOptions<OrderStreamEvent> | null = null;
 
 const TIMELINE = [
-  orderEvent("buyer_message", { text: "That's Biscuit!" }, "2026-12-01T11:00:00Z"),
-  orderEvent("agent_run", { outcome: "completed", versions: ["v1"] }, "2026-12-02T14:12:00Z"),
+  timelineEntry(
+    "buyer_message",
+    { who: "Hannah", icon: "buyer", message: "That's Biscuit!" },
+    "2026-12-01T11:00:00Z",
+  ),
+  timelineEntry(
+    "agent_run",
+    { title: "Design agent run · 1 version", versions: ["v1"] },
+    "2026-12-02T14:12:00Z",
+  ),
 ];
 
 beforeEach(() => {
@@ -58,7 +66,7 @@ describe("upright", () => {
   beforeEach(() => onPhone());
 
   it("is one column: the design, the Next card, the timeline, then the buyer", async () => {
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { entries: TIMELINE }));
 
     const design = await screen.findByRole("region", { name: "Design" });
     const next = screen.getByRole("region", { name: "Next step" });
@@ -81,7 +89,7 @@ describe("upright", () => {
 
   it("opens the timeline at the newest entry", async () => {
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
-    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    renderOrder(orderPage({}, { entries: TIMELINE }));
 
     const scroller = await screen.findByTestId("timeline-scroll");
     await waitFor(() => expect(scroller.scrollTop).toBe(900));
@@ -242,7 +250,7 @@ describe.each([
     renderOrder(
       orderPage(
         { status: "closed", buyer_data_deleted_at: "2027-03-10T09:00:00Z" },
-        { timeline: TIMELINE },
+        { entries: TIMELINE },
       ),
     );
 

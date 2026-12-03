@@ -85,6 +85,62 @@ describe("useAiSeoMode availability", () => {
     expect(readiness).not.toHaveBeenCalled();
   });
 
+  it("asks the server whether a custom listing has a sample or style reference", async () => {
+    /* A custom listing has no design file: the server finds its newest sample proof or its
+       style reference, so the readiness check runs without a design. */
+    mockReadiness({
+      ready: false,
+      reason: "the listing has no sample proof or style reference",
+      has_design: false,
+      batch_pending: false,
+      deploying: false,
+    });
+
+    const { result } = renderHook(() =>
+      useAiSeoMode(detail({ kind: "custom", design: {} }), vi.fn(), vi.fn()),
+    );
+
+    await waitFor(() =>
+      expect(result.current.reason).toBe("the listing has no sample proof or style reference"),
+    );
+    expect(result.current.requirements).toEqual([
+      { label: "Saved listing", ready: true },
+      { label: "A sample or style reference", ready: false },
+      { label: "SEO prompt and AI provider ready", ready: false },
+    ]);
+    expect(result.current.available).toBe(false);
+  });
+
+  it("is available for a custom listing once the server sees a sample", async () => {
+    const readiness = vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
+      ready: false,
+      reason: "the listing has no sample proof or style reference",
+      has_design: false,
+      batch_pending: false,
+      deploying: false,
+    });
+
+    const { result } = renderHook(() =>
+      useAiSeoMode(detail({ kind: "custom", design: {} }), vi.fn(), vi.fn()),
+    );
+    await waitFor(() => expect(result.current.reason).toContain("no sample proof"));
+
+    readiness.mockResolvedValue({
+      ready: true,
+      has_design: true,
+      batch_pending: false,
+      deploying: false,
+    });
+    act(() => result.current.recheck());
+
+    await waitFor(() => expect(result.current.available).toBe(true));
+    expect(result.current.requirements).toContainEqual({
+      label: "A sample or style reference",
+      ready: true,
+    });
+    expect(result.current.requirements.map((r) => r.label)).not.toContain("Design selected");
+  });
+
   it("is unavailable without asking when neither base slot holds a file", async () => {
     /* Spec, *Representative artwork*: an empty light/dark pair has no image
        to send, and a colour's own design is never promoted to one. */
@@ -105,7 +161,7 @@ describe("useAiSeoMode availability", () => {
   });
 
   it("is available with an empty brief, and the click drafts one", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
 
     const { result } = renderHook(() => useAiSeoMode(detail({ brief: "   " }), vi.fn(), vi.fn()));
 
@@ -122,7 +178,7 @@ describe("useAiSeoMode availability", () => {
   it("asks the readiness endpoint once name/design/brief are present, and reflects its answer", async () => {
     const readiness = vi
       .spyOn(seoApi, "getSeoReadiness")
-      .mockResolvedValue({ ready: true, batch_pending: false, deploying: false });
+      .mockResolvedValue({ ready: true, has_design: true, batch_pending: false, deploying: false });
 
     const { result } = renderHook(() => useAiSeoMode(detail(), vi.fn(), vi.fn()));
 
@@ -134,7 +190,7 @@ describe("useAiSeoMode availability", () => {
   it("asks again after every successful save, even one that leaves modified_at as it was", async () => {
     const readiness = vi
       .spyOn(seoApi, "getSeoReadiness")
-      .mockResolvedValue({ ready: true, batch_pending: false, deploying: false });
+      .mockResolvedValue({ ready: true, has_design: true, batch_pending: false, deploying: false });
     const listing = detail();
     const { result, rerender } = renderHook(
       ({ savedAt }) => useAiSeoMode(listing, vi.fn(), vi.fn(), { kind: "saved", savedAt }),
@@ -166,6 +222,7 @@ describe("useAiSeoMode availability", () => {
       answer.resolve({
         ready: false,
         reason: "no AI provider is ready",
+        has_design: true,
         batch_pending: false,
         deploying: false,
       });
@@ -195,7 +252,7 @@ describe("useAiSeoMode availability", () => {
 
 describe("useAiSeoMode generation", () => {
   it("starts a run without drafting, and keeps the proposal it delivers", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     const body = proposal();
 
     const { result } = renderHook(() => useAiSeoMode(detail(), vi.fn(), vi.fn()));
@@ -211,7 +268,7 @@ describe("useAiSeoMode generation", () => {
   });
 
   it("exposes the run, and when it started", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
 
     const { result } = renderHook(() => useAiSeoMode(detail(), vi.fn(), vi.fn()));
     await waitFor(() => expect(result.current.available).toBe(true));
@@ -223,7 +280,7 @@ describe("useAiSeoMode generation", () => {
   });
 
   it("moves to a failed phase, says why, and stores nothing when the run fails", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
 
     const { result } = renderHook(() => useAiSeoMode(detail(), vi.fn(), vi.fn()));
     await waitFor(() => expect(result.current.available).toBe(true));
@@ -238,7 +295,7 @@ describe("useAiSeoMode generation", () => {
   });
 
   it("cancels the run and returns to idle with no proposal", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
 
     const { result } = renderHook(() => useAiSeoMode(detail(), vi.fn(), vi.fn()));
     await waitFor(() => expect(result.current.available).toBe(true));
@@ -254,7 +311,7 @@ describe("useAiSeoMode generation", () => {
   });
 
   it("does not reopen drawers the seller resolved when the run replays after a reload", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     const body = proposal();
     const first = renderHook(() => useAiSeoMode(detail(), vi.fn(), vi.fn()));
     await waitFor(() => expect(first.result.current.available).toBe(true));
@@ -283,9 +340,13 @@ describe("useAiSeoMode while a batch owns the listing", () => {
 
   it("is disabled with the hint, follows the batch run live, and is back once it is done", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    const readiness = vi
-      .spyOn(seoApi, "getSeoReadiness")
-      .mockResolvedValue({ ready: false, reason: BATCH, batch_pending: true, deploying: false });
+    const readiness = vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
+      ready: false,
+      reason: BATCH,
+      has_design: true,
+      batch_pending: true,
+      deploying: false,
+    });
     const { result } = renderHook(() => useAiSeoMode(detail(), vi.fn(), vi.fn()));
     await waitFor(() => expect(result.current.reason).toBe(BATCH));
     expect(result.current.available).toBe(false);
@@ -302,7 +363,12 @@ describe("useAiSeoMode while a batch owns the listing", () => {
 
     runs.emit(proposalEvent(proposal()), phaseEvent("done"));
     expect(result.current.proposal).not.toBeNull();
-    readiness.mockResolvedValue({ ready: true, batch_pending: false, deploying: false });
+    readiness.mockResolvedValue({
+      ready: true,
+      has_design: true,
+      batch_pending: false,
+      deploying: false,
+    });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(READINESS_POLL_MS);
     });
@@ -322,6 +388,7 @@ describe("useAiSeoMode while a deploy holds the listing", () => {
     const readiness = vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
       ready: false,
       reason: DEPLOYING,
+      has_design: true,
       batch_pending: false,
       deploying: true,
     });
@@ -329,7 +396,12 @@ describe("useAiSeoMode while a deploy holds the listing", () => {
     await waitFor(() => expect(result.current.reason).toBe(DEPLOYING));
     expect(result.current.available).toBe(false);
 
-    readiness.mockResolvedValue({ ready: true, batch_pending: false, deploying: false });
+    readiness.mockResolvedValue({
+      ready: true,
+      has_design: true,
+      batch_pending: false,
+      deploying: false,
+    });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(READINESS_POLL_MS);
     });
@@ -341,7 +413,7 @@ describe("useAiSeoMode while a deploy holds the listing", () => {
 
 describe("useAiSeoMode and the auto chain's brief", () => {
   it("puts a drafted brief into an empty field without saving it again", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     const onUpdate = vi.fn();
     const onAdopt = vi.fn();
     const { result } = renderHook(() =>
@@ -357,7 +429,7 @@ describe("useAiSeoMode and the auto chain's brief", () => {
   });
 
   it("leaves a brief the seller typed meanwhile alone", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     const onAdopt = vi.fn();
     const { result, rerender } = renderHook(
       (d: ListingDetail) => useAiSeoMode(d, vi.fn(), vi.fn(), undefined, onAdopt),
@@ -386,7 +458,7 @@ async function resolved(
 }
 
 async function readyHookWithProposal(onUpdate = vi.fn(), onFlush = vi.fn()) {
-  mockReadiness({ ready: true, batch_pending: false, deploying: false });
+  mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
   const body = proposal();
 
   const { result, rerender } = renderHook(
@@ -447,7 +519,7 @@ describe("useAiSeoMode acceptance", () => {
 
   it("toggling a selected tag removes it again", async () => {
     const onUpdate = vi.fn();
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     const body = proposal();
 
     const { result } = renderHook((d: ListingDetail) => useAiSeoMode(d, onUpdate, vi.fn()), {
@@ -464,7 +536,7 @@ describe("useAiSeoMode acceptance", () => {
 
   it("does not add a 14th tag", async () => {
     const onUpdate = vi.fn();
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     const body = proposal();
     const thirteen = Array.from({ length: 13 }, (_, i) => `existing-${i}`);
 
@@ -670,7 +742,7 @@ describe("useAiSeoMode proposal reconciliation", () => {
   });
 
   it("ignores a late cache read once a live proposal has arrived", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     let finish!: (value: ListingProposal | null) => void;
     runs.loadProposal.mockImplementationOnce(
       () =>
@@ -722,7 +794,7 @@ describe("useAiSeoMode proposal reconciliation", () => {
 
 describe("useAiSeoMode stale state", () => {
   it("names what changed, from the server, and keeps every choice usable", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     runs.cached.proposal = proposal({
       stale: { is_stale: true, reasons: ["brief edited since", "colours changed since"] },
     });
@@ -753,7 +825,7 @@ describe("useAiSeoMode stale state", () => {
 
 describe("useAiSeoMode restoring from the server", () => {
   it("opens the listing's cached proposal on mount", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     const body = proposal();
     runs.cached.proposal = body;
 
@@ -764,7 +836,7 @@ describe("useAiSeoMode restoring from the server", () => {
   });
 
   it("keeps a resolved section closed", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     runs.cached.proposal = proposal({
       resolution: { title: "accepted", tags: "pending", lead: "dismissed" },
     });
@@ -776,7 +848,7 @@ describe("useAiSeoMode restoring from the server", () => {
   });
 
   it("has nothing pending when every section of the cached proposal is resolved", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     runs.cached.proposal = proposal({
       resolution: { title: "accepted", tags: "accepted", lead: "dismissed" },
     });
@@ -795,7 +867,7 @@ describe("useAiSeoMode restoring from the server", () => {
   });
 
   it("drops the previous listing's proposal when the editor moves to another", async () => {
-    mockReadiness({ ready: true, batch_pending: false, deploying: false });
+    mockReadiness({ ready: true, has_design: true, batch_pending: false, deploying: false });
     runs.cached.proposal = proposal();
     const { result, rerender } = renderHook(
       (d: ListingDetail) => useAiSeoMode(d, vi.fn(), vi.fn()),

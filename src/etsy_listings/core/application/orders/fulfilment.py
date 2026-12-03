@@ -26,8 +26,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pydantic import JsonValue
-
 from etsy_listings.core.application.orders.printify_orders import (
     PrintifyFulfilment,
     cancel_printify_order,
@@ -40,6 +38,7 @@ from etsy_listings.core.imaging.checks import print_file_problems, print_gate_pr
 from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.imaging.realesrgan import UpscaleError, Upscaler
 from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders.events import AppNote
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -61,7 +60,7 @@ def make_print_files(workspace: Workspace, upscaler: Upscaler, *, now: datetime)
     that moves on meanwhile (cancelled on Etsy while it upscales) keeps its new status."""
     store = OrderStore(workspace)
     for order in store.all():
-        if order.status != "approved":
+        if not transitions.allows(order, "print_file_ready"):
             continue
         try:
             make_print_file(workspace, order.receipt, upscaler, at=now)
@@ -84,8 +83,7 @@ def make_print_file(
     at = at or datetime.now(UTC)
     store = OrderStore(workspace)
     order = store.require(receipt)
-    if order.status != "approved":
-        raise TransitionRefusedError(receipt, "print_file_ready", order.status)
+    transitions.require(order, "print_file_ready")
     folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
     supplied = folder / layout.ORDER_SUPPLIED_PRINT_FILE
     try:
@@ -111,7 +109,7 @@ def make_print_file(
     else:
         candidate.replace(printed)
         note = "The app upscaled and cut out the approved design; the print file passed its checks."
-    store.append(receipt, new_event("app", at, note=note))
+    store.append(receipt, new_event(AppNote(note=note), at))
     return transitions.print_file_ready(store, receipt, at=at)
 
 
@@ -155,10 +153,7 @@ class PrintFileNotBlockedError(ConflictError):
 
 def _print_file_blocked(order: Order) -> str:
     """The approved version, while the order is blocked on its print file."""
-    reason = order.blocked_reason
-    if order.status != "blocked" or reason is None or reason.cause != "print_file":
-        raise PrintFileNotBlockedError(order)
-    if order.current_version is None:
+    if transitions.blocked_on(order) != "print_file" or order.current_version is None:
         raise PrintFileNotBlockedError(order)
     return order.current_version
 
@@ -172,7 +167,7 @@ def supply_print_file(workspace: Workspace, receipt: int, image: bytes, *, at: d
         version = _print_file_blocked(store.require(receipt))
         save_supplied_print_file(workspace, receipt, image, version)
         note = f"You supplied a print file for {version}."
-        store.append(receipt, new_event("app", at, note=note))
+        store.append(receipt, new_event(AppNote(note=note), at))
     return recheck_supplied(workspace, receipt, at=at)
 
 
@@ -193,12 +188,8 @@ def print_anyway(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
     with store.lock(receipt):
         order = store.require(receipt)
         _print_file_blocked(order)
-        reason = order.blocked_reason
-        problems = list(reason.problems) if reason else []
-        if not problems:
-            raise TransitionRefusedError(
-                receipt, "print_anyway", order.status, "no print file failed its checks"
-            )
+        transitions.require(order, "print_anyway")
+        problems = list(order.blocked_reason.problems) if order.blocked_reason else []
         folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
         failed = _failed_file(folder, order)
         if failed is None:
@@ -206,8 +197,8 @@ def print_anyway(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
         moved = transitions.print_anyway(store, receipt, at=at)
         shutil.copyfile(failed, folder / layout.ORDER_PRINT_FILE)
         note = "Printed anyway: you sent the print file to Printify without passing its checks."
-        payload: dict[str, JsonValue] = {"note": note, "override": True, "problems": [*problems]}
-        store.append(receipt, new_event("app", at, **payload))
+        overridden = AppNote(note=note, override=True, problems=[*problems])
+        store.append(receipt, new_event(overridden, at))
         return moved
 
 

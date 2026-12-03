@@ -357,9 +357,9 @@ def test_only_the_revision_after_the_free_ones_is_the_first_extra_one() -> None:
     first_extra = [
         used
         for used in range(5)
-        if transitions.is_first_extra_revision(
+        if transitions.revisions(
             _order("awaiting_review", revisions_used=used), SETTINGS
-        )
+        ).next_is_first_extra
     ]
 
     assert first_extra == [SETTINGS.free_revisions]

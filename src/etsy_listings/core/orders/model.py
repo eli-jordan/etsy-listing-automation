@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Final, Literal, get_args
+from typing import Final, Literal, get_args, overload
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
+from etsy_listings.core.orders.events import EventBody, EventKind, read_body
 
 SCHEMA = 1
 
@@ -157,23 +158,27 @@ class Order(BaseModel):
         return next((v for v in self.versions if v.id == version_id), None)
 
 
-EventKind = Literal[
-    "order", "buyer_message", "seller_message", "app", "agent_run", "warning", "status", "changed"
-]
-"""``changed`` is silent: it tells the order's other open pages to reload (the mockup was
-nudged) and the timeline never shows it."""
-
-
 class Event(_Frozen):
-    """One line of ``events.jsonl``. Buyer messages carry the Etsy message id, the text, the
-    classification and the action taken; agent runs carry the T3 thread id and a summary;
-    status events carry ``from``, ``to`` and the ``trigger``."""
+    """One line of ``events.jsonl``, stored as written; :attr:`body` reads its payload as the
+    kind's typed variant (``events``)."""
 
     id: str
     at: datetime
     kind: EventKind
     payload: dict[str, JsonValue] = {}
 
+    @property
+    def body(self) -> EventBody:
+        return read_body(self.kind, self.payload)
 
-def new_event(kind: EventKind, at: datetime, **payload: JsonValue) -> Event:
-    return Event(id=uuid.uuid4().hex, at=at, kind=kind, payload=payload)
+
+@overload
+def new_event(body: EventBody, at: datetime) -> Event: ...
+@overload
+def new_event(body: EventKind, at: datetime, **payload: JsonValue) -> Event: ...
+def new_event(body: EventBody | EventKind, at: datetime, **payload: JsonValue) -> Event:
+    """A new line from its typed variant. A bare kind and payload write the payload as given:
+    how tests and seeders write the shapes earlier versions left in the log."""
+    if isinstance(body, EventBody):
+        return Event(id=uuid.uuid4().hex, at=at, kind=body.kind, payload=body.payload())
+    return Event(id=uuid.uuid4().hex, at=at, kind=body, payload=payload)

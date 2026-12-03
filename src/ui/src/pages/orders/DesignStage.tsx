@@ -3,14 +3,11 @@ import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState } from "react";
 import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
-import { buyerPhoto, modelName, removedNote, versionLabels } from "./orderText";
-import { hasEditPills, workingStep } from "./tools";
+import { buyerPhoto, modelName, removedNote } from "./orderText";
+import { workingStep } from "./tools";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 
 type Order = OrderPage["order"];
-
-/** interactions, *Design and versions*: the strip picks the proof only at these. */
-const PICKING: ReadonlySet<Order["status"]> = new Set(["awaiting_review", "proof_ready"]);
 
 function versionFile(order: Order, version: OrderVersion, size: "file" | "thumbnail" = "file") {
   return orderImageUrl(order.receipt, `versions/${version.id}.png`, size);
@@ -55,10 +52,10 @@ function VersionStrip({
 }: {
   page: OrderPage;
   act: OrderActions;
-  labels: Map<string, string>;
+  labels: Record<string, string>;
 }) {
   const { order } = page;
-  const canPick = PICKING.has(order.status);
+  const canPick = page.presentation.tools.can_pick;
   return (
     <div className="ox-versions" role="radiogroup" aria-label="Versions">
       {order.versions.map((version) => {
@@ -75,7 +72,7 @@ function VersionStrip({
           >
             <img src={versionFile(order, version, "thumbnail")} alt="" />
             <span className="ox-version__label">
-              {labels.get(version.id)}
+              {labels[version.id]}
               {version.warning && (
                 <WarningIcon weight="fill" className="ox-ico-warn" aria-label="Failed a check" />
               )}
@@ -157,9 +154,9 @@ export function DesignStage({
   if (removed) return <Removed note={removed} />;
   const current = order.versions.find((version) => version.id === order.current_version);
   if (!current) return <NoDesign order={order} />;
-  const labels = versionLabels(order);
-  const label = labels.get(current.id) ?? current.id;
-  const pills = onTool !== undefined && hasEditPills(order) ? onTool : null;
+  const labels = page.presentation.version_labels;
+  const label = labels[current.id] ?? current.id;
+  const pills = onTool !== undefined && page.presentation.tools.edit_pills ? onTool : null;
   const working = workingStep(page) !== null;
   return (
     <section className={compact ? "ox-stage ox-stage--compact" : "ox-stage"} aria-label="Design">

@@ -28,8 +28,8 @@ from etsy_listings.core.application.deploy.events import (
     RunEvent,
     RunScope,
 )
+from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.orders.panel import PanelMessage, PanelReply, PanelState
-from etsy_listings.core.application.orders.replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
@@ -50,8 +50,8 @@ from etsy_listings.core.config.settings import (
     TemplatePositionLimits,
 )
 from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
-from etsy_listings.core.orders.transitions import Classification
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 
@@ -826,6 +826,10 @@ class SeoReadinessResponse(ApiModel):
 
     ready: bool
     reason: str | None = None
+    has_design: bool = False
+    """Whether the run has an image to look at, whatever else fails: the selected design,
+    or on a custom listing a sample proof or the style reference. AI Mode's *A sample or
+    style reference* requirement shows it."""
     batch_pending: bool = False
     """A batch row owns this listing's AI: the editor follows the
     batch run instead of offering its own."""

@@ -1,5 +1,6 @@
 import { isInMedia, mediaKind, missingColours } from "../../media";
 import type { MediaEntry, TemplateMediaEntry } from "../../types";
+import type { SampleChoice } from "./gallerySamples";
 
 /**
  * Pure patch builders for a listing's images: each returns the patch to send,
@@ -10,6 +11,8 @@ export interface MediaState {
   media: readonly MediaEntry[];
   colors: readonly string[];
   etsy: { variation_images?: string | null };
+  /** What a mockup added now prints, on a custom listing: `defaultSample`. */
+  newSample?: SampleChoice | null;
 }
 
 /** Etsy's ceiling on listing images, apart from videos; mirrors `config/media.py`'s `MAX_IMAGES`. */
@@ -37,7 +40,12 @@ export function toggleEntry(
     );
   }
   if (roomLeft(detail.media) === 0) return null;
-  return { media: [...detail.media, { template, colour }] };
+  return { media: [...detail.media, newEntry(detail, template, colour)] };
+}
+
+function newEntry(detail: MediaState, template: string, colour: string | null): TemplateMediaEntry {
+  const sample = detail.newSample ?? null;
+  return sample === null ? { template, colour } : { template, colour, sample };
 }
 
 export function toggleFile(detail: MediaState, ref: string): Patch | null {
@@ -126,7 +134,7 @@ function fitsGallery(media: readonly MediaEntry[]): boolean {
 function entriesForMissing(detail: MediaState, template: string): TemplateMediaEntry[] {
   return missingColours(detail.media, detail.colors, template)
     .slice(0, roomLeft(detail.media))
-    .map((colour) => ({ template, colour }));
+    .map((colour) => newEntry(detail, template, colour));
 }
 
 function count(media: readonly MediaEntry[], kind: "image" | "video"): number {
