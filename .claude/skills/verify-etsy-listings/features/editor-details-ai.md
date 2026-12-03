@@ -21,16 +21,16 @@ Preconditions:
 
 - A fresh launch: prompts are seeded and the chain provider is ready. `take-a-hike-classic` has an empty title and tags and a brief.
 
-- **Fields.** Open `/listings/take-a-hike-classic`, click `--text "Listing Details" --exact`, fill `#details-title` (a journey: `j.page.locator("#details-title").fill("Take a Hike Retro Tee")`), then blur. Wait for `etsy.title` in `listing.yaml`. Type a tag in `#details-tag-draft` and press Enter; it joins `etsy.tags`.
+- **Fields.** Open `/listings/take-a-hike-classic`, click `--css ".tabs .seg-opt" --text "Listing Details"`, fill `#details-title` (a journey: `j.page.locator("#details-title").fill("Take a Hike Retro Tee")`), then blur. Wait for `etsy.title` in `listing.yaml`. Type a tag in `#details-tag-draft` and press Enter; it joins `etsy.tags`.
 - **AI run.** Run `verify.py browser click --role button --name "AI Mode"`. The regions `title AI suggestions`, `tag AI suggestions` and `description lead AI suggestions` appear, and `listing.yaml` is unchanged.
 - **Accept.** In `tag AI suggestions`, choose `Accept best 13`: `etsy.tags` has 13 entries. Pick a title option: `#details-title` and `etsy.title` change. In the lead drawer, `Reject all` leaves `etsy.description.lead` as it was.
-- **Similar listings.** `complementary "Similar Etsy Listings"` lists the fake market's three listings.
+- **Similar listings.** `complementary "Similar Etsy Listings"` lists real Etsy market listings in a real run, and the fake market's three listings in a `--fake` run.
 - **Custom gate.** On `take-a-hike` (no samples, no style), `.is-missing` reads `A sample or style reference` and `AI Mode` is disabled.
 - **Proof.** Snapshot the drawers, screenshot before and after accepting, and read back `etsy`.
 
 ## Gotchas
 
-- The suggestions come from `ChainProvider`, a canned double. A proof shows the wiring, not suggestion quality; real providers are `verified-unreachable` here (prerequisite: a signed-in Codex, Claude or Grok CLI, which the run strips from PATH).
+- The suggestions come from `ChainProvider`, a canned double, in both modes. A proof shows the wiring, not suggestion quality; real providers are `verified-unreachable` (prerequisite: a signed-in Codex, Claude or Grok CLI, which the run strips from PATH).
 - The fields have no accessible names in the tests' handles; use the ids `#details-title`, `#details-tag-draft`, `#details-description-lead`, `#details-brief`.
-- `Section` is a text input when Etsy sections are unavailable (no Etsy shop id, as seeded). The select with `Create new section…` needs `etsy.shop_id` and the fake shop client.
+- `Section` is a select with `Create new section…` in a real run (the real shop's sections; creating one makes a real shop section, which cleanup does not remove, so only create one when the check needs it). In a `--fake` run it is a text input, since there is no Etsy shop id.
 - AI state mounts only once the tab has been opened. A custom listing re-checks readiness each time Details opens, so switch tabs after adding a sample.

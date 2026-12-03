@@ -17,7 +17,7 @@ Preconditions:
 
 - A fresh launch. `take-a-hike-classic` has inline prices (`M: 349 NOK`) and no plan; `pricing-plans/tee-basic.yaml` (S and M at 249 NOK) is seeded.
 
-- **Size price.** Run `verify.py browser goto /listings/take-a-hike-classic`, `verify.py browser click --text Pricing --exact`, `verify.py browser fill --label "Price for size M" --fill 399` and `verify.py browser press Tab`. Wait for `j.listing("take-a-hike-classic")["prices"]["M"] == "399 NOK"`.
+- **Size price.** Run `verify.py browser goto /listings/take-a-hike-classic`, `verify.py browser click --css ".tabs .seg-opt" --text "Pricing"`, `verify.py browser fill --label "Price for size M" --fill 399` and `verify.py browser press Tab`. Wait for `j.listing("take-a-hike-classic")["prices"]["M"] == "399 NOK"`.
 - **Plan.** The `Plan` select reads `No plan selected`. Run `verify.py browser select --label Plan --exact --option tee-basic`. Wait for `pricing_plan: pricing-plans/tee-basic.yaml` in `listing.yaml`.
 - **Proof.** Screenshot the tab and read back `prices` and `pricing_plan`.
 

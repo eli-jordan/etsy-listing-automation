@@ -32,8 +32,8 @@ Preconditions:
 
 ## Gotchas
 
-- The pill reads `Deployed`, never `Live`, because nothing reaches Etsy. Printify upload, Etsy listing and publish stages are `verified-unreachable` here (prerequisite: Printify and Etsy credentials and shop ids; publishing also charges Etsy's listing fee, so only the seller approves it).
-- `deploy-deleted-on-etsy` needs a custom listing whose lock holds an Etsy listing id that the Etsy client no longer has, with one fake Etsy client shared by the deploy context and the app. This run's deploy context has no Etsy client, so the callout (`This deploy can’t go ahead yet`, `This listing was deleted on Etsy.`) is `verified-unreachable` (prerequisite: a full fake pipeline, `tests.support.pipeline.a_deployable_context`, wired into `serve.py`). No browser test covers it either.
+- **A real run deploys a real draft.** `take-a-hike-classic` becomes a real Printify product published to an Etsy **draft** (`journeys/real_deploy_draft.py`, about 30s), and cleanup deletes both. `Publish on Etsy`, `apply --publish` and activation are refused by the guard, so the pill never reads `Live`, and publishing (which costs Etsy's listing fee) stays the seller's. A `--fake` run renders only; its Printify and Etsy stages report `Blocked`.
+- `deploy-deleted-on-etsy` needs a custom listing deployed to Etsy whose draft Etsy no longer has. In a real run: deploy `take-a-hike` (it needs a sample's proofs first) and delete its draft in Shop Manager by hand; the guard won't delete what the app didn't record. No browser test covers it either, so it stays unproven.
 - The result is marked seen 750ms after it shows. Wait 800ms before leaving if you will reattach.
 - A small batch can finish before the Listings page polls, so `View batch progress` may never show. Wait for `View batch result`.
 - `Waiting for backup` shows while a backup runs.

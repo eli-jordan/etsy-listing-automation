@@ -30,6 +30,6 @@ Preconditions:
 ## Gotchas
 
 - Switching a custom listing with orders to stock leaves its orders in place. Use `take-a-hike-classic` for switch round trips, or relaunch.
-- `design-lock` needs a `state.lock.json` with a Printify product id. The local-only deploy writes a lock without one, so the disabled radio is `verified-unreachable` here (prerequisite: a Printify product, or a seeded lock).
+- `design-lock` needs a `state.lock.json` with a Printify product id: deploy `take-a-hike-classic` in a real run first, then `Designed per order` is disabled. A `--fake` run's lock has no product id, so there it is `verified-unreachable`.
 - Changing the design arms AI Mode's automatic brief and SEO run. With the chain provider it finishes at once; a toast reads `AI Mode is writing a title, tags and a description from this design.`
 - Uploading a PNG (`Upload a PNG…` or dropping on `.design-row--slot`) writes into `designs/`. Use a synthetic PNG, never a real design.

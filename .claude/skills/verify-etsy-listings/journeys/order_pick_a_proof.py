@@ -10,6 +10,8 @@ from typing import Any
 
 RECEIPT = 4271093384
 """Hannah's order: seeded in Pick a proof with candidates v1 and v2."""
+REAL_RUN_SECONDS = 25 * 60
+"""A real design run (T3 Code, then Kittl or Kie) takes minutes; the scripted one, seconds."""
 ETSY_HANDOFF = f"https://www.etsy.com/your/orders/sold?order_id={RECEIPT}#studio-assist=proof"
 
 
@@ -50,7 +52,9 @@ def refine_in_the_design_editor(j: Any) -> None:
     editor.get_by_role("status", name="Design agent working").wait_for()
     j.shot("04-design-agent-working")
     j.wait_until(
-        lambda: len(j.order(RECEIPT)["versions"]) == before + 1, "order.json: one new version"
+        lambda: len(j.order(RECEIPT)["versions"]) >= before + 1,
+        "order.json: a new version",
+        seconds=REAL_RUN_SECONDS if j.state.mode == "real" else 60,
     )
     editor.get_by_role("button", name="Run design agent").wait_for()
     order = j.order(RECEIPT)

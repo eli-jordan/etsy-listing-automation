@@ -23,6 +23,8 @@ BUILD_STAMP = DIST / ".verify-stamp"
 RUNS = Path(tempfile.gettempdir()) / "verify-etsy-listings"
 LIVE_WORKSPACE = Path(r"C:\Users\Admin\naturally-inked-studio-workspace")
 RESERVED_PORTS = frozenset({8000, 9000})
+REAL_LOCK = RUNS / "real.lock"
+"""Names the one live real run: two would share the live Etsy sign-in and the shop."""
 UI_SOURCES = ("src", "public", "index.html", "package.json", "package-lock.json", "vite.config.ts")
 
 
@@ -37,6 +39,11 @@ class RunState:
     workspace: str
     home: str
     evidence: str
+    mode: str = "real"
+    """``real`` (the default: real shop, T3, Kittl, Kie and Marigold behind guards) or ``fake``."""
+    real_home: str = ""
+    """The seller's home, for the real ``t3`` and Marigold; children still get ``home``."""
+    t3_project: str = ""
     url: str = ""
     port: int = 0
     server_pid: int = 0
@@ -56,7 +63,7 @@ class RunState:
         self.path.write_bytes(json.dumps(asdict(self), indent=2).encode())
 
 
-def new_run(name: str | None) -> RunState:
+def new_run(name: str | None, *, mode: str = "real") -> RunState:
     run = name or datetime.now().strftime("%Y%m%d-%H%M%S")  # noqa: DTZ005 -- a local-time folder name the reader recognises
     folder = RUNS / run
     if (folder / "state.json").exists():
@@ -69,6 +76,8 @@ def new_run(name: str | None) -> RunState:
         workspace=str(folder / "workspace"),
         home=str(folder / "home"),
         evidence=str(folder / "evidence"),
+        mode=mode,
+        real_home=str(Path.home()),
     )
     state.save()
     return state

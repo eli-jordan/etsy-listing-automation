@@ -43,6 +43,6 @@ Preconditions:
 - `setup`, `auth` (without `--check`) and `new` prompt and then verify against real Printify and Etsy. With no credentials, `new` stops at `PRINTIFY_API_TOKEN is not set…` and `setup` stops at the token prompt. A full run is `verified-unreachable` (prerequisite: real Printify and Etsy credentials, which only the seller holds). Never feed them real tokens.
 - `marigold setup` and `update` download the worker and weights: `verified-unreachable` (prerequisite: Windows x64 with an NVIDIA GPU, and the seller's go-ahead to install).
 - `ui` serves with the real clients and timed jobs (Etsy receipts, Printify orders, T3 design runs). Never run it from this skill; the run's app is the stand-in.
-- `design add-version`, `log`, `print-file` and `photo-crop` need a run that is still working. The scripted agent finishes in about 4s, so they answer `The run has ended…` unless timed inside that window.
+- `design add-version`, `log`, `print-file` and `photo-crop` need a run that is still working. A real design run works for minutes; the scripted one finishes in about 4s.
 - `--stdin FILE` answers prompts line by line; a blank answer cancels with `cancelled` and exit 1.
 - `verify.py cli` itself returns 0; the command's exit code is in the transcript and its first output line.

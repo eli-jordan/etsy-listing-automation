@@ -31,6 +31,11 @@ def parser() -> argparse.ArgumentParser:
         "launch", parents=[common], help="seed a throwaway workspace, start the app and Chromium"
     )
     launch.add_argument("--extension", action="store_true", help="build and load Studio assist")
+    launch.add_argument(
+        "--fake",
+        action="store_true",
+        help="test doubles for every service instead of the real ones",
+    )
 
     sub.add_parser("doctor", parents=[common], help="is this run's instance worth driving?")
     sub.add_parser(

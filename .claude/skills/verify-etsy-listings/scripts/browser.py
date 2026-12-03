@@ -41,10 +41,10 @@ def start(state: RunState, *, extension: Path | None) -> None:
     ]
     if extension is not None:
         args += [f"--disable-extensions-except={extension}", f"--load-extension={extension}"]
-    log = (Path(state.folder) / "chrome.log").open("ab")
-    pid = processes.spawn_detached(
-        [*args, "about:blank"], env=dict(os.environ), log=log, cwd=profile
-    )
+    with (Path(state.folder) / "chrome.log").open("ab") as log:
+        pid = processes.spawn_detached(
+            [*args, "about:blank"], env=dict(os.environ), log=log, cwd=profile
+        )
     state.browser_pid = pid
     state.save()
     state.cdp_url = _devtools_url(profile / "DevToolsActivePort", pid)
@@ -66,11 +66,20 @@ def _devtools_url(port_file: Path, pid: int) -> str:
     for _ in range(300):
         if not processes.alive(pid):
             raise RefusedError("Chromium exited at start; see chrome.log in the run folder")
-        if port_file.exists() and port_file.read_text(encoding="utf-8").strip():
-            port = port_file.read_text(encoding="utf-8").splitlines()[0]
+        port = _first_line(port_file)
+        if port:
             return f"http://127.0.0.1:{port}"
         time.sleep(0.1)
     raise RefusedError("Chromium did not open its DevTools port in 30s")
+
+
+def _first_line(path: Path) -> str:
+    """Chromium holds the file open while it writes it, which Windows refuses to share."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    return lines[0].strip() if lines else ""
 
 
 @contextmanager
@@ -107,18 +116,21 @@ class Target:
     text: str | None = None
     within: tuple[str, str] | None = None
     exact: bool = False
+    css: str | None = None
 
     def locate(self, page: Page) -> Locator:
         scope: Any = page
         if self.within is not None:
             scope = page.get_by_role(self.within[0], name=self.within[1])  # type: ignore[arg-type]  # -- an ARIA role string
+        if self.css is not None:
+            return scope.locator(self.css, has_text=self.text)
         if self.role is not None:
             return scope.get_by_role(self.role, name=self.name, exact=self.exact)
         if self.label is not None:
             return scope.get_by_label(self.label, exact=self.exact)
         if self.text is not None:
             return scope.get_by_text(self.text, exact=self.exact)
-        raise RefusedError("name the element with --role (and --name), --label or --text")
+        raise RefusedError("name the element with --role (and --name), --label, --text or --css")
 
 
 def aria_snapshot(page: Page, path: Path) -> None:

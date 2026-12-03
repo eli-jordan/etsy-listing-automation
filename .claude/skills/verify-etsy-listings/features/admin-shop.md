@@ -19,7 +19,7 @@ Preconditions:
 
 - A fresh launch: `shop.yaml` has `shop_name: TakeAHikeTees`, currency NOK and no shop ids.
 
-- **Connections.** Run `verify.py browser goto /admin` and `verify.py browser wait --role heading --name "Connected shops"`. The rows `connection-etsy` and `connection-printify` (test ids) read `Not connected`, with their setup commands.
+- **Connections.** Run `verify.py browser goto /admin` and `verify.py browser wait --role heading --name "Connected shops"`. The rows `connection-etsy` and `connection-printify` (test ids) show the real shops in a real run, or `Not connected` with their setup commands in a `--fake` run.
 - **Defaults.** Run `verify.py browser click --role link --name "Listing defaults"`. In radiogroup `How your items are made`, choose `Custom`, or change combobox `Renewal` and blur. Status `Saved` appears, and `etsy.listing_defaults` changes in `shop.yaml`.
 - **Currency.** Choose `Change currency…`, pick a currency in the dialog and confirm. `etsy.currency` changes in `shop.yaml`.
 - **Info.** Choose `About Renewal`. A `note` named `Renewal` opens; `Close Renewal` closes it.
@@ -27,6 +27,6 @@ Preconditions:
 
 ## Gotchas
 
-- Lookups (shipping profiles, return policies, production partners) need `etsy.shop_id` set before the server starts, because `shop.yaml` is read once at start. The seed has none, so those comboboxes offer only their defaults. Connected rows are `verified-unreachable` against the real shops (prerequisite: `etsy-listings auth` with real credentials, which only the seller holds).
+- In a real run the connections and lookups come from the real shop (read-only), because launch copies the live `shop.yaml` with its shop ids. In a `--fake` run there is no shop id, so `connection-etsy` and `connection-printify` read `Not connected` and the comboboxes offer only their defaults. `shop.yaml` is read once at start.
 - A save that fails shows `Retry save`; a `shop.yaml` changed on disk shows `Reload shop.yaml`.
 - Changing the currency changes every price the editor shows; relaunch before price recipes.

@@ -21,7 +21,7 @@ Preconditions:
 
 - A fresh launch. `take-a-hike-classic` has four `flat-lay-01` entries (black, blue-jean, ivory, moss). `take-a-hike` has the same four and no samples.
 
-- **Remove and re-add.** Open `/listings/take-a-hike-classic`, click `--text "Listing Images" --exact`, and choose `Remove flat-lay-01 · moss`. `media` loses the moss entry. Then choose `Mockup templates`, open the `flat-lay-01` row (`.loc-tmpl__head`) and choose button `moss`. The entry returns at the end of `media`.
+- **Remove and re-add.** Open `/listings/take-a-hike-classic`, click `--css ".tabs .seg-opt" --text "Listing Images"`, and choose `Remove flat-lay-01 · moss`. `media` loses the moss entry. Then choose `Mockup templates`, open the `flat-lay-01` row (`.loc-tmpl__head`) and choose button `moss`. The entry returns at the end of `media`.
 - **Position.** Click the tile image `flat-lay-01 · black` (`.rtile img[alt='flat-lay-01 · black']`), then `--role switch --name "Adjust position"`. The text reads `Applies to all 4 flat-lay-01 colours in this listing`. Focus `Design position — drag to move, arrow keys to nudge` and press ArrowRight three times (a journey: `locator.press("ArrowRight")`). `template_positions.flat-lay-01.bounding_box` appears in `listing.yaml`; `Reset to template` removes it.
 - **File.** Copy `tests/fixtures/video/valid-3s-512.mp4` to `<workspace>/common-media/size-guide.mp4`, choose `Files`, then `size-guide.mp4`. `media` gets `common-media/size-guide.mp4` at position 2, tagged `Featured · shown 2nd`.
 - **Lightbox.** Open the stage (`.preview-stage__open`). The count reads `1 / 4`; `Next preview` moves on and Escape closes.

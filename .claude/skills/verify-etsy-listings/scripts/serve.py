@@ -1,12 +1,14 @@
 """The app a verification run drives: `etsy-listings ui`'s FastAPI app and built SPA over the
-run's throwaway workspace, with the browser tests' doubles behind every external service.
+run's throwaway workspace. A real run (the default) uses the real shop, T3 Code, Kittl, Kie and
+Marigold behind ``real.py``'s guards; a ``--fake`` run puts a test double behind every service.
 
     serve.py STATE_JSON
 
 Started by ``verify.py launch``, never by hand. It binds a free loopback port, writes
 ``ready.json`` (its own PID and the port) beside the state file, and serves until stopped.
 
-What stands in for what:
+What stands in for what in a fake run (a real run keeps the AI provider, model lists and
+backup doubles):
 - Etsy, Printify and the Etsy market: ``tests.support.clients.FakeClients`` (in memory).
 - AI Mode's providers (Codex, Claude, Grok): ``tests.support.ai_runs.ChainProvider``.
 - T3 Code: a ``ScriptedCliHost`` whose design agent saves a version a few seconds after a
@@ -31,6 +33,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import real
 import uvicorn
 from runs import REPO, RunState, guard_port, guard_root
 from seed import RECEIPTS
@@ -58,6 +61,7 @@ from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.orders.runs import load_run
 from etsy_listings.core.orders.samples import list_samples
+from etsy_listings.core.preparation.runtime import Runtime as MarigoldRuntime
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -111,18 +115,42 @@ def main() -> None:
 
 def build_app(workspace: Workspace, state: RunState) -> Any:
     extension = Path(state.extension_dir) if state.extension_dir else Path(state.home) / "none"
+    shared: dict[str, Any] = {
+        "seo_provider_factory": lambda _workspace, _settings: [ChainProvider()],
+        "model_discovery": ModelDiscovery(host=ModelCli().host),
+        "backup": BackupEnvironment(home=Path(state.home), restic=InMemoryRestic(_now)),
+        "extension_dir": extension,
+    }
+    if state.mode == "real":
+        return create_app(workspace, **shared, **_real_services(state))
     fakes = FakeClients(etsy_market=seeded_market())
     return create_app(
         workspace,
+        **shared,
         context_factory=_local_only_context,
-        seo_provider_factory=lambda _workspace, _settings: [ChainProvider()],
         clients=fakes.factories(),
-        model_discovery=ModelDiscovery(host=ModelCli().host),
-        backup=BackupEnvironment(home=Path(state.home), restic=InMemoryRestic(_now)),
         timed_jobs=_timed_jobs,
-        extension_dir=extension,
         preparation_runtime=PreparationRuntime(),
     )
+
+
+def _real_services(state: RunState) -> dict[str, Any]:
+    """The real shop, T3 Code, Kittl, Kie and Marigold, behind ``real.py``'s guards. Only design
+    runs are scheduled: no intake of real receipts, no print files or Printify order checks."""
+    real.never_refresh_sign_in()
+    ledger = real.Ledger(Path(state.evidence))
+    clients = real.guarded_clients(Path(state.workspace), ledger)
+
+    def design_runs(workspace: Workspace, factories: ClientFactories) -> tuple[TimedJob, ...]:
+        runs = DesignRuns(workspace, T3Client(factories.cli_host))
+        return (TimedJob("design_runs", timedelta(seconds=2), runs.tick, label="Design runs"),)
+
+    return {
+        "context_factory": real.guarded_context(ledger),
+        "clients": clients,
+        "timed_jobs": design_runs,
+        "preparation_runtime": MarigoldRuntime(home=Path(state.real_home)),
+    }
 
 
 def _local_only_context(workspace: Workspace, on_event: Any = None) -> RunContext:

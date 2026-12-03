@@ -32,7 +32,7 @@ Preconditions:
 
 ## Gotchas
 
-- `Delete` turns into `Mark for deletion` once a listing has Printify or Etsy ids (a `state.lock.json` with remote ids). The seed has none, so marking, `Pending delete` and `Undo mark for delete` need a deployed listing, which the local-only deploy never produces. Report them `verified-unreachable` (prerequisite: a deploy against Printify and Etsy, or a seeded lock with remote ids).
+- `Delete` turns into `Mark for deletion` once a listing has Printify or Etsy ids (a `state.lock.json` with remote ids). In a real run, deploy `take-a-hike-classic` first ([deploy](./deploy.md)); marking it then shows `Pending delete` and `Undo mark for delete`, and deploying the deletion removes the run's own Printify product and Etsy draft through the guards. A `--fake` run never gets remote ids, so there these are `verified-unreachable`.
 - Rows are buttons named by the listing (`get_by_role("button", name="take-a-hike", exact=True)`). `exact=True` matters because `take-a-hike-classic` also matches.
 - The order counts are fetched only when a custom row exists. They load after the rows, so wait for the button.
 - The page polls every 500ms while a workspace deploy runs.

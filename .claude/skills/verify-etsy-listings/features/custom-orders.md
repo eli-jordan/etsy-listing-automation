@@ -31,8 +31,8 @@ Preconditions:
 
 ## Gotchas
 
-- Sync runs Etsy intake against fake receipts with no Etsy shop id, so it takes in nothing. Taking in a real order is `verified-unreachable` (prerequisite: the seller's Etsy sign-in and shop id, and a real paid order on a custom listing).
+- Sync never takes in a real order: in a real run the receipt guard answers that nothing changed, and in a `--fake` run the fake receipts are empty. Taking in a real buyer's order is refused by design (no real buyer's data enters a run), and so are the print-file and Printify order jobs that would follow it.
 - The search box has no label; use its placeholder.
-- After three failed syncs an intake alert with `Sync now` appears. The fake receipts never fail.
+- After three failed syncs an intake alert with `Sync now` appears. Neither mode's receipts fail, so a run cannot show it.
 - A separate alert appears when the extension read nothing from Etsy; it needs extension health reports, which only [the extension](./extension.md) produces.
 - Wait for the rows rather than for network idle: the list reloads on focus and on order changes.

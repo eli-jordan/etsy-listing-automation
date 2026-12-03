@@ -20,7 +20,7 @@ Mockup Templates is the calibrator: for each mockup photo set the seller marks w
 
 Preconditions:
 
-- A fresh launch: `flat-lay-01`, `colour-chart-01` and `marigold-shirt` (renderer `photo-warp`). Marigold runs on the fake preparation runtime.
+- A fresh launch: `flat-lay-01`, `colour-chart-01` and `marigold-shirt` (renderer `photo-warp`). A real run prepares on the seller's installed Marigold worker (GPU, minutes); a `--fake` run uses the fake preparation runtime.
 
 - **Box.** Open `/templates`, choose the rail row `.template-rail__item[data-template=flat-lay-01]`, and drag a `circle.quad-editor__handle` in a journey. The text `Saved` appears, and `bounding_box` changes in `mockup-templates/flat-lay-01/template.yaml`.
 - **Preview.** Choose the `Preview` tab. Four `.preview-grid__tile` render. `Approve & mark calibrated` records the template's kind.
@@ -33,6 +33,6 @@ Preconditions:
 
 - There is no save button; every change autosaves. Wait for the `PUT /api/templates/<name>/config` response or the file, not the request.
 - `calibrate-kind` needs a new template folder with photos and no `template.yaml`; copy synthetic PNGs into `mockup-templates/<new>/` first and say so.
-- Marigold predictions come from the fake runtime. Real preparation is `verified-unreachable` (prerequisite: `etsy-listings marigold setup` on a Windows x64 machine with an NVIDIA GPU, which writes `~/.etsy-listings/marigold`, the home this skill never touches).
+- Real preparation needs the worker installed by `etsy-listings marigold setup` in the seller's home; a real run reads it from there. Without it, Prepare reports `Run etsy-listings marigold setup to install the native worker.`
 - The colour select (`.app__bar-field select`) fills in asynchronously.
 - The calibrator lists listings using a template's positions as a `note` and never edits them.

@@ -40,6 +40,7 @@ def add_parser(sub: Any, common: argparse.ArgumentParser) -> None:
     step.add_argument("--label", help="form label (get_by_label)")
     step.add_argument("--text", help="visible text (get_by_text)")
     step.add_argument("--exact", action="store_true", help="match the name or text exactly")
+    step.add_argument("--css", help="a CSS selector, for controls with no role (--text filters it)")
     step.add_argument("--within", nargs=2, metavar=("ROLE", "NAME"), help="a container")
     step.add_argument("--fill", dest="fill_value", help="fill: the value to type")
     step.add_argument("--option", help="select: the option label to choose")
@@ -56,6 +57,7 @@ def run_step(state: RunState, args: argparse.Namespace) -> int:
         text=args.text,
         within=tuple(args.within) if args.within else None,  # type: ignore[arg-type]  # -- argparse gives two strings
         exact=args.exact,
+        css=args.css,
     )
     with browser.connect(state) as (_p, _browser, page):
         result = HANDLERS[args.action](page, state, target, args)
@@ -68,7 +70,7 @@ def run_step(state: RunState, args: argparse.Namespace) -> int:
 
 
 def _describe(args: argparse.Namespace) -> str:
-    flags = ("role", "name", "label", "text", "fill_value", "option", "file")
+    flags = ("role", "name", "label", "text", "css", "fill_value", "option", "file")
     parts = [args.value or ""]
     parts.extend(f"--{flag}={getattr(args, flag)!r}" for flag in flags if getattr(args, flag))
     if args.within:
@@ -113,7 +115,7 @@ def _upload(page: Page, _s: RunState, target: browser.Target, args: argparse.Nam
 
 
 def _text(page: Page, _s: RunState, target: browser.Target, args: argparse.Namespace) -> str:
-    named = any((args.role, args.label, args.text))
+    named = any((args.role, args.label, args.text, args.css))
     found = target.locate(page).first if named else page.locator("main")
     return repr(found.inner_text()[:2000])
 

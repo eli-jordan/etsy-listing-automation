@@ -22,9 +22,9 @@ On a custom listing the Customisation tab sets up how each buyer's design is mad
 
 Preconditions:
 
-- A fresh launch: `take-a-hike` has two questions (`Photo of your pet`, `Name on shirt`), two proofs and no samples or style reference. The scripted T3 agent answers samples runs.
+- A fresh launch: `take-a-hike` has two questions (`Photo of your pet`, `Name on shirt`), two proofs and no samples or style reference. Generate runs through real T3 Code in a real run (minutes, real Kittl/Kie credit under the cap) and through the scripted agent in a `--fake` run (seconds).
 
-- **Question.** Open `/listings/take-a-hike`, click `--text Customisation --exact`, then `Add question`. Choose `Text` in radiogroup `Question type`, fill `Question the buyer sees` with `Favourite colour`, and choose `Save question`. `custom.questions` has three entries.
+- **Question.** Open `/listings/take-a-hike`, click `--css ".tabs .seg-opt" --text "Customisation"`, then `Add question`. Choose `Text` in radiogroup `Question type`, fill `Question the buyer sees` with `Favourite colour`, and choose `Save question`. `custom.questions` has three entries.
 - **Proof.** Choose `Add proof`. `custom.proofs` has three entries; `Model for proof 3` is a select.
 - **Style.** Upload a synthetic PNG with `verify.py browser upload --label "Upload a style reference" --file <png>`. `img "Style reference"` appears and `custom.style_reference` names a file in the listing folder. Fill `Style brief` and blur: `custom.brief` changes.
 - **Proof mockup.** Once a style reference exists, the `Proof mockup` region offers the template picker. Choosing a template sets `custom.proof_mockup.template`.
@@ -35,7 +35,7 @@ Preconditions:
 
 ## Gotchas
 
-- The proofs are magenta key-colour placeholders from the scripted agent. Real proofs need a real T3 design run (Kie or Kittl through the custom-order-design skill): `verified-unreachable` here (prerequisite: T3 Code running with the shop project, and the seller's approval to spend credits).
+- In a `--fake` run the proofs are magenta key-colour placeholders. In a real run they are real designs from the custom-order-design skill, and the run's spend shows in doctor; design runs stop starting at $1.00.
 - The style reference cannot be uploaded until the listing is named, and the Proof mockup section shows only once a style reference exists.
 - `Generate` is disabled with no samples or while a run works. `Edit inputs` and `Remove` are disabled while a run works too.
 - The spending cap (`Spending cap for this run`) must look like `0.60`.

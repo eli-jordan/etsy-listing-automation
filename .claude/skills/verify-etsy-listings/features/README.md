@@ -10,8 +10,8 @@ This directory is the maintained source for verifying the user-facing behaviour 
   - `take-a-hike`: a **custom** listing ("Designed per order"). It has two buyer questions (photo, name), the brief "A woodcut of the {subject}.", proofs nano-banana-2.1 and gpt-image-2, and proof mockup `flat-lay-01`.
   - `take-a-hike-classic`: a **stock** copy ("One design file") with `designs/take-a-hike.png`, colours black, blue-jean, ivory and moss, inline NOK prices, empty title and tags.
 - Mockup templates: `flat-lay-01` (colour-matrix: black, blue-jean, ivory, moss), `colour-chart-01` (multiple) and `marigold-shirt` (one photo, renderer `photo-warp`).
-- `prompts/` holds the SEO, brief and market-queries prompts, so AI Mode is ready. `settings.yaml` sets `custom_designs.design_runs.t3_project: shop-workspace`.
-- `shop.yaml` has no `printify.shop_id` or `etsy.shop_id`, so deploy's Printify and Etsy stages report themselves blocked and only renders run. `pricing-plans/tee-basic.yaml` is the one pricing plan. There is no listing template, batch or `backup:` block.
+- `prompts/` holds the SEO, brief and market-queries prompts, so AI Mode is ready. `settings.yaml` names the T3 project: the run's own (real) or `shop-workspace` (scripted, `--fake`).
+- In a `--fake` run, `shop.yaml` has no `printify.shop_id` or `etsy.shop_id`, so deploy's Printify and Etsy stages report themselves blocked and only renders run. A real run copies the live `shop.yaml` (the real shop ids and listing defaults), `.env`, `garment-profiles/` and `pricing-plans/`, and gives `take-a-hike-classic` a 4200×4800 synthetic design, `designs/verify-print-size.png`, priced at 349 NOK for each of the live profile's sizes, so it can deploy as a real draft. `pricing-plans/tee-basic.yaml` is the seeded pricing plan (a real run adds the live plans). There is no listing template, batch or `backup:` block.
 - One custom order per order-page status, all on `take-a-hike`. Deadlines, print files and Printify checks never run, so these hold for the whole run:
 
 | Status | Receipt | Buyer |
@@ -31,18 +31,23 @@ This directory is the maintained source for verifying the user-facing behaviour 
 | Cancelled | 4271093395 | Olu |
 | No reply yet (reminder drafted) | 4271093396 | Kai |
 
-## What answers instead of the real service
+## What answers each service
 
-| Service | Double | Effect while driving |
+A run is real unless it was launched with `--fake`. [SKILL.md](../SKILL.md) lists the guards and which features reach a real service.
+
+| Service | Real run (default) | `--fake` run |
 |---|---|---|
-| Etsy, Printify, Etsy market | `tests.support.clients.FakeClients` | Lookups answer from memory. Sync takes in nothing, because there is no shop id |
-| Codex, Claude, Grok (AI Mode, briefs) | `tests.support.ai_runs.ChainProvider` | Canned titles, tags and leads |
-| T3 Code design runs | Scripted `t3` in `scripts/serve.py` | Generate, edit and samples runs save a magenta key-colour design after about 4s |
-| Deploy plan/apply | A run context with no Printify or Etsy client | Render runs. Printify and Etsy stages show "Blocked" |
-| restic | `tests.support.restic.InMemoryRestic` | Backups live in memory for the run |
-| Marigold worker | `tests.support.marigold.PreparationRuntime` | Prepare finishes with fake predictions |
-| Model lists | `tests.support.ai_processes.ModelCli` | Admin AI shows canned model lists |
-| etsy.com pages | Chromium host rules and journey routes | Placeholder page or synthetic fixture. Nothing is sent |
+| Etsy listings, shop, sections, market | The real shop, guarded: drafts only, deletes only its own | `FakeClients`, in memory |
+| Etsy receipts | Guard: Sync takes in nothing, no receipt is read or written | Fake receipts, none seeded |
+| Printify products | Real, guarded: recorded, deleted at cleanup | `FakeClients` |
+| Printify orders | Refused by the guard | Fake (no job creates one) |
+| Deploy plan/apply | Real Printify product and Etsy draft; `Publish on Etsy` is refused | Render only; Printify and Etsy stages show "Blocked" |
+| T3 Code design runs | Real, in the run's own T3 project, spending Kittl/Kie credit under the $1.00 cap; the seeded Generating order's run is held, never started | Scripted `t3`: a magenta key-colour design after about 4s |
+| Marigold worker | The seller's installed worker | `tests.support.marigold.PreparationRuntime` |
+| Codex, Claude, Grok (AI Mode, briefs) | `tests.support.ai_runs.ChainProvider` | The same |
+| Model lists | `tests.support.ai_processes.ModelCli` | The same |
+| restic | `tests.support.restic.InMemoryRestic` | The same |
+| etsy.com pages in the browser | Chromium host rules and journey routes: a placeholder page or a synthetic fixture. Nothing is sent | The same |
 
 ## Driving conventions
 
@@ -117,7 +122,9 @@ Other surfaces:
 
 Driven end to end on 2026-12-03 against `refactor/custom-designs-34-etsy-settings` at 6a2a5f22:
 
-- [order-tools](./order-tools.md): the design editor, mockup position and Send proof hand-off on Pick a proof, through `journeys/order_pick_a_proof.py`.
+- [deploy](./deploy.md) in a real run: `journeys/real_deploy_draft.py` titled `take-a-hike-classic`, planned and applied it. It made a real Printify product and Etsy draft 4631701097, and cleanup deleted both and removed the run's T3 project.
+
+- [order-tools](./order-tools.md) (`--fake` run): the design editor, mockup position and Send proof hand-off on Pick a proof, through `journeys/order_pick_a_proof.py`.
 - [order-statuses](./order-statuses.md) (all 14 orders) and the groups on [custom-orders](./custom-orders.md), through `journeys/order_statuses.py`.
 - [extension](./extension.md): the popup and panel, through `journeys/extension_panel.py`.
 - [cli](./cli.md): the offline commands, through `verify.py cli` transcripts.

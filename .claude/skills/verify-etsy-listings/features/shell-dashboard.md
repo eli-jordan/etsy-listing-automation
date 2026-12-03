@@ -34,4 +34,4 @@ Preconditions:
 - The badge reloads on window focus and when an order changes. After a status change in another tab, refocus or reload before asserting the count.
 - Stat cards are plain text on desktop and links (`/listings?status=draft`) only on phones; see [phone](./phone.md).
 - The backup banner (`Backups need attention.` with link `Open Backup`) and the Admin nav dot (`img "Backups need attention"`) appear only after a backup has failed. The seed has backups off, so neither shows on a fresh launch.
-- An `IntakeAlert` with `Sync now` appears only after three failed Etsy syncs. The fake receipts never fail, so the run cannot show it without changing the doubles.
+- An `IntakeAlert` with `Sync now` appears only after three failed Etsy syncs. Neither mode's receipts fail, so a run cannot show it.

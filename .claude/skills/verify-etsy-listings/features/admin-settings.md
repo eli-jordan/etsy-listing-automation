@@ -32,5 +32,5 @@ Preconditions:
 ## Gotchas
 
 - Model lists are canned (`ModelCli`). Refreshing real lists is `verified-unreachable` (prerequisite: signed-in Codex, Claude or Grok CLIs on PATH, which the run strips).
-- `T3 project setup` runs against the app's client host, which has no `t3` installed, so it reports `The app can't find t3.` A setup that finds T3 is `verified-unreachable` (prerequisite: T3 Code installed and running, which belongs to the seller and other agents).
+- `T3 project setup`: in a real run it finds the real `t3` and sets up the run's own T3 project (launch already did); in a `--fake` run the client host has no `t3`, so it reports `The app can't find t3.`
 - Rendering limits that put a seeded position outside the range show issues in the editor; see [deploy](./deploy.md) `deploy-issues`.

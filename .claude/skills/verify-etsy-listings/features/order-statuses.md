@@ -50,8 +50,8 @@ For each status, run `verify.py browser goto /orders/<receipt>`, then `verify.py
 | No reply yet | 4271093396 | `No reply from Kai yet` | `Send the reminder` |
 
 - **Pick a candidate.** On 4271093384, choose radio `Candidate B`. `img "Candidate B"` shows, `j.order(4271093384)["current_version"]` becomes `v2`, and the warning `Stray lettering in the lower corner` is visible.
-- **Make it anyway.** On 4271093390, choose `Make it anyway`. The h2 becomes `The design agent is working`, the status becomes `generating`, and the scripted agent saves a revision about 4s later.
-- **Retry.** On 4271402275, choose `Retry now`. The order moves back to `generating`, and the scripted agent runs.
+- **Make it anyway.** On 4271093390, choose `Make it anyway`. The h2 becomes `The design agent is working` and the status becomes `generating`. The revision then comes from a real T3 design run (real run, minutes) or the scripted agent (`--fake`, about 4s).
+- **Retry.** On 4271402275, choose `Retry now`. The order moves back to `generating` and a design run starts (real or scripted, as above).
 - **Etsy and Printify buttons.** `Ask for a new photo`, `Send …`, `Answer on Etsy`, `Reply with price` and `Send a reminder now` open Etsy in a new tab, and `Approve in Printify` opens printify.com. Catch the tab with `page.context.expect_page()`, record its URL, and close it. The journey's routes answer Etsy with a placeholder. The card then reads `Opened the order on Etsy in a new tab…`.
 - **Proof.** One snapshot and screenshot per status, plus `order.json` before and after each action.
 

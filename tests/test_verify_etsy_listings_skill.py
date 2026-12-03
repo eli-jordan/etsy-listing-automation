@@ -3,8 +3,10 @@ and secrets, and its feature map keeps the shape the skill's README promises."""
 
 from __future__ import annotations
 
+import json
 import re
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -95,3 +97,111 @@ def test_the_index_links_every_feature_file_and_nothing_else() -> None:
     index = (FEATURES / "README.md").read_text(encoding="utf-8")
     linked = set(re.findall(r"\]\(\./([\w-]+\.md)\)", index))
     assert linked == {p.name for p in feature_files()}
+
+
+# --- real mode's guards ---------------------------------------------------------------------
+
+
+class Recorder:
+    """A real client's stand-in that records what reached it."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def __getattr__(self, name: str):
+        def call(*args, **kwargs):
+            self.calls.append(name)
+            return type("Made", (), {"listing_id": 7, "id": "p-1"})()
+
+        return call
+
+
+@pytest.fixture
+def ledger(tmp_path: Path):
+    import real
+
+    return real.Ledger(tmp_path)
+
+
+def test_no_etsy_listing_is_made_active(ledger) -> None:
+    import real
+
+    etsy = Recorder()
+    guard = real.EtsyListingGuard(etsy, ledger)
+    with pytest.raises(real.GuardRefusedError, match="'active'"):
+        guard.update_listing(1, 2, {"state": "active"})
+    guard.update_listing(1, 2, {"title": "x"})
+    assert etsy.calls == ["update_listing"]
+
+
+def test_only_the_run_s_own_drafts_and_products_are_deleted(ledger) -> None:
+    import real
+
+    etsy, printify = Recorder(), Recorder()
+    with pytest.raises(real.GuardRefusedError, match="did not create"):
+        real.EtsyListingGuard(etsy, ledger).delete_listing(99)
+    with pytest.raises(real.GuardRefusedError, match="did not create"):
+        real.PrintifyGuard(printify, ledger).delete_product(1, "someone-elses")
+    real.EtsyListingGuard(etsy, ledger).create_draft_listing(1, object())
+    real.EtsyListingGuard(etsy, ledger).delete_listing(7)
+    assert ledger.ids("etsy_listing") == ["7"]
+    assert etsy.calls == ["create_draft_listing", "delete_listing"]
+
+
+def test_no_printify_order_is_created_and_no_receipt_is_read_or_written(ledger) -> None:
+    import real
+
+    orders, receipts = Recorder(), Recorder()
+    with pytest.raises(real.GuardRefusedError, match="Printify order"):
+        real.PrintifyOrderGuard(orders, ledger).create_order(1, object())
+    guard = real.ReceiptGuard(receipts, ledger)
+    assert guard.receipts_changed_since(1, 0) == []
+    with pytest.raises(real.GuardRefusedError):
+        guard.get_receipt(1, 2)
+    with pytest.raises(real.GuardRefusedError):
+        guard.create_receipt_shipment(1, 2)
+    assert orders.calls == receipts.calls == []
+
+
+def test_spend_sums_every_run_s_reservations_less_refunds(tmp_path: Path) -> None:
+    import real
+
+    run = tmp_path / "orders" / "1" / "runs" / "1-1"
+    run.mkdir(parents=True)
+    lines = [
+        {"id": "a", "state": "reserved", "cost": 0.03},
+        {"id": "b", "state": "reserved", "cost": 0.05},
+        {"id": "b", "state": "failed"},
+    ]
+    (run / "ledger.jsonl").write_text("\n".join(map(json.dumps, lines)), encoding="utf-8")
+    assert real.spend(tmp_path) == Decimal("0.03")
+
+
+def test_the_sign_in_is_never_refreshed_only_recopied_from_the_live_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import real
+
+    from etsy_listings.core import connections
+    from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
+
+    live = tmp_path / "live-tokens.json"
+    monkeypatch.setattr(real, "LIVE_TOKENS", live)
+    monkeypatch.setattr(connections, "etsy_token_store", connections.etsy_token_store)
+    real.never_refresh_sign_in()
+    root = tmp_path / "ws"
+    stale = {"access_token": "1.old", "refresh_token": "r", "scope": "listings_d", "user_id": 1}
+    stale |= {
+        "expires_at": "2020-01-01T00:00:00+00:00",
+        "refresh_expires_at": "2099-01-01T00:00:00+00:00",
+    }
+    store = connections.etsy_token_store(root)
+    store.save(real.StoredTokens.parse(stale))
+    live.write_text(json.dumps(stale), encoding="utf-8")
+    with pytest.raises(EtsyAuthError, match="never refreshes"):
+        store.access_token()
+
+    fresh = stale | {"access_token": "1.new", "expires_at": "2099-01-01T00:00:00+00:00"}
+    live.write_text(json.dumps(fresh), encoding="utf-8")
+    assert store.access_token() == "1.new"
+    assert json.loads(live.read_text(encoding="utf-8")) == fresh

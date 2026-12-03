@@ -21,6 +21,7 @@ import processes
 from runs import (
     BUILD_STAMP,
     DIST,
+    REAL_LOCK,
     REPO,
     UI,
     RefusedError,
@@ -37,6 +38,7 @@ from runs import (
 import browser
 
 SERVE = Path(__file__).with_name("serve.py")
+CLI_ENTRY = Path(__file__).with_name("cli_entry.py")
 SECRET_PREFIXES = ("ETSY_", "PRINTIFY_", "KIE_", "KITTL_", "T3_")
 READY_SECONDS = 180
 
@@ -60,15 +62,19 @@ def dispatch(args: argparse.Namespace) -> int:
 
 
 def launch(args: argparse.Namespace) -> int:
-    state = new_run(args.run)
-    _say(f"run {state.run} in {state.folder}")
+    state = new_run(args.run, mode="fake" if args.fake else "real")
+    _say(f"{state.mode} run {state.run} in {state.folder}")
     try:
         _ensure_spa_build(state)
         _seed(state)
+        if state.mode == "real":
+            _prepare_real(state)
         if args.extension:
             _build_extension(state)
         _start_server(state)
         _wait_usable(state)
+        if state.mode == "real":
+            _configure_real(state)
         if state.extension_dir:
             _point_extension_at_run(state)
         browser.start(state, extension=Path(state.extension_dir) if state.extension_dir else None)
@@ -111,6 +117,36 @@ def _seed(state: RunState) -> None:
     seed.build_workspace(workspace)
     guard_root(workspace)
     _say(f"workspace seeded: {workspace}")
+
+
+def _prepare_real(state: RunState) -> None:
+    """One real run at a time; the live shop's config and keys; a T3 project of its own."""
+    import real  # noqa: PLC0415 -- real runs only
+
+    _claim_real_lock(state)
+    real.copy_live_config(Path(state.workspace))
+    real.copy_live_sign_in(Path(state.workspace))
+    real.prepare_stock_listing(Path(state.workspace), "take-a-hike-classic")
+    state.t3_project = real.add_t3_project(state)
+    state.save()
+    real.write_design_run_settings(Path(state.workspace), state.t3_project)
+    _say(f"real services: live shop config copied, T3 project {state.t3_project}")
+
+
+def _claim_real_lock(state: RunState) -> None:
+    if REAL_LOCK.exists():
+        holder = REAL_LOCK.read_text(encoding="utf-8").strip()
+        held = Path(REAL_LOCK.parent, holder, "state.json")
+        if held.exists() and not load_run(holder).stopped_at:
+            raise RefusedError(f"real run {holder} is still live; clean it up first")
+    REAL_LOCK.write_text(state.run, encoding="utf-8")
+
+
+def _configure_real(state: RunState) -> None:
+    import real  # noqa: PLC0415 -- real runs only
+
+    gaps = real.configure_t3_project(state)
+    _say("T3 project set up" + (f"; gaps: {gaps}" if gaps else ""))
 
 
 def _build_extension(state: RunState) -> None:
@@ -167,6 +203,9 @@ def child_env(state: RunState) -> dict[str, str]:
     env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), rf"{system}\System32", system])
     env.update(USERPROFILE=state.home, HOME=state.home, ETSY_LISTINGS_ROOT=state.workspace)
     env["ETSY_LISTINGS_RESTIC_BINARY"] = str(Path(state.home) / "no-restic")
+    if state.mode == "real":
+        t3_bin = Path(state.real_home) / ".t3" / "bin"
+        env["PATH"] = os.pathsep.join([str(t3_bin), env["PATH"]])
     if state.url:
         env["ETSY_LISTINGS_SERVER"] = state.url
     return env
@@ -240,6 +279,7 @@ def doctor(state: RunState) -> int:
         ("SPA build matches the checkout", _check_build),
         ("browser answers on its DevTools port", _check_browser),
         ("extension build matches the app", _check_extension),
+        ("real services are this run's", _check_real),
     ]
     failed = 0
     for label, check in checks:
@@ -313,15 +353,33 @@ def _check_extension(state: RunState) -> str:
     return f"{manifest.get('version_name')}"
 
 
+def _check_real(state: RunState) -> str:
+    if state.mode != "real":
+        return "fake run: every service is a test double"
+    import real  # noqa: PLC0415 -- real runs only
+
+    if not REAL_LOCK.exists() or REAL_LOCK.read_text(encoding="utf-8").strip() != state.run:
+        raise RefusedError("this run does not hold the real-run lock")
+    tokens = json.loads(real.LIVE_TOKENS.read_bytes())
+    if "listings_d" not in tokens.get("scope", ""):
+        raise RefusedError("the live Etsy sign-in lacks listings_d, so drafts can't be deleted")
+    spent = real.spend(Path(state.workspace))
+    fresh = datetime.fromisoformat(tokens["expires_at"]) > datetime.now(UTC)
+    etsy = "fresh" if fresh else "STALE: Etsy calls are refused until the live app refreshes it"
+    return (
+        f"T3 project {state.t3_project}, spend ${spent} of ${real.SPEND_CAP}, live Etsy "
+        f"access token until {tokens['expires_at']} ({etsy}; this run never refreshes it)"
+    )
+
+
 # --- cleanup ------------------------------------------------------------------------------
 
 
 def cleanup(state: RunState) -> int:
-    for pid in (state.browser_pid, state.server_pid, state.launcher_pid):
-        if pid:
-            _say(f"stop {processes.stop_tree(pid)}")
-    _wait_gone([state.browser_pid, state.server_pid, state.launcher_pid])
+    _stop_processes(state)
     folder = Path(state.folder)
+    if state.mode == "real" and Path(state.workspace).exists():
+        _tear_down_real(state)
     for log in ("server.log", "chrome.log"):
         if (folder / log).exists():
             shutil.copy2(folder / log, Path(state.evidence) / log)
@@ -341,6 +399,26 @@ def cleanup(state: RunState) -> int:
     _say(f"evidence kept in {state.evidence} ({len(kept)} files):")
     _say("\n".join(f"  {name}" for name in kept))
     return 0
+
+
+def _stop_processes(state: RunState) -> None:
+    pids = [state.browser_pid, state.server_pid, state.launcher_pid]
+    for pid in pids:
+        if pid:
+            _say(f"stop {processes.stop_tree(pid)}")
+    _wait_gone(pids)
+
+
+def _tear_down_real(state: RunState) -> None:
+    """After the server stops, so nothing new is made while the run's own things go."""
+    import real  # noqa: PLC0415 -- real runs only
+
+    report = real.teardown(state)
+    lines = "\n".join(report)
+    Path(state.evidence, "real-cleanup.txt").write_text(lines + "\n", encoding="utf-8")
+    _say(f"real cleanup:\n{lines}")
+    if REAL_LOCK.exists() and REAL_LOCK.read_text(encoding="utf-8").strip() == state.run:
+        REAL_LOCK.unlink()
 
 
 def _wait_gone(pids: list[int]) -> None:
@@ -407,7 +485,7 @@ def journey(state: RunState, args: argparse.Namespace) -> int:
 
 def run_cli(state: RunState, args: argparse.Namespace) -> int:
     argv = [a for a in args.args if a != "--"]
-    command = [str(Path(sys.executable).parent / "etsy-listings"), *argv]
+    command = [sys.executable, str(CLI_ENTRY), str(state.path), *argv]
     stdin = Path(args.stdin).read_text(encoding="utf-8") if args.stdin else None
     started = time.monotonic()
     try:
