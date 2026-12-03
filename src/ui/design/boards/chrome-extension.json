@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "name": "chrome-extension",
+  "title": "Chrome extension",
+  "order": 30,
+  "auto": false,
+  "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state, for the seller to pick.",
+  "layout": {
+    "rows": [
+      [
+        "chrome-extension"
+      ]
+    ],
+    "scenes": {
+      "chrome-extension": {
+        "rows": [
+          [
+            "ready",
+            "inserted",
+            "sent",
+            "reply",
+            "extra",
+            "offline",
+            "outdated",
+            "closed",
+            "popup"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "chrome-extension/closed/a-popover"
+    },
+    {
+      "frame": "chrome-extension/closed/b-tray"
+    },
+    {
+      "frame": "chrome-extension/closed/c-sheet"
+    },
+    {
+      "frame": "chrome-extension/ready/a-popover"
+    },
+    {
+      "frame": "chrome-extension/ready/b-tray"
+    },
+    {
+      "frame": "chrome-extension/ready/c-sheet"
+    },
+    {
+      "frame": "chrome-extension/inserted/a-popover"
+    },
+    {
+      "frame": "chrome-extension/inserted/b-tray"
+    },
+    {
+      "frame": "chrome-extension/inserted/c-sheet"
+    },
+    {
+      "frame": "chrome-extension/sent/a-popover"
+    },
+    {
+      "frame": "chrome-extension/sent/b-tray"
+    },
+    {
+      "frame": "chrome-extension/sent/c-sheet"
+    },
+    {
+      "frame": "chrome-extension/reply/a-popover"
+    },
+    {
+      "frame": "chrome-extension/reply/b-tray"
+    },
+    {
+      "frame": "chrome-extension/reply/c-sheet"
+    },
+    {
+      "frame": "chrome-extension/extra/a-popover"
+    },
+    {
+      "frame": "chrome-extension/extra/b-tray"
+    },
+    {
+      "frame": "chrome-extension/extra/c-sheet"
+    },
+    {
+      "frame": "chrome-extension/offline/a-popover"
+    },
+    {
+      "frame": "chrome-extension/offline/b-tray"
+    },
+    {
+      "frame": "chrome-extension/offline/c-sheet"
+    },
+    {
+      "frame": "chrome-extension/outdated/a-popover"
+    },
+    {
+      "frame": "chrome-extension/outdated/b-tray"
+    },
+    {
+      "frame": "chrome-extension/outdated/c-sheet"
+    },
+    {
+      "frame": "chrome-extension/popup/a-popover"
+    },
+    {
+      "frame": "chrome-extension/popup/b-tray"
+    },
+    {
+      "frame": "chrome-extension/popup/c-sheet"
+    }
+  ]
+}

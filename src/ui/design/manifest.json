@@ -70,6 +70,11 @@
       "description": "Clickable prototype (round 3): Adjust position switch + handles + Reset, a multiple template, an out-of-limits entry, and Settings > Template rendering."
     },
     {
+      "name": "chrome-extension",
+      "title": "Chrome extension",
+      "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state, for the seller to pick."
+    },
+    {
       "name": "custom-designs",
       "title": "Customizable Designs",
       "description": "Customizable designs as clickable prototypes: desktop, phone upright, phone on its side, and the Etsy extension, plus the order status proposal."
@@ -231,6 +236,13 @@
       "brief": "design/scenes/batches-index-lofi/_brief.md",
       "description": "Batches page wireframes: three directions (table, grouped by template, list/detail) for a top-level Batches section, plus Add designs staging.",
       "note": "**Approved: [D · Table, app style](goto:batches-index-lofi/d-table-styled)** (2026-12-01). Direction A in the app's own styles, without the progress column; unconfirmed staging stays in the table.\n\n| | Structure | Add designs from |\n|---|---|---|\n| **A** Table | one row per batch, filter chips, meters for briefs / reviewed / live | a button on each row |\n| **B** By template | cards under each listing template, a drop zone per template starts a batch | a button on each card, or drop PNGs on the card |\n| **C** List and detail | batches on the left grouped by *Needs you / In progress / Complete*, summary on the right | the detail header, or its drop zone |\n\nA, B and C are the wireframes D was chosen from. All lead to [Add designs](goto:batches-index-lofi/add-designs): the usual staging page, appending to the batch with its frozen template copy, at most 25 designs per upload. Spec: `docs/features/batches-section-20261201/`."
+    },
+    {
+      "name": "chrome-extension",
+      "frames": 27,
+      "brief": "design/scenes/chrome-extension/_brief.md",
+      "description": "Studio assist as a reply-box tool - three directions (A popover, B tray, C side sheet) for moving the extension out of Etsy's sidebar; seller choosing",
+      "note": "**Studio assist in Etsy's reply box: three directions**\n\nWhy: docked under Etsy's order card, the panel sits at the bottom of a long sidebar on the real page. Here it becomes a tool in the reply box.\n\n- **A · Popover** (`a-popover`): an icon with a status dot opens a compact card over the thread, like Etsy's quick replies. Closes on Insert; small callouts carry inserted and sent. Smallest footprint; covers the thread while open.\n- **B · Tray** (`b-tray`): a chip that names the status in words (\"Proof ready\") opens a wide tray inside the reply box, right above the text it fills, and shrinks to a one-line strip after Insert. Cause and effect in one place; costs thread height and lives inside Etsy's reply-box markup, the most fragile place to inject.\n- **C · Side sheet** (`c-sheet`): an \"Assist\" button slides a full-height sheet over Etsy's right sidebar, with stage, next step and a thread log. Never covers the thread or reply box, so it can stay pinned; hides Etsy's order card while open.\n\nStates per direction: ready → inserted → sent (play: Insert, then Send), reply (Marco), extra (Lena, price reply), offline, outdated, closed, popup."
     },
     {
       "name": "custom-design-toggle",
@@ -1610,6 +1622,303 @@
       "description": "The approved Batches page on a phone: status chips, one stacked row per batch, + for New batch, Batches in a six-slot tab bar.",
       "variantGroup": "batches-index-lofi",
       "variant": "e"
+    },
+    {
+      "id": "chrome-extension/closed/a-popover",
+      "file": "design/scenes/chrome-extension/closed/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · closed",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Reply box at rest: the tool shows the order's status before anything opens.",
+      "variantGroup": "chrome-extension/closed",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/closed/b-tray",
+      "file": "design/scenes/chrome-extension/closed/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · closed",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Reply box at rest: the tool shows the order's status before anything opens.",
+      "variantGroup": "chrome-extension/closed",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/closed/c-sheet",
+      "file": "design/scenes/chrome-extension/closed/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · closed",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Reply box at rest: the tool shows the order's status before anything opens.",
+      "variantGroup": "chrome-extension/closed",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/extra/a-popover",
+      "file": "design/scenes/chrome-extension/extra/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · extra revision, reply with price",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Lena's 4th change request, past the free revisions: a price reply to insert and the payment steps.",
+      "variantGroup": "chrome-extension/extra",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/extra/b-tray",
+      "file": "design/scenes/chrome-extension/extra/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · extra revision, reply with price",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Lena's 4th change request, past the free revisions: a price reply to insert and the payment steps.",
+      "variantGroup": "chrome-extension/extra",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/extra/c-sheet",
+      "file": "design/scenes/chrome-extension/extra/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · extra revision, reply with price",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Lena's 4th change request, past the free revisions: a price reply to insert and the payment steps.",
+      "variantGroup": "chrome-extension/extra",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/inserted/a-popover",
+      "file": "design/scenes/chrome-extension/inserted/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · inserted, waiting for Send",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Proof inserted into Etsy's reply box, waiting for the seller to press Send; Undo clears it.",
+      "variantGroup": "chrome-extension/inserted",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/inserted/b-tray",
+      "file": "design/scenes/chrome-extension/inserted/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · inserted, waiting for Send",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Proof inserted into Etsy's reply box, waiting for the seller to press Send; Undo clears it.",
+      "variantGroup": "chrome-extension/inserted",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/inserted/c-sheet",
+      "file": "design/scenes/chrome-extension/inserted/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · inserted, waiting for Send",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Proof inserted into Etsy's reply box, waiting for the seller to press Send; Undo clears it.",
+      "variantGroup": "chrome-extension/inserted",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/offline/a-popover",
+      "file": "design/scenes/chrome-extension/offline/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · not connected",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). The app can't be reached: what to do, Try again and the URL setting.",
+      "variantGroup": "chrome-extension/offline",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/offline/b-tray",
+      "file": "design/scenes/chrome-extension/offline/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · not connected",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). The app can't be reached: what to do, Try again and the URL setting.",
+      "variantGroup": "chrome-extension/offline",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/offline/c-sheet",
+      "file": "design/scenes/chrome-extension/offline/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · not connected",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). The app can't be reached: what to do, Try again and the URL setting.",
+      "variantGroup": "chrome-extension/offline",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/outdated/a-popover",
+      "file": "design/scenes/chrome-extension/outdated/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · updating to the app's build",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). The extension is reloading to match the app's newer build.",
+      "variantGroup": "chrome-extension/outdated",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/outdated/b-tray",
+      "file": "design/scenes/chrome-extension/outdated/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · updating to the app's build",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). The extension is reloading to match the app's newer build.",
+      "variantGroup": "chrome-extension/outdated",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/outdated/c-sheet",
+      "file": "design/scenes/chrome-extension/outdated/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · updating to the app's build",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). The extension is reloading to match the app's newer build.",
+      "variantGroup": "chrome-extension/outdated",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/popup/a-popover",
+      "file": "design/scenes/chrome-extension/popup/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · toolbar popup",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). The toolbar popup: connection, hourly check, Check now, Open app, App URL and build.",
+      "variantGroup": "chrome-extension/popup",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/popup/b-tray",
+      "file": "design/scenes/chrome-extension/popup/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · toolbar popup",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). The toolbar popup: connection, hourly check, Check now, Open app, App URL and build.",
+      "variantGroup": "chrome-extension/popup",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/popup/c-sheet",
+      "file": "design/scenes/chrome-extension/popup/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · toolbar popup",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). The toolbar popup: connection, hourly check, Check now, Open app, App URL and build.",
+      "variantGroup": "chrome-extension/popup",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/ready/a-popover",
+      "file": "design/scenes/chrome-extension/ready/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · proof ready",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Proof ready: the fly-out previews both images and the message, with Insert.",
+      "variantGroup": "chrome-extension/ready",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/ready/b-tray",
+      "file": "design/scenes/chrome-extension/ready/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · proof ready",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Proof ready: the fly-out previews both images and the message, with Insert.",
+      "variantGroup": "chrome-extension/ready",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/ready/c-sheet",
+      "file": "design/scenes/chrome-extension/ready/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · proof ready",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Proof ready: the fly-out previews both images and the message, with Insert.",
+      "variantGroup": "chrome-extension/ready",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/reply/a-popover",
+      "file": "design/scenes/chrome-extension/reply/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · reply captured",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Marco's change request captured: how the app read it, the next step and the fix-it links.",
+      "variantGroup": "chrome-extension/reply",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/reply/b-tray",
+      "file": "design/scenes/chrome-extension/reply/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · reply captured",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Marco's change request captured: how the app read it, the next step and the fix-it links.",
+      "variantGroup": "chrome-extension/reply",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/reply/c-sheet",
+      "file": "design/scenes/chrome-extension/reply/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · reply captured",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Marco's change request captured: how the app read it, the next step and the fix-it links.",
+      "variantGroup": "chrome-extension/reply",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/sent/a-popover",
+      "file": "design/scenes/chrome-extension/sent/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · sent",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Just after Send: the proof is logged in the app and the order waits for the buyer.",
+      "variantGroup": "chrome-extension/sent",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/sent/b-tray",
+      "file": "design/scenes/chrome-extension/sent/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · sent",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Just after Send: the proof is logged in the app and the order waits for the buyer.",
+      "variantGroup": "chrome-extension/sent",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/sent/c-sheet",
+      "file": "design/scenes/chrome-extension/sent/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · sent",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Just after Send: the proof is logged in the app and the order waits for the buyer.",
+      "variantGroup": "chrome-extension/sent",
+      "variant": "c"
     },
     {
       "id": "custom-design-toggle/v1-1-new-listing",
