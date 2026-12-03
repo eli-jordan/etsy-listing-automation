@@ -44,6 +44,14 @@ click on `chrome://extensions`.
   **Check now**, **Open app**, and the **App URL** setting (default
   `http://localhost:8000`).
 
+## Trying it without the shop's workspace
+
+`uv run python scripts/extension_dev_server.py --receipt <order on an Etsy conversation>`
+serves the app on `localhost:8765` against a throwaway workspace whose order for that
+receipt has a proof ready (`--status`; `--reply-receipt` adds an order with a captured
+reply). It calls no Etsy, Printify or T3 service. Point the popup's App URL at it, and
+back at `http://localhost:8000` afterwards.
+
 ## When something is off
 
 | You see | Do |

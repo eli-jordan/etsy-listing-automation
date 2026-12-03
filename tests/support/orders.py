@@ -198,8 +198,7 @@ class _Seeder:
         )
 
 
-def seed_custom_orders(root: Path, pictures: Pictures = SYNTHETIC) -> Workspace:
-    """The fixture listing as a custom listing, with seven orders across the statuses."""
+def _custom_listing(root: Path) -> Workspace:
     edit_listing(
         root,
         kind="custom",
@@ -210,7 +209,12 @@ def seed_custom_orders(root: Path, pictures: Pictures = SYNTHETIC) -> Workspace:
             "proof_mockup": {"template": TEMPLATE},
         },
     )
-    workspace = Workspace.discover(root_override=root)
+    return Workspace.discover(root_override=root)
+
+
+def seed_custom_orders(root: Path, pictures: Pictures = SYNTHETIC) -> Workspace:
+    """The fixture listing as a custom listing, with seven orders across the statuses."""
+    workspace = _custom_listing(root)
     seed = _Seeder(OrderStore(workspace), pictures, datetime.now(UTC))
     _pick_a_proof(seed)
     _review_revision(seed)
@@ -301,3 +305,33 @@ def _proof_sent(seed: _Seeder) -> None:
 def _generating(seed: _Seeder) -> None:
     receipt = seed.order(GENERATING, "Sam", "White", 0.2)
     seed.photo_checked(receipt, 0.19)
+
+
+FRENCHIE = Pictures(lambda _: _board_photo(PICK), lambda _, n: _board_design(PICK, n))
+"""The board's French bulldog and its designs, for any receipt."""
+
+
+def seed_panel_order(
+    root: Path,
+    receipt: int,
+    *,
+    status: str = "proof_ready",
+    reply: str | None = None,
+    pictures: Pictures = FRENCHIE,
+) -> Workspace:
+    """One custom order for the Chrome extension's panel (scripts/extension_dev_server.py):
+    ``proof_ready`` shows *Insert proof*; ``reply`` sends the proof and records the buyer's
+    reply, read as a change request, for the reply-captured state."""
+    workspace = _custom_listing(root)
+    seed = _Seeder(OrderStore(workspace), pictures, datetime.now(UTC))
+    seed.order(receipt, "Hannah", "Ivory", 26, name="Biscuit")
+    seed.photo_checked(receipt, 25.9)
+    seed.versions(receipt, 2, ("v1", "gpt-image-2", None), ("v2", "nano-banana-2.1", None))
+    if reply is not None:
+        seed.proof(receipt, "v1", 1.5)
+        seed.reply(receipt, reply, "changes", "Revision 1 edited with this note", 0.5)
+    elif status == "proof_ready":
+        transitions.version_picked(seed.store, receipt, version="v1", at=seed.at(1))
+    elif status == "proof_sent":
+        seed.proof(receipt, "v1", 1)
+    return workspace
