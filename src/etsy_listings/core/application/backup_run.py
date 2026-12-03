@@ -15,6 +15,7 @@ from etsy_listings.core.application.backup_repository import (
     ensure_workspace_id,
     seller_today,
 )
+from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.destinations import (
@@ -164,6 +165,7 @@ class BackupRunner:
         repository.forget(
             backup.settings.retention, workspace_id=backup.workspace_id, cancel=cancel
         )
+        self._rewrite(repository, cancel)
         state = backup.state()
         prune = self._prune_due(state)
         if prune:
@@ -174,6 +176,16 @@ class BackupRunner:
         if prune or _needs_check(state):
             run.enter("checking")
             run.failure = self._check(repository, backup.store, cancel=cancel).message
+
+    def _rewrite(self, repository: Repository, cancel: threading.Event | None) -> None:
+        """Deleted buyer data out of every snapshot before any prune, so the prune removes it
+        (ADR-0063). After forget, which leaves fewer snapshots to rewrite; reported as part of
+        forgetting, since both take old data out of the backups."""
+        rewrites = BackupRewrites(self.workspace)
+        excludes = rewrites.pending()
+        if excludes:
+            repository.rewrite(excludes, cancel=cancel)
+            rewrites.done(excludes)
 
     def _back_up(
         self,

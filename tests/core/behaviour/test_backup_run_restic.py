@@ -4,12 +4,14 @@
 
 from __future__ import annotations
 
+import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from etsy_listings.core.application.backup_repository import backup_settings, configured_backup
+from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.backup_run import BackupRunner
 from etsy_listings.core.application.backup_setup import BackupSetUp, prepare_set_up
 from etsy_listings.core.application.workspace_settings import read_settings
@@ -183,3 +185,33 @@ def test_set_up_again_takes_back_the_workspace_id_and_ages_its_old_snapshots_out
     assert ours[:4] == ["05", "06", "07", "08"]
     assert len(ours) == 5
     assert [f"{s.time:%m-%d}" for s in left if s.workspace_id is None] == ["02-20"]
+
+
+def test_a_requested_rewrite_takes_an_order_s_photos_out_of_every_snapshot(
+    workspace: Workspace, tmp_path: Path
+) -> None:
+    """The retention job's patterns name the order's folders relative to the workspace, so they
+    match in snapshots taken before the workspace moved (customizable designs technical design,
+    *Retention and backups*). The order's record stays."""
+    order = workspace.root / "orders" / "4630158848"
+    (order / "photo").mkdir(parents=True)
+    (order / "photo" / "buyer.jpg").write_bytes(b"\xff\xd8 a pet")
+    (order / "order.json").write_bytes(b"{}")
+    home = tmp_path / "home"
+    binaries = ResticBinaries(home=home)
+    assert BackupRunner(workspace, binaries, home=home).run().outcome == "succeeded"
+
+    shutil.rmtree(order / "photo")
+    BackupRewrites(workspace).request(("orders/4630158848/photo",))
+    record = BackupRunner(workspace, binaries, home=home).run()
+
+    assert record.outcome == "succeeded", record.message
+    repository = configured_backup(workspace, binaries=binaries).open()
+    snapshots = repository.snapshots()
+    assert len(snapshots) == 2
+    for number, snapshot in enumerate(snapshots):
+        target = tmp_path / f"restored-{number}"
+        repository.restore(snapshot, target)
+        restored = _files(target)
+        assert "orders/4630158848/order.json" in restored
+        assert not [path for path in restored if "/photo/" in path]

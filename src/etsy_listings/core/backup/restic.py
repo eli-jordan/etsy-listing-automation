@@ -140,6 +140,14 @@ class Restic:
     def prune(self, *, cancel: threading.Event | None = None) -> None:
         self.run("prune", cancel=cancel)
 
+    def rewrite(self, excludes: Sequence[str], *, cancel: threading.Event | None = None) -> None:
+        """Every snapshot, whatever its workspace tag, since deleted buyer data must leave all
+        of them; ``--forget`` drops the originals so the next prune removes the data."""
+        arguments = ["rewrite", "--forget"]
+        for pattern in excludes:
+            arguments += ["--exclude", pattern]
+        self.run(*arguments, cancel=cancel)
+
     def check(self, *, cancel: threading.Event | None = None) -> RepositoryCheck:
         try:
             self.run("check", cancel=cancel)

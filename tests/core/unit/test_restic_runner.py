@@ -483,6 +483,19 @@ def test_prune_runs_restic_prune() -> None:
     assert launcher.commands == [["prune"]]
 
 
+def test_a_rewrite_drops_the_paths_from_every_snapshot_and_forgets_the_originals() -> None:
+    """Every snapshot, whatever its workspace tag: deleted buyer data must leave all of them
+    (customizable designs technical design, *Retention and backups*). Without ``--forget`` the
+    originals would keep the data from the prune."""
+    restic, launcher = _restic(Reply(stdout=[]))
+
+    restic.rewrite(("orders/1/photo", "orders/1/versions"))
+
+    assert launcher.commands == [
+        ["rewrite", "--forget", "--exclude", "orders/1/photo", "--exclude", "orders/1/versions"]
+    ]
+
+
 def test_a_check_returns_its_verdict() -> None:
     restic, launcher = _restic(
         Reply(stdout=[{"message_type": "summary", "num_errors": 0}]),

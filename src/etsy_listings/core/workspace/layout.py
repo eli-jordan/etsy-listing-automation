@@ -87,6 +87,9 @@ RECEIPTS_FILE = "etsy-receipts.json"
 asks Etsy only for what changed since."""
 EXTENSION_HEALTH_FILE = "extension-health.json"
 """Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
+BACKUP_REWRITES_FILE = "backup-rewrites.json"
+"""Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
+out of every snapshot (ADR-0063)."""
 
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"
