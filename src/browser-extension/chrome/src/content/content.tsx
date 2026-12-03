@@ -2,17 +2,20 @@
 // Etsy Messages is a single-page app, so it follows the URL. In the seller's tabs it shows the
 // panel; in the hourly check's background tab it reports each page to the service worker.
 import { createRoot, type Root } from "react-dom/client";
+import { restoreIds } from "../background/hourly";
+import { chromeStore } from "../background/store";
 import {
+  inboxLoaded,
   listInbox,
   markUnread,
   placePanel,
   readThread,
   receiptOnPage,
   route,
+  threadLoaded,
   waitFor,
   type Route,
 } from "../etsy/page";
-import { SEL } from "../etsy/selectors";
 import { ask } from "../messages";
 import css from "../panel.css?inline";
 import { Panel } from "./Panel";
@@ -47,18 +50,17 @@ async function show(r: Route) {
   } else if (r.page === "conversation") {
     const receipt = await waitFor(() => receiptOnPage(document), { timeoutMs: 10000 });
     if (r.mode === "refresh") {
-      await waitFor(() => document.querySelector(SEL.messageList));
+      await threadLoaded(document);
       const messages = readThread(document, new Date()) ?? [];
       await ask({ type: "refreshResult", kind: "thread", data: { receipt, messages } });
     } else if (receipt) {
       mount(receipt);
     }
   } else if (r.page === "inbox" && r.mode === "refresh") {
-    await waitFor(() => document.querySelector(SEL.inboxRow), { timeoutMs: 10000 });
+    await inboxLoaded(document);
     await ask({ type: "refreshResult", kind: "inbox", data: { rows: listInbox(document) } });
   } else if (r.page === "inbox" && r.mode === "restore") {
-    const { restoreIds = [] } = await chrome.storage.local.get("restoreIds");
-    const data = await markUnread(document, restoreIds as string[]);
+    const data = await markUnread(document, await restoreIds(chromeStore));
     await ask({ type: "refreshResult", kind: "restore", data });
   }
 }

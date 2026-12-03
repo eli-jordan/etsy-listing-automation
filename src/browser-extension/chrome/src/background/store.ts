@@ -1,5 +1,6 @@
 // The service worker forgets everything when Chrome stops it while idle, so state that must
-// outlive a message (what was inserted, what was seen, the hourly run) lives in storage.
+// outlive a message (the send flow, the hourly run) lives in storage. The content script
+// reads it through chromeStore too: chrome.storage.local is open to both.
 export interface Store {
   get<T>(key: string): Promise<T | undefined>;
   set(key: string, value: unknown): Promise<void>;

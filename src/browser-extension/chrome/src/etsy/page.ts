@@ -180,6 +180,22 @@ export function messageCount(doc: Document): number {
   return [...list.querySelectorAll(SEL.srOnly)].filter((l) => text(l) === LABEL.message).length;
 }
 
+/** The conversation's messages, once Etsy has rendered them; null when they never came. */
+export const threadLoaded = (doc: Document, timing: Timing = {}) =>
+  waitFor(() => doc.querySelector(SEL.messageList), timing);
+
+/** Calls `onNew` whenever the thread shows more messages than at the last look: after an
+ * insert, that is the seller's Send. Returns the function that stops watching. */
+export function watchThread(doc: Document, onNew: () => void, { stepMs = 2000 }: Timing = {}) {
+  let seen = messageCount(doc);
+  const timer = setInterval(() => {
+    const count = messageCount(doc);
+    if (count > seen) onNew();
+    seen = count;
+  }, stepMs);
+  return () => clearInterval(timer);
+}
+
 // ---------------------------------------------------------------------------
 // Reply box
 
@@ -254,6 +270,10 @@ export function undoInsert(doc: Document, names: string[]) {
 // ---------------------------------------------------------------------------
 // Inbox
 
+/** The inbox's conversation cards, once Etsy has rendered them; null when they never came. */
+export const inboxLoaded = (doc: Document, timing: Timing = {}) =>
+  waitFor(() => doc.querySelector(SEL.inboxRow), { timeoutMs: 10000, ...timing });
+
 export function listInbox(doc: Document): { conversationId: string; unread: boolean }[] {
   return [...doc.querySelectorAll(SEL.inboxRow)].map((row) => ({
     conversationId: /\/messages\/(\d+)/.exec(row.getAttribute("href") ?? "")?.[1] ?? "",
@@ -312,7 +332,7 @@ export interface Restored {
 /** Put back the unread marks the hourly check cleared by opening conversations (seller
  * decision 1): tick each row, then Etsy's bulk *Mark Unread*. */
 export async function markUnread(doc: Document, ids: string[], timing: Timing = {}): Promise<Restored> {
-  await waitFor(() => doc.querySelector(SEL.inboxRow), { timeoutMs: 10000, ...timing });
+  await inboxLoaded(doc, timing);
   const results: Restored["results"] = {};
   const picked = ids.filter((id) => {
     const box = checkboxFor(rowLink(doc, id));

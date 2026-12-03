@@ -20,6 +20,7 @@ uv run python scripts/extension_dev_server.py --receipt <id>   # the app on :876
 | `src/etsy/page.ts` | Reading the inbox and threads, inserting a proof, marking unread |
 | `src/etsy/fixtures/` | Synthetic Etsy pages for the tests (see its README) |
 | `src/background/` | The service worker: captures and sends, version reloads, the hourly check |
+| `src/background/send-flow.ts` | Per receipt: hand-off, insert, send, undo and their expiry; every capture goes through it |
 | `src/content/` | The content script and the panel, rendered in a shadow root |
 | `src/popup/` | The toolbar popup |
 
