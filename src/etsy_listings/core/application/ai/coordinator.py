@@ -9,6 +9,7 @@ from etsy_listings.core.application.ai.readiness import (
     ProviderFactory,
     current_providers,
     default_ai_providers,
+    has_design,
     unready_reason,
 )
 from etsy_listings.core.application.ai.registry import AiRun, AiRunRegistry, Conflict, Deploying
@@ -137,8 +138,13 @@ class AiCoordinator:
             self._workspace,
             saved,
             providers,
+            name=listing,
             draft_brief=draft_brief,
         )
+
+    def design_ready(self, listing: str) -> bool:
+        """Whether the saved listing has an image for the run to look at, failing or not."""
+        return has_design(self._workspace, listing, self._workspace.load_listing(listing))
 
     def waiting_for_backup(self, run: AiRun) -> bool:
         return self._gate.holds(queued=run.phase == "queued")

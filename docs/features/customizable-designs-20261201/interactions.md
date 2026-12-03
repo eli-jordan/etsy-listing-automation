@@ -350,12 +350,25 @@ mockups.
   Customisation tab has made one, it shows the shirt with a dashed outline
   where each order's design prints. There is no sample picker under the stage
   (seller, 2026-12-03).
-- **Listing Images** mock up the listing's own `design:` file, as they do for
-  any listing. A listing that designs per order keeps the file it had (switch
-  to One design file to choose one; it stays when you switch back). With no
-  file its mockups print nothing, so mockups without a file block the deploy
-  on the Listing Images tab, while a listing that only uses its own photos
-  needs no file.
+- **Listing Images** print a sample's proof on each mockup, chosen per image
+  (seller, 2026-12-03), so different images can show different pets:
+  - a new mockup prints the newest proof across the samples (the first on a
+    tie);
+  - a picker under each gallery tile, and beside the preview of the selected
+    one, changes the sample and proof it prints. Its options are every proof,
+    grouped by sample ("Frenchie · Proof 2 · Nano Banana");
+  - the choice is saved with the gallery entry in `listing.yaml`, and the
+    previews, the plan and the deploy's gallery images all print it, cut off
+    its key colour, at the mockup's own position;
+  - a mockup with no sample, or one whose sample or proof has gone, blocks the
+    deploy on the Listing Images tab ("Choose a sample for flat-lay-01 ·
+    black", "Sample s2 was removed: …"), and its picker says so in red. With
+    no proofs yet the issue says to add a sample on the Customisation tab and
+    generate it;
+  - **Remove** on a sample that gallery images print asks first, naming them;
+  - the listing's own photos print nothing and need no sample;
+  - switching to One design file keeps the choices unused, with the rest of
+    the custom setup; that listing's mockups print its design file again.
 
 ## Customisation tab
 
@@ -532,8 +545,12 @@ None of this is product behaviour:
 
 ## Open questions
 
-- **Shop settings:** processing time and the provider order (Kie first, Kittl
-  if out of credits) left the listing. They need a place in shop settings.
+- **Shop settings:** processing time and the provider order left the listing for
+  Admin → Custom designs. The order is Kittl first, Kie when Kittl is out of
+  credits, by default (2026-12-03), with *Keep for using Kittl yourself (credits
+  per day)* beside it: 10 by default, 0 turns it off. While Kittl's monthly
+  credits left per day until they renew are fewer than that, design runs try Kie
+  first (design.md, *Generation providers*).
 - **Phone Next card copy:** on a phone the body still describes the Etsy
   hand-off. Phone copy should say the send happens on the computer.
 - **Phone Etsy link:** on a phone the timeline's Etsy link should open the

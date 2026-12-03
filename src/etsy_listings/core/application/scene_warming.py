@@ -43,7 +43,7 @@ def warm_scene(workspace: Workspace, name: str, template: str, colour: str | Non
     saved_scene(
         workspace,
         template,
-        SceneLayers(colour, listing.artwork, listing.boxes(template)),
+        SceneLayers(colour, listing.artwork(template, colour), listing.boxes(template)),
         size="full",
         images=DISK_IMAGES,
     )

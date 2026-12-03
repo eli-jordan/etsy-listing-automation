@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
+from etsy_listings.core.config.listing_validation import NO_SAMPLES
+from etsy_listings.core.config.media import SampleChoice, chosen_sample
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.config.template_positions import layer_boxes
 from etsy_listings.core.engine.change import Action, Verdict
@@ -37,6 +39,7 @@ from etsy_listings.core.engine.stages.gates import (
     check_template_positions,
     resolved_design,
 )
+from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.preparation.artifacts import ArtifactError, PreparationInputs
 from etsy_listings.core.preparation.readiness import template_readiness
 from etsy_listings.core.preparation.scene_cache import SceneCache, photo_digest, write_atomic
@@ -543,11 +546,52 @@ class _DesignFiles:
         return self._files[ref]
 
 
+class _SampleProofs:
+    """A custom listing's designs: each gallery scene prints, on every layer, the sample proof
+    its entry chose, cut off its key colour."""
+
+    def __init__(self, workspace: Workspace, listing: str, listing_cfg: Listing) -> None:
+        self._workspace = workspace
+        self._listing = listing
+        self._media = listing_cfg.media
+        self._files: dict[SampleChoice, tuple[Path, str] | Blocked] = {}
+
+    def __call__(self, template: str, colour: str | None) -> DesignFor:
+        choice = chosen_sample(self._media, template, colour)
+        printed = self._printed(choice, _scene_key(template, colour))
+        return lambda _layer_colour, _template: printed
+
+    def _printed(self, choice: SampleChoice | None, scene: str) -> tuple[Path, str] | Blocked:
+        if choice is None:
+            return Blocked(f"{scene}: no sample is chosen for this mockup")
+        if choice not in self._files:
+            try:
+                path = printed_proof(self._workspace, self._listing, choice)
+            except (OSError, ValueError) as exc:
+                self._files[choice] = Blocked(f"{scene}: {exc}")
+            else:
+                self._files[choice] = (path, hash_file(path))
+        return self._files[choice]
+
+
+SceneDesigns = Callable[[str, str | None], DesignFor]
+"""``(template, colour) -> what that gallery scene's layers print``."""
+
+
+def _scene_designs(
+    workspace: Workspace, listing: str, listing_cfg: Listing, profile: GarmentProfile
+) -> SceneDesigns:
+    if listing_cfg.kind == "custom":
+        return _SampleProofs(workspace, listing, listing_cfg)
+    design_for = _DesignFiles(workspace, listing_cfg, profile, workspace.listing_dir(listing))
+    return lambda _template, _colour: design_for
+
+
 def _resolve_scenes(
     workspace: Workspace,
     listing: str,
     listing_cfg: Listing,
-    design_for: DesignFor,
+    designs: SceneDesigns,
     templates: _Templates,
 ) -> tuple[list[SceneWork], dict[str, str]] | Blocked:
     base_hash: dict[str, str] = {}
@@ -556,7 +600,7 @@ def _resolve_scenes(
         work = _resolve_scene(
             workspace=workspace,
             listing=listing,
-            design_for=design_for,
+            design_for=designs(template_name, colour),
             ref=_SceneRef(
                 template_name,
                 templates.configs[template_name],
@@ -719,12 +763,13 @@ class RenderStage(Stage[RenderDesired, RenderApplied, RenderLive]):
                 name: template_info(workspace, name, config)
                 for name, config in templates.configs.items()
             },
+            sample_facts(workspace, listing) if listing_cfg.kind == "custom" else NO_SAMPLES,
         )
         if blocked is not None:
             return blocked
 
-        design_for = _DesignFiles(workspace, listing_cfg, profile, workspace.listing_dir(listing))
-        scenes = _resolve_scenes(workspace, listing, listing_cfg, design_for, templates)
+        designs = _scene_designs(workspace, listing, listing_cfg, profile)
+        scenes = _resolve_scenes(workspace, listing, listing_cfg, designs, templates)
         if isinstance(scenes, Blocked):
             return scenes
         works, base_hash = scenes

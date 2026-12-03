@@ -4626,6 +4626,14 @@ export interface components {
        */
       free_revisions: number;
       /**
+       * Kittl Reserve Per Day
+       * @description Kittl credits a day the seller keeps for using Kittl by hand. When Kittl comes before Kie
+       *     and its monthly credits left, shared over the days until they renew, fall below this, the
+       *     skill tries Kie first. 0 turns the check off.
+       * @default 10
+       */
+      kittl_reserve_per_day: number;
+      /**
        * Messages
        * @description Which ``common-copy/`` file each buyer message uses.
        */
@@ -8003,6 +8011,16 @@ export interface components {
       saved_at: string;
     };
     /**
+     * SampleChoice
+     * @description One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``.
+     */
+    SampleChoice: {
+      /** Id */
+      id: string;
+      /** Proof */
+      proof: string;
+    };
+    /**
      * SampleRun
      * @description A ``samples`` design run as the Customisation tab shows it.
      */
@@ -8280,6 +8298,14 @@ export interface components {
        * @default false
        */
       deploying: boolean;
+      /**
+       * Has Design
+       * @description Whether the run has an image to look at, whatever else fails: the selected design,
+       *     or on a custom listing a sample proof or the style reference. AI Mode's *A sample or
+       *     style reference* requirement shows it.
+       * @default false
+       */
+      has_design: boolean;
       /** Ready */
       ready: boolean;
       /** Reason */
@@ -8859,6 +8885,7 @@ export interface components {
     TemplateMediaEntry: {
       /** Colour */
       colour?: string | null;
+      sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
     };

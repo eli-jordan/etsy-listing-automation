@@ -379,6 +379,15 @@ function ShellIssues({
   );
 }
 
+/** A custom listing's AI Mode looks at its samples, which the Customisation tab makes without
+ * changing the listing, so opening Details asks the server again. */
+function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => void) | undefined) {
+  const custom = detail.kind === "custom";
+  useEffect(() => {
+    if (custom && tab === "details") recheck?.();
+  }, [custom, tab, recheck]);
+}
+
 export function ListingEditorShell(props: ShellProps) {
   const { detail, update, flush, head } = props;
   const template = props.kind === "listing-template";
@@ -387,6 +396,7 @@ export function ListingEditorShell(props: ShellProps) {
   const tabs = tabsFor(detail);
   const [tab, setTab] = useShownTab(scope, tabs);
   useViewScroll(scope);
+  useCustomAiRecheck(detail, tab, aiSeo?.recheck);
   const [openSlot, setOpenSlot] = useState<SlotTarget | null>(null);
   const [previewed, setPreviewed] = useViewState<string | null>(
     scope,
@@ -521,6 +531,7 @@ export function ListingEditorShell(props: ShellProps) {
             detail={detail}
             onUpdate={update}
             onFlush={flush}
+            samples={perOrder.samples}
             {...(artwork === undefined ? {} : { artwork })}
             {...(owner === undefined ? {} : { owner })}
           />
@@ -537,7 +548,12 @@ export function ListingEditorShell(props: ShellProps) {
             onUpdate={update}
             onFlush={flush}
             samples={(custom) => (
-              <SamplesPanel listing={detail.name} custom={custom} colours={detail.colors} />
+              <SamplesPanel
+                listing={detail.name}
+                custom={custom}
+                colours={detail.colors}
+                media={detail.media}
+              />
             )}
           />
         )}

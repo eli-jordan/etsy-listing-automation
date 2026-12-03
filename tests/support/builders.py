@@ -17,6 +17,7 @@ shows only what varies.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -209,3 +210,37 @@ def write_design(root: Path, size: tuple[int, int], *, name: str = FIXTURE_LISTI
     path = root / "designs" / f"{name}.png"
     Image.new("RGBA", size, (10, 20, 30, 255)).save(path)
     return path
+
+
+KEY_GREEN = (0, 255, 0)
+
+
+def write_sample(
+    root: Path,
+    sample: str,
+    *,
+    proofs: dict[str, tuple[str, tuple[int, int, int]]],
+    label: str | None = None,
+    listing: str = FIXTURE_LISTING,
+) -> Path:
+    """A custom listing's sample, as a samples run leaves it: ``proofs`` maps each proof id to
+    when it was made and the colour of the square it shows, on the green key colour."""
+    folder = root / "listings" / listing / "samples" / sample
+    (folder / "proofs").mkdir(parents=True, exist_ok=True)
+    for proof, (_, colour) in proofs.items():
+        image = Image.new("RGB", (64, 64), KEY_GREEN)
+        image.paste(colour, (16, 16, 48, 48))
+        image.save(folder / "proofs" / f"{proof}.png")
+    record = {
+        "id": sample,
+        "label": label or f"Sample {sample}",
+        "answers": {},
+        "proofs": [
+            {"id": proof, "model": "nano-banana-2.1", "made_at": made_at}
+            for proof, (made_at, _) in proofs.items()
+        ],
+        "run": "samples-1",
+        "saved_at": "2026-12-01T09:00:00Z",
+    }
+    (folder / "sample.json").write_bytes(json.dumps(record).encode())
+    return folder

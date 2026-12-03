@@ -16,12 +16,12 @@ import yaml
 from PIL import Image
 
 from etsy_listings.core.application.dependencies import ClientFactories
-from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.orders.samples import list_samples
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.browser.conftest import DEFAULT_TIMEOUT_MS
@@ -106,14 +106,11 @@ def app_options() -> dict[str, Any]:
         def untouched(_run: str) -> Any:
             return t3_completed({"summary": "Nothing saved."})
 
+        agent = DesignAgent({"edit": edit, "generate": untouched, "photo-check": untouched})
         host = ScriptedCliHost(
             installed={"t3": T3_PATH},
-            managed={
-                ("thread", "start"): DesignAgent(
-                    {"edit": edit, "generate": untouched, "photo-check": untouched}
-                )
-            },
-            runs={("thread", "show"): t3_shown()},
+            managed={("thread", "start"): agent},
+            runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
         )
         runs = DesignRuns(workspace, T3Client(host))
         return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
@@ -180,9 +177,7 @@ def test_the_add_sample_sheet_saves_a_sample(
     sheet.wait_for(state="detached")
     strip = dock.get_by_role("listbox", name="Samples")
     strip.get_by_role("option", name="Golden, BISCUIT").get_by_text("Not run").wait_for()
-    [sample] = samples.list_samples(
-        Workspace.discover(root_override=workspace_root), FIXTURE_LISTING
-    )
+    [sample] = list_samples(Workspace.discover(root_override=workspace_root), FIXTURE_LISTING)
     assert sample.answers == {"photo": "photo.jpg", "name": "BISCUIT"}
 
 

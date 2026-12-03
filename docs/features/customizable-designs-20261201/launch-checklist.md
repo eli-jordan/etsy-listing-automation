@@ -51,6 +51,11 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
     `AGENTS.md` (imported by `CLAUDE.md`, which is what Claude sessions read), and
     `PATH` and `ETSY_LISTINGS_SERVER` in `.claude/settings.json`. The skill reads REPO
     from that note. The real-T3 e2e builds its project with the same writer.
+- [ ] **Kittl from the design agent.** On the real test order, the T3 agent session can
+  reach Kittl's MCP tools: the run's log shows the provider order with Kittl's credits a
+  day (from `kittl-list-teams` and `kittl-get-token-balance`), not "Kittl's balance
+  couldn't be read", and a Kittl generation runs through `kittl-upload-image` and
+  `kittl-generate-media`.
 - [ ] **The unattended runtime mode** (spike 10 follow-up): which T3 runtime mode runs a
   design agent without the seller watching, and without full access. Write down the mode
   and where it is set.

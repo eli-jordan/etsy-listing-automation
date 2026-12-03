@@ -18,8 +18,8 @@ type Changes = Record<string, unknown>;
 type Check = (value: number) => string | null;
 
 const PROVIDER_ORDERS = [
-  ["kie,kittl", "Kie, then Kittl when Kie is out of credits"],
   ["kittl,kie", "Kittl, then Kie when Kittl is out of credits"],
+  ["kie,kittl", "Kie, then Kittl when Kie is out of credits"],
   ["kie", "Kie only"],
   ["kittl", "Kittl only"],
 ] as const;
@@ -118,9 +118,16 @@ export function CustomDesignsSettings({
       <div className="sa-fields">
         <SelectField
           label="Provider order"
-          saved={(settings.providers ?? ["kie", "kittl"]).join(",")}
+          saved={(settings.providers ?? ["kittl", "kie"]).join(",")}
           options={PROVIDER_ORDERS}
           onCommit={(value) => onSave({ providers: value.split(",") })}
+        />
+        <NumberField
+          label="Keep for using Kittl yourself (credits per day)"
+          hint="When Kittl comes before Kie, Kie goes first while Kittl's monthly credits left, shared over the days until they renew, are fewer than this. 0 turns it off."
+          saved={settings.kittl_reserve_per_day ?? 10}
+          check={whole(0)}
+          onCommit={(value) => onSave({ kittl_reserve_per_day: value })}
         />
         <TextField
           label="T3 project"
