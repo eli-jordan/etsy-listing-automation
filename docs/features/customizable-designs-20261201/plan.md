@@ -768,8 +768,24 @@ Scope:
     working Vulkan GPU and has no CPU mode, so without one every print file
     blocks (PR 16, upscaler-spike.md). The seller's RTX 3070 works (about 20 s
     per design);
-  - the Printify order on hold, approve, ship;
-  - tracking on Etsy;
+  - the Printify order on hold, approve, ship (PR 17):
+    - Order submission is still Manual in the Printify store's settings; no
+      API reads it, and auto-approval sends API orders to production;
+    - Printify accepts the order with no `email` or `phone` in `address_to`
+      (Etsy gives no buyer email);
+    - the upload's `preview_url` works as the print area's URL, and the plain
+      URL form prints the 4500x5400 file at the size and place expected;
+    - the order names the garment profile's provider and Printify Choice
+      doesn't reroute it;
+    - **Approve in Printify** opens the store's order list showing this order
+      (the `searchKey=<app_order_id>` link was never tried on the dashboard);
+    - the statuses pending → on-hold → in-production → fulfilled arrive as the
+      job reads them, and `delivered_at` fills so the order closes;
+  - tracking on Etsy, with the carrier Etsy shows: the carrier map's names
+    (`UPS`, `DHL eCommerce`, `USPS`, `FedEx`, `DHL`) are unverified, since
+    Etsy's docs list none; compare them with one read-only
+    `getShippingCarriers?origin_country_iso=US` call or the first real
+    shipment (PR 17);
   - cancelling and refunding the test order.
 
 Exit when:
