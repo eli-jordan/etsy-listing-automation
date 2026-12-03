@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
@@ -106,6 +107,44 @@ class TestComposesTheDesign:
 
         assert response.status_code == 200, response.text
         assert response.headers["content-type"] == "image/webp"
+
+
+class TestKeyColourDesigns:
+    """The design agent's versions and a listing's style reference sit on a flat key colour;
+    fulfilment cuts them out before printing (PR 16), so the preview does the same."""
+
+    @staticmethod
+    def _on_magenta(root: Path, ref: str) -> str:
+        path = root / ref
+        path.parent.mkdir(parents=True, exist_ok=True)
+        image = Image.new("RGB", (240, 300), (253, 1, 252))
+        image.paste((30, 120, 40), (60, 80, 180, 220))
+        image.save(path)
+        return ref
+
+    def test_a_design_on_its_key_colour_prints_as_its_cutout(
+        self, workspace_root: Path, client: TestClient
+    ) -> None:
+        design = self._on_magenta(workspace_root, VERSION)
+        cut = workspace_root / "expected" / "cut.png"
+        cut_out(workspace_root / design, cut)
+
+        picture = _get(client, design=design, template="flat-lay-01", colour="ivory")
+
+        assert picture == expected_scene(
+            workspace_root, "flat-lay-01", "ivory", {"ivory": "expected/cut.png"}
+        )
+
+    def test_an_opaque_design_with_no_key_colour_is_refused(
+        self, workspace_root: Path, client: TestClient
+    ) -> None:
+        path = workspace_root / VERSION
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.radial_gradient("L").convert("RGB").save(path)
+
+        response = client.get(URL, params={"design": VERSION, "template": "flat-lay-01"})
+
+        assert response.status_code == 422
 
 
 class TestRefuses:
