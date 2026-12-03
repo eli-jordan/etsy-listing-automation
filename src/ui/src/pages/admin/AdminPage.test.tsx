@@ -265,7 +265,7 @@ describe("Admin sections in the address", () => {
 });
 
 describe("Backup in the Admin nav", () => {
-  it("is the third Settings item, reading off with nothing nested before set-up", async () => {
+  it("is the last Settings item, reading off with nothing nested before set-up", async () => {
     renderAdmin("?section=backup");
     const backup = await screen.findByRole("link", { name: /Backup/ });
     expect(backup).toHaveTextContent("off");
@@ -273,9 +273,10 @@ describe("Backup in the Admin nav", () => {
     expect(await screen.findByRole("heading", { name: "Backups are off" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Setup" })).not.toBeInTheDocument();
     const settings = screen.getAllByRole("link").map((link) => link.textContent?.trim());
-    expect(settings.slice(settings.indexOf("AI"), settings.indexOf("AI") + 3)).toEqual([
+    expect(settings.slice(settings.indexOf("AI"), settings.indexOf("AI") + 4)).toEqual([
       "AI",
       "Template rendering",
+      "Custom designs",
       "Backupoff",
     ]);
   });

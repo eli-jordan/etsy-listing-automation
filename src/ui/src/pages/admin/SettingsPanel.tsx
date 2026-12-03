@@ -5,11 +5,12 @@ import type { SaveStatus } from "./useSaveQueue";
 import { MarketWeights } from "./MarketWeights";
 import { AiSettingsSections } from "./AiTimeLimits";
 import { TemplatePositions } from "./TemplatePositions";
+import { BuyerMessages, CustomDesignsSettings } from "./CustomDesigns";
 import { type BackupPage, BackupSection } from "./backup/BackupSection";
 import type { BackupConnected } from "../../api/backup";
 import "./settings.css";
 
-export type SettingsSection = "ai" | "rendering" | "backup";
+export type SettingsSection = "ai" | "rendering" | "custom" | "backup";
 
 export function SettingsPanel({
   section = "ai",
@@ -111,6 +112,16 @@ export function SettingsPanel({
           shown={section === "rendering"}
           onConfirm={state.confirmSave}
         />
+      </fieldset>
+      <fieldset disabled={state.locked} className="settings-fields" hidden={section !== "custom"}>
+        <CustomDesignsSettings
+          key={`custom-${state.loadedVersion}`}
+          settings={settings.custom_designs}
+          processing={settings.custom_processing}
+          fieldErrors={state.fieldErrors}
+          onSave={(changes) => state.save({ custom_designs: changes })}
+        />
+        {section === "custom" && <BuyerMessages />}
       </fieldset>
       {section === "backup" && (
         <fieldset disabled={state.locked} className="settings-fields">
