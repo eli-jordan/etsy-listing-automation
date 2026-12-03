@@ -9,7 +9,10 @@ whose first child is the "read message" / "unread message" label, `clg-profile-a
 Mark Read and Label buttons. Where the row checkboxes sit wasn't seen; spike 6 found
 `input[data-clg-id="WtCheckbox"]`, and the parser takes any checkbox in the card. The
 conversation pages follow spike 6's DOM map (`custom-design-spikes/06-chrome-extension/
-findings.md`, *DOM map and selectors*).
+findings.md`, *DOM map and selectors*). The reply box's toolbar follows a
+structure-only capture of the real page on 2026-12-03 (tags, classes and button labels, no
+message text): two groups, Etsy's unlabelled icon buttons then `create-custom-order-divider`
+on the left, Send on the right, with Etsy's file input inside the image button's wrapper.
 
 | File | Page | What it holds |
 |---|---|---|

@@ -1,5 +1,5 @@
 // What the content script and the popup ask the service worker (runtime messages are JSON).
-import type { CapturedMessage, ExtensionOrder, MessageKind } from "./api";
+import type { CapturedMessage, ExtensionOrder, MessageKind, NeedsYouOrder } from "./api";
 import type { Report } from "./background/send-flow";
 import type { HourlyResult, TabResults } from "./background/hourly";
 
@@ -12,6 +12,8 @@ export interface Status {
   detail: string | null;
   hourly: HourlyResult | null;
   nextHourly: number | null;
+  /** The orders waiting on the seller; null when the app couldn't say. */
+  needsYou: NeedsYouOrder[] | null;
 }
 
 export interface Replies {

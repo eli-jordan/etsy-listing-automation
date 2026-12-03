@@ -27,7 +27,9 @@ budget. `spend` prints the run's totals as JSON, for the output's `spend`.
 `order` prints the providers to try, in order, as JSON: the budget's `providers`, with Kittl
 moved after Kie when Kittl's monthly credits left, shared over the days until they renew, fall
 below the budget's `kittl_reserve_per_day` (credits the seller keeps for using Kittl by hand).
-Without Kittl's balance, Kie goes first.
+Without Kittl's balance, Kie goes first. It also records what it saw in providers.json in RUN:
+Kittl's balance as passed, Kie's credits read with the run's Kie key, the order and the
+reason, for the app's Admin page.
 """
 
 from __future__ import annotations
@@ -60,6 +62,7 @@ HERE = Path(__file__).parent
 PROMPT_TEMPLATE = HERE / "design-prompt.md"
 BUDGET_FILE = "budget.json"
 LEDGER_FILE = "ledger.jsonl"
+PROVIDERS_FILE = "providers.json"
 LOCK_FILE = "ledger.lock"
 LOCK_WAIT_SECONDS = 30
 LOCK_STALE_SECONDS = 120
@@ -343,6 +346,40 @@ def _kie_first(providers: list[str]) -> list[str]:
     return [*without[: kie + 1], "kittl", *without[kie + 1 :]]
 
 
+def kie_credits() -> float | None:
+    """Kie's credits left, read with the key generations use; ``None`` without a key or an
+    answer, as the order doesn't depend on it."""
+    try:
+        return float(kie.balance(kie.api_key()))
+    except (SystemExit, kie.KieError, OSError, ValueError):
+        return None
+
+
+def record_providers(
+    run: Path, decided: dict[str, Any], balance: dict[str, Any], *, at: datetime
+) -> None:
+    """``providers.json``: the balances this run saw, which the app shows as the last seen.
+    ``balance`` is :func:`provider_order`'s Kittl arguments."""
+    remaining, expires = balance["kittl_remaining"], balance["kittl_expires"]
+    kittl = (
+        None
+        if remaining is None
+        else {"remaining": remaining, "expires": None if expires is None else expires.isoformat()}
+    )
+    kie_left = kie_credits()
+    record = {
+        "seen_at": at.isoformat(),
+        "kittl": kittl,
+        "kie": None if kie_left is None else {"credits": kie_left},
+        "providers": decided["providers"],
+        "reason": decided["reason"],
+    }
+    target = run / PROVIDERS_FILE
+    temporary = target.with_suffix(".tmp")
+    temporary.write_bytes((json.dumps(record, indent=2) + "\n").encode("utf-8"))
+    temporary.replace(target)
+
+
 def _instant(text: str) -> datetime:
     """An ISO time, as Kittl writes ``expiresAt`` (``2026-12-11T14:42:28.000Z``)."""
     parsed = datetime.fromisoformat(text)
@@ -478,12 +515,13 @@ def run_command(args: argparse.Namespace) -> None:
         say(generate(args.run, args.model, prompt, [args.current], args.output))
 
     def order() -> None:
-        decided = provider_order(
-            Ledger(args.run).budget(),
-            kittl_remaining=args.kittl_monthly_remaining,
-            kittl_expires=args.kittl_monthly_expires,
-            at=now(),
-        )
+        at = now()
+        balance = {
+            "kittl_remaining": args.kittl_monthly_remaining,
+            "kittl_expires": args.kittl_monthly_expires,
+        }
+        decided = provider_order(Ledger(args.run).budget(), **balance, at=at)
+        record_providers(args.run, decided, balance, at=at)
         say(json.dumps(decided))
 
     commands: dict[str, Callable[[], None]] = {

@@ -461,32 +461,78 @@ the current question list:
 
 ![Add sample](screenshots/customisation-add-sample.png)
 
+## Buyer messages tab
+
+A custom listing gets a **Buyer messages** tab after Customisation ("Messages"
+on a phone). The left column lists the seven messages in the order a buyer
+meets them, numbered, each with when it is drafted and where its text comes
+from: *Shop default*, *This listing*, or the title of another common-copy file.
+A seeded file whose text differs from the packaged one shows *Edited*.
+
+The right column shows the chosen message:
+
+- **Preview** fills the text from the listing's samples as orders, one sample
+  at a time, with each filled value marked; a line left out because the sample
+  has no value for it is counted under the bubble. A listing with no samples
+  previews with each placeholder's name and says so. A placeholder the listing
+  doesn't have shows the refusal instead.
+- **Text from** is the common-copy picker the Description tab uses: *Written
+  for this listing* (starting from the current text), then buyer-message files,
+  then description snippets, searchable, each with how many custom listings use
+  it. Picking a snippet adds the `buyer-message` target to it. **New common-copy
+  file from this text** makes `buyer-message-<kind>-<n>.md` and points the
+  message at it.
+- **Edit** puts placeholder chips above the text, in two groups: the order's
+  and this listing's questions (labelled by the question); a chip inserts at
+  the caret. Editing a file other listings use warns how many, with **Edit for
+  this listing only**. A file saves when the text loses focus; a file changed
+  on disk since it was read says nothing was overwritten and reloads. Text
+  written for the listing saves with the listing. **Reset to default** restores
+  a seeded file; **Use the shop default** drops the listing's own text.
+
+On a phone the tab shows the list first; a message opens its detail, with **All
+messages** to go back.
+
 ## Etsy extension
 
 ![Proof ready](screenshots/extension-proof-ready.png)
 
-The Studio assist panel sits on Etsy's conversation page, under the order card.
-The extension's own design is in [design.md](design.md) and
-[extension-updates.md](extension-updates.md); this section covers what the
-seller clicks.
+Studio assist lives in Etsy's reply box: a status chip in the box's toolbar row, after
+Etsy's image, discount and saved-replies icons, and a tray just above the box. The seller
+picked this layout ("Tray", direction B on the marver board `chrome-extension`) on
+2026-12-03, because the earlier panel under Etsy's order card sat at the bottom of a long
+sidebar. Where Etsy's reply box isn't one the extension knows, the same chip and tray float
+as a panel at the top of the page. The extension's own design is in [design.md](design.md)
+and [extension-updates.md](extension-updates.md); this section covers what the seller clicks.
 
-- **Proof ready.** The order, "Pick made, proof ready", the two attachments
-  (design and mockup), the message it fills, **Insert proof** and **Capture
-  thread**. **Change in app** opens the order page.
-- **Proof inserted.** The images are attached and the message is in Etsy's
-  reply box. The seller can edit it, then presses Etsy's **Send**. Nothing is
-  sent until then.
-- **Reply captured.** For Marco's reply: "Reply captured · sent to the app",
-  how the app read it ("Changes requested"), the quoted reply, "Next: revision
-  1 of 2, for you to review", and **Open order in app**. "Read it wrong?"
-  offers **Mark as approval** and **Mark as question**.
-- **Popup** (toolbar icon). The app connection, the hourly check's last run
-  and what it did, **Check now**, **Open app**, and the App URL setting with
-  **Test connection**.
-- Inbox rows open that buyer's conversation.
+- **Chip.** The order's status in words ("Pick a proof", "Review revision", "Extra revision
+  requested"), coloured by its Custom orders group, or "Not connected" / "Updating". It
+  opens and hides the tray; the tray opens on its own when there is something to insert or
+  a reply to read.
+- **Proof ready.** The tray shows the Next card's title, the two attachments (design and
+  mockup), the message it fills, **Insert proof** and **Change in app**. Capture thread and
+  Open order in app are icons in the tray's head.
+- **Proof inserted.** The images are attached and the message is in Etsy's reply box. The
+  tray is one line, "Added to your reply… Edit freely, then press Send", with **Undo**.
+  Nothing is sent until the seller presses Etsy's Send.
+- **Sent.** When the next capture finds the message, one line says it was sent and logged
+  in the app, with the Next card's title.
+- **Reply captured.** For Marco's reply: the quoted reply, how the app read it ("Changes
+  requested"), what the app did, **Open order in app**, and "Read it wrong? Change it on the
+  order page".
+- **Extra revision.** The price message, **Insert price reply**, and the three steps: send
+  the price reply, make a custom order for it in the conversation, then press Make it
+  anyway in the app once it's paid.
+- **Not connected / updating.** One line each, with **Try again** when the app can't be
+  reached.
+- **Popup** (toolbar icon). *Waiting on you* first: the orders in the Needs you group, each
+  opening the order on Etsy (`GET /api/extension/needs-you`). Then the app connection, the
+  hourly check's last run, **Check now** and **Open app**, and the App URL with **Test
+  connection**, folded unless the app can't be reached.
 
 ![Proof inserted](screenshots/extension-proof-inserted.png)
 ![Reply captured](screenshots/extension-reply-captured.png)
+![Extra revision](screenshots/extension-extra-revision.png)
 ![Popup](screenshots/extension-popup.png)
 
 ## Phone
@@ -546,11 +592,21 @@ None of this is product behaviour:
 ## Open questions
 
 - **Shop settings:** processing time and the provider order left the listing for
-  Admin → Custom designs. The order is Kittl first, Kie when Kittl is out of
-  credits, by default (2026-12-03), with *Keep for using Kittl yourself (credits
-  per day)* beside it: 10 by default, 0 turns it off. While Kittl's monthly
-  credits left per day until they renew are fewer than that, design runs try Kie
-  first (design.md, *Generation providers*).
+  Admin → Settings → Custom designs, which has two tabs. **Orders**: reply within,
+  print anyway after, free revisions, extra revision price (empty says "a small
+  fee") and the processing time, read-only, beside "How an order goes", a
+  timeline and revision cards that follow the fields as they are typed.
+  **Design agent**: the T3 project (the workspace root, Ready or Needs setup with
+  what is missing, and **Set up**, which also adds the T3 Code project when there is
+  none); the image providers, Kittl first and Kie when Kittl is out of credits by
+  default (2026-12-03), with Kittl's and Kie's balances as the last design run saw
+  them and *Keep N a day for using Kittl yourself* when Kittl comes first: 10 by
+  default, 0 turns it off. While Kittl's monthly credits left per day until they
+  renew are fewer than that, design runs try Kie first (design.md, *Generation
+  providers*). Then each run's limits: runs at once, time limit, images and spend.
+  The tab shows a red icon when design runs can't start, amber when Kittl is under
+  the reserve. Print files use fixed defaults, and buyer messages are set on each
+  custom listing.
 - **Phone Next card copy:** on a phone the body still describes the Etsy
   hand-off. Phone copy should say the send happens on the computer.
 - **Phone Etsy link:** on a phone the timeline's Etsy link should open the

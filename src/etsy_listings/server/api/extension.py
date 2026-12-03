@@ -29,6 +29,8 @@ from etsy_listings.core.application.orders.proofs import (
 )
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
+from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.orders.presentation import present
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
@@ -36,8 +38,10 @@ from etsy_listings.server.api.schemas import (
     AttachmentSaved,
     CapturedMessages,
     ExtensionAttachment,
+    ExtensionNeedsYou,
     ExtensionOrder,
     ExtensionVersion,
+    NeedsYouOrder,
     StaleBuild,
     StaleExtension,
 )
@@ -86,6 +90,27 @@ def extension_health(request: Request, report: CaptureReport) -> Health:
 _NO_ORDER = {404: "No custom order with that receipt"}
 
 
+@checked.get("/needs-you")
+def extension_needs_you(request: Request) -> ExtensionNeedsYou:
+    """The orders waiting on the seller, newest first: the Custom orders page's *Needs you*
+    group, for the toolbar popup's *Waiting on you* list."""
+    workspace = app_state.workspace(request)
+    settings = workspace.capture_settings().custom_designs
+    currency = workspace.defaults.etsy.currency
+    waiting = []
+    for order in sorted(OrderStore(workspace).all(), key=lambda o: o.ordered_at, reverse=True):
+        shown = present(order, settings, shop_currency=currency)
+        if shown.group == "needs_you":
+            waiting.append(
+                NeedsYouOrder(
+                    receipt=order.receipt,
+                    buyer_first_name=order.buyer_first_name,
+                    label=shown.label,
+                )
+            )
+    return ExtensionNeedsYou(orders=waiting)
+
+
 @checked.get("/orders/{receipt}", responses=refusals(_NO_ORDER))
 def extension_order(
     request: Request,
@@ -100,6 +125,7 @@ def extension_order(
         receipt=receipt,
         status=shown.order.status,
         label=shown.presentation.label,
+        group=shown.presentation.group,
         next=shown.presentation.next.title,
         order_url=f"/orders/{receipt}",
         state=shown.state,

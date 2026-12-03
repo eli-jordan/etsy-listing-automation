@@ -1,6 +1,7 @@
 // The content script, on Etsy Messages and on the order page the app's send buttons open.
 // Etsy Messages is a single-page app, so it follows the URL. In the seller's tabs it shows the
-// panel; in the hourly check's background tab it reports each page to the service worker.
+// assist in the reply box; in the hourly check's background tab it reports each page to the
+// service worker.
 import { createRoot, type Root } from "react-dom/client";
 import { restoreIds } from "../background/hourly";
 import { chromeStore } from "../background/store";
@@ -8,9 +9,11 @@ import {
   inboxLoaded,
   listInbox,
   markUnread,
-  placePanel,
+  placeFloating,
+  placeInReplyBox,
   readThread,
   receiptOnPage,
+  replyBox,
   route,
   threadLoaded,
   waitFor,
@@ -18,30 +21,54 @@ import {
 } from "../etsy/page";
 import { ask } from "../messages";
 import css from "../panel.css?inline";
-import { Panel } from "./Panel";
+import { Assist } from "./Assist";
 
 const HOST_ID = "studio-assist";
+const CHIP_ID = "studio-assist-chip";
 let root: Root | null = null;
+/** The tray (or the floating panel) and, in Etsy's reply box, the chip: each in a shadow
+ * root of its own, so Etsy's CSS can't reach them and theirs can't reach Etsy's page. */
 let host: HTMLElement | null = null;
+let chipHost: HTMLElement | null = null;
 
-function mount(receipt: number) {
-  host = document.createElement("div");
-  host.id = HOST_ID;
-  const shadow = host.attachShadow({ mode: "open" });
+function shadowHost(id: string): [HTMLElement, HTMLElement] {
+  const el = document.createElement(id === CHIP_ID ? "span" : "div");
+  el.id = id;
+  const shadow = el.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.textContent = css;
-  const container = document.createElement("div");
+  const container = document.createElement(id === CHIP_ID ? "span" : "div");
   shadow.append(style, container);
-  const place = placePanel(document, host);
+  return [el, container];
+}
+
+function place() {
+  if (!host) return;
+  if (chipHost) placeInReplyBox(document, host, chipHost);
+  else placeFloating(document, host);
+}
+
+async function mount(receipt: number) {
+  // Etsy renders the reply box after the thread; without one it knows, the panel floats.
+  const href = location.href;
+  const known = await waitFor(() => replyBox(document), { timeoutMs: 8000 });
+  if (location.href !== href || host) return; // the seller moved on, or it's mounted already
+  let container: HTMLElement;
+  [host, container] = shadowHost(HOST_ID);
+  let chipRoot: HTMLElement | null = null;
+  if (known) [chipHost, chipRoot] = shadowHost(CHIP_ID);
+  place();
   root = createRoot(container);
-  root.render(<Panel receipt={receipt} docked={place === "docked"} />);
+  root.render(<Assist receipt={receipt} chipRoot={chipRoot} />);
 }
 
 function unmount() {
   root?.unmount();
   root = null;
   host = null;
-  document.getElementById(HOST_ID)?.remove(); // also a panel left by the build before a reload
+  chipHost = null;
+  // Also what the build before a reload left behind.
+  for (const id of [HOST_ID, CHIP_ID]) document.getElementById(id)?.remove();
 }
 
 async function show(r: Route) {
@@ -54,7 +81,7 @@ async function show(r: Route) {
       const messages = readThread(document, new Date()) ?? [];
       await ask({ type: "refreshResult", kind: "thread", data: { receipt, messages } });
     } else if (receipt) {
-      mount(receipt);
+      await mount(receipt);
     }
   } else if (r.page === "inbox" && r.mode === "refresh") {
     await inboxLoaded(document);
@@ -71,7 +98,7 @@ const timer = setInterval(follow, 1000);
 function follow() {
   // After a reload this copy is cut off from the extension; the new one takes over.
   if (!chrome.runtime?.id) return clearInterval(timer);
-  if (host && !host.isConnected) placePanel(document, host); // Etsy re-rendered the sidebar
+  if ((host && !host.isConnected) || (chipHost && !chipHost.isConnected)) place(); // Etsy re-rendered the box
   if (location.href === shownFor) return;
   shownFor = location.href;
   unmount();

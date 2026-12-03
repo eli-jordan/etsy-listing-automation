@@ -24,9 +24,13 @@ describe("app client", () => {
 
     await app.version();
     await app.order(RECEIPT, "proof");
+    await app.needsYou();
 
     const [versionUrl, versionInit] = fetcher.mock.calls[0]!;
     const [orderUrl, orderInit] = fetcher.mock.calls[1]!;
+    const [needsYouUrl, needsYouInit] = fetcher.mock.calls[2]!;
+    expect(needsYouUrl).toBe("http://localhost:8000/api/extension/needs-you");
+    expect(new Headers(needsYouInit!.headers).get("X-Extension-Version")).toBe("b1");
     expect(versionUrl).toBe("http://localhost:8000/api/extension/version");
     expect(new Headers(versionInit!.headers).has("X-Extension-Version")).toBe(false);
     expect(orderUrl).toBe(`http://localhost:8000/api/extension/orders/${RECEIPT}?message=proof`);

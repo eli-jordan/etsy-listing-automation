@@ -14,6 +14,7 @@ from etsy_listings.core.application.refusals import (
     SettingsRevisionConflictError,
     field_errors_of,
 )
+from etsy_listings.core.config.custom_designs import RETIRED_KEYS
 from etsy_listings.core.config.errors import ConfigLoadError, parse_yaml
 from etsy_listings.core.config.market_weights import METRICS, MarketWeights
 from etsy_listings.core.config.settings import Settings
@@ -134,10 +135,18 @@ def _refuse_shape(changes: Mapping[str, object], editable: tuple[str, ...]) -> N
         refused[WEIGHTS] = problem
     if TEMPLATE_POSITIONS in changes and not isinstance(changes[TEMPLATE_POSITIONS], Mapping):
         refused[TEMPLATE_POSITIONS] = "give the limits as scale, offset and rotation"
-    if CUSTOM_DESIGNS in changes and not isinstance(changes[CUSTOM_DESIGNS], Mapping):
-        refused[CUSTOM_DESIGNS] = "give the custom_designs values to change"
+    if CUSTOM_DESIGNS in changes:
+        refused.update(_custom_designs_shape(changes[CUSTOM_DESIGNS]))
     if refused:
         raise InvalidSettingsEditError(refused)
+
+
+def _custom_designs_shape(custom: object) -> dict[str, str]:
+    if not isinstance(custom, Mapping):
+        return {CUSTOM_DESIGNS: "give the custom_designs values to change"}
+    return {
+        f"{CUSTOM_DESIGNS}.{key}": "no longer a setting" for key in RETIRED_KEYS if key in custom
+    }
 
 
 def _edited(path: Path, source: bytes, changes: Mapping[str, object]) -> tuple[bytes, Settings]:

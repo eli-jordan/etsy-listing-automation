@@ -7,6 +7,7 @@ import type { ListingDetail } from "../../types";
 export const EMPTY_CUSTOM: CustomListing = {
   brief: "",
   style_reference: null,
+  messages: {},
   questions: [],
   proofs: [{ model: "nano-banana-2.1" }, { model: "gpt-image-2" }],
   proof_mockup: null,

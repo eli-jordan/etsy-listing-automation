@@ -34,7 +34,6 @@ from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
 from etsy_listings.core.config.custom_designs import (
-    BuyerMessageKind,
     CustomDesignsSettings,
     DesignBudgetSettings,
 )
@@ -52,6 +51,7 @@ from etsy_listings.core.config.settings import (
 from etsy_listings.core.engine.status import ListingGesture, ListingStatus
 from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
+from etsy_listings.core.orders.presentation import Group
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 
@@ -1067,8 +1067,31 @@ class T3ProjectStatus(ApiModel):
     """What the design runs' T3 project, rooted at the workspace, still needs."""
 
     root: str
+    project: str | None = None
+    """``design_runs.t3_project`` when settings.yaml names one; otherwise ``root`` is the
+    project."""
+    title: str
+    """The shop's name, the title Set up gives a new project."""
     ready: bool
     gaps: list[T3ProjectGap]
+
+
+class KittlBalance(ApiModel):
+    remaining: float
+    """Monthly credits left."""
+    expires: datetime | None = None
+    """When they renew."""
+
+
+class ProviderBalances(ApiModel):
+    """The image providers as the newest design run saw them; ``seen_at`` is ``None`` before
+    any run recorded them."""
+
+    seen_at: datetime | None = None
+    kittl: KittlBalance | None = None
+    kie_credits: float | None = None
+    kie_key_set: bool
+    """Whether the workspace's ``.env`` (or the app's environment) has ``KIE_API_KEY``."""
 
 
 class WorkspaceSettingsResponse(ApiModel):
@@ -1109,29 +1132,6 @@ class WorkspaceSettingsChanges(ApiModel):
     backup_retention: dict[str, Any] | None = None
     custom_designs: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
-
-
-class BuyerMessageTemplateBody(ApiModel):
-    kind: BuyerMessageKind
-    ref: str
-    """The ``common-copy/`` file ``custom_designs.messages`` names for this kind."""
-    revision: str
-    """The file's revision, or ``absent`` while the shop's default stands in for it."""
-    title: str | None = None
-    summary: str | None = None
-    body: str | None = None
-    problem: str | None = None
-    """Why the file can't be edited on the Admin page; ``body`` is then empty."""
-
-
-class BuyerMessagesResponse(ApiModel):
-    placeholders: list[str]
-    templates: list[BuyerMessageTemplateBody]
-
-
-class BuyerMessageSave(ApiModel):
-    revision: str
-    body: str
 
 
 class WorkspaceSettingsPatch(ApiModel):
@@ -1394,6 +1394,8 @@ class ExtensionOrder(ApiModel):
     status: OrderStatus
     label: str
     """The seller's status, as the order page shows it."""
+    group: Group
+    """The Custom orders page's group, which colours the reply box's status chip."""
     next: str
     """The Next card's title: what happens now."""
     order_url: str
@@ -1405,3 +1407,17 @@ class ExtensionOrder(ApiModel):
     """The design and its proof mockup, for a proof; empty otherwise."""
     reply: PanelReply | None
     """The buyer's latest message, as the app read it."""
+
+
+class NeedsYouOrder(ApiModel):
+    """An order waiting on the seller, for the extension popup's *Waiting on you* list."""
+
+    receipt: int
+    buyer_first_name: str | None
+    label: str
+    """The seller's status, as the Custom orders page shows it."""
+
+
+class ExtensionNeedsYou(ApiModel):
+    orders: list[NeedsYouOrder]
+    """The Custom orders page's *Needs you* group, in its order: newest first."""

@@ -702,8 +702,11 @@ def _t3_project(root: Path) -> None:
     path.write_bytes(yaml.safe_dump(document).encode())
 
 
-def _session_client(workspace: Workspace, start: Any) -> tuple[TestClient, ScriptedCliHost]:
-    _t3_project(workspace.root)
+def _session_client(
+    workspace: Workspace, start: Any, *, named: bool = True
+) -> tuple[TestClient, ScriptedCliHost]:
+    if named:
+        _t3_project(workspace.root)
     host = ScriptedCliHost(
         installed={"t3": T3_PATH},
         runs={("thread", "start"): start, ("thread", "show"): t3_shown()},
@@ -810,16 +813,19 @@ def test_a_session_is_refused_once_the_buyer_approved(
     assert host.run_calls == []
 
 
-def test_a_session_needs_the_t3_project_design_runs_start_in(
-    store: OrderStore, client: TestClient
+def test_without_a_named_t3_project_a_session_starts_in_the_workspace_s(
+    workspace: Workspace, store: OrderStore
 ) -> None:
+    """``t3`` takes a path inside a project, so the workspace root names its project."""
+    client, host = _session_client(workspace, t3_opened(), named=False)
     _order(store)
     _with_versions(store)
 
     response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
 
-    assert response.status_code == 409
-    assert "t3_project" in response.json()["detail"]
+    assert response.status_code == 201
+    start = host.run_calls[0].argv
+    assert start[start.index("start") + 1] == str(workspace.root)
 
 
 def test_retry_now_queues_again_the_run_t3_code_could_not_start(

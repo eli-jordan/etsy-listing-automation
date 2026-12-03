@@ -111,11 +111,12 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
     assert order_runs(store.workspace, 1)[0].state == "asking"
 
 
-def test_the_print_files_job_upscales_with_the_set_model_through_the_app_s_cli_host(
+def test_the_print_files_job_upscales_with_x4plus_through_the_app_s_cli_host(
     workspace_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Technical design, *Print files and fulfilment*: after approval the app makes the print
-    file. The binary is named by the override, so nothing downloads."""
+    file. The binary is named by the override, so nothing downloads. A model an older
+    settings.yaml still names is ignored."""
     binary = tmp_path / "tools" / "realesrgan-ncnn-vulkan"
     monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, str(binary))
     upscaler = b"custom_designs:\n  upscaler:\n    model: realesrgan-x4plus-anime\n"
@@ -140,7 +141,7 @@ def test_the_print_files_job_upscales_with_the_set_model_through_the_app_s_cli_h
     assert (print_dir / layout.ORDER_PRINT_FILE).is_file()
     argv = clients.cli_host.last_managed.argv
     assert argv[0] == str(binary)
-    assert argv[argv.index("-n") + 1] == "realesrgan-x4plus-anime"
+    assert argv[argv.index("-n") + 1] == "realesrgan-x4plus"
 
 
 PRINTIFY_SHOP_ID = 28877318

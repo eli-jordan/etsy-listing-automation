@@ -88,6 +88,9 @@ custom:
   proof_mockup:
     template: cc1717-folded
     position: { scale: 1.05, dx: 0, dy: -0.04, rotation: 0 }
+  messages:             # optional; a kind it doesn't name uses the shop default
+    proof: { text: "Hi {buyer_first_name}, ... The banner reads {name}." }
+    reminder: { ref: common-copy/buyer-message-reminder-friendly.md }
 media:                  # the Listing Images gallery, as for any listing
   - { template: flat-lay-01, colour: black, sample: { id: s2, proof: v1 } }
   - ./front.jpg         # the listing's own photos print nothing
@@ -108,6 +111,11 @@ media:                  # the Listing Images gallery, as for any listing
   as the Customisation tab shows. The same model may appear twice.
 - **`proof_mockup`** is the listing's default mockup template and position for
   proofs, picked with the shared mockup picker. An order can override it.
+- **`messages`** chooses each buyer message's text: `{ref}` names a
+  `common-copy/` file with the `buyer-message` target, `{text}` is written for
+  this listing. Exactly one of the two. A kind it doesn't name uses
+  `settings.yaml`'s `custom_designs.messages.<kind>`, so a new custom listing
+  names none and follows the shop's defaults (*Buyer message templates*).
 - **A mockup's `sample`** names the sample proof it prints
   (`samples/<id>/proofs/<proof>.png`), since a custom listing has no design file
   (seller, 2026-12-03). The render stage, the editor's scene previews and so the
@@ -163,7 +171,8 @@ processing profile the app creates.
 
 ### Shop-wide settings
 
-`settings.yaml` gains a `custom_designs:` section, edited on the Admin page:
+`settings.yaml` gains a `custom_designs:` section, edited on Admin → Settings → Custom
+designs (tabs **Orders** and **Design agent**):
 
 | Key | Default | Purpose |
 |---|---|---|
@@ -175,37 +184,79 @@ processing profile the app creates.
 | `design_runs.max_concurrent` | 10 | Design agent runs at once |
 | `design_runs.timeout_minutes` | 20 | Wall-clock limit the app enforces |
 | (constant) `UNANSWERED_QUESTION_LIMIT` | 4 hours | A run that stopped to ask is stopped after it with no answer; `config/custom_designs.py`, beside the setting above |
-| `design_runs.t3_project` | none | T3 project rooted at the workspace |
+| `design_runs.t3_project` | none | The T3 project design runs start in. Unset, the workspace root names it: `t3` takes any path inside a project. An override with no field on the page |
 | `design_runs.provider`, `model`, `options` | none | Passed to `t3 thread start` |
 | `budget.max_generations`, `budget.max_spend` | 8, 0.60 | Default per-run budget |
-| `upscaler.model` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files |
-| `print_files.semi_transparent_limit` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8% |
+| (constant) `UPSCALER_MODEL` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files; was `upscaler.model` |
+| (constant) `SEMI_TRANSPARENT_LIMIT` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8%; was `print_files.semi_transparent_limit` |
 | `providers` | `[kittl, kie]` | The order the design skill tries providers in, the next when one is out of credits |
 | `kittl_reserve_per_day` | 10 | Kittl credits a day the seller keeps for using Kittl by hand. While Kittl comes before Kie and its monthly credits left per day until they renew are fewer, the skill tries Kie first; 0 turns it off |
-| `messages.<kind>` | the shop's defaults | Which common-copy file each message uses |
+| `messages.<kind>` | the seeded files | The shop default for each message: the common-copy file a custom listing uses when its `custom.messages` doesn't name the kind |
+
+A `settings.yaml` that still has `upscaler:` or `print_files:` loads, and the keys are
+dropped; a save that names them is refused.
 
 `KIE_API_KEY` stays out of the app: the skill reads it from the workspace
-`.env`, as the skill scripts do today.
+`.env`, as the skill scripts do today. The app only checks that it is there.
+
+**The T3 project on the page.** `t3` has no `project list`, so the card shows the workspace
+root and the shop's name, and asks `t3 thread list --project <root> --json`, which exits 1
+with "No T3 Code project matches" when no project holds the root. That is a gap **Set up**
+fixes with `t3 project add <root> --title <shop name>`, beside the skill link, the repo note
+and `.claude/settings.json`'s env (`GET /api/admin/settings/t3-project`, `POST …/set-up`).
+A `design_runs.t3_project` that `t3` doesn't know is a gap for the seller.
+
+**Provider balances.** The app can't read Kittl. `kie_designs.py order` records what it saw
+in the run folder's `providers.json`: Kittl's monthly credits left and their renewal as the
+skill passed them, Kie's credits read with the run's key (`/api/v1/chat/credit`), the order
+and its reason, and `seen_at`. `GET /api/admin/settings/provider-balances` answers the newest
+record across order and samples runs, plus whether the Kie key is set; the Design agent tab
+shows it as "seen in the last run", or "not seen yet" before any run.
 
 ### Buyer message templates
 
 Message text lives in `common-copy/` like description snippets. Common copy
-gains a second target, `buyer-message`, and a `message` field in the front
-matter:
+gains a second target, `buyer-message`, and an optional `message` field in the
+front matter naming the kind a file was written for:
 
 ```markdown
 ---
 title: Proof
 targets: [buyer-message]
-message: proof          # proof | revised-proof | extra-revised-proof | extra-revision-price | photo-request | reminder | printing-notice
+message: proof          # optional; proof | revised-proof | extra-revised-proof | extra-revision-price | photo-request | reminder | printing-notice
 ---
 Hi {buyer_first_name}, here is the proof for {product} ({colour}, size {size}). ...
 ```
 
-`core/workspace/common_copy.py` accepts the new target alongside
-`description`. A new `core/application/buyer_messages.py` fills placeholders
-with design.md's rule (a line whose placeholder is empty is dropped). The
-Admin page edits the files through the existing common-copy writer.
+`message` is informational: any `buyer-message` file can serve any kind, so a
+listing may use the friendly reminder as its printing notice. `setup` seeds one
+file per kind, `common-copy/buyer-message-<kind>.md`, from the package's
+defaults, and `settings.yaml`'s `custom_designs.messages` names them as the shop
+defaults.
+
+`core/application/buyer_messages.py` resolves a kind's text for a listing (its
+`custom.messages` entry, else the shop default, else the packaged text while a
+workspace lacks the seeded file) and fills it with design.md's rule: a line
+whose placeholder is empty is dropped. The placeholders are the order's plus the
+listing's text and choice questions' `fills`, filled from `order.answers` by
+question id; anything else is refused. `core/application/orders/messages.py`
+builds the values for an order, and for a sample as an order (its answers, the
+listing's first colour, a medium, the free revisions, the shop's reply time and
+extra revision price). Every draft (the extension panel, the timeline, the
+deadlines job) goes through it, so an order always reads its own listing's
+text.
+
+The Buyer messages tab's routes (`server/api/listing_messages.py`) read the
+listing's messages, every common-copy file usable as a source with how many
+other custom listings use it, the placeholders with labels, and the samples;
+fill a preview server-side from a sample, with the lines it left out; and edit
+files through the revision-checked writer: save a file's text (front matter
+kept; a stale revision overwrites nothing), create
+`common-copy/buyer-message-<kind>-<n>.md` from the current text, add the
+`buyer-message` target to a description snippet, and reset a seeded file to the
+packaged text. Which source a message uses is part of the `custom:` block and
+saves with the listing's autosave, so the Customisation and Buyer messages tabs
+never race each other over it.
 
 ## Orders
 

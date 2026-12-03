@@ -277,7 +277,7 @@ them, and the app has a single agent integration.
 Kie.ai and Kittl both run the same models (Nano Banana 2.1, GPT Image 2,
 Seedream and others), and the spike got a near-identical Nano Banana image from
 each. Each candidate slot names a model; the design skill sends it to the
-providers in the seller's order (Admin → Custom designs → Provider order),
+providers in the seller's order (Admin → Custom designs → Design agent → Order),
 moving to the next only when one is out of credits. When none can run it, the
 order shows *blocked* rather than silently swapping to a different model,
 because a different model changes the style the buyer saw on the listing. Cost
@@ -293,10 +293,12 @@ monthly pool, about 10 Nano Banana 2K images a day.
 **The seller keeps a Kittl reserve.** They also use Kittl by hand, so before a
 run's first generation the skill reads Kittl's balance and puts Kie first when
 the monthly credits left, divided by the days until the pool renews (a part day
-counts as a day), come to fewer than *Keep for using Kittl yourself (credits per
-day)*: 10 by default, 0 to turn the check off. The reserve applies only while
-Kittl comes before Kie. When the balance can't be read (an MCP error, or Kittl
-disconnected), Kie goes first. When Kie is out of credits, Kittl still runs.
+counts as a day), come to fewer than *Keep N a day for using Kittl yourself*: 10
+by default, 0 to turn the check off. The reserve applies only while Kittl comes
+before Kie. When the balance can't be read (an MCP error, or Kittl
+disconnected), Kie goes first. When Kie is out of credits, Kittl still runs. The
+app can't read Kittl itself, so each run records the balances it saw, and the
+Design agent tab shows the newest as "seen in the last run".
 
 **Buyer photos go to Kittl** (the seller's decision, 2026-12-03). With Kittl
 first, every generation uploads the buyer's photo crop through Kittl's upload
@@ -326,11 +328,11 @@ The app ships its own Chrome extension that talks to the app through its
 service worker; a content script calling `localhost` directly runs into CORS
 and Local Network Access.
 
-- **Assist mode.** On an Etsy conversation page, a side panel shows the order's
-  state, joined through the sidebar's link to the receipt id. *Insert proof*
-  sets the proof images on the reply box's file input and fills the message
-  text; the seller presses Send. The panel shows the filled message before
-  *Insert*, so the seller reads it before it lands in the reply box. Etsy uploads an attachment as soon as it is
+- **Assist mode.** On an Etsy conversation page, a chip and a tray in the reply
+  box show the order's state, joined through the sidebar's link to the receipt
+  id. *Insert proof* sets the proof images on the reply box's file input and
+  fills the message text; the seller presses Send. The tray shows the filled
+  message before *Insert*, so the seller reads it before it lands in the reply box. Etsy uploads an attachment as soon as it is
   attached, before Send. Opening the page captures the buyer's latest messages
   and posts them to the app, deduplicated by message id.
 - **Hourly refresh.** If no Etsy tab has been opened in the last hour, the
@@ -352,11 +354,19 @@ cannot break capture silently.
 
 ## Buyer messages
 
-Every message the app drafts comes from a shop-wide template, edited in
-Settings → Buyer messages. There are no per-listing templates: the policy the
-messages state (free revisions, reply time) is shop-wide too.
+Each custom listing chooses the text of every message the app drafts for its
+orders, on its **Buyer messages** tab. A message takes its text from a
+`common-copy/` file, which other listings may share, or from text written for
+this listing alone. A message the listing doesn't choose uses the shop default:
+the seeded file `settings.yaml` names for it. A new custom listing chooses
+none, so it starts on the shop defaults.
 
-| Template | Drafted when | Says |
+The text belongs to the listing because a message may name what the design
+needs: the pet, or the answer to one of the listing's buyer questions. Shop-wide
+messages read too blunt for that (seller, 2026-12-03). The policy the messages
+state (free revisions, reply time, the extra revision price) stays shop-wide.
+
+| Message | Drafted when | The shop default says |
 |---|---|---|
 | Proof | The seller sends the first proof | Here is the design and how it looks on the shirt; reply "approved" or say what to change; free revisions left; please reply within the stated time |
 | Revised proof | The seller sends a revision | What changed; revisions left; please reply within the stated time |
@@ -373,9 +383,13 @@ the buyer gave one), `{product}`, `{colour}`, `{size}`, `{revisions_left}`,
 `{reply_within}`, `{shop_name}`, `{photo_problem}` for the photo request (a
 sentence from the photo check, such as "half of Maple's face is in shadow"), and
 `{extra_revision_price}`: the *Extra revision price* setting, always in US
-dollars ("$5.50"), or "a small fee" when it is cleared. A
-line whose placeholder is empty is dropped, the same rule as `{name}` in the
-style brief, so a message never reads "Hi , here is the proof".
+dollars ("$5.50"), or "a small fee" when it is cleared. The
+listing's text and choice questions are placeholders too, each named by what it
+fills (`{name}`, `{badge_colour}`) and filled from the buyer's answer; a photo
+question is not. A line whose placeholder is empty is dropped, the same rule as
+`{name}` in the style brief, so a message never reads "Hi , here is the proof".
+A placeholder the listing doesn't have is refused: the app drafts nothing
+rather than send it.
 
 **Reply time.** Two shop settings, with defaults:
 
@@ -389,12 +403,14 @@ honestly say there is still time, and a proof sent in the evening survives a
 night. Each proof or revision starts the clock again. Messages state the time
 in hours, not as a clock time, because Etsy doesn't give the buyer's time zone.
 
-**Filling and editing.** The app fills the template; no AI rewrites buyer
+**Filling and editing.** The app fills the text; no AI rewrites buyer
 messages. The extension panel shows the filled message before *Insert*, and the
 seller can still edit it in Etsy's reply box before pressing Send. The order
-page doesn't preview it. The template editor shows each template with
-clickable placeholder chips, a preview filled from a sample order, and *Reset
-to default*.
+page doesn't preview it. The listing's Buyer messages tab shows each message
+with clickable placeholder chips, a preview filled from the listing's samples
+as orders, and *Reset to default* for a seeded file. Editing a file other
+listings use says how many, with *Edit for this listing only*, which copies the
+text into the listing.
 
 ## Fulfilment
 

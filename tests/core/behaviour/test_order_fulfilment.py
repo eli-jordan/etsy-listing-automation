@@ -208,18 +208,18 @@ def test_an_order_cancelled_while_it_upscales_is_left_cancelled_and_the_job_goes
     assert len(upscaler.calls) == 2
 
 
-def test_the_semi_transparency_limit_is_the_shop_s_setting(store: OrderStore) -> None:
-    """``custom_designs.print_files.semi_transparent_limit``: a stricter shop blocks what the
-    default 2.5% lets through."""
+def test_an_older_semi_transparency_setting_no_longer_changes_the_limit(
+    store: OrderStore,
+) -> None:
+    """The limit is 2.5% for every shop: a settings.yaml that still names a stricter
+    ``print_files.semi_transparent_limit`` loads, and the print file passes."""
     settings = store.workspace.root / "settings.yaml"
     strict = b"custom_designs:\n  print_files:\n    semi_transparent_limit: 0.0001\n"
     settings.write_bytes(strict)
 
     order = make_print_file(store.workspace, RECEIPT, FakeUpscaler(), at=AT)
 
-    assert order.status == "blocked"
-    assert order.blocked_reason is not None
-    assert "semi-transparent" in order.blocked_reason.detail
+    assert order.status == "finishing"
 
 
 def _set_print_area(workspace: Workspace, width: int, height: int) -> None:

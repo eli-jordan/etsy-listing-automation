@@ -478,14 +478,3 @@
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
-
-.sp-message {
-  margin-top: var(--space-4);
-}
-
-.sp-message__text {
-  width: 100%;
-  font: inherit;
-  line-height: 1.5;
-  resize: vertical;
-}

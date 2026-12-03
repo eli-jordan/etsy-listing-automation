@@ -13,6 +13,7 @@ export function fakeApp(overrides: Partial<AppClient> = {}) {
     order: async () => {
       throw new Error("unused");
     },
+    needsYou: async () => ({ orders: [] }),
     messages: async (body) => {
       calls.push(["messages", body]);
       return {

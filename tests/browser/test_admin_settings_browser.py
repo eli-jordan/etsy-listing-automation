@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -274,32 +275,54 @@ def test_widening_template_limits_names_the_marigold_template_to_refit(
     capture(page, theme, "template-rendering-refit")
 
 
-def test_the_custom_designs_panel_saves_a_setting_and_a_buyer_message(
+def test_the_custom_designs_section_saves_the_order_policy_and_the_kittl_reserve(
     page,
     expect,
     calibrator_server: str,
     workspace_root: Path,
     theme: str,
 ) -> None:
-    """Plan PR 20 through the built page: custom designs values, the Kittl reserve among them,
-    land in ``settings.yaml`` and a buyer message's text in its ``common-copy/`` file, front
-    matter kept."""
+    """Through the built page: an Orders value and the Design agent's Kittl reserve land in
+    ``settings.yaml``, and the balances the last design run recorded are shown."""
     path = Workspace.discover(root_override=workspace_root).settings_file()
+    run = workspace_root / "orders" / "3301" / "runs" / "3301-1"
+    run.mkdir(parents=True)
+    seen = {
+        "seen_at": "2026-12-03T10:00:00+00:00",
+        "kittl": {
+            "remaining": 412,
+            "expires": (datetime.now(UTC) + timedelta(days=18)).isoformat(),
+        },
+        "kie": {"credits": 1840},
+        "providers": ["kittl", "kie"],
+        "reason": "Kittl stays first.",
+    }
+    (run / "providers.json").write_bytes(json.dumps(seen).encode())
     open_settings(page, calibrator_server, theme)
     page.get_by_role("link", name="Custom designs").click()
     panel = page.get_by_role("region", name="Custom designs")
-    expect(panel).to_contain_text("3 to 7 business days, made to order")
+    expect(panel).to_contain_text("Buyer messages are set on each custom listing.")
+    expect(panel).to_contain_text("3 to 7 business days")
     capture(page, theme, "custom-designs")
 
+    reply = panel.get_by_role("textbox", name="Reply within, hours")
     with page.expect_response(is_save) as saved:
-        panel.get_by_label("Reply within (hours)").fill("12")
-        panel.get_by_label("Reply within (hours)").blur()
+        reply.fill("12")
+        reply.blur()
     assert saved.value.ok
     assert Settings.load(path).custom_designs.reply_within_hours == 12
+    expect(panel).to_contain_text("After 12 hours, no reply")
 
+    panel.get_by_role("tab", name="Design agent").click()
     # Kittl first by default, keeping 10 credits a day for the seller's own Kittl work.
-    expect(panel.get_by_label("Provider order")).to_have_value("kittl,kie")
-    reserve = panel.get_by_label("Keep for using Kittl yourself (credits per day)")
+    expect(panel.get_by_role("radio", name="Kittl, then Kie")).to_be_checked()
+    kittl = panel.get_by_role("group", name="Kittl")
+    expect(kittl).to_contain_text("412 credits left")
+    expect(kittl).to_contain_text("seen in the last run")
+    expect(panel.get_by_role("group", name="Kie")).to_contain_text("1,840 credits left")
+    expect(panel.get_by_role("textbox", name="Spend per run, US dollars")).to_have_value("0.60")
+    capture(page, theme, "custom-designs-agent")
+    reserve = panel.get_by_role("textbox", name="Kittl credits kept a day")
     expect(reserve).to_have_value("10")
     with page.expect_response(is_save) as saved:
         reserve.fill("4")
@@ -307,14 +330,20 @@ def test_the_custom_designs_panel_saves_a_setting_and_a_buyer_message(
     assert saved.value.ok
     assert Settings.load(path).custom_designs.kittl_reserve_per_day == 4
 
-    messages = page.get_by_role("region", name="Buyer messages")
-    proof = messages.get_by_label("Proof", exact=True)
-    proof.fill("Hi {buyer_first_name}, here is your proof.")
-    proof.blur()
-    expect(messages.get_by_role("status")).to_have_text("Saved")
-    text = (workspace_root / "common-copy" / "buyer-message-proof.md").read_text(encoding="utf-8")
-    assert text.startswith("---\ntitle: Proof\n")
-    assert text.endswith("---\nHi {buyer_first_name}, here is your proof.\n")
+
+def test_the_custom_designs_section_fits_a_phone(
+    phone_page, expect, calibrator_server: str
+) -> None:
+    """Upright, the tabs and the cards fit the width: nothing scrolls sideways."""
+    phone_page.goto(f"{calibrator_server}/admin?section=custom")
+    panel = phone_page.get_by_role("region", name="Custom designs")
+    expect(panel.get_by_role("textbox", name="Reply within, hours")).to_be_visible()
+    panel.get_by_role("tab", name="Design agent").click()
+    expect(panel.get_by_role("radio", name="Kie only")).to_be_visible()
+    widths = phone_page.evaluate(
+        "() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]"
+    )
+    assert widths[0] <= widths[1]
 
 
 def test_the_custom_designs_panel_sets_up_the_t3_project(
@@ -324,12 +353,13 @@ def test_the_custom_designs_panel_sets_up_the_t3_project(
     workspace_root: Path,
     theme: str,
 ) -> None:
-    """Next to the T3 project field: what the design runs' T3 project lacks, then Set up writes
-    the skill link, the repo note and ``.claude/settings.json``'s env. The fake host has no
-    ``t3``, which Set up can't fix, so that one gap stays."""
+    """On the Design agent tab: what the design runs' T3 project lacks, then Set up writes the
+    skill link, the repo note and ``.claude/settings.json``'s env. The fake host has no ``t3``,
+    which Set up can't fix, so that one gap stays."""
     open_settings(page, calibrator_server, theme)
     page.get_by_role("link", name="Custom designs").click()
-    setup = page.get_by_role("group", name="T3 project setup")
+    page.get_by_role("tab", name="Design agent").click()
+    setup = page.get_by_role("region", name="T3 project")
     expect(setup).to_contain_text("AGENTS.md doesn't name the etsy-listings repo.")
     capture(page, theme, "t3-project-missing")
 

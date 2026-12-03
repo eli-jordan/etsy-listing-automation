@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "name": "custom-designs-admin",
+  "auto": false,
+  "order": 91,
+  "title": "Custom designs settings and buyer messages",
+  "description": "Admin → Custom designs (V3 tabs, clickable: Orders, Design agent) and a custom listing's Buyer messages tab (clickable). Explored variations below.",
+  "layout": {
+    "rows": [
+      [
+        "listing-buyer-messages",
+        {
+          "space": 3
+        },
+        "custom-designs-admin"
+      ]
+    ],
+    "scenes": {
+      "custom-designs-admin": {
+        "rows": [
+          [
+            "v3-5-prototype"
+          ],
+          {
+            "space": 3
+          },
+          [
+            "v1-1-everyday",
+            "v1-2-needs-setup",
+            "v1-3-advanced-open",
+            "v1-4-edit-message",
+            "v1-5-phone"
+          ],
+          [
+            "v2-1-healthy",
+            "v2-2-needs-attention",
+            "v2-3-message-sheet",
+            "v2-4-phone"
+          ],
+          [
+            "v3-1-orders",
+            "v3-2-design-agent",
+            "v3-3-buyer-messages",
+            "v3-4-phone"
+          ]
+        ]
+      },
+      "listing-buyer-messages": {
+        "rows": [
+          [
+            "prototype",
+            "phone"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "custom-designs-admin/v1-1-everyday"
+    },
+    {
+      "frame": "custom-designs-admin/v1-2-needs-setup"
+    },
+    {
+      "frame": "custom-designs-admin/v1-3-advanced-open"
+    },
+    {
+      "frame": "custom-designs-admin/v1-4-edit-message"
+    },
+    {
+      "frame": "custom-designs-admin/v1-5-phone"
+    },
+    {
+      "frame": "custom-designs-admin/v2-1-healthy"
+    },
+    {
+      "frame": "custom-designs-admin/v2-2-needs-attention"
+    },
+    {
+      "frame": "custom-designs-admin/v2-3-message-sheet"
+    },
+    {
+      "frame": "custom-designs-admin/v2-4-phone"
+    },
+    {
+      "frame": "custom-designs-admin/v3-1-orders"
+    },
+    {
+      "frame": "custom-designs-admin/v3-2-design-agent"
+    },
+    {
+      "frame": "custom-designs-admin/v3-3-buyer-messages"
+    },
+    {
+      "frame": "custom-designs-admin/v3-4-phone"
+    },
+    {
+      "frame": "custom-designs-admin/v3-5-prototype"
+    },
+    {
+      "frame": "listing-buyer-messages/prototype"
+    },
+    {
+      "frame": "listing-buyer-messages/phone"
+    }
+  ]
+}

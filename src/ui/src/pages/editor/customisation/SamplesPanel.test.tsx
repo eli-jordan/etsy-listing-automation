@@ -39,6 +39,7 @@ const SHAPE: CustomQuestion = {
 const custom = (questions: CustomQuestion[] = [PHOTO, NAME]): CustomListing => ({
   brief: "A woodcut of the {subject}.",
   style_reference: null,
+  messages: {},
   questions,
   proofs: [{ model: "nano-banana-2.1" }, { model: "gpt-image-2" }],
   proof_mockup: { template: "folded", position: null },

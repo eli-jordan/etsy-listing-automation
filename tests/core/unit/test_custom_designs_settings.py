@@ -28,8 +28,6 @@ def test_an_absent_or_empty_section_takes_the_defaults(text: str) -> None:
     assert (custom.design_runs.provider, custom.design_runs.model) == (None, None)
     assert custom.design_runs.options == {}
     assert (custom.budget.max_generations, str(custom.budget.max_spend)) == (8, "0.60")
-    assert custom.upscaler.model == "realesrgan-x4plus"  # the upscaler spike (plan PR 16)
-    assert custom.print_files.semi_transparent_limit == 0.025  # engraving styles pass
     assert custom.providers == ["kittl", "kie"]  # Kie when Kittl is out of credits
     assert custom.kittl_reserve_per_day == 10  # credits a day kept for using Kittl by hand
     assert custom.messages == {
@@ -112,11 +110,17 @@ def test_a_bad_value_is_refused(line: str, key: str) -> None:
         Settings.from_text(PATH, "custom_designs:\n  " + line + "\n")
 
 
-def test_the_upscaler_model_is_one_the_pinned_release_ships() -> None:
-    def model(name: str) -> str:
-        text = f"custom_designs:\n  upscaler:\n    model: {name}\n"
-        return Settings.from_text(PATH, text).custom_designs.upscaler.model
+def test_an_older_file_with_the_print_file_keys_still_loads_without_them() -> None:
+    """The upscaler model and the semi-transparency limit left settings for constants."""
+    text = """custom_designs:
+  free_revisions: 3
+  upscaler:
+    model: realesrgan-x4plus-anime
+  print_files:
+    semi_transparent_limit: 0.01
+"""
+    custom = Settings.from_text(PATH, text).custom_designs
 
-    assert model("realesrgan-x4plus-anime") == "realesrgan-x4plus-anime"
-    with pytest.raises(ConfigLoadError, match=re.escape("custom_designs.upscaler.model")):
-        model("ultrasharp-4x")
+    assert custom.free_revisions == 3
+    assert "upscaler" not in custom.model_dump()
+    assert "print_files" not in custom.model_dump()

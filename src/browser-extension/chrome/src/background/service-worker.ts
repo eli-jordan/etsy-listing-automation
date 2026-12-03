@@ -115,14 +115,18 @@ async function status(): Promise<Status> {
     chrome.alarms.get(HOURLY_ALARM),
   ]);
   let detail: string | null = null;
+  let needsYou: Status["needsYou"] = null;
   try {
-    const { version } = await (await app()).version();
+    const client = await app();
+    const { version } = await client.version();
     if (version && version !== LOADED) detail = "Updating to the app's build";
+    else needsYou = (await client.needsYou().catch(() => null))?.orders ?? null;
   } catch (error) {
     detail = describe(error);
   }
   const connected = detail === null || detail.startsWith("Updating");
-  return { build: LOADED, appUrl: url, connected, detail, hourly: hourlyResult ?? null, nextHourly: alarm?.scheduledTime ?? null };
+  const nextHourly = alarm?.scheduledTime ?? null;
+  return { build: LOADED, appUrl: url, connected, detail, hourly: hourlyResult ?? null, nextHourly, needsYou };
 }
 
 const OK = { ok: true } as const;

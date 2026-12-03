@@ -29,6 +29,7 @@ function custom(over: Partial<CustomListing> = {}): CustomListing {
   return {
     brief: "A woodcut badge of the {subject}.",
     style_reference: "./style-reference.png",
+    messages: {},
     questions: [],
     proofs: [{ model: "nano-banana-2.1" }],
     proof_mockup: { template: "folded", position: null },

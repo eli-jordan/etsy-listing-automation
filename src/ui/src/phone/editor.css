@@ -1147,3 +1147,23 @@
     font-size: 12px;
   }
 }
+
+/* — the Buyer messages tab: one column, thumb-sized rows — */
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .bm-detail {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .bm-split,
+  .bm-source {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bm-shared {
+    flex-wrap: wrap;
+  }
+
+  .bm-item {
+    min-height: 44px;
+  }
+}

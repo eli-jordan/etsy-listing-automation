@@ -10,13 +10,18 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.buyer_messages import (
+    PLACEHOLDERS,
     BuyerMessageError,
+    Segment,
     draft_buyer_message,
     fill_buyer_message,
+    fill_segments,
+    placeholders_for,
     reply_within_text,
     seed_buyer_messages,
 )
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
+from etsy_listings.core.config.custom_listing import CustomListing, CustomQuestion, MessageSource
 from etsy_listings.core.workspace.workspace import Workspace
 
 ORDER = {
@@ -134,13 +139,95 @@ def test_the_sellers_edited_template_is_used(workspace: Workspace) -> None:
     assert message == "Hey Sam, any thoughts?"
 
 
-def test_a_template_of_another_kind_is_refused(workspace: Workspace) -> None:
+def test_a_file_written_for_another_kind_serves_this_one(workspace: Workspace) -> None:
     settings = CustomDesignsSettings(
         messages={"reminder": "common-copy/buyer-message-printing-notice.md"}
     )
 
-    with pytest.raises(BuyerMessageError, match="printing-notice"):
-        draft_buyer_message(workspace, "reminder", ORDER, settings=settings)
+    message = draft_buyer_message(workspace, "reminder", ORDER, settings=settings)
+
+    assert "printing" in message
+
+
+def _custom(**messages: MessageSource) -> CustomListing:
+    return CustomListing(
+        questions=[
+            CustomQuestion(id="photo", type="photo", label="Photo", fills="subject"),
+            CustomQuestion(id="name", type="text", label="Name on the shirt", fills="name"),
+            CustomQuestion(
+                id="badge", type="choice", label="Badge colour", options=["gold"], fills="badge"
+            ),
+        ],
+        messages=messages,
+    )
+
+
+def test_a_listing_without_its_own_messages_drafts_the_shop_default(workspace: Workspace) -> None:
+    message = draft_buyer_message(
+        workspace, "proof", ORDER, settings=CustomDesignsSettings(), custom=_custom()
+    )
+
+    assert "Western Badge Tee (Black, size L)" in message
+
+
+def test_a_listings_own_text_fills_its_question_placeholders(workspace: Workspace) -> None:
+    custom = _custom(proof=MessageSource(text="Hi {buyer_first_name}\nThe banner reads {name}."))
+    values = {**ORDER, "name": "BISCUIT"}
+
+    message = draft_buyer_message(
+        workspace, "proof", values, settings=CustomDesignsSettings(), custom=custom
+    )
+
+    assert message == "Hi Sam\nThe banner reads BISCUIT."
+
+
+def test_a_question_placeholder_without_an_answer_drops_its_line(workspace: Workspace) -> None:
+    custom = _custom(proof=MessageSource(text="Hi {buyer_first_name}\nThe banner reads {name}."))
+
+    message = draft_buyer_message(
+        workspace, "proof", ORDER, settings=CustomDesignsSettings(), custom=custom
+    )
+
+    assert message == "Hi Sam"
+
+
+def test_a_listing_can_name_any_buyer_message_file(workspace: Workspace) -> None:
+    custom = _custom(reminder=MessageSource(ref="common-copy/buyer-message-printing-notice.md"))
+
+    message = draft_buyer_message(
+        workspace, "reminder", ORDER, settings=CustomDesignsSettings(), custom=custom
+    )
+
+    assert "printing" in message
+
+
+def test_a_placeholder_this_listing_lacks_is_refused(workspace: Workspace) -> None:
+    custom = _custom(proof=MessageSource(text="Your {pet_colour} badge"))
+
+    with pytest.raises(BuyerMessageError, match="pet_colour"):
+        draft_buyer_message(
+            workspace, "proof", ORDER, settings=CustomDesignsSettings(), custom=custom
+        )
+
+
+def test_a_photo_question_is_no_placeholder() -> None:
+    assert placeholders_for(_custom()) == PLACEHOLDERS | {"name", "badge"}
+
+
+def test_fill_segments_say_which_text_a_placeholder_filled() -> None:
+    filled = fill_segments("Hi {buyer_first_name}!\n{subject_name} is ready.", ORDER)
+
+    assert filled.lines[0] == (Segment("Hi "), Segment("Sam", "buyer_first_name"), Segment("!"))
+    assert filled.dropped == 0
+
+
+def test_fill_segments_count_the_lines_left_out() -> None:
+    template = "Hi {buyer_first_name}\n\nFor {subject_name}.\n\nBye"
+
+    filled = fill_segments(template, {"buyer_first_name": "Sam"})
+
+    assert filled.text == "Hi Sam\n\nBye"
+    assert filled.dropped == 1
 
 
 def test_seeding_keeps_a_template_the_seller_edited(workspace_root: Path) -> None:
