@@ -12,6 +12,15 @@ function setup(over: Partial<SendFlowDeps> = {}) {
   return { flow: sendFlow(deps), deps, calls, clock };
 }
 
+/** Etsy shows message times to the minute; these are minutes past 11:00 on Dec 3. */
+const minute = (m: number) => new Date(Date.UTC(2026, 11, 3, 11, m)).toISOString();
+const sellerAt = (id: string, m: number, text = "ok") => ({ ...seller(id, text), at: minute(m) });
+const s1 = sellerAt("s1", 0);
+const s2 = sellerAt("s2", 5);
+const s3 = sellerAt("s3", 10);
+/** A shipping note from weeks before, which Etsy renders only once the seller scrolls up. */
+const nov8 = { ...seller("seller-nov8", "Shipped today!"), at: "2026-11-08T15:30:00.000Z" };
+
 const sends = (calls: [string, unknown][]) =>
   calls.filter(([name]) => name === "sent").map(([, body]) => body as { message_id: string; kind: string | null });
 
@@ -19,54 +28,54 @@ describe("capturing a conversation", () => {
   it("reports what the page shows, and its count for the zero-capture alert", async () => {
     const { flow, calls } = setup();
 
-    await flow.captured(RECEIPT, [buyer("1"), seller("s1")]);
+    await flow.captured(RECEIPT, [buyer("1"), s1]);
     await flow.captured(null, []);
 
     expect(calls).toEqual([
       ["health", { page: "conversation", messages: 2 }],
-      ["messages", { receipt: RECEIPT, messages: [buyer("1"), seller("s1")] }],
+      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1] }],
       ["health", { page: "conversation", messages: 0 }],
     ]);
   });
 
   it("reports the seller's message after Insert proof as that proof, before the capture", async () => {
     const { flow, calls } = setup();
-    await flow.insertStarted(RECEIPT, [buyer("1"), seller("s1")]);
+    await flow.insertStarted(RECEIPT, [buyer("1"), s1]);
     await flow.insertEnded(RECEIPT, "proof", true);
     calls.length = 0;
 
     const proof = { ...seller("s2", "Here is the proof"), at: "2026-12-03T11:05:00.000Z" };
-    const report = await flow.captured(RECEIPT, [buyer("1"), seller("s1"), proof]);
+    const report = await flow.captured(RECEIPT, [buyer("1"), s1, proof]);
 
     expect(calls.slice(1)).toEqual([
       ["sent", { receipt: RECEIPT, message_id: "s2", kind: "proof", text: "Here is the proof", at: proof.at }],
-      ["messages", { receipt: RECEIPT, messages: [buyer("1"), seller("s1"), proof] }],
+      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1, proof] }],
     ]);
     expect(report.sent).toEqual([{ id: "s2", kind: "proof" }]);
 
     calls.length = 0;
-    await flow.captured(RECEIPT, [buyer("1"), seller("s1"), proof, seller("s3")]);
-    expect(calls[1]).toEqual(["sent", { receipt: RECEIPT, message_id: "s3", kind: null, text: "ok", at: null }]);
+    await flow.captured(RECEIPT, [buyer("1"), s1, proof, s3]);
+    expect(calls[1]).toEqual(["sent", { receipt: RECEIPT, message_id: "s3", kind: null, text: "ok", at: s3.at }]);
   });
 
   it("treats the seller messages it first sees as history, not as new sends", async () => {
     const { flow, calls } = setup();
-    await flow.captured(RECEIPT, [seller("s1"), buyer("1")]);
+    await flow.captured(RECEIPT, [s1, buyer("1")]);
     expect(calls.map(([name]) => name)).toEqual(["health", "messages"]);
   });
 
   it("keeps a send it couldn't report, to report it next time", async () => {
     const store = memoryStore();
-    await sendFlow({ app: fakeApp().app, store }).captured(RECEIPT, [seller("s1")]);
+    await sendFlow({ app: fakeApp().app, store }).captured(RECEIPT, [s1]);
     const down = fakeApp({
       sent: async () => {
         throw new Error("not reachable");
       },
     });
-    await expect(sendFlow({ app: down.app, store }).captured(RECEIPT, [seller("s1"), seller("s2")])).rejects.toThrow();
+    await expect(sendFlow({ app: down.app, store }).captured(RECEIPT, [s1, s2])).rejects.toThrow();
 
     const { app, calls } = fakeApp();
-    await sendFlow({ app, store }).captured(RECEIPT, [seller("s1"), seller("s2")]);
+    await sendFlow({ app, store }).captured(RECEIPT, [s1, s2]);
     expect(sends(calls)).toHaveLength(1);
   });
 
@@ -95,12 +104,12 @@ describe("the send flow", () => {
   it("ends the hand-off once its send is captured, whichever capture finds it", async () => {
     const { flow, deps } = setup();
     await flow.handedOff(RECEIPT, "proof");
-    await flow.insertStarted(RECEIPT, [seller("s1")]);
+    await flow.insertStarted(RECEIPT, [s1]);
     await flow.insertEnded(RECEIPT, "proof", true);
 
     // The hourly check's background tab, not the panel, sees the Send.
     const hourly = sendFlow({ app: fakeApp().app, store: deps.store, now: deps.now });
-    const report = await hourly.captured(RECEIPT, [seller("s1"), seller("s2")]);
+    const report = await hourly.captured(RECEIPT, [s1, s2]);
 
     expect(report.sent).toEqual([{ id: "s2", kind: "proof" }]);
     expect(await flow.kindFor(RECEIPT)).toBeUndefined();
@@ -109,9 +118,9 @@ describe("the send flow", () => {
   it("keeps the hand-off when the seller sends a message of their own", async () => {
     const { flow, calls } = setup();
     await flow.handedOff(RECEIPT, "proof");
-    await flow.captured(RECEIPT, [seller("s1")]);
+    await flow.captured(RECEIPT, [s1]);
 
-    await flow.captured(RECEIPT, [seller("s1"), seller("s2")]);
+    await flow.captured(RECEIPT, [s1, s2]);
 
     expect(sends(calls)).toMatchObject([{ message_id: "s2", kind: null }]);
     expect(await flow.kindFor(RECEIPT)).toBe("proof");
@@ -121,9 +130,9 @@ describe("the send flow", () => {
     const { flow, calls } = setup();
 
     // Never captured before: without the capture, s1 would be taken for the proof's Send.
-    await flow.insertStarted(RECEIPT, [buyer("1"), seller("s1")]);
+    await flow.insertStarted(RECEIPT, [buyer("1"), s1]);
     await flow.insertEnded(RECEIPT, "proof", true);
-    await flow.captured(RECEIPT, [buyer("1"), seller("s1"), seller("s2")]);
+    await flow.captured(RECEIPT, [buyer("1"), s1, s2]);
 
     expect(calls.map(([name]) => name).slice(0, 2)).toEqual(["health", "messages"]);
     expect(sends(calls)).toMatchObject([{ message_id: "s2", kind: "proof" }]);
@@ -137,7 +146,7 @@ describe("the send flow", () => {
     });
     const { flow } = setup({ app: down.app });
 
-    await expect(flow.insertStarted(RECEIPT, [seller("s1")])).rejects.toThrow("Failed to fetch");
+    await expect(flow.insertStarted(RECEIPT, [s1])).rejects.toThrow("Failed to fetch");
     expect(await flow.inserting()).toBe(false);
   });
 
@@ -163,36 +172,113 @@ describe("the send flow", () => {
     ["failed", async (flow: SendFlow) => flow.insertEnded(RECEIPT, "proof", false)],
   ])("takes the seller's next message as their own after an insert that %s", async (_, end) => {
     const { flow, calls } = setup();
-    await flow.insertStarted(RECEIPT, [seller("s1")]);
+    await flow.insertStarted(RECEIPT, [s1]);
     await end(flow);
 
-    await flow.captured(RECEIPT, [seller("s1"), seller("s2")]);
+    await flow.captured(RECEIPT, [s1, s2]);
 
     expect(sends(calls)).toMatchObject([{ message_id: "s2", kind: null }]);
   });
 
   it("forgets an insert the seller never sent", async () => {
     const { flow, calls, clock } = setup();
-    await flow.insertStarted(RECEIPT, [seller("s1")]);
+    await flow.insertStarted(RECEIPT, [s1]);
     await flow.insertEnded(RECEIPT, "proof", true);
 
     clock.t += KEPT_MS;
-    await flow.captured(RECEIPT, [seller("s1"), seller("s2")]);
+    await flow.captured(RECEIPT, [s1, s2]);
 
     expect(sends(calls)).toMatchObject([{ message_id: "s2", kind: null }]);
   });
 
   it("counts an insert for one Send only", async () => {
     const { flow, calls } = setup();
-    await flow.insertStarted(RECEIPT, [seller("s1")]);
+    await flow.insertStarted(RECEIPT, [s1]);
     await flow.insertEnded(RECEIPT, "proof", true);
 
-    await flow.captured(RECEIPT, [seller("s1"), seller("s2"), seller("s3")]);
+    await flow.captured(RECEIPT, [s1, s2, s3]);
 
     expect(sends(calls)).toMatchObject([
       { message_id: "s2", kind: "proof" },
       { message_id: "s3", kind: null },
     ]);
+  });
+});
+
+describe("telling a new send from history", () => {
+  it("takes an older message that appears on scroll for history", async () => {
+    const { flow, calls } = setup();
+    await flow.captured(RECEIPT, [buyer("1"), s1, s2]);
+
+    const report = await flow.captured(RECEIPT, [nov8, buyer("1"), s1, s2]);
+
+    expect(sends(calls)).toEqual([]);
+    expect(report.sent).toEqual([]);
+    expect(calls.at(-1)).toEqual(["messages", { receipt: RECEIPT, messages: [nov8, buyer("1"), s1, s2] }]);
+  });
+
+  it("takes a known message whose id changed for history", async () => {
+    const { flow, calls } = setup();
+    await flow.captured(RECEIPT, [s1, buyer("1"), s2]);
+
+    // Its shown day or time read differently, so it hashed to another id.
+    await flow.captured(RECEIPT, [{ ...s1, id: "s1-relabelled" }, buyer("1"), { ...s2, id: "s2-relabelled" }]);
+
+    expect(sends(calls)).toEqual([]);
+  });
+
+  it("takes a message it can't date for history", async () => {
+    const { flow, calls } = setup();
+    await flow.captured(RECEIPT, [s1]);
+
+    await flow.captured(RECEIPT, [s1, seller("s2")]);
+
+    expect(sends(calls)).toEqual([]);
+  });
+
+  it("reports a newer message the seller typed by hand", async () => {
+    const { flow, calls } = setup();
+    await flow.captured(RECEIPT, [buyer("1"), s1]);
+
+    await flow.captured(RECEIPT, [nov8, buyer("1"), s1, s2]);
+
+    expect(sends(calls)).toEqual([{ receipt: RECEIPT, message_id: "s2", kind: null, text: "ok", at: s2.at }]);
+  });
+
+  it("reports a message sent in the same minute as the last one it saw", async () => {
+    const { flow, calls } = setup();
+    const question = { ...buyer("2", "Can you do blue?"), at: minute(5) };
+    await flow.captured(RECEIPT, [s1, question]);
+
+    const yes = sellerAt("s2", 5, "Yes!");
+    await flow.captured(RECEIPT, [s1, question, yes]);
+    const more = sellerAt("s3", 5, "Proof soon");
+    await flow.captured(RECEIPT, [s1, question, { ...yes, id: "s2-relabelled" }, more]);
+
+    expect(sends(calls)).toMatchObject([{ message_id: "s2" }, { message_id: "s3" }]);
+  });
+
+  it("gives the insert to the proof's Send, not to an older message loaded with it", async () => {
+    const { flow, calls } = setup();
+    await flow.insertStarted(RECEIPT, [buyer("1"), s1]);
+    await flow.insertEnded(RECEIPT, "proof", true);
+
+    const proof = sellerAt("s2", 5, "Here is the proof");
+    const report = await flow.captured(RECEIPT, [nov8, buyer("1"), s1, proof]);
+
+    expect(report.sent).toEqual([{ id: "s2", kind: "proof" }]);
+    expect(sends(calls)).toHaveLength(1);
+  });
+
+  it("finds the proof's Send on a thread an earlier build captured", async () => {
+    const store = memoryStore();
+    await store.set(`seen:${RECEIPT}`, ["s1"]);
+    await store.set(`inserted:${RECEIPT}`, { kind: "proof", at: Date.now() });
+    const { app, calls } = fakeApp();
+
+    await sendFlow({ app, store }).captured(RECEIPT, [nov8, s1, s2]);
+
+    expect(sends(calls)).toMatchObject([{ message_id: "s2", kind: "proof" }]);
   });
 });
 
