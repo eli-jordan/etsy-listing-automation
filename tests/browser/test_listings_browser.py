@@ -68,6 +68,7 @@ def test_create_name_and_autosave_a_listing(page, workspace_root: Path) -> None:
 
     page.goto(page.url.rsplit("/", 1)[0] + "/listings")
     page.get_by_role("button", name="+ New listing").click()
+    page.get_by_role("menuitem", name="Stock listing").click()
 
     # There is no create *form* -- this is the editor, on a draft the server
     # built (`GET /api/listing-draft`) with nothing chosen. Waiting for the
