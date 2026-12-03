@@ -255,21 +255,33 @@ def print_file_ready(store: OrderStore, receipt: int, *, at: datetime) -> Order:
     return _move(store, receipt, "print_file_ready", at, lambda o: _to(o, "finishing"))
 
 
-def printify_status(
+def printify_status(  # noqa: PLR0913 -- the order, the status and Printify's two ids for it
     store: OrderStore,
     receipt: int,
     *,
     status: PrintifyStatus,
     printify_order_id: str,
     at: datetime,
+    label: str | None = None,
 ) -> Order:
+    """The Printify order is on hold (created, or found by its external id) or in production
+    (the seller approved it in Printify). ``label`` is Printify's own number for it."""
     target: Status = "on_hold_in_printify" if status == "on_hold" else "in_production"
+
+    def decide(order: Order) -> Order:
+        return _to(
+            order,
+            target,
+            printify_order_id=printify_order_id,
+            printify_order_label=label or order.printify_order_label,
+        )
+
     return _move(
         store,
         receipt,
         f"printify_status {status}",
         at,
-        lambda o: _to(o, target, printify_order_id=printify_order_id),
+        decide,
         printify_order_id=printify_order_id,
     )
 

@@ -53,3 +53,14 @@ def approved_order(store: OrderStore, receipt: int, design: bytes) -> None:
     transitions.reply_classified(
         store, receipt, classification="approval", at=AT - timedelta(hours=1), settings=SETTINGS
     )
+
+
+def finishing_order(store: OrderStore, receipt: int, design: bytes) -> bytes:
+    """An approved order whose print file passed its gates (``finishing``): the bytes in
+    ``print/print.png``, what fulfilment step 4 uploads."""
+    approved_order(store, receipt, design)
+    folder = store.workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / layout.ORDER_PRINT_FILE).write_bytes(design)
+    transitions.print_file_ready(store, receipt, at=AT)
+    return design

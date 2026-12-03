@@ -1,22 +1,30 @@
-"""Fulfilment steps 1 to 3: an approved order's print file (technical design, *Print files
-and fulfilment*; ADR-0068; plan PR 16).
+"""Fulfilment: an approved order's print file and its Printify order (technical design,
+*Print files and fulfilment*; ADR-0068; plan PRs 16 and 17).
 
 1. **Upscale** the approved version 4x with realesrgan-ncnn-vulkan.
 2. **Cut out** its key colour into the 4500x5400 print canvas.
 3. **Check** it with the print gates plus the semi-transparency share.
+4. **Upload** the print file to Printify and create the order on hold.
 
 A print file the design agent supplied with ``design print-file`` skips steps 1 and 2. A
-failed step blocks the order with its reason; the seller's **Retry now** returns it to
-``approved``, and the ``print_files`` job tries again. A passing print file moves the order
-to ``finishing``, where PR 17 uploads it and creates the Printify order.
+failed step blocks the order with its reason; the seller's **Retry now** returns it to the
+step, and the ``print_files`` job tries again. A passing print file moves the order to
+``finishing``, and step 4 to ``on_hold_in_printify``. Nothing here sends an order to
+production: the seller approves it in Printify (design.md, *Fulfilment*).
 """
 
 from __future__ import annotations
 
+import logging
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
+from etsy_listings.core.application.orders.printify_orders import (
+    PrintifyFulfilment,
+    cancel_printify_order,
+    place_printify_order,
+)
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.imaging.checks import print_gate_problems
 from etsy_listings.core.imaging.cutout import cut_out
@@ -25,6 +33,8 @@ from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
+
+logger = logging.getLogger(__name__)
 
 _CUT_FILE = "cut.png"
 """Step 2's output, renamed to the print file once it passes its gates."""
@@ -94,3 +104,24 @@ def _check(candidate: Path) -> None:
         raise _StepFailedError(str(exc)) from exc
     if problems:
         raise _StepFailedError(f"The print file failed its checks: {' '.join(problems)}")
+
+
+def fulfil_orders(
+    workspace: Workspace,
+    upscaler: Upscaler,
+    printify: PrintifyFulfilment,
+    *,
+    now: datetime,
+) -> None:
+    """The ``print_files`` job: each approved order's print file, then each finishing order's
+    Printify order, then the Printify orders cancelled orders left. An order that fails for a
+    reason that may pass (a timeout, Printify busy) is logged and tried again next run."""
+    make_print_files(workspace, upscaler, now=now)
+    for order in OrderStore(workspace).all():
+        try:
+            if order.status == "finishing":
+                place_printify_order(workspace, order.receipt, printify, at=now)
+            elif order.status == "cancelled" and order.printify_cancel_needed:
+                cancel_printify_order(workspace, order.receipt, printify, at=now)
+        except Exception:
+            logger.exception("order %s: Printify step failed; trying again next run", order.receipt)

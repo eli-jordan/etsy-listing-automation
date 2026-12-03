@@ -44,10 +44,10 @@ STATUSES: Final[tuple[Status, ...]] = get_args(Status)
 
 VersionRole = Literal["candidate", "sent", "approved"]
 
-BlockCause = Literal["t3_not_running", "provider", "run_failed", "print_file"]
+BlockCause = Literal["t3_not_running", "provider", "run_failed", "print_file", "printify"]
 """Why an order is blocked: T3 Code isn't running, no provider can run the model (credits
-or auth), a design run failed or passed its time limit (plan PR 8), or the print file failed
-a step (plan PR 16)."""
+or auth), a design run failed or passed its time limit (plan PR 8), the print file failed
+a step (plan PR 16), or Printify refused the upload or the order (plan PR 17)."""
 
 
 class _Frozen(BaseModel):
@@ -128,6 +128,12 @@ class Order(BaseModel):
     photo_problem: str | None = None
     """The photo check's sentence when it failed; the photo request quotes it."""
     printify_order_id: str | None = None
+    printify_order_label: str | None = None
+    """Printify's own number for the order (``app_order_id``, ``28877318.6``): what its order
+    list shows and searches by."""
+    printify_create_started: datetime | None = None
+    """When the app asked Printify to create the order. Set before the call, so a run after a
+    timeout or a crash looks the order up by external id before creating it (*Idempotency*)."""
     printify_cancel_needed: bool = False
     """Cancelled on Etsy while Printify may hold its order on hold; fulfilment cancels it
     there (plan PR 17)."""
