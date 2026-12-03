@@ -267,7 +267,8 @@ class FakePrintifyOrderClient(PrintifyOrderClient):
     """Printify's orders as spikes 3 and 4 saw them, held in memory (plan P4).
 
     A created order reads ``on-hold`` at once (the real one is ``pending`` for
-    up to 90 seconds first) and adds a product to ``products`` when given one,
+    up to 90 seconds first), is numbered ``<shop id>.<n>`` as Printify numbers
+    them, and adds a product to ``products`` when given one,
     titled as Printify titles it. Nothing moves an order to production but
     :meth:`submit`, the seller's click in Printify.
     """
@@ -293,6 +294,7 @@ class FakePrintifyOrderClient(PrintifyOrderClient):
         self._next += 1
         order = Order(
             id=f"fake-order-{self._next}",
+            app_order_id=f"{shop_id}.{self._next}",
             status="on-hold",
             line_items=tuple(self._line_item(spec, index) for index in range(len(spec.line_items))),
             metadata=OrderMetadata(order_type="api", shop_order_id=spec.external_id),

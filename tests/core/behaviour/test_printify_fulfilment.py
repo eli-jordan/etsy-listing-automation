@@ -274,7 +274,7 @@ def test_a_cancellation_cancels_the_on_hold_printify_order(
     assert printify.orders.cancelled == ["fake-order-1"]
     assert order.printify_cancel_needed is False
     notes = [e.payload.get("note") for e in store.events(RECEIPT) if e.kind == "app"]
-    assert "Cancelled Printify order fake-order-1 too." in notes
+    assert "Cancelled Printify order 28877318.1 too." in notes
 
 
 def test_a_cancellation_during_an_unresolved_create_cancels_what_the_lookup_finds(
@@ -305,5 +305,5 @@ def test_an_order_printify_already_makes_is_flagged_to_the_seller_not_cancelled(
     assert order.printify_cancel_needed is False
     [warning] = [e.payload for e in store.events(RECEIPT) if e.kind == "warning"]
     assert warning["title"] == (
-        "Printify order fake-order-1 is already in-production: cancel it in Printify yourself"
+        "Printify order 28877318.1 is already in-production: cancel it in Printify yourself"
     )
