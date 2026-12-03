@@ -19,6 +19,10 @@ import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
 import { AdminPage } from "./AdminPage";
 import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
 
+/** Its slowest tests take about 2.5 s alone, past vitest's 5 s default under
+ * `test:coverage` on a busy machine. */
+const SLOW_UNDER_COVERAGE = { timeout: 15_000 };
+
 /* Admin plan, PR 3: the Shop tab against a mocked HTTP surface. Each save
    is revision-checked server-side; these tests prove what the page sends,
    when, and what it shows for every answer. */
@@ -493,7 +497,7 @@ describe("How your items are made", () => {
   });
 });
 
-describe("Listing defaults", () => {
+describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
   it("saves a selector on blur, once, and not when unchanged", async () => {
     await openDefaults();
     const renewal = screen.getByLabelText("Renewal");
