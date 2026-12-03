@@ -1,0 +1,95 @@
+// The app's extension endpoints (PR 14), typed from the SPA's generated OpenAPI schema so a
+// changed route or field fails `npm run typecheck` (technical design, *Chrome extension*).
+// Only the service worker calls the app: a content script's fetch carries etsy.com's origin
+// and runs into CORS and Local Network Access (spike 6).
+import type { components, paths } from "../../../ui/src/api/schema";
+
+type Schemas = components["schemas"];
+export type ExtensionOrder = Schemas["ExtensionOrder"];
+export type CapturedMessage = Schemas["CapturedMessage"];
+export type CaptureReport = Schemas["CaptureReport"];
+export type MessageKind = Schemas["PanelMessage"]["kind"];
+export type Captured = Schemas["Captured"];
+export type Sent = Schemas["Sent"];
+type Stale = Schemas["StaleExtension"]["detail"];
+
+type Json<R> = R extends { content: { "application/json": infer B } } ? B : never;
+type Ok<Op> = Op extends { responses: { 200: infer R } } ? Json<R> : never;
+type Body<Op> = Op extends { requestBody: { content: { "application/json": infer B } } } ? B : never;
+
+type VersionOp = paths["/api/extension/version"]["get"];
+type OrderOp = paths["/api/extension/orders/{receipt}"]["get"];
+type MessagesOp = paths["/api/extension/messages"]["post"];
+type SentOp = paths["/api/extension/sent"]["post"];
+type HealthOp = paths["/api/extension/health"]["post"];
+type OrderQuery = NonNullable<OrderOp["parameters"]["query"]>;
+
+export const VERSION_HEADER = "X-Extension-Version";
+export const DEFAULT_APP_URL = "http://localhost:8000";
+export const MESSAGE_KINDS: readonly MessageKind[] = [
+  "proof",
+  "revised-proof",
+  "photo-request",
+  "reminder",
+  "printing-notice",
+];
+
+/** 409: the app has another build of the extension; reload to it (extension-updates.md). */
+export class StaleExtension extends Error {
+  constructor(readonly detail: Stale) {
+    super(detail.message);
+  }
+}
+
+/** 404: the receipt isn't a custom order the app knows. */
+export class NotCustomOrder extends Error {}
+
+export interface AppClient {
+  version(): Promise<Ok<VersionOp>>;
+  order(receipt: number, message?: OrderQuery["message"]): Promise<Ok<OrderOp>>;
+  messages(body: Body<MessagesOp>): Promise<Ok<MessagesOp>>;
+  sent(body: Body<SentOp>): Promise<Ok<SentOp>>;
+  health(body: Body<HealthOp>): Promise<Ok<HealthOp>>;
+  image(path: string): Promise<Blob>;
+}
+
+/** A route the schema has: a removed or renamed endpoint fails the type check. */
+const route = <P extends keyof paths>(path: P): P => path;
+
+export function appClient(base: string, build: string, fetcher: typeof fetch = fetch): AppClient {
+  const root = base.replace(/\/+$/, "");
+
+  async function call<T>(path: string, init: RequestInit = {}, checked = true): Promise<T> {
+    const headers = new Headers(init.headers);
+    if (checked) headers.set(VERSION_HEADER, build);
+    const res = await fetcher(root + path, { ...init, headers, cache: "no-store" });
+    if (res.status === 409 && checked) {
+      throw new StaleExtension(((await res.json()) as Schemas["StaleExtension"]).detail);
+    }
+    if (res.status === 404) throw new NotCustomOrder(path);
+    if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+    return (await res.json()) as T;
+  }
+
+  function post<T>(path: string, body: unknown): Promise<T> {
+    const init = { method: "POST", body: JSON.stringify(body) };
+    return call<T>(path, { ...init, headers: { "Content-Type": "application/json" } });
+  }
+
+  return {
+    version: () => call(route("/api/extension/version"), {}, false),
+    order: (receipt, message) =>
+      call(
+        route("/api/extension/orders/{receipt}").replace("{receipt}", String(receipt)) +
+          (message ? `?message=${message}` : ""),
+      ),
+    messages: (body) => post(route("/api/extension/messages"), body),
+    sent: (body) => post(route("/api/extension/sent"), body),
+    health: (body) => post(route("/api/extension/health"), body),
+    async image(path) {
+      const res = await fetcher(new URL(path, root + "/").toString(), { cache: "no-store" });
+      if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+      return res.blob();
+    },
+  };
+}

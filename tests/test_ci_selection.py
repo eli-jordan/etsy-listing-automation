@@ -122,7 +122,20 @@ def test_frontend_gate_runs_the_same_npm_scripts_in_ci_and_poe_check() -> None:
     assert {"check:api", "test:coverage", "test:design"} <= set(ci)
 
 
-# The six screenshot scenes are review artifacts, not regression tests (T11):
+def test_the_chrome_extension_gate_runs_the_same_scripts_in_ci_and_poe_check() -> None:
+    # G5 (customizable-designs plan): the extension's typecheck, lint and tests.
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    job = workflow["jobs"]["extension"]
+    ci = [script for step in job["steps"] for script in _npm_scripts(step.get("run", ""))]
+    gate = shlex.split(_poe_command("extension"))
+    assert gate[gate.index("--package") + 1] == "extension"
+    assert ci == gate[gate.index("--package") + 2 :] == ["typecheck", "lint", "test"]
+    assert job["defaults"]["run"]["working-directory"] == "src/browser-extension/chrome"
+    tasks = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["poe"]["tasks"]
+    assert "extension" in tasks["check"]
+
+
+# The screenshot scenes are review artifacts, not regression tests (T11):
 # they only assert that a PNG was written. They run when asked for by marker.
 CAPTURE_SCENES = {
     "test_capture_full_page_screenshot",

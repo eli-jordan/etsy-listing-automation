@@ -152,7 +152,8 @@ processing profile the app creates.
 | `design_runs.t3_project` | none | T3 project rooted at the workspace |
 | `design_runs.provider`, `model`, `options` | none | Passed to `t3 thread start` |
 | `budget.max_generations`, `budget.max_spend` | 8, 0.60 | Default per-run budget |
-| `upscaler.model` | from the spike | Real-ESRGAN model for print files |
+| `upscaler.model` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files |
+| `print_files.semi_transparent_limit` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8% |
 | `messages.<kind>` | the shop's defaults | Which common-copy file each message uses |
 
 `KIE_API_KEY` stays out of the app: the skill reads it from the workspace
@@ -445,6 +446,12 @@ After approval (`approved` → `finishing`), app code makes the print file:
 
 A failed step blocks the order with its reason. A print file supplied through
 `design print-file` skips steps 1 and 2.
+
+The upscaler has no CPU mode (upscaler-spike.md): on a machine without a working
+Vulkan GPU every print file blocks with a reason that says so and names the two
+ways on, a working GPU or a supplied print file. **Launch checklist:** confirm
+the seller's machine upscales one real print file. Its RTX 3070 does, in about
+20 s per design.
 
 The `printify_orders` job follows the order to `in_production` and
 `shipped`, and pushes each distinct tracking number to Etsy with

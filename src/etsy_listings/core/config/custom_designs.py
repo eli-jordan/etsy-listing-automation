@@ -60,6 +60,17 @@ class UpscalerSettings(BaseModel):
     the anime model merges (upscaler-spike.md, plan PR 16)."""
 
 
+class PrintFileSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    semi_transparent_limit: float = Field(0.025, gt=0, le=1)
+    """The share of a print file's alpha, measured at a fifth of the print canvas, that may be
+    neither clear nor opaque (fulfilment's step 3). The skill script's 0.5% flags every
+    engraving design, which reads 1.2-1.8% from its fine hatching rather than a soft cutout
+    (spike 7, finding 6; upscaler-spike.md). 2.5% lets engraving styles through for every
+    style and still refuses a glow or a feathered edge."""
+
+
 class CustomDesignsSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
 
@@ -73,6 +84,7 @@ class CustomDesignsSettings(BaseModel):
     design_runs: DesignRunSettings = Field(default_factory=DesignRunSettings)
     budget: DesignBudgetSettings = Field(default_factory=DesignBudgetSettings)
     upscaler: UpscalerSettings = Field(default_factory=UpscalerSettings)
+    print_files: PrintFileSettings = Field(default_factory=PrintFileSettings)
     messages: dict[BuyerMessageKind, str] = Field(
         default_factory=lambda: dict(DEFAULT_MESSAGE_REFS)
     )
@@ -81,6 +93,7 @@ class CustomDesignsSettings(BaseModel):
     _design_runs_absent = field_validator("design_runs", mode="before")(_absent_is_empty)
     _budget_absent = field_validator("budget", mode="before")(_absent_is_empty)
     _upscaler_absent = field_validator("upscaler", mode="before")(_absent_is_empty)
+    _print_files_absent = field_validator("print_files", mode="before")(_absent_is_empty)
 
     @field_validator("messages", mode="before")
     @classmethod

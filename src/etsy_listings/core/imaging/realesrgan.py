@@ -48,6 +48,16 @@ _SUPPLY_ONE: Final = (
     "Print files need a Vulkan-capable GPU (ADR-0068); supply one with "
     "`etsy-listings design print-file` instead."
 )
+_NO_GPU: Final = (
+    "This computer has no working Vulkan GPU, and realesrgan-ncnn-vulkan has no CPU mode, so "
+    "the app can't upscale any print file here. Update the graphics driver or run the app on a "
+    "machine with a Vulkan GPU, then press Retry now; or have the design agent supply this "
+    "order's print file with `etsy-listings design print-file` (*Work on this with an agent*), "
+    "then press Retry now."
+)
+"""ADR-0068, upscaler-spike.md finding 7: ``-g -1`` is refused, so there is no fallback."""
+_GPU_FAILURES: Final = ("invalid gpu device", "vkcreateinstance", "vkenumeratephysicaldevices")
+"""What the binary prints when Vulkan finds no usable device."""
 
 
 class UpscalerInstallError(UserFacingError):
@@ -241,6 +251,8 @@ class RealEsrganUpscaler:
             minutes = round(UPSCALE_SECONDS / 60)
             raise UpscaleError(f"Upscaling took longer than {minutes} minutes. {_SUPPLY_ONE}")
         if result.returncode != 0 or not target.is_file():
+            if any(failure in result.stderr.lower() for failure in _GPU_FAILURES):
+                raise UpscaleError(_NO_GPU)
             why = _last_message(result.stderr) or "it wrote no output"
             raise UpscaleError(f"Upscaling failed ({why}). {_SUPPLY_ONE}")
 

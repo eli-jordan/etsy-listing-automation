@@ -225,6 +225,36 @@ jobs:
       - name: vitest design prototypes
         run: npm run test:design
 
+  extension:
+    # G5 (customizable-designs plan): the Studio assist Chrome extension's type check against
+    # the generated OpenAPI schema, its lint and its Vitest suite. It never builds into a home
+    # folder; scripts/build_extension.py skips that on CI.
+    name: extension
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/browser-extension/chrome
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # Node 26's global localStorage shadows jsdom's in Vitest (AGENTS.md)
+          cache: npm
+          cache-dependency-path: src/browser-extension/chrome/package-lock.json
+
+      - name: install (locked)
+        run: npm ci
+
+      - name: tsc
+        run: npm run typecheck
+
+      - name: eslint
+        run: npm run lint
+
+      - name: vitest
+        run: npm run test
+
   browser:
     # Alongside the other gates, not after them. Waiting for them put the
     # windows test job and this one end to end on the critical path (~21 min

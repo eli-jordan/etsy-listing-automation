@@ -1,0 +1,31 @@
+// Every dependency on Etsy's markup. Mapped by spike 6 on 2026-12-01 (seller view, en-US):
+// Etsy's rows carry no data-* attributes, so capture leans on English screen-reader labels
+// and classes. When Etsy changes its page, this is the file to fix; the zero-capture health
+// report tells the app when that happens (ADR-0066, *Consequences*).
+export const SEL = {
+  // Inbox (/messages): cards in main#main-content > div.conversations-subapp (seen 2026-12-03)
+  inboxRow: 'a.convo-card-link[href^="/messages/"]', // class fragile; the href route is stable
+  srOnly: ".screen-reader-only", // "read message" / "unread message", "Date:", "Message:"
+  rowCheckbox: 'input[type="checkbox"][data-clg-id="WtCheckbox"]', // else any checkbox in the card
+  markUnread: /^mark (as )?unread$/i, // the toolbar's "Mark Unread", by text, label or tooltip
+
+  // Conversation (/messages/<id>)
+  messageList: ".scrolling-message-list", // one child per row
+  buyerBubble: '[id^="emoji-reaction-bubble-"]', // id carries Etsy's message id; buyer only
+  avatar: "img.convo-user-avatar-large", // on buyer rows only
+  timestamp: ".timestamp-color", // local time, "1:02 PM"
+  orderLink: '.buyer-info a[href*="/your/orders/"]', // "Ordered Dec 1 #<receipt>"
+
+  // Reply box
+  compose: 'textarea[placeholder="Type your reply"]', // its id is random per load
+  composeFallback: 'textarea[id^="message"]',
+  fileInput: 'input[type="file"][accept*="image"]', // single file; Etsy uploads at once
+  anyChip: 'button[aria-label^="Remove "]',
+  uploadError: "Something went wrong", // Etsy's banner, e.g. for a 32x32 image
+} as const;
+
+/** The pending attachment Etsy shows once it has uploaded a file. */
+export const chipFor = (name: string) =>
+  `button[aria-label="Remove ${name.replace(/["\\]/g, "\\$&")}"]`;
+
+export const LABEL = { date: "Date:", message: "Message:", unread: "unread" } as const;
