@@ -3,7 +3,6 @@ from fastapi.responses import JSONResponse
 
 from etsy_listings.core.ai.discovery import ModelCatalogs, ModelDiscovery
 from etsy_listings.core.application import (
-    buyer_messages,
     settings_save,
     template_position_impact,
     workspace_settings,
@@ -14,16 +13,10 @@ from etsy_listings.core.application.refusals import (
     SettingsRevisionConflictError,
 )
 from etsy_listings.core.clients.etsy.listings import CUSTOM_PROCESSING_DAYS
-from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.settings import PROVIDER_NAMES, AiProviderSettings, SettingsProblem
-from etsy_listings.core.workspace.common_copy import CommonCopyError
-from etsy_listings.core.workspace.revisions import RevisionConflictError
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.schemas import (
-    BuyerMessageSave,
-    BuyerMessagesResponse,
-    BuyerMessageTemplateBody,
     KittlBalance,
     ListingOutsideBody,
     ProcessingTime,
@@ -224,60 +217,6 @@ def read_provider_balances(request: Request) -> ProviderBalances:
         else KittlBalance(remaining=kittl.remaining, expires=kittl.expires),
         kie_credits=None if seen.kie is None else seen.kie.credits,
         kie_key_set=key_set,
-    )
-
-
-@router.get("/buyer-messages")
-def read_buyer_messages(request: Request) -> BuyerMessagesResponse:
-    workspace = request.app.state.workspace
-    try:
-        settings = workspace_settings.read_settings(workspace).settings.custom_designs
-    except ConfigLoadError as exc:
-        raise HTTPException(422, detail=str(exc)) from exc
-    return BuyerMessagesResponse(
-        placeholders=sorted(f"{{{name}}}" for name in buyer_messages.PLACEHOLDERS),
-        templates=[
-            _template(t) for t in buyer_messages.buyer_message_templates(workspace, settings)
-        ],
-    )
-
-
-@router.put(
-    "/buyer-messages/{kind}",
-    response_model=BuyerMessageTemplateBody,
-    responses={
-        412: {"model": SettingsSaveRefusal, "description": "The file changed since `revision`"},
-        422: {"model": SettingsSaveRefusal, "description": "A text it refuses"},
-    },
-)
-def save_buyer_message(
-    request: Request, kind: BuyerMessageKind, body: BuyerMessageSave
-) -> BuyerMessageTemplateBody | JSONResponse:
-    """The template's text, through ``common-copy/``; its front matter is kept."""
-    workspace = request.app.state.workspace
-    try:
-        settings = workspace_settings.read_settings(workspace).settings.custom_designs
-        saved = buyer_messages.save_buyer_message(
-            workspace, kind, body=body.body, expected_revision=body.revision, settings=settings
-        )
-    except RevisionConflictError as exc:
-        refusal = SettingsSaveRefusal(kind="stale", message=str(exc))
-        return JSONResponse(status_code=412, content=refusal.model_dump())
-    except (buyer_messages.BuyerMessageError, CommonCopyError, ConfigLoadError) as exc:
-        return _invalid(InvalidSettingsEditError({"body": str(exc)}))
-    return _template(saved)
-
-
-def _template(template: buyer_messages.BuyerMessageTemplate) -> BuyerMessageTemplateBody:
-    document = template.document
-    return BuyerMessageTemplateBody(
-        kind=template.kind,
-        ref=template.ref,
-        revision=template.revision,
-        title=None if document is None else document.title,
-        summary=None if document is None else document.summary,
-        body=None if document is None else document.body,
-        problem=template.problem,
     )
 
 

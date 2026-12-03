@@ -31,9 +31,7 @@ from etsy_listings.core.workspace.common_copy import (
     CommonCopyDocument,
     CommonCopyError,
     parse_common_copy,
-    require_target,
 )
-from etsy_listings.core.workspace.revisions import read_revisioned, replace_if_unchanged
 from etsy_listings.core.workspace.workspace import Workspace
 
 ORDER_PLACEHOLDERS: Final[dict[str, str]] = {
@@ -252,50 +250,6 @@ def default_template_text(kind: BuyerMessageKind) -> str:
     )
 
 
-@dataclass(frozen=True)
-class BuyerMessageTemplate:
-    """One kind's shop default as the Admin page edits it: the file ``settings`` names for it,
-    and the revision its next save must name."""
-
-    kind: BuyerMessageKind
-    ref: str
-    revision: str
-    document: CommonCopyDocument | None
-    problem: str | None = None
-    """Why the file can't be edited here (missing, or not a buyer message)."""
-
-
-def buyer_message_templates(
-    workspace: Workspace, settings: CustomDesignsSettings
-) -> list[BuyerMessageTemplate]:
-    return [
-        _read_template(workspace, kind, settings.messages[kind]) for kind in BUYER_MESSAGE_KINDS
-    ]
-
-
-def save_buyer_message(
-    workspace: Workspace,
-    kind: BuyerMessageKind,
-    *,
-    body: str,
-    expected_revision: str,
-    settings: CustomDesignsSettings,
-) -> BuyerMessageTemplate:
-    """The template's text replaced and its front matter kept, refused on an unknown
-    placeholder or a revision another save replaced (:class:`RevisionConflictError`). A default
-    template the workspace lacks is written whole."""
-    refuse_unknown_placeholders(body)
-    ref = settings.messages[kind]
-
-    def change(source: bytes) -> bytes:
-        text = source.decode("utf-8-sig") if source else _absent_text(ref)
-        _checked(ref, text)
-        return with_body(text, body).encode()
-
-    replace_if_unchanged(workspace.common_copy_file(ref), expected_revision, change, absent_ok=True)
-    return _read_template(workspace, kind, ref)
-
-
 def with_body(text: str, body: str) -> str:
     """``text``'s front matter over ``body``."""
     lines = text.splitlines()
@@ -303,28 +257,6 @@ def with_body(text: str, body: str) -> str:
     front = "\n".join(lines[: end + 1])
     message = body.strip("\n")
     return f"{front}\n{message}\n"
-
-
-def _read_template(workspace: Workspace, kind: BuyerMessageKind, ref: str) -> BuyerMessageTemplate:
-    source, revision = read_revisioned(workspace.common_copy_file(ref), absent_ok=True)
-    try:
-        text = source.decode("utf-8-sig") if source else _absent_text(ref)
-        return BuyerMessageTemplate(kind, ref, revision, _checked(ref, text))
-    except (BuyerMessageError, CommonCopyError) as exc:
-        return BuyerMessageTemplate(kind, ref, revision, None, problem=str(exc))
-
-
-def _absent_text(ref: str) -> str:
-    kind = seeded_kind(ref)
-    if kind is None:
-        raise BuyerMessageError(f"{ref!r}: file not found")
-    return default_template_text(kind)
-
-
-def _checked(ref: str, text: str) -> CommonCopyDocument:
-    document = parse_common_copy(ref, text)
-    require_target(ref, document, BUYER_MESSAGE_TARGET)
-    return document
 
 
 def seed_buyer_messages(root: Path) -> tuple[str, ...]:

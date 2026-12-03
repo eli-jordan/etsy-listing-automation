@@ -26,43 +26,6 @@ export interface paths {
     patch: operations["edit_settings_api_admin_settings_patch"];
     trace?: never;
   };
-  "/api/admin/settings/buyer-messages": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Read Buyer Messages */
-    get: operations["read_buyer_messages_api_admin_settings_buyer_messages_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/admin/settings/buyer-messages/{kind}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /**
-     * Save Buyer Message
-     * @description The template's text, through ``common-copy/``; its front matter is kept.
-     */
-    put: operations["save_buyer_message_api_admin_settings_buyer_messages__kind__put"];
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/admin/settings/models": {
     parameters: {
       query?: never;
@@ -4313,56 +4276,6 @@ export interface components {
         components["schemas"]["Point"],
         components["schemas"]["Point"],
       ];
-    };
-    /** BuyerMessageSave */
-    BuyerMessageSave: {
-      /** Body */
-      body: string;
-      /** Revision */
-      revision: string;
-    };
-    /** BuyerMessageTemplateBody */
-    BuyerMessageTemplateBody: {
-      /** Body */
-      body?: string | null;
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind:
-        | "proof"
-        | "revised-proof"
-        | "extra-revised-proof"
-        | "extra-revision-price"
-        | "photo-request"
-        | "reminder"
-        | "printing-notice";
-      /**
-       * Problem
-       * @description Why the file can't be edited on the Admin page; ``body`` is then empty.
-       */
-      problem?: string | null;
-      /**
-       * Ref
-       * @description The ``common-copy/`` file ``custom_designs.messages`` names for this kind.
-       */
-      ref: string;
-      /**
-       * Revision
-       * @description The file's revision, or ``absent`` while the shop's default stands in for it.
-       */
-      revision: string;
-      /** Summary */
-      summary?: string | null;
-      /** Title */
-      title?: string | null;
-    };
-    /** BuyerMessagesResponse */
-    BuyerMessagesResponse: {
-      /** Placeholders */
-      placeholders: string[];
-      /** Templates */
-      templates: components["schemas"]["BuyerMessageTemplateBody"][];
     };
     /**
      * BuyerReading
@@ -9784,77 +9697,6 @@ export interface operations {
         };
       };
       /** @description An edit it refuses */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["SettingsSaveRefusal"];
-        };
-      };
-    };
-  };
-  read_buyer_messages_api_admin_settings_buyer_messages_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["BuyerMessagesResponse"];
-        };
-      };
-    };
-  };
-  save_buyer_message_api_admin_settings_buyer_messages__kind__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        kind:
-          | "proof"
-          | "revised-proof"
-          | "extra-revised-proof"
-          | "extra-revision-price"
-          | "photo-request"
-          | "reminder"
-          | "printing-notice";
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["BuyerMessageSave"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["BuyerMessageTemplateBody"];
-        };
-      };
-      /** @description The file changed since `revision` */
-      412: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["SettingsSaveRefusal"];
-        };
-      };
-      /** @description A text it refuses */
       422: {
         headers: {
           [name: string]: unknown;

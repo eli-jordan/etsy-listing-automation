@@ -34,7 +34,6 @@ from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
 from etsy_listings.core.config.custom_designs import (
-    BuyerMessageKind,
     CustomDesignsSettings,
     DesignBudgetSettings,
 )
@@ -1132,29 +1131,6 @@ class WorkspaceSettingsChanges(ApiModel):
     backup_retention: dict[str, Any] | None = None
     custom_designs: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
-
-
-class BuyerMessageTemplateBody(ApiModel):
-    kind: BuyerMessageKind
-    ref: str
-    """The ``common-copy/`` file ``custom_designs.messages`` names for this kind."""
-    revision: str
-    """The file's revision, or ``absent`` while the shop's default stands in for it."""
-    title: str | None = None
-    summary: str | None = None
-    body: str | None = None
-    problem: str | None = None
-    """Why the file can't be edited on the Admin page; ``body`` is then empty."""
-
-
-class BuyerMessagesResponse(ApiModel):
-    placeholders: list[str]
-    templates: list[BuyerMessageTemplateBody]
-
-
-class BuyerMessageSave(ApiModel):
-    revision: str
-    body: str
 
 
 class WorkspaceSettingsPatch(ApiModel):
