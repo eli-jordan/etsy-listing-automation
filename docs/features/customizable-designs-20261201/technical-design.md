@@ -271,7 +271,7 @@ backup or restore pauses it. See
 | `printify_orders` | hour | Printify status (approved, in production, shipped); tracking push |
 | `deadlines` | 10 min | Reminders and print-anyway at the stated hours |
 | `design_runs` | 1 min | Starts queued runs up to the concurrency limit; times out stuck ones |
-| `print_files` | 1 min | Steps 1 to 3 of *Print files and fulfilment* for approved orders (plan PR 16) |
+| `print_files` | 1 min | Steps 1 to 4 of *Print files and fulfilment* for approved and finishing orders, and cancelling the Printify orders of cancelled ones (plan PRs 16, 17) |
 | `blocked_retry` | hour | Retries runs blocked because T3 wasn't running |
 | `retention` | day | The 90-day sweep (below) |
 
