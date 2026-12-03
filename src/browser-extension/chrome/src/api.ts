@@ -45,6 +45,13 @@ function isStale(detail: unknown): detail is Stale {
   return typeof detail === "object" && detail !== null && "expected" in detail;
 }
 
+/** The app answers without the extension's routes: it needs updating. */
+export class AppTooOld extends Error {
+  constructor() {
+    super("The app doesn't have the extension's routes yet. Update and restart the app.");
+  }
+}
+
 /** 404: the receipt isn't a custom order the app knows. */
 export class NotCustomOrder extends Error {}
 
@@ -73,7 +80,13 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
       if (isStale(detail)) throw new StaleExtension(detail);
       throw new Error(typeof detail === "string" ? detail : `${path}: HTTP 409`);
     }
-    if (res.status === 404) throw new NotCustomOrder(path);
+    if (res.status === 404) {
+      // FastAPI's own 404 for a route it lacks: an app from before these routes.
+      const { detail } = (await res.json().catch(() => ({}))) as { detail?: unknown };
+      if (detail === "Not Found") throw new AppTooOld();
+      throw new NotCustomOrder(path);
+    }
+    if (res.status === 405) throw new AppTooOld();
     if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
     return (await res.json()) as T;
   }

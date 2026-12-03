@@ -31,6 +31,8 @@ export interface HourlyDeps {
   next<K extends keyof TabResults>(tab: number, kind: K): Promise<TabResults[K] | null>;
   capture(receipt: number | null, messages: CapturedMessage[]): Promise<Report>;
   health(report: CaptureReport): Promise<unknown>;
+  /** Throws when the app can't take a capture (down, or a build without these routes). */
+  ready(): Promise<unknown>;
 }
 
 export interface HourlyResult {
@@ -52,6 +54,11 @@ export async function runHourly(deps: HourlyDeps, { force }: { force: boolean })
   }
   if (at - ((await store.get<number>("hourlyRunning")) ?? 0) < LOCK_MS) {
     return { at, skipped: "A check is already running" };
+  }
+  try {
+    await deps.ready(); // before any Etsy tab opens, so a check that can't land opens none
+  } catch (error) {
+    return finish(store, { at, error: describe(error) });
   }
   await store.set("hourlyRunning", at);
   let tab: number | null = null;

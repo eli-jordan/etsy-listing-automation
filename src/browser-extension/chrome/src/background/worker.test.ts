@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  AppTooOld,
   NotCustomOrder,
   StaleExtension,
   appClient,
@@ -68,6 +69,15 @@ describe("app client", () => {
     await expect(appClient("http://a", "b1", respond(404, {})).order(1)).rejects.toBeInstanceOf(
       NotCustomOrder,
     );
+  });
+
+  it("says an app without the extension's routes needs updating, not that the order isn't custom", async () => {
+    const missing = respond(404, { detail: "Not Found" });
+    await expect(appClient("http://a", "b1", missing).order(1)).rejects.toBeInstanceOf(AppTooOld);
+    await expect(appClient("http://a", "b1", respond(405, {})).health({ page: "inbox", messages: 0 }))
+      .rejects.toBeInstanceOf(AppTooOld);
+    const noOrder = respond(404, { detail: "no custom order 1" });
+    await expect(appClient("http://a", "b1", noOrder).order(1)).rejects.toBeInstanceOf(NotCustomOrder);
   });
 
   it("tells a refusal's 409 from a stale build's", async () => {
@@ -254,6 +264,7 @@ describe("the hourly check", () => {
         notCustom: false,
       })),
       health: vi.fn(async () => {}),
+      ready: vi.fn(async () => {}),
     };
     return { deps, visits };
   }
@@ -329,6 +340,17 @@ describe("the hourly check", () => {
     });
     expect(visits).toEqual([]);
     expect((await runHourly(deps, { force: true })).error).toMatch(/inbox didn't load/);
+  });
+
+  it("opens no Etsy tab when the app can't take the check", async () => {
+    const { deps, visits } = fakeEtsy({});
+    vi.mocked(deps.ready).mockRejectedValueOnce(new AppTooOld());
+
+    const result = await runHourly(deps, { force: true });
+
+    expect(visits).toEqual([]);
+    expect(result.error).toMatch(/Update and restart the app/);
+    expect(await deps.store.get("hourlyRunning")).toBeUndefined();
   });
 
   it("reports an inbox that never loaded and closes its tab", async () => {

@@ -110,6 +110,7 @@ async function hourly(force: boolean) {
       next,
       capture: (receipt, messages) => capture({ app: client, store }, receipt, messages),
       health: (report) => client.health(report),
+      ready: () => client.version(),
     },
     { force },
   );
