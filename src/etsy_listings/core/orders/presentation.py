@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import datetime
 from typing import Final, Literal
+from urllib.parse import urlencode
 
 from pydantic import BaseModel, ConfigDict
 
@@ -83,6 +84,8 @@ class NextAction(_Frozen):
     label: str
     does: Literal["etsy", "printify", "track", "wait", "retry"]
     message: BuyerMessageKind | None = None
+    url: str | None = None
+    """Where ``printify`` opens: the order's row in its store's order list."""
 
 
 class NextTool(_Frozen):
@@ -266,12 +269,31 @@ def _creating_card(_order: Order, _name: str, _settings: CustomDesignsSettings) 
     )
 
 
+PRINTIFY_ORDERS_URL = "https://printify.com/app/orders"
+
+
+def printify_order_url(order: Order) -> str:
+    """Printify documents no page per order. Its number, ``app_order_id``, is ``<store
+    id>.<n>`` (spike 3: ``28877318.6`` in store 28877318), and the store's order list searches
+    by it, so the link opens that list showing the one order. Before Printify has numbered
+    the order, the plain order list."""
+    label = order.printify_order_label
+    store, dot, _ = (label or "").partition(".")
+    if not (dot and store.isdigit()):
+        return PRINTIFY_ORDERS_URL
+    query = urlencode({"sort": "-created_at", "searchKey": label})
+    return f"https://printify.com/app/store/{store}/orders/1?{query}"
+
+
 def _printify_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+    number = order.printify_order_label or order.printify_order_id
     return NextCard(
         title="Approve the order in Printify",
-        body=f"{name} approved the proof. Printify order {order.printify_order_id} is on hold "
+        body=f"{name} approved the proof. Printify order {number} is on hold "
         "until you approve it there, like every other order.",
-        primary=NextAction(label="Approve in Printify", does="printify"),
+        primary=NextAction(
+            label="Approve in Printify", does="printify", url=printify_order_url(order)
+        ),
     )
 
 

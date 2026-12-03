@@ -2054,7 +2054,8 @@
               "t3_not_running",
               "provider",
               "run_failed",
-              "print_file"
+              "print_file",
+              "printify"
             ],
             "title": "Cause",
             "type": "string"
@@ -6795,6 +6796,17 @@
               }
             ],
             "title": "Message"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
           }
         },
         "required": [
@@ -6977,6 +6989,18 @@
             "title": "Printify Cancel Needed",
             "type": "boolean"
           },
+          "printify_create_started": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Create Started"
+          },
           "printify_order_id": {
             "anyOf": [
               {
@@ -6987,6 +7011,17 @@
               }
             ],
             "title": "Printify Order Id"
+          },
+          "printify_order_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Order Label"
           },
           "proofs_sent": {
             "default": [],

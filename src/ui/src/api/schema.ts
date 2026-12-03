@@ -3634,7 +3634,7 @@ export interface components {
        * Cause
        * @enum {string}
        */
-      cause: "t3_not_running" | "provider" | "run_failed" | "print_file";
+      cause: "t3_not_running" | "provider" | "run_failed" | "print_file" | "printify";
       /** Detail */
       detail: string;
       /**
@@ -5716,6 +5716,8 @@ export interface components {
       /** Message */
       message?:
         ("proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice") | null;
+      /** Url */
+      url?: string | null;
     };
     /** NextCard */
     NextCard: {
@@ -5777,8 +5779,12 @@ export interface components {
        * @default false
        */
       printify_cancel_needed: boolean;
+      /** Printify Create Started */
+      printify_create_started?: string | null;
       /** Printify Order Id */
       printify_order_id?: string | null;
+      /** Printify Order Label */
+      printify_order_label?: string | null;
       /**
        * Proofs Sent
        * @default []

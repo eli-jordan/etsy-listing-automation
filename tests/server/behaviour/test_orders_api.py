@@ -195,6 +195,7 @@ def test_the_order_page_carries_its_versions_timeline_and_next_card(
         "label": "Send proof for approval",
         "does": "etsy",
         "message": "proof",
+        "url": None,
     }
     assert body["stages"] == ["Photo", "Proof", "Buyer approval", "Printing", "Shipped"]
     triggers = [e["payload"]["trigger"] for e in body["timeline"] if e["kind"] == "status"]

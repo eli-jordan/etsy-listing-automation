@@ -49,10 +49,10 @@ export function NextCard({
   const { title, body, primary, secondary } = page.presentation.next;
   const [opened, setOpened] = useState<Does | null>(null);
 
-  function press({ does, message }: NextAction) {
+  function press({ does, message, url }: NextAction) {
     if (does === "retry") return void act(() => retryOrder(order.receipt));
     if (does === "etsy") openIn(etsyOrderUrl(order.receipt, message));
-    if (does === "printify") openIn(PRINTIFY_ORDERS_URL);
+    if (does === "printify") openIn(url ?? PRINTIFY_ORDERS_URL);
     if (does === "track") openIn(trackingUrl(order.receipt, order.tracking));
     setOpened(does);
   }

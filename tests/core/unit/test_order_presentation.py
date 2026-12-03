@@ -260,12 +260,31 @@ def test_a_failed_design_run_points_at_its_agent_session_and_waits_for_a_retry()
     assert card.primary == NextAction(label="Retry now", does="retry")
 
 
-def test_approve_in_printify_names_the_on_hold_order() -> None:
-    card = _show("on_hold_in_printify", printify_order_id="6748F2C1").next
+def test_approve_in_printify_opens_the_on_hold_order_in_its_store_s_order_list() -> None:
+    """Printify's order number is ``<store id>.<n>`` (spike 3's ``28877318.6`` in store
+    28877318), and its order list searches by it: the link opens that one order's row."""
+    card = _show(
+        "on_hold_in_printify",
+        printify_order_id="6b0f4ef6771a6333bd0cad52",
+        printify_order_label="28877318.6",
+    ).next
 
     assert card.title == "Approve the order in Printify"
+    assert "Printify order 28877318.6 is on hold" in card.body
+    assert card.primary == NextAction(
+        label="Approve in Printify",
+        does="printify",
+        url="https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.6",
+    )
+
+
+def test_approve_in_printify_opens_the_order_list_before_printify_numbers_the_order() -> None:
+    card = _show("on_hold_in_printify", printify_order_id="6748F2C1").next
+
     assert "Printify order 6748F2C1 is on hold" in card.body
-    assert card.primary == NextAction(label="Approve in Printify", does="printify")
+    assert card.primary == NextAction(
+        label="Approve in Printify", does="printify", url="https://printify.com/app/orders"
+    )
 
 
 def test_shipped_tracks_with_the_carrier() -> None:

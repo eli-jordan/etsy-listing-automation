@@ -167,7 +167,25 @@ describe("the Next card", () => {
     );
   });
 
-  it("opens Printify for Approve in Printify", async () => {
+  it("opens the order in Printify for Approve in Printify", async () => {
+    const url =
+      "https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.6";
+    renderOrder(
+      withCard(
+        {
+          title: "Approve the order in Printify",
+          primary: { label: "Approve in Printify", does: "printify", url },
+        },
+        { status: "on_hold_in_printify", printify_order_id: "6b0f4ef6771a6333bd0cad52" },
+      ),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Approve in Printify" }));
+
+    expect(window.open).toHaveBeenCalledWith(url, "_blank", "noopener");
+  });
+
+  it("opens Printify's order list when the card names no order link", async () => {
     renderOrder(
       withCard(
         {
