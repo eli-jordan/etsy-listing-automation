@@ -15,12 +15,15 @@ export function SampleForm({
   photoUrl,
   onSave,
   onCancel,
+  inSheet = false,
 }: {
   questions: CustomQuestion[];
   initial: SampleDraft;
   photoUrl: string | null;
   onSave: (draft: SampleDraft) => Promise<void>;
   onCancel: () => void;
+  /** In a phone's sheet, which is the dialog itself. */
+  inSheet?: boolean;
 }) {
   const [draft, setDraft] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -50,8 +53,8 @@ export function SampleForm({
   return (
     <div
       className="ls-form"
-      role="dialog"
-      aria-label={initial.id === null ? "Add sample" : "Edit sample"}
+      role={inSheet ? undefined : "dialog"}
+      aria-label={inSheet ? undefined : formTitle(initial)}
     >
       <div className="ls-form__head">
         <h3>{questions.length ? "Answer the buyer questions" : "Add sample"}</h3>
@@ -218,4 +221,8 @@ function usePreview(file: File | null): string | null {
     [url],
   );
   return url;
+}
+
+function formTitle(draft: SampleDraft): string {
+  return draft.id === null ? "Add sample" : "Edit sample";
 }

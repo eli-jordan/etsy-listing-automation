@@ -21,6 +21,8 @@ import {
   saveSample,
 } from "../../../api/samples";
 import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
+import { PhoneScreen } from "../../../phone/PhoneScreen";
+import { useIsPhone } from "../../../phone/usePhone";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
 
@@ -50,6 +52,7 @@ export function SamplesPanel({
   const [open, setOpen] = useState<number | null>(null);
   const [actualSize, setActualSize] = useState(false);
   const working = isWorking(page?.run ?? null);
+  const phone = useIsPhone();
 
   const act = useCallback(async (call: () => Promise<SamplesPage>) => {
     setError(null);
@@ -109,29 +112,38 @@ export function SamplesPanel({
     );
   }
 
-  if (draft !== null) {
+  const form = (inSheet: boolean) => {
+    if (draft === null) return null;
     const editing = page?.samples.find((s) => s.id === draft.id);
     const photo = editing && photoOf(editing, custom);
     return (
+      <SampleForm
+        key={draft.id ?? "new"}
+        questions={custom.questions}
+        initial={draft}
+        photoUrl={
+          editing && photo
+            ? sampleFileUrl(listing, editing.id, photo, editing.saved_at, "thumbnail")
+            : null
+        }
+        onCancel={() => setDraft(null)}
+        onSave={async (saved) => {
+          const next = await saveSample(listing, saved);
+          setPage(next);
+          setSelected(saved.id ?? next.samples[next.samples.length - 1]?.id ?? null);
+          setDraft(null);
+        }}
+        inSheet={inSheet}
+      />
+    );
+  };
+
+  // A phone opens the form as a full-screen sheet over the panel (interactions, *Phone*).
+  if (draft !== null && !phone) {
+    return (
       <>
         {head(false)}
-        <SampleForm
-          key={draft.id ?? "new"}
-          questions={custom.questions}
-          initial={draft}
-          photoUrl={
-            editing && photo
-              ? sampleFileUrl(listing, editing.id, photo, editing.saved_at, "thumbnail")
-              : null
-          }
-          onCancel={() => setDraft(null)}
-          onSave={async (saved) => {
-            const next = await saveSample(listing, saved);
-            setPage(next);
-            setSelected(saved.id ?? next.samples[next.samples.length - 1]?.id ?? null);
-            setDraft(null);
-          }}
-        />
+        {form(false)}
       </>
     );
   }
@@ -191,6 +203,16 @@ export function SamplesPanel({
           onSelect={setSelected}
           onAdd={() => setDraft(blank())}
         />
+      )}
+      {draft !== null && (
+        <PhoneScreen
+          title={draft.id === null ? "Add sample" : "Edit sample"}
+          onClose={() => setDraft(null)}
+          className="ls-form-sheet"
+          done={false}
+        >
+          {form(true)}
+        </PhoneScreen>
       )}
       {open !== null && open >= 0 && (
         <Lightbox

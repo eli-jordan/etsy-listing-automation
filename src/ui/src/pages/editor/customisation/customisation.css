@@ -429,7 +429,7 @@
 .lse .mockup-picker {
   grid-template-columns: 260px minmax(0, 1fr);
 }
-/* Until PR 21 lays out the phone: one column, so nothing runs off a narrow screen. */
+/* A narrow window, and a phone held upright: one column, the samples under the setup. */
 @media (max-width: 900px) {
   .lse,
   .lse-row {

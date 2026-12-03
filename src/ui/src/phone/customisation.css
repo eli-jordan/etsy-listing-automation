@@ -1,0 +1,79 @@
+/* — Phone: a custom listing's Customisation tab (interactions, *Phone*) —
+   Upright it is one column (the tab's own narrow-window rule): Inputs,
+   Outputs, then Samples. On its side the setup is on the left and the
+   Samples panel on the right. */
+
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .lse-mock-sum {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .lse-mock-sum__img {
+    flex: none;
+    width: 96px;
+    height: 96px;
+    border-radius: var(--radius-sm);
+    object-fit: cover;
+    background: var(--color-neutral-200);
+  }
+  .lse-mock-sum__text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+  }
+  .lse-mock-sum__text .btn-ghost {
+    padding-left: 0;
+  }
+
+  /* Each sample's proofs one per row, its design beside its mockup. */
+  .lse-dock .ls-detail__proofs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lse-dock__head {
+    flex-wrap: wrap;
+  }
+  .lse-dock__head .ls-runbar {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+  .lse-dock__head .le-budget .input {
+    width: 58px;
+  }
+
+  /* The proof mockup's picker and the sample form, each a full-screen sheet. */
+  .lse-sheet-screen .phone-screen__body,
+  .ls-form-sheet .phone-screen__body {
+    display: block;
+    overflow: auto;
+    padding: var(--space-3) var(--space-3) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  }
+  .lse-sheet-screen .mockup-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ls-form-sheet .btn {
+    white-space: nowrap;
+  }
+}
+
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .lse {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+    gap: var(--space-4);
+  }
+  .lse-dock {
+    position: sticky;
+    top: 0;
+    max-height: calc(100vh - var(--space-4));
+    overflow: auto;
+  }
+  .lse-dock .ls-detail__proofs {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lse-sheet-screen .mockup-picker {
+    grid-template-columns: 240px minmax(0, 1fr);
+  }
+}

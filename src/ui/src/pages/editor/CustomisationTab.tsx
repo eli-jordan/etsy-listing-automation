@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { CustomListing } from "../../api/customListings";
-import { listingDesign } from "../../api/mockupPreviews";
+import { listingDesign, type MockupChoice, mockupPreviewUrl } from "../../api/mockupPreviews";
 import { MockupPicker } from "../../mockups/MockupPicker";
+import { PhoneScreen } from "../../phone/PhoneScreen";
+import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
 import { ProofsPerOrder } from "./customisation/ProofsPerOrder";
 import { QuestionsEditor } from "./customisation/QuestionsEditor";
@@ -37,6 +39,8 @@ export function CustomisationTab({
   samples?: (custom: CustomListing) => ReactNode;
 }) {
   const custom = detail.custom ?? EMPTY;
+  const phone = useIsPhone();
+  const [picking, setPicking] = useState(false);
   const save = (patch: Partial<CustomListing>) => onUpdate({ custom: { ...custom, ...patch } });
   const commit = (patch: Partial<CustomListing>) => {
     save(patch);
@@ -46,6 +50,29 @@ export function CustomisationTab({
   // The mockup preview prints a file among the listing's own, so a reference kept in its folder.
   const design =
     detail.name !== "" && ref?.startsWith("./") ? listingDesign(detail.name, ref.slice(2)) : null;
+
+  const picker = (on: string) => (
+    <MockupPicker
+      mode="listing"
+      colours={detail.colors}
+      design={on}
+      value={custom.proof_mockup ?? null}
+      onChange={(proof_mockup) => commit({ proof_mockup })}
+    />
+  );
+
+  // A phone shows a summary, the picker a sheet away (interactions, *Phone*).
+  const proofMockup = (on: string) =>
+    phone ? (
+      <ProofMockupSummary
+        design={on}
+        colour={detail.colors[0] ?? null}
+        value={custom.proof_mockup ?? null}
+        onChange={() => setPicking(true)}
+      />
+    ) : (
+      picker(on)
+    );
 
   return (
     <div className="lse">
@@ -81,16 +108,20 @@ export function CustomisationTab({
           {design === null ? (
             <p className="le-help">Upload a style reference to preview the proof mockup on it.</p>
           ) : (
-            <MockupPicker
-              mode="listing"
-              colours={detail.colors}
-              design={design}
-              value={custom.proof_mockup ?? null}
-              onChange={(proof_mockup) => commit({ proof_mockup })}
-            />
+            proofMockup(design)
           )}
         </Row>
       </div>
+
+      {phone && picking && design !== null && (
+        <PhoneScreen
+          title="Proof mockup"
+          onClose={() => setPicking(false)}
+          className="lse-sheet-screen"
+        >
+          {picker(design)}
+        </PhoneScreen>
+      )}
 
       {/* Stays in view beside the sheet (interactions, *Samples*). */}
       <aside className="lse-dock" aria-label="Samples">
@@ -107,6 +138,47 @@ export function CustomisationTab({
           samples(custom)
         )}
       </aside>
+    </div>
+  );
+}
+
+/** A phone's proof mockup: the template on the reference, its picker a sheet away. */
+function ProofMockupSummary({
+  design,
+  colour,
+  value,
+  onChange,
+}: {
+  design: string;
+  colour: string | null;
+  value: MockupChoice | null;
+  onChange: () => void;
+}) {
+  if (value === null)
+    return (
+      <div className="lse-mock-sum">
+        <span className="lse-mock-sum__text">
+          <span className="le-help">No proof mockup yet.</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onChange}>
+            Choose a template
+          </button>
+        </span>
+      </div>
+    );
+  return (
+    <div className="lse-mock-sum">
+      <img
+        className="lse-mock-sum__img"
+        src={mockupPreviewUrl(design, value.template, colour, value.position)}
+        alt={`${value.template} mockup`}
+      />
+      <span className="lse-mock-sum__text">
+        <strong>{value.template}</strong>
+        <span className="le-help">Shown in the colour each buyer ordered.</span>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onChange}>
+          Change template or position
+        </button>
+      </span>
     </div>
   );
 }
