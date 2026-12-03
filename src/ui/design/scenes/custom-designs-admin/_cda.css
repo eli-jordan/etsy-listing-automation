@@ -309,8 +309,12 @@
 }
 
 .cda-t3__name {
+  display: block;
+  overflow: hidden;
   font-weight: 600;
   font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .cda-t3__root {
@@ -1118,6 +1122,140 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* ── V3 prototype: clickable list, choice rows, the message's file ── */
+
+.cda-md__list > li:has(> .cda-md__btn) {
+  display: contents;
+}
+
+.cda-md__btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.cda-md__btn[aria-current="true"] {
+  background: var(--color-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+.cda-md__btn[aria-current="true"] .cda-md__step {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.cda-md__btn:focus-visible,
+.cda-choice:focus-visible,
+.cda-tab:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.cda-choice {
+  width: 100%;
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cda-rows > .cda-choice:first-child {
+  border-top: 0;
+}
+
+.cda-choice:hover .cda-row__name {
+  color: var(--color-accent-700);
+}
+
+.cda-file-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cda-file-row__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+}
+
+.cda-copy-picker .description-source-picker__trigger {
+  width: 100%;
+  justify-content: flex-start;
+  background: var(--color-bg);
+}
+
+.cda-copy-picker .description-source-picker__trigger > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cda-copy-picker .description-source-picker__menu [role="listbox"] {
+  max-height: 320px;
+}
+
+.cda-copy-group {
+  display: block;
+  padding: 8px 9px 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+
+.cda-copy-picker .cda-copy-opt {
+  align-items: stretch;
+  text-align: left;
+}
+
+.cda-copy-opt__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cda-copy-opt__summary {
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+
+.cda-copy-opt[aria-selected="true"] {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.cda-copy-new {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 9px;
+  border: 0;
+  border-top: 1px solid var(--color-divider);
+  background: transparent;
+  color: var(--color-accent-700);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cda-copy-new:hover {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 
 /* ── phone ── */

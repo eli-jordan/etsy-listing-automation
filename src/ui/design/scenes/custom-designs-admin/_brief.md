@@ -2,7 +2,7 @@
 title: "Custom designs settings"
 ---
 
-# Custom designs settings - three redesigns of Admin → Settings → Custom designs (everyday first, health first, tabs), unpicked
+# Custom designs settings - three redesigns of Admin → Settings → Custom designs; the seller picked V3 Tabs, built as one clickable frame (v3-5-prototype)
 
 Audience: the shop owner at a desktop (1920 wide), now and then on a phone. Mode: Operate.
 
@@ -18,4 +18,6 @@ Variations (rows on the board):
 Every variation: T3 project as status + Set up, or a picker of `t3` projects; units on every number; buyer messages with plain-name placeholder chips, a preview filled from a sample order, and Reset to default; an unhealthy state (T3 needs setup or not chosen, Kittl under the reserve).
 
 Content: the shop's settings.yaml values (24 / 48 hours, 2 free revisions, $5.50, 3 to 7 days, Kittl then Kie, 10 credits a day kept, 1 run at once, 20 minutes, 8 images, $0.60, Real-ESRGAN x4plus, 2.5%) and the shop's default message templates.
+Round 2 (2026-12-03): the seller picked V3 and asked for it as one clickable frame, with each buyer message's file searchable and selectable from common copy, and editable.
+
 Out of scope: app code; Kittl and Kie balances and the T3 project list need new endpoints.

@@ -4,7 +4,7 @@
   "auto": false,
   "order": 91,
   "title": "Custom designs settings",
-  "description": "Three redesigns of Admin → Settings → Custom designs: everyday first, health first, tabs. One row each, phone last; none picked yet.",
+  "description": "Three redesigns of Admin → Settings → Custom designs. V3 Tabs was picked; its clickable frame leads the third row.",
   "layout": {
     "rows": [
       [
@@ -28,6 +28,10 @@
             "v2-4-phone"
           ],
           [
+            "v3-5-prototype",
+            {
+              "space": 3
+            },
             "v3-1-orders",
             "v3-2-design-agent",
             "v3-3-buyer-messages",
@@ -76,6 +80,9 @@
     },
     {
       "frame": "custom-designs-admin/v3-4-phone"
+    },
+    {
+      "frame": "custom-designs-admin/v3-5-prototype"
     }
   ]
 }
