@@ -137,7 +137,13 @@ class FakePrintifyClient(PrintifyClient):
         """Content-addressed like the real one, so a needless re-upload shows."""
         upload_id = hashlib.sha256(contents).hexdigest()[:24]
         self.uploads[upload_id] = contents
-        return Upload(id=upload_id, file_name=file_name, width=4200, height=4800)
+        return Upload(
+            id=upload_id,
+            file_name=file_name,
+            width=4200,
+            height=4800,
+            preview_url=f"https://images.printify.test/{upload_id}.png",
+        )
 
     @override
     def get_product(self, shop_id: int, product_id: str) -> Product | None:

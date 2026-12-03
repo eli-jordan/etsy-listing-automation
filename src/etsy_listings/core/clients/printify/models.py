@@ -138,12 +138,15 @@ class Shop(BaseModel):
 
 
 class Upload(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="ignore")
 
     id: str
     file_name: str = ""
     width: int = 0
     height: int = 0
+    preview_url: str | None = None
+    """Where Printify keeps the file. A custom order's print area names it, so Printify fetches
+    the print file from its own storage during the create call (spike 3)."""
 
 
 class PlacedImage(BaseModel):

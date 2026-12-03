@@ -141,6 +141,23 @@ def test_a_shipment_without_a_note_sends_none() -> None:
     assert seen["body"] == {"tracking_code": "1Z999", "carrier_name": "ups", "send_bcc": False}
 
 
+def test_one_receipt_is_read_by_its_id() -> None:
+    seen: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["method"] = request.method
+        seen["path"] = request.url.path
+        return httpx.Response(200, json=cassette("receipt-paid.json"))
+
+    receipt = HttpEtsyReceiptClient(etsy_transport(handler)).get_receipt(SHOP_ID, RECEIPT_ID)
+
+    assert seen == {
+        "method": "GET",
+        "path": f"/v3/application/shops/{SHOP_ID}/receipts/{RECEIPT_ID}",
+    }
+    assert receipt.receipt_id == RECEIPT_ID
+
+
 # ------------------------------------------------- shared with the fake
 
 
@@ -150,6 +167,8 @@ def _replaying_etsy(request: httpx.Request) -> httpx.Response:
     path = urlsplit(str(request.url)).path
     if request.method == "GET" and path.endswith("/receipts"):
         return httpx.Response(200, json=_page(cassette("receipt-paid.json"), count=1))
+    if request.method == "GET" and path.endswith(f"/receipts/{RECEIPT_ID}"):
+        return httpx.Response(200, json=cassette("receipt-paid.json"))
     if request.method == "POST" and path.endswith(f"/receipts/{RECEIPT_ID}/tracking"):
         return httpx.Response(200, json=cassette("receipt-shipped.json"))
     return httpx.Response(404, json=NOT_FOUND)
@@ -248,3 +267,19 @@ def test_tracking_for_a_receipt_outside_the_shop_is_not_found(
 
     assert refused.value.status_code == 404
     assert "Could not find a Shop Receipt" in refused.value.error
+
+
+def test_one_receipt_carries_the_address_the_printify_order_ships_to(
+    client: EtsyReceiptClient,
+) -> None:
+    receipt = client.get_receipt(SHOP_ID, RECEIPT_ID)
+
+    assert (receipt.name, receipt.zip, receipt.country_iso) == ("Test Buyer", "07000-0001", "US")
+    assert receipt.shipments == ()
+
+
+def test_one_receipt_outside_the_shop_is_not_found(client: EtsyReceiptClient) -> None:
+    with pytest.raises(EtsyApiError) as refused:
+        client.get_receipt(SHOP_ID, OUTSIDE_THE_SHOP)
+
+    assert refused.value.status_code == 404

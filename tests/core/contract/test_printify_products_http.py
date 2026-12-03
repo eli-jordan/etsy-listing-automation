@@ -135,6 +135,29 @@ def test_an_upload_sends_base64_contents_and_returns_the_id() -> None:
     assert (upload.width, upload.height) == (4200, 4800)
 
 
+def test_an_upload_names_the_url_an_order_s_print_area_points_at() -> None:
+    """Printify's upload properties list ``preview_url``; a custom order's print area names
+    it, so Printify fetches the file from its own storage (spike 3)."""
+    preview = "https://images-api.printify.com/preview/6a9ffd8a2c8e5a0d3f1b0c11.png"
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "id": UPLOAD_ID,
+                "file_name": "print.png",
+                "height": 5400,
+                "width": 4500,
+                "size": 1138575,
+                "mime_type": "image/png",
+                "preview_url": preview,
+                "upload_time": "2026-12-03 09:00:00",
+            },
+        )
+
+    assert _client(handler).upload_image("print.png", b"PNG-bytes").preview_url == preview
+
+
 # ---------------------------------------------------------------- create/read
 
 

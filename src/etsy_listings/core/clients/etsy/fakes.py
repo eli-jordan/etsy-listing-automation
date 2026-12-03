@@ -679,12 +679,17 @@ class FakeEtsyReceiptClient(EtsyReceiptClient):
         return sorted(changed, key=lambda r: r.created_timestamp or 0, reverse=True)
 
     @override
-    def create_receipt_shipment(
-        self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
-    ) -> Receipt:
+    def get_receipt(self, shop_id: int, receipt_id: int) -> Receipt:
         receipt = self._receipts.get((shop_id, receipt_id))
         if receipt is None:
             raise EtsyApiError(404, error=RECEIPT_NOT_FOUND)
+        return receipt
+
+    @override
+    def create_receipt_shipment(
+        self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
+    ) -> Receipt:
+        receipt = self.get_receipt(shop_id, receipt_id)
         now = int(self._clock())
         self._next_shipment_id += 1
         shipped = ReceiptShipment(

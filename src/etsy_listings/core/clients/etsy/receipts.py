@@ -150,6 +150,12 @@ class ShipmentRequest:
 class EtsyReceiptClient(Protocol):
     def receipts_changed_since(self, shop_id: int, since: int) -> list[Receipt]: ...
 
+    def get_receipt(self, shop_id: int, receipt_id: int) -> Receipt:
+        """One receipt as it is now: the address an order ships to, and the
+        shipments already posted. A receipt outside the shop is a 404
+        ``EtsyApiError``."""
+        ...
+
     def create_receipt_shipment(
         self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
     ) -> Receipt: ...
@@ -181,6 +187,10 @@ class HttpEtsyReceiptClient:
             total = body.get("count") if isinstance(body, dict) else None
             if len(rows) < self._page_size or not isinstance(total, int) or offset >= total:
                 return list(found.values())
+
+    def get_receipt(self, shop_id: int, receipt_id: int) -> Receipt:
+        response = self._transport.get(f"/v3/application/shops/{shop_id}/receipts/{receipt_id}")
+        return Receipt.model_validate(response.json())
 
     def create_receipt_shipment(
         self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
