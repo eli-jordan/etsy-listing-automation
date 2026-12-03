@@ -44,9 +44,9 @@ from etsy_listings.core.ai.errors import (
 from etsy_listings.core.ai.models import Deadline, ProviderReadiness, RawProviderResult
 from etsy_listings.core.ai.prompt import CUSTOM_LISTING_NOTE
 from etsy_listings.core.ai.providers import AiProvider, FakeAiProvider
-from etsy_listings.core.application.orders.samples import PROOFS_DIR, Sample
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
 from etsy_listings.core.orders.model import Version
+from etsy_listings.core.orders.samples import PROOFS_DIR, Sample
 from etsy_listings.core.workspace.layout import (
     BRIEF_PROMPT_FILE,
     COMMON_COPY_DIR,

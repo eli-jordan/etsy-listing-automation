@@ -14,10 +14,10 @@ from typing import Final
 
 from etsy_listings.core.ai.listing_inputs import stock_design_image
 from etsy_listings.core.ai.models import CustomListingNote, ListingDesign
-from etsy_listings.core.application.orders.samples import PROOFS_DIR, list_samples
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.config.listing import Listing
+from etsy_listings.core.orders.samples import PROOFS_DIR, list_samples
 from etsy_listings.core.workspace.workspace import Workspace
 
 NO_DESIGN: Final = "the listing has no selected design"

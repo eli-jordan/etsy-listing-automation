@@ -35,10 +35,10 @@ from etsy_listings.core.application.ai.design_image import (
 )
 from etsy_listings.core.application.ai.readiness import unready_reason
 from etsy_listings.core.application.ai.registry import AiRun
-from etsy_listings.core.application.orders.samples import PROOFS_DIR, Sample
 from etsy_listings.core.application.refusals import AiNotReadyError
 from etsy_listings.core.batches import BatchStore
 from etsy_listings.core.orders.model import Version
+from etsy_listings.core.orders.samples import PROOFS_DIR, Sample
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
