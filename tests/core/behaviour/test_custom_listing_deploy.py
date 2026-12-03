@@ -255,6 +255,23 @@ def test_a_provider_with_no_production_partner_blocks_the_draft(workspace_root: 
     assert "Shop Manager" in draft.blocked
 
 
+def test_a_custom_listing_on_a_hoodie_is_refused_at_plan(workspace_root: Path) -> None:
+    """Etsy would take it into the T-shirts category with T-shirt sizes (issue #303)."""
+    ctx = _custom_context(workspace_root)
+    path = workspace_root / "garment-profiles" / "comfort-colors-1717.yaml"
+    profile = yaml.safe_load(path.read_text(encoding="utf-8"))
+    profile["blueprint"]["title"] = "Unisex Heavy Blend Hooded Sweatshirt"
+    path.write_bytes(yaml.safe_dump(profile).encode())
+
+    planned = plan_listings(ctx, [LISTING], real_stages()).outcomes[0].planned
+
+    assert planned is not None
+    draft = next(sp for sp in planned.plan.stage_plans if sp.stage == "etsy_draft")
+    assert draft.blocked is not None
+    assert draft.blocked.startswith("Custom designs work on T-shirts only for now")
+    assert _fake(ctx).created_drafts == []
+
+
 class _PartnerDroppingEtsy(FakeEtsyListingClient):
     """Etsy accepting the partner id and leaving the draft with none."""
 

@@ -465,6 +465,30 @@ describe("the Mockup dialog", () => {
     expect(set).toHaveBeenLastCalledWith(RECEIPT, null);
   });
 
+  it("keeps the seller's choice while it saves, and sends a second change after the first", async () => {
+    let land: (answer: ordersApi.OrderActionResult) => void = () => {};
+    const set = vi
+      .spyOn(ordersApi, "setOrderMockup")
+      .mockImplementationOnce(() => new Promise((resolve) => (land = resolve)))
+      .mockResolvedValueOnce({ kind: "done", page: orderPage() });
+    const dialog = await openMockup();
+
+    const porch = within(dialog).getByText("porch", { selector: ".loc-tmpl__name" });
+    fireEvent.click(porch.closest(".loc-tmpl")?.querySelector(".loc-tmpl__head") as Element);
+    const row = within(porch.closest(".loc-tmpl") as HTMLElement);
+    await userEvent.click(row.getByRole("button", { name: "Use for this order" }));
+    expect(await within(dialog).findByText("This order")).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Reset to listing" }));
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(within(dialog).getByText("Listing default")).toBeInTheDocument();
+
+    land({ kind: "done", page: orderPage({ mockup: { template: "porch", position: null } }) });
+    await waitFor(() => expect(set).toHaveBeenCalledTimes(2));
+    expect(set).toHaveBeenLastCalledWith(RECEIPT, null);
+    expect(within(dialog).getByText("Listing default")).toBeInTheDocument();
+  });
+
   it.each([
     ["blocked", "Locked while the order is blocked: start T3 Code, then retry the order."],
     ["approved", "Locked: the buyer approved this design."],

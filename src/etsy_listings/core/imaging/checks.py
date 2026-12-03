@@ -36,8 +36,9 @@ EDGE_SPECKS: Final = 12
 
 KEY_GONE: Final = "No green or magenta key colour is left around the artwork to cut out."
 AT_EDGE: Final = "The artwork touches the edge of the canvas."
-SEMI_MEASURE: Final = (900, 1080)
-"""The print canvas at a fifth, as the skill script measures it."""
+SEMI_MEASURE_SCALE: Final = 5
+"""The semi-transparent share is measured on the print file at a fifth of its size, as the
+skill script measures it."""
 NOT_TRANSPARENT: Final = (
     "The print file has no transparent background: supply a PNG with the artwork cut out."
 )
@@ -73,32 +74,49 @@ def design_problems(data: bytes) -> list[str]:
     return [*problems, *_resolution(image)]
 
 
-def print_file_problems(data: bytes) -> list[str]:
+def print_file_problems(data: bytes, required: tuple[int, int] | None = None) -> list[str]:
     """What a hand-made print file (``design print-file``) fails: it is already cut out, so
-    it needs transparency instead of a key colour."""
-    return _print_file_problems(_read(data))
+    it needs transparency instead of a key colour, and the ``required`` pixels of the
+    garment's print area when the caller knows them."""
+    return _print_file_problems(_read(data), required)
 
 
-def print_gate_problems(data: bytes, *, semi_limit: float) -> list[str]:
+def print_gate_problems(data: bytes, *, semi_limit: float, required: tuple[int, int]) -> list[str]:
     """Fulfilment's step 3 (technical design, *Print files and fulfilment*): the print file
-    checks plus the semi-transparency share, against the shop's
+    checks against the ``required`` pixels of the garment's print area, plus the
+    semi-transparency share, against the shop's
     ``custom_designs.print_files.semi_transparent_limit``."""
     image = _read(data)
     share = semi_transparent_share(image)
     semi = [f"{share:.1%} of it is semi-transparent."] if share > semi_limit else []
-    return [*_print_file_problems(image), *semi]
+    return [*_print_file_problems(image, required), *semi]
 
 
 def semi_transparent_share(image: Image.Image) -> float:
-    small = np.asarray(image.getchannel("A").resize(SEMI_MEASURE))
+    width, height = image.size
+    measured = (max(1, width // SEMI_MEASURE_SCALE), max(1, height // SEMI_MEASURE_SCALE))
+    small = np.asarray(image.getchannel("A").resize(measured))
     return float(((small > 0) & (small < OPAQUE)).mean())
 
 
-def _print_file_problems(image: Image.Image) -> list[str]:
+def _print_file_problems(image: Image.Image, required: tuple[int, int] | None) -> list[str]:
     alpha = np.asarray(image.getchannel("A"))
+    size = _print_area(image, required)
     if not (alpha == 0).any():
-        return [NOT_TRANSPARENT, *_resolution(image)]
-    return [*([AT_EDGE] if _touches_edge(alpha > 0) else []), *_resolution(image)]
+        return [NOT_TRANSPARENT, *size]
+    return [*([AT_EDGE] if _touches_edge(alpha > 0) else []), *size]
+
+
+def _print_area(image: Image.Image, required: tuple[int, int] | None) -> list[str]:
+    if required is None:
+        return []
+    (width, height), (need_width, need_height) = image.size, required
+    if width >= need_width and height >= need_height:
+        return []
+    return [
+        f"{width}x{height} is too small for the garment's print area: it needs at least "
+        f"{need_width}x{need_height}."
+    ]
 
 
 def _read(data: bytes) -> Image.Image:

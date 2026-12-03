@@ -1,6 +1,6 @@
 ---
 name: custom-order-design
-description: Design work on a custom order, or on a custom listing's samples, as one design run the app started (photo-check, generate, edit, classify or samples). Use when a brief names this skill or a design run id (<receipt>-<n>), or the seller wants to work on a custom order's design with an agent.
+description: Design work on a custom order, or on a custom listing's samples, as one design run the app started (photo-check, generate, edit, classify, samples or print-file). Use when a brief names this skill or a design run id (<receipt>-<n>), or the seller wants to work on a custom order's design with an agent.
 ---
 
 # Custom order design
@@ -82,6 +82,12 @@ The listing's samples stand in for orders, so the seller can judge the brief and
 For each sample, follow the generate steps with that sample's answers, its photo in place of the crop (crop it to the subject first with `kie_designs.py crop` into RUN, as the photo check would), and `--sample ID` on every `add-version`, so the proof lands on that sample.
 
 Done when every sample has a proof for each entry in `custom.proofs`, or the budget refused the next generation.
+
+### print-file
+
+The seller opened this session from an approved order whose print file failed its checks; the brief says which. The buyer approved `order.current_version`, `<paths.versions>/<order.current_version>.png`, and that design must not change: add no versions. Make a print file from it that passes (for example, cut it out of its magenta key colour with hard edges so nothing is semi-transparent, at least the garment's print area in pixels), then `etsy-listings design print-file RUN IMAGE`. The app checks it at once: when it passes, the Printify order follows and the session closes; when it fails, the order stays blocked with the checks it failed, and you can try again.
+
+Done when a supplied print file passes, or the seller stops the session.
 
 ## Inspecting a design
 

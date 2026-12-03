@@ -43,7 +43,7 @@ from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stages.etsy_inventory import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.imaging.checks import semi_transparent_share
-from etsy_listings.core.imaging.cutout import CANVAS, MAX_ART, TOP_MARGIN
+from etsy_listings.core.imaging.cutout import ART_SHARE, CANVAS, TOP_SHARE
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.orders import Event, OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -723,8 +723,8 @@ def _assert_print_file(printed: bytes) -> None:
     alpha = pixels[..., 3]
     assert alpha[0, 0] == alpha[-1, -1] == 0
     ys, xs = np.nonzero(alpha)
-    assert ys.min() == TOP_MARGIN
-    assert xs.max() - xs.min() + 1 <= MAX_ART[0]
+    assert ys.min() == round(CANVAS[1] * TOP_SHARE)
+    assert xs.max() - xs.min() + 1 <= round(CANVAS[0] * ART_SHARE[0])
     assert abs((xs.min() + xs.max()) / 2 - CANVAS[0] / 2) <= 1
     art = pixels[alpha == 255][:, :3].mean(axis=0)
     assert np.abs(art - REVISED).max() < 8, art

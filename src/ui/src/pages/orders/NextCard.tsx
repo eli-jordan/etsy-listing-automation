@@ -5,8 +5,17 @@ import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
-import { useState, type ReactNode } from "react";
-import { finishDesignRun, retryOrder, type NextAction, type OrderPage } from "../../api/orders";
+import { useRef, useState, type ReactNode } from "react";
+import {
+  finishDesignRun,
+  printAnyway,
+  retryOrder,
+  startPrintFileSession,
+  supplyPrintFile,
+  type NextAction,
+  type OrderPage,
+} from "../../api/orders";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 
@@ -125,6 +134,13 @@ export function NextCard({
         </p>
       )}
       <ResumedRuns page={page} act={act} />
+      {page.presentation.next.print_file && (
+        <PrintFileFixes
+          page={page}
+          act={act}
+          problems={page.presentation.next.print_file.problems}
+        />
+      )}
       {refusal && (
         <p className="ox-refused" role="alert">
           {refusal}
@@ -160,4 +176,97 @@ function ResumedRuns({ page, act }: { page: OrderPage; act: OrderActions }) {
       </button>
     </div>
   ));
+}
+
+/** interactions, *Blocked*: an approved order whose print file failed. The approved design
+ * the buyer saw never changes; only the file that prints does. */
+function PrintFileFixes({
+  page,
+  act,
+  problems,
+}: {
+  page: OrderPage;
+  act: OrderActions;
+  problems: string[];
+}) {
+  const receipt = page.order.receipt;
+  const picker = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const run = (action: Parameters<OrderActions>[0]) => {
+    if (busy) return;
+    setBusy(true);
+    void act(action).finally(() => setBusy(false));
+  };
+  const supply = (file: File | undefined) => {
+    if (file) run(() => supplyPrintFile(receipt, file));
+  };
+  const session = page.runs
+    .filter((r) => r.job === "print-file" && r.state === "interactive")
+    .at(-1);
+  return (
+    <div className="ox-next__actions" aria-label="Fix the print file">
+      <input
+        ref={picker}
+        type="file"
+        accept="image/png"
+        hidden
+        aria-label="Print file"
+        onChange={(event) => {
+          supply(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={busy}
+        onClick={() => picker.current?.click()}
+      >
+        Supply a print file
+      </button>
+      {session?.link ? (
+        <a className="btn btn-secondary" href={session.link} target="_blank" rel="noreferrer">
+          Open agent session
+        </a>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy}
+          onClick={() => run(() => startPrintFileSession(receipt))}
+        >
+          Fix with an agent
+        </button>
+      )}
+      {problems.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-ghost"
+          disabled={busy}
+          onClick={() => setConfirming(true)}
+        >
+          Print anyway
+        </button>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title="Print the file anyway?"
+          confirmLabel="Print anyway"
+          details="The file goes to Printify as it is, with the checks it failed:"
+          onConfirm={() => {
+            setConfirming(false);
+            run(() => printAnyway(receipt));
+          }}
+          onCancel={() => setConfirming(false)}
+        >
+          <ul>
+            {problems.map((problem) => (
+              <li key={problem}>{problem}</li>
+            ))}
+          </ul>
+        </ConfirmDialog>
+      )}
+    </div>
+  );
 }

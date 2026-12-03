@@ -1,4 +1,4 @@
-import { api, detailMessage, withTuples } from "./client";
+import { api, detailMessage, formBody, withTuples } from "./client";
 import type { components } from "./schema";
 import { type EventStreamHandle, type EventStreamOptions, openEventStream } from "./sse";
 
@@ -125,6 +125,29 @@ export function styleReferenceUrl(receipt: number): string {
 export async function retryOrder(receipt: number): Promise<OrderActionResult> {
   const answer = await api.POST("/api/orders/{receipt}/retry", path(receipt));
   return settle(answer, "The order was not retried.");
+}
+
+/** **Supply a print file** on an order blocked on its print file: checked at once. */
+export async function supplyPrintFile(receipt: number, file: File): Promise<OrderActionResult> {
+  const form = new FormData();
+  form.append("image", file, file.name);
+  const answer = await api.POST("/api/orders/{receipt}/print-file", {
+    ...path(receipt),
+    body: formBody(form),
+  });
+  return settle(answer, "The print file was not taken.");
+}
+
+/** **Fix with an agent**: a T3 Code session that only makes a print file. */
+export async function startPrintFileSession(receipt: number): Promise<OrderActionResult> {
+  const answer = await api.POST("/api/orders/{receipt}/print-file-session", path(receipt));
+  return settle(answer, "The print file session was not opened.");
+}
+
+/** **Print anyway**: the file that failed its checks goes to Printify as it is. */
+export async function printAnyway(receipt: number): Promise<OrderActionResult> {
+  const answer = await api.POST("/api/orders/{receipt}/print-anyway", path(receipt));
+  return settle(answer, "The print file was not sent.");
 }
 
 /** Finish a run that stopped to ask and carried on in its T3 thread. */

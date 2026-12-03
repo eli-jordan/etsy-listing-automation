@@ -240,6 +240,49 @@ describe("the Next card", () => {
     expect(await screen.findByRole("heading", { name: "Checking the photo" })).toBeInTheDocument();
   });
 
+  it("offers the print file fixes and prints anyway once the seller confirms the checks", async () => {
+    const problem = "3.1% of it is semi-transparent.";
+    const blocked = withCard(
+      {
+        title: "The print file needs fixing",
+        primary: { label: "Retry now", does: "retry" },
+        secondary: [],
+        print_file: { problems: [problem] },
+      },
+      { status: "blocked" },
+    );
+    const back = withCard({ title: "Creating the Printify order", print_file: null });
+    const supply = vi
+      .spyOn(ordersApi, "supplyPrintFile")
+      .mockResolvedValue({ kind: "refused", message: "still too small" });
+    const session = vi
+      .spyOn(ordersApi, "startPrintFileSession")
+      .mockResolvedValue({ kind: "done", page: blocked });
+    const anyway = vi
+      .spyOn(ordersApi, "printAnyway")
+      .mockResolvedValue({ kind: "done", page: back });
+    renderOrder(blocked);
+
+    const file = new File(["png"], "print.png", { type: "image/png" });
+    await userEvent.upload(await screen.findByLabelText("Print file"), file);
+    expect(supply).toHaveBeenCalledWith(RECEIPT, file);
+    expect(await screen.findByRole("alert")).toHaveTextContent("still too small");
+
+    await userEvent.click(screen.getByRole("button", { name: "Fix with an agent" }));
+    expect(session).toHaveBeenCalledWith(RECEIPT);
+
+    await userEvent.click(screen.getByRole("button", { name: "Print anyway" }));
+    const dialog = await screen.findByRole("dialog", { name: "Print the file anyway?" });
+    expect(within(dialog).getByText(problem)).toBeInTheDocument();
+    expect(anyway).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Print anyway" }));
+
+    expect(anyway).toHaveBeenCalledWith(RECEIPT);
+    expect(
+      await screen.findByRole("heading", { name: "Creating the Printify order" }),
+    ).toBeInTheDocument();
+  });
+
   it("says why a retry was refused", async () => {
     vi.spyOn(ordersApi, "retryOrder").mockResolvedValue({
       kind: "refused",
@@ -374,6 +417,7 @@ describe("design and versions", () => {
           cause: "t3_not_running",
           detail: "T3 Code isn't running.",
           resume: "photo_check",
+          problems: [],
         },
       }),
     );

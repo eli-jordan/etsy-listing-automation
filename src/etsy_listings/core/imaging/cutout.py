@@ -1,7 +1,7 @@
 """The key-colour cutout: a design on its flat green or magenta key becomes a transparent
-4500x5400 print file with the artwork centred near the top (technical design, *Print files
-and fulfilment*, step 2). Moved from the etsy-research-design skill's
-``generate_designs.py``, which imports it (plan PR 16).
+print file the size of the garment's print area, with the artwork centred near the top
+(technical design, *Print files and fulfilment*, step 2). Moved from the
+etsy-research-design skill's ``generate_designs.py``, which imports it (plan PR 16).
 """
 
 from __future__ import annotations
@@ -17,8 +17,11 @@ from PIL import Image
 from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, key_colour
 
 CANVAS: Final = (4500, 5400)
-MAX_ART: Final = (4300, 5000)
-TOP_MARGIN: Final = 150
+"""The print canvas when no print area is given: the T-shirt front's."""
+ART_SHARE: Final = (4300 / 4500, 5000 / 5400)
+"""How much of the canvas's width and height the artwork may fill."""
+TOP_SHARE: Final = 150 / 5400
+"""The gap above the artwork, as a share of the canvas's height."""
 SPECK_PIXELS: Final = 12
 EDGE_BLUR: Final = 1.2
 EDGE_THRESHOLD: Final = 150
@@ -50,9 +53,10 @@ def art_mask(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
     return mask
 
 
-def cut_out(raw: Path, output: Path) -> None:
-    """Cut ``raw`` off its key colour into a hard-edged print file at ``output``. Raises
-    ``ValueError`` when the corners are no key colour or nothing is left on the key."""
+def cut_out(raw: Path, output: Path, canvas: tuple[int, int] = CANVAS) -> None:
+    """Cut ``raw`` off its key colour into a hard-edged print file at ``output``, ``canvas``
+    (width, height) pixels. Raises ``ValueError`` when the corners are no key colour or
+    nothing is left on the key."""
     with Image.open(raw) as image:
         pixels = np.asarray(image.convert("RGB"))
     key = key_colour(pixels)
@@ -63,7 +67,9 @@ def cut_out(raw: Path, output: Path) -> None:
     box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
     art = despill(pixels, key)[box[1] : box[3], box[0] : box[2]]
     edge = mask[box[1] : box[3], box[0] : box[2]]
-    scale = min(MAX_ART[0] / art.shape[1], MAX_ART[1] / art.shape[0])
+    max_art = (round(canvas[0] * ART_SHARE[0]), round(canvas[1] * ART_SHARE[1]))
+    top = round(canvas[1] * TOP_SHARE)
+    scale = min(max_art[0] / art.shape[1], max_art[1] / art.shape[0])
     size = (round(art.shape[1] * scale), round(art.shape[0] * scale))
     big = np.asarray(Image.fromarray(art).resize(size, Image.Resampling.LANCZOS))
     soft = cv2.GaussianBlur(
@@ -74,11 +80,11 @@ def cut_out(raw: Path, output: Path) -> None:
         np.ones((3, 3), np.uint8),
         iterations=ERODE_ITERATIONS,
     )
-    canvas = np.zeros((CANVAS[1], CANVAS[0], 4), np.uint8)
-    left = (CANVAS[0] - size[0]) // 2
-    area = canvas[TOP_MARGIN : TOP_MARGIN + size[1], left : left + size[0]]
+    printed = np.zeros((canvas[1], canvas[0], 4), np.uint8)
+    left = (canvas[0] - size[0]) // 2
+    area = printed[top : top + size[1], left : left + size[0]]
     area[..., :3] = big
     area[..., 3] = alpha
-    canvas[canvas[..., 3] == 0] = 0
+    printed[printed[..., 3] == 0] = 0
     output.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(canvas).save(output, "PNG", dpi=PRINT_DPI)
+    Image.fromarray(printed).save(output, "PNG", dpi=PRINT_DPI)

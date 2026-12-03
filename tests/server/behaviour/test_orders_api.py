@@ -4,6 +4,7 @@ transition table; no route sends on Etsy or touches Printify."""
 
 from __future__ import annotations
 
+import io
 import json
 import shutil
 import threading
@@ -16,6 +17,7 @@ from typing import Any
 import pytest
 import yaml
 from fastapi.testclient import TestClient
+from PIL import Image, ImageDraw
 
 from etsy_listings.core.application.orders import agent_api
 from etsy_listings.core.application.orders.design_runs import request_run
@@ -38,6 +40,8 @@ from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
+from tests.support.print_files import approved_order
+from tests.support.print_files import key_design as print_key_design
 from tests.support.t3 import (
     LINK,
     T3_PATH,
@@ -439,6 +443,23 @@ def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
 
     assert reset.status_code == 200
     assert store.require(RECEIPT).mockup is None
+
+
+def test_a_mockup_change_signals_other_pages_silently(
+    store: OrderStore, client: TestClient
+) -> None:
+    """Each nudge is one ``changed`` event the order's SSE stream carries to other open pages;
+    the timeline shows none of them, and saving the same mockup again sends nothing."""
+    _order(store)
+    _with_versions(store)
+    choice = {"template": "flat-lay-01", "position": None}
+
+    client.put(f"/api/orders/{RECEIPT}/mockup", json=choice)
+    client.put(f"/api/orders/{RECEIPT}/mockup", json=choice)
+    client.delete(f"/api/orders/{RECEIPT}/mockup")
+
+    changed = [e.payload for e in store.events(RECEIPT) if e.kind == "changed"]
+    assert changed == [{"what": "mockup"}, {"what": "mockup"}]
 
 
 def test_a_mockup_template_the_workspace_does_not_have_is_refused(
@@ -1086,3 +1107,85 @@ def test_a_row_shows_the_photo_check_s_crop_once_there_is_one(
     [row] = client.get("/api/orders").json()["orders"]
 
     assert row["photo"] == "photo/crop.png"
+
+
+def _blocked_on_its_print_file(store: OrderStore) -> None:
+    approved_order(store, RECEIPT, print_key_design())
+    transitions.blocked(
+        store,
+        RECEIPT,
+        cause="print_file",
+        detail="The print file failed its checks: 3.1% of it is semi-transparent.",
+        problems=["3.1% of it is semi-transparent."],
+        at=NOW,
+    )
+
+
+def _print_png() -> bytes:
+    art = Image.new("RGBA", (4500, 5400), (0, 0, 0, 0))
+    ImageDraw.Draw(art).ellipse((400, 400, 4000, 5000), fill=(30, 90, 160, 255))
+    buffer = io.BytesIO()
+    art.save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def test_the_blocked_card_offers_the_three_print_file_fixes(
+    store: OrderStore, client: TestClient
+) -> None:
+    _blocked_on_its_print_file(store)
+
+    card = client.get(f"/api/orders/{RECEIPT}").json()["presentation"]["next"]
+
+    assert card["title"] == "The print file needs fixing"
+    assert card["print_file"] == {"problems": ["3.1% of it is semi-transparent."]}
+
+
+def test_fix_with_an_agent_opens_a_print_file_session_whose_file_is_checked_at_once(
+    workspace: Workspace, store: OrderStore
+) -> None:
+    client, host = _session_client(workspace, t3_opened())
+    _blocked_on_its_print_file(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/print-file-session")
+
+    assert response.status_code == 201
+    run = response.json()["runs"][-1]
+    assert (run["job"], run["state"]) == ("print-file", "interactive")
+    brief = host.run_calls[0].input_text or ""
+    assert "Job: print-file" in brief
+    assert "approved design (v1)" in brief
+    assert "semi-transparent" in brief
+    with pytest.raises(agent_api.NotADesignRunError):
+        agent_api.add_version(workspace, run["id"], key_design(), agent_api.AgentVersion(MODEL, ""))
+
+    agent_api.print_file(workspace, run["id"], _print_png())
+
+    assert store.require(RECEIPT).status == "finishing"
+    with pytest.raises(agent_api.SessionClosedError, match="no longer blocked"):
+        agent_api.print_file(workspace, run["id"], _print_png())
+
+
+def test_a_print_file_session_needs_an_order_blocked_on_its_print_file(
+    workspace: Workspace, store: OrderStore
+) -> None:
+    client, _ = _session_client(workspace, t3_opened())
+    _order(store)
+
+    response = client.post(f"/api/orders/{RECEIPT}/print-file-session")
+
+    assert response.status_code == 409
+
+
+def test_supply_a_print_file_and_print_anyway_over_http(
+    store: OrderStore, client: TestClient
+) -> None:
+    _blocked_on_its_print_file(store)
+
+    supplied = client.post(
+        f"/api/orders/{RECEIPT}/print-file",
+        files={"image": ("print.png", _print_png(), "image/png")},
+    )
+
+    assert supplied.status_code == 200
+    assert supplied.json()["order"]["status"] == "finishing"
+    assert client.post(f"/api/orders/{RECEIPT}/print-anyway").status_code == 409

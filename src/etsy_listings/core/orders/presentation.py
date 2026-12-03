@@ -95,11 +95,20 @@ class NextTool(_Frozen):
     tool: Literal["design", "mockup"]
 
 
+class PrintFileFix(_Frozen):
+    """An approved order blocked on its print file (interactions, *Blocked*): **Supply a print
+    file**, **Fix with an agent**, and **Print anyway** when the file failed its checks."""
+
+    problems: list[str] = []
+    """The checks the file failed, which **Print anyway** names; empty when no file was made."""
+
+
 class NextCard(_Frozen):
     title: str
     body: str
     primary: NextAction | None = None
     secondary: list[NextTool] = []
+    print_file: PrintFileFix | None = None
     reminder_at: datetime | None = None
     print_anyway_at: datetime | None = None
     """While waiting on the buyer: when the reminder is drafted and the proof prints anyway (P5)."""
@@ -327,7 +336,7 @@ def _cancelled_card(_order: Order, _name: str, _settings: CustomDesignsSettings)
     )
 
 
-def _blocked_card(order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _blocked_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
     retry = NextAction(label="Retry now", does="retry")
     reason = order.blocked_reason
     if reason is None or reason.cause == "t3_not_running":
@@ -345,6 +354,14 @@ def _blocked_card(order: Order, _name: str, _settings: CustomDesignsSettings) ->
             body=f"{reason.detail} Open the agent session from the timeline to see what "
             "happened, then retry.",
             primary=retry,
+        )
+    if reason.cause == "print_file" and reason.resume == "approved":
+        return NextCard(
+            title="The print file needs fixing",
+            body=f"{reason.detail} The design {name} approved stays as it is. Supply a print "
+            "file, have an agent make one from the approved design, or retry.",
+            primary=retry,
+            print_file=PrintFileFix(problems=reason.problems),
         )
     # Only T3 Code being down is retried hourly (blocked_retry, ADR-0065); nothing else is.
     return NextCard(

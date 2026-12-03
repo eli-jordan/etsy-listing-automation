@@ -27,7 +27,10 @@ from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
 from etsy_listings.core.engine.stages import etsy_target
-from etsy_listings.core.engine.stages.gates import check_garment_profile_chosen
+from etsy_listings.core.engine.stages.gates import (
+    check_custom_garment,
+    check_garment_profile_chosen,
+)
 from etsy_listings.core.engine.stages.printify_product import resolve_variant_pricing
 from etsy_listings.core.engine.stages.product_document import money
 
@@ -85,7 +88,9 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
         if blocked is not None:
             return blocked
         config = ctx.workspace.load_listing(listing)
-        blocked = check_garment_profile_chosen(config.garment_profile)
+        blocked = check_garment_profile_chosen(config.garment_profile) or check_custom_garment(
+            config, ctx.workspace.load_garment_profile(config.garment_profile)
+        )
         if blocked is not None:
             return blocked
         pricing = resolve_variant_pricing(ctx, listing)

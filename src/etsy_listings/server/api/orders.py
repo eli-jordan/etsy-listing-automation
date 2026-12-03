@@ -10,12 +10,13 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Final
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict
+from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
-from etsy_listings.core.application.orders import design_runs, proofs, seller_actions
+from etsy_listings.core.application.orders import design_runs, fulfilment, proofs, seller_actions
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.clients.t3 import T3Client
@@ -304,7 +305,7 @@ def pick_version(request: Request, receipt: int, body: PickVersionRequest) -> Or
 def set_mockup(request: Request, receipt: int, body: OrderMockup) -> OrderPage:
     """The Mockup dialog: this order's own template and position."""
     store = OrderStore(app_state.workspace(request))
-    seller_actions.set_mockup(store, receipt, body)
+    seller_actions.set_mockup(store, receipt, body, at=_now())
     return _page(store, receipt)
 
 
@@ -315,7 +316,7 @@ def set_mockup(request: Request, receipt: int, body: OrderMockup) -> OrderPage:
 def reset_mockup(request: Request, receipt: int) -> OrderPage:
     """*Reset to listing*: the order uses the listing's proof mockup again."""
     store = OrderStore(app_state.workspace(request))
-    seller_actions.set_mockup(store, receipt, None)
+    seller_actions.set_mockup(store, receipt, None, at=_now())
     return _page(store, receipt)
 
 
@@ -391,6 +392,62 @@ def open_session(request: Request, receipt: int, body: StartRunRequest) -> Order
         budget=body.budget,
         models=body.models,
     )
+    return _page(OrderStore(workspace), receipt)
+
+
+_PRINT_FILE_BLOCKED = {409: "The order isn't blocked on its print file"}
+
+
+@router.post(
+    "/{receipt}/print-file",
+    responses=refusals(_MISSING | _PRINT_FILE_BLOCKED | {422: "Not an image the app can read"}),
+)
+async def supply_print_file(request: Request, receipt: int, image: UploadFile) -> OrderPage:
+    """**Supply a print file** on an approved order blocked on its print file: the PNG is
+    checked like the app's own, and the Printify order follows when it passes."""
+    workspace = app_state.workspace(request)
+    data = await image.read()
+    await run_in_threadpool(fulfilment.supply_print_file, workspace, receipt, data, at=_now())
+    return await run_in_threadpool(_page, OrderStore(workspace), receipt)
+
+
+@router.post(
+    "/{receipt}/print-file-session",
+    status_code=201,
+    responses=refusals(
+        _MISSING
+        | {
+            409: "The order isn't blocked on its print file, there is no T3 project, or T3 "
+            "Code didn't start the session"
+        }
+    ),
+)
+def open_print_file_session(request: Request, receipt: int) -> OrderPage:
+    """**Fix with an agent**: a T3 Code session that only makes a print file from the approved
+    design; the file it supplies is checked at once."""
+    workspace = app_state.workspace(request)
+    design_runs.open_session(
+        workspace,
+        receipt,
+        T3Client(app_state.clients(request).cli_host),
+        job="print-file",
+        at=_now(),
+    )
+    return _page(OrderStore(workspace), receipt)
+
+
+@router.post(
+    "/{receipt}/print-anyway",
+    responses=refusals(
+        _MISSING
+        | {409: "The order isn't blocked on its print file, or no file failed its checks to print"}
+    ),
+)
+def print_anyway(request: Request, receipt: int) -> OrderPage:
+    """**Print anyway**: the print file that failed its checks goes to Printify as it is; the
+    timeline records the override."""
+    workspace = app_state.workspace(request)
+    fulfilment.print_anyway(workspace, receipt, at=_now())
     return _page(OrderStore(workspace), receipt)
 
 
@@ -496,9 +553,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         presentation=present(order, settings),
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
-        runs=[
-            OrderRun.model_validate(r.model_dump()) for r in order_runs(store.workspace, receipt)
-        ],
+        runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
         editor=_editor(workspace, order, custom, settings),
     )
 

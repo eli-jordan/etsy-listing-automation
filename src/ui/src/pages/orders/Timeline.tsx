@@ -48,9 +48,9 @@ function isMessage(event: OrderEvent): boolean {
   return event.kind === "buyer_message" || event.kind === "seller_message";
 }
 
-/** Status changes show in the head; a finished run's progress lines fold into its summary. A
- * session's entry marks its start, so its lines stay. A classify run's reading shows under
- * the buyer's message it reads. */
+/** Status changes show in the head, and silent changes (a mockup nudge) nowhere; a finished
+ * run's progress lines fold into its summary. A session's entry marks its start, so its lines
+ * stay. A classify run's reading shows under the buyer's message it reads. */
 function shownEvents(events: OrderEvent[]): OrderEvent[] {
   const ended = new Set(
     events
@@ -60,6 +60,7 @@ function shownEvents(events: OrderEvent[]): OrderEvent[] {
   return events.filter(
     (e) =>
       e.kind !== "status" &&
+      e.kind !== "changed" &&
       !(e.kind === "app" && text(e.payload, "step") && ended.has(e.payload.run)) &&
       !(e.kind === "app" && e.payload.classified !== undefined),
   );

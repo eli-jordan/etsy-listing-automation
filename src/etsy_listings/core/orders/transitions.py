@@ -63,6 +63,7 @@ RULES: Final[dict[str, frozenset[Status]]] = {
     # design.md: blocked can follow any generating step, the print file's included (plan PR 16).
     "blocked": frozenset({"photo_check", "generating", "approved", "finishing"}),
     "retried": frozenset({"blocked"}),
+    "print_anyway": frozenset({"blocked"}),
     # interactions, *Design and versions*: the strip picks only while a proof is being chosen.
     "version_picked": frozenset({"awaiting_review", "proof_ready"}),
     "proof_sent": frozenset({"awaiting_review", "proof_ready"}),
@@ -136,11 +137,19 @@ def run_finished(
     return _move(store, receipt, "run_finished", at, decide)
 
 
-def blocked(
-    store: OrderStore, receipt: int, *, cause: BlockCause, detail: str, at: datetime
+def blocked(  # noqa: PLR0913 -- the order, and why it is blocked
+    store: OrderStore,
+    receipt: int,
+    *,
+    cause: BlockCause,
+    detail: str,
+    at: datetime,
+    problems: list[str] | None = None,
 ) -> Order:
     def decide(order: Order) -> Order:
-        reason = BlockedReason(cause=cause, detail=detail, resume=order.status)
+        reason = BlockedReason(
+            cause=cause, detail=detail, resume=order.status, problems=problems or []
+        )
         return _to(order, "blocked", blocked_reason=reason)
 
     return _move(store, receipt, "blocked", at, decide, cause=cause)
@@ -154,6 +163,21 @@ def retried(store: OrderStore, receipt: int, *, at: datetime) -> Order:
         return _to(order, resume, blocked_reason=None)
 
     return _move(store, receipt, "retried", at, decide)
+
+
+def print_anyway(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+    """**Print anyway** on an order whose print file failed its checks: the file goes to
+    Printify as it is, so the order moves on to ``finishing``."""
+
+    def decide(order: Order) -> Order:
+        reason = order.blocked_reason
+        if reason is None or reason.cause != "print_file" or not reason.problems:
+            raise TransitionRefusedError(
+                receipt, "print_anyway", order.status, "no print file failed its checks"
+            )
+        return _to(order, "finishing", blocked_reason=None)
+
+    return _move(store, receipt, "print_anyway", at, decide)
 
 
 def version_picked(store: OrderStore, receipt: int, *, version: str, at: datetime) -> Order:

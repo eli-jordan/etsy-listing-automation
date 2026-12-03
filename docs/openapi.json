@@ -2064,6 +2064,14 @@
             "title": "Detail",
             "type": "string"
           },
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          },
           "resume": {
             "enum": [
               "paid",
@@ -2309,6 +2317,20 @@
           "image"
         ],
         "title": "Body_supply_print_file_api_design_runs__run__print_file_post",
+        "type": "object"
+      },
+      "Body_supply_print_file_api_orders__receipt__print_file_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image"
+        ],
+        "title": "Body_supply_print_file_api_orders__receipt__print_file_post",
         "type": "object"
       },
       "Body_upload_design_api_designs_post": {
@@ -7252,6 +7274,16 @@
             ],
             "title": "Print Anyway At"
           },
+          "print_file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PrintFileFix"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reminder_at": {
             "anyOf": [
               {
@@ -7559,7 +7591,8 @@
               "app",
               "agent_run",
               "warning",
-              "status"
+              "status",
+              "changed"
             ],
             "title": "Kind",
             "type": "string"
@@ -9153,6 +9186,22 @@
           "ref"
         ],
         "title": "PricingPlanSummary",
+        "type": "object"
+      },
+      "PrintFileFix": {
+        "additionalProperties": false,
+        "description": "An approved order blocked on its print file (interactions, *Blocked*): **Supply a print\nfile**, **Fix with an agent**, and **Print anyway** when the file failed its checks.",
+        "properties": {
+          "problems": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "title": "PrintFileFix",
         "type": "object"
       },
       "PrintFileSaved": {
@@ -19331,6 +19380,205 @@
           }
         },
         "summary": "Set Mockup",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/print-anyway": {
+      "post": {
+        "description": "**Print anyway**: the print file that failed its checks goes to Printify as it is; the\ntimeline records the override.",
+        "operationId": "print_anyway_api_orders__receipt__print_anyway_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order isn't blocked on its print file, or no file failed its checks to print"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Print Anyway",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/print-file": {
+      "post": {
+        "description": "**Supply a print file** on an approved order blocked on its print file: the PNG is\nchecked like the app's own, and the Printify order follows when it passes.",
+        "operationId": "supply_print_file_api_orders__receipt__print_file_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_supply_print_file_api_orders__receipt__print_file_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order isn't blocked on its print file"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not an image the app can read"
+          }
+        },
+        "summary": "Supply Print File",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/print-file-session": {
+      "post": {
+        "description": "**Fix with an agent**: a T3 Code session that only makes a print file from the approved\ndesign; the file it supplies is checked at once.",
+        "operationId": "open_print_file_session_api_orders__receipt__print_file_session_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order isn't blocked on its print file, there is no T3 project, or T3 Code didn't start the session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Print File Session",
         "tags": [
           "orders"
         ]

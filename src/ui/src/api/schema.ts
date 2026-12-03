@@ -2014,6 +2014,69 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/print-anyway": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Print Anyway
+     * @description **Print anyway**: the print file that failed its checks goes to Printify as it is; the
+     *     timeline records the override.
+     */
+    post: operations["print_anyway_api_orders__receipt__print_anyway_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/print-file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Supply Print File
+     * @description **Supply a print file** on an approved order blocked on its print file: the PNG is
+     *     checked like the app's own, and the Printify order follows when it passes.
+     */
+    post: operations["supply_print_file_api_orders__receipt__print_file_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/print-file-session": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Print File Session
+     * @description **Fix with an agent**: a T3 Code session that only makes a print file from the approved
+     *     design; the file it supplies is checked at once.
+     */
+    post: operations["open_print_file_session_api_orders__receipt__print_file_session_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders/{receipt}/retry": {
     parameters: {
       query?: never;
@@ -3810,6 +3873,11 @@ export interface components {
       /** Detail */
       detail: string;
       /**
+       * Problems
+       * @default []
+       */
+      problems: string[];
+      /**
        * Resume
        * @enum {string}
        */
@@ -3898,6 +3966,11 @@ export interface components {
     };
     /** Body_supply_print_file_api_design_runs__run__print_file_post */
     Body_supply_print_file_api_design_runs__run__print_file_post: {
+      /** Image */
+      image: string;
+    };
+    /** Body_supply_print_file_api_orders__receipt__print_file_post */
+    Body_supply_print_file_api_orders__receipt__print_file_post: {
       /** Image */
       image: string;
     };
@@ -6080,6 +6153,7 @@ export interface components {
       primary?: components["schemas"]["NextAction"] | null;
       /** Print Anyway At */
       print_anyway_at?: string | null;
+      print_file?: components["schemas"]["PrintFileFix"] | null;
       /** Reminder At */
       reminder_at?: string | null;
       /**
@@ -6221,7 +6295,14 @@ export interface components {
        * @enum {string}
        */
       kind:
-        "order" | "buyer_message" | "seller_message" | "app" | "agent_run" | "warning" | "status";
+        | "order"
+        | "buyer_message"
+        | "seller_message"
+        | "app"
+        | "agent_run"
+        | "warning"
+        | "status"
+        | "changed";
       /**
        * Payload
        * @default {}
@@ -6889,6 +6970,18 @@ export interface components {
        * @description Workspace-rooted, ready to PATCH into ``pricing_plan:`` unchanged.
        */
       ref: string;
+    };
+    /**
+     * PrintFileFix
+     * @description An approved order blocked on its print file (interactions, *Blocked*): **Supply a print
+     *     file**, **Fix with an agent**, and **Print anyway** when the file failed its checks.
+     */
+    PrintFileFix: {
+      /**
+       * Problems
+       * @default []
+       */
+      problems: string[];
     };
     /** PrintFileSaved */
     PrintFileSaved: {
@@ -12952,6 +13045,157 @@ export interface operations {
         };
       };
       /** @description The mockup is locked: approved or blocked */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  print_anyway_api_orders__receipt__print_anyway_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order isn't blocked on its print file, or no file failed its checks to print */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  supply_print_file_api_orders__receipt__print_file_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_supply_print_file_api_orders__receipt__print_file_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order isn't blocked on its print file */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not an image the app can read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  open_print_file_session_api_orders__receipt__print_file_session_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order isn't blocked on its print file, there is no T3 project, or T3 Code didn't start the session */
       409: {
         headers: {
           [name: string]: unknown;

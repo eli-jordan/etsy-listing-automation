@@ -103,6 +103,9 @@ class BlockedReason(_Frozen):
     detail: str
     resume: Status
     """The status the order was in when it was blocked; a retry returns it there."""
+    problems: list[str] = []
+    """``print_file`` only: the print checks the file failed, which **Print anyway** names
+    before it sends the file to Printify as it is."""
 
 
 class Order(BaseModel):
@@ -151,8 +154,10 @@ class Order(BaseModel):
 
 
 EventKind = Literal[
-    "order", "buyer_message", "seller_message", "app", "agent_run", "warning", "status"
+    "order", "buyer_message", "seller_message", "app", "agent_run", "warning", "status", "changed"
 ]
+"""``changed`` is silent: it tells the order's other open pages to reload (the mockup was
+nudged) and the timeline never shows it."""
 
 
 class Event(_Frozen):

@@ -45,9 +45,12 @@ class UnknownTemplateError(RefusedError):
         super().__init__(f"mockup template {template!r} does not exist in this workspace")
 
 
-def set_mockup(store: OrderStore, receipt: int, mockup: OrderMockup | None) -> Order:
+def set_mockup(
+    store: OrderStore, receipt: int, mockup: OrderMockup | None, *, at: datetime
+) -> Order:
     """This order's own mockup template and position, or ``None`` to use the listing's
-    ``proof_mockup`` again (*Reset to listing*)."""
+    ``proof_mockup`` again (*Reset to listing*). A silent ``changed`` event lets the order's
+    other open pages reload without a timeline entry for every nudge."""
     if mockup is not None and mockup.template not in store.workspace.template_names():
         raise UnknownTemplateError(mockup.template)
 
@@ -56,7 +59,12 @@ def set_mockup(store: OrderStore, receipt: int, mockup: OrderMockup | None) -> O
             raise MockupLockedError(order)
         return order.model_copy(update={"mockup": mockup})
 
-    return store.update(receipt, change)
+    with store.lock(receipt):
+        before = store.require(receipt)
+        after = store.update(receipt, change)
+        if after.mockup != before.mockup:
+            store.append(receipt, new_event("changed", at, what="mockup"))
+        return after
 
 
 _SHOWN: Final[dict[Classification, str]] = {

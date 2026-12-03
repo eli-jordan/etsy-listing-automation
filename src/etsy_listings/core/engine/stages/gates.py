@@ -42,6 +42,10 @@ def check_design_resolution(design: Path, profile: GarmentProfile) -> Blocked | 
     return _refuse(rules.check_design_resolution(design, profile))
 
 
+def check_custom_garment(listing: Listing, profile: GarmentProfile) -> Blocked | None:
+    return _refuse(rules.check_custom_garment(listing.kind, listing.garment_profile, profile))
+
+
 def check_artwork(
     listing: Listing, profile: GarmentProfile, templates: Mapping[str, TemplateInfo]
 ) -> Blocked | None:

@@ -21,6 +21,7 @@ from etsy_listings.core.clients.etsy.models import Listing as EtsyListing
 from etsy_listings.core.clients.etsy.shopcatalog import EtsyShopCatalog, ShopCatalogError
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
+from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.engine.change import Drift, Verdict
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
@@ -34,12 +35,14 @@ from etsy_listings.core.engine.stages.etsy_target import (
 )
 from etsy_listings.core.engine.stages.gates import (
     check_copy_is_concrete,
+    check_custom_garment,
     check_garment_profile_chosen,
     concrete_description,
 )
 from etsy_listings.core.engine.stages.printify_product import resolve_variant_pricing
 from etsy_listings.core.engine.stages.product_document import money
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.workspace.workspace import Workspace
 
 NO_SHOP_CONSEQUENCE = "this custom listing will not be created on Etsy"
 
@@ -138,12 +141,7 @@ class EtsyDraftStage(Stage[EtsyDraftDesired, AppliedEtsyDraft, EtsyListing]):
 def _first_draft(ctx: RunContext, listing: str) -> EtsyDraftDesired | Blocked:
     workspace = ctx.workspace
     config = workspace.load_listing(listing)
-    blocked = check_garment_profile_chosen(config.garment_profile) or check_copy_is_concrete(
-        title=config.etsy.title, lead=config.etsy.description.lead
-    )
-    if blocked is not None:
-        return blocked
-    description = concrete_description(config.etsy, workspace.compose_description)
+    description = _description(workspace, config)
     if isinstance(description, Blocked):
         return description
     profile = workspace.load_garment_profile(config.garment_profile)
@@ -185,6 +183,19 @@ def _first_draft(ctx: RunContext, listing: str) -> EtsyDraftDesired | Blocked:
         is_supply=defaults.is_supply,
     )
     return EtsyDraftDesired(draft=draft, partner_name=partner_name)
+
+
+def _description(workspace: Workspace, config: Listing) -> str | Blocked:
+    """The draft's description, once the listing is one a draft can be made of."""
+    blocked = check_garment_profile_chosen(config.garment_profile) or check_copy_is_concrete(
+        title=config.etsy.title, lead=config.etsy.description.lead
+    )
+    if blocked is None:
+        profile = workspace.load_garment_profile(config.garment_profile)
+        blocked = check_custom_garment(config, profile)
+    if blocked is not None:
+        return blocked
+    return concrete_description(config.etsy, workspace.compose_description)
 
 
 def _processing_profile_id(ctx: RunContext, client: EtsyDeployClient, shop_id: int) -> int:

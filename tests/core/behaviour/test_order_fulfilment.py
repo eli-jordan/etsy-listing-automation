@@ -10,13 +10,21 @@ import io
 from pathlib import Path
 
 import pytest
+import yaml
 from PIL import Image, ImageDraw
 
 from etsy_listings.core.application.orders import fulfilment
-from etsy_listings.core.application.orders.fulfilment import make_print_file, make_print_files
+from etsy_listings.core.application.orders.fulfilment import (
+    PrintFileNotBlockedError,
+    make_print_file,
+    make_print_files,
+    print_anyway,
+    supply_print_file,
+)
 from etsy_listings.core.imaging.checks import NOT_TRANSPARENT, print_gate_problems
 from etsy_listings.core.imaging.realesrgan import UpscaleError
 from etsy_listings.core.orders import OrderStore, transitions
+from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -73,7 +81,7 @@ def test_an_approved_design_becomes_a_transparent_print_file_that_passes_the_gat
     with Image.open(printed) as image:
         assert (image.size, image.mode) == ((4500, 5400), "RGBA")
         assert image.getpixel((0, 0)) == (0, 0, 0, 0)
-    assert print_gate_problems(printed.read_bytes(), semi_limit=0.025) == []
+    assert print_gate_problems(printed.read_bytes(), semi_limit=0.025, required=(4050, 4860)) == []
 
 
 @pytest.mark.parametrize(
@@ -114,8 +122,8 @@ def _supply(store: OrderStore, image: Image.Image, version: str = "v1") -> bytes
 
 
 def test_a_supplied_print_file_skips_the_upscale_and_cutout(store: OrderStore) -> None:
-    art = Image.new("RGBA", (3000, 3600), (0, 0, 0, 0))
-    ImageDraw.Draw(art).ellipse((400, 400, 2600, 3200), fill=(30, 90, 160, 255))
+    art = Image.new("RGBA", (4500, 5400), (0, 0, 0, 0))
+    ImageDraw.Draw(art).ellipse((400, 400, 4000, 5000), fill=(30, 90, 160, 255))
     supplied = _supply(store, art)
     upscaler = FakeUpscaler()
 
@@ -128,7 +136,7 @@ def test_a_supplied_print_file_skips_the_upscale_and_cutout(store: OrderStore) -
 
 def test_a_print_file_supplied_for_an_earlier_version_isn_t_printed(store: OrderStore) -> None:
     """The buyer asked for changes after it was supplied, and approved a later version."""
-    art = Image.new("RGBA", (3000, 3600), (0, 0, 0, 0))
+    art = Image.new("RGBA", (4500, 5400), (0, 0, 0, 0))
     supplied = _supply(store, art, version="v0")
     upscaler = FakeUpscaler()
 
@@ -158,7 +166,7 @@ def test_an_unexpected_failure_blocks_that_order_and_the_job_goes_on(
 
 
 def test_a_supplied_print_file_that_fails_a_gate_blocks_the_order(store: OrderStore) -> None:
-    _supply(store, Image.new("RGB", (3000, 3600), (30, 90, 160)))
+    _supply(store, Image.new("RGB", (4500, 5400), (30, 90, 160)))
 
     order = make_print_file(store.workspace, RECEIPT, FakeUpscaler(), at=AT)
 
@@ -212,3 +220,125 @@ def test_the_semi_transparency_limit_is_the_shop_s_setting(store: OrderStore) ->
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     assert "semi-transparent" in order.blocked_reason.detail
+
+
+def _set_print_area(workspace: Workspace, width: int, height: int) -> None:
+    path = workspace.root / "garment-profiles" / "comfort-colors-1717.yaml"
+    profile = yaml.safe_load(path.read_text(encoding="utf-8"))
+    profile["print_area"] = {"width": width, "height": height}
+    path.write_bytes(yaml.safe_dump(profile).encode())
+
+
+def test_the_cutout_fills_the_garment_profile_s_print_area(store: OrderStore) -> None:
+    """Not a fixed T-shirt canvas: a profile with another print area (a mug's wrap, a
+    sticker) gets a print file of its size."""
+    _set_print_area(store.workspace, 2400, 1800)
+
+    order = make_print_file(store.workspace, RECEIPT, FakeUpscaler(), at=AT)
+
+    assert order.status == "finishing"
+    with Image.open(_print_dir(store) / layout.ORDER_PRINT_FILE) as image:
+        assert image.size == (2400, 1800)
+
+
+def test_a_supplied_file_too_small_for_the_print_area_is_blocked_with_the_size_it_needs(
+    store: OrderStore,
+) -> None:
+    art = Image.new("RGBA", (3000, 3600), (0, 0, 0, 0))
+    ImageDraw.Draw(art).ellipse((400, 400, 2600, 3200), fill=(30, 90, 160, 255))
+    _supply(store, art)
+
+    order = make_print_file(store.workspace, RECEIPT, FakeUpscaler(), at=AT)
+
+    assert order.blocked_reason is not None
+    assert order.blocked_reason.problems == [
+        "3000x3600 is too small for the garment's print area: it needs at least 4050x4860."
+    ]
+
+
+def _png(image: Image.Image) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def _good_print_file() -> bytes:
+    art = Image.new("RGBA", (4500, 5400), (0, 0, 0, 0))
+    ImageDraw.Draw(art).ellipse((400, 400, 4000, 5000), fill=(30, 90, 160, 255))
+    return _png(art)
+
+
+def _failed_its_gate(workspace: Workspace) -> None:
+    store = OrderStore(workspace)
+    approved_order(store, OTHER, key_design(hatched=True))
+    make_print_file(workspace, OTHER, FakeUpscaler(), at=AT)
+    assert store.require(OTHER).status == "blocked"
+
+
+def test_a_supplied_print_file_that_passes_moves_the_blocked_order_on(
+    workspace: Workspace,
+) -> None:
+    _failed_its_gate(workspace)
+    good = _good_print_file()
+
+    order = supply_print_file(workspace, OTHER, good, at=AT)
+
+    assert order.status == "finishing"
+    folder = workspace.order_dir(OTHER) / layout.ORDER_PRINT_DIR
+    assert (folder / layout.ORDER_PRINT_FILE).read_bytes() == good
+    assert (workspace.order_dir(OTHER) / "versions" / "v1.png").read_bytes() == key_design(
+        hatched=True
+    ), "the approved design the buyer saw never changes"
+
+
+def test_a_supplied_print_file_that_fails_blocks_the_order_again_with_its_checks(
+    workspace: Workspace,
+) -> None:
+    _failed_its_gate(workspace)
+
+    order = supply_print_file(workspace, OTHER, _png(Image.new("RGB", (4500, 5400))), at=AT)
+
+    assert order.status == "blocked"
+    assert order.blocked_reason is not None
+    assert NOT_TRANSPARENT in order.blocked_reason.problems
+
+
+def test_a_print_file_can_be_supplied_only_while_the_order_is_blocked_on_it(
+    store: OrderStore,
+) -> None:
+    with pytest.raises(PrintFileNotBlockedError):
+        supply_print_file(store.workspace, RECEIPT, _good_print_file(), at=AT)
+
+
+def test_print_anyway_sends_the_failed_file_and_records_the_override(
+    workspace: Workspace,
+) -> None:
+    _failed_its_gate(workspace)
+    store = OrderStore(workspace)
+    folder = workspace.order_dir(OTHER) / layout.ORDER_PRINT_DIR
+    failed = (folder / "cut.png").read_bytes()
+    reason = store.require(OTHER).blocked_reason
+    assert reason is not None
+    problems = reason.problems
+    assert problems
+    assert "semi-transparent" in problems[0]
+
+    order = print_anyway(workspace, OTHER, at=AT)
+
+    assert order.status == "finishing"
+    assert (folder / layout.ORDER_PRINT_FILE).read_bytes() == failed
+    [override] = [e.payload for e in store.events(OTHER) if e.payload.get("override")]
+    assert override["problems"] == problems
+    assert "Printed anyway" in str(override["note"])
+
+
+def test_print_anyway_needs_a_file_that_failed_its_checks(workspace: Workspace) -> None:
+    """An upscale that failed made no file to send."""
+    store = OrderStore(workspace)
+    approved_order(store, OTHER, key_design())
+    make_print_file(workspace, OTHER, FakeUpscaler("Upscaling failed (no gpu)."), at=AT)
+
+    with pytest.raises(TransitionRefusedError, match="no print file failed its checks"):
+        print_anyway(workspace, OTHER, at=AT)
+
+    assert store.require(OTHER).status == "blocked"

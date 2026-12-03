@@ -9,9 +9,9 @@ export function useModalKeys(dialog: RefObject<HTMLElement | null>, onCancel: ()
         return;
       }
       if (event.key !== "Tab" || !dialog.current) return;
-      const focusable = [
-        ...dialog.current.querySelectorAll<HTMLElement>("button, select, input, a[href]"),
-      ].filter((el) => !el.hasAttribute("disabled"));
+      const focusable = [...dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+        (el) => !el.hasAttribute("disabled"),
+      );
       if (focusable.length === 0) return;
       const at = focusable.indexOf(document.activeElement as HTMLElement);
       const next = nextFocus(at, focusable.length, event.shiftKey);
@@ -23,6 +23,9 @@ export function useModalKeys(dialog: RefObject<HTMLElement | null>, onCancel: ()
     return () => window.removeEventListener("keydown", onKey, true);
   }, [dialog, onCancel]);
 }
+
+const FOCUSABLE =
+  'button, select, input, textarea, a[href], [tabindex]:not([tabindex="-1"]), [contenteditable="true"]';
 
 function nextFocus(at: number, count: number, backwards: boolean): number {
   if (at < 0) return backwards ? count - 1 : 0;

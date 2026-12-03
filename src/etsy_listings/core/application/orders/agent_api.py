@@ -24,6 +24,10 @@ from pydantic import BaseModel, JsonValue
 
 from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.design_runs import run_budget
+from etsy_listings.core.application.orders.fulfilment import (
+    recheck_supplied,
+    save_supplied_print_file,
+)
 from etsy_listings.core.application.orders.samples import ContextSample
 from etsy_listings.core.application.orders.seller_actions import DESIGN_SETTLED
 from etsy_listings.core.application.style_references import style_reference_file
@@ -68,9 +72,11 @@ class SessionClosedError(ConflictError):
 
     def __init__(self, record: RunRecord, order: Order) -> None:
         settled = "was cancelled" if order.status == "cancelled" else "has been approved"
+        if record.job == "print-file" and order.status != "cancelled":
+            settled = "is no longer blocked on its print file"
         super().__init__(
             f"design session {record.id} is closed: order {order.receipt} {settled}, so it "
-            "takes no more versions"
+            "takes nothing more"
         )
 
 
@@ -359,25 +365,32 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
 def print_file(
     workspace: Workspace, run: str, image: bytes, *, at: datetime | None = None
 ) -> PrintFileSaved:
-    """The override: a hand-made print file for the order's newest version, which fulfilment
-    uses instead of upscaling and cutting out that version once it is approved."""
+    """The override: a hand-made print file, which fulfilment uses instead of upscaling and
+    cutting out the version it was made for once that version is approved. A generate or edit
+    run makes it for the order's newest version; a ``print-file`` session (**Fix with an
+    agent**) for the approved one, and its checks run at once."""
     at = at or datetime.now(UTC)
     problems = print_file_problems(image)
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
-        _designing(store, run, at)
+        record = _supplying(store, run, at)
         order = store.require(receipt)
-        if not order.versions:
-            raise NoVersionToPrintError(run)
-        version = order.versions[-1].id
-        folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
-        path = folder / layout.ORDER_SUPPLIED_PRINT_FILE
-        _write(path, image)
-        write_json_atomic(folder / layout.ORDER_SUPPLIED_PRINT_META, {"version": version})
+        version = _printed_version(record, order)
+        path = save_supplied_print_file(workspace, receipt, image, version)
         note = f"The design agent supplied the print file for {version}."
         store.append(receipt, new_event("app", at, run=run, note=note, problems=[*problems]))
+        if record.job == "print-file":
+            recheck_supplied(workspace, receipt, at=at)
         return PrintFileSaved(path=str(path), problems=problems)
+
+
+def _printed_version(record: RunRecord, order: Order) -> str:
+    if record.job == "print-file" and order.current_version is not None:
+        return order.current_version
+    if not order.versions:
+        raise NoVersionToPrintError(record.id)
+    return order.versions[-1].id
 
 
 def photo_crop(
@@ -417,12 +430,31 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
     order = store.require(record.order_receipt)
-    if record.state == "interactive" and order.status in DESIGN_SETTLED:
+    if record.state == "interactive" and _closed(record, order):
         raise SessionClosedError(record, order)
     if record.state == "asking" and record.resumed_at is None:
         record = record.model_copy(update={"resumed_at": at})
         save_run(store.workspace, record)
         store.append(record.order_receipt, new_event("app", at, run=run, note=RESUMED))
+    return record
+
+
+def _closed(record: RunRecord, order: Order) -> bool:
+    """A session takes writes until the buyer approves; a ``print-file`` session, opened after
+    that, only while the order is blocked on its print file."""
+    if record.job == "print-file":
+        reason = order.blocked_reason
+        return order.status != "blocked" or reason is None or reason.cause != "print_file"
+    resume = order.blocked_reason.resume if order.blocked_reason else None
+    return order.status in DESIGN_SETTLED or (
+        order.status == "blocked" and resume in DESIGN_SETTLED
+    )
+
+
+def _supplying(store: OrderStore, run: str, at: datetime) -> RunRecord:
+    record = _taking(store, run, at)
+    if record.job not in {*_DESIGNING, "print-file"}:
+        raise NotADesignRunError(record)
     return record
 
 

@@ -1,7 +1,7 @@
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { orderDesign } from "../../api/mockupPreviews";
-import { type OrderPage, setOrderMockup } from "../../api/orders";
+import { type OrderMockup, type OrderPage, setOrderMockup } from "../../api/orders";
 import { MockupPicker } from "../../mockups/MockupPicker";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { useModalKeys } from "../admin/useModalKeys";
@@ -96,10 +96,40 @@ function ToolModal({
   );
 }
 
-/** interactions, *Mockup*: the shared picker in order mode; changes stay on this order. */
+/** interactions, *Mockup*: the shared picker in order mode; changes stay on this order.
+ * The picker shows the seller's own latest choice while saves are on their way, so a page
+ * reload mid-save can't snap it back; saves go one at a time and a nudge made during one is
+ * sent once it lands. With nothing pending it follows the page, so another open page's
+ * change shows here too. */
 function MockupTool({ page, act }: { page: OrderPage; act: OrderActions }) {
   const { order } = page;
+  const saved = order.mockup ?? null;
   const [refusal, setRefusal] = useState("");
+  const [choice, setChoice] = useState<OrderMockup | null>(saved);
+  const [saving, setSaving] = useState(false);
+  const [followed, setFollowed] = useState<OrderMockup | null | undefined>(saved);
+  const next = useRef<{ choice: OrderMockup | null } | null>(null);
+  if (!saving && saved !== followed) {
+    setFollowed(saved);
+    setChoice(saved);
+  }
+  const save = (wanted: OrderMockup | null) => {
+    setSaving(true);
+    void act(() => setOrderMockup(order.receipt, wanted)).then((why) => {
+      setRefusal(why);
+      const queued = next.current;
+      next.current = null;
+      if (queued && !why) return save(queued.choice);
+      // Follow the page again; after a refusal that is the order's real mockup.
+      setFollowed(undefined);
+      setSaving(false);
+    });
+  };
+  const change = (wanted: OrderMockup | null) => {
+    setChoice(wanted);
+    if (saving) next.current = { choice: wanted };
+    else save(wanted);
+  };
   if (order.current_version === null)
     return (
       <p className="ox-tool__locked">No design yet. The mockup opens once there is a design.</p>
@@ -115,12 +145,10 @@ function MockupTool({ page, act }: { page: OrderPage; act: OrderActions }) {
         mode="order"
         colours={[page.colour_slug]}
         design={orderDesign(order.receipt, `versions/${order.current_version}.png`)}
-        value={order.mockup ?? null}
+        value={choice}
         listingDefault={page.listing_mockup}
         locked={mockupLock(order)}
-        onChange={(choice) =>
-          void act(() => setOrderMockup(order.receipt, choice)).then(setRefusal)
-        }
+        onChange={change}
       />
     </>
   );

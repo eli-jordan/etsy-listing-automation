@@ -21,7 +21,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from importlib import resources
 from pathlib import Path
-from typing import Final, cast, get_args
+from typing import Final, Literal, cast, get_args
 
 from pydantic import JsonValue
 
@@ -236,6 +236,15 @@ _SESSION: Final = (
     "The seller opened this thread from the order page to work on the design with you. "
     "Ask them what to change, and save each version with `etsy-listings design add-version`."
 )
+_PRINT_FILE_SESSION: Final = (
+    "The buyer approved {version}, and its print file failed: {detail}\n"
+    "Make a print file from the approved design ({version}) that passes those checks, for "
+    "example by removing semi-transparency, and supply it with `etsy-listings design "
+    "print-file`. Keep the design exactly as the buyer approved it: no new versions."
+)
+
+SessionJob = Literal["photo-check", "generate", "edit", "print-file"]
+"""``print-file``: **Fix with an agent** on an approved order blocked on its print file."""
 
 
 def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and models
@@ -243,7 +252,7 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
     receipt: int,
     t3: T3Client,
     *,
-    job: DesignJob,
+    job: SessionJob,
     at: datetime,
     notes: str = "",
     budget: DesignBudgetSettings | None = None,
@@ -253,15 +262,13 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
     seller carries on in, opened without waiting on it (interactions, *Design editor*). It
     is an ``interactive`` run, so its versions reach the strip through ``add-version`` like
     any other, but the queue never starts it and the order's status stays. The timeline gets
-    an ``agent_run`` entry with the thread's link."""
+    an ``agent_run`` entry with the thread's link. A ``print-file`` session (**Fix with an
+    agent**) is the one opened after the buyer approved: it only supplies a print file."""
     store = OrderStore(workspace)
     settings = workspace.capture_settings().custom_designs.design_runs
     with store.lock(receipt):
         order = store.require(receipt)
-        if order.status not in transitions.RULES[f"run_requested {job}"]:
-            raise TransitionRefusedError(receipt, "open_session", order.status)
-        if job == "edit" and order.current_version is None:
-            raise TransitionRefusedError(receipt, "open_session", order.status, "nothing to edit")
+        _check_session(order, job)
         if settings.t3_project is None:
             raise SessionNotOpenedError(_NO_PROJECT)
         allowed = _chosen_models(workspace, order, models)
@@ -276,7 +283,7 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
             caps=RunCaps.of(planned),
         )
         folder = run_dir(workspace, record)
-        brief = f"{_brief(record)}{_SESSION}\n"
+        brief = f"{_brief(record)}{_session_words(order, job)}\n"
         (folder / BRIEF_FILE).write_bytes(brief.encode("utf-8"))
         write_json_atomic(folder / BUDGET_FILE, planned)
     start = ThreadStart(
@@ -310,6 +317,28 @@ _SAMPLES_SESSION: Final = (
     "with you. Ask them what to try, and save each proof with `etsy-listings design "
     "add-version --sample`.\n"
 )
+
+
+def _check_session(order: Order, job: SessionJob) -> None:
+    receipt = order.receipt
+    if job == "print-file":
+        reason = order.blocked_reason
+        if order.status != "blocked" or reason is None or reason.cause != "print_file":
+            raise TransitionRefusedError(
+                receipt, "open_session", order.status, "its print file isn't what's blocking it"
+            )
+        return
+    if order.status not in transitions.RULES[f"run_requested {job}"]:
+        raise TransitionRefusedError(receipt, "open_session", order.status)
+    if job == "edit" and order.current_version is None:
+        raise TransitionRefusedError(receipt, "open_session", order.status, "nothing to edit")
+
+
+def _session_words(order: Order, job: SessionJob) -> str:
+    if job != "print-file":
+        return _SESSION
+    detail = order.blocked_reason.detail if order.blocked_reason else ""
+    return _PRINT_FILE_SESSION.format(version=order.current_version, detail=detail)
 
 
 def open_samples_session(

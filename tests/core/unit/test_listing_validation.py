@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from etsy_listings.core.config.description import DescriptionConfig
@@ -19,6 +20,7 @@ from etsy_listings.core.config.garment_profile import BlueprintRef, GarmentProfi
 from etsy_listings.core.config.listing import EtsyListingConfig, Listing, TemplateMediaEntry
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.listing_validation import (
+    CUSTOM_T_SHIRTS_ONLY,
     CheckInputs,
     Issue,
     TemplateInfo,
@@ -31,7 +33,9 @@ from etsy_listings.core.config.listing_validation import (
 from etsy_listings.core.config.media import ProbeFailure, VideoFacts
 
 PROFILE = GarmentProfile(
-    blueprint=BlueprintRef(brand="Comfort Colors", model="1717"),
+    blueprint=BlueprintRef(
+        brand="Comfort Colors", model="1717", title="Unisex Garment-Dyed T-shirt"
+    ),
     print_provider="Monster Digital",
     placeholder="front",
     print_area=PrintArea(width=100, height=100),
@@ -196,6 +200,37 @@ class TestDesignResolution:
         custom = _listing().model_copy(update={"kind": "custom"})
         issues = _check(custom, design_paths={"default": _design(tmp_path, (10, 10))})
         assert _where(issues, "variants") == []
+
+    def test_a_custom_listing_on_a_t_shirt_has_no_garment_issue(self) -> None:
+        custom = _listing().model_copy(update={"kind": "custom"})
+        assert [i for i in _check(custom) if CUSTOM_T_SHIRTS_ONLY in i.message] == []
+
+    @pytest.mark.parametrize(
+        ("title", "said"),
+        [
+            ("Unisex Heavy Blend Hooded Sweatshirt", "is a Unisex Heavy Blend Hooded Sweatshirt"),
+            ("Ceramic Mug 11oz", "is a Ceramic Mug 11oz"),
+            ("", "has no blueprint title"),
+        ],
+    )
+    def test_a_custom_listing_on_anything_but_a_t_shirt_blocks_deploy(
+        self, title: str, said: str
+    ) -> None:
+        """Custom listings deploy into Etsy's T-shirts category with its size scale."""
+        hoodie = PROFILE.model_copy(
+            update={"blueprint": BlueprintRef(brand="Gildan", model="18500", title=title)}
+        )
+        custom = _listing().model_copy(update={"kind": "custom"})
+        [issue] = [
+            i for i in _check(custom, garment_profile=hoodie) if CUSTOM_T_SHIRTS_ONLY in i.message
+        ]
+        assert (issue.severity, issue.tab) == ("block", "variants")
+        assert said in issue.message
+        assert [
+            i
+            for i in _check(_listing(), garment_profile=hoodie)
+            if CUSTOM_T_SHIRTS_ONLY in i.message
+        ] == []
 
     def test_a_resolvable_design_raises_no_issue(self, tmp_path: Path) -> None:
         path = _design(tmp_path)

@@ -259,6 +259,35 @@ def _check_garment_profile_exists(
     ]
 
 
+CUSTOM_T_SHIRTS_ONLY: Final = "Custom designs work on T-shirts only for now"
+_T_SHIRT: Final = re.compile(r"\bt[- ]?shirts?\b|\btees?\b", re.IGNORECASE)
+
+
+def is_t_shirt(profile: GarmentProfile) -> bool:
+    """Read from the Printify blueprint's title, the only place a garment profile names what
+    the blank is."""
+    return bool(_T_SHIRT.search(profile.blueprint.title))
+
+
+def check_custom_garment(kind: str, garment_profile: str, profile: GarmentProfile) -> list[Issue]:
+    """A custom listing is created in Etsy's T-shirts category with its letter size scale, so a
+    hoodie, a mug or a sticker would deploy as a T-shirt."""
+    if kind != "custom" or is_t_shirt(profile):
+        return []
+    title = profile.blueprint.title
+    what = f"is a {title}" if title else f"({profile.blueprint}) has no blueprint title saying"
+    return [
+        Issue(
+            "block",
+            "variants",
+            _GARMENT_PROFILE_WHERE,
+            f"{CUSTOM_T_SHIRTS_ONLY}: garment profile {garment_profile!r} {what}, and a custom "
+            "listing goes on Etsy in the T-shirts category with T-shirt sizes. Choose a T-shirt "
+            "garment profile.",
+        )
+    ]
+
+
 def check_price_source(*, pricing_plan: str | None, priced_sizes: bool) -> list[Issue]:
     if pricing_plan is not None or priced_sizes:
         return []
@@ -922,6 +951,7 @@ def check_listing(
     issues += _check_media_present(listing)
     issues += _check_copy(listing, description_ref_error=inputs.description_ref_error)
     if garment_profile is not None:
+        issues += check_custom_garment(listing.kind, listing.garment_profile, garment_profile)
         if listing.kind != "custom":  # each custom order prints its own file, not this one
             issues += _check_design(design_paths, garment_profile)
         issues += _check_printify_variant_limit(listing, garment_profile)
