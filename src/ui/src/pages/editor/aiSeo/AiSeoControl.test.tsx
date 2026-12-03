@@ -22,6 +22,7 @@ function mode(over: Partial<AiSeoMode> = {}): AiSeoMode {
     cancel: vi.fn(),
     failure: null,
     startedAt: null,
+    recheck: vi.fn(),
     run: aiRunStub(),
     market: null,
     chooseTitle: vi.fn(),

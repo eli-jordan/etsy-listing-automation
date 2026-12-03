@@ -4,52 +4,14 @@ import {
   NotCustomOrder,
   StaleExtension,
   appClient,
-  type AppClient,
   type CapturedMessage,
 } from "../api";
-import { INSERT_KEPT_MS, capture, rememberInsert } from "./conversation";
-import { runHourly, type HourlyDeps } from "./hourly";
+import { RECEIPT, buyer, fakeApp, seller } from "./fake-app";
+import { restoreIds, runHourly, type HourlyDeps } from "./hourly";
 import { memoryStore } from "./store";
 import { checkForUpdate } from "./updates";
 
-const RECEIPT = 4271093384;
-const buyer = (id: string, text = "hi"): CapturedMessage => ({ id, sender: "buyer", text, at: null });
-const seller = (id: string, text = "ok"): CapturedMessage => ({ id, sender: "seller", text, at: null });
-
-/** The app's extension endpoints, recording each call in order. */
-function fakeApp(overrides: Partial<AppClient> = {}) {
-  const calls: [string, unknown][] = [];
-  const app: AppClient = {
-    version: async () => ({ version: "b2" }),
-    order: async () => {
-      throw new Error("unused");
-    },
-    messages: async (body) => {
-      calls.push(["messages", body]);
-      return {
-        recorded: body.messages.map((m) => m.id),
-        duplicates: [],
-        classify_run: null,
-        attachments: [],
-      };
-    },
-    sent: async (body) => {
-      calls.push(["sent", body]);
-      return { status: "proof_sent", proof: 1, duplicate: false };
-    },
-    health: async (body) => {
-      calls.push(["health", body]);
-      return { report: body, version: "b1", at: "", alert: null };
-    },
-    image: async () => new Blob(),
-    attachment: async (receipt, messageId, url) => {
-      calls.push(["attachment", { receipt, messageId, url }]);
-      return { status: "photo_check" };
-    },
-    ...overrides,
-  };
-  return { app, calls };
-}
+const PHOTO = "https://i.etsystatic.com/biscuit-daylight_fullxfull.jpg";
 
 describe("app client", () => {
   function respond(status: number, body: unknown) {
@@ -107,87 +69,23 @@ describe("app client", () => {
     await appClient("http://localhost:8000", "b1", fetcher).image("/api/orders/1/images/a/file");
     expect(fetcher.mock.calls[0]![0]).toBe("http://localhost:8000/api/orders/1/images/a/file");
   });
-});
 
-describe("capturing a conversation", () => {
-  it("reports what the page shows, and its count for the zero-capture alert", async () => {
-    const { app, calls } = fakeApp();
-    const store = memoryStore();
+  it("posts the photo as a form with the extension's build", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ status: "photo_check" })));
+    const app = appClient("http://localhost:8000", "b1", fetcher);
 
-    await capture({ app, store }, RECEIPT, [buyer("1"), seller("s1")]);
-    await capture({ app, store }, null, []);
+    await app.attachment(RECEIPT, "1", PHOTO, new Blob(["jpeg"]));
 
-    expect(calls).toEqual([
-      ["health", { page: "conversation", messages: 2 }],
-      ["messages", { receipt: RECEIPT, messages: [buyer("1"), seller("s1")] }],
-      ["health", { page: "conversation", messages: 0 }],
+    const [target, init] = fetcher.mock.calls[0]!;
+    expect(target).toBe("http://localhost:8000/api/extension/attachments");
+    expect(new Headers(init?.headers).get("X-Extension-Version")).toBe("b1");
+    const form = init?.body as FormData;
+    expect([form.get("receipt"), form.get("message_id"), form.get("url")]).toEqual([
+      String(RECEIPT),
+      "1",
+      PHOTO,
     ]);
-  });
-
-  it("reports the seller's message after Insert proof as that proof, before the capture", async () => {
-    const { app, calls } = fakeApp();
-    const store = memoryStore();
-    await capture({ app, store }, RECEIPT, [buyer("1"), seller("s1")]);
-    await rememberInsert(store, RECEIPT, "proof");
-    calls.length = 0;
-
-    const proof = { ...seller("s2", "Here is the proof"), at: "2026-12-03T11:05:00.000Z" };
-    const report = await capture({ app, store }, RECEIPT, [buyer("1"), seller("s1"), proof]);
-
-    expect(calls.slice(1)).toEqual([
-      ["sent", { receipt: RECEIPT, message_id: "s2", kind: "proof", text: "Here is the proof", at: proof.at }],
-      ["messages", { receipt: RECEIPT, messages: [buyer("1"), seller("s1"), proof] }],
-    ]);
-    expect(report.sent).toEqual([{ id: "s2", kind: "proof" }]);
-
-    calls.length = 0;
-    await capture({ app, store }, RECEIPT, [buyer("1"), seller("s1"), proof, seller("s3")]);
-    expect(calls[1]).toEqual(["sent", { receipt: RECEIPT, message_id: "s3", kind: null, text: "ok", at: null }]);
-  });
-
-  it("forgets an insert the seller never sent", async () => {
-    const { app, calls } = fakeApp();
-    const store = memoryStore();
-    await capture({ app, store }, RECEIPT, [seller("s1")]);
-    await rememberInsert(store, RECEIPT, "proof", 0);
-
-    await capture({ app, store, now: () => INSERT_KEPT_MS + 1 }, RECEIPT, [seller("s1"), seller("s2")]);
-
-    expect(calls.find(([name]) => name === "sent")).toEqual([
-      "sent",
-      { receipt: RECEIPT, message_id: "s2", kind: null, text: "ok", at: null },
-    ]);
-  });
-
-  it("treats the seller messages it first sees as history, not as new sends", async () => {
-    const { app, calls } = fakeApp();
-    await capture({ app, store: memoryStore() }, RECEIPT, [seller("s1"), buyer("1")]);
-    expect(calls.map(([name]) => name)).toEqual(["health", "messages"]);
-  });
-
-  it("keeps a send it couldn't report, to report it next time", async () => {
-    const store = memoryStore();
-    await capture({ app: fakeApp().app, store }, RECEIPT, [seller("s1")]);
-    const down = fakeApp({
-      sent: async () => {
-        throw new Error("not reachable");
-      },
-    });
-    await expect(capture({ app: down.app, store }, RECEIPT, [seller("s1"), seller("s2")])).rejects.toThrow();
-
-    const { app, calls } = fakeApp();
-    await capture({ app, store }, RECEIPT, [seller("s1"), seller("s2")]);
-    expect(calls.filter(([name]) => name === "sent")).toHaveLength(1);
-  });
-
-  it("says when the conversation's order isn't a custom order", async () => {
-    const notCustom = async () => {
-      throw new NotCustomOrder("404");
-    };
-    const { app } = fakeApp({ messages: notCustom });
-    expect(await capture({ app, store: memoryStore() }, RECEIPT, [buyer("1")])).toMatchObject({
-      notCustom: true,
-    });
+    expect(form.get("image")).toBeInstanceOf(Blob);
   });
 });
 
@@ -310,7 +208,7 @@ describe("the hourly check", () => {
     expect(deps.health).toHaveBeenCalledWith({ page: "inbox", messages: 0, conversations: 3 });
     expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("1"), seller("s1"), buyer("2")]);
     expect(deps.capture).toHaveBeenCalledWith(null, [buyer("9")]);
-    expect(await deps.store.get("restoreIds")).toEqual(["11", "13"]);
+    expect(await restoreIds(deps.store)).toEqual(["11", "13"]);
     expect(result).toEqual({ at: 10 * HOUR, unread: 2, opened: 2, replies: 3, restored: true });
     expect(await deps.store.get("lastHourly")).toEqual(result);
     expect(deps.tabs.close).toHaveBeenCalledWith(7);
@@ -335,7 +233,7 @@ describe("the hourly check", () => {
 
     expect(visits.at(-1)).toBe(`${INBOX}#studio-assist-restore`);
     expect(deps.capture).toHaveBeenCalledTimes(2);
-    expect(await deps.store.get("restoreIds")).toEqual(["11", "13"]);
+    expect(await restoreIds(deps.store)).toEqual(["11", "13"]);
     expect(result).toMatchObject({ opened: 2, restored: true, error: "The app isn't reachable" });
   });
 
@@ -368,58 +266,5 @@ describe("the hourly check", () => {
     expect(result.error).toBe("The Etsy inbox didn't load: signed out, or Etsy changed its page.");
     expect(deps.tabs.close).toHaveBeenCalledWith(7);
     expect(await deps.store.get("hourlyRunning")).toBe(0);
-  });
-});
-
-describe("photos the buyer attached", () => {
-  const url = "https://i.etsystatic.com/biscuit-daylight_fullxfull.jpg";
-  const other = "https://i.etsystatic.com/gone.jpg";
-
-  it("downloads each one the app asks for and posts it, past one that fails", async () => {
-    const { app, calls } = fakeApp({
-      messages: async (body) => ({
-        recorded: body.messages.map((m) => m.id),
-        duplicates: [],
-        classify_run: null,
-        attachments: [
-          { message_id: "1", url: other },
-          { message_id: "1", url },
-        ],
-      }),
-    });
-    const download = vi.fn(async (wanted: string) => {
-      if (wanted === other) throw new Error("HTTP 404");
-      return new Blob(["jpeg"]);
-    });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-    await capture({ app, store: memoryStore(), download }, RECEIPT, [
-      { ...buyer("1", ""), attachments: [other, url] },
-    ]);
-
-    expect(download.mock.calls.map(([wanted]) => wanted)).toEqual([other, url]);
-    expect(calls.filter(([name]) => name === "attachment")).toEqual([
-      ["attachment", { receipt: RECEIPT, messageId: "1", url }],
-    ]);
-    expect(warn).toHaveBeenCalledOnce();
-    warn.mockRestore();
-  });
-
-  it("posts the photo as a form with the extension's build", async () => {
-    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ status: "photo_check" })));
-    const app = appClient("http://localhost:8000", "b1", fetcher);
-
-    await app.attachment(RECEIPT, "1", url, new Blob(["jpeg"]));
-
-    const [target, init] = fetcher.mock.calls[0]!;
-    expect(target).toBe("http://localhost:8000/api/extension/attachments");
-    expect(new Headers(init?.headers).get("X-Extension-Version")).toBe("b1");
-    const form = init?.body as FormData;
-    expect([form.get("receipt"), form.get("message_id"), form.get("url")]).toEqual([
-      String(RECEIPT),
-      "1",
-      url,
-    ]);
-    expect(form.get("image")).toBeInstanceOf(Blob);
   });
 });

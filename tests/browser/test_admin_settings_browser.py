@@ -281,8 +281,9 @@ def test_the_custom_designs_panel_saves_a_setting_and_a_buyer_message(
     workspace_root: Path,
     theme: str,
 ) -> None:
-    """Plan PR 20 through the built page: a custom designs value lands in ``settings.yaml``
-    and a buyer message's text in its ``common-copy/`` file, front matter kept."""
+    """Plan PR 20 through the built page: custom designs values, the Kittl reserve among them,
+    land in ``settings.yaml`` and a buyer message's text in its ``common-copy/`` file, front
+    matter kept."""
     path = Workspace.discover(root_override=workspace_root).settings_file()
     open_settings(page, calibrator_server, theme)
     page.get_by_role("link", name="Custom designs").click()
@@ -295,6 +296,16 @@ def test_the_custom_designs_panel_saves_a_setting_and_a_buyer_message(
         panel.get_by_label("Reply within (hours)").blur()
     assert saved.value.ok
     assert Settings.load(path).custom_designs.reply_within_hours == 12
+
+    # Kittl first by default, keeping 10 credits a day for the seller's own Kittl work.
+    expect(panel.get_by_label("Provider order")).to_have_value("kittl,kie")
+    reserve = panel.get_by_label("Keep for using Kittl yourself (credits per day)")
+    expect(reserve).to_have_value("10")
+    with page.expect_response(is_save) as saved:
+        reserve.fill("4")
+        reserve.blur()
+    assert saved.value.ok
+    assert Settings.load(path).custom_designs.kittl_reserve_per_day == 4
 
     messages = page.get_by_role("region", name="Buyer messages")
     proof = messages.get_by_label("Proof", exact=True)

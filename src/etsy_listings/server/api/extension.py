@@ -17,7 +17,9 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
-from etsy_listings.core.application.orders import attachments, proofs, replies
+from etsy_listings.core.application.orders import attachments, buyer_replies, proofs
+from etsy_listings.core.application.orders.buyer_replies import Captured
+from etsy_listings.core.application.orders.design_runs import QueuedReplyRuns
 from etsy_listings.core.application.orders.panel import Panel, panel
 from etsy_listings.core.application.orders.proofs import (
     Sent,
@@ -25,7 +27,6 @@ from etsy_listings.core.application.orders.proofs import (
     colour_slug,
     proof_mockup,
 )
-from etsy_listings.core.application.orders.replies import Captured
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.workspace.workspace import Workspace
@@ -138,9 +139,9 @@ def _attachments(workspace: Workspace, shown: Panel) -> list[ExtensionAttachment
 def capture_messages(request: Request, body: CapturedMessages) -> Captured:
     """Messages read from the buyer's conversation, deduplicated by Etsy message id; new
     buyer messages on an order waiting on the buyer queue a classify run."""
-    return replies.capture_messages(
-        app_state.workspace(request), body.receipt, body.messages, at=_now()
-    )
+    workspace = app_state.workspace(request)
+    runs = QueuedReplyRuns(workspace)
+    return buyer_replies.capture(workspace, body.receipt, body.messages, runs, at=_now())
 
 
 @checked.post(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from etsy_listings.core.ai.models import GarmentContext, SeoRequest
+from etsy_listings.core.ai.models import GarmentContext, ListingDesign, SeoRequest
 from etsy_listings.core.ai.proposals import (
     ListingProposal,
     ProposalRecord,
@@ -59,18 +59,20 @@ class ListingAiInputs:
         )
         return cls(snapshot, workspace, name, profile is not None)
 
-    def prepare(self, *, market_block: str = "") -> PreparedSeo:
-        """A request and its frozen comparison inputs, from one interpretation."""
+    def prepare(
+        self, *, market_block: str = "", design: ListingDesign | None = None
+    ) -> PreparedSeo:
+        """A request and its frozen comparison inputs, from one interpretation. ``design`` is
+        what ``application.ai.design_image`` resolved; without it, the stock design's."""
         if not self._has_profile:
             raise UserFacingError("the listing has no usable garment profile")
         snapshot = self.snapshot
-        ref = representative(snapshot.design)
-        if ref is None:
-            raise UserFacingError("the listing has no selected design")
-        design: Path = viewable_design(
-            self._workspace.resolve_ref(ref, listing_dir=self._workspace.listing_dir(self._name)),
-            self._workspace.ai_image_cache_dir(),
-        )
+        if design is None:
+            image = stock_design_image(self._workspace, self._name, snapshot.design)
+            if image is None:
+                raise UserFacingError("the listing has no selected design")
+            design = ListingDesign(image=image)
+        viewable: Path = viewable_design(design.image, self._workspace.ai_image_cache_dir())
         request = SeoRequest(
             market_block=market_block,
             brief=snapshot.brief,
@@ -79,7 +81,8 @@ class ListingAiInputs:
             materials=tuple(snapshot.materials),
             colors=tuple(snapshot.colors),
             garment=GarmentContext(brand=snapshot.garment_brand, model=snapshot.garment_model),
-            design_image=design,
+            design_image=viewable,
+            custom=design.custom,
         )
         return PreparedSeo(request, snapshot)
 
@@ -93,3 +96,14 @@ class ListingAiInputs:
             resolution=record.resolution,
             stale=proposal_staleness(record.snapshot, self.snapshot),
         )
+
+
+def stock_design_image(
+    workspace: Workspace, name: str, design: dict[str, str | None]
+) -> Path | None:
+    """The file a stock listing's representative design names, or ``None`` when it names
+    none. Whether the file exists is the run's to find out, as it always was."""
+    ref = representative(design)
+    if ref is None:
+        return None
+    return workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(name))

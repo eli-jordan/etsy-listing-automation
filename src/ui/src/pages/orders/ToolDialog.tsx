@@ -6,7 +6,7 @@ import { MockupPicker } from "../../mockups/MockupPicker";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { useModalKeys } from "../admin/useModalKeys";
 import { DesignEditor } from "./DesignEditor";
-import { mockupLock, type Tool } from "./tools";
+import type { Tool } from "./tools";
 import type { OrderActions } from "./useOrderPage";
 
 const TITLE: Record<Tool, string> = { design: "Design editor", mockup: "Mockup" };
@@ -147,7 +147,7 @@ function MockupTool({ page, act }: { page: OrderPage; act: OrderActions }) {
         design={orderDesign(order.receipt, `versions/${order.current_version}.png`)}
         value={choice}
         listingDefault={page.listing_mockup}
-        locked={mockupLock(order)}
+        locked={page.presentation.tools.mockup_lock}
         onChange={change}
       />
     </>

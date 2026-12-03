@@ -1,4 +1,7 @@
-import type { NextCard, OrderEvent, OrderPage, OrderRow } from "../api/orders";
+import type { NextCard, OrderEvent, OrderPage, OrderRow, TimelineEntry } from "../api/orders";
+
+type Presentation = OrderPage["presentation"];
+type DesignTools = Presentation["tools"];
 
 export const NOW = new Date("2026-12-02T15:00:00Z");
 
@@ -13,6 +16,7 @@ export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     answers: { photo: "photo/1.jpg", name: "Biscuit" },
     status: "proof_ready",
     label: "Pick a proof",
+    tone: "accent",
     group: "needs_you",
     next: "Pick the design for Hannah's proof",
     photo: "photo/crop.png",
@@ -29,6 +33,27 @@ export function orderEvent(
   return { id, at, kind, payload };
 }
 
+/** A timeline entry as the server presents it: from the app unless `overrides` say who. */
+export function timelineEntry(
+  kind: TimelineEntry["kind"],
+  overrides: Partial<TimelineEntry> = {},
+  at = "2026-12-02T14:00:00Z",
+): TimelineEntry {
+  return {
+    id: overrides.id ?? `${kind}-${at}`,
+    at,
+    kind,
+    who: "App",
+    icon: "app",
+    at_checkout: false,
+    hidden: false,
+    versions: [],
+    photos: [],
+    reading: null,
+    ...overrides,
+  };
+}
+
 export function nextCard(overrides: Partial<NextCard> = {}): NextCard {
   return {
     title: "Pick the design for Hannah's proof",
@@ -40,6 +65,38 @@ export function nextCard(overrides: Partial<NextCard> = {}): NextCard {
     ],
     make_anyway: false,
     ...overrides,
+  };
+}
+
+/** What the server presents for an order at Pick a proof, with nothing locked. */
+export function designTools(overrides: Partial<DesignTools> = {}): DesignTools {
+  return {
+    edit_pills: true,
+    design_lock: null,
+    mockup_lock: null,
+    can_edit: true,
+    can_generate: true,
+    can_pick: true,
+    revision_line: "Free until the first proof is sent.",
+    ...overrides,
+  };
+}
+
+/** The server's presentation of an order at Pick a proof; `tools` merges into its defaults. */
+export function presentation(
+  overrides: Partial<Omit<Presentation, "tools">> & { tools?: Partial<DesignTools> } = {},
+): Presentation {
+  const { tools, ...rest } = overrides;
+  return {
+    label: "Pick a proof",
+    tone: "accent",
+    group: "needs_you",
+    stage: 1,
+    stage_warning: false,
+    next: nextCard(),
+    version_labels: { v1: "Candidate A", v2: "Candidate B" },
+    ...rest,
+    tools: designTools(tools),
   };
 }
 
@@ -91,15 +148,11 @@ export function orderPage(
     ],
     listing_mockup: { template: "flat-lay-01", position: null },
     colour_slug: "ivory",
-    presentation: {
-      label: "Pick a proof",
-      group: "needs_you",
-      stage: 1,
-      stage_warning: false,
-      next: nextCard(),
-    },
+    presentation: presentation(),
     stages: ["Photo", "Proof", "Buyer approval", "Printing", "Shipped"],
     timeline: [],
+    entries: [],
+    change_request: "",
     runs: [],
     editor: {
       models: [

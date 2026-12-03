@@ -4220,6 +4220,20 @@ export interface components {
       templates: components["schemas"]["BuyerMessageTemplateBody"][];
     };
     /**
+     * BuyerReading
+     * @description How a buyer message reads now: the seller's last *Not right?*, else the classify run's
+     *     reading.
+     */
+    BuyerReading: {
+      /** Action */
+      action: string | null;
+      /**
+       * Classification
+       * @enum {string}
+       */
+      classification: "approval" | "changes" | "question" | "note";
+    };
+    /**
      * CalibrationSaveRequest
      * @description A single recoverable calibration transaction.
      */
@@ -4612,6 +4626,14 @@ export interface components {
        */
       free_revisions: number;
       /**
+       * Kittl Reserve Per Day
+       * @description Kittl credits a day the seller keeps for using Kittl by hand. When Kittl comes before Kie
+       *     and its monthly credits left, shared over the days until they renew, fall below this, the
+       *     skill tries Kie first. 0 turns the check off.
+       * @default 10
+       */
+      kittl_reserve_per_day: number;
+      /**
        * Messages
        * @description Which ``common-copy/`` file each buyer message uses.
        */
@@ -4837,6 +4859,27 @@ export interface components {
       source: "bundled" | "upload";
     };
     /**
+     * DesignTools
+     * @description What the Design editor and the Mockup dialog may do now (interactions, *Design editor*
+     *     and *Design and versions*).
+     */
+    DesignTools: {
+      /** Can Edit */
+      can_edit: boolean;
+      /** Can Generate */
+      can_generate: boolean;
+      /** Can Pick */
+      can_pick: boolean;
+      /** Design Lock */
+      design_lock: string | null;
+      /** Edit Pills */
+      edit_pills: boolean;
+      /** Mockup Lock */
+      mockup_lock: string | null;
+      /** Revision Line */
+      revision_line: string;
+    };
+    /**
      * DesiredImageSnapshot
      * @description One manifest entry, as this run wants to send it.
      */
@@ -4958,6 +5001,13 @@ export interface components {
       cost: string | null;
       /** Id */
       id: string;
+    };
+    /** EntryPhoto */
+    EntryPhoto: {
+      /** Alt */
+      alt: string;
+      /** Path */
+      path: string;
     };
     /**
      * EtsyActivateStagePlanDTO
@@ -6584,9 +6634,13 @@ export interface components {
      *     (oldest first) and the order's design runs (oldest first).
      */
     OrderPage: {
+      /** Change Request */
+      change_request: string;
       /** Colour Slug */
       colour_slug: string;
       editor: components["schemas"]["DesignEditorFacts"];
+      /** Entries */
+      entries: components["schemas"]["TimelineEntry"][];
       listing_mockup: components["schemas"]["ProofMockup"] | null;
       order: components["schemas"]["Order"];
       presentation: components["schemas"]["Presentation"];
@@ -6673,6 +6727,11 @@ export interface components {
         | "closed"
         | "cancelled"
         | "blocked";
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
       variant: components["schemas"]["Variant"];
     };
     /**
@@ -7175,6 +7234,16 @@ export interface components {
       stage: number;
       /** Stage Warning */
       stage_warning: boolean;
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
+      tools: components["schemas"]["DesignTools"];
+      /** Version Labels */
+      version_labels: {
+        [key: string]: string;
+      };
     };
     /** PreviewRenderedEvent */
     PreviewRenderedEvent: {
@@ -7947,6 +8016,16 @@ export interface components {
       saved_at: string;
     };
     /**
+     * SampleChoice
+     * @description One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``.
+     */
+    SampleChoice: {
+      /** Id */
+      id: string;
+      /** Proof */
+      proof: string;
+    };
+    /**
      * SampleRun
      * @description A ``samples`` design run as the Customisation tab shows it.
      */
@@ -8224,6 +8303,14 @@ export interface components {
        * @default false
        */
       deploying: boolean;
+      /**
+       * Has Design
+       * @description Whether the run has an image to look at, whatever else fails: the selected design,
+       *     or on a custom listing a sample proof or the style reference. AI Mode's *A sample or
+       *     style reference* requirement shows it.
+       * @default false
+       */
+      has_design: boolean;
       /** Ready */
       ready: boolean;
       /** Reason */
@@ -8803,6 +8890,7 @@ export interface components {
     TemplateMediaEntry: {
       /** Colour */
       colour?: string | null;
+      sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
     };
@@ -8927,6 +9015,65 @@ export interface components {
        *     boxes are in, not the downscaled preview's; ``None`` with no photo yet.
        */
       width?: number | null;
+    };
+    /** TimelineEntry */
+    TimelineEntry: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /**
+       * At Checkout
+       * @default false
+       */
+      at_checkout: boolean;
+      /** Detail */
+      detail?: string | null;
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Icon
+       * @enum {string}
+       */
+      icon: "buyer" | "seller" | "etsy" | "app" | "warning";
+      /** Id */
+      id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "order"
+        | "buyer_message"
+        | "seller_message"
+        | "app"
+        | "agent_run"
+        | "warning"
+        | "status"
+        | "changed";
+      /** Link */
+      link?: string | null;
+      /** Message */
+      message?: string | null;
+      /**
+       * Photos
+       * @default []
+       */
+      photos: components["schemas"]["EntryPhoto"][];
+      reading?: components["schemas"]["BuyerReading"] | null;
+      /** Title */
+      title?: string | null;
+      /**
+       * Versions
+       * @default []
+       */
+      versions: string[];
+      /** Who */
+      who: string;
     };
     /**
      * Tracking

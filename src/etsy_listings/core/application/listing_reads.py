@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,9 +20,11 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_validation import (
     CheckInputs,
     Issue,
+    SampleFacts,
     check_listing,
     check_listing_yaml_present,
 )
+from etsy_listings.core.config.media import SampleChoice, chosen_sample
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.pricing_plan import PricingPlan
 from etsy_listings.core.config.settings import SettingsProblem
@@ -37,6 +39,7 @@ from etsy_listings.core.engine.status import (
     remote_ids,
     workspace_listing_status,
 )
+from etsy_listings.core.orders.samples import printed_proof, sample_facts
 from etsy_listings.core.render.config import LayerBoxes
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
@@ -141,9 +144,14 @@ def read_listing(workspace: Workspace, name: str, *, etsy_states: EtsyStates) ->
     return replace(view, kind_lock=kind_lock(workspace, name, listing.kind))
 
 
+LayerArtwork = Callable[[str | None], Path | None]
+"""``depicted colour -> design file`` for one layer, or ``None`` to leave it bare."""
+
+
 @dataclass(frozen=True)
 class ListingScenes:
-    artwork: Callable[[str | None], Path | None]
+    artwork: Callable[[str, str | None], LayerArtwork]
+    """``(template, colour) -> what that gallery scene's layers print``."""
     positions: TemplatePositions | None
 
     def boxes(self, template: str) -> LayerBoxes:
@@ -151,16 +159,35 @@ class ListingScenes:
 
 
 def listing_scenes(workspace: Workspace, name: str) -> ListingScenes:
+    """A custom listing has no design file: each of its mockups prints the sample proof its
+    gallery entry chose, on every layer."""
     if not ListingDocuments(workspace).exists(name):
         raise ListingMissingError(name)
     listing = workspace.load_listing(name)
-    return ListingScenes(
-        artwork=_artwork(workspace, name, listing), positions=listing.template_positions
-    )
+    if listing.kind == "custom":
+        return ListingScenes(
+            lambda template, colour: _proof_artwork(
+                workspace, name, chosen_sample(listing.media, template, colour)
+            ),
+            listing.template_positions,
+        )
+    stock = _artwork(workspace, name, listing)
+    return ListingScenes(lambda _template, _colour: stock, listing.template_positions)
 
 
-def scene_artwork(workspace: Workspace, name: str) -> Callable[[str | None], Path | None]:
-    return listing_scenes(workspace, name).artwork
+def scene_artwork(
+    workspace: Workspace, name: str, template: str, colour: str | None
+) -> LayerArtwork:
+    return listing_scenes(workspace, name).artwork(template, colour)
+
+
+def _proof_artwork(workspace: Workspace, name: str, choice: SampleChoice | None) -> LayerArtwork:
+    """A proof that is gone, or cannot be cut out, leaves the scene bare: its issue says why."""
+    printed: Path | None = None
+    if choice is not None:
+        with suppress(OSError, ValueError):
+            printed = printed_proof(workspace, name, choice)
+    return lambda _colour: printed
 
 
 def _artwork(
@@ -413,10 +440,21 @@ def _business_issues(
     workspace-rooted ref resolves the same against any listing directory."""
     return check_listing(
         listing,
-        replace(inputs, style_reference=_resolve_style_reference(workspace, listing, listing_dir)),
+        replace(
+            inputs,
+            style_reference=_resolve_style_reference(workspace, listing, listing_dir),
+            samples=_gallery_samples(workspace, listing, inputs.listing_name),
+        ),
         design_paths=_resolve_design_paths(workspace, listing, listing_dir),
         published=published,
     )
+
+
+def _gallery_samples(workspace: Workspace, listing: Listing, name: str) -> dict[str, SampleFacts]:
+    """The unnamed draft has no samples yet: they are saved under a listing's name."""
+    if listing.kind != "custom" or not name:
+        return {}
+    return sample_facts(workspace, name)
 
 
 def _resolve_style_reference(

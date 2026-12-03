@@ -5,12 +5,15 @@
 decides where the order goes. Each holds the order's lock, refuses a status
 its rule doesn't list, writes the snapshot and appends a ``status`` event with
 ``from``, ``to`` and ``trigger``. Nothing else writes ``status``: the store
-refuses a status change without its event.
+refuses a status change without its event. The same table answers questions
+(:func:`allows`, :func:`deadline_due`, :func:`blocked_on`, :func:`revisions`), so
+no caller keeps its own copy of a status set.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Literal
 
@@ -18,6 +21,7 @@ from pydantic import JsonValue
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.errors import ConflictError
+from etsy_listings.core.orders.events import Classification, StatusChanged
 from etsy_listings.core.orders.model import (
     STATUSES,
     BlockCause,
@@ -34,8 +38,6 @@ from etsy_listings.core.orders.model import (
 from etsy_listings.core.orders.store import OrderStore
 
 RunJob = Literal["photo-check", "generate", "edit"]
-Classification = Literal["approval", "changes", "question", "note"]
-"""interactions, *Timeline*: Approval, Changes requested, Question, Note (no reply needed)."""
 Deadline = Literal["reminder", "print_anyway"]
 PrintifyStatus = Literal["on_hold", "in_production"]
 
@@ -61,6 +63,19 @@ _PAST_CANCELLING: Final[frozenset[Status]] = frozenset(
 )
 """design.md, *Flow*: cancellation reaches any state before in production; an order already in
 production is flagged to the seller instead."""
+
+SETTLED: Final[frozenset[Status]] = frozenset(
+    {
+        "approved",
+        "finishing",
+        "on_hold_in_printify",
+        "in_production",
+        "shipped",
+        "closed",
+        "cancelled",
+    }
+)
+"""The buyer approved, or the order was cancelled: no design changes after this."""
 
 RULES: Final[dict[str, frozenset[Status]]] = {
     "run_requested photo-check": frozenset({"paid", "needs_photo"}),
@@ -100,6 +115,125 @@ class TransitionRefusedError(ConflictError, ValueError):
         self.status = status
 
 
+def _nothing_to_edit(order: Order) -> str | None:
+    return "nothing to edit" if order.current_version is None else None
+
+
+def _no_failed_print_file(order: Order) -> str | None:
+    reason = order.blocked_reason
+    if reason is None or reason.cause != "print_file" or not reason.problems:
+        return "no print file failed its checks"
+    return None
+
+
+def _no_current_version(order: Order) -> str | None:
+    current = order.current_version
+    return "no current version" if current is None or order.version(current) is None else None
+
+
+_GUARDS: Final[dict[str, Callable[[Order], str | None]]] = {
+    "run_requested edit": _nothing_to_edit,
+    "print_anyway": _no_failed_print_file,
+    "proof_sent": _no_current_version,
+}
+"""Rules that also need something of the order beyond its status: why they refuse it."""
+
+
+def require(order: Order, rule: str, *, trigger: str | None = None) -> None:
+    """Refuse the rule (a ``RULES`` key) unless it may move ``order`` now. ``trigger`` names
+    the action in the refusal when it isn't the rule's own trigger."""
+    name = trigger or rule.split()[0]
+    if order.status not in RULES[rule]:
+        raise TransitionRefusedError(order.receipt, name, order.status)
+    guard = _GUARDS.get(rule)
+    why = guard(order) if guard else None
+    if why:
+        raise TransitionRefusedError(order.receipt, name, order.status, why)
+
+
+def allows(order: Order, rule: str) -> bool:
+    """Whether the rule (a ``RULES`` key, such as ``"run_requested edit"``) may move ``order``
+    now."""
+    guard = _GUARDS.get(rule)
+    return order.status in RULES[rule] and (guard is None or guard(order) is None)
+
+
+def blocked_on(order: Order) -> BlockCause | None:
+    """What a blocked order is blocked on; ``None`` when it isn't blocked."""
+    reason = order.blocked_reason
+    return reason.cause if order.status == "blocked" and reason is not None else None
+
+
+def design_settled(order: Order) -> bool:
+    """The buyer approved the design, or the order was cancelled; an order blocked in a step
+    after that (its print file, Printify) is settled too."""
+    reason = order.blocked_reason
+    resume = reason.resume if order.status == "blocked" and reason is not None else None
+    return order.status in SETTLED or resume in SETTLED
+
+
+def locks_mockup(order: Order) -> bool:
+    """interactions, *Design and versions* and *Blocked*: the Mockup dialog is locked once the
+    buyer approved, and while the order is blocked."""
+    return order.status in SETTLED or order.status == "blocked"
+
+
+def waiting_on_buyer(order: Order) -> bool:
+    """A proof is with the buyer and no reply has been read yet."""
+    return order.status in _WAITING_ON_BUYER
+
+
+def deadline_due(order: Order, now: datetime) -> Deadline | None:
+    """The reply-clock deadline that has passed on an order waiting on the buyer. Print anyway
+    wins: a reminder after it would say there is still time when there isn't (a server down
+    past both times)."""
+    clock = order.deadlines
+    if clock is None:
+        return None
+    if now >= clock.print_anyway and allows(order, "deadline_passed print_anyway"):
+        return "print_anyway"
+    if now >= clock.reminder and allows(order, "deadline_passed reminder"):
+        return "reminder"
+    return None
+
+
+@dataclass(frozen=True)
+class Revisions:
+    """The buyer's revisions (design.md, *Revise*): ``used`` revised proofs already sent,
+    against ``free``. The next revised proof is revision :attr:`next`."""
+
+    used: int
+    free: int
+
+    @property
+    def next(self) -> int:
+        return self.used + 1
+
+    @property
+    def next_is_free(self) -> bool:
+        return self.next <= self.free
+
+    @property
+    def next_is_first_extra(self) -> bool:
+        """The next revised proof is the first past the free ones, which its message says comes
+        at no additional cost."""
+        return self.next == self.free + 1
+
+    @property
+    def change_is_made(self) -> bool:
+        """Whether the buyer's next change request starts an edit on its own: every free
+        revision, and the first past them."""
+        return self.next_is_free or self.next_is_first_extra
+
+    def free_left(self, *, sending: bool) -> int:
+        """Free revisions left once the proof being sent (a revised one uses one) is out."""
+        return max(self.free - self.used - (1 if sending else 0), 0)
+
+
+def revisions(order: Order, settings: CustomDesignsSettings) -> Revisions:
+    return Revisions(used=order.revisions_used, free=settings.free_revisions)
+
+
 def intake(store: OrderStore, order: Order, *, at: datetime, events: Sequence[Event] = ()) -> bool:
     """A paid receipt on a custom listing becomes an order, once: ``False`` when its folder
     already exists (*Idempotency*). ``events`` (Order placed and its warnings) are written
@@ -120,11 +254,7 @@ def run_requested(store: OrderStore, receipt: int, *, job: RunJob, at: datetime)
     running alike."""
 
     def decide(order: Order) -> Order:
-        if job == "photo-check":
-            return _to(order, "photo_check")
-        if job == "edit" and order.current_version is None:
-            raise TransitionRefusedError(receipt, "run_requested", order.status, "nothing to edit")
-        return _to(order, "generating")
+        return _to(order, "photo_check" if job == "photo-check" else "generating")
 
     return _move(store, receipt, f"run_requested {job}", at, decide, job=job)
 
@@ -183,15 +313,9 @@ def print_anyway(store: OrderStore, receipt: int, *, at: datetime) -> Order:
     """**Print anyway** on an order whose print file failed its checks: the file goes to
     Printify as it is, so the order moves on to ``finishing``."""
 
-    def decide(order: Order) -> Order:
-        reason = order.blocked_reason
-        if reason is None or reason.cause != "print_file" or not reason.problems:
-            raise TransitionRefusedError(
-                receipt, "print_anyway", order.status, "no print file failed its checks"
-            )
-        return _to(order, "finishing", blocked_reason=None)
-
-    return _move(store, receipt, "print_anyway", at, decide)
+    return _move(
+        store, receipt, "print_anyway", at, lambda o: _to(o, "finishing", blocked_reason=None)
+    )
 
 
 def version_picked(store: OrderStore, receipt: int, *, version: str, at: datetime) -> Order:
@@ -215,8 +339,7 @@ def proof_sent(
 
     def decide(order: Order) -> Order:
         current = order.current_version
-        if current is None or order.version(current) is None:
-            raise TransitionRefusedError(receipt, "proof_sent", order.status, "no current version")
+        assert current is not None, "refused by the proof_sent guard"
         return _to(
             order,
             "proof_sent",
@@ -242,8 +365,8 @@ def reply_classified(
     settings: CustomDesignsSettings,
 ) -> Order:
     """A buyer reply as the design agent classified it; a note changes nothing. A change request
-    is made while :func:`revision_is_made` says so; a later one waits on the seller as an
-    extra revision request (design.md, *Revise*)."""
+    is made while :attr:`Revisions.change_is_made` says so; a later one waits on the seller as
+    an extra revision request (design.md, *Revise*)."""
     if classification == "note":
         return store.require(receipt)
 
@@ -252,24 +375,12 @@ def reply_classified(
             return _approve_latest_proof(order)
         if classification == "question":
             return _to(order, "question", deadlines=None)
-        made = revision_is_made(order, settings)
+        made = revisions(order, settings).change_is_made
         return _to(
             order, "changes_requested" if made else "extra_revision_requested", deadlines=None
         )
 
     return _move(store, receipt, "reply_classified", at, decide, classification=classification)
-
-
-def revision_is_made(order: Order, settings: CustomDesignsSettings) -> bool:
-    """Whether the buyer's next change request starts an edit on its own: every free revision,
-    and the first past them, which the revised proof says comes at no additional cost.
-    ``revisions_used`` counts the revised proofs already sent."""
-    return order.revisions_used <= settings.free_revisions
-
-
-def is_first_extra_revision(order: Order, settings: CustomDesignsSettings) -> bool:
-    """The next revised proof is the first past the free ones."""
-    return order.revisions_used == settings.free_revisions
 
 
 def question_answered(
@@ -414,8 +525,7 @@ def _move(
     trigger = rule.split()[0]
     with store.lock(receipt):
         before = store.require(receipt)
-        if before.status not in RULES[rule]:
-            raise TransitionRefusedError(receipt, trigger, before.status)
+        require(before, rule)
         # Revalidated: model_copy(update=...) skips validation.
         after = Order.model_validate(decide(before).model_dump(by_alias=True))
         if after.status == before.status:
@@ -427,6 +537,5 @@ def _move(
 def _status_event(
     at: datetime, source: Status | None, order: Order, trigger: str, detail: dict[str, JsonValue]
 ) -> Event:
-    return new_event(
-        "status", at, **{"from": source, "to": order.status, "trigger": trigger}, **detail
-    )
+    changed = {"from": source, "to": order.status, "trigger": trigger, **detail}
+    return new_event(StatusChanged.model_validate(changed), at)

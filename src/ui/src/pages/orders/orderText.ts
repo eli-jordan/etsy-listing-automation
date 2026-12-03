@@ -1,4 +1,4 @@
-import type { OrderPage, OrderStatus } from "../../api/orders";
+import type { OrderPage } from "../../api/orders";
 import { clock, dayMonth } from "../../dates";
 
 type Order = OrderPage["order"];
@@ -51,36 +51,6 @@ export function isPhotoAnswer(value: string): boolean {
   return value.startsWith("photo/");
 }
 
-type Tone = "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
-
-const TONE: Record<OrderStatus, Tone> = {
-  paid: "busy",
-  photo_check: "busy",
-  needs_photo: "warn",
-  generating: "busy",
-  awaiting_review: "accent",
-  proof_ready: "accent",
-  proof_sent: "neutral",
-  changes_requested: "busy",
-  question: "accent",
-  awaiting_seller: "accent",
-  extra_revision_requested: "accent",
-  silent: "neutral",
-  reminder_sent: "neutral",
-  approved: "busy",
-  finishing: "busy",
-  on_hold_in_printify: "accent",
-  in_production: "neutral",
-  shipped: "ok",
-  closed: "ok",
-  cancelled: "neutral",
-  blocked: "error",
-};
-
-export function statusTone(status: OrderStatus): Tone {
-  return TONE[status];
-}
-
 const MODEL_NAMES: Record<string, string> = {
   "nano-banana-2.1": "Nano Banana 2.1",
   "gpt-image-2": "GPT Image 2",
@@ -98,24 +68,6 @@ const MODEL_HINTS: Record<string, string> = {
 
 export function modelHint(model: string): string | undefined {
   return MODEL_HINTS[model];
-}
-
-/** Candidates A, B… until the first proof; then the version the buyer saw is revision 0
- * and each made after it counts up. */
-export function versionLabels(order: Order): Map<string, string> {
-  const firstProof = order.proofs_sent[0];
-  const labels = new Map<string, string>();
-  let candidates = 0;
-  let revisions = 0;
-  for (const version of order.versions) {
-    if (firstProof && version.made_at > firstProof.at) {
-      labels.set(version.id, `Revision ${++revisions}`);
-      continue;
-    }
-    const candidate = `Candidate ${String.fromCharCode(65 + candidates++)}`;
-    labels.set(version.id, version.id === firstProof?.version ? "Revision 0" : candidate);
-  }
-  return labels;
 }
 
 /** None once retention deleted the order's photo folder. */

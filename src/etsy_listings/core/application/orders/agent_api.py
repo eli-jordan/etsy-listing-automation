@@ -29,11 +29,12 @@ from etsy_listings.core.application.orders.fulfilment import (
     save_supplied_print_file,
 )
 from etsy_listings.core.application.orders.samples import ContextSample
-from etsy_listings.core.application.orders.seller_actions import DESIGN_SETTLED
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.events import AppNote, RunProgress
 from etsy_listings.core.orders.model import Order, Version, new_event
 from etsy_listings.core.orders.runs import (
     BRIEF_FILE,
@@ -282,7 +283,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         store.update(receipt, lambda o: o.model_copy(update={"versions": [*o.versions, version]}))
         save_run(workspace, record.model_copy(update={"versions": [*record.versions, version.id]}))
         step = f"Saved version {version.id} with {version.model}."
-        store.append(receipt, new_event("app", at, run=run, step=step, version=version.id))
+        store.append(receipt, new_event(RunProgress(run=run, step=step, version=version.id), at))
         return version
 
 
@@ -358,7 +359,7 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
         record = _taking(store, run, at)
         line = RunLogLine(at=at, text=text.strip())
         save_run(workspace, record.model_copy(update={"log": [*record.log, line]}))
-        store.append(record.order_receipt, new_event("app", at, run=run, step=line.text))
+        store.append(record.order_receipt, new_event(RunProgress(run=run, step=line.text), at))
         return line
 
 
@@ -379,7 +380,7 @@ def print_file(
         version = _printed_version(record, order)
         path = save_supplied_print_file(workspace, receipt, image, version)
         note = f"The design agent supplied the print file for {version}."
-        store.append(receipt, new_event("app", at, run=run, note=note, problems=[*problems]))
+        store.append(receipt, new_event(AppNote(run=run, note=note, problems=[*problems]), at))
         if record.job == "print-file":
             recheck_supplied(workspace, receipt, at=at)
         return PrintFileSaved(path=str(path), problems=problems)
@@ -435,7 +436,7 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
     if record.state == "asking" and record.resumed_at is None:
         record = record.model_copy(update={"resumed_at": at})
         save_run(store.workspace, record)
-        store.append(record.order_receipt, new_event("app", at, run=run, note=RESUMED))
+        store.append(record.order_receipt, new_event(AppNote(run=run, note=RESUMED), at))
     return record
 
 
@@ -443,12 +444,8 @@ def _closed(record: RunRecord, order: Order) -> bool:
     """A session takes writes until the buyer approves; a ``print-file`` session, opened after
     that, only while the order is blocked on its print file."""
     if record.job == "print-file":
-        reason = order.blocked_reason
-        return order.status != "blocked" or reason is None or reason.cause != "print_file"
-    resume = order.blocked_reason.resume if order.blocked_reason else None
-    return order.status in DESIGN_SETTLED or (
-        order.status == "blocked" and resume in DESIGN_SETTLED
-    )
+        return transitions.blocked_on(order) != "print_file"
+    return transitions.design_settled(order)
 
 
 def _supplying(store: OrderStore, run: str, at: datetime) -> RunRecord:

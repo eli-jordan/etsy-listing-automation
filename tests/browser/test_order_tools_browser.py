@@ -26,7 +26,7 @@ from tests.support import orders
 from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
 from tests.support.orders import BOARD, seed_custom_orders, use_folded_shirt_photos
-from tests.support.t3 import T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
+from tests.support.t3 import LINK, T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
 
 pytestmark = pytest.mark.browser
 
@@ -70,10 +70,11 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
             """The seeded Generating order's run, which this test leaves alone."""
             return t3_completed({"summary": "Nothing saved."})
 
+        agent = DesignAgent({"edit": edit, "generate": untouched})
         host = ScriptedCliHost(
             installed={"t3": T3_PATH},
-            managed={("thread", "start"): DesignAgent({"edit": edit, "generate": untouched})},
-            runs={("thread", "show"): t3_shown()},
+            managed={("thread", "start"): agent},
+            runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
         )
         runs = DesignRuns(workspace, T3Client(host))
         return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
@@ -94,6 +95,11 @@ def test_the_design_editor_runs_an_edit_and_its_version_becomes_current(
     editor.get_by_role("button", name="Run design agent").click()
 
     editor.get_by_role("status", name="Design agent working").wait_for()
+    # The Next card behind the editor offers the running run's session once the app finds its
+    # thread; the open dialog leaves the page inert, so it's found by CSS, not by role.
+    session = page.locator(".ox-next a", has_text="Open agent session")
+    session.wait_for(state="attached", timeout=20_000)
+    assert session.get_attribute("href") == LINK
     agent_may_finish.set()
 
     editor.get_by_role("img", name="Revision 2", exact=True).wait_for()

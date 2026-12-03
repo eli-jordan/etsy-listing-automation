@@ -1,6 +1,6 @@
 // What the content script and the popup ask the service worker (runtime messages are JSON).
 import type { CapturedMessage, ExtensionOrder, MessageKind } from "./api";
-import type { Report } from "./background/conversation";
+import type { Report } from "./background/send-flow";
 import type { HourlyResult, TabResults } from "./background/hourly";
 
 type Failure = { ok: false; error: string };
@@ -18,9 +18,10 @@ export interface Replies {
   order: { ok: true; order: ExtensionOrder; appUrl: string; updated: boolean } | (Failure & { notCustom: boolean; appUrl: string });
   attachments: { ok: true; files: { name: string; dataUrl: string }[] } | Failure;
   captured: { ok: true; report: Report } | Failure;
-  insertStarted: { ok: true };
-  insertEnded: { ok: true };
   handoff: { ok: true };
+  insertStarted: { ok: true; report: Report } | Failure;
+  insertEnded: { ok: true };
+  undone: { ok: true };
   status: Status;
   checkNow: HourlyResult;
   setAppUrl: Status;
@@ -32,9 +33,11 @@ export type Request =
   | { type: "order"; receipt: number }
   | { type: "attachments"; receipt: number }
   | { type: "captured"; receipt: number | null; messages: CapturedMessage[] }
-  | { type: "insertStarted" }
-  | { type: "insertEnded"; receipt: number; kind: MessageKind | null; ok: boolean }
+  // The send flow (background/send-flow.ts), in order
   | { type: "handoff"; receipt: number; kind: MessageKind }
+  | { type: "insertStarted"; receipt: number; messages: CapturedMessage[] }
+  | { type: "insertEnded"; receipt: number; kind: MessageKind | null; ok: boolean }
+  | { type: "undone"; receipt: number }
   | { type: "status" }
   | { type: "checkNow" }
   | { type: "setAppUrl"; url: string }

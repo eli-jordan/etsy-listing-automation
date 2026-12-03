@@ -171,6 +171,7 @@ def test_a_listing_a_deploy_holds_is_409_deploying_and_not_ready(client: TestCli
     assert readiness == {
         "ready": False,
         "reason": "This listing is deploying. AI Mode is back once the deploy finishes.",
+        "has_design": True,
         "batch_pending": False,
         "deploying": True,
     }

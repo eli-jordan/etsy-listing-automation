@@ -88,6 +88,9 @@ custom:
   proof_mockup:
     template: cc1717-folded
     position: { scale: 1.05, dx: 0, dy: -0.04, rotation: 0 }
+media:                  # the Listing Images gallery, as for any listing
+  - { template: flat-lay-01, colour: black, sample: { id: s2, proof: v1 } }
+  - ./front.jpg         # the listing's own photos print nothing
 ```
 
 - **`kind: custom` is explicit**, not inferred from the block, so a listing's
@@ -105,6 +108,15 @@ custom:
   as the Customisation tab shows. The same model may appear twice.
 - **`proof_mockup`** is the listing's default mockup template and position for
   proofs, picked with the shared mockup picker. An order can override it.
+- **A mockup's `sample`** names the sample proof it prints
+  (`samples/<id>/proofs/<proof>.png`), since a custom listing has no design file
+  (seller, 2026-12-03). The render stage, the editor's scene previews and so the
+  deploy's uploaded gallery images all print it, cut off its key colour like the
+  samples' own mockups (`core/imaging/cutout.printable`, cached under
+  `.cache/mockup-cutouts/`), at the mockup's saved position. It is optional:
+  a stock listing ignores it, and a listing switched back to one design file
+  keeps it unused. Proof ids restart with each samples run, so the editor's
+  preview URL also carries the proof's `made_at`.
 
 The editor's tab type comes from the backend `IssueTab` Literal
 (`server/api/schemas.py`, mirrored in `core/config/listing_validation.py`), so
@@ -168,6 +180,8 @@ processing profile the app creates.
 | `budget.max_generations`, `budget.max_spend` | 8, 0.60 | Default per-run budget |
 | `upscaler.model` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files |
 | `print_files.semi_transparent_limit` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8% |
+| `providers` | `[kittl, kie]` | The order the design skill tries providers in, the next when one is out of credits |
+| `kittl_reserve_per_day` | 10 | Kittl credits a day the seller keeps for using Kittl by hand. While Kittl comes before Kie and its monthly credits left per day until they renew are fewer, the skill tries Kie first; 0 turns it off |
 | `messages.<kind>` | the shop's defaults | Which common-copy file each message uses |
 
 `KIE_API_KEY` stays out of the app: the skill reads it from the workspace
@@ -402,6 +416,17 @@ were in flight. Every rewrite of a `run.json` reads and writes it under the
 owner's lock (the order's, or the listing's for a samples run), so a version
 or log line the agent added meanwhile is never lost.
 
+`thread start --wait` prints the thread only when the run ends, so each run
+starts with a `--title` unique to that start ("Design run <id> (<job>) <start
+time>") and the T3 client looks it up in `t3 thread list --project <project>
+--json` (an array, newest first, of `threadId`, `title`, `link` and more) every
+3 seconds for the first minute, then every 15, until it shows or the run ends.
+The run's `thread_id` and `link` are saved as soon as it shows, with a silent
+`changed` event so open order pages reload, and the order's Next card and the
+samples panel offer **Open agent session** while the run works. The thread the
+run ends with wins; a run that ends without one (timed out, cancelled) keeps
+the one found.
+
 A run that stopped to ask (exit 2) and has had no answer for 4 hours (no write
 from its T3 thread since) is ended `timed_out` by the `design_runs` job: its
 order is blocked with cause `run_failed` and the timeline says "Stopped: the
@@ -446,8 +471,13 @@ app: the skill's Kie helper (moved from today's `generate_designs.py`) and the
 Kittl MCP connector the agent already has. Model availability and prompts then
 change by editing the skill, not by deploying the app.
 
-The app writes each run's budget (`max_generations`, `max_spend`) and the
-listing's allowed models into `runs/<run_id>/budget.json`. The skill's
+The app writes each run's budget (`max_generations`, `max_spend`), the
+listing's allowed models, the provider order and the Kittl reserve into
+`runs/<run_id>/budget.json`. Before the first generation the skill reads Kittl's
+balance through its MCP tools and passes it to the helper's `order` command,
+which prints the order to use (design.md, *Generation providers*). A Kittl
+generation is reserved in the same ledger at the model's Kie price, so it counts
+against `max_spend` like a Kie one. The skill's
 helpers count generations and spend in `runs/<run_id>/ledger.jsonl` and refuse
 past the cap. The app backstops what it can see: the wall-clock timeout, a cap
 on versions added per run, and the spend total the run reports, which the

@@ -19,7 +19,8 @@ from etsy_listings.core.config.custom_designs import (
     quoted_extra_revision_price,
 )
 from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.orders.model import Event, Order, Status
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.model import Order
 from etsy_listings.core.workspace.workspace import Workspace
 
 _TITLE_BREAK: Final = re.compile(r"\s*[,|–—-]\s+|\s+[|–—-]\s*")
@@ -44,14 +45,14 @@ def message_values(
     """design.md's placeholders for ``order``. ``{revisions_left}`` counts what is left after
     the proof being sent: a revised proof uses one."""
     listing = _listing(workspace, order.listing)
-    used = order.revisions_used + (1 if kind in _REVISED_PROOFS else 0)
+    left = transitions.revisions(order, settings).free_left(sending=kind in _REVISED_PROOFS)
     return {
         "buyer_first_name": order.buyer_first_name,
         "subject_name": _subject_name(order, listing),
         "product": _product(listing),
         "colour": order.variant.colour,
         "size": order.variant.size,
-        "revisions_left": max(settings.free_revisions - used, 0),
+        "revisions_left": left,
         "reply_within": reply_within_text(settings.reply_within_hours),
         "shop_name": workspace.defaults.etsy.shop_name,
         "photo_problem": order.photo_problem,
@@ -62,32 +63,6 @@ def message_values(
 _REVISED_PROOFS: Final[frozenset[BuyerMessageKind]] = frozenset(
     {"revised-proof", "extra-revised-proof"}
 )
-
-
-_DRAFT_HOLDS: Final[dict[str, frozenset[Status]]] = {
-    "reminder": frozenset({"silent"}),
-    "printing-notice": frozenset({"approved", "finishing", "on_hold_in_printify", "in_production"}),
-}
-"""Where a drafted message still fits: a reminder after the buyer replied, or a printing
-notice once the shirt shipped, would tell the buyer something no longer true."""
-
-
-def pending_draft(order: Order, events: list[Event]) -> Event | None:
-    """The latest message the deadlines job drafted, while the order's status still fits it and
-    the seller hasn't sent that kind after it in the log (Etsy's shown send time may be rounded,
-    so log order decides)."""
-    drafts = [n for n, e in enumerate(events) if e.kind == "app" and "drafted" in e.payload]
-    if not drafts:
-        return None
-    latest = events[drafts[-1]]
-    kind = latest.payload["drafted"]
-    if order.status not in _DRAFT_HOLDS.get(str(kind), frozenset()):
-        return None
-    sent = any(
-        e.kind == "seller_message" and e.payload.get("message") == kind
-        for e in events[drafts[-1] + 1 :]
-    )
-    return None if sent else latest
 
 
 def _listing(workspace: Workspace, name: str) -> Listing | None:

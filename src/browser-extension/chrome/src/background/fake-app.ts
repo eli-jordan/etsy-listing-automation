@@ -1,0 +1,41 @@
+// Fakes the background tests share.
+import type { AppClient, CapturedMessage } from "../api";
+
+export const RECEIPT = 4271093384;
+export const buyer = (id: string, text = "hi"): CapturedMessage => ({ id, sender: "buyer", text, at: null });
+export const seller = (id: string, text = "ok"): CapturedMessage => ({ id, sender: "seller", text, at: null });
+
+/** The app's extension endpoints, recording each call in order. */
+export function fakeApp(overrides: Partial<AppClient> = {}) {
+  const calls: [string, unknown][] = [];
+  const app: AppClient = {
+    version: async () => ({ version: "b2" }),
+    order: async () => {
+      throw new Error("unused");
+    },
+    messages: async (body) => {
+      calls.push(["messages", body]);
+      return {
+        recorded: body.messages.map((m) => m.id),
+        duplicates: [],
+        classify_run: null,
+        attachments: [],
+      };
+    },
+    sent: async (body) => {
+      calls.push(["sent", body]);
+      return { status: "proof_sent", proof: 1, duplicate: false };
+    },
+    health: async (body) => {
+      calls.push(["health", body]);
+      return { report: body, version: "b1", at: "", alert: null };
+    },
+    image: async () => new Blob(),
+    attachment: async (receipt, messageId, url) => {
+      calls.push(["attachment", { receipt, messageId, url }]);
+      return { status: "photo_check" };
+    },
+    ...overrides,
+  };
+  return { app, calls };
+}

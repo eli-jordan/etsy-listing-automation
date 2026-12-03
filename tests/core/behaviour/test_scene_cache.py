@@ -161,7 +161,7 @@ def _warp_preview(workspace, colour: str = "black"):
     return saved_scene(
         workspace,
         "flat-lay-01",
-        SceneLayers(colour, scene_artwork(workspace, FIXTURE_LISTING)),
+        SceneLayers(colour, scene_artwork(workspace, FIXTURE_LISTING, "flat-lay-01", colour)),
         size="full",
         images=DISK_IMAGES,
     )

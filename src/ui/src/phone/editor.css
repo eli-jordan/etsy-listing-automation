@@ -471,6 +471,12 @@
     aspect-ratio: 1;
   }
 
+  /* A finger-sized picker: the tile's label sits above it. */
+  .rtile__sample {
+    min-height: 36px;
+    font-size: 13px;
+  }
+
   /* Too small for a finger, and under the tile's labels: a phone removes
      from the selected tile's bar under the reel. */
   .rtile__x {
@@ -1116,18 +1122,6 @@
     flex: 1 0 100%;
     justify-content: center;
     min-height: 44px;
-  }
-
-  .preview-with__head {
-    flex-wrap: wrap;
-  }
-
-  .preview-with__head .design-source__opt {
-    min-height: 36px;
-  }
-
-  .preview-with__sample {
-    width: 76px;
   }
 }
 

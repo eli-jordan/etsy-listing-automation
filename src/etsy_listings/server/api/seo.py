@@ -45,11 +45,13 @@ def get_seo_readiness(
     """
     ai: AiCoordinator = request.app.state.ai
     refused = ai.blocked(target.name)
+    has_design = ai.design_ready(target.name)
     if refused is None:
-        return SeoReadinessResponse(ready=True)
+        return SeoReadinessResponse(ready=True, has_design=has_design)
     return SeoReadinessResponse(
         ready=False,
         reason=str(refused),
+        has_design=has_design,
         deploying=isinstance(refused, ListingDeployingError),
         batch_pending=isinstance(refused, ListingDraftingInBatchError),
     )

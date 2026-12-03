@@ -16,7 +16,13 @@ from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
-from etsy_listings.core.application.orders import design_runs, fulfilment, proofs, seller_actions
+from etsy_listings.core.application.orders import (
+    buyer_replies,
+    design_runs,
+    fulfilment,
+    proofs,
+    seller_actions,
+)
 from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.browser_extension import capture_alert
@@ -37,7 +43,9 @@ from etsy_listings.core.orders import (
     Variant,
     transitions,
 )
-from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, present
+from etsy_listings.core.orders.events import BuyerMessage
+from etsy_listings.core.orders.log import OrderLog
+from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, Tone, present
 from etsy_listings.core.orders.runs import (
     RunJob,
     RunLogLine,
@@ -47,6 +55,7 @@ from etsy_listings.core.orders.runs import (
     order_runs,
     receipt_of,
 )
+from etsy_listings.core.orders.timeline import TimelineEntry, timeline
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -81,6 +90,7 @@ class OrderRow(BaseModel):
     """For search by pet or name, and the row's photo."""
     status: Status
     label: str
+    tone: Tone
     group: Group
     next: str
     """The Next column: the Next card's title."""
@@ -177,6 +187,11 @@ class OrderPage(BaseModel):
     presentation: Presentation
     stages: list[str]
     timeline: list[OrderEvent]
+    """The log as stored: the event stream's ``seq`` counts it."""
+    entries: list[TimelineEntry]
+    """The timeline as the page shows it, oldest first."""
+    change_request: str
+    """The buyer's latest change request, which the Design editor's notes start from."""
     runs: list[OrderRun]
     editor: DesignEditorFacts
 
@@ -238,6 +253,7 @@ def list_orders(request: Request) -> OrderList:
                 answers=order.answers,
                 status=order.status,
                 label=shown.label,
+                tone=shown.tone,
                 group=shown.group,
                 next=shown.next.title,
                 photo=_row_photo(workspace, order),
@@ -340,9 +356,11 @@ def reclassify_message(
 ) -> OrderPage:
     """*Not right?* on a buyer message: re-runs the transition, not the agent. Once the order
     has moved past the reply, only the reading is corrected and the order stays."""
-    store = OrderStore(app_state.workspace(request))
-    seller_actions.reclassify(store, receipt, message, body.classification, at=_now())
-    return _page(store, receipt)
+    workspace = app_state.workspace(request)
+    reading = buyer_replies.SellerReading(message=message, classification=body.classification)
+    runs = design_runs.QueuedReplyRuns(workspace)
+    buyer_replies.apply_reading(workspace, receipt, reading, runs, at=_now())
+    return _page(OrderStore(workspace), receipt)
 
 
 @router.post(
@@ -561,6 +579,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
     workspace = store.workspace
     settings = workspace.capture_settings().custom_designs
     custom = _custom_listing(workspace, order.listing)
+    log = OrderLog(store.events(receipt))
     return OrderPage(
         order=order,
         questions=[
@@ -571,10 +590,20 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         colour_slug=proofs.colour_slug(workspace, order.variant.colour),
         presentation=present(order, settings, shop_currency=workspace.defaults.etsy.currency),
         stages=list(STAGES),
-        timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
+        timeline=[OrderEvent.model_validate(e.model_dump()) for e in log.events],
+        entries=timeline(order, log),
+        change_request=_change_request(log),
         runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
         editor=_editor(workspace, order, custom, settings),
     )
+
+
+def _change_request(log: OrderLog) -> str:
+    """The buyer's latest message that reads as a change request."""
+    asked = [
+        m for m in log.of(BuyerMessage) if (r := log.reading(m)) and r.classification == "changes"
+    ]
+    return asked[-1].body.text if asked else ""
 
 
 def _editor(

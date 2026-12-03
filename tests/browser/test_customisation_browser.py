@@ -1,7 +1,7 @@
-"""The Customisation tab through the built SPA: **+ New listing ▾ › Custom design listing**
-makes a custom listing, and its questions and proofs land in `listing.yaml`. The `capture`
-journey only writes review screenshots at 1280x800 (`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it
-is opt-in: `uv run pytest -m capture` runs it."""
+"""The Customisation tab through the built SPA: **+ New listing**, then **Designed per
+order** in the design switch, makes a custom listing, and its questions and proofs land in
+`listing.yaml`. The `capture` journey only writes review screenshots at 1280x800
+(`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it is opt-in: `uv run pytest -m capture` runs it."""
 
 from __future__ import annotations
 
@@ -45,18 +45,22 @@ def _wait_for_custom(page, workspace_root: Path, name: str, done) -> dict[str, A
     raise AssertionError(f"{name}/listing.yaml never got there: {block}")
 
 
-def test_a_custom_listing_from_the_menu_saves_its_questions_and_proofs(
+def test_a_custom_listing_from_the_switch_saves_its_questions_and_proofs(
     page, calibrator_server: str, workspace_root: Path
 ) -> None:
     page.goto(f"{calibrator_server}/listings")
     page.get_by_role("button", name="+ New listing").click()
-    page.get_by_role("menuitem", name="Custom design listing").click()
 
     page.get_by_label("Listing name").fill("pet-portrait-tee")
     page.get_by_label("Listing name").press("Enter")
     page.wait_for_url("**/listings/pet-portrait-tee")
-    written = read_workspace_yaml(workspace_root / "listings" / "pet-portrait-tee" / "listing.yaml")
-    assert written["kind"] == "custom"
+    switch = page.get_by_role("radiogroup", name="Where the design comes from")
+    switch.get_by_role("radio", name="Designed per order").click()
+    _wait_for_custom(
+        page, workspace_root, "pet-portrait-tee", lambda block: bool(block.get("proofs"))
+    )
+    listing = workspace_root / "listings" / "pet-portrait-tee" / "listing.yaml"
+    assert read_workspace_yaml(listing)["kind"] == "custom"
 
     page.locator(".tabs .seg-opt", has_text="Customisation").click()
     page.get_by_role("button", name="Add question").click()

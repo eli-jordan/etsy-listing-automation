@@ -3,21 +3,19 @@ import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { ShoppingBagIcon } from "@phosphor-icons/react/dist/csr/ShoppingBag";
 import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import {
   type Classification,
   orderImageUrl,
-  type OrderEvent,
   type OrderPage,
   reclassifyMessage,
+  type TimelineEntry,
 } from "../../api/orders";
 import { etsyOrderUrl } from "./links";
-import { buyerName, dayHeading, timeOfDay } from "./orderText";
-import { classificationOf, readingOf } from "./tools";
+import { dayHeading, timeOfDay } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
 
 type Filter = "all" | "messages" | "app";
-type Payload = OrderEvent["payload"];
 
 const FILTERS: { key: Filter; label: string }[] = [
   { key: "all", label: "All" },
@@ -32,198 +30,79 @@ const CLASSIFIED: Record<Classification, string> = {
   note: "Note, no reply needed",
 };
 
-function text(payload: Payload, key: string): string | undefined {
-  const value = payload[key];
-  return typeof value === "string" && value !== "" ? value : undefined;
+function isMessage(entry: TimelineEntry): boolean {
+  return entry.kind === "buyer_message" || entry.kind === "seller_message";
 }
 
-function list(payload: Payload, key: string): string[] {
-  const value = payload[key];
-  return Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === "string")
-    : [];
-}
-
-function isMessage(event: OrderEvent): boolean {
-  return event.kind === "buyer_message" || event.kind === "seller_message";
-}
-
-/** Status changes show in the head, and silent changes (a mockup nudge) nowhere; a finished
- * run's progress lines fold into its summary. A session's entry marks its start, so its lines
- * stay. A classify run's reading shows under the buyer's message it reads. */
-function shownEvents(events: OrderEvent[]): OrderEvent[] {
-  const ended = new Set(
-    events
-      .filter((e) => e.kind === "agent_run" && e.payload.outcome !== "interactive")
-      .map((e) => e.payload.run),
-  );
-  return events.filter(
-    (e) =>
-      e.kind !== "status" &&
-      e.kind !== "changed" &&
-      !(e.kind === "app" && text(e.payload, "step") && ended.has(e.payload.run)) &&
-      !(e.kind === "app" && e.payload.classified !== undefined),
-  );
-}
-
-function plural(count: number, one: string): string {
-  return `${count} ${one}${count === 1 ? "" : "s"}`;
-}
-
-function orderDetail(payload: Payload): string {
-  const photos = typeof payload.photos === "number" ? [plural(payload.photos, "photo")] : [];
-  return [text(payload, "colour"), text(payload, "size"), ...photos].filter(Boolean).join(" · ");
-}
-
-function runTitle(payload: Payload): string {
-  const outcome = text(payload, "outcome");
-  if (outcome === "interactive") return "Design session opened in T3 Code";
-  if (outcome === "asking") return "Design agent run stopped to ask a question";
-  if (payload.job === "classify")
-    return outcome === "completed"
-      ? "Design agent read the buyer's message"
-      : "Design agent couldn't read the buyer's message";
-  if (outcome && outcome !== "completed" && outcome !== "finished")
-    return "Design agent run failed";
-  return `Design agent run · ${plural(list(payload, "versions").length, "version")}`;
-}
-
-function runDetail(payload: Payload): string | undefined {
-  const spend = typeof payload.spend === "number" ? `$${payload.spend.toFixed(2)}` : undefined;
-  const parts = [text(payload, "summary") ?? text(payload, "error"), spend].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : undefined;
-}
-
-/** A photo the buyer sent in Etsy Messages, and the one it replaced. */
-function sentPhotos(payload: Payload): [string, string][] {
-  const sent = text(payload, "photo");
-  if (!sent) return [];
-  const replaced = text(payload, "replaced");
-  const shown: [string, string][] = [[sent, "The photo the buyer sent"]];
-  return replaced ? [...shown, [replaced, "The photo it replaced"]] : shown;
-}
-
-interface Shown {
-  who: string;
-  icon: ReactNode;
-  title: string | undefined;
-  message: string | undefined;
-  detail: string | undefined;
-  versions: string[];
-}
-
-const APP: Shown = {
-  who: "App",
-  icon: <RobotIcon aria-hidden="true" />,
-  title: undefined,
-  message: undefined,
-  detail: undefined,
-  versions: [],
-};
-
-function describe(event: OrderEvent, page: OrderPage): Shown {
-  const p = event.payload;
-  const buyer = buyerName(page.order.buyer_first_name);
-  const version = text(p, "version");
-  switch (event.kind) {
-    case "buyer_message":
-      return { ...APP, who: buyer, icon: buyer[0], message: text(p, "text") };
-    case "seller_message":
-      return {
-        ...APP,
-        who: "You",
-        icon: <StorefrontIcon aria-hidden="true" />,
-        message: text(p, "text"),
-        versions: list(p, "versions"),
-      };
-    case "order":
-      return {
-        ...APP,
-        who: "Etsy",
-        icon: <ShoppingBagIcon aria-hidden="true" />,
-        title: text(p, "title") ?? "Order placed",
-        detail: orderDetail(p),
-      };
-    case "agent_run":
-      return { ...APP, title: runTitle(p), detail: runDetail(p), versions: list(p, "versions") };
+function Icon({ entry }: { entry: TimelineEntry }) {
+  switch (entry.icon) {
+    case "buyer":
+      return <>{entry.who[0]}</>;
+    case "seller":
+      return <StorefrontIcon aria-hidden="true" />;
+    case "etsy":
+      return <ShoppingBagIcon aria-hidden="true" />;
     case "warning":
-      return {
-        ...APP,
-        icon: <WarningIcon weight="fill" aria-hidden="true" />,
-        title: text(p, "title"),
-        detail: text(p, "detail"),
-      };
+      return <WarningIcon weight="fill" aria-hidden="true" />;
     default:
-      return {
-        ...APP,
-        title: text(p, "title") ?? text(p, "step") ?? text(p, "note"),
-        detail: text(p, "detail"),
-        versions: version ? [version] : [],
-      };
+      return <RobotIcon aria-hidden="true" />;
   }
 }
 
 function TimelineItem({
-  event,
+  entry,
   page,
-  events,
   act,
 }: {
-  event: OrderEvent;
+  entry: TimelineEntry;
   page: OrderPage;
-  events: OrderEvent[];
   act: OrderActions;
 }) {
-  const shown = describe(event, page);
-  const link = event.kind === "agent_run" ? text(event.payload, "link") : undefined;
-  const classified = event.kind === "buyer_message" ? classificationOf(event, events) : undefined;
-  const reading = readingOf(event, events);
-  const action = reading.reclassified === undefined ? text(reading, "action") : undefined;
-  const photos = sentPhotos(event.payload);
+  const { receipt } = page.order;
+  const versions = entry.versions ?? [];
+  const photos = entry.photos ?? [];
   return (
-    <li className={`ox-tl__item ox-tl__item--${event.kind}`}>
-      <span className="ox-tl__icon">{shown.icon}</span>
+    <li className={`ox-tl__item ox-tl__item--${entry.kind}`}>
+      <span className="ox-tl__icon">
+        <Icon entry={entry} />
+      </span>
       <div className="ox-tl__body">
         <div className="ox-tl__head">
-          <span className="ox-tl__who">{shown.who}</span>
-          <span className="co-muted co-num">{timeOfDay(event.at)}</span>
-          {event.payload.at_checkout === true && <span className="tag">Before the order</span>}
+          <span className="ox-tl__who">{entry.who}</span>
+          <span className="co-muted co-num">{timeOfDay(entry.at)}</span>
+          {entry.at_checkout && <span className="tag">Before the order</span>}
         </div>
-        {shown.message && <p className="ox-tl__msg">{shown.message}</p>}
-        {shown.title && <p className="ox-tl__title">{shown.title}</p>}
-        {shown.detail && <p className="ox-tl__detail">{shown.detail}</p>}
-        {link && (
-          <a className="ox-link ox-tl__session" href={link} target="_blank" rel="noreferrer">
+        {entry.message && <p className="ox-tl__msg">{entry.message}</p>}
+        {entry.title && <p className="ox-tl__title">{entry.title}</p>}
+        {entry.detail && <p className="ox-tl__detail">{entry.detail}</p>}
+        {entry.link && (
+          <a className="ox-link ox-tl__session" href={entry.link} target="_blank" rel="noreferrer">
             <ArrowSquareOutIcon aria-hidden="true" /> Open agent session
           </a>
         )}
-        {shown.versions.length > 0 && !page.order.buyer_data_deleted_at && (
+        {versions.length > 0 && (
           <div className="ox-tl__imgs">
-            {shown.versions.map((id) => (
+            {versions.map((id) => (
               <img
                 key={id}
-                src={orderImageUrl(page.order.receipt, `versions/${id}.png`, "thumbnail")}
+                src={orderImageUrl(receipt, `versions/${id}.png`, "thumbnail")}
                 alt=""
               />
             ))}
           </div>
         )}
-        {photos.length > 0 && !page.order.buyer_data_deleted_at && (
+        {photos.length > 0 && (
           <div className="ox-tl__imgs">
-            {photos.map(([path, alt]) => (
-              <img
-                key={path}
-                src={orderImageUrl(page.order.receipt, path, "thumbnail")}
-                alt={alt}
-              />
+            {photos.map(({ path, alt }) => (
+              <img key={path} src={orderImageUrl(receipt, path, "thumbnail")} alt={alt} />
             ))}
           </div>
         )}
-        {classified && (
+        {entry.reading && (
           <Classified
-            classified={classified}
-            action={action}
-            onRerun={(c) => act(() => reclassifyMessage(page.order.receipt, event.id, c))}
+            classified={entry.reading.classification}
+            action={entry.reading.action ?? undefined}
+            onRerun={(c) => act(() => reclassifyMessage(receipt, entry.id, c))}
           />
         )}
       </div>
@@ -341,8 +220,8 @@ export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderAction
   const [filter, setFilter] = useState<Filter>("all");
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const events = shownEvents(page.timeline).filter(
-    (e) => filter === "all" || (filter === "messages") === isMessage(e),
+  const events = page.entries.filter(
+    (e) => !e.hidden && (filter === "all" || (filter === "messages") === isMessage(e)),
   );
   const days = [...new Set(events.map((e) => dayHeading(e.at)))];
 
@@ -396,13 +275,7 @@ export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderAction
                 {events
                   .filter((e) => dayHeading(e.at) === day)
                   .map((e) => (
-                    <TimelineItem
-                      key={e.id}
-                      event={e}
-                      page={page}
-                      events={page.timeline}
-                      act={act}
-                    />
+                    <TimelineItem key={e.id} entry={e} page={page} act={act} />
                   ))}
               </ol>
             </li>

@@ -4,13 +4,18 @@
 // decision 1, spike report). Skipped when the seller had Etsy open in the last hour.
 import type { CaptureReport, CapturedMessage } from "../api";
 import { REFRESH_HASH, RESTORE_HASH, type Restored } from "../etsy/page";
-import type { Report } from "./conversation";
+import type { Report } from "./send-flow";
 import type { Store } from "./store";
 
 export const INBOX_URL = "https://www.etsy.com/messages";
 const HOUR = 3_600_000;
 const LOCK_MS = 10 * 60_000;
 const MAX_CONVERSATIONS = 10;
+const RESTORE_IDS = "restoreIds";
+
+/** The conversations whose unread marks the check is putting back: the background tab's
+ * content script reads them on the restore page. */
+export const restoreIds = async (store: Store) => (await store.get<string[]>(RESTORE_IDS)) ?? [];
 
 /** What the content script in the background tab reports from each page. */
 export interface TabResults {
@@ -104,7 +109,7 @@ async function check(deps: HourlyDeps, tab: number, at: number): Promise<HourlyR
 }
 
 async function restore(deps: HourlyDeps, tab: number, opened: string[]): Promise<boolean> {
-  await deps.store.set("restoreIds", opened);
+  await deps.store.set(RESTORE_IDS, opened);
   return Boolean((await visit(deps, tab, INBOX_URL + RESTORE_HASH, "restore"))?.ok);
 }
 
