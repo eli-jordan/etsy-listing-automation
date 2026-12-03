@@ -18,6 +18,7 @@ from pydantic import JsonValue
 from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, Receipt
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import (
+    BEFORE_ON_HOLD,
     CatalogClient,
     OrderCreateUncertainError,
     OrderLineItemSpec,
@@ -38,8 +39,6 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 CANCELLABLE = frozenset({"on-hold", "payment-not-received"})
 """The states Printify's docs allow a cancel from."""
-PENDING = "pending"
-"""A new API order reads ``pending`` for up to 90 seconds before ``on-hold`` (spike 3)."""
 UNANSWERED = "Printify didn't answer the create; the app looks it up before retrying"
 CREATE_GRACE: Final = timedelta(minutes=10)
 """How long a create that didn't answer is looked for before it is tried again: Printify
@@ -237,15 +236,15 @@ def cancel_printify_order(
     workspace: Workspace, receipt: int, printify: PrintifyFulfilment, *, at: datetime
 ) -> Order:
     """design.md, *Flow*: a cancellation cancels an on-hold Printify order through the API, and
-    one Printify already makes is flagged to the seller. One still ``pending`` is left for the
-    next run, since Printify cancels only from on hold."""
+    one Printify already makes is flagged to the seller. One not yet on hold (``pending``,
+    ``cost-calculation``) is left for the next run, since Printify cancels only from on hold."""
     store = OrderStore(workspace)
     order = store.require(receipt)
     shop_id = workspace.defaults.printify.shop_id
     if not order.printify_cancel_needed or shop_id is None:
         return order
     held = _held(order, printify.orders, shop_id)
-    if any(o.status == PENDING for o in held):
+    if any(o.status in BEFORE_ON_HOLD for o in held):
         return order
     for live in held:
         name = live.app_order_id or live.id

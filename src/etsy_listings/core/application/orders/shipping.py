@@ -19,8 +19,8 @@ from typing import Final
 
 from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, ShipmentRequest
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
+from etsy_listings.core.clients.printify import BEFORE_ON_HOLD, PrintifyOrderClient
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
-from etsy_listings.core.clients.printify import PrintifyOrderClient
 from etsy_listings.core.orders import Order, OrderStore, Status, Tracking, new_event, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 
 FOLLOWED: Final[frozenset[Status]] = frozenset({"on_hold_in_printify", "in_production", "shipped"})
 """Statuses whose Printify order the job reads; a closed order is no longer followed."""
-_NOT_YET_APPROVED: Final = frozenset({"pending", "on-hold", "payment-not-received", "canceled"})
+_NOT_YET_APPROVED: Final = BEFORE_ON_HOLD | {"on-hold", "payment-not-received", "canceled"}
 """Printify's statuses before the seller's approval (or instead of it)."""
 _FULFILLED = "fulfilled"
 

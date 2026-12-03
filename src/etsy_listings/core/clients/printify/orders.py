@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Final, Protocol
 
 import httpx
 from pydantic import BaseModel, ConfigDict
@@ -142,6 +142,11 @@ class Order(BaseModel):
         """The ``external_id`` the order was created with."""
         return self.metadata.shop_order_id
 
+
+BEFORE_ON_HOLD: Final = frozenset({"pending", "cost-calculation"})
+"""A new API order's statuses before ``on-hold``: ``pending`` for up to 90 seconds (spike 3),
+then ``cost-calculation``, as the first real order from the app read (2026-12-03). Printify
+cancels from neither, and neither is the seller's approval."""
 
 STANDARD_SHIPPING = 1
 """Printify's ``shipping_method`` for standard shipping, as the spike sent."""
