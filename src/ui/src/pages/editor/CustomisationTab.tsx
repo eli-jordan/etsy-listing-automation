@@ -31,8 +31,10 @@ export function CustomisationTab({
   detail: ListingDetail;
   onUpdate: (patch: Record<string, unknown>) => void;
   onFlush: () => void;
-  /** PR 19's samples panel. Until it lands the dock says what samples are for. */
-  samples?: ReactNode;
+  /** PR 19's samples panel: the whole dock, its `.lse-dock__head` (the Samples heading
+   * and the run bar) included, given the `custom:` block as edited so far, so its form
+   * asks the current questions. Until it lands the dock says what samples are for. */
+  samples?: (custom: CustomListing) => ReactNode;
 }) {
   const custom = detail.custom ?? EMPTY;
   const save = (patch: Partial<CustomListing>) => onUpdate({ custom: { ...custom, ...patch } });
@@ -90,15 +92,19 @@ export function CustomisationTab({
         </Row>
       </div>
 
-      {/* PR 19 fills this dock with the samples panel (interactions, *Samples*). */}
+      {/* Stays in view beside the sheet (interactions, *Samples*). */}
       <aside className="lse-dock" aria-label="Samples">
-        <div className="lse-dock__head">
-          <h2>Samples</h2>
-        </div>
-        {samples ?? (
-          <p className="le-help">
-            Samples are pretend orders for checking this setup before you deploy.
-          </p>
+        {samples === undefined ? (
+          <>
+            <div className="lse-dock__head">
+              <h2>Samples</h2>
+            </div>
+            <p className="le-help">
+              Samples are pretend orders for checking this setup before you deploy.
+            </p>
+          </>
+        ) : (
+          samples(custom)
         )}
       </aside>
     </div>

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as customApi from "../../api/customListings";
 import type { CustomListing, CustomQuestion } from "../../api/customListings";
@@ -55,7 +55,11 @@ function custom(over: Partial<CustomListing> = {}): CustomListing {
 }
 
 /** The tab inside a parent that keeps the listing, as the editor's autosave does. */
-function renderTab(over: Partial<CustomListing> = {}, name = "western-pet-tee") {
+function renderTab(
+  over: Partial<CustomListing> = {},
+  name = "western-pet-tee",
+  samples?: (custom: CustomListing) => ReactNode,
+) {
   const saves: CustomListing[] = [];
   function Harness() {
     const [detail, setDetail] = useState<ListingDetail>(
@@ -69,6 +73,7 @@ function renderTab(over: Partial<CustomListing> = {}, name = "western-pet-tee") 
           setDetail((d) => ({ ...d, ...patch }));
         }}
         onFlush={vi.fn()}
+        {...(samples === undefined ? {} : { samples })}
       />
     );
   }
@@ -301,5 +306,27 @@ describe("Proof mockup", () => {
     renderTab({ style_reference: null });
     expect(screen.queryByTestId("picker")).toBeNull();
     expect(screen.getByText(/Upload a style reference to preview/)).toBeInTheDocument();
+  });
+});
+
+describe("Samples dock", () => {
+  it("says what samples are for until a panel fills it", () => {
+    renderTab();
+    const dock = screen.getByRole("complementary", { name: "Samples" });
+    expect(within(dock).getByRole("heading", { name: "Samples" })).toBeInTheDocument();
+    expect(dock).toHaveTextContent("Samples are pretend orders");
+  });
+
+  it("hands the samples panel the whole dock and the current questions", () => {
+    renderTab({}, "western-pet-tee", (current) => (
+      <p>{`panel asks ${current.questions.map((q) => q.fills).join(", ")}`}</p>
+    ));
+    const dock = screen.getByRole("complementary", { name: "Samples" });
+    expect(dock).toHaveTextContent("panel asks subject, name");
+    expect(within(dock).queryByRole("heading")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove question 2" }));
+    expect(dock).toHaveTextContent("panel asks subject");
+    expect(dock).not.toHaveTextContent("name");
   });
 });

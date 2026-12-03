@@ -80,3 +80,9 @@
 .lse .mockup-picker .preview-stage--large { height: auto; min-height: 0; }
 .lse .mockup-picker .preview-stage--large img { max-height: 380px; }
 .lse .mockup-picker { grid-template-columns: 260px minmax(0, 1fr); }
+/* Until PR 21 lays out the phone: one column, so nothing runs off a narrow screen. */
+@media (max-width: 900px) {
+  .lse, .lse-row { grid-template-columns: minmax(0, 1fr); }
+  .lse-dock { position: static; max-height: none; }
+  .lse .mockup-picker { grid-template-columns: minmax(0, 1fr); }
+}
