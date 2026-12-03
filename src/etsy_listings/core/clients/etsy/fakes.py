@@ -15,6 +15,7 @@ from etsy_listings.core.clients.etsy.listings import (
     DAILY_VIDEO_ASSOCIATIONS,
     HTTP_CONFLICT,
     VIDEO_SLOTS,
+    AttributeWrite,
     DraftListing,
     EtsyCustomListingClient,
     EtsyListingClient,
@@ -35,6 +36,7 @@ from etsy_listings.core.clients.etsy.models import (
     InventoryPropertyValue,
     Listing,
     ListingImage,
+    ListingProperty,
     ListingVideo,
     MarketCandidate,
     MarketListing,
@@ -244,6 +246,8 @@ class FakeEtsyListingClient(
         self._known_images: dict[int, dict[int, ListingImage]] = {}
         """Every image a listing has ever had, attached or not."""
         self._inventory: dict[int, Inventory] = {}
+        self._properties: dict[int, dict[int, ListingProperty]] = {}
+        self.property_writes: list[tuple[int, AttributeWrite]] = []
         self._variation_images: dict[int, list[VariationImageLink]] = {}
         self._personalization: dict[int, tuple[PersonalizationQuestion, ...]] = {}
         self._next_question_id = 1463201270000
@@ -616,6 +620,30 @@ class FakeEtsyListingClient(
         read = self.get_listing_inventory(listing_id)
         check_read_back(listing_id, inventory, read)
         return read
+
+    @override
+    def get_listing_properties(self, shop_id: int, listing_id: int) -> tuple[ListingProperty, ...]:
+        return tuple(self._properties.get(listing_id, {}).values())
+
+    @override
+    def update_listing_property(
+        self, shop_id: int, listing_id: int, attribute: AttributeWrite
+    ) -> ListingProperty:
+        """Etsy's documented refusals: a value per value id, and no parentheses."""
+        if listing_id not in self._listings:
+            raise ValueError(f"unmeasured: a property on listing {listing_id}, which is not seeded")
+        if not attribute.value_ids or len(attribute.value_ids) != len(attribute.values):
+            raise EtsyApiError(400, error="value_ids and values must be the same length")
+        if any(c in value for value in attribute.values for c in "()"):
+            raise EtsyApiError(400, error="values may not contain parentheses")
+        written = ListingProperty(
+            property_id=attribute.property_id,
+            value_ids=attribute.value_ids,
+            values=attribute.values,
+        )
+        self._properties.setdefault(listing_id, {})[attribute.property_id] = written
+        self.property_writes.append((listing_id, attribute))
+        return written
 
     def _value_id(self, property_id: int, value: str) -> int:
         return self._value_ids.setdefault((property_id, value), 61857884540 + len(self._value_ids))

@@ -1,0 +1,41 @@
+{
+ "count": 3,
+ "results": [
+  {
+   "property_id": 325502675262,
+   "property_name": "Neckline",
+   "scale_id": null,
+   "scale_name": null,
+   "value_ids": [
+    2678
+   ],
+   "values": [
+    "Crew"
+   ]
+  },
+  {
+   "property_id": 148789511893,
+   "property_name": "Material multi",
+   "scale_id": null,
+   "scale_name": null,
+   "value_ids": [
+    102
+   ],
+   "values": [
+    "Cotton"
+   ]
+  },
+  {
+   "property_id": 325502675244,
+   "property_name": "Sleeve length",
+   "scale_id": null,
+   "scale_name": null,
+   "value_ids": [
+    2668
+   ],
+   "values": [
+    "Short sleeve"
+   ]
+  }
+ ]
+}

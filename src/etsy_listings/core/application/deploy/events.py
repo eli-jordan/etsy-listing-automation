@@ -283,6 +283,11 @@ class EtsyPersonalizationStagePlanDTO(_StagePlanDTO):
     snapshot: None = None
 
 
+class EtsyPropertiesStagePlanDTO(_StagePlanDTO):
+    stage: Literal["etsy_properties"] = "etsy_properties"
+    snapshot: None = None
+
+
 class EtsyActivateStagePlanDTO(_StagePlanDTO):
     """Only in a run that asked to publish drafts (``publishing_pipeline``)."""
 
@@ -301,6 +306,7 @@ StagePlanDTO = Annotated[
     | EtsyActivateStagePlanDTO
     | EtsyDraftStagePlanDTO
     | EtsyInventoryStagePlanDTO
+    | EtsyPropertiesStagePlanDTO
     | EtsyPersonalizationStagePlanDTO,
     Field(discriminator="stage"),
 ]
@@ -310,6 +316,7 @@ _NoSnapshotStagePlanDTO = (
     | EtsyActivateStagePlanDTO
     | EtsyDraftStagePlanDTO
     | EtsyInventoryStagePlanDTO
+    | EtsyPropertiesStagePlanDTO
     | EtsyPersonalizationStagePlanDTO
 )
 _NO_SNAPSHOT_STAGES: dict[str, type[_NoSnapshotStagePlanDTO]] = {
@@ -317,6 +324,7 @@ _NO_SNAPSHOT_STAGES: dict[str, type[_NoSnapshotStagePlanDTO]] = {
     "etsy_activate": EtsyActivateStagePlanDTO,
     "etsy_draft": EtsyDraftStagePlanDTO,
     "etsy_inventory": EtsyInventoryStagePlanDTO,
+    "etsy_properties": EtsyPropertiesStagePlanDTO,
     "etsy_personalization": EtsyPersonalizationStagePlanDTO,
 }
 

@@ -153,7 +153,8 @@ def _inventory(bundle: ListingBundle) -> dict[str, Any]:
 
 
 def _properties_used(bundle: ListingBundle) -> dict[str, Any]:
-    """Each variation property the inventory uses: its name, scale and values."""
+    """Each variation property the inventory uses: its name and scale (what buyers see beside
+    each value) apart from its values, which are the test's."""
     seen: dict[int, dict[str, Any]] = {}
     for product in bundle.inventory.get("products", []):
         for value in product.get("property_values", []):
@@ -169,10 +170,13 @@ def _properties_used(bundle: ListingBundle) -> dict[str, Any]:
             )
             entry["values"].update(value.get("values") or [])
             entry["value_ids given"] |= bool(value.get("value_ids"))
-    return {
-        f"property {pid}": {**entry, "values": sorted(entry["values"])}
-        for pid, entry in seen.items()
-    }
+    rows: dict[str, Any] = {}
+    for pid, entry in seen.items():
+        rows[f"property {pid} name"] = entry["property_name"]
+        rows[f"property {pid} scale"] = [entry["scale_id"], entry["scale_name"]]
+        rows[f"property {pid} values"] = sorted(entry["values"])
+        rows[f"property {pid} value_ids given"] = entry["value_ids given"]
+    return rows
 
 
 def _prices(bundle: ListingBundle) -> dict[str, Any]:

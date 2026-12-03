@@ -1,6 +1,6 @@
 """A ``kind: custom`` listing deploys through its own stage set (ADR-0064):
-``render → etsy_draft → etsy_inventory → etsy_personalization → etsy_listing →
-etsy_media → etsy_videos``. No Printify product is ever made for it, so every
+``render → etsy_draft → etsy_inventory → etsy_properties → etsy_personalization →
+etsy_listing → etsy_media → etsy_videos``. No Printify product is ever made for it, so every
 test here runs with no Printify client at all: a stage that reached for one
 would fail with ``MissingClientError``.
 """
@@ -29,13 +29,14 @@ from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import edit_listing, set_etsy_listing_defaults
+from tests.support.builders import edit_garment_profile, edit_listing, set_etsy_listing_defaults
 from tests.support.pipeline import a_deployable_context, real_stages
 
 CUSTOM_STAGES = [
     "render",
     "etsy_draft",
     "etsy_inventory",
+    "etsy_properties",
     "etsy_personalization",
     "etsy_listing",
     "etsy_media",
@@ -185,6 +186,86 @@ def test_each_size_and_colour_has_its_own_stock_price_and_sku(workspace_root: Pa
     assert set(inventory.price_on_property) == both
     assert set(inventory.quantity_on_property) == both
     assert set(inventory.sku_on_property) == both
+
+
+def test_sizes_read_as_printifys_clothing_sizes_with_no_scale(workspace_root: Path) -> None:
+    """As on the shop's Printify listings: buyers see "S", not the standard property's
+    "S US letter"."""
+    ctx = _custom_context(workspace_root)
+
+    _deployed(ctx)
+
+    listing_id = etsy_listing_id(_lock(workspace_root))
+    assert listing_id is not None
+    product = _fake(ctx).get_listing_inventory(listing_id).products[0]
+    by_id = {value.property_id: value for value in product.property_values}
+    assert set(by_id) == {SIZE_PROPERTY, COLOUR_PROPERTY} == {513, 514}
+    assert by_id[SIZE_PROPERTY].property_name == "Clothing sizes"
+    assert by_id[SIZE_PROPERTY].values[0] in {"S", "M", "L", "XL", "XXL", "XXXL"}
+
+
+def _attributes(ctx: RunContext, root: Path) -> dict[str, tuple[str, ...]]:
+    listing_id = etsy_listing_id(_lock(root))
+    assert listing_id is not None
+    names = {148789511893: "Material multi", 325502675244: "Sleeve length"}
+    names[325502675262] = "Neckline"
+    return {
+        names.get(p.property_id, str(p.property_id)): p.values
+        for p in _fake(ctx).get_listing_properties(0, listing_id)
+    }
+
+
+def test_the_garments_attributes_are_set_as_printify_sets_them(workspace_root: Path) -> None:
+    """The fixture profile names none, so it gets Comfort Colors 1717's known ones."""
+    ctx = _custom_context(workspace_root)
+
+    _deployed(ctx)
+
+    assert _attributes(ctx, workspace_root) == {
+        "Material multi": ("Cotton",),
+        "Sleeve length": ("Short sleeve",),
+        "Neckline": ("Crew",),
+    }
+    assert {a.value_ids for _, a in _fake(ctx).property_writes} == {(102,), (2668,), (2678,)}
+
+
+def test_a_profile_with_no_attributes_sets_none(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    edit_garment_profile(workspace_root, "comfort-colors-1717", etsy_attributes=[])
+
+    _deployed(ctx)
+
+    assert _fake(ctx).property_writes == []
+
+
+def test_editing_the_profiles_attributes_plans_attributes_only(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    _deployed(ctx)
+    neck = {"property_id": 325502675262, "name": "Neckline", "value_ids": [2679], "values": ["V"]}
+
+    edit_garment_profile(workspace_root, "comfort-colors-1717", etsy_attributes=[neck])
+
+    assert _working(ctx) == ["etsy_properties"]
+    _deployed(ctx)
+    assert _attributes(ctx, workspace_root)["Neckline"] == ("V",)
+
+
+class _AttributeForgettingEtsy(FakeEtsyListingClient):
+    def forget_attributes(self, listing_id: int) -> None:
+        self._properties.pop(listing_id, None)
+
+
+def test_an_attribute_gone_from_etsy_is_written_again(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root, _AttributeForgettingEtsy)
+    _deployed(ctx)
+    listing_id = etsy_listing_id(_lock(workspace_root))
+    assert listing_id is not None
+    etsy = _fake(ctx)
+    assert isinstance(etsy, _AttributeForgettingEtsy)
+
+    etsy.forget_attributes(listing_id)
+
+    assert _working(ctx) == ["etsy_properties"]
 
 
 def test_the_questions_are_written_and_their_text_recorded_per_etsy_id(
