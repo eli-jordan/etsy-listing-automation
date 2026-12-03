@@ -81,7 +81,7 @@ def _binaries(
 ) -> tuple[RealEsrganBinaries, Served]:
     served = Served(archive)
     asset = asset or _asset(archive)
-    return RealEsrganBinaries(home=home, fetch=served, asset=asset, system="Windows"), served
+    return RealEsrganBinaries(home=home, fetch=served, asset=asset, on=("Windows", "AMD64")), served
 
 
 def _installed_tree(root: Path) -> list[str]:
@@ -178,7 +178,7 @@ def test_the_environment_variable_names_another_binary_and_nothing_downloads(
 
 def test_an_unsupported_platform_is_refused_by_name(tmp_path: Path) -> None:
     with pytest.raises(UpscalerInstallError, match="Linux aarch64"):
-        RealEsrganBinaries(home=tmp_path, system="Linux", machine="aarch64").install()
+        RealEsrganBinaries(home=tmp_path, on=("Linux", "aarch64")).install()
 
 
 @pytest.mark.parametrize(
@@ -194,7 +194,7 @@ def test_each_supported_platform_downloads_its_own_release(
     tmp_path: Path, system: str, machine: str, suffix: str
 ) -> None:
     served = Served(b"not the pinned archive")
-    binaries = RealEsrganBinaries(home=tmp_path, fetch=served, system=system, machine=machine)
+    binaries = RealEsrganBinaries(home=tmp_path, fetch=served, on=(system, machine))
 
     with pytest.raises(UpscalerInstallError, match="SHA-256"):
         binaries.install()

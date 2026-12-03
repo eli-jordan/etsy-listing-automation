@@ -129,22 +129,15 @@ class RealEsrganBinaries:
         home: Path | None = None,
         fetch: Fetch | None = None,
         asset: ReleaseAsset | None = None,
-        system: str | None = None,
-        machine: str | None = None,
+        on: tuple[str, str] | None = None,
     ) -> None:
+        """``on`` is the platform as ``(system, machine)``, ``platform``'s own by default."""
+        self._platform = on or (platform.system(), platform.machine())
+        suffix = ".exe" if self._platform[0] == "Windows" else ""
         self.root = user_directory(home) / "realesrgan-ncnn-vulkan"
+        self.pinned = self.root / RELEASE_TAG / f"realesrgan-ncnn-vulkan{suffix}"
         self._fetch = fetch or download
         self._asset = asset
-        self._platform = (system or platform.system(), machine or platform.machine())
-
-    @property
-    def pinned(self) -> Path:
-        name = (
-            "realesrgan-ncnn-vulkan.exe"
-            if self._platform[0] == "Windows"
-            else "realesrgan-ncnn-vulkan"
-        )
-        return self.root / RELEASE_TAG / name
 
     def installed(self) -> Path | None:
         return self.pinned if self.pinned.is_file() else None
