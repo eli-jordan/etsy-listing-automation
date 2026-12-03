@@ -64,7 +64,7 @@ from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.engine.lock import Lockfile
-from etsy_listings.core.engine.stages.etsy_draft import DRAFT_QUANTITY, T_SHIRT_TAXONOMY_ID
+from etsy_listings.core.engine.stages.etsy_draft import T_SHIRT_TAXONOMY_ID
 from etsy_listings.core.engine.stages.etsy_inventory import (
     COLOUR_PROPERTY,
     QUANTITY,
@@ -577,7 +577,9 @@ def _write_comparison(
     print(f"comparison written to {markdown}; {len(different)} fields differ")
 
 
-def _assert_listing(bundle: ListingBundle, workspace: Workspace, editor: EditorListing) -> None:
+def _assert_listing(
+    bundle: ListingBundle, workspace: Workspace, editor: EditorListing, cells: int
+) -> None:
     """The draft against the listing config, the shop defaults and the spec (design.md,
     *Custom listing*; ADR-0064)."""
     listing = bundle.listing
@@ -593,7 +595,7 @@ def _assert_listing(bundle: ListingBundle, workspace: Workspace, editor: EditorL
     assert listing["is_supply"] is defaults.is_supply
     assert listing["should_auto_renew"] is (defaults.renewal == "auto")
     assert listing["taxonomy_id"] == T_SHIRT_TAXONOMY_ID
-    assert listing["quantity"] == DRAFT_QUANTITY
+    assert listing["quantity"] == QUANTITY * cells, "999 of each size and colour"
     assert listing["listing_type"] == "physical"
     assert listing["has_variations"] is True
     assert listing["is_personalizable"] is True
@@ -875,7 +877,7 @@ def test_a_custom_listing_deploys_to_a_real_etsy_draft_and_is_ordered_from(
     leftovers.listings.append(listing_id)
     custom = read_bundle(leftovers.etsy_transport.get, leftovers.etsy_shop, listing_id)
     _write_comparison(journey.artifacts, custom, listing_id, journey.reference)
-    _assert_listing(custom, app.workspace, editor)
+    _assert_listing(custom, app.workspace, editor, len(journey.garment.cells()))
     _assert_processing_profile(custom)
     _assert_inventory(custom, journey.garment, editor)
     _assert_questions(custom)
