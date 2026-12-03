@@ -1,12 +1,18 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../api/listings";
+import * as ordersApi from "../api/orders";
 import * as runsApi from "../api/runs";
 import type { ListingDetail, ListingSummary } from "../types";
 import { runSummary } from "../test/helpers";
+import { orderRow } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
 import { resetLoadedListingsForTests } from "./loadedListings";
+
+function Probe({ label }: { label: string }) {
+  return <p>{`${label} ${useLocation().search}`}</p>;
+}
 
 function EditorStub() {
   const { name } = useParams();
@@ -18,6 +24,7 @@ function summary(over: Partial<ListingSummary> & { name: string }): ListingSumma
     garment_profile: "comfort-colors-1717",
     design: "take-a-hike",
     colour_count: 2,
+    kind: "stock",
     status: "draft",
     issue_counts: { block: 0, warn: 0 },
     gestures: [],
@@ -43,7 +50,8 @@ function renderPage() {
       <Routes>
         <Route path="/listings" element={<ListingsPage />} />
         <Route path="/listings/deploy/:runId" element={<p>batch review route</p>} />
-        <Route path="/listings/new" element={<p>new-listing page</p>} />
+        <Route path="/listings/new" element={<Probe label="new-listing page" />} />
+        <Route path="/orders" element={<Probe label="orders page" />} />
         <Route path="/listings/:name" element={<EditorStub />} />
       </Routes>
     </MemoryRouter>,
@@ -565,11 +573,89 @@ describe("ListingsPage", () => {
     expect(within(rowFor("paused")).getByRole("button", { name: "Renew" })).toBeInTheDocument();
   });
 
-  it("navigates to the new-listing page when + New listing is clicked", async () => {
+  it("+ New listing opens a menu: Stock listing opens the new-listing page", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "+ New listing" }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: /Custom design listing/ })).toHaveTextContent(
+      "Buyer sends a photo, you send a proof",
+    );
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Stock listing/ }));
 
-    await waitFor(() => expect(screen.getByText("new-listing page")).toBeInTheDocument());
+    expect(await screen.findByText("new-listing page")).toBeInTheDocument();
+  });
+
+  it("Custom design listing opens a custom draft", async () => {
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "+ New listing" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Custom design listing/ }));
+
+    expect(await screen.findByText("new-listing page ?kind=custom")).toBeInTheDocument();
+  });
+});
+
+describe("custom listings on the Listings page", () => {
+  const ROWS = [
+    summary({ name: "Western Pet Portrait Tee", kind: "custom", status: "dirty" }),
+    summary({ name: "Camp Coffee Tee", status: "live" }),
+    summary({ name: "Metal Pet Tee", kind: "custom", status: "live" }),
+  ];
+
+  beforeEach(() => {
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue(ROWS);
+    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+      needs_you: 2,
+      synced_at: null,
+      extension_alert: null,
+      orders: [
+        orderRow({ receipt: 1, listing: "Western Pet Portrait Tee", group: "needs_you" }),
+        orderRow({ receipt: 2, listing: "Western Pet Portrait Tee", group: "needs_you" }),
+        orderRow({ receipt: 3, listing: "Western Pet Portrait Tee", group: "waiting" }),
+        orderRow({ receipt: 4, listing: "Western Pet Portrait Tee", group: "waiting" }),
+        orderRow({ receipt: 5, listing: "Western Pet Portrait Tee", group: "done" }),
+      ],
+    });
+  });
+
+  it("tags custom listings Custom", async () => {
+    renderPage();
+    await findRowLink("Camp Coffee Tee");
+    expect(within(rowFor("Western Pet Portrait Tee")).getByText("Custom")).toBeInTheDocument();
+    expect(within(rowFor("Camp Coffee Tee")).queryByText("Custom")).toBeNull();
+  });
+
+  it("filters by kind", async () => {
+    renderPage();
+    await findRowLink("Camp Coffee Tee");
+    const kind = screen.getByLabelText("Kind");
+    expect(
+      within(kind)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["All kinds", "Stock", "Custom designs"]);
+
+    fireEvent.change(kind, { target: { value: "custom" } });
+    expect(queryRowLink("Camp Coffee Tee")).toBeNull();
+    expect(queryRowLink("Metal Pet Tee")).toBeInTheDocument();
+    expect(screen.getByText("2 shown")).toBeInTheDocument();
+
+    fireEvent.change(kind, { target: { value: "stock" } });
+    expect(queryRowLink("Metal Pet Tee")).toBeNull();
+    expect(queryRowLink("Camp Coffee Tee")).toBeInTheDocument();
+  });
+
+  it("links a custom listing's open orders, saying how many need you", async () => {
+    renderPage();
+    const link = await screen.findByRole("button", { name: "4 orders · 2 need you" });
+    expect(within(rowFor("Western Pet Portrait Tee")).getByText("2 need you")).toBeInTheDocument();
+    // No open orders, no link.
+    expect(within(rowFor("Metal Pet Tee")).queryByText(/orders/)).toBeNull();
+
+    fireEvent.click(link);
+    expect(
+      await screen.findByText("orders page ?listing=Western+Pet+Portrait+Tee"),
+    ).toBeInTheDocument();
   });
 });

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.orders import design_runs, seller_actions
+from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
@@ -420,27 +421,10 @@ def style_reference(request: Request, receipt: int) -> FileResponse:
     """The listing's style reference, which the Design editor shows beside the buyer's photo."""
     workspace = app_state.workspace(request)
     listing = OrderStore(workspace).require(receipt).listing
-    found = _style_reference(workspace, listing, _custom_listing(workspace, listing))
+    found = style_reference_file(workspace, listing, _custom_listing(workspace, listing))
     if found is None:
         raise HTTPException(status_code=404, detail=f"order {receipt}'s listing has no reference")
     return serve_file(found)
-
-
-def _style_reference(
-    workspace: Workspace, listing: str, custom: CustomListing | None
-) -> Path | None:
-    if custom is None or custom.style_reference is None:
-        return None
-    try:
-        found = workspace.resolve_ref(
-            custom.style_reference, listing_dir=workspace.listing_dir(listing)
-        )
-    except ValueError:
-        return None
-    return found if found.is_file() and found.suffix.lower() in _REFERENCE_TYPES else None
-
-
-_REFERENCE_TYPES: Final = frozenset({".png", ".jpg", ".jpeg"})
 
 
 def _order_image(request: Request, receipt: int, path: str) -> Path:
@@ -498,5 +482,5 @@ def _editor(
         models=[EditorModel(id=m, cost=PROOF_MODEL_COSTS.get(m)) for m in models],
         free_revisions=settings.free_revisions,
         max_generations=settings.budget.max_generations,
-        style_reference=_style_reference(workspace, order.listing, custom) is not None,
+        style_reference=style_reference_file(workspace, order.listing, custom) is not None,
     )

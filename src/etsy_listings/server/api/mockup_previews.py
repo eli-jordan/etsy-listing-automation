@@ -6,6 +6,7 @@ rather than by a listing."""
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
@@ -21,6 +22,7 @@ from etsy_listings.core.config.template_positions import (
     PlacementPositions,
     layer_boxes,
 )
+from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.render.config import LayerBoxes
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 from etsy_listings.server.api import app_state
@@ -40,7 +42,8 @@ _DESIGN_REFUSALS = {
 
 
 def _design_file(request: Request, design: Annotated[str, Query()]) -> Path:
-    """``design`` as :meth:`Workspace.mockup_design` allows it, as a file that exists."""
+    """``design`` as :meth:`Workspace.mockup_design` allows it, as a file that exists, and
+    cut off its key colour when it has no transparency of its own."""
     workspace: Workspace = app_state.workspace(request)
     try:
         path = workspace.mockup_design(design)
@@ -48,7 +51,35 @@ def _design_file(request: Request, design: Annotated[str, Query()]) -> Path:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     if not path.is_file():
         raise HTTPException(status_code=404, detail=f"no design file {design!r}")
-    return path
+    return _printable(workspace, path)
+
+
+def _printable(workspace: Workspace, path: Path) -> Path:
+    """The design agent's versions and a style reference sit on a flat key colour, which
+    fulfilment cuts out before printing (``fulfilment.py``, step 2). The preview prints that
+    cutout, kept in the cache per file version."""
+    try:
+        with Image.open(path) as image:
+            if image.mode == "RGBA":
+                return path
+    except OSError as exc:
+        raise HTTPException(status_code=422, detail=f"not a readable image: {exc}") from exc
+    stat = path.stat()
+    key = hashlib.sha256(f"{path}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()
+    cut = workspace.cache(_CUTOUTS, f"{key[:32]}.png")
+    if not cut.is_file():
+        partial = cut.with_suffix(".part.png")
+        try:
+            cut_out(path, partial)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=422, detail=f"{path.name} has no transparency and {exc}"
+            ) from exc
+        partial.replace(cut)
+    return cut
+
+
+_CUTOUTS = "mockup-cutouts"
 
 
 @dataclass(frozen=True)

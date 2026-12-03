@@ -32,6 +32,7 @@ function summary(name: string): ListingSummary {
     garment_profile: "comfort-colors-1717",
     design: "bundled-grid",
     colour_count: 1,
+    kind: "stock",
     status: "dirty",
     issue_counts: { block: 0, warn: 0 },
     gestures: [],

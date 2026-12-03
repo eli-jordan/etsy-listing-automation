@@ -2268,6 +2268,20 @@
         "title": "Body_upload_listing_design_api_listing_designs_post",
         "type": "object"
       },
+      "Body_upload_style_reference_api_listings__name__style_reference_put": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_style_reference_api_listings__name__style_reference_put",
+        "type": "object"
+      },
       "BoxPosition": {
         "additionalProperties": false,
         "properties": {
@@ -5867,6 +5881,16 @@
           "issue_counts": {
             "$ref": "#/components/schemas/IssueCounts"
           },
+          "kind": {
+            "default": "stock",
+            "description": "``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter).",
+            "enum": [
+              "stock",
+              "custom"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -9346,6 +9370,32 @@
         "title": "ProofMockup",
         "type": "object"
       },
+      "ProofModel": {
+        "properties": {
+          "cost": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "cost"
+        ],
+        "title": "ProofModel",
+        "type": "object"
+      },
       "ProofSent": {
         "additionalProperties": false,
         "properties": {
@@ -12100,6 +12150,19 @@
           "points"
         ],
         "title": "Stroke",
+        "type": "object"
+      },
+      "StyleReferenceSaved": {
+        "properties": {
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "title": "StyleReferenceSaved",
         "type": "object"
       },
       "SwatchResponse": {
@@ -15906,8 +15969,24 @@
     },
     "/api/listing-draft": {
       "get": {
-        "description": "The listing `+ New listing` opens the editor on, before it has a name.\n\nThe server hands over `EMPTY_DRAFT`: nothing chosen, nothing invented, and\na block issue for each thing still to pick. ``name`` comes back empty,\nwhich the editor refuses to save.",
+        "description": "The listing `+ New listing` opens the editor on, before it has a name.\n\nThe server hands over `EMPTY_DRAFT`: nothing chosen, nothing invented, and\na block issue for each thing still to pick. ``name`` comes back empty,\nwhich the editor refuses to save. ``kind=custom`` (*Custom design listing*)\nadds an empty ``custom:`` block, so it starts with the default proofs.",
         "operationId": "listing_draft_api_listing_draft_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "stock",
+              "enum": [
+                "stock",
+                "custom"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -15918,6 +15997,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Listing Draft",
@@ -17561,6 +17650,118 @@
         ]
       }
     },
+    "/api/listings/{name}/style-reference": {
+      "get": {
+        "description": "The image ``custom.style_reference`` names, wherever in the workspace it is.",
+        "operationId": "get_style_reference_api_listings__name__style_reference_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing, or it has no style reference"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Style Reference",
+        "tags": [
+          "custom-listings"
+        ]
+      },
+      "put": {
+        "description": "**Replace** or the drop zone: the file lands beside ``listing.yaml``, replacing the\nlast upload. The editor then saves the answered ref into ``custom.style_reference``.",
+        "operationId": "upload_style_reference_api_listings__name__style_reference_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_style_reference_api_listings__name__style_reference_put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StyleReferenceSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a PNG or JPEG"
+          }
+        },
+        "summary": "Upload Style Reference",
+        "tags": [
+          "custom-listings"
+        ]
+      }
+    },
     "/api/marigold/runtime": {
       "get": {
         "operationId": "runtime_status_api_marigold_runtime_get",
@@ -18987,6 +19188,32 @@
         "summary": "List Pricing Plans",
         "tags": [
           "listings-support"
+        ]
+      }
+    },
+    "/api/proof-models": {
+      "get": {
+        "description": "Every model a proof row may name, in the app's order, for the cost per order.",
+        "operationId": "proof_models_api_proof_models_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProofModel"
+                  },
+                  "title": "Response Proof Models Api Proof Models Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Proof Models",
+        "tags": [
+          "custom-listings"
         ]
       }
     },

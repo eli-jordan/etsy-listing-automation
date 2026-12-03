@@ -43,9 +43,9 @@ const LIST: OrderList = {
   ],
 };
 
-function renderPage() {
+function renderPage(path = "/orders") {
   return render(
-    <MemoryRouter initialEntries={["/orders"]}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/orders" element={<CustomOrdersPage />} />
         <Route path="/orders/:receipt" element={<p>order page</p>} />
@@ -127,6 +127,12 @@ describe("CustomOrdersPage", () => {
         .getAllByRole("option")
         .map((o) => o.textContent),
     ).toEqual(["All custom listings", "Metal Pet Tee", "Western Pet Portrait Tee"]);
+  });
+
+  it("opens on the listing the Listings page's orders link names", async () => {
+    renderPage("/orders?listing=Metal+Pet+Tee");
+    expect(await screen.findByRole("combobox", { name: "Listing" })).toHaveValue("Metal Pet Tee");
+    expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
   });
 
   it("opens an order from anywhere on its row", async () => {

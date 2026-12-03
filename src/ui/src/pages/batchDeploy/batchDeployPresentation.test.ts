@@ -43,6 +43,7 @@ function summary(overrides: Partial<ListingSummary> = {}): ListingSummary {
     design: "bundled-grid",
     garment_profile: "tee",
     colour_count: 1,
+    kind: "stock",
     issue_counts: { block: 0, warn: 0 },
     gestures: [],
     ...overrides,

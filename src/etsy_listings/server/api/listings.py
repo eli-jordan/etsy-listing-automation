@@ -58,6 +58,7 @@ from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError, EtsyRefreshBusyError
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.artwork import representative
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import EMPTY_DRAFT, Listing
 from etsy_listings.core.config.listing_validation import Issue as ValidationIssue
@@ -170,6 +171,7 @@ def _summary(row: ListingRow) -> ListingSummary:
         printify_product_id=row.printify_product_id,
         gestures=list(row.gestures),
         section=listing.etsy.section if listing is not None else None,
+        kind=listing.kind if listing is not None else "stock",
     )
 
 
@@ -464,14 +466,16 @@ def scene_artwork_picture(
 
 
 @support_router.get("/api/listing-draft", response_model=ListingDetail)
-def listing_draft(request: Request) -> ListingDetail:
+def listing_draft(request: Request, kind: ListingKind = "stock") -> ListingDetail:
     """The listing `+ New listing` opens the editor on, before it has a name.
 
     The server hands over `EMPTY_DRAFT`: nothing chosen, nothing invented, and
     a block issue for each thing still to pick. ``name`` comes back empty,
-    which the editor refuses to save.
+    which the editor refuses to save. ``kind=custom`` (*Custom design listing*)
+    adds an empty ``custom:`` block, so it starts with the default proofs.
     """
-    return _describe_draft(app_state.workspace(request), EMPTY_DRAFT)
+    draft = EMPTY_DRAFT if kind == "stock" else {**EMPTY_DRAFT, "kind": kind, "custom": {}}
+    return _describe_draft(app_state.workspace(request), draft)
 
 
 @support_router.post("/api/listing-draft", response_model=ListingDetail)

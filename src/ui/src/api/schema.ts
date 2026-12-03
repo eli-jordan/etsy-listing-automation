@@ -1117,7 +1117,8 @@ export interface paths {
      *
      *     The server hands over `EMPTY_DRAFT`: nothing chosen, nothing invented, and
      *     a block issue for each thing still to pick. ``name`` comes back empty,
-     *     which the editor refuses to save.
+     *     which the editor refuses to save. ``kind=custom`` (*Custom design listing*)
+     *     adds an empty ``custom:`` block, so it starts with the default proofs.
      */
     get: operations["listing_draft_api_listing_draft_get"];
     put?: never;
@@ -1661,6 +1662,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/style-reference": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Style Reference
+     * @description The image ``custom.style_reference`` names, wherever in the workspace it is.
+     */
+    get: operations["get_style_reference_api_listings__name__style_reference_get"];
+    /**
+     * Upload Style Reference
+     * @description **Replace** or the drop zone: the file lands beside ``listing.yaml``, replacing the
+     *     last upload. The editor then saves the answered ref into ``custom.style_reference``.
+     */
+    put: operations["upload_style_reference_api_listings__name__style_reference_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/marigold/runtime": {
     parameters: {
       query?: never;
@@ -2094,6 +2120,26 @@ export interface paths {
      *     labelling every plan as differing from a garment nobody picked.
      */
     get: operations["list_pricing_plans_api_pricing_plans_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/proof-models": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Proof Models
+     * @description Every model a proof row may name, in the app's order, for the cost per order.
+     */
+    get: operations["proof_models_api_proof_models_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3750,6 +3796,11 @@ export interface components {
       /** File */
       file: string;
     };
+    /** Body_upload_style_reference_api_listings__name__style_reference_put */
+    Body_upload_style_reference_api_listings__name__style_reference_put: {
+      /** File */
+      file: string;
+    };
     /** BoxPosition */
     BoxPosition: {
       /** Bounding Box */
@@ -5352,6 +5403,13 @@ export interface components {
        */
       gestures: ("delete" | "retire" | "un-retire" | "cancel" | "renew")[];
       issue_counts: components["schemas"]["IssueCounts"];
+      /**
+       * Kind
+       * @description ``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter).
+       * @default stock
+       * @enum {string}
+       */
+      kind: "stock" | "custom";
       /** Name */
       name: string;
       /** Printify Product Id */
@@ -6837,6 +6895,13 @@ export interface components {
       /** Template */
       template: string;
     };
+    /** ProofModel */
+    ProofModel: {
+      /** Cost */
+      cost: string | null;
+      /** Id */
+      id: string;
+    };
     /** ProofSent */
     ProofSent: {
       /**
@@ -8039,6 +8104,11 @@ export interface components {
        * @enum {string}
        */
       type: "stroke";
+    };
+    /** StyleReferenceSaved */
+    StyleReferenceSaved: {
+      /** Ref */
+      ref: string;
     };
     /**
      * SwatchResponse
@@ -10626,7 +10696,9 @@ export interface operations {
   };
   listing_draft_api_listing_draft_get: {
     parameters: {
-      query?: never;
+      query?: {
+        kind?: "stock" | "custom";
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -10640,6 +10712,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ListingDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -11704,6 +11785,90 @@ export interface operations {
       };
     };
   };
+  get_style_reference_api_listings__name__style_reference_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such listing, or it has no style reference */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  upload_style_reference_api_listings__name__style_reference_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_style_reference_api_listings__name__style_reference_put"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StyleReferenceSaved"];
+        };
+      };
+      /** @description No such listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not a PNG or JPEG */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
   runtime_status_api_marigold_runtime_get: {
     parameters: {
       query?: never;
@@ -12710,6 +12875,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  proof_models_api_proof_models_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProofModel"][];
         };
       };
     };

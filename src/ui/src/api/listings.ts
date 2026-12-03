@@ -50,8 +50,11 @@ export async function patchListing(
   return withTuples<ListingDetail>(data);
 }
 
-export async function getListingDraft(): Promise<ListingDetail> {
-  const { data, error } = await api.GET("/api/listing-draft");
+/** `custom`: **Custom design listing**, a draft with `kind: custom` and the default proofs. */
+export async function getListingDraft(kind: "stock" | "custom" = "stock"): Promise<ListingDetail> {
+  const { data, error } = await api.GET("/api/listing-draft", {
+    params: { query: { kind } },
+  });
   if (error || !data) throw new ListingsApiError("could not start a new listing");
   return withTuples<ListingDetail>(data);
 }
