@@ -6,6 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionOrder } from "../api";
 import conversation from "../etsy/fixtures/conversation.html?raw";
+import { readThread } from "../etsy/page";
 import type { Replies, Request } from "../messages";
 import { Assist } from "./Assist";
 
@@ -24,9 +25,10 @@ const ORDER: ExtensionOrder = {
   attachments: [],
   reply: null,
 };
-const NOTHING_SENT = { ok: true, report: { recorded: [], sent: [], notCustom: false } } as const;
+type Sent = { id: string; kind: "reminder" | null }[];
 
 let asked: Request[];
+let sent: Sent;
 let answers: Partial<{ [K in keyof Replies]: Replies[K] }>;
 let root: Root;
 let tray: HTMLElement;
@@ -35,18 +37,21 @@ let chip: HTMLElement;
 beforeEach(() => {
   document.body.innerHTML = conversation;
   asked = [];
+  sent = [];
   answers = { order: { ok: true, order: ORDER, appUrl: "http://localhost:8000", updated: false } };
   vi.stubGlobal("chrome", {
     runtime: {
       sendMessage: vi.fn(async (request: Request) => {
         asked.push(request);
-        if (request.type === "captured" || request.type === "insertStarted") return NOTHING_SENT;
+        if (request.type === "captured" || request.type === "insertStarted") {
+          return { ok: true, report: { recorded: [], sent, notCustom: false } };
+        }
         return answers[request.type as keyof Replies] ?? { ok: true };
       }),
     },
   });
   tray = document.body.appendChild(document.createElement("div"));
-  chip = document.querySelector(".compose-divider")!.insertAdjacentElement("beforebegin", document.createElement("span")) as HTMLElement;
+  chip = document.querySelector(".create-custom-order-divider")!.insertAdjacentElement("beforebegin", document.createElement("span")) as HTMLElement;
 });
 
 afterEach(() => {
@@ -106,6 +111,22 @@ describe("the reply-box assist", () => {
     expect(box().value).toBe("");
     expect(asked.at(-1)).toEqual({ type: "undone", receipt: RECEIPT });
     expect(tray.querySelector(".sa-tray")).not.toBeNull();
+  });
+
+  it("claims no send for older seller messages a capture logs, with or without a kind", async () => {
+    const older = readThread(document, new Date())!.find((m) => m.sender === "seller")!;
+    sent = [{ id: "seller-from-nov-8", kind: null }, { id: older.id, kind: "reminder" }];
+    await show();
+
+    expect(tray.textContent).not.toContain("Sent");
+    expect(tray.querySelector(".sa-tray")).not.toBeNull();
+  });
+
+  it("says the inserted message was sent once a capture finds it after the page opened", async () => {
+    sent = [{ id: "seller-new", kind: "reminder" }];
+    await show();
+
+    expect(tray.querySelector(".sa-strip")!.textContent).toMatch(/Sent .+ and logged in the app/);
   });
 
   it("refuses to insert over text the seller already typed", async () => {

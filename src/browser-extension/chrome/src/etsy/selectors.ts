@@ -24,9 +24,10 @@ export const SEL = {
   // Reply box
   compose: 'textarea[placeholder="Type your reply"]', // its id is random per load
   composeFallback: 'textarea[id^="message"]',
-  // The toolbar row under the text field, seen on 2026-12-03 (no buyer data): Etsy's image,
-  // discount and saved-replies icon buttons, a divider, "Create custom order", then Send.
-  // The assist's chip goes after the icons; it locates Send only to keep clear of it.
+  // The toolbar under the text field, from a structure-only capture on 2026-12-03: a row of
+  // two groups. The left holds Etsy's icon buttons (no aria-labels), then
+  // div.create-custom-order-divider with "Create custom order"; the right holds Send. The
+  // chip goes before that divider. Send is located only to keep clear of it.
   send: /^send$/i,
   customOrder: /create custom order/i,
   fileInput: 'input[type="file"][accept*="image"]', // single file; Etsy uploads at once

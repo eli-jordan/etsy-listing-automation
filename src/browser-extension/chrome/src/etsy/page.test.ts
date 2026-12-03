@@ -190,12 +190,16 @@ describe("conversation", () => {
     load(conversation);
     const tray = document.createElement("div");
     const chip = document.createElement("div");
+    const divider = document.querySelector(".create-custom-order-divider")!;
 
     expect(placeInReplyBox(document, tray, chip)).toBe(true);
-    expect(chip.previousElementSibling).toBe(document.querySelector(".compose-tools"));
-    expect(chip.nextElementSibling).toBe(document.querySelector(".compose-divider"));
+    expect(chip.parentElement).toBe(divider.parentElement); // Etsy's left group, with the icons
+    expect(chip.nextElementSibling).toBe(divider);
+    expect(chip.previousElementSibling?.querySelector("button")).not.toBeNull();
     expect(tray.nextElementSibling).toBe(document.querySelector(".compose"));
     expect(document.querySelector(".compose")!.contains(tray)).toBe(false);
+    const send = [...document.querySelectorAll("button")].find((b) => b.textContent === "Send")!;
+    expect(send.parentElement!.contains(chip)).toBe(false);
 
     tray.remove();
     chip.remove();
@@ -203,20 +207,10 @@ describe("conversation", () => {
     expect(tray.isConnected && chip.isConnected).toBe(true);
   });
 
-  it("puts the chip before Create custom order when the row has no divider", () => {
-    load(conversation);
-    document.querySelector(".compose-divider")!.remove();
-    const chip = document.createElement("div");
-
-    placeInReplyBox(document, document.createElement("div"), chip);
-
-    expect(chip.nextElementSibling?.textContent).toBe("Create custom order");
-  });
-
   it.each([
-    ["Send beside the text field", "<div class='compose'><textarea placeholder='Type your reply'></textarea><button>Upload</button><button>Send</button></div>"],
-    ["no Send", "<div class='compose'><textarea placeholder='Type your reply'></textarea><div><button>Upload</button><span></span></div></div>"],
-    ["Send first in its row", "<div class='compose'><textarea placeholder='Type your reply'></textarea><div><button>Send</button><button>Upload</button></div></div>"],
+    ["no Create custom order", "<div class='compose'><textarea placeholder='Type your reply'></textarea><div><div><button>Upload</button></div><div><button>Send</button></div></div></div>"],
+    ["no Send", "<div class='compose'><textarea placeholder='Type your reply'></textarea><div><button>Upload</button><button>Create custom order</button></div></div>"],
+    ["no icon buttons ahead of Create custom order", "<div class='compose'><textarea placeholder='Type your reply'></textarea><div><div><span></span><div><button>Create custom order</button></div></div><div><button>Send</button></div></div></div>"],
   ])("finds no reply box it knows with %s, and leaves the page alone", (_, html) => {
     load(html);
     const before = document.body.innerHTML;

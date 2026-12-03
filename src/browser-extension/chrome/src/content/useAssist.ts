@@ -2,7 +2,7 @@
 // sends: the seller presses Etsy's Send, and the next capture reports what went out. The
 // service worker keeps the send flow (background/send-flow.ts); this reports each step and
 // holds only what the view shows.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExtensionOrder } from "../api";
 import { insertProof, readThread, receiptOnPage, threadLoaded, undoInsert, watchThread } from "../etsy/page";
 import { ask, type Replies } from "../messages";
@@ -25,11 +25,16 @@ export function useAssist(receipt: number) {
   const [error, setError] = useState<string | null>(null);
   const [fetched, setFetched] = useState<{ key: string; files: Files }>({ key: "", files: [] });
 
+  /** The thread's messages when the page opened: a send is a message that came after. */
+  const onOpen = useRef<Set<string> | null>(null);
+
   const load = useCallback(async () => setShown(await ask({ type: "order", receipt })), [receipt]);
 
   const settle = useCallback(async (result: Replies["captured"]) => {
     if (!result.ok) setError(result.error);
-    else if (result.report.sent.length) {
+    else if (result.report.sent.some((s) => s.kind && !onOpen.current?.has(s.id))) {
+      // Only the inserted message, sent since the page opened. The worker also reports older
+      // seller messages a capture hadn't seen (no kind): those were never this send.
       setInserted(null);
       setSentAt(Date.now());
     }
@@ -37,10 +42,15 @@ export function useAssist(receipt: number) {
     return result.ok;
   }, [load]);
 
+  const read = useCallback(() => {
+    const messages = readThread(document, new Date());
+    if (messages) onOpen.current ??= new Set(messages.map((m) => m.id));
+    return messages ?? [];
+  }, []);
+
   const capture = useCallback(async () => {
-    const messages = readThread(document, new Date()) ?? [];
-    return settle(await ask({ type: "captured", receipt, messages }));
-  }, [receipt, settle]);
+    return settle(await ask({ type: "captured", receipt, messages: read() }));
+  }, [receipt, settle, read]);
 
   // Opening the page captures the buyer's latest messages (design.md, *Assist mode*).
   useEffect(() => {
@@ -70,7 +80,7 @@ export function useAssist(receipt: number) {
     setSentAt(null);
     // The service worker holds back a reload and captures the thread first, so the seller
     // messages already there go on record as history, not as this send.
-    const messages = readThread(document, new Date()) ?? [];
+    const messages = read();
     if (!(await settle(await ask({ type: "insertStarted", receipt, messages })))) return setBusy(false);
     const kind = order.message?.kind ?? null;
     const text = order.message?.text ?? "";
