@@ -8,8 +8,10 @@ from datetime import UTC, datetime, timedelta
 from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.application.orders.design_runs import DesignRuns
-from etsy_listings.core.application.orders.fulfilment import make_print_files
+from etsy_listings.core.application.orders.fulfilment import fulfil_orders
 from etsy_listings.core.application.orders.intake import take_in_receipts
+from etsy_listings.core.application.orders.printify_orders import PrintifyFulfilment
+from etsy_listings.core.application.orders.shipping import follow_printify_orders
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.imaging.realesrgan import RealEsrganBinaries, RealEsrganUpscaler
@@ -31,12 +33,24 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         )
 
     binaries = RealEsrganBinaries()
+    printify_orders = clients.printify_orders(workspace)
+    printify = PrintifyFulfilment(
+        uploads=clients.printify(workspace),
+        orders=printify_orders,
+        catalog=clients.catalog(workspace),
+        receipts=receipts,
+    )
 
     def print_files() -> None:
-        """Fulfilment steps 1 to 3 for approved orders, with the model set now."""
+        """Fulfilment steps 1 to 4 for approved orders, with the upscaler model set now, and
+        the Printify orders cancelled orders left."""
         model = workspace.capture_settings().custom_designs.upscaler.model
         upscaler = RealEsrganUpscaler(clients.cli_host, model=model, binaries=binaries)
-        make_print_files(workspace, upscaler, now=datetime.now(UTC))
+        fulfil_orders(workspace, upscaler, printify, now=datetime.now(UTC))
+
+    def printify_status() -> None:
+        """Printify order status (approved, in production, shipped); the tracking push."""
+        follow_printify_orders(workspace, printify_orders, receipts, now=datetime.now(UTC))
 
     def deadlines() -> None:
         """Reminders and print-anyway at the stated hours."""
@@ -44,7 +58,7 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
 
     return (
         TimedJob(RECEIPTS_JOB, HOUR, etsy_receipts, label="Checking Etsy for custom orders"),
-        TimedJob("printify_orders", HOUR, printify_orders, label="Checking Printify orders"),
+        TimedJob("printify_orders", HOUR, printify_status, label="Checking Printify orders"),
         TimedJob(
             "deadlines", timedelta(minutes=10), deadlines, label="Checking custom order deadlines"
         ),
@@ -58,10 +72,6 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         TimedJob("blocked_retry", HOUR, runs.retry_blocked, label="Retrying blocked design runs"),
         TimedJob("retention", timedelta(days=1), retention, label="Clearing old custom orders"),
     )
-
-
-def printify_orders() -> None:
-    """Printify order status (approved, in production, shipped) and the tracking push."""
 
 
 def retention() -> None:

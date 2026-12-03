@@ -11,16 +11,19 @@ from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.clients.etsy.receipts import Receipt
+from etsy_listings.core.clients.printify import OrderLineItemSpec, OrderSpec, ShippingAddress
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import runs_of
+from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import edit_listing, set_etsy_shop_id
+from tests.support.builders import edit_listing, set_etsy_shop_id, set_shop_id
 from tests.support.cli_host import ScriptedCliHost, finished
 from tests.support.clients import FakeClients
 from tests.support.etsy_cassettes import cassette
 from tests.support.listings import applied
+from tests.support.pipeline import a_catalog
 from tests.support.print_files import approved_order, key_design
 from tests.support.t3 import T3_PATH, t3_asking, t3_shown
 
@@ -132,7 +135,78 @@ def test_the_print_files_job_upscales_with_the_set_model_through_the_app_s_cli_h
 
     jobs["print_files"].run()
 
-    assert store.require(1).status == "finishing"
+    print_dir = workspace.order_dir(1) / layout.ORDER_PRINT_DIR
+    assert (print_dir / layout.ORDER_PRINT_FILE).is_file()
     argv = clients.cli_host.last_managed.argv
     assert argv[0] == str(binary)
     assert argv[argv.index("-n") + 1] == "realesrgan-x4plus-anime"
+
+
+PRINTIFY_SHOP_ID = 28877318
+
+
+def _shipping_workspace(root: Path) -> Workspace:
+    set_shop_id(root, PRINTIFY_SHOP_ID)
+    set_etsy_shop_id(root, SHOP_ID)
+    edit_listing(root, kind="custom", custom={"proofs": [{"model": "nano-banana-2.1"}]})
+    return Workspace.discover(root_override=root)
+
+
+def _shipping_clients(receipt: int) -> FakeClients:
+    clients = FakeClients(catalog=a_catalog())
+    paid = {**cassette("receipt-paid.json"), "receipt_id": receipt}
+    clients.etsy_receipts.seed_receipt(SHOP_ID, Receipt.model_validate(paid))
+    return clients
+
+
+def _copying_upscaler(argv: list[str], **_: object) -> ProcessResult:
+    source, target = Path(argv[argv.index("-i") + 1]), Path(argv[argv.index("-o") + 1])
+    target.write_bytes(source.read_bytes())
+    return finished()
+
+
+def test_the_print_files_job_creates_the_printify_order_on_hold_through_the_app_s_clients(
+    workspace_root: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Technical design, *Print files and fulfilment*: steps 1 to 4 follow approval."""
+    monkeypatch.setenv(REALESRGAN_BINARY_ENV_VAR, str(tmp_path / "realesrgan-ncnn-vulkan"))
+    workspace = _shipping_workspace(workspace_root)
+    store = OrderStore(workspace)
+    approved_order(store, 1, key_design())
+    clients = _shipping_clients(1)
+    clients.cli_host = ScriptedCliHost(managed={(): _copying_upscaler})
+    jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}
+
+    jobs["print_files"].run()
+
+    order = store.require(1)
+    assert (order.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
+    assert [spec.external_id for spec in clients.printify_orders.created] == ["1"]
+
+
+def test_the_printify_orders_job_pushes_tracking_through_the_app_s_clients(
+    workspace_root: Path,
+) -> None:
+    workspace = _shipping_workspace(workspace_root)
+    store = OrderStore(workspace)
+    approved_order(store, 1, key_design())
+    transitions.print_file_ready(store, 1, at=NOW)
+    clients = _shipping_clients(1)
+    printify_id = clients.printify_orders.create_order(PRINTIFY_SHOP_ID, _any_spec(external_id="1"))
+    transitions.printify_status(store, 1, status="on_hold", printify_order_id=printify_id, at=NOW)
+    clients.printify_orders.submit(PRINTIFY_SHOP_ID, printify_id)
+    clients.printify_orders.ship(PRINTIFY_SHOP_ID, printify_id, carrier="usps", number="9400")
+    jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}
+
+    jobs["printify_orders"].run()
+
+    assert store.require(1).status == "shipped"
+    assert [(r, s.carrier_name) for r, s in clients.etsy_receipts.shipments_sent] == [(1, "USPS")]
+
+
+def _any_spec(*, external_id: str) -> OrderSpec:
+    address = ShippingAddress(
+        first_name="T", last_name="B", country="US", address1="1", city="c", zip="z"
+    )
+    item = OrderLineItemSpec(706, 29, 1021, {"front": "https://images.printify.test/x.png"})
+    return OrderSpec(external_id=external_id, line_items=(item,), address_to=address)

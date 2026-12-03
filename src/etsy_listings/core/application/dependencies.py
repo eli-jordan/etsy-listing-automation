@@ -15,7 +15,11 @@ from etsy_listings.core.clients.etsy.market import EtsyMarketClient
 from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient
 from etsy_listings.core.clients.etsy.uploads import fetch_upload
-from etsy_listings.core.clients.printify import CatalogClient, PrintifyClient
+from etsy_listings.core.clients.printify import (
+    CatalogClient,
+    PrintifyClient,
+    PrintifyOrderClient,
+)
 from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -54,6 +58,8 @@ class ClientFactories:
     etsy_shop: Callable[[Path], EtsyShopClient]
     """Adds a bearer only when someone has signed in."""
     printify: Callable[[Workspace], PrintifyClient]
+    printify_orders: Callable[[Workspace], PrintifyOrderClient]
+    """Custom orders' Printify orders; it never sends one to production."""
     catalog: Callable[[Workspace], CatalogClient]
     etsy_market: MarketClientFactory
     """Read-only market research, or ``None`` with no Etsy app key."""
@@ -69,6 +75,7 @@ DEFAULT_CLIENTS = ClientFactories(
     etsy_listing=connections.etsy_listing_client,
     etsy_shop=connections.etsy_shop_client,
     printify=connections.printify_client,
+    printify_orders=connections.printify_order_client,
     catalog=connections.catalog_client,
     etsy_market=default_market_client,
     etsy_receipts=connections.etsy_receipt_client,

@@ -22,7 +22,9 @@ from etsy_listings.core.clients.printify import (
     CatalogClient,
     HttpCatalogClient,
     HttpPrintifyClient,
+    HttpPrintifyOrderClient,
     PrintifyClient,
+    PrintifyOrderClient,
     Transport,
 )
 from etsy_listings.core.config.secrets import EtsyAppKey, Secrets
@@ -59,6 +61,10 @@ def printify_client(
     workspace: Workspace, *, credentials_root: Path | None = None
 ) -> PrintifyClient:
     return HttpPrintifyClient(printify_transport(credentials_root or workspace.root))
+
+
+def printify_order_client(workspace: Workspace) -> PrintifyOrderClient:
+    return HttpPrintifyOrderClient(printify_transport(workspace.root))
 
 
 def etsy_tokens_file(root: Path) -> Path:

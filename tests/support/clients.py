@@ -21,7 +21,11 @@ from etsy_listings.core.clients.etsy.listings import EtsyListingClient
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient
 from etsy_listings.core.clients.printify import CatalogClient, PrintifyClient
-from etsy_listings.core.clients.printify.fakes import FakeCatalogClient, FakePrintifyClient
+from etsy_listings.core.clients.printify.fakes import (
+    FakeCatalogClient,
+    FakePrintifyClient,
+    FakePrintifyOrderClient,
+)
 
 from tests.support.cli_host import ScriptedCliHost
 
@@ -38,6 +42,7 @@ class FakeClients:
     etsy_listing: EtsyListingClient = field(default_factory=FakeEtsyListingClient)
     etsy_shop: EtsyShopClient = field(default_factory=FakeEtsyShopClient)
     printify: PrintifyClient = field(default_factory=FakePrintifyClient)
+    printify_orders: FakePrintifyOrderClient = field(default_factory=FakePrintifyOrderClient)
     catalog: CatalogClient = field(default_factory=_empty_catalog)
     etsy_market: EtsyMarketClient | None = None
     etsy_receipts: FakeEtsyReceiptClient = field(default_factory=FakeEtsyReceiptClient)
@@ -51,6 +56,7 @@ class FakeClients:
             etsy_listing=lambda _root: self.etsy_listing,
             etsy_shop=lambda _root: self.etsy_shop,
             printify=lambda _workspace: self.printify,
+            printify_orders=lambda _workspace: self.printify_orders,
             catalog=lambda _workspace: self.catalog,
             etsy_market=lambda _workspace: self.etsy_market,
             etsy_receipts=lambda _root: self.etsy_receipts,
