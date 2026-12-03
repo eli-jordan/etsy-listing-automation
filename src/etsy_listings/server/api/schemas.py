@@ -34,6 +34,7 @@ from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
 from etsy_listings.core.config.custom_designs import DesignBudgetSettings
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import MediaEntry, MediaKind
@@ -244,6 +245,8 @@ class ListingSummary(ApiModel):
     facts as ``status``."""
     section: str | None = None
     """The shop section the listing files under, by name; ``None`` with none chosen."""
+    kind: ListingKind = "stock"
+    """``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter)."""
 
 
 class ResolvedPrice(ApiModel):
