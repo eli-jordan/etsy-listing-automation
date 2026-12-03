@@ -6,9 +6,9 @@
 //
 // The app's send button opens the order with `#studio-assist=<kind>` (handed off), the panel
 // fills Etsy's reply box (inserting, inserted), and the seller presses Etsy's Send. The app
-// learns of a send only from the thread: the next capture finds a seller message it hasn't
-// seen and reports it to /sent with the inserted kind, before the capture, which would
-// otherwise record it as a plain message.
+// learns of a send only from the thread: the next capture finds a seller message newer than
+// any message an earlier capture saw, and reports it to /sent with the inserted kind, before
+// the capture, which would otherwise record it as a plain message.
 //
 // This module owns every piece of that state and its expiry. The keys keep the format the
 // installed build already wrote, so a reload between insert and Send loses nothing.
@@ -45,10 +45,18 @@ interface Step {
   at: number;
 }
 
+/** The newest dated message the thread's earlier captures saw, and how many seller messages
+ * share its minute (Etsy shows times to the minute). */
+interface Newest {
+  at: number;
+  sellers: number;
+}
+
 const KEY = {
   handoff: (receipt: number) => `handoff:${receipt}`,
   inserted: (receipt: number) => `inserted:${receipt}`,
   seen: (receipt: number) => `seen:${receipt}`, // seller message ids already on record
+  newest: (receipt: number) => `newest:${receipt}`, // a Newest, the bar a send must pass
   insertingUntil: "insertingUntil", // one insert at a time holds back a reload
 };
 
@@ -56,6 +64,42 @@ async function fetchImage(url: string): Promise<Blob> {
   const res = await fetch(url, { credentials: "omit", cache: "no-store" });
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   return res.blob();
+}
+
+const timeOf = (m: CapturedMessage) => (m.at ? Date.parse(m.at) : NaN);
+
+/** The newest dated message among those `counted`, and the seller messages at its minute. */
+function newestOf(messages: CapturedMessage[], counted?: (m: CapturedMessage) => boolean): Newest | null {
+  let newest: Newest | null = null;
+  for (const m of messages) {
+    const t = timeOf(m);
+    if (Number.isNaN(t) || (counted && !counted(m))) continue;
+    if (!newest || t > newest.at) newest = { at: t, sellers: 0 };
+    if (t === newest.at && m.sender === "seller") newest.sellers++;
+  }
+  return newest;
+}
+
+function later(a: Newest | null | undefined, b: Newest | null): Newest | null {
+  if (!a || !b) return a ?? b;
+  if (a.at !== b.at) return a.at > b.at ? a : b;
+  return { at: a.at, sellers: Math.max(a.sellers, b.sellers) };
+}
+
+/** The seller messages that are new sends: dated after the bar, or at its minute past the
+ * seller messages already counted there. Ids alone can't tell: Etsy renders older messages
+ * only as the seller scrolls up, and a message's id hashes its shown day and time, so an old
+ * message can come with an id never seen. Undatable ones stay history. */
+function newSends(messages: CapturedMessage[], seen: string[], bar: Newest | null): CapturedMessage[] {
+  if (!bar) return [];
+  let atBar = 0;
+  return messages.filter((m) => {
+    if (m.sender !== "seller") return false;
+    const t = timeOf(m);
+    if (t === bar.at) atBar++;
+    if (seen.includes(m.id)) return false;
+    return t > bar.at || (t === bar.at && atBar > bar.sellers);
+  });
 }
 
 export type SendFlow = ReturnType<typeof sendFlow>;
@@ -72,8 +116,12 @@ export function sendFlow({ app, store, now = Date.now, download = fetchImage }: 
     const report: Report = { recorded: [], sent: [], notCustom: false };
     if (receipt === null) return report;
     const seen = await store.get<string[]>(KEY.seen(receipt));
+    // A thread first seen by a build without the bar takes it from the messages it knows.
+    const bar =
+      (await store.get<Newest>(KEY.newest(receipt))) ??
+      newestOf(messages, (m) => m.sender === "seller" && Boolean(seen?.includes(m.id)));
     try {
-      if (seen) await reportSends(receipt, messages, seen, report);
+      if (seen) await reportSends(receipt, newSends(messages, seen, bar), seen, report);
       const result = await app.messages({ receipt, messages });
       report.recorded = result.recorded;
       await sendAttachments(receipt, result.attachments ?? []);
@@ -83,14 +131,14 @@ export function sendFlow({ app, store, now = Date.now, download = fetchImage }: 
     }
     const sellers = messages.filter((m) => m.sender === "seller").map((m) => m.id);
     await store.set(KEY.seen(receipt), [...new Set([...(seen ?? []), ...sellers])]);
+    await store.set(KEY.newest(receipt), later(bar, newestOf(messages)));
     return report;
   }
 
   /** Each one is on record before the next, so a send the app didn't take is reported again
    * at the next capture. A send of the inserted kind ends the hand-off. */
-  async function reportSends(receipt: number, messages: CapturedMessage[], seen: string[], report: Report) {
-    for (const m of messages) {
-      if (m.sender !== "seller" || seen.includes(m.id)) continue;
+  async function reportSends(receipt: number, sends: CapturedMessage[], seen: string[], report: Report) {
+    for (const m of sends) {
       const inserted = await store.get<Step | null>(KEY.inserted(receipt));
       const kind = fresh(inserted)?.kind ?? null;
       await app.sent({ receipt, message_id: m.id, kind, text: m.text, at: m.at ?? null });
