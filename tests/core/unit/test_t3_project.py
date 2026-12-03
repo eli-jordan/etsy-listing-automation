@@ -15,8 +15,10 @@ from etsy_listings.core.application.orders.t3_project import (
     note_text,
     set_up,
 )
+from etsy_listings.core.clients.t3 import T3Projects
 
 from tests.support.cli_host import ScriptedCliHost
+from tests.support.t3_projects import ScriptedT3Projects
 
 SERVER = "http://127.0.0.1:8000"
 
@@ -184,3 +186,58 @@ def test_the_running_app_finds_its_checkout_its_commands_and_t3(tmp_path: Path) 
     assert host.command_dirs["t3"] == t3.parent
     assert host.command_dirs["etsy-listings"] is not None
     assert host.server_url == SERVER
+
+
+def _with_projects(
+    repo: Path, tmp_path: Path, projects: ScriptedT3Projects, **changes: object
+) -> AgentHost:
+    cli = ScriptedCliHost(installed={"t3": str(tmp_path / "t3" / "t3.cmd")}, runs=projects.runs)
+    return _host(repo, tmp_path, projects=T3Projects(cli), title="TakeAHikeTees", **changes)
+
+
+def test_a_workspace_no_t3_project_holds_is_a_gap_set_up_adds_with_the_shop_s_name(
+    root: Path, repo: Path, tmp_path: Path
+) -> None:
+    projects = ScriptedT3Projects()
+    host = _with_projects(repo, tmp_path, projects)
+
+    gaps = {g.key: g for g in check(root, host).gaps}
+    assert gaps["project"].message == "No T3 Code project for this workspace yet."
+    assert gaps["project"].fixable
+    assert projects.added == []
+
+    state = set_up(root, host)
+
+    assert state.ready, state.gaps
+    assert projects.added == [(str(root), "TakeAHikeTees")]
+
+
+def test_a_project_t3_already_has_is_no_gap(root: Path, repo: Path, tmp_path: Path) -> None:
+    host = _with_projects(repo, tmp_path, ScriptedT3Projects(roots={str(root)}))
+
+    assert "project" not in {g.key for g in check(root, host).gaps}
+
+
+def test_a_named_project_t3_lacks_is_left_for_the_seller(
+    root: Path, repo: Path, tmp_path: Path
+) -> None:
+    projects = ScriptedT3Projects()
+    host = _with_projects(repo, tmp_path, projects, project="naturally-inked")
+
+    state = set_up(root, host)
+
+    [gap] = state.gaps
+    assert (gap.key, gap.fixable) == ("project", False)
+    assert "naturally-inked" in gap.message
+    assert projects.added == []
+
+
+def test_t3_code_not_running_leaves_the_project_unchecked(
+    root: Path, repo: Path, tmp_path: Path
+) -> None:
+    host = _with_projects(repo, tmp_path, ScriptedT3Projects(running=False))
+
+    gaps = {g.key: g for g in check(root, host).gaps}
+
+    assert not gaps["project"].fixable
+    assert gaps["project"].message.endswith("T3 Code isn't running.")

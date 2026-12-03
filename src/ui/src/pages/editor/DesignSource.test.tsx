@@ -109,6 +109,7 @@ describe("keptSetup", () => {
   const custom = {
     brief: "",
     style_reference: null,
+    messages: {},
     questions: [],
     proofs: [{ model: "gpt-image-2" }],
     proof_mockup: null,

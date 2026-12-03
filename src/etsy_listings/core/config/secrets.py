@@ -45,6 +45,7 @@ class _EnvValues(BaseSettings):
     printify_api_token: str | None = None
     etsy_keystring: str | None = None
     etsy_shared_secret: str | None = None
+    kie_api_key: str | None = None
 
 
 def _backup_password(env_file: Path) -> str | None:
@@ -74,6 +75,9 @@ class Secrets:
     etsy_shared_secret: str | None = None
     backup_password: str | None = field(default=None, repr=False)
     """Kept out of ``repr`` so a logged or traced ``Secrets`` never shows it."""
+    kie_api_key: str | None = field(default=None, repr=False)
+    """The design agent's Kie.ai key, which the custom-order-design skill uses; the app only
+    checks that it is there."""
 
     @classmethod
     def load(cls, env_file: Path) -> Secrets:
@@ -84,6 +88,7 @@ class Secrets:
             etsy_keystring=values.etsy_keystring or None,
             etsy_shared_secret=values.etsy_shared_secret or None,
             backup_password=_backup_password(env_file),
+            kie_api_key=values.kie_api_key or None,
         )
 
     def require_printify_api_token(self) -> str:

@@ -27,7 +27,8 @@ class CommonCopyDocument:
     summary: str | None
     body: str
     message: BuyerMessageKind | None = None
-    """Which buyer message this is; set exactly when it targets ``buyer-message``."""
+    """The buyer message a ``buyer-message`` file was written for. Informational: any buyer
+    message file can serve any kind."""
 
 
 def _front_matter(ref: str, lines: list[str]) -> tuple[dict[str, Any], int]:
@@ -62,19 +63,16 @@ def _targets(ref: str, raw_targets: object) -> tuple[str, ...]:
 
 
 def _message(ref: str, targets: tuple[str, ...], raw: object) -> BuyerMessageKind | None:
-    if BUYER_MESSAGE_TARGET not in targets:
-        if raw is not None:
-            raise CommonCopyError(
-                f"{ref!r}: front matter has a message kind but does not target "
-                f"{BUYER_MESSAGE_TARGET!r}"
-            )
+    if raw is None:
         return None
+    if BUYER_MESSAGE_TARGET not in targets:
+        raise CommonCopyError(
+            f"{ref!r}: front matter has a message kind but does not target {BUYER_MESSAGE_TARGET!r}"
+        )
     for kind in BUYER_MESSAGE_KINDS:
         if raw == kind:
             return kind
     kinds = ", ".join(BUYER_MESSAGE_KINDS)
-    if raw is None:
-        raise CommonCopyError(f"{ref!r}: a buyer message needs a message kind: one of {kinds}")
     raise CommonCopyError(f"{ref!r}: message {raw!r} is not one of {kinds}")
 
 

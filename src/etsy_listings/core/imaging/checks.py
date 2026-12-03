@@ -84,8 +84,7 @@ def print_file_problems(data: bytes, required: tuple[int, int] | None = None) ->
 def print_gate_problems(data: bytes, *, semi_limit: float, required: tuple[int, int]) -> list[str]:
     """Fulfilment's step 3 (technical design, *Print files and fulfilment*): the print file
     checks against the ``required`` pixels of the garment's print area, plus the
-    semi-transparency share, against the shop's
-    ``custom_designs.print_files.semi_transparent_limit``."""
+    semi-transparency share, against ``semi_limit``."""
     image = _read(data)
     share = semi_transparent_share(image)
     semi = [f"{share:.1%} of it is semi-transparent."] if share > semi_limit else []

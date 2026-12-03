@@ -2472,127 +2472,6 @@
         "title": "BoxPosition",
         "type": "object"
       },
-      "BuyerMessageSave": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "body"
-        ],
-        "title": "BuyerMessageSave",
-        "type": "object"
-      },
-      "BuyerMessageTemplateBody": {
-        "properties": {
-          "body": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Body"
-          },
-          "kind": {
-            "enum": [
-              "proof",
-              "revised-proof",
-              "extra-revised-proof",
-              "extra-revision-price",
-              "photo-request",
-              "reminder",
-              "printing-notice"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Why the file can't be edited on the Admin page; ``body`` is then empty.",
-            "title": "Problem"
-          },
-          "ref": {
-            "description": "The ``common-copy/`` file ``custom_designs.messages`` names for this kind.",
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "description": "The file's revision, or ``absent`` while the shop's default stands in for it.",
-            "title": "Revision",
-            "type": "string"
-          },
-          "summary": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Summary"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          }
-        },
-        "required": [
-          "kind",
-          "ref",
-          "revision"
-        ],
-        "title": "BuyerMessageTemplateBody",
-        "type": "object"
-      },
-      "BuyerMessagesResponse": {
-        "properties": {
-          "placeholders": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Placeholders",
-            "type": "array"
-          },
-          "templates": {
-            "items": {
-              "$ref": "#/components/schemas/BuyerMessageTemplateBody"
-            },
-            "title": "Templates",
-            "type": "array"
-          }
-        },
-        "required": [
-          "placeholders",
-          "templates"
-        ],
-        "title": "BuyerMessagesResponse",
-        "type": "object"
-      },
       "BuyerReading": {
         "additionalProperties": false,
         "description": "How a buyer message reads now: the seller's last *Not right?*, else the classify run's\nreading.",
@@ -3537,7 +3416,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Which ``common-copy/`` file each buyer message uses.",
+            "description": "The shop's default ``common-copy/`` file for each buyer message: what a custom listing\nthat names none of its own uses.",
             "propertyNames": {
               "enum": [
                 "proof",
@@ -3558,9 +3437,6 @@
             "minimum": 1.0,
             "title": "Print Anyway After Hours",
             "type": "integer"
-          },
-          "print_files": {
-            "$ref": "#/components/schemas/PrintFileSettings"
           },
           "processing_profile_id": {
             "anyOf": [
@@ -3593,9 +3469,6 @@
             "minimum": 1.0,
             "title": "Reply Within Hours",
             "type": "integer"
-          },
-          "upscaler": {
-            "$ref": "#/components/schemas/UpscalerSettings"
           }
         },
         "title": "CustomDesignsSettings",
@@ -3609,6 +3482,26 @@
             "description": "How the style looks, with ``{placeholders}`` the questions fill. Rules\nevery design needs live in the design skill, not here.",
             "title": "Brief",
             "type": "string"
+          },
+          "messages": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/MessageSource"
+            },
+            "default": {},
+            "description": "The buyer messages this listing words its own way; a kind it doesn't name uses the\nshop's default (``settings.yaml`` ``custom_designs.messages``).",
+            "propertyNames": {
+              "enum": [
+                "proof",
+                "revised-proof",
+                "extra-revised-proof",
+                "extra-revision-price",
+                "photo-request",
+                "reminder",
+                "printing-notice"
+              ]
+            },
+            "title": "Messages",
+            "type": "object"
           },
           "proof_mockup": {
             "anyOf": [
@@ -3928,7 +3821,7 @@
                 "type": "null"
               }
             ],
-            "description": "The T3 project rooted at the workspace.",
+            "description": "The T3 project design runs start in; unset, the workspace root names it (``t3``\ntakes any path inside a project).",
             "title": "T3 Project"
           },
           "timeout_minutes": {
@@ -5389,6 +5282,99 @@
         "title": "FieldChangeDTO",
         "type": "object"
       },
+      "FileCreate": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "proof",
+              "revised-proof",
+              "extra-revised-proof",
+              "extra-revision-price",
+              "photo-request",
+              "reminder",
+              "printing-notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "body"
+        ],
+        "title": "FileCreate",
+        "type": "object"
+      },
+      "FileRevision": {
+        "properties": {
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "revision"
+        ],
+        "title": "FileRevision",
+        "type": "object"
+      },
+      "FileSave": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "revision",
+          "body"
+        ],
+        "title": "FileSave",
+        "type": "object"
+      },
+      "FilledSegment": {
+        "properties": {
+          "placeholder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeholder"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "placeholder"
+        ],
+        "title": "FilledSegment",
+        "type": "object"
+      },
       "GarmentProfileSummary": {
         "properties": {
           "colors": {
@@ -5614,6 +5600,33 @@
         "type": "object"
       },
       "JsonValue": {},
+      "KittlBalance": {
+        "properties": {
+          "expires": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they renew.",
+            "title": "Expires"
+          },
+          "remaining": {
+            "description": "Monthly credits left.",
+            "title": "Remaining",
+            "type": "number"
+          }
+        },
+        "required": [
+          "remaining"
+        ],
+        "title": "KittlBalance",
+        "type": "object"
+      },
       "ListChangeDTO": {
         "properties": {
           "added": {
@@ -5726,6 +5739,50 @@
           "reviewable"
         ],
         "title": "ListingBatch",
+        "type": "object"
+      },
+      "ListingBuyerMessages": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/MessageFileBody"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/MessageKindInfo"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/ListingMessage"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "placeholders": {
+            "$ref": "#/components/schemas/PlaceholderGroups"
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/SampleOrderInfo"
+            },
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinds",
+          "messages",
+          "files",
+          "placeholders",
+          "samples"
+        ],
+        "title": "ListingBuyerMessages",
         "type": "object"
       },
       "ListingDesignSummary": {
@@ -6146,6 +6203,73 @@
           "message"
         ],
         "title": "ListingFailedEvent",
+        "type": "object"
+      },
+      "ListingMessage": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "proof",
+              "revised-proof",
+              "extra-revised-proof",
+              "extra-revision-price",
+              "photo-request",
+              "reminder",
+              "printing-notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "source": {
+            "enum": [
+              "default",
+              "file",
+              "listing"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "kind",
+          "source",
+          "ref",
+          "text"
+        ],
+        "title": "ListingMessage",
         "type": "object"
       },
       "ListingOutsideBody": {
@@ -7321,6 +7445,183 @@
           "kind"
         ],
         "title": "MediaFileSummary",
+        "type": "object"
+      },
+      "MessageFileBody": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "default_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Body"
+          },
+          "edited": {
+            "title": "Edited",
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Targets",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "used_by_others": {
+            "title": "Used By Others",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ref",
+          "title",
+          "summary",
+          "targets",
+          "message",
+          "body",
+          "revision",
+          "default_body",
+          "edited",
+          "used_by_others"
+        ],
+        "title": "MessageFileBody",
+        "type": "object"
+      },
+      "MessageKindInfo": {
+        "properties": {
+          "default_ref": {
+            "title": "Default Ref",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "proof",
+              "revised-proof",
+              "extra-revised-proof",
+              "extra-revision-price",
+              "photo-request",
+              "reminder",
+              "printing-notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "default_ref"
+        ],
+        "title": "MessageKindInfo",
+        "type": "object"
+      },
+      "MessagePreview": {
+        "properties": {
+          "dropped": {
+            "title": "Dropped",
+            "type": "integer"
+          },
+          "lines": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/FilledSegment"
+              },
+              "type": "array"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "dropped"
+        ],
+        "title": "MessagePreview",
+        "type": "object"
+      },
+      "MessageSource": {
+        "additionalProperties": false,
+        "description": "Where one buyer message's text comes from: a ``common-copy/`` file, or text written for\nthis listing alone.",
+        "properties": {
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "title": "MessageSource",
         "type": "object"
       },
       "ModelCatalogs": {
@@ -8737,6 +9038,48 @@
         "title": "PixelSize",
         "type": "object"
       },
+      "PlaceholderGroups": {
+        "properties": {
+          "order": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceholderInfo"
+            },
+            "title": "Order",
+            "type": "array"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceholderInfo"
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order",
+          "questions"
+        ],
+        "title": "PlaceholderGroups",
+        "type": "object"
+      },
+      "PlaceholderInfo": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "title": "PlaceholderInfo",
+        "type": "object"
+      },
       "Placement": {
         "additionalProperties": false,
         "properties": {
@@ -9514,6 +9857,44 @@
         "title": "Presentation",
         "type": "object"
       },
+      "PreviewBody": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "proof",
+              "revised-proof",
+              "extra-revised-proof",
+              "extra-revision-price",
+              "photo-request",
+              "reminder",
+              "printing-notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "PreviewBody",
+        "type": "object"
+      },
       "PreviewRenderedEvent": {
         "properties": {
           "colour": {
@@ -9660,20 +10041,6 @@
           "problems"
         ],
         "title": "PrintFileSaved",
-        "type": "object"
-      },
-      "PrintFileSettings": {
-        "additionalProperties": false,
-        "properties": {
-          "semi_transparent_limit": {
-            "default": 0.025,
-            "exclusiveMinimum": 0.0,
-            "maximum": 1.0,
-            "title": "Semi Transparent Limit",
-            "type": "number"
-          }
-        },
-        "title": "PrintFileSettings",
         "type": "object"
       },
       "PrintifyLookupsBody": {
@@ -10199,6 +10566,54 @@
           "reasons"
         ],
         "title": "ProposalStaleness",
+        "type": "object"
+      },
+      "ProviderBalances": {
+        "description": "The image providers as the newest design run saw them; ``seen_at`` is ``None`` before\nany run recorded them.",
+        "properties": {
+          "kie_credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kie Credits"
+          },
+          "kie_key_set": {
+            "description": "Whether the workspace's ``.env`` (or the app's environment) has ``KIE_API_KEY``.",
+            "title": "Kie Key Set",
+            "type": "boolean"
+          },
+          "kittl": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KittlBalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen At"
+          }
+        },
+        "required": [
+          "kie_key_set"
+        ],
+        "title": "ProviderBalances",
         "type": "object"
       },
       "ProviderCatalog": {
@@ -11266,6 +11681,24 @@
           "proof"
         ],
         "title": "SampleChoice",
+        "type": "object"
+      },
+      "SampleOrderInfo": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "SampleOrderInfo",
         "type": "object"
       },
       "SampleRun": {
@@ -13144,6 +13577,18 @@
             "title": "Gaps",
             "type": "array"
           },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``design_runs.t3_project`` when settings.yaml names one; otherwise ``root`` is the\nproject.",
+            "title": "Project"
+          },
           "ready": {
             "title": "Ready",
             "type": "boolean"
@@ -13151,10 +13596,16 @@
           "root": {
             "title": "Root",
             "type": "string"
+          },
+          "title": {
+            "description": "The shop's name, the title Set up gives a new project.",
+            "title": "Title",
+            "type": "string"
           }
         },
         "required": [
           "root",
+          "title",
           "ready",
           "gaps"
         ],
@@ -13716,22 +14167,6 @@
           "type"
         ],
         "title": "Undo",
-        "type": "object"
-      },
-      "UpscalerSettings": {
-        "additionalProperties": false,
-        "properties": {
-          "model": {
-            "default": "realesrgan-x4plus",
-            "enum": [
-              "realesrgan-x4plus",
-              "realesrgan-x4plus-anime"
-            ],
-            "title": "Model",
-            "type": "string"
-          }
-        },
-        "title": "UpscalerSettings",
         "type": "object"
       },
       "ValidationError": {
@@ -14397,99 +14832,6 @@
         ]
       }
     },
-    "/api/admin/settings/buyer-messages": {
-      "get": {
-        "operationId": "read_buyer_messages_api_admin_settings_buyer_messages_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BuyerMessagesResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Read Buyer Messages",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
-    "/api/admin/settings/buyer-messages/{kind}": {
-      "put": {
-        "description": "The template's text, through ``common-copy/``; its front matter is kept.",
-        "operationId": "save_buyer_message_api_admin_settings_buyer_messages__kind__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "kind",
-            "required": true,
-            "schema": {
-              "enum": [
-                "proof",
-                "revised-proof",
-                "extra-revised-proof",
-                "extra-revision-price",
-                "photo-request",
-                "reminder",
-                "printing-notice"
-              ],
-              "title": "Kind",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/BuyerMessageSave"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/BuyerMessageTemplateBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
-                }
-              }
-            },
-            "description": "The file changed since `revision`"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
-                }
-              }
-            },
-            "description": "A text it refuses"
-          }
-        },
-        "summary": "Save Buyer Message",
-        "tags": [
-          "admin"
-        ]
-      }
-    },
     "/api/admin/settings/models": {
       "get": {
         "operationId": "model_catalogs_api_admin_settings_models_get",
@@ -14533,9 +14875,31 @@
         ]
       }
     },
+    "/api/admin/settings/provider-balances": {
+      "get": {
+        "description": "Kittl's and Kie's balances as the newest design run recorded them; the app can't read\nKittl itself.",
+        "operationId": "read_provider_balances_api_admin_settings_provider_balances_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderBalances"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Provider Balances",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/settings/t3-project": {
       "get": {
-        "description": "Whether the workspace's T3 project lets design runs find the skill, the repo, the\n``etsy-listings`` and ``t3`` commands and this app.",
+        "description": "Whether T3 Code has a project for the workspace, and whether it lets design runs find\nthe skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app.",
         "operationId": "t3_project_status_api_admin_settings_t3_project_get",
         "responses": {
           "200": {
@@ -14557,7 +14921,7 @@
     },
     "/api/admin/settings/t3-project/set-up": {
       "post": {
-        "description": "Write what the T3 project lacks and can be written: the skill link, the repo note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and\nserver address. Answers what is still missing.",
+        "description": "Write what the T3 project lacks and can be written: the project itself (``t3 project\nadd`` with the shop's name), the skill link, the repo note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and\nserver address. Answers what is still missing.",
         "operationId": "set_up_t3_project_api_admin_settings_t3_project_set_up_post",
         "responses": {
           "200": {
@@ -18358,6 +18722,414 @@
         "summary": "Listing Batch",
         "tags": [
           "batches"
+        ]
+      }
+    },
+    "/api/listings/{name}/buyer-messages": {
+      "get": {
+        "description": "The listing's seven messages and where each takes its text from, the files they may\nuse, the placeholders they may name, and the samples the preview fills them from.",
+        "operationId": "read_listing_messages_api_listings__name__buyer_messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingBuyerMessages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Listing Messages",
+        "tags": [
+          "listing-messages"
+        ]
+      }
+    },
+    "/api/listings/{name}/buyer-messages/files": {
+      "post": {
+        "description": "A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then\npoints the message at it.",
+        "operationId": "create_message_file_api_listings__name__buyer_messages_files_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed on disk since `revision`; nothing was overwritten"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
+          }
+        },
+        "summary": "Create Message File",
+        "tags": [
+          "listing-messages"
+        ]
+      }
+    },
+    "/api/listings/{name}/buyer-messages/files/reset": {
+      "post": {
+        "description": "A seeded default file back to the shop's packaged text.",
+        "operationId": "reset_message_file_api_listings__name__buyer_messages_files_reset_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed on disk since `revision`; nothing was overwritten"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
+          }
+        },
+        "summary": "Reset Message File",
+        "tags": [
+          "listing-messages"
+        ]
+      }
+    },
+    "/api/listings/{name}/buyer-messages/files/save": {
+      "post": {
+        "description": "The file's text, its front matter kept. Every listing using the file gets the new text.",
+        "operationId": "save_message_file_api_listings__name__buyer_messages_files_save_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed on disk since `revision`; nothing was overwritten"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
+          }
+        },
+        "summary": "Save Message File",
+        "tags": [
+          "listing-messages"
+        ]
+      }
+    },
+    "/api/listings/{name}/buyer-messages/files/target": {
+      "post": {
+        "description": "``buyer-message`` added to a description snippet's targets, so a message can use it.",
+        "operationId": "add_message_target_api_listings__name__buyer_messages_files_target_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FileRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageFileBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The file changed on disk since `revision`; nothing was overwritten"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
+          }
+        },
+        "summary": "Add Message Target",
+        "tags": [
+          "listing-messages"
+        ]
+      }
+    },
+    "/api/listings/{name}/buyer-messages/preview": {
+      "post": {
+        "description": "``text`` filled as one of the listing's samples would read it, by the rule drafts use:\na line whose placeholder is empty is left out.",
+        "operationId": "preview_listing_message_api_listings__name__buyer_messages_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder this listing doesn't have"
+          }
+        },
+        "summary": "Preview Listing Message",
+        "tags": [
+          "listing-messages"
         ]
       }
     },

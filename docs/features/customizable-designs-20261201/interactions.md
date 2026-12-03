@@ -461,6 +461,38 @@ the current question list:
 
 ![Add sample](screenshots/customisation-add-sample.png)
 
+## Buyer messages tab
+
+A custom listing gets a **Buyer messages** tab after Customisation ("Messages"
+on a phone). The left column lists the seven messages in the order a buyer
+meets them, numbered, each with when it is drafted and where its text comes
+from: *Shop default*, *This listing*, or the title of another common-copy file.
+A seeded file whose text differs from the packaged one shows *Edited*.
+
+The right column shows the chosen message:
+
+- **Preview** fills the text from the listing's samples as orders, one sample
+  at a time, with each filled value marked; a line left out because the sample
+  has no value for it is counted under the bubble. A listing with no samples
+  previews with each placeholder's name and says so. A placeholder the listing
+  doesn't have shows the refusal instead.
+- **Text from** is the common-copy picker the Description tab uses: *Written
+  for this listing* (starting from the current text), then buyer-message files,
+  then description snippets, searchable, each with how many custom listings use
+  it. Picking a snippet adds the `buyer-message` target to it. **New common-copy
+  file from this text** makes `buyer-message-<kind>-<n>.md` and points the
+  message at it.
+- **Edit** puts placeholder chips above the text, in two groups: the order's
+  and this listing's questions (labelled by the question); a chip inserts at
+  the caret. Editing a file other listings use warns how many, with **Edit for
+  this listing only**. A file saves when the text loses focus; a file changed
+  on disk since it was read says nothing was overwritten and reloads. Text
+  written for the listing saves with the listing. **Reset to default** restores
+  a seeded file; **Use the shop default** drops the listing's own text.
+
+On a phone the tab shows the list first; a message opens its detail, with **All
+messages** to go back.
+
 ## Etsy extension
 
 ![Proof ready](screenshots/extension-proof-ready.png)
@@ -560,11 +592,21 @@ None of this is product behaviour:
 ## Open questions
 
 - **Shop settings:** processing time and the provider order left the listing for
-  Admin → Custom designs. The order is Kittl first, Kie when Kittl is out of
-  credits, by default (2026-12-03), with *Keep for using Kittl yourself (credits
-  per day)* beside it: 10 by default, 0 turns it off. While Kittl's monthly
-  credits left per day until they renew are fewer than that, design runs try Kie
-  first (design.md, *Generation providers*).
+  Admin → Settings → Custom designs, which has two tabs. **Orders**: reply within,
+  print anyway after, free revisions, extra revision price (empty says "a small
+  fee") and the processing time, read-only, beside "How an order goes", a
+  timeline and revision cards that follow the fields as they are typed.
+  **Design agent**: the T3 project (the workspace root, Ready or Needs setup with
+  what is missing, and **Set up**, which also adds the T3 Code project when there is
+  none); the image providers, Kittl first and Kie when Kittl is out of credits by
+  default (2026-12-03), with Kittl's and Kie's balances as the last design run saw
+  them and *Keep N a day for using Kittl yourself* when Kittl comes first: 10 by
+  default, 0 turns it off. While Kittl's monthly credits left per day until they
+  renew are fewer than that, design runs try Kie first (design.md, *Generation
+  providers*). Then each run's limits: runs at once, time limit, images and spend.
+  The tab shows a red icon when design runs can't start, amber when Kittl is under
+  the reserve. Print files use fixed defaults, and buyer messages are set on each
+  custom listing.
 - **Phone Next card copy:** on a phone the body still describes the Etsy
   hand-off. Phone copy should say the send happens on the computer.
 - **Phone Etsy link:** on a phone the timeline's Etsy link should open the

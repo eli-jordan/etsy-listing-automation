@@ -240,8 +240,10 @@ Order = Callable[..., dict[str, Any]]
 def order(
     designs: ModuleType, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> Order:
-    """``kie_designs.py order RUN`` at NOW, with Kittl's monthly balance as the skill passes it."""
+    """``kie_designs.py order RUN`` at NOW, with Kittl's monthly balance as the skill passes it
+    and Kie's credits read as 1840."""
     monkeypatch.setattr(designs, "now", lambda: designs.datetime.fromisoformat(NOW))
+    monkeypatch.setattr(designs, "kie_credits", lambda: 1840.0)
 
     def ordered(run: Path, *balance: str) -> dict[str, Any]:
         capsys.readouterr()
@@ -324,6 +326,52 @@ def test_a_reserve_of_zero_turns_the_check_off(
 
     assert unread["providers"] == short["providers"] == ["kittl", "kie"]
     assert "check is off" in short["reason"]
+
+
+def test_order_records_the_balances_it_saw_in_the_run_folder(
+    order: Order,
+    tmp_path: Path,
+) -> None:
+    run = run_folder(tmp_path, providers=["kittl", "kie"], kittl_reserve_per_day=10)
+
+    answer = order(run, *kittl(412, "2026-12-21T09:00:00.000Z"))
+
+    seen = json.loads((run / "providers.json").read_bytes())
+    assert seen["seen_at"] == NOW
+    assert seen["kittl"] == {"remaining": 412, "expires": "2026-12-21T09:00:00+00:00"}
+    assert seen["kie"] == {"credits": 1840}
+    assert (seen["providers"], seen["reason"]) == (answer["providers"], answer["reason"])
+
+
+def test_order_records_no_balance_it_couldn_t_read(
+    order: Order,
+    designs: ModuleType,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(designs, "kie_credits", lambda: None)
+    run = run_folder(tmp_path, providers=["kittl", "kie"], kittl_reserve_per_day=10)
+
+    order(run)
+
+    seen = json.loads((run / "providers.json").read_bytes())
+    assert (seen["kittl"], seen["kie"]) == (None, None)
+    assert seen["providers"] == ["kie", "kittl"]
+
+
+def test_kie_s_credits_are_read_with_the_run_s_key(
+    designs: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(designs.kie, "api_key", lambda: "secret-key")
+    monkeypatch.setattr(designs.kie, "balance", lambda key: 1840 if key == "secret-key" else 0)
+
+    assert designs.kie_credits() == 1840
+
+    def no_key() -> str:
+        raise SystemExit("Set KIE_API_KEY")
+
+    monkeypatch.setattr(designs.kie, "api_key", no_key)
+    assert designs.kie_credits() is None
 
 
 @pytest.mark.parametrize("providers", [["kie", "kittl"], ["kie"], ["kittl"]])

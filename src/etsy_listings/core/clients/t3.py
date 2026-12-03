@@ -23,6 +23,11 @@ of its own and its thread looked up by that title in ``t3 thread list --project 
 --json`` while it goes: a JSON array, newest first, of objects with ``threadId``,
 ``title`` and ``link`` among others (checked 2026-12-03, plan PR 30). That lets the seller
 open a run's session while it is still working.
+
+``t3 project`` has only ``add``, ``remove`` and ``rename``: there is no list. ``thread
+start`` and ``thread list --project`` take a path inside a project, and ``thread list``
+exits 1 with :data:`NO_PROJECT_MESSAGE` when no project holds that path (checked
+2026-12-03), so that is how the app asks whether the workspace has a project.
 """
 
 from __future__ import annotations
@@ -39,13 +44,14 @@ from typing import Final, Literal
 
 from pydantic import JsonValue
 
-from etsy_listings.core.ai.host import CliHost
+from etsy_listings.core.ai.host import CliHost, CommandHost
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import CliProcessError, ProcessResult
 
 logger = logging.getLogger(__name__)
 
 NOT_RUNNING_MESSAGE: Final = "No running T3 Code server"
+NO_PROJECT_MESSAGE: Final = "No T3 Code project matches"
 _NOT_INSTALLED: Final = "The t3 command isn't installed. Install T3 Code, then retry."
 
 Outcome = Literal[
@@ -206,6 +212,58 @@ class T3Client:
             return None
         thread = _payload(shown.stdout).get("thread") if shown.returncode == 0 else None
         return _text(thread, "link") if isinstance(thread, dict) else None
+
+
+ProjectFound = Literal["found", "missing", "unknown"]
+
+
+@dataclass(frozen=True)
+class ProjectLookup:
+    found: ProjectFound
+    error: str | None = None
+    """Why ``unknown``: T3 Code isn't running, or ``t3`` failed."""
+
+
+class T3Projects:
+    """Whether a T3 Code project holds a folder, and adding one, through ``t3``."""
+
+    def __init__(self, host: CommandHost, *, command: str = "t3") -> None:
+        self._host = host
+        self._command = command
+
+    def lookup(self, project: str) -> ProjectLookup:
+        executable = self._host.which(self._command)
+        if executable is None:
+            return ProjectLookup("unknown", _NOT_INSTALLED)
+        argv = [executable, "thread", "list", "--project", project, "--json"]
+        try:
+            listed = self._host.run(argv, timeout=_SHOWING)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return ProjectLookup("unknown", str(exc))
+        said = f"{listed.stderr or ''}\n{listed.stdout or ''}"
+        if listed.returncode == 0:
+            return ProjectLookup("found")
+        if NO_PROJECT_MESSAGE in said:
+            return ProjectLookup("missing")
+        if NOT_RUNNING_MESSAGE in said:
+            return ProjectLookup("unknown", "T3 Code isn't running.")
+        return ProjectLookup("unknown", _last_line(said) or f"t3 exited {listed.returncode}")
+
+    def add(self, root: Path, title: str) -> str | None:
+        """Add the project rooted at ``root``; the answer is why it failed, or ``None``."""
+        executable = self._host.which(self._command)
+        if executable is None:
+            return _NOT_INSTALLED
+        argv = [executable, "project", "add", str(root), "--title", title]
+        try:
+            added = self._host.run(argv, timeout=_SHOWING)
+        except (OSError, subprocess.SubprocessError) as exc:
+            return str(exc)
+        if added.returncode == 0:
+            return None
+        return _last_line(f"{added.stderr or ''}\n{added.stdout or ''}") or (
+            f"t3 exited {added.returncode}"
+        )
 
 
 _OPENING: Final = 60.0

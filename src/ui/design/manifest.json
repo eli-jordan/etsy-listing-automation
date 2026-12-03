@@ -105,6 +105,11 @@
       "description": "Retired directions, grouped by feature - history, not options."
     },
     {
+      "name": "custom-designs-admin",
+      "title": "Custom designs settings and buyer messages",
+      "description": "Admin → Custom designs (V3 tabs, clickable: Orders, Design agent) and a custom listing's Buyer messages tab (clickable). Explored variations below."
+    },
+    {
       "name": "admin-settings",
       "title": "Admin page (settings + shop)",
       "description": "Three directions for the Admin page: Shop and Settings sections, blur-save, AI provider chain, batch concurrency, market weights."
@@ -253,6 +258,22 @@
       "note": "**Three ways to make a listing design-per-order.** One row per variation; frames 1 to 4 run left to right.\n\n| | Where it's set | Sample on Variants | Turning it off |\n|---|---|---|---|\n| **V1 mode switch** | *Design: One design file / Designed per order*, over the picker | Chips under the stage. Preview only, not saved | Dialog. Setup kept, unused |\n| **V2 switch** | *Custom design per order* on the strip; the picker folds to one line | Menu in the card. Saved, so Listing Images use it too | No dialog. A line says what was kept, with *Delete them* |\n| **V3 up front** | Asked on a new listing before any picker; then a kind line with *Change* | The sample starred on Customisation, shown read-only | *Change* opens a dialog: keep or delete |\n\nAll three keep `kind` editable only until the first deploy (`kind_switch_refused`).\n\nV2's no-sample fallback prints the style reference, and references have a solid background (magenta here), so it shows as a box. It only works with a cut-out reference."
     },
     {
+      "name": "custom-designs-admin",
+      "frames": 14,
+      "brief": "design/scenes/custom-designs-admin/_brief.md",
+      "title": "Custom designs settings",
+      "description": "Custom designs settings - three redesigns of Admin → Settings → Custom designs; V3 Tabs picked and clickable (v3-5-prototype), now Orders and Design agent only",
+      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row, now Orders and Design agent only: print files use their defaults and buyer messages moved to [each listing](goto:listing-buyer-messages/prototype). The other frames are the first round, as explored. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
+    },
+    {
+      "name": "custom-designs-admin-v1",
+      "frames": 14,
+      "brief": "design/scenes/custom-designs-admin-v1/_brief.md",
+      "title": "Custom designs settings · v1",
+      "description": "Custom designs settings v1 (archived 2026-12-03, before buyer messages moved to the listing) - three redesigns of Admin → Settings → Custom designs; the seller picked V3 Tabs, built as one clickable frame (v3-5-prototype)",
+      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin-v1/v3-5-prototype) leads its row. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
+    },
+    {
       "name": "custom-orders",
       "frames": 4,
       "brief": "design/scenes/custom-orders/_brief.md",
@@ -372,6 +393,14 @@
       "frames": 4,
       "brief": "design/scenes/etsy-extension-v2/_brief.md",
       "description": "Etsy assist extension - the panel the seller sees on Etsy conversations, and the toolbar popup (hi-fi; brief self-answered from the design doc)"
+    },
+    {
+      "name": "listing-buyer-messages",
+      "frames": 2,
+      "brief": "design/scenes/listing-buyer-messages/_brief.md",
+      "title": "Listing buyer messages",
+      "description": "Listing buyer messages - a custom listing's Buyer messages tab, clickable: each message from a common-copy file or written for the listing, with question placeholders",
+      "note": "**Buyer messages, per listing.** Click through [the desktop frame](goto:listing-buyer-messages/prototype).\n\n- **Text from:** a common-copy file (the shop default, or any other found by search), or *Written for this listing*.\n- **Shared file:** editing it in Edit warns how many listings it changes; *Edit for this listing only* copies it here.\n- **Placeholders:** the order's (orange) and this listing's questions (green).\n- **Preview:** the listing's samples as orders. Frenchie has no name, so the banner line is left out.\n\nListing.yaml would hold `custom.messages.<kind>` as `{ref}` or `{text}`; a kind it doesn't name uses the shop default."
     },
     {
       "name": "listing-seo",
@@ -2056,6 +2085,258 @@
       "description": "Variation 3: Change on the kind line opens a dialog that makes the seller decide whether the setup and samples are kept or deleted."
     },
     {
+      "id": "custom-designs-admin-v1/v1-1-everyday",
+      "file": "design/scenes/custom-designs-admin-v1/v1-1-everyday.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · healthy · v1",
+      "viewport": "monitor",
+      "description": "Direction 1: order policy on top, design agent and print files folded to one line of facts, buyer messages listed with a filled sample."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-2-needs-setup",
+      "file": "design/scenes/custom-designs-admin-v1/v1-2-needs-setup.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · needs setup · v1",
+      "viewport": "monitor",
+      "description": "Direction 1 when the T3 project needs setting up and Kittl is under the reserve: a notice at the top, warnings in the folded line."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-3-advanced-open",
+      "file": "design/scenes/custom-designs-admin-v1/v1-3-advanced-open.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · design agent open · v1",
+      "viewport": "monitor",
+      "description": "Direction 1 with the design agent and print files unfolded (Fix it lands here): T3 project with Set up, providers, Kittl reserve meter, run limits."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-4-edit-message",
+      "file": "design/scenes/custom-designs-admin-v1/v1-4-edit-message.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · editing a message · v1",
+      "viewport": "monitor",
+      "description": "Direction 1 editing the Proof message in place: placeholder chips, the text, Reset to default, and the preview filled from a sample order."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-5-phone",
+      "file": "design/scenes/custom-designs-admin-v1/v1-5-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · phone · v1",
+      "viewport": "mobile",
+      "description": "Direction 1 on a phone, needing setup: the notice, then the order policy as stacked rows."
+    },
+    {
+      "id": "custom-designs-admin-v1/v2-1-healthy",
+      "file": "design/scenes/custom-designs-admin-v1/v2-1-healthy.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V2 Health first · healthy · v1",
+      "viewport": "monitor",
+      "description": "Direction 2: a health strip (T3, Kittl, Kie, print files), then buyer-facing settings left and the design agent's machinery right."
+    },
+    {
+      "id": "custom-designs-admin-v1/v2-2-needs-attention",
+      "file": "design/scenes/custom-designs-admin-v1/v2-2-needs-attention.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V2 Health first · needs attention · v1",
+      "viewport": "monitor",
+      "description": "Direction 2 when the T3 project needs setting up and Kittl is under the reserve: the strip turns red and amber, Set up sits in the agent card, Kie moves first."
+    },
+    {
+      "id": "custom-designs-admin-v1/v2-3-message-sheet",
+      "file": "design/scenes/custom-designs-admin-v1/v2-3-message-sheet.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V2 Health first · message sheet · v1",
+      "viewport": "monitor",
+      "description": "Direction 2 with the Proof message open in a side sheet: text with placeholder chips beside the filled preview, Previous and Next through the seven."
+    },
+    {
+      "id": "custom-designs-admin-v1/v2-4-phone",
+      "file": "design/scenes/custom-designs-admin-v1/v2-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V2 Health first · phone · v1",
+      "viewport": "mobile",
+      "description": "Direction 2 on a phone, needing attention: the health strip as a two-by-two grid over the buyer-facing settings."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-1-orders",
+      "file": "design/scenes/custom-designs-admin-v1/v3-1-orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · Orders · v1",
+      "viewport": "monitor",
+      "description": "Direction 3, Orders tab: the policy fields beside a picture of how an order goes and what revisions cost. The Design agent tab carries a warning."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-2-design-agent",
+      "file": "design/scenes/custom-designs-admin-v1/v3-2-design-agent.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · Design agent, no T3 project · v1",
+      "viewport": "monitor",
+      "description": "Direction 3, Design agent tab before a T3 project is chosen: the project picker open on what t3 lists, and Kittl under the reserve."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-3-buyer-messages",
+      "file": "design/scenes/custom-designs-admin-v1/v3-3-buyer-messages.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · Buyer messages, editing · v1",
+      "viewport": "monitor",
+      "description": "Direction 3, Buyer messages tab: the seven messages as numbered steps on the left, Proof open in Edit with its live preview."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-4-phone",
+      "file": "design/scenes/custom-designs-admin-v1/v3-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · phone, a message · v1",
+      "viewport": "mobile",
+      "description": "Direction 3 on a phone: the tabs as a scrolling row, the Reminder message previewed with a sample order, Edit beside it."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-5-prototype",
+      "file": "design/scenes/custom-designs-admin-v1/v3-5-prototype.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · clickable · v1",
+      "viewport": "monitor",
+      "description": "The chosen direction as one clickable frame: tabs, live order policy, T3 project from none to ready, provider order, and buyer messages with a searchable common-copy file picker and editor."
+    },
+    {
+      "id": "custom-designs-admin/v1-1-everyday",
+      "file": "design/scenes/custom-designs-admin/v1-1-everyday.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · healthy",
+      "viewport": "monitor",
+      "description": "Direction 1: order policy on top, design agent and print files folded to one line of facts, buyer messages listed with a filled sample."
+    },
+    {
+      "id": "custom-designs-admin/v1-2-needs-setup",
+      "file": "design/scenes/custom-designs-admin/v1-2-needs-setup.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · needs setup",
+      "viewport": "monitor",
+      "description": "Direction 1 when the T3 project needs setting up and Kittl is under the reserve: a notice at the top, warnings in the folded line."
+    },
+    {
+      "id": "custom-designs-admin/v1-3-advanced-open",
+      "file": "design/scenes/custom-designs-admin/v1-3-advanced-open.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · design agent open",
+      "viewport": "monitor",
+      "description": "Direction 1 with the design agent and print files unfolded (Fix it lands here): T3 project with Set up, providers, Kittl reserve meter, run limits."
+    },
+    {
+      "id": "custom-designs-admin/v1-4-edit-message",
+      "file": "design/scenes/custom-designs-admin/v1-4-edit-message.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · editing a message",
+      "viewport": "monitor",
+      "description": "Direction 1 editing the Proof message in place: placeholder chips, the text, Reset to default, and the preview filled from a sample order."
+    },
+    {
+      "id": "custom-designs-admin/v1-5-phone",
+      "file": "design/scenes/custom-designs-admin/v1-5-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · phone",
+      "viewport": "mobile",
+      "description": "Direction 1 on a phone, needing setup: the notice, then the order policy as stacked rows."
+    },
+    {
+      "id": "custom-designs-admin/v2-1-healthy",
+      "file": "design/scenes/custom-designs-admin/v2-1-healthy.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · healthy",
+      "viewport": "monitor",
+      "description": "Direction 2: a health strip (T3, Kittl, Kie, print files), then buyer-facing settings left and the design agent's machinery right."
+    },
+    {
+      "id": "custom-designs-admin/v2-2-needs-attention",
+      "file": "design/scenes/custom-designs-admin/v2-2-needs-attention.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · needs attention",
+      "viewport": "monitor",
+      "description": "Direction 2 when the T3 project needs setting up and Kittl is under the reserve: the strip turns red and amber, Set up sits in the agent card, Kie moves first."
+    },
+    {
+      "id": "custom-designs-admin/v2-3-message-sheet",
+      "file": "design/scenes/custom-designs-admin/v2-3-message-sheet.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · message sheet",
+      "viewport": "monitor",
+      "description": "Direction 2 with the Proof message open in a side sheet: text with placeholder chips beside the filled preview, Previous and Next through the seven."
+    },
+    {
+      "id": "custom-designs-admin/v2-4-phone",
+      "file": "design/scenes/custom-designs-admin/v2-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · phone",
+      "viewport": "mobile",
+      "description": "Direction 2 on a phone, needing attention: the health strip as a two-by-two grid over the buyer-facing settings."
+    },
+    {
+      "id": "custom-designs-admin/v3-1-orders",
+      "file": "design/scenes/custom-designs-admin/v3-1-orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Orders",
+      "viewport": "monitor",
+      "description": "Direction 3, Orders tab: the policy fields beside a picture of how an order goes and what revisions cost. The Design agent tab carries a warning."
+    },
+    {
+      "id": "custom-designs-admin/v3-2-design-agent",
+      "file": "design/scenes/custom-designs-admin/v3-2-design-agent.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Design agent, no T3 project",
+      "viewport": "monitor",
+      "description": "Direction 3, Design agent tab before a T3 project is chosen: the project picker open on what t3 lists, and Kittl under the reserve."
+    },
+    {
+      "id": "custom-designs-admin/v3-3-buyer-messages",
+      "file": "design/scenes/custom-designs-admin/v3-3-buyer-messages.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Buyer messages, editing",
+      "viewport": "monitor",
+      "description": "Direction 3, Buyer messages tab: the seven messages as numbered steps on the left, Proof open in Edit with its live preview."
+    },
+    {
+      "id": "custom-designs-admin/v3-4-phone",
+      "file": "design/scenes/custom-designs-admin/v3-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · phone, a message",
+      "viewport": "mobile",
+      "description": "Direction 3 on a phone: the tabs as a scrolling row, the Reminder message previewed with a sample order, Edit beside it."
+    },
+    {
+      "id": "custom-designs-admin/v3-5-prototype",
+      "file": "design/scenes/custom-designs-admin/v3-5-prototype.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · clickable",
+      "viewport": "monitor",
+      "description": "The chosen direction as one clickable frame: Orders (live timeline and revision prices) and Design agent (T3 project from none to ready, provider order, Kittl reserve). Print files and buyer messages left this page."
+    },
+    {
       "id": "custom-orders-v1/custom-listing",
       "file": "design/scenes/custom-orders-v1/custom-listing.tsx",
       "kind": "tsx",
@@ -3466,6 +3747,24 @@
       "title": "Etsy extension",
       "viewport": "laptop",
       "description": "The Studio assist extension on Etsy in Chrome, clickable in this one frame: proof ready → Insert proof → Send, Marco's captured reply, the toolbar popup, and Open order in app."
+    },
+    {
+      "id": "listing-buyer-messages/phone",
+      "file": "design/scenes/listing-buyer-messages/phone.tsx",
+      "kind": "tsx",
+      "scene": "listing-buyer-messages",
+      "title": "Listing buyer messages · phone",
+      "viewport": "mobile",
+      "description": "The same clickable Buyer messages tab on a phone: the list first, a message a tap away."
+    },
+    {
+      "id": "listing-buyer-messages/prototype",
+      "file": "design/scenes/listing-buyer-messages/prototype.tsx",
+      "kind": "tsx",
+      "scene": "listing-buyer-messages",
+      "title": "Listing buyer messages · clickable",
+      "viewport": "monitor",
+      "description": "A custom listing's Buyer messages tab, clickable: each message's text from a common-copy file or written for this listing, with question placeholders and the samples as preview orders."
     },
     {
       "id": "listing-seo-lofi-v1/description-source",

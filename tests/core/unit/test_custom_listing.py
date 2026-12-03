@@ -11,6 +11,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from etsy_listings.core.config.custom_listing import CustomListing, MessageSource
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.workspace import Workspace
@@ -148,3 +149,35 @@ def test_two_questions_with_one_id_are_refused() -> None:
     }
     with pytest.raises(ValidationError, match="'q'"):
         Listing.model_validate(document)
+
+
+def test_a_listing_names_no_buyer_messages_by_default() -> None:
+    assert CustomListing().messages == {}
+
+
+def test_a_buyer_message_takes_a_file_or_its_own_text() -> None:
+    custom = CustomListing.model_validate(
+        {
+            "messages": {
+                "proof": {"text": "Hi {name}"},
+                "reminder": {"ref": "common-copy/buyer-message-reminder-friendly.md"},
+            }
+        }
+    )
+
+    assert custom.messages["proof"] == MessageSource(text="Hi {name}")
+    assert custom.messages["reminder"].ref == "common-copy/buyer-message-reminder-friendly.md"
+
+
+@pytest.mark.parametrize(
+    ("messages", "complaint"),
+    [
+        ({"proof": {}}, "either a common-copy ref or its own text"),
+        ({"proof": {"ref": "common-copy/a.md", "text": "Hi"}}, "either"),
+        ({"proof": {"ref": "listings/a.md"}}, "under common-copy/"),
+        ({"thank-you": {"text": "Hi"}}, "thank-you"),
+    ],
+)
+def test_a_malformed_buyer_message_is_refused(messages: dict[str, Any], complaint: str) -> None:
+    with pytest.raises(ValidationError, match=complaint):
+        CustomListing.model_validate({"messages": messages})

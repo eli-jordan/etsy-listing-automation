@@ -29,6 +29,7 @@ it("carries a cleared position so the server can remove it", () => {
 const CUSTOM: NonNullable<ListingDetail["custom"]> = {
   brief: "A badge",
   style_reference: null,
+  messages: {},
   questions: [],
   proofs: [{ model: "gpt-image-2" }],
   proof_mockup: null,

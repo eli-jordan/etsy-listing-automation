@@ -17,6 +17,7 @@ from typing import Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
 
 ListingKind = Literal["stock", "custom"]
@@ -111,6 +112,24 @@ class ProofMockup(BaseModel):
     position: BoxPosition | PlacementPositions | None = None
 
 
+class MessageSource(BaseModel):
+    """Where one buyer message's text comes from: a ``common-copy/`` file, or text written for
+    this listing alone."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    ref: str | None = None
+    text: str | None = None
+
+    @model_validator(mode="after")
+    def _one_source(self) -> Self:
+        if (self.ref is None) == (self.text is None):
+            raise ValueError("a buyer message names either a common-copy ref or its own text")
+        if self.ref is not None and not self.ref.startswith("common-copy/"):
+            raise ValueError(f"{self.ref!r} must be a file under common-copy/")
+        return self
+
+
 class CustomListing(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
 
@@ -124,6 +143,9 @@ class CustomListing(BaseModel):
         default_factory=lambda: [ProofSlot(model=model) for model in DEFAULT_PROOFS]
     )
     proof_mockup: ProofMockup | None = None
+    messages: dict[BuyerMessageKind, MessageSource] = {}
+    """The buyer messages this listing words its own way; a kind it doesn't name uses the
+    shop's default (``settings.yaml`` ``custom_designs.messages``)."""
 
     @field_validator("questions")
     @classmethod

@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { createEtsySection, listCommonCopy, listEtsySections } from "../../api/listings";
 import type { CommonCopySummary, EtsySectionSummary, ListingDetail } from "../../types";
 import { AiChoiceDrawer } from "./aiSeo/AiChoiceDrawer";
-import { DescriptionSourcePicker } from "./DescriptionSourcePicker";
+import { CommonCopyPicker } from "./CommonCopyPicker";
 import { MarketListingsPanel } from "./market/MarketListingsPanel";
 import { AiSeoControl } from "./aiSeo/AiSeoControl";
 import { AiTagsDrawer } from "./aiSeo/AiTagsDrawer";
 import type { AiSeoMode } from "./aiSeo/useAiSeoMode";
 import { useDrawerMotion } from "./useDrawerMotion";
 import { useIsPhone } from "../../phone/usePhone";
+
+const INLINE_BODY = { title: "Write inline body" };
 
 const MAX_TITLE_LENGTH = 140;
 const MAX_TAGS = 13;
@@ -288,9 +290,13 @@ export function DetailsTab(props: Props) {
 
         <div className={descriptionIssues.length > 0 ? "field field--invalid" : "field"}>
           <label htmlFor="details-description-source">Description Body</label>
-          <DescriptionSourcePicker
+          <CommonCopyPicker
+            id="details-description-source"
             value={description.ref ?? null}
             items={commonCopy}
+            own={INLINE_BODY}
+            searchLabel="Search description body sources"
+            listLabel="Description body sources"
             onSelect={(source) => {
               setBodySource(source);
               onFlush();
