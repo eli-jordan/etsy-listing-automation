@@ -29,11 +29,18 @@ ORDER = {
     "reply_within": "24 hours",
     "shop_name": "Naturally Inked Studio",
     "photo_problem": "half of Maple's face is in shadow",
+    "extra_revision_price": "5.00 USD",
 }
 
 SAYS: dict[BuyerMessageKind, tuple[str, ...]] = {
     "proof": ("Western Badge Tee (Black, size L)", "within 24 hours", "2"),
     "revised-proof": ("Western Badge Tee (Black, size L)", "within 24 hours", "2"),
+    "extra-revised-proof": (
+        "Western Badge Tee (Black, size L)",
+        "no additional cost, but further revisions will cost extra",
+        "within 24 hours",
+    ),
+    "extra-revision-price": ("another revision costs 5.00 USD", "custom order here on Etsy"),
     "photo-request": ("half of Maple's face is in shadow",),
     "reminder": ("Western Badge Tee", "as shown"),
     "printing-notice": ("Western Badge Tee", "printing"),
@@ -90,6 +97,18 @@ def test_fills_each_message_kind_from_the_shipped_templates(
         assert words in message
 
 
+def test_the_extra_revision_price_message_says_a_small_fee_without_a_price(
+    workspace: Workspace,
+) -> None:
+    values = {**ORDER, "extra_revision_price": "a small fee"}
+
+    message = draft_buyer_message(
+        workspace, "extra-revision-price", values, settings=CustomDesignsSettings()
+    )
+
+    assert "another revision costs a small fee." in message
+
+
 def test_a_proof_without_a_buyer_name_never_reads_hi_comma(workspace: Workspace) -> None:
     message = draft_buyer_message(
         workspace, "proof", {**ORDER, "buyer_first_name": None}, settings=CustomDesignsSettings()
@@ -129,7 +148,7 @@ def test_seeding_keeps_a_template_the_seller_edited(workspace_root: Path) -> Non
 
     assert path.read_bytes() == b"mine"
     assert "common-copy/buyer-message-proof.md" not in seeded
-    assert len(seeded) == 4
+    assert len(seeded) == 6
     assert seed_buyer_messages(workspace_root) == ()
 
 

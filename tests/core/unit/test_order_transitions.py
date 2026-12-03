@@ -102,7 +102,9 @@ _EDITABLE: tuple[Status, ...] = (
     "changes_requested",
     "question",
     "awaiting_seller",
+    "extra_revision_requested",
 )
+_ANSWERABLE: tuple[Status, ...] = ("question", "awaiting_seller", "extra_revision_requested")
 
 TABLE: dict[str, dict[Status, Status]] = {
     "run_requested photo-check": {"paid": "photo_check", "needs_photo": "photo_check"},
@@ -117,17 +119,13 @@ TABLE: dict[str, dict[Status, Status]] = {
     "version_picked": {"awaiting_review": "proof_ready", "proof_ready": "proof_ready"},
     "proof_sent": {"awaiting_review": "proof_sent", "proof_ready": "proof_sent"},
     "reminder_sent": {"proof_sent": "reminder_sent", "silent": "reminder_sent"},
-    "reply_classified approval": {
-        **_WAITING_ON_BUYER,
-        "question": "approved",
-        "awaiting_seller": "approved",
-    },
+    "reply_classified approval": {**_WAITING_ON_BUYER, **dict.fromkeys(_ANSWERABLE, "approved")},
+    # The order in this table has used no revisions, so a change request is made.
     "reply_classified changes": dict.fromkeys(
-        ("proof_sent", "silent", "reminder_sent", "question", "awaiting_seller"),
-        "changes_requested",
+        ("proof_sent", "silent", "reminder_sent", *_ANSWERABLE), "changes_requested"
     ),
     "reply_classified question": dict.fromkeys(
-        ("proof_sent", "silent", "reminder_sent", "question", "awaiting_seller"), "question"
+        ("proof_sent", "silent", "reminder_sent", *_ANSWERABLE), "question"
     ),
     "question_answered": {"question": "proof_sent", "awaiting_seller": "proof_sent"},
     "deadline_passed reminder": {"proof_sent": "silent"},
@@ -302,18 +300,69 @@ def test_a_proof_needs_a_current_version(store: OrderStore) -> None:
         transitions.proof_sent(store, RECEIPT, at=NOW, settings=SETTINGS)
 
 
-def test_a_change_request_after_the_free_revisions_goes_to_the_seller(
+@pytest.mark.parametrize(
+    ("free", "used", "target"),
+    [
+        (2, 0, "changes_requested"),
+        (2, 2, "changes_requested"),
+        (2, 3, "extra_revision_requested"),
+        (2, 4, "extra_revision_requested"),
+        (0, 0, "changes_requested"),
+        (0, 1, "extra_revision_requested"),
+        (5, 5, "changes_requested"),
+        (5, 6, "extra_revision_requested"),
+    ],
+)
+def test_the_free_revisions_and_the_first_extra_one_are_made_and_later_ones_wait_on_the_seller(
+    store: OrderStore, free: int, used: int, target: Status
+) -> None:
+    _at(store, "proof_sent", revisions_used=used)
+
+    asked = transitions.reply_classified(
+        store,
+        RECEIPT,
+        classification="changes",
+        at=NOW,
+        settings=CustomDesignsSettings(free_revisions=free),
+    )
+
+    assert asked.status == target
+    assert asked.deadlines is None
+
+
+def test_another_change_request_on_an_extra_revision_request_leaves_it_waiting(
     store: OrderStore,
 ) -> None:
-    """design.md doesn't yet say what a third change request does (plan, *Follow-ups*), so the
-    seller decides: the order waits on them, shown as Buyer asked a question."""
-    _at(store, "proof_sent", revisions_used=2)
+    _at(store, "extra_revision_requested", revisions_used=3, deadlines=None)
+    before = store.events(RECEIPT)
 
     asked = transitions.reply_classified(
         store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
     )
 
-    assert asked.status == "awaiting_seller"
+    assert asked.status == "extra_revision_requested"
+    assert store.events(RECEIPT) == before
+
+
+def test_make_it_anyway_runs_the_edit_on_an_extra_revision_request(store: OrderStore) -> None:
+    _at(store, "extra_revision_requested", revisions_used=3, deadlines=None)
+
+    made = transitions.run_requested(store, RECEIPT, job="edit", at=NOW)
+
+    assert made.status == "generating"
+    assert made.revisions_used == 3
+
+
+def test_only_the_revision_after_the_free_ones_is_the_first_extra_one() -> None:
+    first_extra = [
+        used
+        for used in range(5)
+        if transitions.is_first_extra_revision(
+            _order("awaiting_review", revisions_used=used), SETTINGS
+        )
+    ]
+
+    assert first_extra == [SETTINGS.free_revisions]
 
 
 def test_an_approval_approves_the_proof_the_buyer_saw_and_stops_the_clock(

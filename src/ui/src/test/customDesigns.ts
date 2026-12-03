@@ -5,6 +5,7 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
   reply_within_hours: 24,
   print_anyway_after_hours: 48,
   free_revisions: 2,
+  extra_revision_price: null,
   processing_profile_id: null,
   design_runs: {
     max_concurrent: 10,
@@ -21,6 +22,8 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
   messages: {
     proof: "common-copy/buyer-message-proof.md",
     "revised-proof": "common-copy/buyer-message-revised-proof.md",
+    "extra-revised-proof": "common-copy/buyer-message-extra-revised-proof.md",
+    "extra-revision-price": "common-copy/buyer-message-extra-revision-price.md",
     "photo-request": "common-copy/buyer-message-photo-request.md",
     reminder: "common-copy/buyer-message-reminder.md",
     "printing-notice": "common-copy/buyer-message-printing-notice.md",
@@ -31,4 +34,5 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
 export const CUSTOM_DESIGNS_FIELDS = {
   custom_designs: CUSTOM_DESIGNS,
   custom_processing: { min_days: 3, max_days: 7 },
+  shop_currency: "USD",
 };

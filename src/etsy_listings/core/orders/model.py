@@ -27,6 +27,7 @@ Status = Literal[
     "changes_requested",
     "question",
     "awaiting_seller",
+    "extra_revision_requested",
     "silent",
     "reminder_sent",
     "approved",

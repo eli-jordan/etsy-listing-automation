@@ -391,14 +391,10 @@ def test_a_note_is_logged_and_changes_nothing(
     assert _classified(store)["classification"] == "note"
 
 
-def test_a_third_change_request_goes_to_the_seller_as_a_question(
-    client: TestClient, workspace: Workspace, store: OrderStore
-) -> None:
-    """plan PR 14: design.md doesn't say what a change request past the two free revisions
-    does (plan, *Follow-ups*), so it reaches the seller as Buyer asked a question and no
-    edit run starts."""
+def _revised(store: OrderStore, times: int) -> None:
+    """``times`` revised proofs sent after the first proof, each on a change request."""
     _proof_sent(store)
-    for revision in (1, 2):
+    for revision in range(1, times + 1):
         transitions.reply_classified(
             store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
         )
@@ -407,11 +403,65 @@ def test_a_third_change_request_goes_to_the_seller_as_a_question(
         transitions.proof_sent(store, RECEIPT, at=NOW, settings=SETTINGS)
         assert store.require(RECEIPT).revisions_used == revision
 
+
+def test_the_first_change_request_past_the_free_revisions_is_still_made(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    """design.md, *Revise*: the edit starts like any other, and its proof says it comes at no
+    additional cost but further revisions will cost extra."""
+    _revised(store, 2)
+    _version_files(store)
+
     _reply_and_classify(client, workspace, "changes")
 
-    assert _shown(client) == ("awaiting_seller", "Buyer asked a question")
+    assert _shown(client) == ("awaiting_review", "Review revision")
+    assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["classify", "edit"]
+    assert "Revision 3 past the 2 free, at no extra cost" in _classified(store)["action"]
+    message = _panel(client)["message"]
+    assert message["kind"] == "extra-revised-proof"
+    assert "no additional cost, but further revisions will cost extra" in message["text"]
+
+
+def test_a_later_change_request_waits_on_the_seller_as_an_extra_revision(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    """No edit run starts: the seller replies with the price or makes it anyway."""
+    _revised(store, 3)
+
+    _reply_and_classify(client, workspace, "changes")
+
+    assert _shown(client) == ("extra_revision_requested", "Extra revision requested")
     assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["classify"]
-    assert "2 free revisions" in _classified(store)["action"]
+    assert "reply with the price or make it" in _classified(store)["action"]
+    panel = _panel(client)
+    assert (panel["state"], panel["message"]["kind"]) == ("message_ready", "extra-revision-price")
+    assert "another revision costs a small fee." in panel["message"]["text"]
+
+
+def test_the_price_message_names_the_extra_revision_price_in_the_shop_s_currency(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    _settings(workspace.root, extra_revision_price=45)
+    _revised(store, 3)
+    _reply_and_classify(client, workspace, "changes")
+
+    assert "another revision costs 45.00 NOK." in _panel(client)["message"]["text"]
+
+
+def test_sending_the_price_leaves_the_order_waiting_until_make_it_anyway(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    """Payment is manual: the buyer pays a custom order on Etsy, then the seller makes it."""
+    _revised(store, 3)
+    _reply_and_classify(client, workspace, "changes")
+
+    answer = _sent(client, "extra-revision-price", "13021990010")
+    made = client.post(f"/api/orders/{RECEIPT}/runs", json={"job": "edit", "notes": REPLY})
+
+    assert answer.json()["status"] == "extra_revision_requested"
+    assert made.status_code == 201, made.text
+    assert made.json()["order"]["status"] == "generating"
+    assert order_runs(store.workspace, RECEIPT)[-1].notes == REPLY
 
 
 SETTINGS_REMINDER = timedelta(hours=24)

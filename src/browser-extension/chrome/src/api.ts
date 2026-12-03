@@ -30,6 +30,8 @@ export const DEFAULT_APP_URL = "http://localhost:8000";
 export const MESSAGE_KINDS: readonly MessageKind[] = [
   "proof",
   "revised-proof",
+  "extra-revised-proof",
+  "extra-revision-price",
   "photo-request",
   "reminder",
   "printing-notice",

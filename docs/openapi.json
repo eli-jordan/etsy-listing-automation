@@ -864,6 +864,7 @@
               "changes_requested",
               "question",
               "awaiting_seller",
+              "extra_revision_requested",
               "silent",
               "reminder_sent",
               "approved",
@@ -2120,6 +2121,7 @@
               "changes_requested",
               "question",
               "awaiting_seller",
+              "extra_revision_requested",
               "silent",
               "reminder_sent",
               "approved",
@@ -2505,6 +2507,8 @@
             "enum": [
               "proof",
               "revised-proof",
+              "extra-revised-proof",
+              "extra-revision-price",
               "photo-request",
               "reminder",
               "printing-notice"
@@ -3468,8 +3472,22 @@
           "design_runs": {
             "$ref": "#/components/schemas/DesignRunSettings"
           },
+          "extra_revision_price": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What another revision past the free one costs, in the shop's currency; the extra revision\nprice message says \"a small fee\" while it is unset.",
+            "title": "Extra Revision Price"
+          },
           "free_revisions": {
             "default": 2,
+            "description": "Revised proofs included. The first change request past them is still made; later ones\nwait on the seller as extra revision requests.",
             "minimum": 0.0,
             "title": "Free Revisions",
             "type": "integer"
@@ -3483,6 +3501,8 @@
               "enum": [
                 "proof",
                 "revised-proof",
+                "extra-revised-proof",
+                "extra-revision-price",
                 "photo-request",
                 "reminder",
                 "printing-notice"
@@ -5083,6 +5103,7 @@
               "changes_requested",
               "question",
               "awaiting_seller",
+              "extra_revision_requested",
               "silent",
               "reminder_sent",
               "approved",
@@ -7313,6 +7334,8 @@
                 "enum": [
                   "proof",
                   "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
                   "photo-request",
                   "reminder",
                   "printing-notice"
@@ -7350,6 +7373,11 @@
           "body": {
             "title": "Body",
             "type": "string"
+          },
+          "make_anyway": {
+            "default": false,
+            "title": "Make Anyway",
+            "type": "boolean"
           },
           "primary": {
             "anyOf": [
@@ -7626,6 +7654,7 @@
               "changes_requested",
               "question",
               "awaiting_seller",
+              "extra_revision_requested",
               "silent",
               "reminder_sent",
               "approved",
@@ -7984,6 +8013,7 @@
               "changes_requested",
               "question",
               "awaiting_seller",
+              "extra_revision_requested",
               "silent",
               "reminder_sent",
               "approved",
@@ -8178,6 +8208,8 @@
             "enum": [
               "proof",
               "revised-proof",
+              "extra-revised-proof",
+              "extra-revision-price",
               "photo-request",
               "reminder",
               "printing-notice"
@@ -11301,6 +11333,7 @@
               "changes_requested",
               "question",
               "awaiting_seller",
+              "extra_revision_requested",
               "silent",
               "reminder_sent",
               "approved",
@@ -11345,6 +11378,8 @@
                 "enum": [
                   "proof",
                   "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
                   "photo-request",
                   "reminder",
                   "printing-notice"
@@ -13703,6 +13738,11 @@
             "title": "Run Limit Minutes",
             "type": "integer"
           },
+          "shop_currency": {
+            "description": "``shop.yaml``'s currency: what ``custom_designs.extra_revision_price`` is in.",
+            "title": "Shop Currency",
+            "type": "string"
+          },
           "step_limit_minutes": {
             "title": "Step Limit Minutes",
             "type": "integer"
@@ -13730,7 +13770,8 @@
           "step_limit_minutes",
           "run_limit_minutes",
           "custom_designs",
-          "custom_processing"
+          "custom_processing",
+          "shop_currency"
         ],
         "title": "WorkspaceSettingsResponse",
         "type": "object"
@@ -13876,6 +13917,8 @@
               "enum": [
                 "proof",
                 "revised-proof",
+                "extra-revised-proof",
+                "extra-revision-price",
                 "photo-request",
                 "reminder",
                 "printing-notice"
@@ -16313,6 +16356,8 @@
                   "enum": [
                     "proof",
                     "revised-proof",
+                    "extra-revised-proof",
+                    "extra-revision-price",
                     "photo-request",
                     "reminder",
                     "printing-notice"

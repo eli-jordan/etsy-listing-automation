@@ -77,7 +77,14 @@ _RUNS_IN: Final[dict[RunJob, Status]] = {
     "edit": "generating",
 }
 CLASSIFIABLE: Final[frozenset[Status]] = frozenset(
-    {"proof_sent", "silent", "reminder_sent", "question", "awaiting_seller"}
+    {
+        "proof_sent",
+        "silent",
+        "reminder_sent",
+        "question",
+        "awaiting_seller",
+        "extra_revision_requested",
+    }
 )
 """Where a buyer message is read as a reply to a proof (``reply_classified`` in the
 transition table); a classify run whose order left these is dropped."""
@@ -834,9 +841,9 @@ def apply_reply(  # noqa: PLR0913 -- the reply, how it reads, and what to change
     at: datetime,
 ) -> Order:
     """A classified buyer reply (technical design, *Jobs*): the reply transition, then an
-    ``edit`` run on the change notes while free revisions are left. The classification is an
-    ``app`` event naming the messages, since buyer messages are never rewritten; the timeline
-    shows it under them."""
+    ``edit`` run on the change notes when the revision limits allow it. The classification is
+    an ``app`` event naming the messages, since buyer messages are never rewritten; the
+    timeline shows it under them."""
     store = OrderStore(workspace)
     with store.lock(receipt):
         settings = workspace.capture_settings().custom_designs
@@ -863,14 +870,16 @@ def follow_up_reply(
     workspace: Workspace, order: Order, classification: Classification, *, notes: str, at: datetime
 ) -> str:
     """What a reply the transition table applied does next, as the timeline says it: a change
-    request within the free revisions queues the edit run (design.md, *Revise*)."""
+    request the revision limits allow queues the edit run (design.md, *Revise*)."""
     free = workspace.capture_settings().custom_designs.free_revisions
     if classification == "changes" and order.status == "changes_requested":
         request_run(workspace, order.receipt, job="edit", notes=notes, at=at)
-        return f"Revision {order.revisions_used + 1} of {free} free: the design agent edits it"
+        revision = order.revisions_used + 1
+        cost = f"of {free} free" if revision <= free else f"past the {free} free, at no extra cost"
+        return f"Revision {revision} {cost}: the design agent edits it"
     return {
         "approval": "Approved: the proof the buyer last saw goes to print",
-        "changes": f"Past the {free} free revisions: waiting on you",
+        "changes": "An extra revision: waiting on you to reply with the price or make it",
         "question": "Waiting on your answer on Etsy",
         "note": "Logged; no reply needed",
     }[classification]

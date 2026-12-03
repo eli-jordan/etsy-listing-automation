@@ -64,6 +64,7 @@ const TONE: Record<OrderStatus, Tone> = {
   changes_requested: "busy",
   question: "accent",
   awaiting_seller: "accent",
+  extra_revision_requested: "accent",
   silent: "neutral",
   reminder_sent: "neutral",
   approved: "busy",

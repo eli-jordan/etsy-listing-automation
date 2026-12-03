@@ -103,6 +103,32 @@ it("saves a changed value when the field is left, and only that value", async ()
   );
 });
 
+it("saves the extra revision price in the shop's currency", async () => {
+  const panel = await open();
+  const field = within(panel).getByLabelText("Extra revision price (USD)");
+  expect(field).toHaveValue(null);
+
+  edit(field, "4.5");
+
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { extra_revision_price: 4.5 } }),
+  );
+});
+
+it("clears a saved extra revision price, so the message says a small fee", async () => {
+  const panel = await open(
+    settings({ custom_designs: { ...CUSTOM_DESIGNS, extra_revision_price: "5.00" } }),
+  );
+  const field = within(panel).getByLabelText("Extra revision price (USD)");
+  expect(field).toHaveValue(5);
+
+  edit(field, "");
+
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { extra_revision_price: null } }),
+  );
+});
+
 it("leaving a field unchanged saves nothing", async () => {
   const panel = await open();
 
@@ -130,6 +156,8 @@ it.each([
   ["Generations per run", "2.5", "A whole number, 1 or more."],
   ["Spend per run ($)", "-1", "An amount of 0 or more."],
   ["Semi-transparent share (%)", "0", "More than 0 and at most 100."],
+  ["Extra revision price (USD)", "0", "An amount more than 0, with at most two decimals."],
+  ["Extra revision price (USD)", "4.999", "An amount more than 0, with at most two decimals."],
 ])("refuses %s of %s", async (label, value, message) => {
   const panel = await open();
 

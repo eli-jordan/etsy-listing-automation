@@ -353,7 +353,11 @@ describe("the Design editor", () => {
     ],
     [{}, "Sending the result uses revision 1 of 2 free."],
     [{ revisions_used: 1 }, "Sending the result uses revision 2 of 2 free."],
-    [{ revisions_used: 2 }, "Sending the result uses revision 3, past the 2 free."],
+    [
+      { revisions_used: 2 },
+      "Sending the result uses revision 3, the first past the 2 free, at no extra cost.",
+    ],
+    [{ revisions_used: 3 }, "Sending the result uses revision 4, past the 2 free."],
   ])("counts revisions in its footer (%o)", async (order, line) => {
     const editor = await openDesignEditor(revision(order));
 

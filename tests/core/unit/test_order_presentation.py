@@ -9,6 +9,7 @@ the code.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 
@@ -70,8 +71,9 @@ EXPECTED: dict[Status, tuple[str, str, str, bool]] = {
     "reminder_sent": ("Proof sent", "waiting", "Buyer approval", False),
     "question": ("Buyer asked a question", "needs_you", "Buyer approval", False),
     "awaiting_seller": ("Buyer asked a question", "needs_you", "Buyer approval", False),
-    "approved": ("Generating", "waiting", "Printing", False),
-    "finishing": ("Generating", "waiting", "Printing", False),
+    "extra_revision_requested": ("Extra revision requested", "needs_you", "Buyer approval", False),
+    "approved": ("Preparing print", "waiting", "Printing", False),
+    "finishing": ("Preparing print", "waiting", "Printing", False),
     "on_hold_in_printify": ("Approve in Printify", "needs_you", "Printing", False),
     "in_production": ("In production", "waiting", "Printing", False),
     "shipped": ("Shipped", "done", "Shipped", False),
@@ -123,7 +125,7 @@ def test_a_revision_waiting_to_be_sent_reads_review_revision() -> None:
     ]
 
 
-def test_a_revision_past_the_free_ones_says_so() -> None:
+def test_the_first_revision_past_the_free_ones_sends_the_no_additional_cost_proof() -> None:
     shown = _show(
         "proof_ready",
         proofs_sent=[ProofSent(at=SENT, version="a")] * 3,
@@ -131,7 +133,73 @@ def test_a_revision_past_the_free_ones_says_so() -> None:
     )
 
     assert shown.next.title == "Check revision 3, then send it to Lena"
-    assert "Lena has used the 2 free revisions" in shown.next.body
+    assert shown.next.body.endswith(
+        "Lena has used the 2 free revisions. The message says this one comes at no additional "
+        "cost, but further revisions will cost extra."
+    )
+    assert shown.next.primary == NextAction(
+        label="Send revision 3 for approval", does="etsy", message="extra-revised-proof"
+    )
+
+
+def test_a_later_extra_revision_sends_the_usual_revised_proof() -> None:
+    shown = _show(
+        "proof_ready",
+        proofs_sent=[ProofSent(at=SENT, version="a")] * 4,
+        revisions_used=3,
+    )
+
+    assert shown.next.body.endswith("Lena has used the 2 free revisions, so this one is extra.")
+    assert shown.next.primary == NextAction(
+        label="Send revision 4 for approval", does="etsy", message="revised-proof"
+    )
+
+
+def test_the_first_extra_revision_follows_the_free_revisions_setting() -> None:
+    order = _order(
+        "proof_ready", proofs_sent=[ProofSent(at=SENT, version="a")] * 2, revisions_used=1
+    )
+
+    card = present(order, CustomDesignsSettings(free_revisions=1)).next
+
+    assert card.primary is not None
+    assert card.primary.message == "extra-revised-proof"
+
+
+def test_an_extra_revision_request_offers_reply_with_price_and_make_it_anyway() -> None:
+    card = _show("extra_revision_requested", revisions_used=3).next
+
+    assert card.title == "Lena asked for an extra revision"
+    assert card.body == (
+        "Lena has had 3 revisions, past the 2 free ones and the extra one at no cost, and asked "
+        "for another change. Reply with the price: the message says another revision costs a "
+        "small fee and that you'll send a custom order on Etsy to pay for it. Once Lena has "
+        "paid, make it."
+    )
+    assert card.primary == NextAction(
+        label="Reply with price", does="etsy", message="extra-revision-price"
+    )
+    assert card.make_anyway
+    assert card.secondary == []
+
+
+def test_an_extra_revision_request_names_the_set_price_rather_than_a_small_fee() -> None:
+    order = _order("extra_revision_requested", revisions_used=3)
+
+    card = present(order, CustomDesignsSettings(extra_revision_price=Decimal(5))).next
+
+    assert "another revision costs the extra revision price" in card.body
+
+
+@pytest.mark.parametrize("status", ["approved", "finishing"])
+def test_preparing_print_waits_with_a_disabled_button(status: Status) -> None:
+    card = _show(status).next
+
+    assert card.title == "Approved: making the print file"
+    assert card.body.startswith("Lena approved the proof. ")
+    assert card.primary == NextAction(label="Preparing print…", does="wait")
+    assert card.secondary == []
+    assert not card.make_anyway
 
 
 def test_pick_a_proof_sends_the_proof_and_offers_both_tools() -> None:

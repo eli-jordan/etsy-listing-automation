@@ -3313,6 +3313,7 @@ export interface components {
         | "changes_requested"
         | "question"
         | "awaiting_seller"
+        | "extra_revision_requested"
         | "silent"
         | "reminder_sent"
         | "approved"
@@ -3985,6 +3986,7 @@ export interface components {
         | "changes_requested"
         | "question"
         | "awaiting_seller"
+        | "extra_revision_requested"
         | "silent"
         | "reminder_sent"
         | "approved"
@@ -4118,7 +4120,14 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice";
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
       /**
        * Problem
        * @description Why the file can't be edited on the Admin page; ``body`` is then empty.
@@ -4525,7 +4534,15 @@ export interface components {
       budget?: components["schemas"]["DesignBudgetSettings-Output"];
       design_runs?: components["schemas"]["DesignRunSettings"];
       /**
+       * Extra Revision Price
+       * @description What another revision past the free one costs, in the shop's currency; the extra revision
+       *     price message says "a small fee" while it is unset.
+       */
+      extra_revision_price?: string | null;
+      /**
        * Free Revisions
+       * @description Revised proofs included. The first change request past them is still made; later ones
+       *     wait on the seller as extra revision requests.
        * @default 2
        */
       free_revisions: number;
@@ -5255,6 +5272,7 @@ export interface components {
         | "changes_requested"
         | "question"
         | "awaiting_seller"
+        | "extra_revision_requested"
         | "silent"
         | "reminder_sent"
         | "approved"
@@ -6265,7 +6283,16 @@ export interface components {
       label: string;
       /** Message */
       message?:
-        ("proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice") | null;
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | null;
       /** Url */
       url?: string | null;
     };
@@ -6273,6 +6300,11 @@ export interface components {
     NextCard: {
       /** Body */
       body: string;
+      /**
+       * Make Anyway
+       * @default false
+       */
+      make_anyway: boolean;
       primary?: components["schemas"]["NextAction"] | null;
       /** Print Anyway At */
       print_anyway_at?: string | null;
@@ -6378,6 +6410,7 @@ export interface components {
         | "changes_requested"
         | "question"
         | "awaiting_seller"
+        | "extra_revision_requested"
         | "silent"
         | "reminder_sent"
         | "approved"
@@ -6542,6 +6575,7 @@ export interface components {
         | "changes_requested"
         | "question"
         | "awaiting_seller"
+        | "extra_revision_requested"
         | "silent"
         | "reminder_sent"
         | "approved"
@@ -6628,7 +6662,14 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind: "proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice";
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
       /** Text */
       text: string;
     };
@@ -7993,6 +8034,7 @@ export interface components {
         | "changes_requested"
         | "question"
         | "awaiting_seller"
+        | "extra_revision_requested"
         | "silent"
         | "reminder_sent"
         | "approved"
@@ -8009,7 +8051,17 @@ export interface components {
       /** At */
       at?: string | null;
       /** Kind */
-      kind: ("proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice") | null;
+      kind:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | null;
       /** Message Id */
       message_id: string;
       /** Receipt */
@@ -9013,6 +9065,11 @@ export interface components {
        *     computes that floor from ``providers`` as the seller edits.
        */
       run_limit_minutes: number;
+      /**
+       * Shop Currency
+       * @description ``shop.yaml``'s currency: what ``custom_designs.extra_revision_price`` is in.
+       */
+      shop_currency: string;
       /** Step Limit Minutes */
       step_limit_minutes: number;
       /** @description Current limits, including defaults. */
@@ -9141,7 +9198,14 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
-        kind: "proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice";
+        kind:
+          | "proof"
+          | "revised-proof"
+          | "extra-revised-proof"
+          | "extra-revision-price"
+          | "photo-request"
+          | "reminder"
+          | "printing-notice";
       };
       cookie?: never;
     };
@@ -10987,7 +11051,16 @@ export interface operations {
     parameters: {
       query?: {
         message?:
-          ("proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice") | null;
+          | (
+              | "proof"
+              | "revised-proof"
+              | "extra-revised-proof"
+              | "extra-revision-price"
+              | "photo-request"
+              | "reminder"
+              | "printing-notice"
+            )
+          | null;
       };
       header?: {
         "X-Extension-Version"?: string | null;

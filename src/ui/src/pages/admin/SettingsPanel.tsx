@@ -130,6 +130,7 @@ export function SettingsPanel({
             key={`custom-${state.loadedVersion}`}
             settings={settings.custom_designs}
             processing={settings.custom_processing}
+            currency={settings.shop_currency}
             fieldErrors={state.fieldErrors}
             onSave={saveCustom}
           />

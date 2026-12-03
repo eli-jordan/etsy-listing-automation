@@ -38,6 +38,7 @@ export function nextCard(overrides: Partial<NextCard> = {}): NextCard {
       { label: "Refine design", tool: "design" },
       { label: "Adjust mockup", tool: "mockup" },
     ],
+    make_anyway: false,
     ...overrides,
   };
 }

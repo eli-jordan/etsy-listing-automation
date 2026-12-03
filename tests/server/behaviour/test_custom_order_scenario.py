@@ -392,6 +392,12 @@ def _proofs(loop: Loop, refined: str) -> str:
     order = loop.store.require(RECEIPT)
     assert (order.status, order.current_version, order.revisions_used) == ("approved", revised, 1)
     assert [p.version for p in order.proofs_sent] == [refined, revised]
+    assert loop.shown() == ("approved", "Preparing print")
+    card = loop.api.get(f"/api/orders/{RECEIPT}").json()["presentation"]["next"]
+    assert (card["title"], card["primary"]) == (
+        "Approved: making the print file",
+        {"label": "Preparing print…", "does": "wait", "message": None, "url": None},
+    )
     return revised
 
 

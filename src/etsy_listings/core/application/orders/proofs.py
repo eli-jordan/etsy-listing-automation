@@ -25,7 +25,9 @@ from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
-PROOF_KINDS: frozenset[BuyerMessageKind] = frozenset({"proof", "revised-proof"})
+PROOF_KINDS: frozenset[BuyerMessageKind] = frozenset(
+    {"proof", "revised-proof", "extra-revised-proof"}
+)
 _ANSWERING: frozenset[Status] = frozenset({"question", "awaiting_seller"})
 
 

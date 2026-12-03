@@ -48,6 +48,13 @@ describe("route", () => {
     });
   });
 
+  it.each(["extra-revised-proof", "extra-revision-price"])("takes the %s hand-off", (kind) => {
+    const r = route(
+      new URL(`https://www.etsy.com/your/orders/sold?order_id=42#studio-assist=${kind}`),
+    );
+    expect(r).toEqual({ page: "order", receipt: 42, handoff: kind, mode: "assist" });
+  });
+
   it("ignores a hand-off kind the app doesn't send", () => {
     const r = route(new URL("https://www.etsy.com/your/orders/sold?order_id=42#studio-assist=x"));
     expect(r).toEqual({ page: "order", receipt: 42, mode: "assist" });

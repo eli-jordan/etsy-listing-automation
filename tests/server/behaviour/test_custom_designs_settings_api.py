@@ -33,6 +33,34 @@ def test_the_section_reads_with_its_defaults_and_the_processing_time(client: Tes
     assert custom["providers"] == ["kie", "kittl"]
     assert custom["upscaler"]["model"] == "realesrgan-x4plus"
     assert body["custom_processing"] == {"min_days": 3, "max_days": 7}
+    assert (custom["free_revisions"], custom["extra_revision_price"]) == (2, None)
+    assert body["shop_currency"] == "NOK"
+
+
+def test_the_extra_revision_price_saves_and_clears(
+    client: TestClient, workspace_root: Path
+) -> None:
+    saved = _save(client, {"custom_designs": {"extra_revision_price": 4.5, "free_revisions": 1}})
+
+    assert saved.status_code == 200
+    custom = saved.json()["custom_designs"]
+    assert (custom["extra_revision_price"], custom["free_revisions"]) == ("4.5", 1)
+    assert client.get("/api/admin/settings").json()["custom_designs"]["extra_revision_price"] == (
+        "4.5"
+    )
+
+    cleared = _save(client, {"custom_designs": {"extra_revision_price": None}})
+
+    assert cleared.json()["custom_designs"]["extra_revision_price"] is None
+    text = (workspace_root / "settings.yaml").read_text(encoding="utf-8")
+    assert "free_revisions: 1" in text
+
+
+def test_an_extra_revision_price_of_nothing_is_refused(client: TestClient) -> None:
+    refused = _save(client, {"custom_designs": {"extra_revision_price": 0}})
+
+    assert refused.status_code == 422
+    assert "custom_designs.extra_revision_price" in refused.json()["field_errors"]
 
 
 def test_a_save_writes_only_the_values_it_changes(client: TestClient, workspace_root: Path) -> None:
@@ -63,11 +91,20 @@ def test_each_buyer_message_template_reads_with_its_text_and_revision(client: Te
     body = client.get("/api/admin/settings/buyer-messages").json()
 
     kinds = [t["kind"] for t in body["templates"]]
-    assert kinds == ["proof", "revised-proof", "photo-request", "reminder", "printing-notice"]
+    assert kinds == [
+        "proof",
+        "revised-proof",
+        "extra-revised-proof",
+        "extra-revision-price",
+        "photo-request",
+        "reminder",
+        "printing-notice",
+    ]
     proof = body["templates"][0]
     assert (proof["ref"], proof["title"]) == (PROOF, "Proof")
     assert proof["body"].startswith("Hi {buyer_first_name},")
     assert "{reply_within}" in body["placeholders"]
+    assert "{extra_revision_price}" in body["placeholders"]
 
 
 def test_editing_a_template_keeps_its_front_matter(

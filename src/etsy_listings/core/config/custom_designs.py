@@ -10,8 +10,17 @@ from typing import Final, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-BuyerMessageKind = Literal["proof", "revised-proof", "photo-request", "reminder", "printing-notice"]
-"""design.md, *Buyer messages*: one shop-wide template per kind."""
+BuyerMessageKind = Literal[
+    "proof",
+    "revised-proof",
+    "extra-revised-proof",
+    "extra-revision-price",
+    "photo-request",
+    "reminder",
+    "printing-notice",
+]
+"""design.md, *Buyer messages*: one shop-wide template per kind. ``extra-revised-proof`` is the
+revised proof for the first revision past the free ones."""
 
 BUYER_MESSAGE_KINDS: Final[tuple[BuyerMessageKind, ...]] = get_args(BuyerMessageKind)
 
@@ -91,6 +100,11 @@ class CustomDesignsSettings(BaseModel):
     print_anyway_after_hours: int = Field(48, ge=1)
     """The latest proof counts as approved after it. Never shown to the buyer (P5)."""
     free_revisions: int = Field(2, ge=0)
+    """Revised proofs included. The first change request past them is still made; later ones
+    wait on the seller as extra revision requests."""
+    extra_revision_price: Decimal | None = Field(None, gt=0, decimal_places=2)
+    """What another revision past the free one costs, in the shop's currency; the extra revision
+    price message says "a small fee" while it is unset."""
     processing_profile_id: int | None = None
     """The 3 to 7 day processing profile, created once by the app."""
     design_runs: DesignRunSettings = Field(default_factory=DesignRunSettings)

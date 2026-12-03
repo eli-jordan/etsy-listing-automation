@@ -36,11 +36,13 @@ const whole =
 export function CustomDesignsSettings({
   settings,
   processing,
+  currency,
   fieldErrors,
   onSave,
 }: {
   settings: CustomDesigns;
   processing: WorkspaceSettings["custom_processing"];
+  currency: string;
   fieldErrors: Record<string, string>;
   onSave: (changes: Changes) => void;
 }) {
@@ -92,10 +94,18 @@ export function CustomDesignsSettings({
         />
         <NumberField
           label="Free revisions"
-          hint="Revised proofs included before you decide on another."
+          hint="Revised proofs included. The first change request after them is still made, at no additional cost; later ones wait for you."
           saved={settings.free_revisions}
           check={whole(0)}
           onCommit={(value) => onSave({ free_revisions: value })}
+        />
+        <PriceField
+          label={`Extra revision price (${currency})`}
+          hint="What another revision costs after that. Leave it empty and the message says “a small fee”."
+          saved={
+            settings.extra_revision_price == null ? null : Number(settings.extra_revision_price)
+          }
+          onCommit={(value) => onSave({ extra_revision_price: value })}
         />
       </div>
       <h3 className="sa-subhead">Processing time</h3>
@@ -196,6 +206,37 @@ function NumberField({
     return problem === null ? { value } : { problem };
   };
   return <BlurField {...field} saved={saved} text={String(saved)} read={read} step={step} />;
+}
+
+const AMOUNT = /^\d+(\.\d{1,2})?$/;
+
+/** An amount in the shop's currency, or empty for none. */
+function PriceField({
+  saved,
+  ...field
+}: {
+  label: string;
+  hint: string;
+  saved: number | null;
+  onCommit: (value: number | null) => void;
+}) {
+  const read: Read<number | null> = (text) => {
+    const amount = text.trim();
+    if (amount === "") return { value: null };
+    const value = Number(amount);
+    return AMOUNT.test(amount) && value > 0
+      ? { value }
+      : { problem: "An amount more than 0, with at most two decimals." };
+  };
+  return (
+    <BlurField
+      {...field}
+      saved={saved}
+      text={saved == null ? "" : String(saved)}
+      read={read}
+      step={0.01}
+    />
+  );
 }
 
 function TextField({

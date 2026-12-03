@@ -31,6 +31,7 @@ const EDITABLE: ReadonlySet<OrderStatus> = new Set([
   "changes_requested",
   "question",
   "awaiting_seller",
+  "extra_revision_requested",
 ]);
 
 const WAITING_ON_BUYER: ReadonlySet<OrderStatus> = new Set([
@@ -90,8 +91,9 @@ export function mockupLock(order: Order): string | null {
 export function revisionLine(order: Order, free: number): string {
   if (order.proofs_sent.length === 0) return "Free until the first proof is sent.";
   const revision = order.revisions_used + 1;
-  return revision <= free
-    ? `Sending the result uses revision ${revision} of ${free} free.`
+  if (revision <= free) return `Sending the result uses revision ${revision} of ${free} free.`;
+  return revision === free + 1
+    ? `Sending the result uses revision ${revision}, the first past the ${free} free, at no extra cost.`
     : `Sending the result uses revision ${revision}, past the ${free} free.`;
 }
 

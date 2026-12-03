@@ -45,6 +45,7 @@ PLACEHOLDERS: Final = frozenset(
         "reply_within",
         "shop_name",
         "photo_problem",
+        "extra_revision_price",
     }
 )
 """design.md, *Buyer messages › Placeholders*."""

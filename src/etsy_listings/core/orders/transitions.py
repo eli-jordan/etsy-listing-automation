@@ -40,14 +40,22 @@ Deadline = Literal["reminder", "print_anyway"]
 PrintifyStatus = Literal["on_hold", "in_production"]
 
 _EDITABLE: Final[frozenset[Status]] = frozenset(
-    {"awaiting_review", "proof_ready", "changes_requested", "question", "awaiting_seller"}
+    {
+        "awaiting_review",
+        "proof_ready",
+        "changes_requested",
+        "question",
+        "awaiting_seller",
+        "extra_revision_requested",
+    }
 )
 """Where the seller, or a classified change request, can start a design run on the order's
-versions."""
+versions. **Make it anyway** on an extra revision request is an edit run from here."""
 _WAITING_ON_BUYER: Final[frozenset[Status]] = frozenset({"proof_sent", "silent", "reminder_sent"})
 _REPLYABLE: Final[frozenset[Status]] = _WAITING_ON_BUYER | frozenset(
-    {"question", "awaiting_seller"}
+    {"question", "awaiting_seller", "extra_revision_requested"}
 )
+"""A buyer may write again while the seller has yet to answer: approve after all, or ask."""
 _PAST_CANCELLING: Final[frozenset[Status]] = frozenset(
     {"in_production", "shipped", "closed", "cancelled"}
 )
@@ -234,8 +242,8 @@ def reply_classified(
     settings: CustomDesignsSettings,
 ) -> Order:
     """A buyer reply as the design agent classified it; a note changes nothing. A change request
-    past ``free_revisions`` waits on the seller: design.md doesn't yet say what a third one does
-    (plan, *Follow-ups*), and presentation shows it as Buyer asked a question."""
+    is made while :func:`revision_is_made` says so; a later one waits on the seller as an
+    extra revision request (design.md, *Revise*)."""
     if classification == "note":
         return store.require(receipt)
 
@@ -244,10 +252,24 @@ def reply_classified(
             return _approve_latest_proof(order)
         if classification == "question":
             return _to(order, "question", deadlines=None)
-        within = order.revisions_used < settings.free_revisions
-        return _to(order, "changes_requested" if within else "awaiting_seller", deadlines=None)
+        made = revision_is_made(order, settings)
+        return _to(
+            order, "changes_requested" if made else "extra_revision_requested", deadlines=None
+        )
 
     return _move(store, receipt, "reply_classified", at, decide, classification=classification)
+
+
+def revision_is_made(order: Order, settings: CustomDesignsSettings) -> bool:
+    """Whether the buyer's next change request starts an edit on its own: every free revision,
+    and the first past them, which the revised proof says comes at no additional cost.
+    ``revisions_used`` counts the revised proofs already sent."""
+    return order.revisions_used <= settings.free_revisions
+
+
+def is_first_extra_revision(order: Order, settings: CustomDesignsSettings) -> bool:
+    """The next revised proof is the first past the free ones."""
+    return order.revisions_used == settings.free_revisions
 
 
 def question_answered(

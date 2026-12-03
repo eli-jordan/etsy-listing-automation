@@ -2,9 +2,8 @@
 (technical design, *Orders › Statuses*; interactions, *Order statuses* and
 *The order page › Next card*).
 
-design.md's internal states fold into the shorter list the Order statuses
-frame proposes. That list is still open for review (plan, *Follow-ups*), so
-this module follows interactions.md until it is agreed.
+design.md's internal states fold into the shorter list in interactions.md,
+*Order statuses*.
 """
 
 from __future__ import annotations
@@ -18,6 +17,7 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
 from etsy_listings.core.orders.model import Order, Status
+from etsy_listings.core.orders.transitions import is_first_extra_revision
 
 Group = Literal["needs_you", "waiting", "done"]
 """The Custom orders page's groups, in order; the nav badge counts ``needs_you``."""
@@ -31,7 +31,15 @@ _STAGE: Final[dict[Status, int]] = {
     **dict.fromkeys(("paid", "photo_check", "needs_photo", "cancelled"), _PHOTO),
     **dict.fromkeys(("generating", "awaiting_review", "proof_ready", "changes_requested"), _PROOF),
     **dict.fromkeys(
-        ("proof_sent", "silent", "reminder_sent", "question", "awaiting_seller"), _APPROVAL
+        (
+            "proof_sent",
+            "silent",
+            "reminder_sent",
+            "question",
+            "awaiting_seller",
+            "extra_revision_requested",
+        ),
+        _APPROVAL,
     ),
     **dict.fromkeys(("approved", "finishing", "on_hold_in_printify", "in_production"), _PRINTING),
     **dict.fromkeys(("shipped", "closed"), _SHIPPED),
@@ -40,18 +48,13 @@ _STAGE: Final[dict[Status, int]] = {
 """A blocked order shows the stage of the step it stopped in instead."""
 
 _LABEL: Final[dict[Status, str]] = {
-    # interactions: Generating "leaves when the print file is ready", so the print-file steps
-    # fold into it (still open in the Order statuses frame).
-    **dict.fromkeys(
-        ("paid", "photo_check", "generating", "changes_requested", "approved", "finishing"),
-        "Generating",
-    ),
+    **dict.fromkeys(("paid", "photo_check", "generating", "changes_requested"), "Generating"),
+    **dict.fromkeys(("approved", "finishing"), "Preparing print"),
     "needs_photo": "Needs a clearer photo",
     **dict.fromkeys(("awaiting_review", "proof_ready"), "Pick a proof"),
     **dict.fromkeys(("proof_sent", "silent", "reminder_sent"), "Proof sent"),
-    # A change request past the free revisions waits on the seller as a question until
-    # design.md decides what a third one does (plan, PR 14).
     **dict.fromkeys(("question", "awaiting_seller"), "Buyer asked a question"),
+    "extra_revision_requested": "Extra revision requested",
     "on_hold_in_printify": "Approve in Printify",
     "in_production": "In production",
     **dict.fromkeys(("shipped", "closed"), "Shipped"),
@@ -66,6 +69,7 @@ _NEEDS_YOU: Final[frozenset[Status]] = frozenset(
         "proof_ready",
         "question",
         "awaiting_seller",
+        "extra_revision_requested",
         "on_hold_in_printify",
         "blocked",
     }
@@ -109,6 +113,9 @@ class NextCard(_Frozen):
     primary: NextAction | None = None
     secondary: list[NextTool] = []
     print_file: PrintFileFix | None = None
+    make_anyway: bool = False
+    """**Make it anyway** on an extra revision request: an edit run on the buyer's change
+    request, once they have paid or the seller waives the price."""
     reminder_at: datetime | None = None
     print_anyway_at: datetime | None = None
     """While waiting on the buyer: when the reminder is drafted and the proof prints anyway (P5)."""
@@ -194,16 +201,23 @@ def _pick_card(order: Order, name: str, settings: CustomDesignsSettings) -> Next
         )
     revision = order.revisions_used + 1
     free = settings.free_revisions
-    uses = (
-        f"Sending it uses {revision} of {_possessive(name)} {free} free revisions."
-        if revision <= free
-        else f"{name} has used the {free} free revisions, so this one is extra."
-    )
+    first_extra = is_first_extra_revision(order, settings)
+    if revision <= free:
+        uses = f"Sending it uses {revision} of {_possessive(name)} {free} free revisions."
+    elif first_extra:
+        uses = (
+            f"{name} has used the {free} free revisions. The message says this one comes at no "
+            "additional cost, but further revisions will cost extra."
+        )
+    else:
+        uses = f"{name} has used the {free} free revisions, so this one is extra."
     return NextCard(
         title=f"Check revision {revision}, then send it to {name}",
         body=f"Revision {revision} answers {_possessive(name)} change request. {uses}",
         primary=NextAction(
-            label=f"Send revision {revision} for approval", does="etsy", message="revised-proof"
+            label=f"Send revision {revision} for approval",
+            does="etsy",
+            message="extra-revised-proof" if first_extra else "revised-proof",
         ),
         secondary=[_EDIT_AGAIN, _ADJUST_MOCKUP],
     )
@@ -252,30 +266,32 @@ def _question_card(_order: Order, name: str, _settings: CustomDesignsSettings) -
     )
 
 
-def _another_change_card(_order: Order, name: str, settings: CustomDesignsSettings) -> NextCard:
+def _extra_revision_card(order: Order, name: str, settings: CustomDesignsSettings) -> NextCard:
+    """Payment is manual: the seller sends a custom order on Etsy, then makes the revision."""
+    price = "the extra revision price" if settings.extra_revision_price else "a small fee"
     return NextCard(
-        title=f"{name} asked for another change",
-        body=f"{name} has used the {settings.free_revisions} free revisions and asked for "
-        "another change. Answer on Etsy, or edit the design again.",
-        primary=NextAction(label="Answer on Etsy", does="etsy"),
-        secondary=[_EDIT_AGAIN],
+        title=f"{name} asked for an extra revision",
+        body=f"{name} has had {order.revisions_used} revisions, past the "
+        f"{settings.free_revisions} free ones and the extra one at no cost, and asked for "
+        "another change. Reply with the price: the message says "
+        f"another revision costs {price} and that you'll send a custom order on Etsy to pay "
+        f"for it. Once {name} has paid, make it.",
+        primary=NextAction(label="Reply with price", does="etsy", message="extra-revision-price"),
+        make_anyway=True,
     )
 
 
-def _print_file_card(_order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
-    return NextCard(
-        title="Making the print file",
-        body=f"{name} approved the proof. The app upscales the design, removes the background "
-        "and checks the print area, then creates the Printify order on hold.",
-        primary=_GENERATING_NOW,
+def _preparing_print_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+    step = (
+        "The app upscales the design, removes the background and checks the print area, then "
+        "creates the Printify order on hold."
+        if order.status == "approved"
+        else "The print file is ready. The app uploads it and creates the Printify order on hold."
     )
-
-
-def _creating_card(_order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
     return NextCard(
-        title="Creating the Printify order",
-        body="The print file is ready. The app uploads it and creates the Printify order on hold.",
-        primary=_GENERATING_NOW,
+        title="Approved: making the print file",
+        body=f"{name} approved the proof. {step}",
+        primary=NextAction(label="Preparing print…", does="wait"),
     )
 
 
@@ -383,9 +399,10 @@ _CARDS: Final[dict[Status, Callable[[Order, str, CustomDesignsSettings], NextCar
     "silent": _waiting_card,
     "reminder_sent": _waiting_card,
     "question": _question_card,
-    "awaiting_seller": _another_change_card,
-    "approved": _print_file_card,
-    "finishing": _creating_card,
+    "awaiting_seller": _question_card,
+    "extra_revision_requested": _extra_revision_card,
+    "approved": _preparing_print_card,
+    "finishing": _preparing_print_card,
     "on_hold_in_printify": _printify_card,
     "in_production": _production_card,
     "shipped": _shipped_card,

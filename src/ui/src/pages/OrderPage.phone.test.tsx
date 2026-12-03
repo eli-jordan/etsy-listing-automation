@@ -157,6 +157,7 @@ describe("sending on a phone", () => {
           body: "It is on hold.",
           primary: { label: "Approve in Printify", does: "printify" },
           secondary: [],
+          make_anyway: false,
         },
       },
     });

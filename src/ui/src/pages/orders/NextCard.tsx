@@ -10,6 +10,7 @@ import {
   finishDesignRun,
   printAnyway,
   retryOrder,
+  startDesignRun,
   startPrintFileSession,
   supplyPrintFile,
   type NextAction,
@@ -17,6 +18,7 @@ import {
 } from "../../api/orders";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
+import { changeRequest } from "./tools";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 
 type Does = NextAction["does"];
@@ -59,7 +61,7 @@ export function NextCard({
   phone?: boolean;
 }) {
   const { order } = page;
-  const { title, body, primary, secondary } = page.presentation.next;
+  const { title, body, primary, secondary, make_anyway: makeAnyway } = page.presentation.next;
   // Kept with the card it was opened from, like the hand-off note below.
   const [opened, setOpened] = useState<{ does: Does; on: string } | null>(null);
   // The card it was handed over on: a live update to another card drops the note.
@@ -72,6 +74,16 @@ export function NextCard({
     if (retrying) return;
     setRetrying(true);
     void act(() => retryOrder(order.receipt)).finally(() => setRetrying(false));
+  }
+
+  // An extra revision request: the edit runs on the buyer's own words, as the Design editor's
+  // notes start from them.
+  const [making, setMaking] = useState(false);
+  function makeIt() {
+    if (making) return;
+    setMaking(true);
+    const run = { job: "edit" as const, notes: changeRequest(page) };
+    void act(() => startDesignRun(order.receipt, run)).finally(() => setMaking(false));
   }
 
   function press({ does, message, url }: NextAction) {
@@ -91,7 +103,7 @@ export function NextCard({
         <h2 className="ox-next__title">{title}</h2>
         <p className="ox-next__body">{body}</p>
       </div>
-      {(primary || secondary.length > 0) && (
+      {(primary || secondary.length > 0 || makeAnyway) && (
         <div className="ox-next__actions">
           {primary && (
             <button
@@ -102,6 +114,11 @@ export function NextCard({
             >
               {fromComputer ? <DesktopIcon aria-hidden="true" /> : ICON[primary.does]}
               {fromComputer ? "Send from your computer" : primary.label}
+            </button>
+          )}
+          {makeAnyway && (
+            <button type="button" className="btn btn-secondary" disabled={making} onClick={makeIt}>
+              Make it anyway
             </button>
           )}
           {secondary.map((tool) => (

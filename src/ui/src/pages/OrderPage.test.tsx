@@ -126,6 +126,53 @@ describe("the Next card", () => {
     expect(await screen.findByRole("button", { name: "Generating…" })).toBeDisabled();
   });
 
+  it("shows Preparing print as a disabled wait", async () => {
+    renderOrder(
+      withCard(
+        {
+          title: "Approved: making the print file",
+          primary: { label: "Preparing print…", does: "wait" },
+          secondary: [],
+        },
+        { status: "finishing" },
+      ),
+    );
+
+    expect(await screen.findByRole("button", { name: "Preparing print…" })).toBeDisabled();
+  });
+
+  it("offers Reply with price and makes an extra revision anyway from the buyer's words", async () => {
+    const asked = "Could the collar be red after all?";
+    const extra = withCard(
+      {
+        title: "Hannah asked for an extra revision",
+        primary: { label: "Reply with price", does: "etsy", message: "extra-revision-price" },
+        secondary: [],
+        make_anyway: true,
+      },
+      { status: "extra_revision_requested", revisions_used: 3 },
+    );
+    extra.timeline = [
+      orderEvent("buyer_message", { message_id: "m9", text: asked }),
+      orderEvent("app", { classified: ["m9"], classification: "changes" }),
+    ];
+    const back = withCard({ title: "The design agent is working", make_anyway: false });
+    const start = vi
+      .spyOn(ordersApi, "startDesignRun")
+      .mockResolvedValue({ kind: "done", page: back });
+    renderOrder(extra);
+
+    const card = await screen.findByRole("region", { name: "Next step" });
+    expect(within(card).getByRole("button", { name: "Reply with price" })).toBeEnabled();
+    await userEvent.click(within(card).getByRole("button", { name: "Make it anyway" }));
+
+    expect(start).toHaveBeenCalledWith(RECEIPT, { job: "edit", notes: asked });
+    expect(
+      await screen.findByRole("heading", { name: "The design agent is working" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make it anyway" })).not.toBeInTheDocument();
+  });
+
   it.each(["In production", "Cancelled"])("shows %s with no button", async (title) => {
     renderOrder(withCard({ title, body: "Nothing to do.", primary: null, secondary: [] }));
 
