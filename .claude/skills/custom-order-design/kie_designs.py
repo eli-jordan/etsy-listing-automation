@@ -56,6 +56,8 @@ LOCK_FILE = "ledger.lock"
 LOCK_WAIT_SECONDS = 30
 LOCK_STALE_SECONDS = 120
 LOCK_POLL_SECONDS = 0.1
+BASE_URL_ENV = "KIE_BASE_URL"
+"""Another host serving Kie's API, such as a test's fake Kie server; unset, Kie.ai."""
 KEY_HEX = "#FF00FF"  # magenta: a green key cuts holes in green eyes (design.md, Generation)
 CENTS = 4
 BLANK_RUN = re.compile(r"\n{3,}")
@@ -364,8 +366,17 @@ def say(message: str) -> None:
     sys.stdout.write(f"{message}\n")
 
 
+def use_base_url() -> None:
+    """Points the Kie calls at ``KIE_BASE_URL`` when it is set."""
+    base = os.environ.get(BASE_URL_ENV, "").rstrip("/")
+    if base:
+        kie.API = f"{base}/api/v1"
+        kie.UPLOAD = f"{base}/api/file-stream-upload"
+
+
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(argv)
+    use_base_url()
     try:
         run_command(args)
     except (BudgetError, kie.KieError, OSError, ValueError) as error:

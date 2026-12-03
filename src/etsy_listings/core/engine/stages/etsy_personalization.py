@@ -42,6 +42,11 @@ ETSY_TYPES: Final = {"photo": "unlabeled_upload", "text": "text_input", "choice"
 """One photo is ``unlabeled_upload``: ``labeled_upload`` needs two slots or
 more (spike 8). ``dropdown`` was not measured by the spike."""
 
+PHOTO_FILES: Final = 1
+"""One upload slot per photo question. Etsy refuses an upload question with no
+``max_allowed_files`` ("validations: cannot be less than 2 items"), as the first
+real custom deploy measured on 2026-12-03."""
+
 GENERATED_KEY: Final = "personalization"
 
 
@@ -54,6 +59,7 @@ class AppliedQuestion(BaseModel):
     text: str
     required: bool
     max_length: int | None = None
+    max_files: int | None = None
     options: tuple[str, ...] = ()
 
 
@@ -76,6 +82,7 @@ class EtsyPersonalizationDesired:
                 question_text=question.text,
                 required=question.required,
                 max_allowed_characters=question.max_length,
+                max_allowed_files=question.max_files,
                 options=tuple(PersonalizationOption(label=label) for label in question.options),
             )
             for question in self.personalization.questions
@@ -170,6 +177,7 @@ def _question(question: CustomQuestion) -> AppliedQuestion:
         text=question.label,
         required=question.required,
         max_length=question.text_limit,
+        max_files=PHOTO_FILES if question.type == "photo" else None,
         options=tuple(question.options),
     )
 

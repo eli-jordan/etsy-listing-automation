@@ -106,6 +106,20 @@ def test_an_order_the_seller_approved_in_printify_moves_to_in_production(
     assert etsy.shipments_sent == []
 
 
+def test_an_order_printify_is_still_costing_stays_on_hold(
+    store: OrderStore, printify: FakePrintifyOrderClient, etsy: FakeEtsyReceiptClient
+) -> None:
+    """``cost-calculation`` comes before ``on-hold`` on a real API order (2026-12-03); it is
+    not the seller's approval."""
+    live = printify.get_order(SHOP_ID, PRINTIFY_ORDER)
+    assert live is not None
+    printify.seed_order(SHOP_ID, live.model_copy(update={"status": "cost-calculation"}))
+
+    _follow(store, printify, etsy)
+
+    assert store.require(RECEIPT).status == "on_hold_in_printify"
+
+
 def test_tracking_is_pushed_once_per_distinct_number_when_printify_repeats_it(
     store: OrderStore, printify: FakePrintifyOrderClient, etsy: FakeEtsyReceiptClient
 ) -> None:

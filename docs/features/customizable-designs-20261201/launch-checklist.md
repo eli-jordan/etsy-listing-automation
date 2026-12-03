@@ -30,6 +30,15 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
   `uv run --project <repo> python <repo>/.claude/skills/custom-order-design/kie_designs.py --help`
   from the workspace. Write down how the project finds the skill (a link, a copy, or a
   setting).
+  - 2026-12-03, the local real-T3 e2e run (`E2E_REAL_T3=1`, throwaway project): a
+    `.claude/skills` directory junction to the repo's skills is found. The skill then
+    reads REPO as the workspace (the folder holding the `.claude` it sees), where
+    `uv run --project` fails, so the project also needs a note naming the repo; the run
+    used a `CLAUDE.md` line. Neither `etsy-listings` nor `t3` is on a T3 session's PATH on
+    this machine, and the design CLI defaults to `localhost:8000`: the run set `PATH`,
+    `ETSY_LISTINGS_SERVER` and `KIE_*` in the project's `.claude/settings.json` `env`,
+    which T3's Claude sessions honour. With that, real photo-check, generate and classify
+    runs (Claude Sonnet 5.5) finished in 32, 51 and 24 s.
 - [ ] **The unattended runtime mode** (spike 10 follow-up): which T3 runtime mode runs a
   design agent without the seller watching, and without full access. Write down the mode
   and where it is set.
@@ -67,6 +76,8 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
    working Vulkan GPU and has no CPU mode, so without one every print file blocks (PR 16,
    [upscaler-spike.md](upscaler-spike.md)). The seller's RTX 3070 works, at about 20 s
    per design. `print/print.png` passes the print gates.
+   - 2026-12-03: the local real-T3 e2e run upscaled with the pinned Real-ESRGAN on the
+     RTX 3070 and its print file passed the checks, within one `print_files` tick (≤70 s).
 8. [ ] **The Printify order on hold, approved, shipped** (PR 17):
    - Printify accepts the order with no `email` or `phone` in `address_to`, since Etsy
      gives no buyer email;
@@ -78,6 +89,11 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
      `searchKey=<app_order_id>` link was never tried on the dashboard;
    - the statuses pending → on-hold → in-production → fulfilled arrive as the job reads
      them, and `delivered_at` fills so the order closes.
+   - 2026-12-03, the custom deploy e2e's one real order (6b1132a4d9c20cb6c40663dd, to
+     "etsy-listings e2e -- cancel", cancelled): Printify accepted it with no email or
+     phone and the upload's URL, on the profile's provider; it read `pending`, then
+     `cost-calculation`, then `on-hold`. The app now treats `cost-calculation` like
+     `pending`.
 9. [ ] **Tracking on Etsy**, with the carrier Etsy shows. The carrier map's names (`UPS`,
    `DHL eCommerce`, `USPS`, `FedEx`, `DHL`) are unverified, since Etsy's docs list none.
    Compare them with one read-only `getShippingCarriers?origin_country_iso=US` call or
@@ -100,6 +116,9 @@ backups*; ADR-0063).
   order, and watch the order and the next Etsy sync. Until then the retention step stays
   as designed. If deleting breaks the order or the sync, the step changes: keep the
   product, or delete it at another point.
+  - 2026-12-03: the e2e order's product was deleted while the order was still being
+    costed; the order still reached `on-hold` and cancelled normally. The next Etsy sync
+    was not watched.
 - [ ] **The first rewrite against the real repository.** A restic test on a temporary
   repository on Windows shows the relative patterns (`orders/<receipt>/photo` and so
   on) take the files out of every snapshot. After the first real retention run, the

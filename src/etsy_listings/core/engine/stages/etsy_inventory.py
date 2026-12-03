@@ -42,6 +42,9 @@ COLOUR_PROPERTY: Final = 514
 names ("Blue Jean"), which Etsy's colour list lacks (spike 8)."""
 
 QUANTITY: Final = 999
+"""Per size and colour, as on the listings Printify creates: with no
+``quantity_on_property`` Etsy reads one shared stock of 999 for the whole
+listing (the first real custom deploy, 2026-12-03)."""
 SKU_LENGTH: Final = 32
 """Etsy's limit on a SKU."""
 
@@ -173,7 +176,9 @@ def _write(desired: EtsyInventoryDesired, readiness_state_id: int) -> InventoryW
         for offer in desired.inventory.offers
     )
     both = (SIZE_PROPERTY, COLOUR_PROPERTY)
-    return InventoryWrite(products=products, price_on_property=both, sku_on_property=both)
+    return InventoryWrite(
+        products=products, price_on_property=both, quantity_on_property=both, sku_on_property=both
+    )
 
 
 def _prices(inventory: AppliedEtsyInventory) -> dict[tuple[str, str], Money]:
