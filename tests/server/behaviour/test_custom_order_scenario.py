@@ -22,7 +22,7 @@ from PIL import Image
 
 from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
-from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version, photo_crop
+from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.etsy.receipts import Receipt, ShipmentRequest
 from etsy_listings.core.clients.t3 import T3Client
@@ -103,7 +103,7 @@ class Loop:
         self.clients.uploads.update({p.photo_url: _jpeg() for p in photos if p.photo_url})
         agent = DesignAgent(
             {
-                "photo-check": self._cropped,
+                "photo-check": lambda _run: t3_completed({"summary": "One dog, sharp."}),
                 "generate": self._version("Likeness ok"),
                 "classify": self._classify,
                 "edit": self._version("Collar now red"),
@@ -121,10 +121,6 @@ class Loop:
         self.api = TestClient(app, headers={"X-Extension-Version": BUILD})
         self.jobs = {job.name: job for job in custom_design_jobs(workspace, factories)}
         self.runs = DesignRuns(workspace, T3Client(self.clients.cli_host))
-
-    def _cropped(self, run: str) -> ProcessResult:
-        photo_crop(self.workspace, run, key_design(), None)
-        return t3_completed({"summary": "One dog, sharp."})
 
     def _version(self, verdict: str) -> Any:
         def save(run: str) -> ProcessResult:

@@ -50,7 +50,6 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import Classification, TransitionRefusedError
 from etsy_listings.core.orders.transitions import RunJob as DesignJob
-from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -669,10 +668,6 @@ def _apply_completed(store: OrderStore, record: RunRecord, result: ThreadRun, at
     if record.job == "photo-check":
         # What ``design photo-crop`` saved wins over the output's copy (plan PR 8b).
         problem = record.photo_problem or _output_text(result.output, "photo_problem")
-        if problem is None and _crop_missing(store, receipt):
-            # The generate run would design from a crop that isn't there.
-            transitions.blocked(store, receipt, cause="run_failed", detail=_NO_CROP, at=at)
-            return
         transitions.photo_checked(store, receipt, problem=problem, at=at)
     elif not record.versions:
         transitions.blocked(store, receipt, cause="run_failed", detail=_NO_VERSIONS, at=at)
@@ -680,17 +675,6 @@ def _apply_completed(store: OrderStore, record: RunRecord, result: ThreadRun, at
         transitions.run_finished(store, receipt, at=at, current=record.versions[0])
 
 
-def _crop_missing(store: OrderStore, receipt: int) -> bool:
-    """The buyer sent a photo and the check saved no crop of it."""
-    photo = f"{layout.ORDER_PHOTO_DIR}/"
-    sent = any(answer.startswith(photo) for answer in store.require(receipt).answers.values())
-    crop = store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR / layout.ORDER_CROP_FILE
-    return sent and not crop.is_file()
-
-
-_NO_CROP: Final = (
-    "The photo check ended without saving a crop or saying what's wrong with the photo."
-)
 _NO_VERSIONS: Final = "The design run ended without saving a version."
 
 

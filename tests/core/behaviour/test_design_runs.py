@@ -432,25 +432,6 @@ def test_a_generate_run_that_saved_no_version_blocks_the_order(
     assert order.blocked_reason.detail == "The design run ended without saving a version."
 
 
-def test_a_photo_check_that_saved_no_crop_of_the_buyer_s_photo_blocks_the_order(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
-    OrderStore(workspace).update(
-        RECEIPT, lambda o: o.model_copy(update={"answers": {"photo": "photo/1.jpg"}})
-    )
-    queue = _queue(workspace, DesignAgent({"photo-check": _photo_ok}))
-    started.append(queue)
-    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
-
-    _run_until_idle(queue)
-
-    order = OrderStore(workspace).require(RECEIPT)
-    assert (order.status, order.blocked_reason and order.blocked_reason.cause) == (
-        "blocked",
-        "run_failed",
-    )
-
-
 def test_a_run_whose_thread_raises_ends_failed_instead_of_starting_again(
     workspace: Workspace, started: list[DesignRuns]
 ) -> None:
