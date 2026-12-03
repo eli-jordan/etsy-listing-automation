@@ -266,7 +266,18 @@ a workspace whose `.env` carries the credentials:
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e
 E2E_REAL_AI=1 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_ai_run_e2e.py   # with signed-in Codex/Claude
 ETSY_LISTINGS_ROOT=/path/to/workspace uv run pytest -m e2e tests/e2e/test_phase3_publish_e2e.py::test_the_full_cycle_from_nothing_to_a_media_complete_draft   # the Phase 3 journey alone
+E2E_REAL_T3=1 env -u ETSY_LISTINGS_ROOT uv run pytest -m e2e -s tests/e2e/test_custom_design_real_t3_e2e.py   # a custom order's design runs through real T3 Code (local only)
+gh workflow run e2e --ref <branch> -f k=test_custom_deploy_e2e   # one part of the layer on GitHub
+gh workflow run e2e --ref <branch> -f real_printify_order=true   # also a real Printify order, cancelled at once
 ```
+
+The custom deploy e2e deploys a custom listing to a real Etsy draft, compares it
+field by field with one of the shop's Printify-created listings (uploaded as the
+`e2e-artifacts` artifact), and orders from it. Its Printify order is faked unless
+`real_printify_order` is on: Printify can't delete an order, so turn it on only when
+the Printify order code changes and before launch. The real-T3 run needs T3 Code
+running and a Vulkan GPU, uses a throwaway T3 project and a local fake Kie, and
+spends nothing.
 
 Each live case arranges its own state. The Phase 3 publish cycle is one
 journey whose milestones (first apply, idempotent plan, media order, videos,
