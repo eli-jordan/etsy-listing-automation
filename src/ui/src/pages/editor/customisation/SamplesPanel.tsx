@@ -5,6 +5,7 @@ import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useCallback, useEffect, useState } from "react";
+import { listTemplates } from "../../../api/calibrator";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
 import { listingDesign, mockupPreviewUrl } from "../../../api/mockupPreviews";
 import {
@@ -21,6 +22,8 @@ import {
   saveSample,
 } from "../../../api/samples";
 import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
+import { covered } from "../../../mockups/templateColours";
+import type { TemplateSummary } from "../../../types";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
 
@@ -70,6 +73,8 @@ export function SamplesPanel({
       live = false;
     };
   }, [listing]);
+
+  const templates = useTemplates();
 
   // The run's proofs land while it works, and nothing pushes them: look again meanwhile.
   useEffect(() => {
@@ -138,7 +143,7 @@ export function SamplesPanel({
 
   const samples = page?.samples ?? [];
   const current = samples.find((s) => s.id === selected) ?? samples[0];
-  const colour = colours[0] ?? null;
+  const colour = mockupColour(templates, custom, colours);
   const items = lightboxItems(listing, samples, custom, colour);
   const blank = (): SampleDraft => ({
     id: null,
@@ -518,6 +523,34 @@ function mockupOf(
   const design = listingDesign(listing, `samples/${s.id}/${proofFile(proof)}`);
   const url = mockupPreviewUrl(design, choice.template, colour, choice.position ?? null);
   return `${url}&v=${encodeURIComponent(proof.made_at)}`;
+}
+
+/** The mockup templates, for the colours each has a photo for; none until they load. */
+function useTemplates(): TemplateSummary[] {
+  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
+  useEffect(() => {
+    let live = true;
+    listTemplates().then(
+      (loaded) => live && setTemplates(loaded),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  return templates;
+}
+
+/** The colour proofs are mocked up in: the first listing colour the proof mockup's template
+ * has a photo for, as the picker previews it, else the first colour. */
+function mockupColour(
+  templates: TemplateSummary[],
+  custom: CustomListing,
+  colours: string[],
+): string | null {
+  const template = templates.find((t) => t.name === custom.proof_mockup?.template);
+  const photographed = template ? covered(template, colours) : [];
+  return photographed[0] ?? colours[0] ?? null;
 }
 
 /** A listing colour as the lightbox names it: `blue-jean` → "Blue Jean". */
