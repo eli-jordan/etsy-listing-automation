@@ -5,6 +5,8 @@ from typing import Literal, override
 
 from pydantic import BaseModel, ConfigDict
 
+# jscpd:ignore-start -- S05/S07: the Etsy stages import the same engine names; a shared
+# re-export would hide each stage's dependencies.
 from etsy_listings.core.clients.etsy.models import Listing as EtsyListing
 from etsy_listings.core.clients.etsy.shopcatalog import EtsyShopCatalog
 from etsy_listings.core.engine.change import (
@@ -29,6 +31,8 @@ from etsy_listings.core.engine.stages.gates import (
     check_garment_profile_chosen,
     concrete_description,
 )
+
+# jscpd:ignore-end -- dependencies stay explicit in each stage.
 
 NO_SHOP_CONSEQUENCE = "this listing's copy and settings cannot be patched on Etsy"
 
