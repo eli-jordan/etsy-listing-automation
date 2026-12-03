@@ -106,14 +106,11 @@ def app_options() -> dict[str, Any]:
         def untouched(_run: str) -> Any:
             return t3_completed({"summary": "Nothing saved."})
 
+        agent = DesignAgent({"edit": edit, "generate": untouched, "photo-check": untouched})
         host = ScriptedCliHost(
             installed={"t3": T3_PATH},
-            managed={
-                ("thread", "start"): DesignAgent(
-                    {"edit": edit, "generate": untouched, "photo-check": untouched}
-                )
-            },
-            runs={("thread", "show"): t3_shown()},
+            managed={("thread", "start"): agent},
+            runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
         )
         runs = DesignRuns(workspace, T3Client(host))
         return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)

@@ -298,10 +298,23 @@ function RunBar({
         {working ? "Generating…" : "Generate"}
       </button>
       {working ? (
-        <span className="ls-busy" role="status">
-          <span className="ls-busy__dot" aria-hidden="true" />
-          {count} × {proofs} proofs
-        </span>
+        <>
+          <span className="ls-busy" role="status">
+            <span className="ls-busy__dot" aria-hidden="true" />
+            {count} × {proofs} proofs
+          </span>
+          {page.run?.link && (
+            <a
+              className="le-link"
+              href={page.run.link}
+              target="_blank"
+              rel="noreferrer"
+              title="Opens this run's T3 thread while it works"
+            >
+              Agent session <ArrowSquareOutIcon aria-hidden="true" />
+            </a>
+          )}
+        </>
       ) : (
         <SessionLink session={page.session} disabled={count === 0} onOpen={onSession} />
       )}

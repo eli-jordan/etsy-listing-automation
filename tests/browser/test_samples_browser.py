@@ -37,7 +37,7 @@ from tests.support.orders import (
     seed_custom_orders,
     use_folded_shirt_photos,
 )
-from tests.support.t3 import T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
+from tests.support.t3 import LINK, T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
 
 pytestmark = pytest.mark.browser
 
@@ -114,10 +114,11 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
             return t3_completed({"summary": "Nothing saved."})
 
         jobs = {"samples": make_samples, "generate": untouched, "photo-check": untouched}
+        agent = DesignAgent(jobs)
         host = ScriptedCliHost(
             installed={"t3": T3_PATH},
-            managed={("thread", "start"): DesignAgent(jobs)},
-            runs={("thread", "show"): t3_shown()},
+            managed={("thread", "start"): agent},
+            runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
         )
         runs = DesignRuns(workspace, T3Client(host))
         return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
@@ -147,6 +148,10 @@ def test_a_sample_added_then_generated_shows_its_proofs(
     strip.get_by_role("option", name="Golden, BISCUIT").get_by_text("Not run").wait_for()
     dock.get_by_role("button", name="Generate").click()
     dock.get_by_role("status").filter(has_text="1 × 2 proofs").wait_for()
+    # Once the app finds the run's T3 thread, its session opens while the run works.
+    session = dock.get_by_role("link", name="Agent session")
+    session.wait_for(timeout=20_000)
+    assert session.get_attribute("href") == LINK
     agent_may_finish.set()
 
     dock.get_by_role("button", name="Open GPT Image 2 design").wait_for(timeout=30_000)

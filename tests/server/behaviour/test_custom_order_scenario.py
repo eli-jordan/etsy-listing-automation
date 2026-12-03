@@ -11,6 +11,7 @@ shipment a UPS Mail Innovations parcel as the shop's real orders carry."""
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -51,7 +52,15 @@ from tests.support.custom_journey import (
     jpeg,
 )
 from tests.support.pipeline import FULL_PRINT_AREA, SIZES, a_catalog
-from tests.support.t3 import T3_PATH, THREAD, DesignAgent, key_design, t3_completed, t3_shown
+from tests.support.t3 import (
+    LINK,
+    T3_PATH,
+    THREAD,
+    DesignAgent,
+    key_design,
+    t3_completed,
+    t3_shown,
+)
 
 LISTING = "western-pet-portrait"
 RECEIPT = 4259189703
@@ -152,7 +161,7 @@ class Loop(CustomOrderApp):
         self.agent = DesignAgent(
             {
                 "photo-check": self._photo_check,
-                "generate": self._version("Likeness ok", GENERATED),
+                "generate": self._generate,
                 "classify": self._classify,
                 "edit": self._edit,
             }
@@ -160,8 +169,9 @@ class Loop(CustomOrderApp):
         clients.cli_host = ScriptedCliHost(
             installed={"t3": T3_PATH},
             managed={("thread", "start"): self.agent, (): self.upscaler},
-            runs={("thread", "show"): t3_shown()},
+            runs={("thread", "list"): self.agent.listed, ("thread", "show"): t3_shown()},
         )
+        self.running_runs: list[dict[str, Any]] = []
         etsy = clients.etsy_listing
         assert isinstance(etsy, FakeEtsyListingClient)
         super().__init__(workspace, clients, etsy, receipt=RECEIPT, extension_dir=extension_dir)
@@ -223,6 +233,19 @@ class Loop(CustomOrderApp):
             return t3_completed({"summary": f"One version: {verdict.lower()}."})
 
         return save
+
+    def _generate(self, run: str) -> ProcessResult:
+        """Works until the order page offers its agent session, noting the page's run then:
+        the seller can open a run's T3 thread while it goes."""
+        for _ in range(600):
+            [shown] = [
+                r for r in self.api.get(f"/api/orders/{RECEIPT}").json()["runs"] if r["id"] == run
+            ]
+            if shown["link"]:
+                break
+            time.sleep(0.05)
+        self.running_runs.append(shown)
+        return self._version("Likeness ok", GENERATED)(run)
 
     def _photo_check(self, run: str) -> ProcessResult:
         """The skill crops the buyer's photo to the dog: the generate run works from it."""
@@ -351,6 +374,13 @@ def _design(loop: Loop) -> str:
     order = loop.store.require(RECEIPT)
     assert [v.id for v in order.versions] == ["v1"]
     assert order.current_version == "v1"
+    [running] = loop.running_runs
+    assert (running["job"], running["state"], running["thread_id"], running["link"]) == (
+        "generate",
+        "running",
+        THREAD,
+        LINK,
+    )
     return "v1"
 
 
@@ -490,7 +520,7 @@ def _statuses(events: list[Event]) -> list[tuple[Any, ...]]:
 
 
 def _timeline(events: list[Event]) -> list[tuple[Any, ...]]:
-    """Every event but the status changes, by what it says."""
+    """Every event but the status changes and the silent reloads, by what it says."""
     said = {
         "order": lambda p: p["title"],
         "buyer_message": lambda p: p.get("message_id") or p.get("classification"),
@@ -499,7 +529,8 @@ def _timeline(events: list[Event]) -> list[tuple[Any, ...]]:
         "app": lambda p: p.get("note") or p.get("step") or p.get("action"),
         "warning": lambda p: p["title"],
     }
-    return [(e.kind, said[e.kind](e.payload)) for e in events if e.kind != "status"]
+    shown = [e for e in events if e.kind not in ("status", "changed")]
+    return [(e.kind, said[e.kind](e.payload)) for e in shown]
 
 
 def _assert_history(events: list[Event]) -> None:

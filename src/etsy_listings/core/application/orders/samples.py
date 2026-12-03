@@ -310,6 +310,7 @@ def _budget(
         "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
         # As an order's run: the order the skill tries providers in.
         "providers": [*shop.providers],
+        "kittl_reserve_per_day": shop.kittl_reserve_per_day,
     }
 
 
@@ -326,16 +327,12 @@ def end_run(  # noqa: PLR0913 -- how the run ended
     error: str | None,
 ) -> RunRecord:
     """A samples run's end changes no status: the panel shows its proofs, summary and error."""
-    ended = {
-        "state": state,
-        "ended_at": at,
-        "thread_id": thread_id,
-        "link": link,
-        "summary": summary,
-        "spend": spend,
-        "error": error,
-    }
-    return update_run(workspace, run_id, lambda record: record.model_copy(update=ended))
+    ended = {"state": state, "ended_at": at, "summary": summary, "spend": spend, "error": error}
+
+    def end(record: RunRecord) -> RunRecord:
+        return record.model_copy(update=ended | record.ended_thread(thread_id, link))
+
+    return update_run(workspace, run_id, end)
 
 
 def add_proof(  # noqa: PLR0913 -- the proof's fields
