@@ -1059,7 +1059,8 @@ approved version 4x with realesrgan-ncnn-vulkan (`core/imaging/realesrgan.py`,
 ADR-0068), cuts out the key colour (`core/imaging/cutout.py`, which the
 etsy-research-design skill's `generate_designs.py` imports) and checks the
 result with `checks.print_gate_problems`: the print-file checks plus a
-semi-transparency share that allows engraving hatching. A passing file becomes
+semi-transparency share under `custom_designs.print_files.semi_transparent_limit`
+(2.5%, which lets engraving hatching through). A passing file becomes
 `print/print.png` and the order moves to `finishing`; a failed step blocks it
 as `print_file` with the step's sentence, and **Retry now** returns it to
 `approved` for the next tick. A `print/supplied.png` from `design print-file`
@@ -1144,12 +1145,18 @@ where its samples live), on a template at a colour
 and a `template_positions`-shaped position, through `saved_scene`; `/artwork`
 serves the file as Position mode draws it under a drag.
 
-**The Chrome extension** (planned, plan PR 15). `src/browser-extension/chrome/` is a local
-client of the app (ADR-0066): its service worker talks to the app on
-localhost, unauthenticated like the rest of the app, through
-`/api/extension/*`, and imports the SPA's generated OpenAPI types so a changed
-endpoint breaks its type check. It only moves messages and attachments between
-Etsy's conversation pages and the app; the seller presses Send.
+**The Chrome extension** (`src/browser-extension/chrome/`, its own npm package). A local
+client of the app (ADR-0066): its service worker is the only part that talks to the app,
+unauthenticated like the rest of the app, through `/api/extension/*`, typed from the SPA's
+generated OpenAPI schema so a changed endpoint breaks its type check. Every Etsy selector
+is in `src/etsy/selectors.ts`. The content script renders the panel in a shadow root on a
+conversation; *Insert proof* attaches through Etsy's file input and fills the reply box,
+and the seller presses Send. The next capture reports a seller message the worker hasn't
+seen to `/sent`, with the inserted kind, before posting the thread to `/messages`. The
+hourly check reads unread conversations in a background tab and marks them unread again.
+`scripts/frontend_gate.py build` builds it after the SPA (`scripts/build_extension.py`:
+Vite into a staging folder, stamped, swapped into the install folder; never on CI), and
+the worker reloads itself when `/api/extension/version` differs from its manifest.
 
 **The extension API** (`server/api/extension.py`). `GET /api/extension/version`
 reads the built extension's stamp from its install folder

@@ -129,12 +129,14 @@ test-browser = "pytest -m browser -n auto --dist worksteal"
 # required, but a separate Vitest project outside production coverage.
 # Skipped, not failed, when npm is not on PATH.
 frontend = "python scripts/frontend_gate.py format lint check:api typecheck test:coverage test:design"
+# G5 (customizable-designs plan): the Chrome extension's own checks, in its package.
+extension = "python scripts/frontend_gate.py --package extension typecheck lint test"
 # Fix, then format (so a fix's output is formatted and E501 is judged on
 # formatted lines), then report what is left. The gates run one after another
 # on purpose: `test` already keeps every core busy, so running lint and the
 # frontend beside it measured no faster (~6.5 min either way) and pushed the
 # slowest subprocess tests past their timeouts.
-check = ["fix", "format", "lint", "test", "frontend"]
+check = ["fix", "format", "lint", "test", "frontend", "extension"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

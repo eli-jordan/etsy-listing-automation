@@ -764,6 +764,10 @@ Scope:
   - the proof through the extension;
   - a change request and a revision;
   - approval;
+  - the print file made on the machine that runs the app: the upscaler needs a
+    working Vulkan GPU and has no CPU mode, so without one every print file
+    blocks (PR 16, upscaler-spike.md). The seller's RTX 3070 works (about 20 s
+    per design);
   - the Printify order on hold, approve, ship;
   - tracking on Etsy;
   - cancelling and refunding the test order.

@@ -15,6 +15,7 @@ production: the seller approves it in Printify (design.md, *Fulfilment*).
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import shutil
 from datetime import UTC, datetime
@@ -25,6 +26,7 @@ from etsy_listings.core.application.orders.printify_orders import (
     cancel_printify_order,
     place_printify_order,
 )
+from etsy_listings.core.config.custom_designs import PrintFileSettings
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.imaging.checks import print_gate_problems
 from etsy_listings.core.imaging.cutout import cut_out
@@ -45,11 +47,14 @@ class _StepFailedError(Exception):
 
 
 def make_print_files(workspace: Workspace, upscaler: Upscaler, *, now: datetime) -> None:
-    """The ``print_files`` job: every approved order's print file, one at a time."""
+    """Steps 1 to 3 of the ``print_files`` job: every approved order's print file, one at a
+    time. An order
+    that moves on meanwhile (cancelled on Etsy while it upscales) keeps its new status."""
     store = OrderStore(workspace)
     for order in store.all():
         if order.status == "approved":
-            make_print_file(workspace, order.receipt, upscaler, at=now)
+            with contextlib.suppress(TransitionRefusedError):
+                make_print_file(workspace, order.receipt, upscaler, at=now)
 
 
 def make_print_file(
@@ -64,7 +69,7 @@ def make_print_file(
     supplied = folder / layout.ORDER_SUPPLIED_PRINT_FILE
     try:
         candidate = supplied if supplied.is_file() else _upscaled_and_cut(order, folder, upscaler)
-        _check(candidate)
+        _check(candidate, workspace.capture_settings().custom_designs.print_files)
     except _StepFailedError as failed:
         return transitions.blocked(store, receipt, cause="print_file", detail=str(failed), at=at)
     printed = folder / layout.ORDER_PRINT_FILE
@@ -97,9 +102,10 @@ def _upscaled_and_cut(order: Order, folder: Path, upscaler: Upscaler) -> Path:
     return cut
 
 
-def _check(candidate: Path) -> None:
+def _check(candidate: Path, settings: PrintFileSettings) -> None:
     try:
-        problems = print_gate_problems(candidate.read_bytes())
+        limit = settings.semi_transparent_limit
+        problems = print_gate_problems(candidate.read_bytes(), semi_limit=limit)
     except RefusedError as exc:
         raise _StepFailedError(str(exc)) from exc
     if problems:

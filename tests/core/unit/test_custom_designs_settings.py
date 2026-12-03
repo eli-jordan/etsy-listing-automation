@@ -28,6 +28,7 @@ def test_an_absent_or_empty_section_takes_the_defaults(text: str) -> None:
     assert custom.design_runs.options == {}
     assert (custom.budget.max_generations, str(custom.budget.max_spend)) == (8, "0.60")
     assert custom.upscaler.model == "realesrgan-x4plus"  # the upscaler spike (plan PR 16)
+    assert custom.print_files.semi_transparent_limit == 0.025  # engraving styles pass
     assert custom.messages == {
         "proof": "common-copy/buyer-message-proof.md",
         "revised-proof": "common-copy/buyer-message-revised-proof.md",
