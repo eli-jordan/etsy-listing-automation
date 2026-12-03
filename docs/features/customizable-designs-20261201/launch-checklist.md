@@ -14,11 +14,17 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
   stays in the seller's Chrome until this stack merges. After the merge, the app's
   start-up build installs the real extension into the same folder. The popup shows the
   app's version, and **Test connection** passes.
-- [ ] **Printify order submission is still Manual** in the store's settings (Settings →
+- [x] **Printify order submission is still Manual** in the store's settings (Settings →
   Order settings → Order submission). No API reads it, and automatic approval sends API
   orders to production.
+  - 2026-12-03, checked read-only in the Printify dashboard: the orders page shows
+    "Approval: Manual", "Routing: Disabled" (so Printify Choice won't reroute) and
+    "Delayed orders: Manual".
 - [ ] **Custom designs settings** on the Admin page (Settings → Custom designs):
-  - T3 project names the workspace's T3 project;
+  - T3 project names the workspace's T3 project, and **T3 project setup** beside it reads
+    Ready. If it lists what's missing, **Set up** writes the skill link, the repo note
+    and the project's `.claude/settings.json` env (technical design, *The T3 project's
+    setup*); anything it can't fix stays listed;
   - Design runs at once is **set to 1**. It ships at 10, the technical design's default
     (plan P9); raise it again only once parallel T3 runs are shown to work (spike 10
     follow-up);
@@ -39,6 +45,11 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
     `ETSY_LISTINGS_SERVER` and `KIE_*` in the project's `.claude/settings.json` `env`,
     which T3's Claude sessions honour. With that, real photo-check, generate and classify
     runs (Claude Sonnet 5.5) finished in 32, 51 and 24 s.
+  - 2026-12-03, PR 27: Admin → Custom designs → **Set up** now writes all of this: the
+    `.claude/skills/custom-order-design` junction, the repo note in the workspace's
+    `AGENTS.md` (imported by `CLAUDE.md`, which is what Claude sessions read), and
+    `PATH` and `ETSY_LISTINGS_SERVER` in `.claude/settings.json`. The skill reads REPO
+    from that note. The real-T3 e2e builds its project with the same writer.
 - [ ] **The unattended runtime mode** (spike 10 follow-up): which T3 runtime mode runs a
   design agent without the seller watching, and without full access. Write down the mode
   and where it is set.
@@ -99,8 +110,10 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
      at the expected size and place;
    - the order names the garment profile's provider, and Printify Choice doesn't
      reroute it;
-   - **Approve in Printify** opens the store's order list showing this order. The
-     `searchKey=<app_order_id>` link was never tried on the dashboard;
+   - [x] **Approve in Printify** opens the store's order list showing this order.
+     2026-12-03: `https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.7`
+     filters the list to exactly the e2e test order (#9052516019, Printify order
+     28877318.7, Cancelled, USD 0.00);
    - the statuses pending → on-hold → in-production → fulfilled arrive as the job reads
      them, and `delivered_at` fills so the order closes.
    - 2026-12-03, the custom deploy e2e's one real order (6b1132a4d9c20cb6c40663dd, to
@@ -112,6 +125,12 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
    `DHL eCommerce`, `USPS`, `FedEx`, `DHL`) are unverified, since Etsy's docs list none.
    Compare them with one read-only `getShippingCarriers?origin_country_iso=US` call or
    with this first real shipment (PR 17).
+   - [ ] **Carrier names against `getShippingCarriers`.** CARRIERS_RESULT
+   - [ ] **Tracking pushed twice?** The store's "Tracking notifications" setting is
+     **Automatic** (2026-12-03, Printify dashboard). On this order, check whether
+     Printify also pushes tracking to the Etsy receipt for an API order whose
+     `external_id` is the receipt id. If it does, Etsy gets tracking twice, from Printify
+     and from the app, and one of them has to stop.
 10. [ ] **Cancel and refund** the test order on Etsy once it has done its job. If it is
     still on hold in Printify, the app cancels it there.
 
@@ -133,6 +152,9 @@ backups*; ADR-0063).
   - 2026-12-03: the e2e order's product was deleted while the order was still being
     costed; the order still reached `on-hold` and cancelled normally. The next Etsy sync
     was not watched.
+  - 2026-12-03, Printify dashboard, read-only: the store synced with Etsy at 11:08, after
+    that product was deleted. The cancelled order still lists normally and nothing
+    looked broken. Left unticked: a real, non-cancelled order hasn't been through it.
 - [ ] **The first rewrite against the real repository.** A restic test on a temporary
   repository on Windows shows the relative patterns (`orders/<receipt>/photo` and so
   on) take the files out of every snapshot. After the first real retention run, the

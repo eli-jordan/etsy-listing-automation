@@ -116,12 +116,24 @@ Plan/apply chooses its stage list by listing kind. Stock listings keep
 `Render → PrintifyProduct → Publish → EtsyListing → EtsyMedia → EtsyVideos`.
 Custom listings get a second list:
 
-`Render → EtsyDraft → EtsyInventory → EtsyPersonalization → EtsyListing → EtsyMedia → EtsyVideos`
+`Render → EtsyDraft → EtsyInventory → EtsyProperties → EtsyPersonalization → EtsyListing → EtsyMedia → EtsyVideos`
 
 - `EtsyDraft` calls `createDraftListing` on the first deploy and records
   `etsy_listing_id` in the lockfile, which Printify publish records today.
 - `EtsyInventory` writes size × colour offerings priced from Printify catalog
-  costs with `updateListingInventory`, then reads them back.
+  costs with `updateListingInventory`, then reads them back. Size is Etsy's custom
+  property 513 named "Clothing sizes" with no scale, and colour the custom property
+  514, as on the listings Printify creates in this shop, so buyers see "S" rather
+  than the standard size property's "S US letter". Decided 2026-12-03 from the
+  real-draft comparison (PR #304): the seller chose matching the rest of the shop
+  over the standard property's search filters. Price, quantity (999) and SKU vary
+  by both.
+- `EtsyProperties` sets the listing attributes Printify's sync sets (Material,
+  Sleeve length, Neckline) with `updateListingProperty`, one call per attribute,
+  from the garment profile's `etsy_attributes`. A profile that names none gets
+  its garment's known ones (`KNOWN_ETSY_ATTRIBUTES`, Comfort Colors 1717 today:
+  Cotton, Short sleeve, Crew, as on listing 4626428931); `etsy_attributes: []`
+  sets none. An attribute the profile stops naming stays on Etsy.
 - `EtsyPersonalization` writes the questions and records the question text per
   id in `generated.yaml`.
 - `EtsyListing`, `EtsyMedia` and `EtsyVideos` are today's stages, unchanged.
@@ -201,6 +213,39 @@ orders/<receipt_id>/
 `Workspace` gains `orders_dir()` and `order_dir(receipt)`; `layout.py` names
 the files. The design agent's T3 project is rooted at the workspace, so it can
 read the order folder directly; it writes only through the app.
+
+### The T3 project's setup
+
+A run in the workspace's T3 project needs four things the workspace doesn't
+have by itself (the local real-T3 run, PR #304): the skill, a note naming the
+etsy-listings repo (the skill's helper runs `uv run --project REPO`), `PATH`
+holding `etsy-listings` and `t3`, and the app's address for the design CLI,
+which otherwise calls `localhost:8000`. Admin → Custom designs shows beside the
+T3 project field whether the project is ready, lists what is missing, and
+**Set up** writes it (`core/application/orders/t3_project.py`):
+
+| What | Where |
+|---|---|
+| The skill | `.claude/skills/custom-order-design`, a directory junction to the repo's skill |
+| The repo note | A marked block in the workspace's `AGENTS.md`, rewritten in place when the repo moves; `CLAUDE.md` gets an `@AGENTS.md` import |
+| `PATH` | `.claude/settings.json` `env.PATH`: the folders holding `etsy-listings` and `t3`, then the app's own `PATH` |
+| The app's address | `.claude/settings.json` `env.ETSY_LISTINGS_SERVER`, `http://127.0.0.1:<the app's port>` |
+
+The note lives in `AGENTS.md`, which Codex reads, and `CLAUDE.md` only imports
+it, because T3's Claude sessions read `CLAUDE.md` and never `AGENTS.md`.
+Existing content in all three files is kept. What the app can't write is listed
+without a Set up: the app running from an installed wheel (no skill to link),
+`t3` not on the app's `PATH`, an unreadable `settings.json`, or a skill folder
+that isn't the link.
+
+Writing the project beat teaching the skill to find the repo and the commands
+itself. The skill can't change its own session's `PATH` or the CLI's default
+address, so every run would still need them from somewhere, and a check the
+seller sees before the first order fails earlier than a run that fails at its
+first command. The app knows all four facts (its checkout, its scripts folder,
+where it found `t3`, its port), so it writes them rather than the seller.
+`.claude/settings.json`'s `env` reaches Claude sessions only; a Codex-run
+project needs its own environment until T3 passes one through.
 
 ### Model
 
@@ -558,14 +603,14 @@ leaves the backups within one retention cycle. See
 | Path | Holds |
 |---|---|
 | `core/orders/` | `model.py`, `store.py`, `transitions.py`, `presentation.py` |
-| `core/application/orders/` | `intake.py`, `design_runs.py`, `fulfilment.py`, `shipping.py`, `deadlines.py`, `retention.py` |
+| `core/application/orders/` | `intake.py`, `design_runs.py`, `fulfilment.py`, `shipping.py`, `deadlines.py`, `retention.py`, `t3_project.py` |
 | `core/application/buyer_messages.py` | Template filling |
 | `core/application/scheduler.py` | APScheduler setup, catch-up, JobGate wrapping |
 | `core/clients/t3.py` | The `t3` CLI wrapper |
 | `core/clients/etsy/receipts.py`, `personalization.py` | New Etsy wrappers |
 | `core/clients/printify/orders.py` | Printify orders and shipments |
 | `core/imaging/` | Key-colour cutout, despill, print checks, the upscaler wrapper |
-| `core/engine/stages/etsy_draft.py`, `etsy_inventory.py`, `etsy_personalization.py` | The custom stage set |
+| `core/engine/stages/etsy_draft.py`, `etsy_inventory.py`, `etsy_properties.py`, `etsy_personalization.py` | The custom stage set |
 | `server/api/orders.py`, `design_runs.py`, `extension.py` | Routers |
 | `cli/design.py` | The agent's `etsy-listings design` commands |
 | `src/browser-extension/chrome/` | The extension |
