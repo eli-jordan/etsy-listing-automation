@@ -50,7 +50,7 @@ export async function patchListing(
   return withTuples<ListingDetail>(data);
 }
 
-/** `custom`: **Custom design listing**, a draft with `kind: custom` and the default proofs. */
+/** `custom`: a draft with `kind: custom` and the default proofs (`?kind=custom`). */
 export async function getListingDraft(kind: "stock" | "custom" = "stock"): Promise<ListingDetail> {
   const { data, error } = await api.GET("/api/listing-draft", {
     params: { query: { kind } },

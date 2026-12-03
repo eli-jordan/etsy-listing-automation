@@ -76,7 +76,6 @@ Etsy extension (reply captured)
 Sidebar › Listings ──► Listings page
   a custom listing's name ──► Customisation tab
   N orders link ──► Custom orders page
-  + New listing ▾ › Custom design listing ──► editor, Designed per order
   + New listing ──► editor ──► Designed per order ──► summary card ──► Customisation tab
 ```
 
@@ -319,17 +318,16 @@ The existing Listings page gets four small changes:
 - A custom listing on a garment profile that isn't a T-shirt has a
   deploy-blocking issue: "Custom designs work on T-shirts only for now"
   (issue #303).
-- **+ New listing ▾** opens a menu: **Stock listing** (from a finished design
-  file) or **Custom design listing** (the buyer sends a photo, the seller
-  sends a proof).
+- **+ New listing** opens the editor on a new listing; its design switch makes
+  it a custom listing. There is no menu (seller, 2026-12-03).
 
 ## Design switch
 
 ![Design switch](screenshots/custom-design-switch/after-custom-sample-preview.png)
 
 Every listing's design section starts with a two-way switch, **One design
-file** / **Designed per order**, whichever New listing button opened it, so
-**Custom design listing** in the menu is only a shortcut. The switch has no
+file** / **Designed per order**, whichever New listing button opened it. It is
+the only way to make a custom listing. The switch has no
 heading: both options already say "design". Variation V1 of the
 [custom design toggle](../../../src/ui/design/scenes/custom-design-toggle/_brief.md)
 mockups.
