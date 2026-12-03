@@ -2,12 +2,14 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../../api/listings";
+import * as ordersApi from "../../api/orders";
 import * as runsApi from "../../api/runs";
 import { EditableName } from "../../components/EditableName";
 import { DashboardPage } from "../DashboardPage";
 import { ListingsPage } from "../ListingsPage";
 import { resetLoadedListingsForTests } from "../loadedListings";
 import { PHONE_QUERY } from "../../phone/usePhone";
+import { must } from "../../test/helpers";
 import type { ListingSummary } from "../../types";
 import { PhoneStatusChips } from "./PhoneListingList";
 import { rowActions } from "./rowActions";
@@ -135,6 +137,25 @@ describe("ListingsPage on a phone", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     fireEvent.click(within(list).getByText("draft-shirt"));
     expect(await screen.findByText("editor for draft-shirt")).toBeTruthy();
+  });
+
+  it("tags a custom listing's row Custom", async () => {
+    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+      needs_you: 0,
+      synced_at: null,
+      extension_alert: null,
+      orders: [],
+    });
+    vi.mocked(listingsApi.listListings).mockResolvedValue([
+      ...LISTINGS,
+      summary({ name: "pet-portrait", kind: "custom" }),
+    ]);
+    renderAt("/listings");
+
+    const list = await screen.findByRole("list", { name: "Listings" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(within(must(rows[3])).getByText("Custom")).toBeInTheDocument();
+    expect(within(must(rows[0])).queryByText("Custom")).toBeNull();
   });
 
   it("puts a row's actions in a sheet, and an action runs the gesture", async () => {

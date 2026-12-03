@@ -3,6 +3,7 @@ import { DesignThumb } from "../../components/ListingHover";
 import { STATUS_LABELS, StatusTag } from "../../components/StatusTag";
 import type { ListingStatus, ListingSummary } from "../../types";
 import type { Gesture } from "../listingLifecycle";
+import { CustomTag } from "../listings/customListings";
 import { ActionSheet } from "./ActionSheet";
 import { rowActions } from "./rowActions";
 import { StatusChips } from "./StatusChips";
@@ -42,6 +43,7 @@ export function PhoneListingList({
                   <span className="m-row__name">{row.name}</span>
                   <span className="m-row__sub">
                     <IssueBadge row={row} />
+                    {row.kind === "custom" && <CustomTag />}
                     {row.garment_profile}
                   </span>
                 </span>
