@@ -296,3 +296,19 @@ def test_an_order_cancelled_while_its_printify_create_timed_out_loses_its_produc
     clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
 
     assert products.deleted == [product]
+
+
+def test_a_listing_s_samples_are_not_buyer_data_and_stay(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    sample = workspace.listing_samples_dir(store.require(RECEIPT).listing) / "s1" / "photo.png"
+    sample.parent.mkdir(parents=True)
+    sample.write_bytes(b"the seller's sample")
+
+    clear_finished_orders(workspace, printify, products, now=DUE)
+
+    assert sample.is_file()
+    assert not any("samples" in pattern for pattern in BackupRewrites(workspace).pending())
