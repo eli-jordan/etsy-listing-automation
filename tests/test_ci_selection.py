@@ -146,6 +146,7 @@ CAPTURE_SCENES = {
     "test_capture_approved_marigold_states",
     "test_capture_custom_orders_screens",
     "test_capture_customisation_tab_and_listings",
+    "test_capture_samples_add_sample_and_lightbox",
     "test_capture_order_tool_dialogs",
 }
 # The Admin journeys run once, in light; their dark pass only feeds review

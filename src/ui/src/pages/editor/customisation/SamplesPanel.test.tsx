@@ -68,13 +68,13 @@ function pageOf(samples: Sample[], over: Partial<SamplesPage> = {}): SamplesPage
 function renderPanel(page: SamplesPage, questions?: CustomQuestion[]) {
   vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
   const view = render(
-    <SamplesPanel listing="western-pet-tee" custom={custom(questions)} colours={["Ivory"]} />,
+    <SamplesPanel listing="western-pet-tee" custom={custom(questions)} colours={["ivory"]} />,
   );
   return {
     ...view,
     rerenderWith: (next: CustomQuestion[]) =>
       view.rerender(
-        <SamplesPanel listing="western-pet-tee" custom={custom(next)} colours={["Ivory"]} />,
+        <SamplesPanel listing="western-pet-tee" custom={custom(next)} colours={["ivory"]} />,
       ),
   };
 }

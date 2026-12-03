@@ -312,3 +312,10 @@
   align-items: center;
   gap: var(--space-3);
 }
+.ls-form__btns .btn,
+.ls-runbar .btn {
+  white-space: nowrap;
+}
+.ls-runbar a.le-link {
+  text-decoration: none;
+}

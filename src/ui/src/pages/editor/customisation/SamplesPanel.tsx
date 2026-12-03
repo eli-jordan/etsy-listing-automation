@@ -487,7 +487,7 @@ function lightboxItems(
       };
       const mockup = mockupOf(listing, s, proof, custom, colour);
       if (mockup === null) return [design];
-      const on = colour ? ` on ${colour}` : "";
+      const on = colour ? ` on ${colourName(colour)}` : "";
       return [
         design,
         { id: itemId(s, proof, "mockup"), label: `${label} · mockup${on}`, url: mockup },
@@ -518,6 +518,11 @@ function mockupOf(
   const design = listingDesign(listing, `samples/${s.id}/${proofFile(proof)}`);
   const url = mockupPreviewUrl(design, choice.template, colour, choice.position ?? null);
   return `${url}&v=${encodeURIComponent(proof.made_at)}`;
+}
+
+/** A listing colour as the lightbox names it: `blue-jean` → "Blue Jean". */
+function colourName(colour: string): string {
+  return colour.replace(/-/g, " ").replace(/(^|\s)\S/g, (c) => c.toUpperCase());
 }
 
 function photoOf(s: Sample, custom: CustomListing): string | undefined {
