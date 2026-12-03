@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +29,7 @@ from etsy_listings.core.application.orders.design_runs import (
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
-from etsy_listings.core.orders.runs import runs_of
+from etsy_listings.core.orders.runs import RunLogLine, load_run, order_runs, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -107,8 +107,12 @@ def started() -> Iterator[list[DesignRuns]]:
         assert queue.wait(timeout=10)
 
 
-def _photo_ok(_run: str) -> ProcessResult:
-    return t3_completed({"summary": "One dog, sharp, cropped to her head."})
+def _photo_ok(workspace: Workspace) -> JobAnswer:
+    def check(run: str) -> ProcessResult:
+        photo_crop(workspace, run, key_design(), None)
+        return t3_completed({"summary": "One dog, sharp, cropped to her head."})
+
+    return check
 
 
 def _saves_a_version(workspace: Workspace) -> Any:
@@ -142,7 +146,9 @@ def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(
         add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Likeness ok"))
         return t3_completed({"summary": "One version; the markings match.", "spend": 0.12})
 
-    queue = _queue(workspace, DesignAgent({"photo-check": _photo_ok, "generate": generate}))
+    queue = _queue(
+        workspace, DesignAgent({"photo-check": _photo_ok(workspace), "generate": generate})
+    )
     started.append(queue)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
@@ -170,7 +176,8 @@ def test_an_edit_run_makes_the_version_it_saved_current(
         return t3_completed({"summary": "Saved."})
 
     queue = _queue(
-        workspace, DesignAgent({"photo-check": _photo_ok, "generate": save, "edit": save})
+        workspace,
+        DesignAgent({"photo-check": _photo_ok(workspace), "generate": save, "edit": save}),
     )
     started.append(queue)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
@@ -207,13 +214,13 @@ def test_t3_not_running_blocks_the_order_and_blocked_retry_runs_it_once_t3_is_up
     assert order.blocked_reason is not None
     assert order.blocked_reason.cause == "t3_not_running"
 
-    answers["photo-check"] = _photo_ok
+    answers["photo-check"] = _photo_ok(workspace)
     answers["generate"] = _saves_a_version(workspace)
     queue.retry_blocked()
     _run_until_idle(queue)
 
     assert _status(workspace) == "awaiting_review"
-    assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == [
+    assert [run.state for run in order_runs(workspace, RECEIPT)] == [
         "finished",
         "finished",
     ]
@@ -239,7 +246,7 @@ def test_a_failed_classify_run_warns_and_leaves_the_order_waiting_on_the_buyer(
     """The buyer's message is on the timeline either way; blocking the order would stop its
     reply clock for a run that only reads."""
     answers: dict[str, JobAnswer] = {
-        "photo-check": _photo_ok,
+        "photo-check": _photo_ok(workspace),
         "generate": _one_version(workspace),
         "classify": lambda _run: t3_failed("The model refused."),
     }
@@ -260,7 +267,7 @@ def test_a_classify_run_t3_never_started_runs_again_at_blocked_retry(
     workspace: Workspace, started: list[DesignRuns]
 ) -> None:
     answers: dict[str, JobAnswer] = {
-        "photo-check": _photo_ok,
+        "photo-check": _photo_ok(workspace),
         "generate": _one_version(workspace),
         "classify": lambda _run: T3_NOT_RUNNING,
     }
@@ -292,7 +299,7 @@ def test_a_failed_run_blocks_the_order_with_its_error(
     reason = OrderStore(workspace).require(RECEIPT).blocked_reason
     assert reason is not None
     assert (reason.cause, reason.detail) == ("run_failed", "Kie: 402")
-    assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == ["failed"]
+    assert [run.state for run in order_runs(workspace, RECEIPT)] == ["failed"]
 
 
 def _stuck(clock: Clock, entered: threading.Event) -> Any:
@@ -330,7 +337,7 @@ def test_a_stuck_run_is_stopped_at_its_timeout(
     assert reason is not None
     assert reason.cause == "run_failed"
     assert "20 minutes" in reason.detail
-    assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == ["timed_out"]
+    assert [run.state for run in order_runs(workspace, RECEIPT)] == ["timed_out"]
 
 
 def _new_order(workspace: Workspace, receipt: int) -> None:
@@ -367,7 +374,7 @@ def test_no_more_than_max_concurrent_runs_run_at_once(
 
     queue.tick()
     queue.tick()
-    states = [r.state for n in range(3) for r in runs_of(OrderStore(workspace), RECEIPT + n)]
+    states = [r.state for n in range(3) for r in order_runs(workspace, RECEIPT + n)]
     # Both runs must be inside the agent before release; otherwise a slow runner lets
     # the first finish before the second starts and most[0] reads 1.
     assert entered.acquire(timeout=10)
@@ -397,17 +404,19 @@ def test_a_restart_queues_the_runs_that_were_in_flight_again(
     started.append(before)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     before.tick()
-    [record] = runs_of(OrderStore(workspace), RECEIPT)
+    [record] = order_runs(workspace, RECEIPT)
     assert record.state == "running"
 
-    agent = DesignAgent({"photo-check": _photo_ok, "generate": _saves_a_version(workspace)})
+    agent = DesignAgent(
+        {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace)}
+    )
     after = _queue(workspace, agent)
     started.append(after)
     _run_until_idle(after)
 
     # Read before releasing the old queue: in a real restart its process is gone, but
     # here its thread would write "cancelled" over the finished run once released.
-    [first, *_] = runs_of(OrderStore(workspace), RECEIPT)
+    [first, *_] = order_runs(workspace, RECEIPT)
     status = _status(workspace)
     release.set()
 
@@ -419,7 +428,12 @@ def test_a_restart_queues_the_runs_that_were_in_flight_again(
 def test_a_generate_run_that_saved_no_version_blocks_the_order(
     workspace: Workspace, started: list[DesignRuns]
 ) -> None:
-    agent = DesignAgent({"photo-check": _photo_ok, "generate": _photo_ok})
+    agent = DesignAgent(
+        {
+            "photo-check": _photo_ok(workspace),
+            "generate": lambda _run: t3_completed({"summary": "Nothing saved."}),
+        }
+    )
     queue = _queue(workspace, agent)
     started.append(queue)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
@@ -449,7 +463,7 @@ def test_a_run_whose_thread_raises_ends_failed_instead_of_starting_again(
     queue.tick()
     _run_until_idle(queue)
 
-    [record] = runs_of(OrderStore(workspace), RECEIPT)
+    [record] = order_runs(workspace, RECEIPT)
     assert (record.state, len(calls)) == ("failed", 1)
     assert _status(workspace) == "blocked"
 
@@ -467,7 +481,149 @@ def test_exit_2_records_the_stopped_run_and_leaves_the_order_waiting(
     [stopped] = _agent_runs(workspace)
     assert (stopped["outcome"], stopped["thread"]) == ("asking", THREAD)
     assert stopped["link"] == LINK
-    assert [run.state for run in runs_of(OrderStore(workspace), RECEIPT)] == ["asking"]
+    assert [run.state for run in order_runs(workspace, RECEIPT)] == ["asking"]
+
+
+def test_a_photo_check_that_passed_the_photo_without_a_crop_blocks_the_order(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    """The generate run works from the crop, so a check that saved none can't hand on."""
+    agent = DesignAgent({"photo-check": lambda _run: t3_completed({"summary": "Looks fine."})})
+    queue = _queue(workspace, agent)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert order.status == "blocked"
+    assert order.blocked_reason is not None
+    assert (order.blocked_reason.cause, order.blocked_reason.resume) == (
+        "run_failed",
+        "photo_check",
+    )
+    assert "saved no crop" in order.blocked_reason.detail
+
+
+def test_a_photo_check_that_failed_the_photo_needs_no_crop(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    def too_dark(run: str) -> ProcessResult:
+        photo_crop(workspace, run, None, "Half of Maple's face is in shadow.")
+        return t3_completed({"summary": "Too dark."})
+
+    queue = _queue(workspace, DesignAgent({"photo-check": too_dark}))
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    assert _status(workspace) == "needs_photo"
+
+
+def _asking_queue(workspace: Workspace, wall: list[datetime]) -> DesignRuns:
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): DesignAgent({"photo-check": lambda _run: t3_asking()})},
+        runs={("thread", "show"): t3_shown()},
+    )
+    return DesignRuns(workspace, T3Client(host), clock=lambda: wall[0], monotonic=Clock())
+
+
+def test_a_question_unanswered_for_four_hours_stops_the_run_and_blocks_the_order(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    wall = [NOW]
+    queue = _asking_queue(workspace, wall)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    _run_until_idle(queue)
+
+    wall[0] = NOW + timedelta(hours=3, minutes=59)
+    queue.tick()
+    assert [run.state for run in order_runs(workspace, RECEIPT)] == ["asking"]
+
+    wall[0] = NOW + timedelta(hours=4)
+    queue.tick()
+
+    [record] = order_runs(workspace, RECEIPT)
+    assert (record.state, record.thread_id) == ("timed_out", THREAD)
+    order = OrderStore(workspace).require(RECEIPT)
+    assert order.status == "blocked"
+    assert order.blocked_reason is not None
+    reason = order.blocked_reason
+    stopped = "Stopped: the design agent's question went unanswered for 4 hours"
+    assert (reason.cause, reason.resume, reason.detail) == ("run_failed", "photo_check", stopped)
+    assert _agent_runs(workspace)[-1]["error"] == stopped
+
+
+def test_a_question_the_seller_answered_is_not_stopped(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    wall = [NOW]
+    queue = _asking_queue(workspace, wall)
+    started.append(queue)
+    record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    _run_until_idle(queue)
+    log(workspace, record.id, "Thanks, cropping to the left dog.", at=NOW + timedelta(hours=1))
+
+    wall[0] = NOW + timedelta(hours=5)
+    queue.tick()
+
+    assert [run.state for run in order_runs(workspace, RECEIPT)] == ["asking"]
+    assert _status(workspace) == "photo_check"
+
+
+def test_an_unanswered_classify_run_warns_instead_of_blocking(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    store = OrderStore(workspace)
+    wall = [NOW]
+    answers: dict[str, JobAnswer] = {
+        "photo-check": _photo_ok(workspace),
+        "generate": _one_version(workspace),
+        "classify": lambda _run: t3_asking(),
+    }
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): DesignAgent(answers)},
+        runs={("thread", "show"): t3_shown()},
+    )
+    queue = DesignRuns(workspace, T3Client(host), clock=lambda: wall[0], monotonic=Clock())
+    started.append(queue)
+    _waiting_on_the_buyer(workspace, queue)
+    request_classify(workspace, RECEIPT, messages=["m1"], notes="Can it be bigger?", at=NOW)
+    _run_until_idle(queue)
+
+    wall[0] = NOW + timedelta(hours=4)
+    queue.tick()
+
+    assert store.require(RECEIPT).status == "proof_sent"
+    warnings = [e.payload for e in store.events(RECEIPT) if e.kind == "warning"]
+    assert warnings[-1]["title"] == "Couldn't read the buyer's message"
+    assert "unanswered for 4 hours" in str(warnings[-1]["detail"])
+
+
+def test_the_queue_rewrites_a_run_only_under_its_order_s_lock(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    """``add-version`` and ``log`` write ``run.json`` under the order's lock; a queue that read
+    the run before taking the lock would write back a copy without what they added."""
+    queue = _queue(workspace, DesignAgent({"photo-check": lambda _run: t3_asking()}))
+    started.append(queue)
+    record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    tick = threading.Thread(target=queue.tick)
+    line = RunLogLine(at=NOW, text="Written while the queue waited.")
+
+    with OrderStore(workspace).lock(RECEIPT):
+        tick.start()
+        tick.join(0.5)
+        save_run(workspace, load_run(workspace, record.id).model_copy(update={"log": [line]}))
+    tick.join(10)
+
+    saved = load_run(workspace, record.id)
+    assert saved.state != "queued"
+    assert saved.log == [line]
 
 
 def test_each_run_writes_its_brief_and_budget(
@@ -514,7 +670,10 @@ def test_a_cancelled_order_drops_its_queued_run_and_stops_its_running_one(
     assert queue.wait(timeout=10)
 
     store = OrderStore(workspace)
-    assert [r.state for r in runs_of(store, RECEIPT) + runs_of(store, RECEIPT + 1)] == [
+    assert [
+        r.state
+        for r in order_runs(store.workspace, RECEIPT) + order_runs(store.workspace, RECEIPT + 1)
+    ] == [
         "cancelled",
         "cancelled",
     ]
@@ -531,7 +690,7 @@ def test_a_restart_skips_the_runs_of_a_cancelled_order(
 
     _run_until_idle(queue)
 
-    assert [r.state for r in runs_of(OrderStore(workspace), RECEIPT)] == ["cancelled"]
+    assert [r.state for r in order_runs(workspace, RECEIPT)] == ["cancelled"]
 
 
 def test_a_photo_check_ends_on_the_sentence_photo_crop_saved_with_its_log_lines(

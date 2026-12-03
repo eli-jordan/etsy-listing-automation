@@ -23,6 +23,7 @@ from etsy_listings.core.application.orders.agent_api import AgentVersion, add_ve
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.orders.runs import listing_runs, load_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -153,7 +154,7 @@ def test_a_sample_added_then_generated_shows_its_proofs(
     [sample] = samples.list_samples(workspace, FIXTURE_LISTING)
     assert sample.answers == {"photo": "photo.jpg", "name": "BISCUIT"}
     assert [proof.model for proof in sample.proofs] == ["nano-banana-2.1", "gpt-image-2"]
-    [run] = samples.runs_of(workspace, FIXTURE_LISTING)
+    [run] = listing_runs(workspace, FIXTURE_LISTING)
     assert (run.state, run.summary) == ("finished", "Proofs for the sample.")
 
 
@@ -200,7 +201,7 @@ def _board_samples(workspace_root: Path) -> None:
             "gpt-image-2": f"design-western-gpt-{pet}.webp",
         }
         for model, design in designs.items():
-            record = samples.load_run(workspace, run.id)
+            record = load_run(workspace, run.id)
             samples.add_proof(
                 workspace,
                 record,

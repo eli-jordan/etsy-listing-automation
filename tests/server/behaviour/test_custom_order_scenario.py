@@ -28,7 +28,7 @@ from PIL import Image
 
 from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
-from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
+from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version, photo_crop
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import ProductionPartner, ReturnPolicy, ShippingProfile
@@ -225,7 +225,7 @@ class Loop:
         self.clients = self._fakes()
         agent = DesignAgent(
             {
-                "photo-check": lambda _run: t3_completed({"summary": "One dog, sharp."}),
+                "photo-check": self._photo_check,
                 "generate": self._version("Likeness ok", GENERATED),
                 "classify": self._classify,
                 "edit": self._edit,
@@ -316,6 +316,11 @@ class Loop:
             return t3_completed({"summary": f"One version: {verdict.lower()}."})
 
         return save
+
+    def _photo_check(self, run: str) -> ProcessResult:
+        """The skill crops the buyer's photo to the dog: the generate run works from it."""
+        photo_crop(self.workspace, run, _jpeg(), None)
+        return t3_completed({"summary": "One dog, sharp."})
 
     def _edit(self, run: str) -> ProcessResult:
         return self._version("Edited as asked", self.edits.pop(0))(run)

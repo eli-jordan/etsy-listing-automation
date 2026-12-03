@@ -3068,7 +3068,8 @@
               "generate",
               "edit",
               "classify",
-              "samples"
+              "samples",
+              "print-file"
             ],
             "title": "Job",
             "type": "string"
@@ -7901,7 +7902,8 @@
               "generate",
               "edit",
               "classify",
-              "samples"
+              "samples",
+              "print-file"
             ],
             "title": "Job",
             "type": "string"
@@ -10741,8 +10743,7 @@
         "type": "object"
       },
       "SampleRun": {
-        "additionalProperties": false,
-        "description": "A ``samples`` design run: what an order's ``RunRecord`` holds, for a listing.",
+        "description": "A ``samples`` design run as the Customisation tab shows it.",
         "properties": {
           "ended_at": {
             "anyOf": [
@@ -10768,6 +10769,7 @@
             "title": "Error"
           },
           "id": {
+            "description": "``samples-<listing>-<n>``, so a run id names its listing.",
             "title": "Id",
             "type": "string"
           },
@@ -10793,7 +10795,6 @@
             "type": "string"
           },
           "log": {
-            "default": [],
             "items": {
               "$ref": "#/components/schemas/RunLogLine"
             },
@@ -10834,7 +10835,6 @@
             "title": "Started At"
           },
           "state": {
-            "default": "queued",
             "enum": [
               "queued",
               "running",
@@ -10872,7 +10872,7 @@
             "title": "Thread Id"
           },
           "versions": {
-            "default": [],
+            "description": "``<sample>/<proof>`` for each proof ``add-version`` saved.",
             "items": {
               "type": "string"
             },
@@ -10883,6 +10883,7 @@
         "required": [
           "id",
           "listing",
+          "state",
           "queued_at"
         ],
         "title": "SampleRun",

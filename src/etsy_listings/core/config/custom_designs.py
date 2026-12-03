@@ -4,6 +4,7 @@ a template for."""
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from typing import Final, Literal, Self, get_args
 
@@ -37,6 +38,11 @@ class DesignRunSettings(BaseModel):
     model: str | None = None
     options: dict[str, str] = {}
     """Passed to ``t3 thread start`` as ``--option key=value``."""
+
+
+UNANSWERED_QUESTION_LIMIT: Final = timedelta(hours=4)
+"""How long a design run that stopped to ask (``asking``) waits on the seller's answer in its
+T3 thread before the ``design_runs`` job stops it, beside ``timeout_minutes``."""
 
 
 class DesignBudgetSettings(BaseModel):

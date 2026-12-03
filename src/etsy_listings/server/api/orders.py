@@ -12,7 +12,7 @@ from typing import Final
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.orders import design_runs, proofs, seller_actions
@@ -36,7 +36,15 @@ from etsy_listings.core.orders import (
     transitions,
 )
 from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, present
-from etsy_listings.core.orders.runs import RunMissingError, RunRecord, receipt_of, runs_of
+from etsy_listings.core.orders.runs import (
+    RunJob,
+    RunLogLine,
+    RunMissingError,
+    RunRecord,
+    RunState,
+    order_runs,
+    receipt_of,
+)
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -90,9 +98,33 @@ class OrderList(BaseModel):
     """The Chrome extension's last capture read nothing: Etsy's markup may have changed."""
 
 
-class OrderRun(RunRecord):
+class OrderRun(BaseModel):
     """A design run on the order page: its state, its T3 thread (*Open agent session*) and
     the lines it logged. Named apart from the backup's ``RunRecord`` in the contract."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str
+    """``<receipt>-<n>``, so a run id names its order."""
+    receipt: int
+    job: RunJob
+    notes: str = ""
+    """What the seller typed when they asked for the run."""
+    state: RunState = "queued"
+    queued_at: datetime
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    thread_id: str | None = None
+    link: str | None = None
+    versions: list[str] = []
+    log: list[RunLogLine] = []
+    photo_problem: str | None = None
+    messages: list[str] = []
+    resumed_at: datetime | None = None
+
+    @classmethod
+    def of(cls, record: RunRecord) -> OrderRun:
+        return cls.model_validate(record.model_dump(include=set(cls.model_fields)))
 
 
 class OrderEvent(Event):
@@ -464,7 +496,9 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         presentation=present(order, settings),
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
-        runs=[OrderRun.model_validate(r.model_dump()) for r in runs_of(store, receipt)],
+        runs=[
+            OrderRun.model_validate(r.model_dump()) for r in order_runs(store.workspace, receipt)
+        ],
         editor=_editor(workspace, order, custom, settings),
     )
 

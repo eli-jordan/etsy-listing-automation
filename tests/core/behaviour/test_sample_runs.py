@@ -25,6 +25,13 @@ from etsy_listings.core.application.orders.agent_api import (
 )
 from etsy_listings.core.application.orders.design_runs import DesignRuns, open_samples_session
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.orders.runs import (
+    all_listing_runs,
+    listing_runs,
+    load_run,
+    run_dir,
+    save_run,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -74,7 +81,7 @@ def workspace(workspace_root: Path) -> Workspace:
 
 def _running(workspace: Workspace) -> str:
     record = samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
-    samples.save_run(workspace, record.model_copy(update={"state": "running"}))
+    save_run(workspace, record.model_copy(update={"state": "running"}))
     return record.id
 
 
@@ -105,7 +112,7 @@ def test_the_queue_runs_the_samples_job_and_its_proofs_land_on_each_sample(
     assert queue.wait(timeout=10)
 
     assert "Job: samples" in agent.briefs[0]
-    ended = samples.load_run(workspace, run.id)
+    ended = load_run(workspace, run.id)
     assert (ended.state, ended.summary, ended.spend) == (
         "finished",
         "Proofs for both samples.",
@@ -197,7 +204,7 @@ def test_agent_session_opens_a_samples_thread_the_seller_works_in(workspace: Wor
     record = open_samples_session(workspace, LISTING, T3Client(host), at=NOW)
 
     assert (record.state, record.link) == ("interactive", LINK)
-    assert "--sample" in (samples.run_dir(workspace, record) / "brief.txt").read_text("utf-8")
+    assert "--sample" in (run_dir(workspace, record) / "brief.txt").read_text("utf-8")
     _add(workspace, record.id, "s2")
     assert samples.list_samples(workspace, LISTING)[1].proofs[0].model == NB
 
@@ -210,6 +217,6 @@ def test_runs_named_for_another_listing_are_left_out(workspace: Workspace) -> No
     copy.mkdir()
     shutil.copytree(workspace.listing_samples_dir(LISTING), copy / "samples")
 
-    assert samples.runs_of(workspace, "pet-copy") == []
-    assert [r.id for r in samples.all_runs(workspace)] == [run.id]
+    assert listing_runs(workspace, "pet-copy") == []
+    assert [r.id for r in all_listing_runs(workspace)] == [run.id]
     assert len(samples.list_samples(workspace, "pet-copy")) == 2

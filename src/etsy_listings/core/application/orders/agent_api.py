@@ -24,7 +24,7 @@ from pydantic import BaseModel, JsonValue
 
 from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.design_runs import run_budget
-from etsy_listings.core.application.orders.samples import ContextSample, SampleRun
+from etsy_listings.core.application.orders.samples import ContextSample
 from etsy_listings.core.application.orders.seller_actions import DESIGN_SETTLED
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
@@ -39,6 +39,8 @@ from etsy_listings.core.orders.runs import (
     RunLogLine,
     RunRecord,
     RunState,
+    is_samples_run,
+    listing_of,
     load_run,
     receipt_of,
     run_dir,
@@ -54,7 +56,7 @@ RESUMED: Final = "The design run resumed in its T3 thread."
 
 
 class RunNotRunningError(ConflictError):
-    def __init__(self, record: RunRecord | SampleRun) -> None:
+    def __init__(self, record: RunRecord) -> None:
         super().__init__(
             f"design run {record.id} is {record.state}: a run takes writes only while it runs "
             "or after it stopped to ask"
@@ -80,7 +82,7 @@ class ModelNotAllowedError(RefusedError):
 
 
 class VersionCapError(ConflictError):
-    def __init__(self, record: RunRecord | SampleRun, cap: int) -> None:
+    def __init__(self, record: RunRecord, cap: int) -> None:
         versions = "version" if cap == 1 else "versions"
         super().__init__(f"design run {record.id} has added {cap} {versions}, its budget's cap")
 
@@ -171,13 +173,13 @@ class PhotoCheckSaved(BaseModel):
 
 
 def context(workspace: Workspace, run: str) -> RunContext:
-    if samples.is_samples_run(run):
+    if is_samples_run(run):
         return _samples_context(workspace, run)
     store = OrderStore(workspace)
-    record = load_run(store, run)
-    order = store.require(record.receipt)
-    folder = run_dir(store, record)
-    budget = _budget(store, record, order)
+    record = load_run(workspace, run)
+    order = store.require(record.order_receipt)
+    folder = run_dir(workspace, record)
+    budget = _shown_budget(workspace, record, _budget(store, record, order))
     try:
         custom = workspace.load_listing(order.listing).custom
     except (OSError, ValueError):
@@ -194,17 +196,18 @@ def context(workspace: Workspace, run: str) -> RunContext:
 
 
 def _samples_context(workspace: Workspace, run: str) -> RunContext:
-    record = samples.load_run(workspace, run)
-    custom = samples.custom_of(workspace, record.listing)
-    budget = _samples_budget(workspace, record)
+    record = load_run(workspace, run)
+    listing = listing_of(run)
+    custom = samples.custom_of(workspace, listing)
+    budget = _shown_budget(workspace, record, _samples_budget(record))
     paths = samples.context_paths(workspace, record)
-    found = samples.context_samples(workspace, record.listing, custom)
+    found = samples.context_samples(workspace, listing, custom)
     return _run_context(workspace, record, custom, budget, paths, listed=found)
 
 
 def _run_context(  # noqa: PLR0913 -- what the context gathers
     workspace: Workspace,
-    record: RunRecord | SampleRun,
+    record: RunRecord,
     custom: CustomListing | None,
     budget: dict[str, JsonValue],
     paths: dict[str, Path],
@@ -212,7 +215,7 @@ def _run_context(  # noqa: PLR0913 -- what the context gathers
     order: Order | None = None,
     listed: list[ContextSample] | None = None,
 ) -> RunContext:
-    listing = record.listing if isinstance(record, SampleRun) else order.listing if order else None
+    listing = record.listing or (order.listing if order else None)
     reference = style_reference_file(workspace, listing, custom) if listing else None
     if reference is not None:
         paths["style_reference"] = reference
@@ -229,10 +232,7 @@ def _run_context(  # noqa: PLR0913 -- what the context gathers
 
 
 def check(workspace: Workspace, run: str, image: bytes) -> DesignCheck:
-    if samples.is_samples_run(run):
-        samples.load_run(workspace, run)
-    else:
-        load_run(OrderStore(workspace), run)
+    load_run(workspace, run)
     return DesignCheck(problems=design_problems(image))
 
 
@@ -250,7 +250,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
     failure in the version's warning."""
     at = at or datetime.now(UTC)
     problems = design_problems(image)
-    if samples.is_samples_run(run):
+    if is_samples_run(run):
         return _add_proof(workspace, run, image, said, sample=sample, problems=problems, at=at)
     if sample is not None:
         raise SampleNotNamedError(run, samples_run=False)
@@ -274,14 +274,14 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
             folder / f"{version.id}.json", {**version.model_dump(mode="json"), "run": run}
         )
         store.update(receipt, lambda o: o.model_copy(update={"versions": [*o.versions, version]}))
-        save_run(store, record.model_copy(update={"versions": [*record.versions, version.id]}))
+        save_run(workspace, record.model_copy(update={"versions": [*record.versions, version.id]}))
         step = f"Saved version {version.id} with {version.model}."
         store.append(receipt, new_event("app", at, run=run, step=step, version=version.id))
         return version
 
 
 def _within_budget(
-    record: RunRecord | SampleRun,
+    record: RunRecord,
     budget: dict[str, JsonValue],
     said: AgentVersion,
     problems: list[str],
@@ -291,7 +291,7 @@ def _within_budget(
     allowed = _allowed(budget)
     if said.model not in allowed:
         raise ModelNotAllowedError(said.model, allowed)
-    cap = budget.get("max_versions")
+    cap = record.caps.max_versions if record.caps else budget.get("max_versions")
     if isinstance(cap, int) and len(record.versions) >= cap:
         raise VersionCapError(record, cap)
     return " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
@@ -309,9 +309,9 @@ def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
 ) -> Version:
     if sample is None:
         raise SampleNotNamedError(run, samples_run=True)
-    with samples.lock(workspace, samples.listing_of(run)):
+    with samples.lock(workspace, listing_of(run)):
         record = _taking_samples(workspace, run)
-        warning = _within_budget(record, _samples_budget(workspace, record), said, problems)
+        warning = _within_budget(record, _samples_budget(record), said, problems)
         return samples.add_proof(
             workspace,
             record,
@@ -324,19 +324,17 @@ def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
         )
 
 
-def _taking_samples(workspace: Workspace, run: str) -> SampleRun:
-    record = samples.load_run(workspace, run)
+def _taking_samples(workspace: Workspace, run: str) -> RunRecord:
+    record = load_run(workspace, run)
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
     return record
 
 
-def _samples_budget(workspace: Workspace, record: SampleRun) -> dict[str, JsonValue]:
-    try:
-        budget = json.loads(read_bytes_retrying(samples.run_dir(workspace, record) / BUDGET_FILE))
-    except (OSError, ValueError):
-        return {}
-    return budget if isinstance(budget, dict) else {}
+def _samples_budget(record: RunRecord) -> dict[str, JsonValue]:
+    """The caps the server holds in ``run.json``: the ``budget.json`` beside it is the skill's
+    copy, which the agent can write."""
+    return _caps_budget(record) or {}
 
 
 def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None) -> RunLogLine:
@@ -344,8 +342,8 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
     at = at or datetime.now(UTC)
     if not text.strip():
         raise BlankLogLineError
-    if samples.is_samples_run(run):
-        with samples.lock(workspace, samples.listing_of(run)):
+    if is_samples_run(run):
+        with samples.lock(workspace, listing_of(run)):
             line = RunLogLine(at=at, text=text.strip())
             samples.add_log_line(workspace, _taking_samples(workspace, run), line)
             return line
@@ -353,8 +351,8 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
     with store.lock(receipt_of(run)):
         record = _taking(store, run, at)
         line = RunLogLine(at=at, text=text.strip())
-        save_run(store, record.model_copy(update={"log": [*record.log, line]}))
-        store.append(record.receipt, new_event("app", at, run=run, step=line.text))
+        save_run(workspace, record.model_copy(update={"log": [*record.log, line]}))
+        store.append(record.order_receipt, new_event("app", at, run=run, step=line.text))
         return line
 
 
@@ -407,23 +405,24 @@ def photo_crop(
             design_problems(image)  # refuses what isn't an image
             crop = workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR / layout.ORDER_CROP_FILE
             _write(crop, image)
-        save_run(store, record.model_copy(update={"photo_problem": problem}))
+        saved = {"photo_problem": problem, "crop_saved": record.crop_saved or crop is not None}
+        save_run(workspace, record.model_copy(update=saved))
         return PhotoCheckSaved(crop=None if crop is None else str(crop), problem=problem)
 
 
 def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
     """The run, when it takes writes; under the order's lock. A run that stopped to ask is
     recorded as resumed the first time it writes."""
-    record = load_run(store, run)
+    record = load_run(store.workspace, run)
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
-    order = store.require(record.receipt)
+    order = store.require(record.order_receipt)
     if record.state == "interactive" and order.status in DESIGN_SETTLED:
         raise SessionClosedError(record, order)
     if record.state == "asking" and record.resumed_at is None:
         record = record.model_copy(update={"resumed_at": at})
-        save_run(store, record)
-        store.append(record.receipt, new_event("app", at, run=run, note=RESUMED))
+        save_run(store.workspace, record)
+        store.append(record.order_receipt, new_event("app", at, run=run, note=RESUMED))
     return record
 
 
@@ -440,12 +439,28 @@ def _designing(store: OrderStore, run: str, at: datetime) -> RunRecord:
 
 
 def _budget(store: OrderStore, record: RunRecord, order: Order) -> dict[str, JsonValue]:
-    """The ``budget.json`` the run was queued with; a run without one gets today's."""
+    """The caps the run was queued with, from ``run.json``; a run saved without them gets
+    today's. Never ``budget.json``, which the agent can write."""
+    return _caps_budget(record) or run_budget(store.workspace, order)
+
+
+def _shown_budget(
+    workspace: Workspace, record: RunRecord, caps: dict[str, JsonValue]
+) -> dict[str, JsonValue]:
+    """What ``design context`` shows: the ``budget.json`` the skill's helpers read (prices,
+    providers), with the caps the server enforces over it."""
     try:
-        budget = json.loads(read_bytes_retrying(run_dir(store, record) / BUDGET_FILE))
+        saved = json.loads(read_bytes_retrying(run_dir(workspace, record) / BUDGET_FILE))
     except (OSError, ValueError):
-        return run_budget(store.workspace, order)
-    return budget if isinstance(budget, dict) else run_budget(store.workspace, order)
+        saved = {}
+    return {**(saved if isinstance(saved, dict) else {}), **caps}
+
+
+def _caps_budget(record: RunRecord) -> dict[str, JsonValue] | None:
+    if record.caps is None:
+        return None
+    caps: dict[str, JsonValue] = record.caps.model_dump(mode="json")
+    return caps
 
 
 def _allowed(budget: dict[str, JsonValue]) -> list[str]:

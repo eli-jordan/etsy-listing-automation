@@ -15,7 +15,7 @@ from etsy_listings.core.clients.printify import OrderLineItemSpec, OrderSpec, Sh
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, transitions
-from etsy_listings.core.orders.runs import runs_of
+from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -104,11 +104,11 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
 
     assert asked.wait(10)
     for _ in range(200):
-        if runs_of(store, 1)[0].state == "asking":
+        if order_runs(store.workspace, 1)[0].state == "asking":
             break
         threading.Event().wait(0.05)
-    assert runs_of(store, 1)[0].id == record.id
-    assert runs_of(store, 1)[0].state == "asking"
+    assert order_runs(store.workspace, 1)[0].id == record.id
+    assert order_runs(store.workspace, 1)[0].state == "asking"
 
 
 def test_the_print_files_job_upscales_with_the_set_model_through_the_app_s_cli_host(

@@ -24,7 +24,7 @@ from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
-from etsy_listings.core.orders.runs import run_dir, runs_of
+from etsy_listings.core.orders.runs import order_runs, run_dir
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -238,14 +238,14 @@ def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
     assert [(m.payload["message_id"], m.payload["text"]) for m in messages] == [
         ("13021991552", REPLY)
     ]
-    (run,) = runs_of(store, RECEIPT)
+    (run,) = order_runs(store.workspace, RECEIPT)
     assert (run.id, run.job, run.state, run.messages) == (
         first["classify_run"],
         "classify",
         "queued",
         ["13021991552"],
     )
-    brief = (run_dir(store, run) / "brief.txt").read_text(encoding="utf-8")
+    brief = (run_dir(store.workspace, run) / "brief.txt").read_text(encoding="utf-8")
     assert "Job: classify" in brief
     assert f"\n> {REPLY}\n" in brief
     assert store.require(RECEIPT).status == "proof_sent"
@@ -261,7 +261,7 @@ def test_the_sellers_own_messages_are_recorded_and_classify_nothing(
     assert answer.json()["classify_run"] is None
     sent = [e.payload for e in store.events(RECEIPT) if e.kind == "seller_message"]
     assert sent == [{"message_id": "13021990001", "text": "Here it is!"}]
-    assert runs_of(store, RECEIPT) == []
+    assert order_runs(store.workspace, RECEIPT) == []
 
 
 def test_a_buyer_message_while_no_proof_waits_on_them_is_only_recorded(
@@ -274,7 +274,7 @@ def test_a_buyer_message_while_no_proof_waits_on_them_is_only_recorded(
     answer = _capture(client, {"id": "13021990002", "sender": "buyer", "text": "Any news?"})
 
     assert answer.json()["classify_run"] is None
-    assert runs_of(store, RECEIPT) == []
+    assert order_runs(store.workspace, RECEIPT) == []
 
 
 def test_messages_for_an_order_the_app_doesnt_have_are_refused(client: TestClient) -> None:
@@ -359,7 +359,7 @@ def test_a_change_request_edits_the_proof_and_comes_back_as_review_revision(
     assert _shown(client) == ("awaiting_review", "Review revision")
     edit_brief = next(b for b in briefs if "Job: edit" in b)
     assert f"\n> {CHANGE_NOTES}\n" in edit_brief
-    assert [r.job for r in runs_of(store, RECEIPT)] == ["classify", "edit"]
+    assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["classify", "edit"]
     assert "Revision 1 of 2" in _classified(store)["action"]
 
 
@@ -405,7 +405,7 @@ def test_a_third_change_request_goes_to_the_seller_as_a_question(
     _reply_and_classify(client, workspace, "changes")
 
     assert _shown(client) == ("awaiting_seller", "Buyer asked a question")
-    assert [r.job for r in runs_of(store, RECEIPT)] == ["classify"]
+    assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["classify"]
     assert "2 free revisions" in _classified(store)["action"]
 
 

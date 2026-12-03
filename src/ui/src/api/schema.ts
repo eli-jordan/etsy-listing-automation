@@ -4204,7 +4204,7 @@ export interface components {
        * Job
        * @enum {string}
        */
-      job: "photo-check" | "generate" | "edit" | "classify" | "samples";
+      job: "photo-check" | "generate" | "edit" | "classify" | "samples" | "print-file";
       /** Log */
       log: components["schemas"]["RunLogLine"][];
       /** Notes */
@@ -6362,7 +6362,7 @@ export interface components {
        * Job
        * @enum {string}
        */
-      job: "photo-check" | "generate" | "edit" | "classify" | "samples";
+      job: "photo-check" | "generate" | "edit" | "classify" | "samples" | "print-file";
       /** Link */
       link?: string | null;
       /**
@@ -7591,14 +7591,17 @@ export interface components {
     };
     /**
      * SampleRun
-     * @description A ``samples`` design run: what an order's ``RunRecord`` holds, for a listing.
+     * @description A ``samples`` design run as the Customisation tab shows it.
      */
     SampleRun: {
       /** Ended At */
       ended_at?: string | null;
       /** Error */
       error?: string | null;
-      /** Id */
+      /**
+       * Id
+       * @description ``samples-<listing>-<n>``, so a run id names its listing.
+       */
       id: string;
       /**
        * Job
@@ -7610,11 +7613,8 @@ export interface components {
       link?: string | null;
       /** Listing */
       listing: string;
-      /**
-       * Log
-       * @default []
-       */
-      log: components["schemas"]["RunLogLine"][];
+      /** Log */
+      log?: components["schemas"]["RunLogLine"][];
       /**
        * Notes
        * @default
@@ -7631,7 +7631,6 @@ export interface components {
       started_at?: string | null;
       /**
        * State
-       * @default queued
        * @enum {string}
        */
       state:
@@ -7650,9 +7649,9 @@ export interface components {
       thread_id?: string | null;
       /**
        * Versions
-       * @default []
+       * @description ``<sample>/<proof>`` for each proof ``add-version`` saved.
        */
-      versions: string[];
+      versions?: string[];
     };
     /** SamplesPage */
     SamplesPage: {

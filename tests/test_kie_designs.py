@@ -184,6 +184,38 @@ def test_a_failed_generation_costs_nothing(
     assert [line["state"] for line in ledger_lines(run)] == ["reserved", "failed", "reserved"]
 
 
+def test_a_rerun_that_collects_a_timed_out_task_counts_it_once(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path, max_generations=1)
+    kie.fail_with = designs.kie.TransientError("task t1 unfinished; rerun to collect it")
+
+    with pytest.raises(designs.kie.TransientError):
+        make(designs, run, photo)
+
+    assert designs.Ledger(run).totals().generations == 1
+    kie.fail_with = None
+    make(designs, run, photo)
+    assert [line["state"] for line in ledger_lines(run)] == ["reserved"]
+    assert not (run / "out" / "nano-banana-2.1.entry").exists()
+
+
+def test_a_timed_out_task_with_another_prompt_stays_counted_beside_the_new_one(
+    designs: ModuleType, kie: FakeKie, tmp_path: Path, photo: Path
+) -> None:
+    run = run_folder(tmp_path)
+    kie.fail_with = designs.kie.TransientError("task t1 unfinished; rerun to collect it")
+    with pytest.raises(designs.kie.TransientError):
+        make(designs, run, photo)
+    kie.fail_with = None
+
+    prompt = designs.generate_prompt("A metal poster of the dog.", text="REX")
+    output = run / "out" / "nano-banana-2.1.png"
+    designs.generate(run, "nano-banana-2.1", prompt, [photo], output)
+
+    assert designs.Ledger(run).totals().generations == 2
+
+
 def test_a_kittl_generation_is_counted_against_the_same_budget(
     designs: ModuleType, tmp_path: Path
 ) -> None:

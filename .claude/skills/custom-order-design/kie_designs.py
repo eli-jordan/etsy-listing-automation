@@ -14,7 +14,7 @@ It holds the app's budget.json; every generation is reserved in ledger.jsonl bes
 first, and refused when it would pass max_generations or max_spend or use a model the
 listing doesn't allow (ADR-0065: the limits live in the tools, not the prompt). A job
 that fails costs nothing, so its reservation is given back; one that may still finish
-on Kie (a timeout) stays counted.
+on Kie (a timeout) stays counted, once: the rerun that collects it keeps that reservation.
 
 `generate` writes the prompt from the skill's design-prompt.md with the listing's
 look (its brief, filled with the buyer's answers) and the buyer's text, and sends the
@@ -27,6 +27,7 @@ budget. `spend` prints the run's totals as JSON, for the output's `spend`.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -254,10 +255,16 @@ def model_spec(model: str) -> KieModel:
 
 
 def generate(run: Path, model: str, prompt: str, images: list[Path], output: Path) -> str:
-    """One design on the key colour, reserved in the ledger first. Returns its entry."""
+    """One design on the key colour, reserved in the ledger first. Returns its entry.
+
+    A timeout leaves Kie's task to finish, and kie.py's ticket lets a rerun of the same
+    model and prompt collect it: the rerun keeps the timed-out reservation instead of
+    counting the one task twice."""
     spec = model_spec(model)
     ledger = Ledger(run)
-    entry = ledger.reserve(model)
+    held = output.with_suffix(".entry")
+    digest = hashlib.sha256(f"{model} {prompt}".encode()).hexdigest()
+    entry = _held_entry(held, digest) or ledger.reserve(model)
     try:
         key = kie.api_key()
         urls = [kie.upload(image, key) for image in images]
@@ -273,11 +280,22 @@ def generate(run: Path, model: str, prompt: str, images: list[Path], output: Pat
             model=spec.task,
         )
     except kie.TransientError:
-        raise  # the task may still finish and be paid for; a rerun collects it
+        held.write_bytes(f"{digest} {entry}".encode())
+        raise
     except BaseException:
+        held.unlink(missing_ok=True)
         ledger.refund(entry)
         raise
+    held.unlink(missing_ok=True)
     return entry
+
+
+def _held_entry(held: Path, digest: str) -> str | None:
+    """The reservation a timed-out generation of this model and prompt kept."""
+    if not held.is_file():
+        return None
+    saved, _, entry = held.read_bytes().decode().partition(" ")
+    return (entry or None) if saved == digest else None
 
 
 def crop(photo: Path, output: Path, box: tuple[float, float, float, float]) -> None:

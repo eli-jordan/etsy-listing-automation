@@ -19,7 +19,7 @@ from etsy_listings.core.application.orders.messages import draft
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status, new_event
-from etsy_listings.core.orders.runs import ACTIVE, RunState, runs_of
+from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import Deadline, TransitionRefusedError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -48,7 +48,9 @@ _READING: Final[frozenset[RunState]] = ACTIVE | {"blocked"}
 
 def _reply_unread(store: OrderStore, receipt: int) -> bool:
     """A buyer reply has a classify run that hasn't finished (``blocked`` retries hourly)."""
-    return any(r.job == "classify" and r.state in _READING for r in runs_of(store, receipt))
+    return any(
+        r.job == "classify" and r.state in _READING for r in order_runs(store.workspace, receipt)
+    )
 
 
 def _due(order: Order, now: datetime) -> Deadline | None:

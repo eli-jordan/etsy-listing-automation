@@ -48,7 +48,7 @@ def workspace(workspace_root: Path) -> Workspace:
 def run(workspace: Workspace, monkeypatch: pytest.MonkeyPatch) -> str:
     """A running photo check, with the CLI talking to this workspace's server."""
     record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
-    save_run(OrderStore(workspace), record.model_copy(update={"state": "running"}))
+    save_run(workspace, record.model_copy(update={"state": "running"}))
     server = create_app(workspace, clients=FakeClients().factories())
     monkeypatch.setattr(design, "connect", lambda _url: TestClient(server))
     return record.id
@@ -58,9 +58,11 @@ def run(workspace: Workspace, monkeypatch: pytest.MonkeyPatch) -> str:
 def design_run(workspace: Workspace, run: str) -> str:
     """A running generate run, after the photo check passed."""
     store = OrderStore(workspace)
-    save_run(store, load_run(store, run).model_copy(update={"state": "finished"}))
+    save_run(
+        store.workspace, load_run(store.workspace, run).model_copy(update={"state": "finished"})
+    )
     transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
-    record = new_run(store, RECEIPT, job="generate", notes="", at=NOW, state="running")
+    record = new_run(store.workspace, RECEIPT, job="generate", notes="", at=NOW, state="running")
     return record.id
 
 
@@ -118,7 +120,7 @@ def test_check_log_print_file_and_photo_crop_reach_their_endpoints(
     assert _design("log", run, "Cropped to her head.").exit_code == 0
     assert _design("photo-crop", run, image, "--problem", "Too dark").exit_code == 0
 
-    saved = load_run(OrderStore(workspace), run)
+    saved = load_run(workspace, run)
     assert ([line.text for line in saved.log], saved.photo_problem) == (
         ["Cropped to her head."],
         "Too dark",

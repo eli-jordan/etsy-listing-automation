@@ -7,14 +7,15 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Form, Request, UploadFile
 from pydantic import Field
 
 from etsy_listings.core.application.orders import design_runs, samples
-from etsy_listings.core.application.orders.samples import Sample, SampleRefusedError, SampleRun
+from etsy_listings.core.application.orders.samples import Sample, SampleRefusedError
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.orders.runs import RunLogLine, RunRecord, RunState, listing_runs
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.listings import Target, target
 from etsy_listings.server.api.refusal_status import refusals
@@ -27,6 +28,35 @@ _NOT_CUSTOM = {409: "The listing isn't a custom listing"}
 _SAVE = refusals(
     _MISSING | _NOT_CUSTOM | {422: "A required answer is missing, or an answer isn't allowed"}
 )
+
+
+SamplesJob = Literal["samples"]
+
+
+class SampleRun(ApiModel):
+    """A ``samples`` design run as the Customisation tab shows it."""
+
+    id: str
+    """``samples-<listing>-<n>``, so a run id names its listing."""
+    listing: str
+    job: SamplesJob = "samples"
+    notes: str = ""
+    state: RunState
+    queued_at: datetime
+    started_at: datetime | None = None
+    ended_at: datetime | None = None
+    thread_id: str | None = None
+    link: str | None = None
+    versions: list[str] = Field(default_factory=list)
+    """``<sample>/<proof>`` for each proof ``add-version`` saved."""
+    log: list[RunLogLine] = Field(default_factory=list)
+    summary: str | None = None
+    spend: float | None = None
+    error: str | None = None
+
+    @classmethod
+    def of(cls, record: RunRecord) -> SampleRun:
+        return cls.model_validate(record.model_dump(include=set(cls.model_fields)))
 
 
 class SamplesPage(ApiModel):
@@ -46,7 +76,7 @@ class StartSamplesRunRequest(ApiModel):
 
 def _page(target: Target) -> SamplesPage:
     workspace, name = target.workspace, target.name
-    runs = samples.runs_of(workspace, name)
+    runs = [SampleRun.of(record) for record in listing_runs(workspace, name)]
     linked = [run for run in runs if run.link]
     return SamplesPage(
         samples=samples.list_samples(workspace, name),

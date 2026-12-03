@@ -22,7 +22,14 @@ from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
-from etsy_listings.core.orders.runs import RunRecord, RunState, load_run, new_run, runs_of, save_run
+from etsy_listings.core.orders.runs import (
+    RunRecord,
+    RunState,
+    load_run,
+    new_run,
+    order_runs,
+    save_run,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.orders import OrderEventLog
@@ -129,7 +136,10 @@ def _message(store: OrderStore, kind: Any, **payload: Any) -> str:
 
 def _stopped(store: OrderStore, run: str, state: RunState, cause: Any) -> None:
     """The run ended as ``state`` and blocked its order, as the queue leaves it."""
-    save_run(store, load_run(store, run).model_copy(update={"state": state, "ended_at": NOW}))
+    save_run(
+        store.workspace,
+        load_run(store.workspace, run).model_copy(update={"state": state, "ended_at": NOW}),
+    )
     transitions.blocked(store, RECEIPT, cause=cause, detail="It stopped.", at=NOW)
 
 
@@ -139,9 +149,9 @@ def _asking(workspace: Workspace, store: OrderStore, job: Any) -> RunRecord:
     _order(store)
     run = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     if job != "photo-check":
-        save_run(store, run.model_copy(update={"state": "finished", "ended_at": NOW}))
+        save_run(store.workspace, run.model_copy(update={"state": "finished", "ended_at": NOW}))
         transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
-        run = new_run(store, RECEIPT, job=job, notes="", at=NOW)
+        run = new_run(store.workspace, RECEIPT, job=job, notes="", at=NOW)
     stopped = run.model_copy(
         update={
             "state": "asking",
@@ -151,7 +161,7 @@ def _asking(workspace: Workspace, store: OrderStore, job: Any) -> RunRecord:
             "link": LINK,
         }
     )
-    save_run(store, stopped)
+    save_run(store.workspace, stopped)
     return stopped
 
 
@@ -473,7 +483,7 @@ def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
     assert response.status_code == 200
     # design.md, *Revise*: a change request queues the edit run, on the buyer's words.
     assert store.require(RECEIPT).status == "generating"
-    [run] = runs_of(store, RECEIPT)
+    [run] = order_runs(store.workspace, RECEIPT)
     assert (run.job, run.notes) == ("edit", "Could her eyes be greener?")
     [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("reclassified")]
     assert note == {
@@ -571,7 +581,7 @@ def test_not_right_on_an_approved_order_only_corrects_the_reading(
 
     assert response.status_code == 200
     assert store.require(RECEIPT).status == "approved"
-    assert runs_of(store, RECEIPT) == []
+    assert order_runs(store.workspace, RECEIPT) == []
 
 
 def test_the_design_editor_queues_an_edit_run_with_its_notes_and_budget(
@@ -634,7 +644,7 @@ def test_a_model_the_listing_does_not_allow_is_refused_before_the_run_queues(
     assert response.status_code == 422
     assert "gpt-image-2" in response.json()["detail"]
     assert store.require(RECEIPT).status == "awaiting_review"
-    assert runs_of(store, RECEIPT) == []
+    assert order_runs(store.workspace, RECEIPT) == []
 
 
 def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
@@ -761,7 +771,7 @@ def test_a_session_with_t3_code_not_running_is_refused_and_the_order_stays(
     assert response.status_code == 409
     assert "Start T3 Code" in response.json()["detail"]
     assert store.require(RECEIPT).status == "awaiting_review"
-    assert [r.state for r in runs_of(store, RECEIPT)] == ["failed"]
+    assert [r.state for r in order_runs(store.workspace, RECEIPT)] == ["failed"]
     assert all(e.kind != "agent_run" for e in store.events(RECEIPT))
 
 
@@ -801,7 +811,7 @@ def test_retry_now_queues_again_the_run_t3_code_could_not_start(
 
     assert response.status_code == 200
     assert response.json()["order"]["status"] == "photo_check"
-    assert [(r.id, r.state) for r in runs_of(store, RECEIPT)] == [(run.id, "queued")]
+    assert [(r.id, r.state) for r in order_runs(store.workspace, RECEIPT)] == [(run.id, "queued")]
 
 
 def test_retry_now_queues_a_failed_edit_run_again_with_its_notes_and_budget(
@@ -818,7 +828,7 @@ def test_retry_now_queues_a_failed_edit_run_again_with_its_notes_and_budget(
 
     assert response.status_code == 200
     assert store.require(RECEIPT).status == "generating"
-    failed, again = runs_of(store, RECEIPT)
+    failed, again = order_runs(store.workspace, RECEIPT)
     assert (failed.id, failed.state) == (run.id, "failed")
     assert (again.job, again.state, again.notes) == ("edit", "queued", "Greener eyes")
     queued_budget = json.loads(
@@ -849,7 +859,7 @@ def test_finishing_a_resumed_generate_run_moves_the_order_to_pick_a_proof(
 
     assert response.status_code == 200
     assert response.json()["order"]["status"] == "awaiting_review"
-    assert load_run(store, run.id).state == "finished"
+    assert load_run(store.workspace, run.id).state == "finished"
     [ended] = [e.payload for e in store.events(RECEIPT) if e.kind == "agent_run"]
     assert (ended["run"], ended["outcome"], ended["versions"], ended["link"]) == (
         run.id,
@@ -884,7 +894,7 @@ def test_a_run_that_has_not_resumed_cannot_be_finished(
 
     assert response.status_code == 409
     assert "resumed" in response.json()["detail"]
-    assert (load_run(store, run.id).state, store.require(RECEIPT).status) == (
+    assert (load_run(store.workspace, run.id).state, store.require(RECEIPT).status) == (
         "asking",
         "generating",
     )
@@ -906,12 +916,12 @@ def test_only_a_run_that_stopped_to_ask_can_be_finished(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     run = _asking(workspace, store, "generate")
-    save_run(store, run.model_copy(update={"state": "running", "ended_at": None}))
+    save_run(store.workspace, run.model_copy(update={"state": "running", "ended_at": None}))
 
     response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
 
     assert response.status_code == 409
-    assert load_run(store, run.id).state == "running"
+    assert load_run(store.workspace, run.id).state == "running"
 
 
 def test_finishing_another_order_s_run_is_404(

@@ -172,7 +172,12 @@ def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, stat
     on the seller, or blocked until T3 Code runs. The old proof mustn't print meanwhile."""
     _send_proof(store)
     new_run(
-        store, RECEIPT, job="classify", notes="please change the ears", at=_after(47), state=state
+        store.workspace,
+        RECEIPT,
+        job="classify",
+        notes="please change the ears",
+        at=_after(47),
+        state=state,
     )
 
     check_deadlines(store.workspace, now=_after(48))

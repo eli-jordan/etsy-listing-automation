@@ -1,14 +1,18 @@
-"""Design runs on disk: ``orders/<receipt>/runs/<run_id>/`` (technical design,
-*Orders › Where they live*, *Starting a run*).
+"""Design runs on disk, an order's and a listing's samples' alike: one ``run.json`` per
+run folder (technical design, *Orders › Where they live*, *Starting a run*).
 
-``run.json`` is the run's state, which the queue is rebuilt from at start; the
-folder also holds the brief the agent was given and the budget it must keep.
-Written under the order's lock, so the UI server stays the only writer
-(ADR-0065).
+An order's run is ``orders/<receipt>/runs/<receipt>-<n>/``; a samples run is
+``listings/<name>/samples/runs/samples-<name>-<n>/``. ``run.json`` is the run's state,
+which the queue is rebuilt from at start, and the caps the server enforces; the folder
+also holds the brief the agent was given and ``budget.json``, the skill's copy of the
+budget. Every write is under the owner's lock (the order's, or the listing's), so the UI
+server stays the only writer (ADR-0065).
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Final, Literal
@@ -17,11 +21,13 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from etsy_listings.core.errors import MissingError
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace import layout, locks
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.workspace import Workspace
 
-RunJob = Literal["photo-check", "generate", "edit", "classify", "samples"]
-"""``samples`` runs belong to a listing, not an order (``application/orders/samples.py``)."""
+RunJob = Literal["photo-check", "generate", "edit", "classify", "samples", "print-file"]
+"""``samples`` runs belong to a listing, not an order (``application/orders/samples.py``).
+``print-file`` is the agent session that fixes a blocked order's print file."""
 RunState = Literal[
     "queued",
     "running",
@@ -42,8 +48,12 @@ seller in the run's T3 thread."""
 RUN_FILE: Final = "run.json"
 BRIEF_FILE: Final = "brief.txt"
 BUDGET_FILE: Final = "budget.json"
+"""What the skill's helpers read. The agent can write it, so the server reads its caps from
+``run.json`` instead."""
 LEDGER_FILE: Final = "ledger.jsonl"
 """The skill's helpers count generations and spend here (*Providers and budgets*)."""
+SAMPLES_PREFIX: Final = "samples-"
+SAMPLES_RUNS_DIR: Final = "runs"
 
 
 class RunLogLine(BaseModel):
@@ -55,31 +65,66 @@ class RunLogLine(BaseModel):
     text: str
 
 
+class RunCaps(BaseModel):
+    """The run's budget as the server holds it: ``add-version`` refuses past
+    ``max_versions`` or a model outside ``allowed_models``, and a retried run takes the
+    rest."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    max_generations: int
+    max_spend: float
+    max_versions: int
+    allowed_models: list[str]
+
+    @classmethod
+    def of(cls, budget: Mapping[str, object]) -> RunCaps:
+        """The caps out of a ``budget.json`` the run is queued with."""
+        return cls.model_validate({key: budget[key] for key in cls.model_fields})
+
+
 class RunRecord(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str
-    """``<receipt>-<n>``, so a run id names its order."""
-    receipt: int
+    """``<receipt>-<n>`` for an order's run, ``samples-<listing>-<n>`` for a listing's."""
     job: RunJob
+    receipt: int | None = None
+    listing: str | None = None
+    """A samples run's listing; an order's run has its ``receipt`` instead."""
     notes: str = ""
     """What the seller typed when they asked for the run."""
     state: RunState = "queued"
     queued_at: datetime
     started_at: datetime | None = None
     ended_at: datetime | None = None
+    """When the run ended, or stopped to ask (``asking``)."""
     thread_id: str | None = None
     link: str | None = None
     versions: list[str] = []
-    """Versions ``add-version`` saved during the run: the app trusts these, not the output."""
+    """Versions ``add-version`` saved during the run: the app trusts these, not the output. A
+    samples run's are ``<sample>/<proof>``."""
     log: list[RunLogLine] = []
     photo_problem: str | None = None
     """photo-check only: the sentence ``design photo-crop`` saved, which the run ends on."""
+    crop_saved: bool = False
+    """photo-check only: ``design photo-crop`` saved a crop of the buyer's photo."""
     messages: list[str] = []
     """classify only: the Etsy message ids of the buyer messages the run reads."""
     resumed_at: datetime | None = None
     """When a run that stopped to ask (exit 2) first wrote again: the seller answered in its
     T3 thread and the agent carried on."""
+    summary: str | None = None
+    spend: float | None = None
+    error: str | None = None
+    caps: RunCaps | None = None
+    """``None`` on a run saved before caps moved here: today's shop budget applies."""
+
+    @property
+    def order_receipt(self) -> int:
+        if self.receipt is None:
+            raise RunMissingError(self.id)
+        return self.receipt
 
 
 class RunMissingError(MissingError):
@@ -87,10 +132,8 @@ class RunMissingError(MissingError):
         super().__init__(f"no design run {run!r}")
 
 
-def run_dir(store: OrderStore, run: RunRecord | str) -> Path:
-    run_id = run if isinstance(run, str) else run.id
-    receipt = receipt_of(run_id)
-    return store.workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR / run_id
+def is_samples_run(run_id: str) -> bool:
+    return run_id.startswith(SAMPLES_PREFIX)
 
 
 def receipt_of(run_id: str) -> int:
@@ -100,62 +143,132 @@ def receipt_of(run_id: str) -> int:
     return int(receipt)
 
 
-def new_run(  # noqa: PLR0913 -- the run's job, notes, first state and messages
-    store: OrderStore,
+def listing_of(run_id: str) -> str:
+    listing, _, number = run_id.removeprefix(SAMPLES_PREFIX).rpartition("-")
+    if not (is_samples_run(run_id) and listing and number.isdigit()):
+        raise RunMissingError(run_id)
+    return listing
+
+
+def run_dir(workspace: Workspace, run: RunRecord | str) -> Path:
+    run_id = run if isinstance(run, str) else run.id
+    if is_samples_run(run_id):
+        return workspace.listing_samples_dir(listing_of(run_id)) / SAMPLES_RUNS_DIR / run_id
+    return workspace.order_dir(receipt_of(run_id)) / layout.ORDER_RUNS_DIR / run_id
+
+
+@contextmanager
+def run_lock(workspace: Workspace, run_id: str) -> Iterator[None]:
+    """The owner's lock: the order's for its runs, the listing's for its samples runs."""
+    if is_samples_run(run_id):
+        with locks.hold(workspace, "listing", listing_of(run_id)):
+            yield
+    else:
+        with OrderStore(workspace).lock(receipt_of(run_id)):
+            yield
+
+
+def save_run(workspace: Workspace, record: RunRecord) -> None:
+    with run_lock(workspace, record.id):
+        write_json_atomic(run_dir(workspace, record) / RUN_FILE, record.model_dump(mode="json"))
+
+
+def load_run(workspace: Workspace, run_id: str) -> RunRecord:
+    try:
+        return RunRecord.model_validate_json(
+            read_bytes_retrying(run_dir(workspace, run_id) / RUN_FILE)
+        )
+    except (OSError, ValidationError) as exc:
+        raise RunMissingError(run_id) from exc
+
+
+def update_run(
+    workspace: Workspace, run_id: str, change: Callable[[RunRecord], RunRecord]
+) -> RunRecord:
+    """Read, change and write ``run.json`` under the owner's lock, so a write the agent made
+    meanwhile (a version, a log line) is never lost."""
+    with run_lock(workspace, run_id):
+        changed = change(load_run(workspace, run_id))
+        save_run(workspace, changed)
+        return changed
+
+
+def order_runs(workspace: Workspace, receipt: int) -> list[RunRecord]:
+    """The order's runs, oldest first; a folder without a readable ``run.json`` is skipped."""
+    folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
+    return _sorted(_read_all(folder), lambda record: record.receipt == receipt)
+
+
+def listing_runs(workspace: Workspace, listing: str) -> list[RunRecord]:
+    """The listing's samples runs, oldest first. A run whose id names another listing, left
+    by a rename or a copied folder, is not this listing's: its folder resolves elsewhere."""
+    folder = workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR
+    prefix = f"{SAMPLES_PREFIX}{listing}-"
+    return _sorted(
+        _read_all(folder),
+        lambda record: record.id.startswith(prefix) and record.id.removeprefix(prefix).isdigit(),
+    )
+
+
+def all_listing_runs(workspace: Workspace) -> list[RunRecord]:
+    """Every listing's samples runs, for the design-run queue."""
+    return [
+        r for name in workspace.listing_directory_names() for r in listing_runs(workspace, name)
+    ]
+
+
+def run_number(run_id: str) -> int:
+    tail = run_id.rpartition("-")[2]
+    return int(tail) if tail.isdigit() else 0
+
+
+def next_run_id(folder: Path, prefix: str) -> str:
+    """From the folders, not the readable records: a torn ``run.json`` still owns its id."""
+    numbers = [
+        int(path.name.removeprefix(prefix))
+        for path in (folder.iterdir() if folder.is_dir() else ())
+        if path.name.startswith(prefix) and path.name.removeprefix(prefix).isdigit()
+    ]
+    return f"{prefix}{max(numbers, default=0) + 1}"
+
+
+def new_run(  # noqa: PLR0913 -- the run's job, notes, first state, messages and caps
+    workspace: Workspace,
     receipt: int,
     *,
     job: RunJob,
     notes: str,
     at: datetime,
+    caps: RunCaps | None = None,
     state: RunState = "queued",
     messages: list[str] | None = None,
 ) -> RunRecord:
-    with store.lock(receipt):
-        number = _last_number(store, receipt) + 1
+    """An order's run, numbered after its last."""
+    with OrderStore(workspace).lock(receipt):
+        folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
         record = RunRecord(
-            id=f"{receipt}-{number}",
+            id=next_run_id(folder, f"{receipt}-"),
             receipt=receipt,
             job=job,
             notes=notes,
             queued_at=at,
             state=state,
             messages=messages or [],
+            caps=caps,
         )
-        save_run(store, record)
+        save_run(workspace, record)
         return record
 
 
-def _last_number(store: OrderStore, receipt: int) -> int:
-    """From the folders, not the readable records: a torn ``run.json`` still owns its id."""
-    folder = store.workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
-    prefix = f"{receipt}-"
-    numbers = [
-        int(path.name.removeprefix(prefix))
-        for path in (folder.iterdir() if folder.is_dir() else ())
-        if path.name.startswith(prefix) and path.name.removeprefix(prefix).isdigit()
-    ]
-    return max(numbers, default=0)
-
-
-def save_run(store: OrderStore, record: RunRecord) -> None:
-    with store.lock(record.receipt):
-        write_json_atomic(run_dir(store, record) / RUN_FILE, record.model_dump(mode="json"))
-
-
-def load_run(store: OrderStore, run_id: str) -> RunRecord:
-    try:
-        return RunRecord.model_validate_json(read_bytes_retrying(run_dir(store, run_id) / RUN_FILE))
-    except (OSError, ValidationError) as exc:
-        raise RunMissingError(run_id) from exc
-
-
-def runs_of(store: OrderStore, receipt: int) -> list[RunRecord]:
-    """The order's runs, oldest first; a folder without a readable ``run.json`` is skipped."""
-    folder = store.workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
+def _read_all(folder: Path) -> list[RunRecord]:
     found: list[RunRecord] = []
     for path in folder.glob(f"*/{RUN_FILE}"):
         try:
             found.append(RunRecord.model_validate_json(read_bytes_retrying(path)))
         except (OSError, ValidationError):
             continue
-    return sorted(found, key=lambda record: int(record.id.rpartition("-")[2]))
+    return found
+
+
+def _sorted(records: list[RunRecord], mine: Callable[[RunRecord], bool]) -> list[RunRecord]:
+    return sorted((r for r in records if mine(r)), key=lambda record: run_number(record.id))

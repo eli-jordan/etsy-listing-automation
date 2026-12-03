@@ -21,7 +21,7 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
     record_question_texts,
 )
 from etsy_listings.core.orders import Order, OrderStore, Status, Variant, new_event, transitions
-from etsy_listings.core.orders.runs import runs_of
+from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -274,7 +274,7 @@ def test_a_new_order_records_what_was_ordered_and_asks_for_its_photo_check(
     assert placed["photos"] == 2
     assert placed["answers"] == {"photo": "photo/1.jpg", "name": "Biscuit"}
     assert events[2].payload["job"] == "photo-check"
-    assert [(run.job, run.state) for run in runs_of(store, receipt.receipt_id)] == [
+    assert [(run.job, run.state) for run in order_runs(store.workspace, receipt.receipt_id)] == [
         ("photo-check", "queued")
     ]
 

@@ -18,7 +18,7 @@ from datetime import datetime
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
-from typing import Final, Literal
+from typing import Final
 
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
@@ -34,18 +34,23 @@ from etsy_listings.core.orders.runs import (
     BRIEF_FILE,
     BUDGET_FILE,
     LEDGER_FILE,
-    RUN_FILE,
+    SAMPLES_PREFIX,
+    SAMPLES_RUNS_DIR,
+    RunCaps,
     RunLogLine,
-    RunMissingError,
+    RunRecord,
     RunState,
+    listing_runs,
+    next_run_id,
+    run_dir,
+    save_run,
+    update_run,
 )
 from etsy_listings.core.workspace import layout, locks
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
-RUN_PREFIX: Final = "samples-"
 PROOFS_DIR: Final = "proofs"
-RUNS_DIR: Final = "runs"
 _PHOTO_SUFFIXES: Final = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
 _IN_HAND: Final[frozenset[RunState]] = frozenset({"queued", "running"})
 """A run in one of these holds Generate back. One that stopped to ask doesn't: nothing ends it
@@ -64,30 +69,6 @@ class Sample(BaseModel):
     run: str | None = None
     """The run that made ``proofs``."""
     saved_at: datetime
-
-
-class SampleRun(BaseModel):
-    """A ``samples`` design run: what an order's ``RunRecord`` holds, for a listing."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    id: str
-    """``samples-<listing>-<n>``, so a run id names its listing."""
-    listing: str
-    job: Literal["samples"] = "samples"
-    notes: str = ""
-    state: RunState = "queued"
-    queued_at: datetime
-    started_at: datetime | None = None
-    ended_at: datetime | None = None
-    thread_id: str | None = None
-    link: str | None = None
-    versions: list[str] = []
-    """``<sample>/<proof>`` for each proof ``add-version`` saved; the version cap counts them."""
-    log: list[RunLogLine] = []
-    summary: str | None = None
-    spend: float | None = None
-    error: str | None = None
 
 
 class ContextSample(BaseModel):
@@ -114,7 +95,7 @@ class SampleRefusedError(RefusedError): ...
 class SampleEditedError(ConflictError):
     """The run read the sample's old inputs: a proof of them would show under the new ones."""
 
-    def __init__(self, record: SampleRun, sample: Sample) -> None:
+    def __init__(self, record: RunRecord, sample: Sample) -> None:
         super().__init__(
             f"sample {sample.id} was saved again after samples run {record.id} started, so a "
             "proof from this run would show its old inputs; it shows Not run until the next "
@@ -128,7 +109,7 @@ class NoSamplesError(ConflictError):
 
 
 class SamplesRunInHandError(ConflictError):
-    def __init__(self, run: SampleRun) -> None:
+    def __init__(self, run: RunRecord) -> None:
         super().__init__(f"samples run {run.id} is still {run.state}; wait for it to end")
 
 
@@ -285,63 +266,14 @@ def _next_number(workspace: Workspace, listing: str) -> int:
 # --- runs -------------------------------------------------------------------------------
 
 
-def is_samples_run(run_id: str) -> bool:
-    return run_id.startswith(RUN_PREFIX)
-
-
-def listing_of(run_id: str) -> str:
-    listing, _, number = run_id.removeprefix(RUN_PREFIX).rpartition("-")
-    if not (is_samples_run(run_id) and listing and number.isdigit()):
-        raise RunMissingError(run_id)
-    return listing
-
-
-def run_dir(workspace: Workspace, run: SampleRun | str) -> Path:
-    run_id = run if isinstance(run, str) else run.id
-    return workspace.listing_samples_dir(listing_of(run_id)) / RUNS_DIR / run_id
-
-
-def save_run(workspace: Workspace, record: SampleRun) -> None:
-    with lock(workspace, record.listing):
-        write_json_atomic(run_dir(workspace, record) / RUN_FILE, record.model_dump(mode="json"))
-
-
-def load_run(workspace: Workspace, run_id: str) -> SampleRun:
-    try:
-        path = run_dir(workspace, run_id) / RUN_FILE
-        return SampleRun.model_validate_json(read_bytes_retrying(path))
-    except (OSError, ValidationError) as exc:
-        raise RunMissingError(run_id) from exc
-
-
-def runs_of(workspace: Workspace, listing: str) -> list[SampleRun]:
-    """The listing's samples runs, oldest first. A run whose id names another listing, left
-    by a rename or a copied folder, is not this listing's: its folder resolves elsewhere."""
-    folder = workspace.listing_samples_dir(listing) / RUNS_DIR
-    found: list[SampleRun] = []
-    for path in folder.glob(f"*/{RUN_FILE}"):
-        try:
-            record = SampleRun.model_validate_json(read_bytes_retrying(path))
-        except (OSError, ValidationError):
-            continue
-        if record.id == f"{RUN_PREFIX}{listing}-{_number(record.id)}":
-            found.append(record)
-    return sorted(found, key=lambda record: _number(record.id))
-
-
-def all_runs(workspace: Workspace) -> list[SampleRun]:
-    """Every listing's samples runs, for the design-run queue."""
-    return [r for name in workspace.listing_directory_names() for r in runs_of(workspace, name)]
-
-
 def request_run(
     workspace: Workspace, listing: str, *, max_spend: Decimal | None, at: datetime
-) -> SampleRun:
+) -> RunRecord:
     """**Generate**: queue one run over every sample with the current proofs per order, capped
     at **max $** (the shop's ``custom_designs.budget.max_spend`` when absent). The
     ``design_runs`` job starts it."""
     with lock(workspace, listing):
-        if held := [r for r in runs_of(workspace, listing) if r.state in _IN_HAND]:
+        if held := [r for r in listing_runs(workspace, listing) if r.state in _IN_HAND]:
             raise SamplesRunInHandError(held[-1])
         return new_run(workspace, listing, state="queued", max_spend=max_spend, at=at)
 
@@ -354,24 +286,31 @@ def new_run(  # noqa: PLR0913 -- the run's first state, its cap and the session'
     max_spend: Decimal | None = None,
     at: datetime,
     session: str = "",
-) -> SampleRun:
+) -> RunRecord:
     """A run's folder: ``run.json``, the brief and the budget for every sample."""
     custom = custom_of(workspace, listing)
     with lock(workspace, listing):
         count = len(list_samples(workspace, listing))
         if count == 0:
             raise NoSamplesError
-        number = max((_number(r.id) for r in runs_of(workspace, listing)), default=0) + 1
-        record = SampleRun(id=f"{RUN_PREFIX}{listing}-{number}", listing=listing, queued_at=at)
-        record = record.model_copy(update={"state": state})
+        folder = workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR
+        budget = _budget(workspace, custom, count, max_spend)
+        record = RunRecord(
+            id=next_run_id(folder, f"{SAMPLES_PREFIX}{listing}-"),
+            job="samples",
+            listing=listing,
+            queued_at=at,
+            state=state,
+            caps=RunCaps.of(budget),
+        )
         save_run(workspace, record)
         folder = run_dir(workspace, record)
         (folder / BRIEF_FILE).write_bytes(f"{brief(record)}{session}".encode())
-        write_json_atomic(folder / BUDGET_FILE, _budget(workspace, custom, count, max_spend))
+        write_json_atomic(folder / BUDGET_FILE, budget)
         return record
 
 
-def brief(record: SampleRun) -> str:
+def brief(record: RunRecord) -> str:
     return (
         "Use the custom-order-design skill.\n"
         "Job: samples\n"
@@ -413,28 +352,23 @@ def end_run(  # noqa: PLR0913 -- how the run ended
     summary: str | None,
     spend: float | None,
     error: str | None,
-) -> SampleRun:
+) -> RunRecord:
     """A samples run's end changes no status: the panel shows its proofs, summary and error."""
-    record = load_run(workspace, run_id)
-    with lock(workspace, record.listing):
-        ended = load_run(workspace, run_id).model_copy(
-            update={
-                "state": state,
-                "ended_at": at,
-                "thread_id": thread_id,
-                "link": link,
-                "summary": summary,
-                "spend": spend,
-                "error": error,
-            }
-        )
-        save_run(workspace, ended)
-        return ended
+    ended = {
+        "state": state,
+        "ended_at": at,
+        "thread_id": thread_id,
+        "link": link,
+        "summary": summary,
+        "spend": spend,
+        "error": error,
+    }
+    return update_run(workspace, run_id, lambda record: record.model_copy(update=ended))
 
 
 def add_proof(  # noqa: PLR0913 -- the proof's fields
     workspace: Workspace,
-    record: SampleRun,
+    record: RunRecord,
     sample: str,
     image: bytes,
     *,
@@ -445,10 +379,11 @@ def add_proof(  # noqa: PLR0913 -- the proof's fields
 ) -> Version:
     """Save a proof for ``sample``; the first a run saves replaces the sample's older proofs.
     The caller holds the listing's lock and has checked the run's budget."""
-    found = require_sample(workspace, record.listing, sample)
+    listing = record.listing or ""
+    found = require_sample(workspace, listing, sample)
     if found.saved_at > (record.started_at or record.queued_at):
         raise SampleEditedError(record, found)
-    folder = workspace.listing_samples_dir(record.listing) / found.id / PROOFS_DIR
+    folder = workspace.listing_samples_dir(listing) / found.id / PROOFS_DIR
     kept = found.proofs if found.run == record.id else []
     if not kept:
         shutil.rmtree(folder, ignore_errors=True)
@@ -464,7 +399,7 @@ def add_proof(  # noqa: PLR0913 -- the proof's fields
     return proof
 
 
-def add_log_line(workspace: Workspace, record: SampleRun, line: RunLogLine) -> None:
+def add_log_line(workspace: Workspace, record: RunRecord, line: RunLogLine) -> None:
     save_run(workspace, record.model_copy(update={"log": [*record.log, line]}))
 
 
@@ -486,10 +421,10 @@ def context_samples(
     ]
 
 
-def context_paths(workspace: Workspace, record: SampleRun) -> dict[str, Path]:
+def context_paths(workspace: Workspace, record: RunRecord) -> dict[str, Path]:
     folder = run_dir(workspace, record)
     return {
-        "samples": workspace.listing_samples_dir(record.listing),
+        "samples": workspace.listing_samples_dir(record.listing or ""),
         "run": folder,
         "ledger": folder / LEDGER_FILE,
     }

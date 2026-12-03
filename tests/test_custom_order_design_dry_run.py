@@ -90,11 +90,11 @@ def run(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     crop.write_bytes(key_design(size=(600, 600), key="#808080"))
     store = OrderStore(workspace)
     check = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
-    save_run(store, check.model_copy(update={"state": "finished"}))
+    save_run(store.workspace, check.model_copy(update={"state": "finished"}))
     transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
     # What the queue does for an order generating with no run in hand.
     record = _queue_run(store, RECEIPT, job="generate", notes="", at=NOW)
-    save_run(store, record.model_copy(update={"state": "running"}))
+    save_run(store.workspace, record.model_copy(update={"state": "running"}))
     server = create_app(workspace, clients=FakeClients().factories())
     monkeypatch.setattr(design, "connect", lambda _url: TestClient(server))
     return record.id

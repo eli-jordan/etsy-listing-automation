@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import (
+    RunCaps,
     RunRecord,
     RunState,
     load_run,
@@ -73,10 +74,12 @@ def _run(workspace: Workspace, job: Any = "photo-check", state: RunState = "runn
     if job != "photo-check":
         store = OrderStore(workspace)
         transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
-        record = new_run(store, RECEIPT, job=job, notes="", at=NOW)
-        (run_dir(store, record) / "brief.txt").write_bytes(b"Use the custom-order-design skill.")
+        record = new_run(store.workspace, RECEIPT, job=job, notes="", at=NOW)
+        (run_dir(store.workspace, record) / "brief.txt").write_bytes(
+            b"Use the custom-order-design skill."
+        )
     started = record.model_copy(update={"state": state, "started_at": NOW})
-    save_run(OrderStore(workspace), started)
+    save_run(workspace, started)
     return started
 
 
@@ -110,7 +113,7 @@ def test_add_version_saves_the_design_and_records_it_on_the_run(
     assert response.status_code == 201
     assert (response.json()["id"], response.json()["warning"]) == ("v1", None)
     assert (workspace.order_dir(RECEIPT) / "versions" / "v1.png").read_bytes() == key_design()
-    assert load_run(OrderStore(workspace), run.id).versions == ["v1"]
+    assert load_run(workspace, run.id).versions == ["v1"]
 
 
 def test_add_version_refuses_a_model_the_listing_does_not_allow(
@@ -136,6 +139,23 @@ def test_add_version_refuses_a_run_past_its_version_cap(
 
     assert response.status_code == 409
     assert "1 version" in response.json()["detail"]
+    assert len(OrderStore(workspace).require(RECEIPT).versions) == 1
+
+
+def test_the_caps_come_from_run_json_not_the_budget_the_agent_can_write(
+    workspace: Workspace, client: TestClient
+) -> None:
+    run = _run(workspace, job="generate")
+    caps = RunCaps(max_generations=1, max_spend=0.5, max_versions=1, allowed_models=[MODEL])
+    save_run(workspace, run.model_copy(update={"caps": caps}))
+    lifted = {"max_versions": 99, "allowed_models": [MODEL, "gpt-image-2"]}
+    (run_dir(workspace, run) / "budget.json").write_text(json.dumps(lifted), encoding="utf-8")
+    assert _add(client, run.id, key_design()).status_code == 201
+
+    past_cap = _add(client, run.id, key_design())
+    other_model = _add(client, run.id, key_design(), model="gpt-image-2")
+
+    assert (past_cap.status_code, other_model.status_code) == (409, 422)
     assert len(OrderStore(workspace).require(RECEIPT).versions) == 1
 
 
@@ -166,7 +186,7 @@ def test_a_run_that_stopped_to_ask_takes_versions_and_records_that_it_resumed(
         client.post(f"/api/design-runs/{run.id}/log", json={"text": "Retried"}).status_code == 201
     )
 
-    resumed = load_run(OrderStore(workspace), run.id)
+    resumed = load_run(workspace, run.id)
     assert (resumed.versions, resumed.resumed_at is not None) == (["v1"], True)
     events = OrderStore(workspace).events(RECEIPT)
     notes = [e.payload for e in events if e.kind == "app" and "note" in e.payload]
@@ -220,7 +240,7 @@ def test_a_run_that_makes_no_designs_adds_no_version_or_print_file(
     workspace: Workspace, client: TestClient, job: Any
 ) -> None:
     """A classify run reads the buyer's own words: they mustn't reach the order as a design."""
-    run = new_run(OrderStore(workspace), RECEIPT, job=job, notes="", at=NOW, state="running")
+    run = new_run(workspace, RECEIPT, job=job, notes="", at=NOW, state="running")
     image = {"image": ("design.png", key_design(), "image/png")}
 
     added = _add(client, run.id, key_design())
@@ -285,7 +305,7 @@ def test_a_blank_log_line_is_refused(workspace: Workspace, client: TestClient) -
     response = client.post(f"/api/design-runs/{run.id}/log", json={"text": "   "})
 
     assert response.status_code == 422
-    assert load_run(OrderStore(workspace), run.id).log == []
+    assert load_run(workspace, run.id).log == []
 
 
 def test_print_file_saves_the_supplied_file_with_its_problems(
@@ -324,7 +344,7 @@ def test_photo_crop_saves_the_crop_and_the_sentence_for_the_run_to_end_on(
     crop = workspace.order_dir(RECEIPT) / "photo" / "crop.png"
     assert response.json()["crop"] == str(crop)
     assert crop.read_bytes() == key_design()
-    saved = load_run(OrderStore(workspace), run.id)
+    saved = load_run(workspace, run.id)
     assert saved.photo_problem == "Her face is in shadow; a photo in daylight would help."
 
 
@@ -339,7 +359,7 @@ def test_photo_crop_is_only_for_a_photo_check(workspace: Workspace, client: Test
 def test_no_route_changes_status(workspace: Workspace, client: TestClient) -> None:
     run = _run(workspace, job="generate")
     store = OrderStore(workspace)
-    check = new_run(store, RECEIPT, job="photo-check", notes="", at=NOW, state="running")
+    check = new_run(store.workspace, RECEIPT, job="photo-check", notes="", at=NOW, state="running")
     before = (
         store.require(RECEIPT).status,
         [e for e in store.events(RECEIPT) if e.kind == "status"],

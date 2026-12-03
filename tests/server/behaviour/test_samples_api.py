@@ -14,7 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from etsy_listings.core.application.orders import samples
+from etsy_listings.core.orders.runs import load_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -220,8 +220,8 @@ def test_the_agent_reads_the_samples_and_saves_a_proof_per_sample(
 ) -> None:
     _save(client, {"name": "BISCUIT"}, photo=_jpeg())
     run = client.post(f"{URL}/runs", json={}).json()["run"]["id"]
-    record = samples.load_run(workspace, run)
-    samples.save_run(workspace, record.model_copy(update={"state": "running"}))
+    record = load_run(workspace, run)
+    save_run(workspace, record.model_copy(update={"state": "running"}))
 
     found = client.get(f"/api/design-runs/{run}/context").json()
     saved = client.post(
@@ -250,8 +250,8 @@ def test_a_sample_saved_again_while_its_run_works_takes_no_proof_of_its_old_inpu
     """interactions, *Samples*: a saved sample shows Not run until the next Generate."""
     _save(client, {"name": "BISCUIT"}, photo=_jpeg())
     run = client.post(f"{URL}/runs", json={}).json()["run"]["id"]
-    record = samples.load_run(workspace, run)
-    samples.save_run(workspace, record.model_copy(update={"state": "running"}))
+    record = load_run(workspace, run)
+    save_run(workspace, record.model_copy(update={"state": "running"}))
     _save(client, {"name": "MAPLE"}, sample="s1")
 
     saved = client.post(

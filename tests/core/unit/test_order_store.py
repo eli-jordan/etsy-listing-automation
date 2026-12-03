@@ -187,14 +187,14 @@ def test_a_folder_a_crash_left_without_its_snapshot_is_created_again(
 
 def test_a_run_id_is_never_reused_when_an_earlier_record_is_unreadable(store: OrderStore) -> None:
     _placed(store)
-    first = new_run(store, RECEIPT, job="generate", notes="", at=ORDERED)
-    second = new_run(store, RECEIPT, job="edit", notes="", at=ORDERED)
-    (run_dir(store, first) / "run.json").write_bytes(b"{torn")
+    first = new_run(store.workspace, RECEIPT, job="generate", notes="", at=ORDERED)
+    second = new_run(store.workspace, RECEIPT, job="edit", notes="", at=ORDERED)
+    (run_dir(store.workspace, first) / "run.json").write_bytes(b"{torn")
 
-    third = new_run(store, RECEIPT, job="edit", notes="", at=ORDERED)
+    third = new_run(store.workspace, RECEIPT, job="edit", notes="", at=ORDERED)
 
     assert third.id == f"{RECEIPT}-3"
-    assert load_run(store, second.id).job == "edit"
+    assert load_run(store.workspace, second.id).job == "edit"
 
 
 def test_an_unreadable_order_is_logged_not_silently_dropped(

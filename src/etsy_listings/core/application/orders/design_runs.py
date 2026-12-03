@@ -18,6 +18,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from decimal import Decimal
 from importlib import resources
 from pathlib import Path
 from typing import Final, cast, get_args
@@ -26,9 +27,12 @@ from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.application.orders import samples
-from etsy_listings.core.application.orders.samples import SampleRun
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
-from etsy_listings.core.config.custom_designs import DesignBudgetSettings, DesignRunSettings
+from etsy_listings.core.config.custom_designs import (
+    UNANSWERED_QUESTION_LIMIT,
+    DesignBudgetSettings,
+    DesignRunSettings,
+)
 from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
@@ -37,19 +41,23 @@ from etsy_listings.core.orders.runs import (
     ACTIVE,
     BRIEF_FILE,
     BUDGET_FILE,
+    RunCaps,
     RunJob,
     RunRecord,
     RunState,
+    all_listing_runs,
     load_run,
     new_run,
+    order_runs,
     receipt_of,
     run_dir,
-    runs_of,
     save_run,
+    update_run,
 )
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import Classification, TransitionRefusedError
 from etsy_listings.core.orders.transitions import RunJob as DesignJob
+from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -154,11 +162,20 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes, budget and messages
     models: list[str] | None = None,
     messages: list[str] | None = None,
 ) -> RunRecord:
-    record = new_run(store, receipt, job=job, notes=notes, at=at, messages=messages)
-    folder = run_dir(store, record)
-    (folder / BRIEF_FILE).write_bytes(_brief(record).encode("utf-8"))
     order = store.require(receipt)
-    write_json_atomic(folder / BUDGET_FILE, run_budget(store.workspace, order, budget, models))
+    planned = run_budget(store.workspace, order, budget, models)
+    record = new_run(
+        store.workspace,
+        receipt,
+        job=job,
+        notes=notes,
+        at=at,
+        messages=messages,
+        caps=RunCaps.of(planned),
+    )
+    folder = run_dir(store.workspace, record)
+    (folder / BRIEF_FILE).write_bytes(_brief(record).encode("utf-8"))
+    write_json_atomic(folder / BUDGET_FILE, planned)
     return record
 
 
@@ -170,12 +187,12 @@ def retry(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
     store = OrderStore(workspace)
     with store.lock(receipt):
         order = transitions.retried(store, receipt, at=at)
-        runs = runs_of(store, receipt)
+        runs = order_runs(workspace, receipt)
         last = runs[-1] if runs else None
         if last is None or _RUNS_IN.get(last.job) != order.status:
             return order
         if last.state == "blocked":
-            save_run(store, last.model_copy(update={"state": "queued", "ended_at": None}))
+            save_run(workspace, last.model_copy(update={"state": "queued", "ended_at": None}))
         elif last.state in _STOPPED:
             budget, models = _budget_of(store, last)
             _queue_run(
@@ -187,9 +204,16 @@ def retry(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
 def _budget_of(
     store: OrderStore, record: RunRecord
 ) -> tuple[DesignBudgetSettings | None, list[str] | None]:
-    """The budget and models the run was queued with, for the run that takes its place."""
+    """The budget and models the run was queued with, for the run that takes its place: its
+    caps in ``run.json``, else the ``budget.json`` a run saved before caps moved there."""
+    if record.caps is not None:
+        caps = record.caps
+        budget = DesignBudgetSettings(
+            max_generations=caps.max_generations, max_spend=Decimal(str(caps.max_spend))
+        )
+        return budget, [*caps.allowed_models]
     try:
-        saved = json.loads(read_bytes_retrying(run_dir(store, record) / BUDGET_FILE))
+        saved = json.loads(read_bytes_retrying(run_dir(store.workspace, record) / BUDGET_FILE))
         budget = DesignBudgetSettings.model_validate(
             {key: saved[key] for key in ("max_generations", "max_spend")}
         )
@@ -241,11 +265,20 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
         if settings.t3_project is None:
             raise SessionNotOpenedError(_NO_PROJECT)
         allowed = _chosen_models(workspace, order, models)
-        record = new_run(store, receipt, job=job, notes=notes, at=at, state="interactive")
-        folder = run_dir(store, record)
+        planned = run_budget(workspace, order, budget, allowed)
+        record = new_run(
+            workspace,
+            receipt,
+            job=job,
+            notes=notes,
+            at=at,
+            state="interactive",
+            caps=RunCaps.of(planned),
+        )
+        folder = run_dir(workspace, record)
         brief = f"{_brief(record)}{_SESSION}\n"
         (folder / BRIEF_FILE).write_bytes(brief.encode("utf-8"))
-        write_json_atomic(folder / BUDGET_FILE, run_budget(workspace, order, budget, allowed))
+        write_json_atomic(folder / BUDGET_FILE, planned)
     start = ThreadStart(
         project=settings.t3_project,
         brief=brief,
@@ -256,10 +289,11 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
     opened = t3.open_thread(start)
     with store.lock(receipt):
         if opened.outcome != "started":
-            save_run(store, record.model_copy(update={"state": "failed", "ended_at": at}))
+            failed = {"state": "failed", "ended_at": at}
+            update_run(workspace, record.id, lambda r: r.model_copy(update=failed))
             raise SessionNotOpenedError(opened.error or "T3 Code didn't start the session.")
-        record = record.model_copy(update={"thread_id": opened.thread_id, "link": opened.link})
-        save_run(store, record)
+        thread = {"thread_id": opened.thread_id, "link": opened.link}
+        record = update_run(workspace, record.id, lambda r: r.model_copy(update=thread))
         payload: dict[str, JsonValue] = {
             "run": record.id,
             "job": job,
@@ -280,7 +314,7 @@ _SAMPLES_SESSION: Final = (
 
 def open_samples_session(
     workspace: Workspace, listing: str, t3: T3Client, *, at: datetime
-) -> SampleRun:
+) -> RunRecord:
     """**Agent session** on the Customisation tab before any samples run has a thread: the skill
     on the listing's samples in a T3 Code thread the seller carries on in (as
     :func:`open_session` does for an order). Its proofs reach the samples like a run's."""
@@ -290,7 +324,7 @@ def open_samples_session(
     record = samples.new_run(
         workspace, listing, state="interactive", at=at, session=_SAMPLES_SESSION
     )
-    brief = read_bytes_retrying(samples.run_dir(workspace, record) / BRIEF_FILE).decode("utf-8")
+    brief = read_bytes_retrying(run_dir(workspace, record) / BRIEF_FILE).decode("utf-8")
     start = ThreadStart(
         project=settings.t3_project,
         brief=brief,
@@ -302,11 +336,10 @@ def open_samples_session(
     if opened.outcome != "started":
         error = opened.error or "T3 Code didn't start the session."
         update = {"state": "failed", "ended_at": at, "error": error}
-        samples.save_run(workspace, record.model_copy(update=update))
+        update_run(workspace, record.id, lambda r: r.model_copy(update=update))
         raise SessionNotOpenedError(error)
-    record = record.model_copy(update={"thread_id": opened.thread_id, "link": opened.link})
-    samples.save_run(workspace, record)
-    return record
+    thread = {"thread_id": opened.thread_id, "link": opened.link}
+    return update_run(workspace, record.id, lambda r: r.model_copy(update=thread))
 
 
 def _wanted(record: RunRecord, order: Order) -> bool:
@@ -398,9 +431,11 @@ class DesignRuns:
         self._running: dict[str, _Running] = {}
 
     def tick(self) -> None:
-        """The ``design_runs`` job: tends every order's runs, then starts queued runs up to
-        the limit. A run past ``timeout_minutes`` is killed by its own deadline."""
+        """The ``design_runs`` job: stops runs whose question went unanswered too long, tends
+        every order's runs, then starts queued runs up to the limit. A run past
+        ``timeout_minutes`` is killed by its own deadline."""
         with self._lock:
+            self._stop_unanswered()
             self._fill()
 
     def retry_blocked(self) -> None:
@@ -419,11 +454,23 @@ class DesignRuns:
     def _requeue_classify(self, receipt: int) -> None:
         """A classify run T3 Code never started leaves its order as it was, so it is retried
         on its own."""
-        for record in runs_of(self._store, receipt):
+        for record in order_runs(self._workspace, receipt):
             if record.job == "classify" and record.state == "blocked":
-                save_run(
-                    self._store, record.model_copy(update={"state": "queued", "ended_at": None})
+                update_run(self._workspace, record.id, _requeued)
+
+    def _stop_unanswered(self) -> None:
+        """A run that stopped to ask and has waited longer than the limit for the seller's
+        answer ends as timed out, so its order is blocked with Retry (or, for a classify run,
+        warned about) rather than left waiting on nobody. ``t3`` cannot stop its thread."""
+        now = self._clock()
+        orders = [r for o in self._store.all() for r in order_runs(self._workspace, o.receipt)]
+        for record in [*orders, *all_listing_runs(self._workspace)]:
+            if _unanswered(record, now):
+                stopped = ThreadRun(
+                    "timed_out", thread_id=record.thread_id, link=record.link, error=UNANSWERED
                 )
+                logger.info("design run %s: its question went unanswered; stopped", record.id)
+                self._finish(record, stopped)
 
     def wait(self, timeout: float) -> bool:
         """Whether every run this queue started has ended within ``timeout`` seconds."""
@@ -442,27 +489,32 @@ class DesignRuns:
     def _fill(self) -> None:
         """Under ``_lock``."""
         settings = self._workspace.capture_settings().custom_designs.design_runs
-        queued: list[RunRecord | SampleRun] = [
+        queued: list[RunRecord] = [
             r for order in self._store.all() for r in self._tend(order) if r.state == "queued"
         ]
         queued += [r for r in self._tend_samples() if r.state == "queued"]
-        for record in sorted(queued, key=lambda r: (r.queued_at, _receipt(r), r.id)):
+        for record in sorted(queued, key=lambda r: (r.queued_at, r.receipt or 0, r.id)):
             if len(self._running) >= settings.max_concurrent:
                 return
             self._start(record, settings)
 
     def _tend(self, order: Order) -> list[RunRecord]:
-        tended = [self._tended(record, order) for record in runs_of(self._store, order.receipt)]
-        job = _JOB_FOR.get(order.status)
-        # A run still on its thread is in hand even once its end is on disk: its order's
-        # transition comes just after.
-        in_hand = any(
-            r.job != "classify" and (r.state in ACTIVE or r.id in self._running) for r in tended
-        )
-        if job is not None and not in_hand:
-            at = self._clock()
-            tended.append(_queue_run(self._store, order.receipt, job=job, notes="", at=at))
-        return tended
+        """Under the order's lock, so a transition or a run's write can't land between what
+        the queue reads and what it writes."""
+        with self._store.lock(order.receipt):
+            order = self._store.load(order.receipt) or order
+            runs = order_runs(self._workspace, order.receipt)
+            tended = [self._tended(record, order) for record in runs]
+            job = _JOB_FOR.get(order.status)
+            # A run still on its thread is in hand even once its end is on disk: its order's
+            # transition comes just after.
+            in_hand = any(
+                r.job != "classify" and (r.state in ACTIVE or r.id in self._running) for r in tended
+            )
+            if job is not None and not in_hand:
+                at = self._clock()
+                tended.append(_queue_run(self._store, order.receipt, job=job, notes="", at=at))
+            return tended
 
     def _tended(self, record: RunRecord, order: Order) -> RunRecord:
         """A run a previous server left ``running`` is queued again; one whose order moved on
@@ -482,28 +534,32 @@ class DesignRuns:
         if not update:
             return record
         changed = record.model_copy(update=update)
-        save_run(self._store, changed)
+        save_run(self._workspace, changed)
         return changed
 
-    def _tend_samples(self) -> list[SampleRun]:
+    def _tend_samples(self) -> list[RunRecord]:
         """Listings' samples runs: one a previous server left ``running`` is queued again."""
-        tended: list[SampleRun] = []
-        for found in samples.all_runs(self._workspace):
+        tended: list[RunRecord] = []
+        for found in all_listing_runs(self._workspace):
             record = found
             if found.state == "running" and found.id not in self._running:
                 logger.info("samples run %s was in flight at a restart; queued again", found.id)
-                record = found.model_copy(update={"state": "queued", "started_at": None})
-                samples.save_run(self._workspace, record)
+                record = update_run(self._workspace, found.id, _requeued_from_running)
             tended.append(record)
         return tended
 
-    def _start(self, record: RunRecord | SampleRun, settings: DesignRunSettings) -> None:
+    def _start(self, record: RunRecord, settings: DesignRunSettings) -> None:
+        started = self._clock()
+
+        def start(fresh: RunRecord) -> RunRecord:
+            if fresh.state != "queued":
+                return fresh
+            return fresh.model_copy(update={"state": "running", "started_at": started})
+
+        running = update_run(self._workspace, record.id, start)
+        if running.state != "running":
+            return
         cancel = threading.Event()
-        running = record.model_copy(update={"state": "running", "started_at": self._clock()})
-        if isinstance(running, SampleRun):
-            samples.save_run(self._workspace, running)
-        else:
-            save_run(self._store, running)
         thread = threading.Thread(
             target=self._execute,
             args=(running, settings, cancel),
@@ -514,7 +570,7 @@ class DesignRuns:
         thread.start()
 
     def _execute(
-        self, record: RunRecord | SampleRun, settings: DesignRunSettings, cancel: threading.Event
+        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
     ) -> None:
         try:
             result = self._run(record, settings, cancel)
@@ -534,7 +590,7 @@ class DesignRuns:
                 except Exception:
                     logger.exception("starting the next design run failed")
 
-    def _crashed(self, record: RunRecord | SampleRun, exc: Exception) -> None:
+    def _crashed(self, record: RunRecord, exc: Exception) -> None:
         """End a run whose thread raised. Left ``running`` on disk, the next fill would take it
         for one a restart left behind and start it again, in a loop."""
         failed = ThreadRun("failed", error=f"The design run stopped on an error: {exc}")
@@ -542,27 +598,15 @@ class DesignRuns:
             self._finish(record, failed)
         except Exception:
             logger.exception("design run %s: recording its failure failed", record.id)
-            ended = record.model_copy(update={"state": "failed", "ended_at": self._clock()})
-            if isinstance(ended, SampleRun):
-                samples.save_run(self._workspace, ended)
-            else:
-                save_run(self._store, ended)
+            ended = {"state": "failed", "ended_at": self._clock()}
+            update_run(self._workspace, record.id, lambda r: r.model_copy(update=ended))
 
     def _run(
-        self, record: RunRecord | SampleRun, settings: DesignRunSettings, cancel: threading.Event
+        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
     ) -> ThreadRun:
         if settings.t3_project is None:
-            return ThreadRun(
-                "failed",
-                error="No T3 project is set for design runs: set custom_designs.design_runs."
-                "t3_project in settings to the T3 project rooted at the workspace.",
-            )
-        folder = (
-            samples.run_dir(self._workspace, record)
-            if isinstance(record, SampleRun)
-            else run_dir(self._store, record)
-        )
-        brief = read_bytes_retrying(folder / BRIEF_FILE).decode("utf-8")
+            return ThreadRun("failed", error=_NO_PROJECT)
+        brief = read_bytes_retrying(run_dir(self._workspace, record) / BRIEF_FILE).decode("utf-8")
         start = ThreadStart(
             project=settings.t3_project,
             brief=brief,
@@ -578,8 +622,8 @@ class DesignRuns:
             start, cwd=self._workspace.root, deadline=deadline, cancel=cancel
         )
 
-    def _finish(self, record: RunRecord | SampleRun, result: ThreadRun) -> None:
-        if isinstance(record, RunRecord):
+    def _finish(self, record: RunRecord, result: ThreadRun) -> None:
+        if record.receipt is not None:
             _end_run(self._store, record, result, self._clock())
             return
         samples.end_run(
@@ -595,9 +639,34 @@ class DesignRuns:
         )
 
 
-def _receipt(record: RunRecord | SampleRun) -> int:
-    """Sorts runs queued at the same moment as before samples runs joined the queue."""
-    return record.receipt if isinstance(record, RunRecord) else 0
+UNANSWERED: Final = (
+    f"Stopped: the design agent's question went unanswered for "
+    f"{UNANSWERED_QUESTION_LIMIT.total_seconds() / 3600:g} hours"
+)
+"""The timeline's line for a run :meth:`DesignRuns._stop_unanswered` stopped."""
+
+
+def _unanswered(record: RunRecord, now: datetime) -> bool:
+    """Stopped to ask, never answered (no write since), and waiting past the limit."""
+    asked = record.ended_at
+    return (
+        record.state == "asking"
+        and record.resumed_at is None
+        and asked is not None
+        and now - asked >= UNANSWERED_QUESTION_LIMIT
+    )
+
+
+def _requeued(record: RunRecord) -> RunRecord:
+    if record.state != "blocked":
+        return record
+    return record.model_copy(update={"state": "queued", "ended_at": None})
+
+
+def _requeued_from_running(record: RunRecord) -> RunRecord:
+    if record.state != "running":
+        return record
+    return record.model_copy(update={"state": "queued", "started_at": None})
 
 
 def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> Order:
@@ -608,7 +677,7 @@ def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> Order:
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
-        record = load_run(store, run)
+        record = load_run(workspace, run)
         if record.state != "asking":
             raise RunNotFinishableError(record, f"is {record.state}, not stopped to ask")
         if record.resumed_at is None:
@@ -630,17 +699,16 @@ class RunNotFinishableError(ConflictError):
 
 def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
     """Record how the run ended, add its timeline step and move its order on."""
-    ended = load_run(store, record.id).model_copy(
-        update={
-            "state": _ENDED[result.outcome],
-            "ended_at": at,
-            "thread_id": result.thread_id,
-            "link": result.link,
-        }
-    )
-    save_run(store, ended)
+    update = {
+        "state": _ENDED[result.outcome],
+        "ended_at": at,
+        "thread_id": result.thread_id,
+        "link": result.link,
+    }
+    ended = update_run(store.workspace, record.id, lambda r: r.model_copy(update=update))
     if result.outcome != "not_running":
-        store.append(record.receipt, new_event("agent_run", at, **_agent_run(ended, result)))
+        event = new_event("agent_run", at, **_agent_run(ended, result))
+        store.append(record.order_receipt, event)
     try:
         _apply(store, ended, result, at)
     except TransitionRefusedError as refused:
@@ -648,7 +716,7 @@ def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: dateti
 
 
 def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-    receipt = record.receipt
+    receipt = record.order_receipt
     if record.job == "classify":
         _apply_classify(store, record, result, at)
     elif result.outcome == "completed":
@@ -664,11 +732,9 @@ def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime
 
 
 def _apply_completed(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-    receipt = record.receipt
+    receipt = record.order_receipt
     if record.job == "photo-check":
-        # What ``design photo-crop`` saved wins over the output's copy (plan PR 8b).
-        problem = record.photo_problem or _output_text(result.output, "photo_problem")
-        transitions.photo_checked(store, receipt, problem=problem, at=at)
+        _apply_photo_check(store, record, result, at)
     elif not record.versions:
         transitions.blocked(store, receipt, cause="run_failed", detail=_NO_VERSIONS, at=at)
     else:
@@ -676,6 +742,24 @@ def _apply_completed(store: OrderStore, record: RunRecord, result: ThreadRun, at
 
 
 _NO_VERSIONS: Final = "The design run ended without saving a version."
+_NO_CROP: Final = (
+    "The photo check passed the photo but saved no crop of it, so the design runs would have "
+    "nothing to work from."
+)
+
+
+def _apply_photo_check(
+    store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime
+) -> None:
+    """What ``design photo-crop`` saved wins over the output's copy (plan PR 8b). A photo the
+    check passed needs its crop: the generate run works from it."""
+    receipt = record.order_receipt
+    problem = record.photo_problem or _output_text(result.output, "photo_problem")
+    crop = store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR / layout.ORDER_CROP_FILE
+    if problem is None and not (record.crop_saved and crop.is_file()):
+        transitions.blocked(store, receipt, cause="run_failed", detail=_NO_CROP, at=at)
+        return
+    transitions.photo_checked(store, receipt, problem=problem, at=at)
 
 
 def _apply_classify(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
@@ -686,7 +770,7 @@ def _apply_classify(store: OrderStore, record: RunRecord, result: ThreadRun, at:
     if result.outcome == "completed" and classification in _CLASSIFICATIONS:
         apply_reply(
             store.workspace,
-            record.receipt,
+            record.order_receipt,
             messages=record.messages,
             classification=cast(Classification, classification),
             notes=_output_text(result.output, "change_notes") or record.notes,
@@ -696,7 +780,7 @@ def _apply_classify(store: OrderStore, record: RunRecord, result: ThreadRun, at:
     elif result.outcome != "not_running":
         detail = result.error or "The run answered without a classification."
         store.append(
-            record.receipt,
+            record.order_receipt,
             new_event(
                 "warning",
                 at,
