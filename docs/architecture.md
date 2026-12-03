@@ -1027,6 +1027,13 @@ appends an `agent_run` event (thread, link, summary, spend and the versions
 2 leaves it waiting with the thread to open; T3 not running blocks it
 (`t3_not_running`, retried by the hourly `blocked_retry` job); a failed or
 timed-out run blocks it as `run_failed`, which waits for the seller's retry.
+A custom listing's samples (pretend orders on the Customisation tab) live in
+`listings/<name>/samples/<id>/` (`sample.json` with the answers and the latest
+run's proofs, the photo, `proofs/`), kept out of the listing's media files.
+**Generate** queues one `samples` run, `samples/runs/samples-<listing>-<n>/`,
+which the same queue starts beside order runs
+(`core/application/orders/samples.py`); the agent saves each proof with
+`add-version --sample`, and the run's end changes no status.
 Model providers (Kie, Kittl) live in the skill, not the app
 (`.claude/skills/custom-order-design/`): its `kie_designs.py` reserves each
 generation in the run's `ledger.jsonl` and refuses one past `budget.json`'s
