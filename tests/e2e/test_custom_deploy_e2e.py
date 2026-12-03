@@ -34,6 +34,7 @@ import yaml
 from etsy_listings.core import connections
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
 from etsy_listings.core.clients.etsy import HttpEtsyListingClient
+from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.etsy.transport import Transport as EtsyTransport
 from etsy_listings.core.clients.printify import (
@@ -118,6 +119,9 @@ ON_HOLD_SECONDS = 300
 """A new API order reads ``pending`` for up to 90 seconds before ``on-hold`` (spike 3), and
 Printify cancels only from ``on-hold``."""
 POLL_SECONDS = 5
+NO_DELETE_SCOPE = "requires scope: listings_d"
+"""Etsy's 403 when the sign-in predates ``listings_d``, as CI's did on 2026-12-03: the draft
+stays, titled "safe to delete", and the run says so rather than failing."""
 CANCELLABLE = frozenset({"on-hold", "payment-not-received"})
 
 
@@ -303,13 +307,18 @@ class Leftovers:
     products: list[str] = field(default_factory=list)
     listings: list[int] = field(default_factory=list)
     report: list[str] = field(default_factory=list)
+    kept: list[int] = field(default_factory=list)
+    """Drafts the token may not delete (no ``listings_d``): titled "safe to delete"."""
 
     def clean(self, workspace: Workspace) -> None:
         self._listing_from_lock(workspace)
         problems: list[str] = []
         for step in (self._cancel_orders, self._delete_products, self._delete_drafts):
             problems += step()
-        problems += self._delete_new_profiles()
+        if self.kept:
+            self.report.append("Etsy processing profiles kept: a draft left behind uses them")
+        else:
+            problems += self._delete_new_profiles()
         print("\n".join(["e2e cleanup:", *self.report, *problems]))
         assert not problems, problems
 
@@ -343,6 +352,12 @@ class Leftovers:
         for listing_id in self.listings:
             try:
                 self.etsy.delete_listing(listing_id)
+            except EtsyAuthError as exc:
+                if NO_DELETE_SCOPE not in str(exc):
+                    raise
+                self.kept.append(listing_id)
+                self.report.append(f"LEFT ON ETSY, safe to delete: draft {listing_id} ({exc})")
+                continue
             except EtsyApiError as exc:
                 problems.append(f"Etsy draft {listing_id} not deleted (safe to delete): {exc}")
                 continue
@@ -604,7 +619,7 @@ def _assert_inventory(bundle: ListingBundle, garment: Garment, editor: EditorLis
     both = sorted([SIZE_PROPERTY, COLOUR_PROPERTY])
     assert sorted(inventory["price_on_property"]) == both
     assert sorted(inventory["sku_on_property"]) == both
-    assert (inventory.get("quantity_on_property") or []) == []
+    assert sorted(inventory["quantity_on_property"]) == both
     assert (inventory.get("readiness_state_on_property") or []) == []
     readiness = _profile_id(bundle)
     cells = {}
@@ -760,7 +775,7 @@ def _assert_product_has(
     variants = {v["id"]: v for v in product["variants"]}
     ordered = variants[garment.variants[CELL]]
     assert ordered["is_enabled"] is True
-    assert ordered["title"] == f"{CELL[0]} / {CELL[1]}"
+    assert set(ordered["title"].split(" / ")) == set(CELL), "Printify writes S / Black"
     images = [
         image
         for area in product["print_areas"]
