@@ -263,3 +263,16 @@ def test_a_sample_saved_again_while_its_run_works_takes_no_proof_of_its_old_inpu
     assert saved.status_code == 409
     [sample] = client.get(URL).json()["samples"]
     assert sample["proofs"] == []
+
+
+def test_a_webp_sample_photo_is_kept_as_png_so_it_can_be_shown(
+    client: TestClient, workspace: Workspace
+) -> None:
+    buffer = io.BytesIO()
+    Image.new("RGB", (40, 30), "tan").save(buffer, "WEBP")
+
+    [sample] = _save(client, {}, photo=buffer.getvalue()).json()["samples"]
+
+    assert sample["answers"]["photo"] == "photo.png"
+    served = client.get(f"/api/listings/{LISTING}/media-files/samples/s1/photo.png/file")
+    assert served.status_code == 200

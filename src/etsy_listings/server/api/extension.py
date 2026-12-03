@@ -18,13 +18,17 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from etsy_listings.core.application.orders import proofs, replies
 from etsy_listings.core.application.orders.panel import Panel, panel
-from etsy_listings.core.application.orders.proofs import Sent, SentMessage, proof_mockup
+from etsy_listings.core.application.orders.proofs import (
+    Sent,
+    SentMessage,
+    colour_slug,
+    proof_mockup,
+)
 from etsy_listings.core.application.orders.replies import Captured
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.orders import colour_slug
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     CapturedMessages,

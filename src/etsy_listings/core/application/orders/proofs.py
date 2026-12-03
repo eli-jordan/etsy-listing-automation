@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from etsy_listings.core.application.orders.replies import known_message_ids
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.custom_listing import ProofMockup
+from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.store import OrderStore
@@ -99,6 +100,12 @@ def _apply(  # noqa: PLR0913 -- the send, the order it lands on, and where it is
         settings = workspace.capture_settings().custom_designs
         return transitions.question_answered(store, receipt, at=when, settings=settings), None
     return order, None
+
+
+def colour_slug(workspace: Workspace, colour: str) -> str:
+    """The proof mockup's photo colour, as the deploy names Etsy's colour values:
+    ``exceptions.yaml``, else the slug."""
+    return workspace.load_exceptions().get(colour) or slugify(colour)
 
 
 def proof_mockup(workspace: Workspace, order: Order) -> ProofMockup | None:

@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
-from etsy_listings.core.application.orders import design_runs, seller_actions
+from etsy_listings.core.application.orders import design_runs, proofs, seller_actions
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.clients.t3 import T3Client
@@ -26,7 +26,6 @@ from etsy_listings.core.config.custom_listing import (
     ProofMockup,
     QuestionType,
 )
-from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.orders import (
     Event,
     Order,
@@ -442,11 +441,6 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def colour_slug(workspace: Workspace, colour: str) -> str:
-    """As the deploy names Etsy's colour values: ``exceptions.yaml``, else the slug."""
-    return workspace.load_exceptions().get(colour) or slugify(colour)
-
-
 def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
     try:
         return workspace.load_listing(name).custom
@@ -466,7 +460,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
             for q in (custom.questions if custom else [])
         ],
         listing_mockup=custom.proof_mockup if custom else None,
-        colour_slug=colour_slug(workspace, order.variant.colour),
+        colour_slug=proofs.colour_slug(workspace, order.variant.colour),
         presentation=present(order, settings),
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],

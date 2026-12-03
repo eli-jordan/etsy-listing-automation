@@ -151,10 +151,17 @@ describe("CustomOrdersPage", () => {
     };
     const sync = vi.spyOn(ordersApi, "syncOrders").mockResolvedValue(synced);
     renderPage();
+    await screen.findByRole("button", { name: "Sync orders" });
+    const loads = vi.mocked(ordersApi.listOrders).mock.calls.length;
+    vi.mocked(ordersApi.listOrders).mockResolvedValue(synced);
 
-    await userEvent.click(await screen.findByRole("button", { name: "Sync orders" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sync orders" }));
 
     expect(sync).toHaveBeenCalledOnce();
+    // Every list loads again, the nav's count of orders that need the seller included.
+    await waitFor(() =>
+      expect(vi.mocked(ordersApi.listOrders).mock.calls.length).toBeGreaterThan(loads),
+    );
     expect(await screen.findByText("#4272000000")).toBeInTheDocument();
     expect(screen.getByText("Synced with Etsy a moment ago")).toBeInTheDocument();
   });

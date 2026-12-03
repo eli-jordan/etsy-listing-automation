@@ -184,6 +184,7 @@ def save_sample(  # noqa: PLR0913 -- the form's fields
         existing = None if sample is None else require_sample(workspace, listing, sample)
         photo_question = next((q.id for q in custom.questions if q.type == "photo"), None)
         kept = existing.answers.get(photo_question or "") if existing else None
+        photo = None if photo is None else _servable(photo)
         photo_file = kept if photo is None else f"photo{_photo_suffix(photo)}"
         checked = _checked(custom, answers, has_photo=photo_file is not None)
         number = _number(existing.id) if existing else _next_number(workspace, listing)
@@ -242,6 +243,19 @@ def _allowed(question: CustomQuestion, value: str) -> str:
     if question.type == "photo":
         raise SampleRefusedError(f"{question.label!r} takes a photo file, not text")
     return value
+
+
+def _servable(photo: bytes) -> bytes:
+    """A WebP photo as PNG: the listing's media routes serve PNG and JPEG only."""
+    try:
+        with Image.open(BytesIO(photo)) as image:
+            if image.format != "WEBP":
+                return photo
+            converted = BytesIO()
+            image.save(converted, "PNG")
+            return converted.getvalue()
+    except (UnidentifiedImageError, OSError, ValueError):
+        return photo  # _photo_suffix refuses it with the reason
 
 
 def _photo_suffix(photo: bytes) -> str:
