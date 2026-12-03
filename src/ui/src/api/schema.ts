@@ -783,7 +783,8 @@ export interface paths {
     put?: never;
     /**
      * Add Version
-     * @description Save a design as the order's next version; a check it fails joins its warning.
+     * @description Save a design as the order's next version, or as a proof of the ``sample`` a samples run
+     *     names; a check it fails joins its warning.
      */
     post: operations["add_version_api_design_runs__run__versions_post"];
     delete?: never;
@@ -1540,6 +1541,92 @@ export interface paths {
      */
     post: operations["rename_listing_api_listings__name__rename_post"];
     delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/samples": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Samples */
+    get: operations["list_samples_api_listings__name__samples_get"];
+    put?: never;
+    /**
+     * Add Sample
+     * @description **Save sample** from Add sample: ``answers`` is a JSON object keyed by question id; the
+     *     photo question's answer is ``photo``.
+     */
+    post: operations["add_sample_api_listings__name__samples_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/samples/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Generate
+     * @description **Generate**: one ``samples`` design run over every sample, which the ``design_runs`` job
+     *     starts within a minute.
+     */
+    post: operations["generate_api_listings__name__samples_runs_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/samples/sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Session
+     * @description **Agent session** before any run has a thread: the design skill on the samples in a T3
+     *     Code thread the seller works in.
+     */
+    post: operations["open_session_api_listings__name__samples_sessions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/samples/{sample}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Edit Sample
+     * @description **Save sample** from Edit inputs: without ``photo`` the sample keeps its own. The sample
+     *     shows Not run until the next Generate.
+     */
+    put: operations["edit_sample_api_listings__name__samples__sample__put"];
+    post?: never;
+    /** Remove Sample */
+    delete: operations["remove_sample_api_listings__name__samples__sample__delete"];
     options?: never;
     head?: never;
     patch?: never;
@@ -3709,6 +3796,18 @@ export interface components {
         | "cancelled"
         | "blocked";
     };
+    /** Body_add_sample_api_listings__name__samples_post */
+    Body_add_sample_api_listings__name__samples_post: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: string;
+      /** Label */
+      label: string;
+      /** Photo */
+      photo?: string | null;
+    };
     /** Body_add_to_batch_api_batches__batch_id__staging_post */
     Body_add_to_batch_api_batches__batch_id__staging_post: {
       /** Files */
@@ -3720,6 +3819,8 @@ export interface components {
       image: string;
       /** Model */
       model: string;
+      /** Sample */
+      sample?: string | null;
       /** Verdict */
       verdict: string;
       /** Warning */
@@ -3736,6 +3837,18 @@ export interface components {
       files?: string[] | null;
       /** Listing Template */
       listing_template: string;
+    };
+    /** Body_edit_sample_api_listings__name__samples__sample__put */
+    Body_edit_sample_api_listings__name__samples__sample__put: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: string;
+      /** Label */
+      label: string;
+      /** Photo */
+      photo?: string | null;
     };
     /** Body_save_photo_check_api_design_runs__run__photo_crop_post */
     Body_save_photo_check_api_design_runs__run__photo_crop_post: {
@@ -4009,7 +4122,7 @@ export interface components {
        * Job
        * @enum {string}
        */
-      job: "photo-check" | "generate" | "edit" | "classify";
+      job: "photo-check" | "generate" | "edit" | "classify" | "samples";
       /** Log */
       log: components["schemas"]["RunLogLine"][];
       /** Notes */
@@ -4030,6 +4143,20 @@ export interface components {
         | "interactive";
       /** Versions */
       versions: string[];
+    };
+    /**
+     * ContextSample
+     * @description A sample as ``design context`` shows it: a photo answer is the file's absolute path.
+     */
+    ContextSample: {
+      /** Answers */
+      answers: {
+        [key: string]: string;
+      };
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
     };
     /** CopyRecord */
     CopyRecord: {
@@ -6059,7 +6186,7 @@ export interface components {
        * Job
        * @enum {string}
        */
-      job: "photo-check" | "generate" | "edit" | "classify";
+      job: "photo-check" | "generate" | "edit" | "classify" | "samples";
       /** Link */
       link?: string | null;
       /**
@@ -7122,6 +7249,7 @@ export interface components {
     /**
      * RunContext
      * @description ``design context``: what the run works from. Paths are absolute, for the agent to read.
+     *     A ``samples`` run has no order: it works on the listing's ``samples`` instead.
      */
     RunContext: {
       /** Allowed Models */
@@ -7133,12 +7261,17 @@ export interface components {
         [key: string]: components["schemas"]["JsonValue"];
       };
       custom: components["schemas"]["CustomListing"] | null;
-      order: components["schemas"]["Order"];
+      order: components["schemas"]["Order"] | null;
       /** Paths */
       paths: {
         [key: string]: string;
       };
       run: components["schemas"]["ContextRun"];
+      /**
+       * Samples
+       * @default []
+       */
+      samples: components["schemas"]["ContextSample"][];
     };
     /**
      * RunLogLine
@@ -7235,6 +7368,111 @@ export interface components {
       waiting_for?: string | null;
       /** Waiting Since */
       waiting_since?: string | null;
+    };
+    /** Sample */
+    Sample: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: {
+        [key: string]: string;
+      };
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /**
+       * Proofs
+       * @default []
+       */
+      proofs: components["schemas"]["Version"][];
+      /** Run */
+      run?: string | null;
+      /**
+       * Saved At
+       * Format: date-time
+       */
+      saved_at: string;
+    };
+    /**
+     * SampleRun
+     * @description A ``samples`` design run: what an order's ``RunRecord`` holds, for a listing.
+     */
+    SampleRun: {
+      /** Ended At */
+      ended_at?: string | null;
+      /** Error */
+      error?: string | null;
+      /** Id */
+      id: string;
+      /**
+       * Job
+       * @default samples
+       * @constant
+       */
+      job: "samples";
+      /** Link */
+      link?: string | null;
+      /** Listing */
+      listing: string;
+      /**
+       * Log
+       * @default []
+       */
+      log: components["schemas"]["RunLogLine"][];
+      /**
+       * Notes
+       * @default
+       */
+      notes: string;
+      /**
+       * Queued At
+       * Format: date-time
+       */
+      queued_at: string;
+      /** Spend */
+      spend?: number | null;
+      /** Started At */
+      started_at?: string | null;
+      /**
+       * State
+       * @default queued
+       * @enum {string}
+       */
+      state:
+        | "queued"
+        | "running"
+        | "finished"
+        | "asking"
+        | "failed"
+        | "timed_out"
+        | "blocked"
+        | "cancelled"
+        | "interactive";
+      /** Summary */
+      summary?: string | null;
+      /** Thread Id */
+      thread_id?: string | null;
+      /**
+       * Versions
+       * @default []
+       */
+      versions: string[];
+    };
+    /** SamplesPage */
+    SamplesPage: {
+      /**
+       * Max Spend
+       * @description **max $**'s starting value: the shop's ``custom_designs.budget.max_spend``.
+       */
+      max_spend: string;
+      /** @description The latest samples run: while it is queued or running the panel shows Generating. */
+      run: components["schemas"]["SampleRun"] | null;
+      /** Samples */
+      samples: components["schemas"]["Sample"][];
+      /** @description The latest run with a T3 thread, which **Agent session** opens. */
+      session: components["schemas"]["SampleRun"] | null;
     };
     /**
      * SceneCheckResponse
@@ -7900,6 +8138,14 @@ export interface components {
        * @default
        */
       notes: string;
+    };
+    /** StartSamplesRunRequest */
+    StartSamplesRunRequest: {
+      /**
+       * Max Spend
+       * @description US dollars the run may spend, retries for failed checks included.
+       */
+      max_spend?: number | string | null;
     };
     /** Stroke */
     Stroke: {
@@ -9874,7 +10120,7 @@ export interface operations {
           "application/json": components["schemas"]["Version"];
         };
       };
-      /** @description No such design run */
+      /** @description No such design run, or no such sample */
       404: {
         headers: {
           [name: string]: unknown;
@@ -9892,7 +10138,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description The model isn't one the listing allows, or the file isn't an image */
+      /** @description The model isn't one the listing allows, the file isn't an image, or the sample is missing or not wanted */
       422: {
         headers: {
           [name: string]: unknown;
@@ -11383,6 +11629,305 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ListingDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_samples_api_listings__name__samples_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_sample_api_listings__name__samples_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_add_sample_api_listings__name__samples_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing isn't a custom listing */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A required answer is missing, or an answer isn't allowed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  generate_api_listings__name__samples_runs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartSamplesRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not a custom listing, no samples yet, or a samples run is in hand */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  open_session_api_listings__name__samples_sessions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not a custom listing, no samples yet, no T3 project, or T3 Code didn't start the session */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  edit_sample_api_listings__name__samples__sample__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sample: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_edit_sample_api_listings__name__samples__sample__put"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing isn't a custom listing */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A required answer is missing, or an answer isn't allowed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  remove_sample_api_listings__name__samples__sample__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sample: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing isn't a custom listing */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
       /** @description Validation Error */

@@ -2099,6 +2099,36 @@
         "title": "BlockedReason",
         "type": "object"
       },
+      "Body_add_sample_api_listings__name__samples_post": {
+        "properties": {
+          "answers": {
+            "default": "{}",
+            "title": "Answers",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "Body_add_sample_api_listings__name__samples_post",
+        "type": "object"
+      },
       "Body_add_to_batch_api_batches__batch_id__staging_post": {
         "properties": {
           "files": {
@@ -2130,6 +2160,17 @@
           "model": {
             "title": "Model",
             "type": "string"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample"
           },
           "verdict": {
             "title": "Verdict",
@@ -2195,6 +2236,36 @@
           "listing_template"
         ],
         "title": "Body_create_staging_api_staging_post",
+        "type": "object"
+      },
+      "Body_edit_sample_api_listings__name__samples__sample__put": {
+        "properties": {
+          "answers": {
+            "default": "{}",
+            "title": "Answers",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "Body_edit_sample_api_listings__name__samples__sample__put",
         "type": "object"
       },
       "Body_save_photo_check_api_design_runs__run__photo_crop_post": {
@@ -2877,7 +2948,8 @@
               "photo-check",
               "generate",
               "edit",
-              "classify"
+              "classify",
+              "samples"
             ],
             "title": "Job",
             "type": "string"
@@ -2925,6 +2997,33 @@
           "log"
         ],
         "title": "ContextRun",
+        "type": "object"
+      },
+      "ContextSample": {
+        "description": "A sample as ``design context`` shows it: a photo answer is the file's absolute path.",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Answers",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "answers"
+        ],
+        "title": "ContextSample",
         "type": "object"
       },
       "CopyRecord": {
@@ -7500,7 +7599,8 @@
               "photo-check",
               "generate",
               "edit",
-              "classify"
+              "classify",
+              "samples"
             ],
             "title": "Job",
             "type": "string"
@@ -9964,7 +10064,7 @@
         "type": "object"
       },
       "RunContext": {
-        "description": "``design context``: what the run works from. Paths are absolute, for the agent to read.",
+        "description": "``design context``: what the run works from. Paths are absolute, for the agent to read.\nA ``samples`` run has no order: it works on the listing's ``samples`` instead.",
         "properties": {
           "allowed_models": {
             "items": {
@@ -9995,7 +10095,14 @@
             ]
           },
           "order": {
-            "$ref": "#/components/schemas/Order"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Order"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "paths": {
             "additionalProperties": {
@@ -10006,6 +10113,14 @@
           },
           "run": {
             "$ref": "#/components/schemas/ContextRun"
+          },
+          "samples": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ContextSample"
+            },
+            "title": "Samples",
+            "type": "array"
           }
         },
         "required": [
@@ -10237,6 +10352,253 @@
           "step"
         ],
         "title": "RunningBackup",
+        "type": "object"
+      },
+      "Sample": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "proofs": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "title": "Proofs",
+            "type": "array"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run"
+          },
+          "saved_at": {
+            "format": "date-time",
+            "title": "Saved At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "saved_at"
+        ],
+        "title": "Sample",
+        "type": "object"
+      },
+      "SampleRun": {
+        "additionalProperties": false,
+        "description": "A ``samples`` design run: what an order's ``RunRecord`` holds, for a listing.",
+        "properties": {
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "job": {
+            "const": "samples",
+            "default": "samples",
+            "title": "Job",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "log": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RunLogLine"
+            },
+            "title": "Log",
+            "type": "array"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          },
+          "queued_at": {
+            "format": "date-time",
+            "title": "Queued At",
+            "type": "string"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spend"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "default": "queued",
+            "enum": [
+              "queued",
+              "running",
+              "finished",
+              "asking",
+              "failed",
+              "timed_out",
+              "blocked",
+              "cancelled",
+              "interactive"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "listing",
+          "queued_at"
+        ],
+        "title": "SampleRun",
+        "type": "object"
+      },
+      "SamplesPage": {
+        "properties": {
+          "max_spend": {
+            "description": "**max $**'s starting value: the shop's ``custom_designs.budget.max_spend``.",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Max Spend",
+            "type": "string"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest samples run: while it is queued or running the panel shows Generating."
+          },
+          "samples": {
+            "items": {
+              "$ref": "#/components/schemas/Sample"
+            },
+            "title": "Samples",
+            "type": "array"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest run with a T3 thread, which **Agent session** opens."
+          }
+        },
+        "required": [
+          "samples",
+          "run",
+          "session",
+          "max_spend"
+        ],
+        "title": "SamplesPage",
         "type": "object"
       },
       "SceneCheckResponse": {
@@ -11771,6 +12133,29 @@
           "job"
         ],
         "title": "StartRunRequest",
+        "type": "object"
+      },
+      "StartSamplesRunRequest": {
+        "properties": {
+          "max_spend": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d{0,2}0*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "US dollars the run may spend, retries for failed checks included.",
+            "title": "Max Spend"
+          }
+        },
+        "title": "StartSamplesRunRequest",
         "type": "object"
       },
       "Stroke": {
@@ -14724,7 +15109,7 @@
     },
     "/api/design-runs/{run}/versions": {
       "post": {
-        "description": "Save a design as the order's next version; a check it fails joins its warning.",
+        "description": "Save a design as the order's next version, or as a proof of the ``sample`` a samples run\nnames; a check it fails joins its warning.",
         "operationId": "add_version_api_design_runs__run__versions_post",
         "parameters": [
           {
@@ -14766,7 +15151,7 @@
                 }
               }
             },
-            "description": "No such design run"
+            "description": "No such design run, or no such sample"
           },
           "409": {
             "content": {
@@ -14786,7 +15171,7 @@
                 }
               }
             },
-            "description": "The model isn't one the listing allows, or the file isn't an image"
+            "description": "The model isn't one the listing allows, the file isn't an image, or the sample is missing or not wanted"
           }
         },
         "summary": "Add Version",
@@ -16904,6 +17289,416 @@
         "summary": "Rename Listing",
         "tags": [
           "listings"
+        ]
+      }
+    },
+    "/api/listings/{name}/samples": {
+      "get": {
+        "operationId": "list_samples_api_listings__name__samples_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SamplesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or sample"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Samples",
+        "tags": [
+          "samples"
+        ]
+      },
+      "post": {
+        "description": "**Save sample** from Add sample: ``answers`` is a JSON object keyed by question id; the\nphoto question's answer is ``photo``.",
+        "operationId": "add_sample_api_listings__name__samples_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_add_sample_api_listings__name__samples_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SamplesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or sample"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The listing isn't a custom listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A required answer is missing, or an answer isn't allowed"
+          }
+        },
+        "summary": "Add Sample",
+        "tags": [
+          "samples"
+        ]
+      }
+    },
+    "/api/listings/{name}/samples/runs": {
+      "post": {
+        "description": "**Generate**: one ``samples`` design run over every sample, which the ``design_runs`` job\nstarts within a minute.",
+        "operationId": "generate_api_listings__name__samples_runs_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSamplesRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SamplesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or sample"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a custom listing, no samples yet, or a samples run is in hand"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Generate",
+        "tags": [
+          "samples"
+        ]
+      }
+    },
+    "/api/listings/{name}/samples/sessions": {
+      "post": {
+        "description": "**Agent session** before any run has a thread: the design skill on the samples in a T3\nCode thread the seller works in.",
+        "operationId": "open_session_api_listings__name__samples_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SamplesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or sample"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a custom listing, no samples yet, no T3 project, or T3 Code didn't start the session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Session",
+        "tags": [
+          "samples"
+        ]
+      }
+    },
+    "/api/listings/{name}/samples/{sample}": {
+      "delete": {
+        "operationId": "remove_sample_api_listings__name__samples__sample__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sample",
+            "required": true,
+            "schema": {
+              "title": "Sample",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SamplesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or sample"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The listing isn't a custom listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Sample",
+        "tags": [
+          "samples"
+        ]
+      },
+      "put": {
+        "description": "**Save sample** from Edit inputs: without ``photo`` the sample keeps its own. The sample\nshows Not run until the next Generate.",
+        "operationId": "edit_sample_api_listings__name__samples__sample__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sample",
+            "required": true,
+            "schema": {
+              "title": "Sample",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_edit_sample_api_listings__name__samples__sample__put"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SamplesPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such listing or sample"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The listing isn't a custom listing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A required answer is missing, or an answer isn't allowed"
+          }
+        },
+        "summary": "Edit Sample",
+        "tags": [
+          "samples"
         ]
       }
     },

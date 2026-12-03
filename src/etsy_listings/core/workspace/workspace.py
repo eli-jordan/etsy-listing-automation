@@ -557,7 +557,17 @@ class Workspace:
         return self._media_file_in(self.listing_dir(listing), path)
 
     def listing_media_files(self, listing: str) -> list[Path]:
-        return self._media_files_in(self.listing_dir(listing))
+        """The listing's own pictures and videos, leaving out its samples' photos and proofs
+        (:meth:`listing_samples_dir`), which are no media a listing uploads."""
+        samples = self.listing_samples_dir(listing)
+        return [
+            p
+            for p in self._media_files_in(self.listing_dir(listing))
+            if not p.is_relative_to(samples)
+        ]
+
+    def listing_samples_dir(self, listing: str) -> Path:
+        return self.listing_dir(listing) / layout.LISTING_SAMPLES_DIR
 
     def _media_file_in(self, directory: Path, path: str) -> Path:
         """Tighter than :meth:`resolve`: the file must resolve inside

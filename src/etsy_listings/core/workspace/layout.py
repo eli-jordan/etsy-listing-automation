@@ -92,6 +92,11 @@ EXTENSION_HEALTH_FILE = "extension-health.json"
 LISTING_FILE = "listing.yaml"
 GENERATED_FILE = "generated.yaml"
 LOCK_FILE = "state.lock.json"
+LISTING_SAMPLES_DIR = "samples"
+"""Plan PR 19: the Customisation tab's samples, pretend orders for checking the setup. One
+folder each (``samples/<id>/``: :data:`SAMPLE_FILE`, the photo answer and ``proofs/``), and
+``samples/runs/<run_id>/`` for the ``samples`` design runs. Not the listing's media."""
+SAMPLE_FILE = "sample.json"
 
 # Per mockup template and per listing template: the directory says which kind.
 TEMPLATE_FILE = "template.yaml"

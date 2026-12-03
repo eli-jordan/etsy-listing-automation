@@ -25,6 +25,8 @@ from typing import Final, cast, get_args
 from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
+from etsy_listings.core.application.orders import samples
+from etsy_listings.core.application.orders.samples import SampleRun
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import DesignBudgetSettings, DesignRunSettings
 from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
@@ -269,6 +271,44 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
         return record
 
 
+_SAMPLES_SESSION: Final = (
+    "The seller opened this thread from the listing's Customisation tab to work on its samples "
+    "with you. Ask them what to try, and save each proof with `etsy-listings design "
+    "add-version --sample`.\n"
+)
+
+
+def open_samples_session(
+    workspace: Workspace, listing: str, t3: T3Client, *, at: datetime
+) -> SampleRun:
+    """**Agent session** on the Customisation tab before any samples run has a thread: the skill
+    on the listing's samples in a T3 Code thread the seller carries on in (as
+    :func:`open_session` does for an order). Its proofs reach the samples like a run's."""
+    settings = workspace.capture_settings().custom_designs.design_runs
+    if settings.t3_project is None:
+        raise SessionNotOpenedError(_NO_PROJECT)
+    record = samples.new_run(
+        workspace, listing, state="interactive", at=at, session=_SAMPLES_SESSION
+    )
+    brief = read_bytes_retrying(samples.run_dir(workspace, record) / BRIEF_FILE).decode("utf-8")
+    start = ThreadStart(
+        project=settings.t3_project,
+        brief=brief,
+        provider=settings.provider,
+        model=settings.model,
+        options=settings.options,
+    )
+    opened = t3.open_thread(start)
+    if opened.outcome != "started":
+        error = opened.error or "T3 Code didn't start the session."
+        update = {"state": "failed", "ended_at": at, "error": error}
+        samples.save_run(workspace, record.model_copy(update=update))
+        raise SessionNotOpenedError(error)
+    record = record.model_copy(update={"thread_id": opened.thread_id, "link": opened.link})
+    samples.save_run(workspace, record)
+    return record
+
+
 def _wanted(record: RunRecord, order: Order) -> bool:
     if record.job == "classify":
         return order.status in CLASSIFIABLE
@@ -389,10 +429,11 @@ class DesignRuns:
     def _fill(self) -> None:
         """Under ``_lock``."""
         settings = self._workspace.capture_settings().custom_designs.design_runs
-        queued = [
+        queued: list[RunRecord | SampleRun] = [
             r for order in self._store.all() for r in self._tend(order) if r.state == "queued"
         ]
-        for record in sorted(queued, key=lambda r: (r.queued_at, r.receipt, r.id)):
+        queued += [r for r in self._tend_samples() if r.state == "queued"]
+        for record in sorted(queued, key=lambda r: (r.queued_at, _receipt(r), r.id)):
             if len(self._running) >= settings.max_concurrent:
                 return
             self._start(record, settings)
@@ -431,10 +472,25 @@ class DesignRuns:
         save_run(self._store, changed)
         return changed
 
-    def _start(self, record: RunRecord, settings: DesignRunSettings) -> None:
+    def _tend_samples(self) -> list[SampleRun]:
+        """Listings' samples runs: one a previous server left ``running`` is queued again."""
+        tended: list[SampleRun] = []
+        for found in samples.all_runs(self._workspace):
+            record = found
+            if found.state == "running" and found.id not in self._running:
+                logger.info("samples run %s was in flight at a restart; queued again", found.id)
+                record = found.model_copy(update={"state": "queued", "started_at": None})
+                samples.save_run(self._workspace, record)
+            tended.append(record)
+        return tended
+
+    def _start(self, record: RunRecord | SampleRun, settings: DesignRunSettings) -> None:
         cancel = threading.Event()
         running = record.model_copy(update={"state": "running", "started_at": self._clock()})
-        save_run(self._store, running)
+        if isinstance(running, SampleRun):
+            samples.save_run(self._workspace, running)
+        else:
+            save_run(self._store, running)
         thread = threading.Thread(
             target=self._execute,
             args=(running, settings, cancel),
@@ -445,7 +501,7 @@ class DesignRuns:
         thread.start()
 
     def _execute(
-        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
+        self, record: RunRecord | SampleRun, settings: DesignRunSettings, cancel: threading.Event
     ) -> None:
         try:
             result = self._run(record, settings, cancel)
@@ -465,7 +521,7 @@ class DesignRuns:
                     logger.exception("starting the next design run failed")
 
     def _run(
-        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
+        self, record: RunRecord | SampleRun, settings: DesignRunSettings, cancel: threading.Event
     ) -> ThreadRun:
         if settings.t3_project is None:
             return ThreadRun(
@@ -473,7 +529,12 @@ class DesignRuns:
                 error="No T3 project is set for design runs: set custom_designs.design_runs."
                 "t3_project in settings to the T3 project rooted at the workspace.",
             )
-        brief = read_bytes_retrying(run_dir(self._store, record) / BRIEF_FILE).decode("utf-8")
+        folder = (
+            samples.run_dir(self._workspace, record)
+            if isinstance(record, SampleRun)
+            else run_dir(self._store, record)
+        )
+        brief = read_bytes_retrying(folder / BRIEF_FILE).decode("utf-8")
         start = ThreadStart(
             project=settings.t3_project,
             brief=brief,
@@ -489,8 +550,26 @@ class DesignRuns:
             start, cwd=self._workspace.root, deadline=deadline, cancel=cancel
         )
 
-    def _finish(self, record: RunRecord, result: ThreadRun) -> None:
-        _end_run(self._store, record, result, self._clock())
+    def _finish(self, record: RunRecord | SampleRun, result: ThreadRun) -> None:
+        if isinstance(record, RunRecord):
+            _end_run(self._store, record, result, self._clock())
+            return
+        samples.end_run(
+            self._workspace,
+            record.id,
+            state=_ENDED[result.outcome],
+            at=self._clock(),
+            thread_id=result.thread_id,
+            link=result.link,
+            summary=_output_text(result.output, "summary"),
+            spend=_output_number(result.output, "spend"),
+            error=result.error,
+        )
+
+
+def _receipt(record: RunRecord | SampleRun) -> int:
+    """Sorts runs queued at the same moment as before samples runs joined the queue."""
+    return record.receipt if isinstance(record, RunRecord) else 0
 
 
 def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> Order:

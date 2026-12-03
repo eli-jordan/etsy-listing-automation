@@ -37,7 +37,10 @@ Server = Annotated[
     ),
 ]
 Run = Annotated[
-    str, typer.Argument(help="The run id, <receipt>-<n>, from the brief.", metavar="RUN")
+    str,
+    typer.Argument(
+        help="The run id from the brief: <receipt>-<n>, or samples-<listing>-<n>.", metavar="RUN"
+    ),
 ]
 ImageFile = Annotated[str, typer.Argument(help="A PNG file.", metavar="IMAGE")]
 
@@ -70,11 +73,18 @@ def add_version(  # noqa: PLR0913 -- the version's fields
     warning: Annotated[
         str | None, typer.Option("--warning", help="A check it still fails.")
     ] = None,
+    sample: Annotated[
+        str | None,
+        typer.Option("--sample", help="A samples run: the sample this proof is for."),
+    ] = None,
     server: Server = DEFAULT_SERVER,
 ) -> None:
-    """Save a design as the order's next version. The app re-runs its checks, and refuses a
-    model the listing doesn't allow or a run past its version cap."""
-    fields = {"model": model, "verdict": verdict, **({"warning": warning} if warning else {})}
+    """Save a design as the order's next version, or a samples run's proof for --sample. The
+    app re-runs its checks, and refuses a model the listing doesn't allow or a run past its
+    version cap."""
+    fields = {"model": model, "verdict": verdict}
+    fields |= {"warning": warning} if warning else {}
+    fields |= {"sample": sample} if sample else {}
     _call(server, "POST", run, "versions", files=_image(image), data=fields)
 
 
