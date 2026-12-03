@@ -197,6 +197,7 @@ def _order_spec(workspace: Workspace, order: Order, printify: PrintifyFulfilment
         print_provider_id=provider.id,
         variant_id=variant.id,
         print_areas={profile.placeholder: upload.preview_url},
+        quantity=order.quantity,
     )
     return OrderSpec(external_id=str(order.receipt), line_items=(item,), address_to=address)
 

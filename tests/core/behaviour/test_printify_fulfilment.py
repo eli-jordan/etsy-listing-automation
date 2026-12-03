@@ -122,6 +122,18 @@ def test_a_finishing_order_is_created_on_hold_with_the_receipt_s_address(
     assert live.status == "on-hold"
 
 
+def test_the_line_item_prints_as_many_shirts_as_the_buyer_paid_for(
+    store: OrderStore, printify: Printify
+) -> None:
+    finishing_order(store, RECEIPT, key_design())
+    store.update(RECEIPT, lambda o: o.model_copy(update={"quantity": 2}))
+
+    _place(store, printify)
+
+    [spec] = printify.orders.created
+    assert [item.quantity for item in spec.line_items] == [2]
+
+
 def test_an_order_on_hold_is_never_created_again(store: OrderStore, printify: Printify) -> None:
     finishing_order(store, RECEIPT, key_design())
     _place(store, printify)

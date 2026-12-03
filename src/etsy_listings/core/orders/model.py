@@ -114,6 +114,8 @@ class Order(BaseModel):
     ordered_at: datetime
     buyer_first_name: str | None = None
     variant: Variant
+    quantity: int = Field(1, ge=1)
+    """Shirts the buyer paid for, all printed from the order's one design."""
     ship_by: datetime | None = None
     answers: dict[str, str] = {}
     """Question id → the buyer's text, or a photo's path inside the order folder."""

@@ -139,6 +139,15 @@ def test_a_paid_receipt_on_a_custom_listing_becomes_one_order_with_its_photo_and
     assert (folder / "photo" / "2.jpg").read_bytes() == b"extra-jpeg"
 
 
+def test_the_order_keeps_how_many_shirts_the_buyer_paid_for(workspace: Workspace) -> None:
+    receipt = cassette("receipt-paid.json")
+    transaction = {**receipt["transactions"][0], "quantity": 2}
+
+    _intake(workspace, _etsy(_paid(transactions=[transaction])))
+
+    assert OrderStore(workspace).require(receipt["receipt_id"]).quantity == 2
+
+
 def test_a_second_run_creates_nothing_and_downloads_nothing(workspace: Workspace) -> None:
     receipt = _paid()
     etsy = _etsy(receipt)

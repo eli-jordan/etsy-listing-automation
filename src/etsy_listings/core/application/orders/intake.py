@@ -221,6 +221,7 @@ class _Intake:
             ordered_at=_ordered_at(receipt, self.at),
             buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
             variant=_variant(transaction),
+            quantity=transaction.quantity,
             ship_by=_ship_by(transaction),
             answers=answers.matched,
         )

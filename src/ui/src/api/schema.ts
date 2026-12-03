@@ -6144,6 +6144,11 @@ export interface components {
        * @default []
        */
       proofs_sent: components["schemas"]["ProofSent"][];
+      /**
+       * Quantity
+       * @default 1
+       */
+      quantity: number;
       /** Receipt */
       receipt: number;
       /**
