@@ -17,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 
 from etsy_listings.core.errors import MissingError
 from etsy_listings.core.orders.store import OrderStore
@@ -226,6 +226,13 @@ def all_listing_runs(workspace: Workspace) -> list[RunRecord]:
     return [
         r for name in workspace.listing_directory_names() for r in listing_runs(workspace, name)
     ]
+
+
+def output_text(output: JsonValue, key: str) -> str | None:
+    """The text a run's output (``design-run.schema.json``) gives under ``key``, or ``None``
+    when it gives none or only whitespace."""
+    value = output.get(key) if isinstance(output, dict) else None
+    return value if isinstance(value, str) and value.strip() else None
 
 
 def run_number(run_id: str) -> int:
