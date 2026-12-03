@@ -1,4 +1,4 @@
-**Three redesigns of Admin → Custom designs.** One row per variation; the last frame of each row is the phone.
+**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row. One row per variation; phone frames close each row.
 
 | | Layout | Health | Buyer messages |
 |---|---|---|---|

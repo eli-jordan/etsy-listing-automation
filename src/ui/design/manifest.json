@@ -102,7 +102,7 @@
     {
       "name": "custom-designs-admin",
       "title": "Custom designs settings",
-      "description": "Three redesigns of Admin → Settings → Custom designs: everyday first, health first, tabs. One row each, phone last; none picked yet."
+      "description": "Three redesigns of Admin → Settings → Custom designs. V3 Tabs was picked; its clickable frame leads the third row."
     },
     {
       "name": "admin-settings",
@@ -247,11 +247,11 @@
     },
     {
       "name": "custom-designs-admin",
-      "frames": 13,
+      "frames": 14,
       "brief": "design/scenes/custom-designs-admin/_brief.md",
       "title": "Custom designs settings",
-      "description": "Custom designs settings - three redesigns of Admin → Settings → Custom designs (everyday first, health first, tabs), unpicked",
-      "note": "**Three redesigns of Admin → Custom designs.** One row per variation; the last frame of each row is the phone.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
+      "description": "Custom designs settings - three redesigns of Admin → Settings → Custom designs; the seller picked V3 Tabs, built as one clickable frame (v3-5-prototype)",
+      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
     },
     {
       "name": "custom-orders",
@@ -1875,6 +1875,15 @@
       "title": "V3 Tabs · phone, a message",
       "viewport": "mobile",
       "description": "Direction 3 on a phone: the tabs as a scrolling row, the Reminder message previewed with a sample order, Edit beside it."
+    },
+    {
+      "id": "custom-designs-admin/v3-5-prototype",
+      "file": "design/scenes/custom-designs-admin/v3-5-prototype.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · clickable",
+      "viewport": "monitor",
+      "description": "The chosen direction as one clickable frame: tabs, live order policy, T3 project from none to ready, provider order, and buyer messages with a searchable common-copy file picker and editor."
     },
     {
       "id": "custom-orders-v1/custom-listing",

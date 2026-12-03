@@ -188,10 +188,12 @@ export function Seg<T extends string>({
   label,
   value,
   options,
+  onChange,
 }: {
   label: string;
   value: T;
   options: { value: T; label: string }[];
+  onChange?: (value: T) => void;
 }) {
   return (
     <div className="seg cda-seg" role="radiogroup" aria-label={label}>
@@ -202,6 +204,7 @@ export function Seg<T extends string>({
           role="radio"
           aria-checked={option.value === value}
           className={`seg-opt${option.value === value ? " seg-opt--on" : ""}`}
+          onClick={() => onChange?.(option.value)}
         >
           {option.label}
         </button>
