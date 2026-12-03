@@ -35,7 +35,7 @@ from etsy_listings.core.clients.etsy.models import ProductionPartner, ReturnPoli
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.models import Shop
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR, RealEsrganBinaries
-from etsy_listings.core.orders.runs import runs_of
+from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.conftest import FIXTURE_WORKSPACE
@@ -227,7 +227,9 @@ def _wait_for(app: CustomOrderApp, wanted: set[str], step: str, timings: dict[st
 
 
 def _runs(app: CustomOrderApp) -> list[dict[str, Any]]:
-    return [record.model_dump(mode="json") for record in runs_of(app.store, app.receipt)]
+    return [
+        record.model_dump(mode="json") for record in order_runs(app.store.workspace, app.receipt)
+    ]
 
 
 def test_real_t3_runs_take_an_order_from_photo_to_print_file(real_t3: RealT3) -> None:
