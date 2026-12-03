@@ -65,3 +65,26 @@ export function Stepper({ page }: { page: OrderPage }) {
     </ol>
   );
 }
+
+/** The stages as a bar with the current one named: a phone has no room for the stepper's
+ * labels. */
+export function PhoneSteps({ page }: { page: OrderPage }) {
+  const { stages, presentation } = page;
+  const at = presentation.stage;
+  return (
+    <div
+      className="ox-phone-steps"
+      role="group"
+      aria-label={`Step ${at + 1} of ${stages.length}: ${stages[at]}`}
+    >
+      <span className="ox-phone-steps__bar" aria-hidden="true">
+        {stages.map((name, index) => (
+          <span key={name} className={`ox-phone-steps__seg ox-step--${stepState(index, page)}`} />
+        ))}
+      </span>
+      <span>
+        {`Step ${at + 1} of ${stages.length} ·`} <strong>{stages[at]}</strong>
+      </span>
+    </div>
+  );
+}

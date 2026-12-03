@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import { PHONE_QUERY } from "../phone/usePhone";
+import { PHONE_LANDSCAPE_QUERY, PHONE_QUERY } from "../phone/usePhone";
 
 /**
  * A finger on one element, for the phone gesture tests: jsdom has no touch,
@@ -55,11 +55,13 @@ export function zoomedTo(scale: number) {
   });
 }
 
-/** The phone layout showing, and the seller's motion preference. */
-export function onPhone({ reducedMotion = false, phone = true } = {}) {
+/** The phone layout showing, held upright or on its side, and the seller's motion preference. */
+export function onPhone({ reducedMotion = false, phone = true, sideways = false } = {}) {
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches:
-      (phone && query === PHONE_QUERY) || (reducedMotion && query.includes("reduced-motion")),
+      (phone && query === PHONE_QUERY) ||
+      (phone && sideways && query === PHONE_LANDSCAPE_QUERY) ||
+      (reducedMotion && query.includes("reduced-motion")),
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));

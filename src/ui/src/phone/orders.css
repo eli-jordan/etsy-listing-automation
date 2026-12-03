@@ -1,0 +1,199 @@
+/* — Phone: Custom orders and the order page (interactions, *Phone*) —
+   The page grows with its content instead of filling the window; upright it
+   is one column (`.ox-column`), on its side the desktop's two columns. */
+
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  /* — Custom orders — */
+  .co-list .m-row__main {
+    align-items: flex-start;
+  }
+  .co-list .co-thumb {
+    width: 52px;
+    height: 52px;
+    margin-top: 2px;
+  }
+  .co-list__text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .co-list__id {
+    font-weight: 600;
+  }
+  .co-list__sub {
+    font-size: 13px;
+    color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  }
+  .co-list__next {
+    font-size: 13.5px;
+  }
+  .co-list__ship {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font-size: 12.5px;
+  }
+  .co-list__ship strong {
+    font-size: 14px;
+  }
+  .co-phone-filters {
+    margin-bottom: var(--space-2);
+  }
+
+  /* — the order page — */
+  .ox-page--phone {
+    height: auto;
+    min-height: 0;
+  }
+  .ox-page--phone .ox-headrow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .ox-page--phone .ox-head .page-head__title {
+    font-size: 22px;
+  }
+  .ox-phone-steps {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  }
+  .ox-phone-steps strong {
+    color: var(--color-text);
+  }
+  .ox-phone-steps__bar {
+    flex: 1;
+    max-width: 160px;
+    display: flex;
+    gap: 4px;
+  }
+  .ox-phone-steps__seg {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--color-divider);
+  }
+  .ox-phone-steps__seg.ox-step--done {
+    background: var(--color-accent-2);
+  }
+  .ox-phone-steps__seg.ox-step--now {
+    background: var(--color-accent);
+  }
+  .ox-phone-steps__seg.ox-step--warn {
+    background: var(--color-warning);
+  }
+  .ox-column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .ox-page--phone .ox-next {
+    padding: var(--space-3);
+  }
+  .ox-page--phone .ox-next__actions {
+    align-items: center;
+    gap: 4px var(--space-2);
+  }
+  /* The main button full width, the tools under it. */
+  .ox-column .ox-next__actions .btn-primary {
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .ox-next__phone-note {
+    margin: 0;
+    font-size: 12.5px;
+    color: color-mix(in srgb, var(--color-text) 65%, transparent);
+  }
+  .ox-page--phone .ox-tl-bar {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  /* The timeline keeps its own scroll area, opened at the newest. */
+  .ox-column .ox-tl-scroll {
+    flex: none;
+    height: 380px;
+    border-top: 1px solid var(--color-divider);
+  }
+  .ox-page--phone .ox-versions {
+    gap: 6px;
+  }
+  .ox-page--phone .ox-buyer__photo {
+    width: 72px;
+  }
+
+  /* — the Design editor and Mockup sheets: the desktop tools in one column — */
+  .ox-sheet .phone-screen__body {
+    display: block;
+    overflow: auto;
+    padding: var(--space-3) var(--space-3) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  }
+  .ox-sheet__meta {
+    margin: 0 0 var(--space-3);
+  }
+  .ox-sheet .oxd-design,
+  .ox-sheet .oxd-run-opts,
+  .ox-sheet .mockup-picker {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .ox-sheet .oxd-result {
+    position: static;
+    order: -1;
+  }
+  .ox-sheet .ox-tool__foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ox-sheet .ox-tool__foot .btn {
+    justify-content: center;
+  }
+}
+
+/* On its side: the desktop's two columns, compact, the timeline beside the design. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .ox-page--phone .ox-headrow {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 4px 12px;
+  }
+  .ox-page--phone .ox-head .page-head__title {
+    font-size: 19px;
+  }
+  .ox-page--phone .ox-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: start;
+  }
+  .ox-page--phone .ox-left {
+    overflow: visible;
+  }
+  .ox-page--phone .ox-stage__pair {
+    gap: 6px;
+  }
+  .ox-page--phone .ox-tl-scroll {
+    flex: none;
+    height: 250px;
+  }
+  .ox-page--phone .ox-next__title {
+    font-size: 16px;
+  }
+  .ox-page--phone .ox-next__body {
+    font-size: 12.5px;
+  }
+  .ox-sheet .oxd-design {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+  }
+  .ox-sheet .oxd-result {
+    order: 0;
+    position: sticky;
+    top: 0;
+  }
+  .ox-sheet .mockup-picker {
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
+}

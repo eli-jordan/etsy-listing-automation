@@ -1,8 +1,9 @@
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { orderDesign } from "../../api/mockupPreviews";
 import { type OrderPage, setOrderMockup } from "../../api/orders";
 import { MockupPicker } from "../../mockups/MockupPicker";
+import { PhoneScreen } from "../../phone/PhoneScreen";
 import { useModalKeys } from "../admin/useModalKeys";
 import { DesignEditor } from "./DesignEditor";
 import { mockupLock, type Tool } from "./tools";
@@ -10,24 +11,57 @@ import type { OrderActions } from "./useOrderPage";
 
 const TITLE: Record<Tool, string> = { design: "Design editor", mockup: "Mockup" };
 
-/** A tool over most of the screen, the order page dimmed behind it. It shows the live page,
- * so a run's progress and a status change reach it while it is open. */
+/** A tool over most of the screen, the order page dimmed behind it; on a `phone`, a
+ * full-screen sheet. It shows the live page, so a run's progress and a status change reach
+ * it while it is open. */
 export function ToolDialog({
   tool,
   page,
   act,
   onClose,
+  phone = false,
 }: {
   tool: Tool;
   page: OrderPage;
   act: OrderActions;
   onClose: () => void;
+  phone?: boolean;
+}) {
+  const body =
+    tool === "design" ? (
+      <DesignEditor page={page} act={act} />
+    ) : (
+      <MockupTool page={page} act={act} />
+    );
+  if (phone)
+    return (
+      <PhoneScreen title={TITLE[tool]} onClose={onClose} className="ox-sheet">
+        <p className="ox-sheet__meta co-muted co-small">{facts(page)}</p>
+        {body}
+      </PhoneScreen>
+    );
+  return <ToolModal tool={tool} page={page} onClose={onClose} body={body} />;
+}
+
+function facts({ order }: OrderPage): string {
+  return `#${order.receipt} · ${order.buyer_first_name ?? "Buyer"} · ${order.variant.colour} · ${order.variant.size}`;
+}
+
+function ToolModal({
+  tool,
+  page,
+  onClose,
+  body,
+}: {
+  tool: Tool;
+  page: OrderPage;
+  onClose: () => void;
+  body: ReactNode;
 }) {
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   useModalKeys(dialog, onClose);
   useEffect(() => close.current?.focus(), []);
-  const { order } = page;
   return (
     <div className="oxd-modal-root">
       <div className="modal-backdrop" onClick={onClose} />
@@ -40,9 +74,7 @@ export function ToolDialog({
       >
         <div className="oxd-modal__head">
           <h2>{TITLE[tool]}</h2>
-          <span className="co-muted co-small">
-            {`#${order.receipt} · ${order.buyer_first_name ?? "Buyer"} · ${order.variant.colour} · ${order.variant.size}`}
-          </span>
+          <span className="co-muted co-small">{facts(page)}</span>
           <button
             type="button"
             className="oxd-close"
@@ -53,13 +85,7 @@ export function ToolDialog({
             <XIcon aria-hidden="true" />
           </button>
         </div>
-        <div className="oxd-modal__body">
-          {tool === "design" ? (
-            <DesignEditor page={page} act={act} />
-          ) : (
-            <MockupTool page={page} act={act} />
-          )}
-        </div>
+        <div className="oxd-modal__body">{body}</div>
         <div className="oxd-modal__foot">
           <button type="button" className="btn btn-secondary" onClick={onClose}>
             Done

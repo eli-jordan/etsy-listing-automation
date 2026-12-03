@@ -1,0 +1,194 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as ordersApi from "../api/orders";
+import type { OrderPage as Page } from "../api/orders";
+import { must } from "../test/helpers";
+import { NOW, orderEvent, orderPage } from "../test/orders";
+import { onPhone } from "../test/touch";
+import { OrderPage } from "./OrderPage";
+
+/**
+ * The order page on a phone (interactions, *Phone*). Upright it is one column, and the
+ * tools open as full-screen sheets; on its side it keeps the desktop's two columns.
+ */
+
+function renderOrder(page: Page = orderPage()) {
+  vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
+  return render(
+    <MemoryRouter initialEntries={[`/orders/${page.order.receipt}`]}>
+      <Routes>
+        <Route path="/orders/:receipt" element={<OrderPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+/** Whether `a` comes before `b` in the page. */
+function before(a: Element, b: Element): boolean {
+  return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+}
+
+const TIMELINE = [
+  orderEvent("buyer_message", { text: "That's Biscuit!" }, "2026-12-01T11:00:00Z"),
+  orderEvent("agent_run", { outcome: "completed", versions: ["v1"] }, "2026-12-02T14:12:00Z"),
+];
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+  vi.spyOn(ordersApi, "getOrder");
+  vi.spyOn(ordersApi, "openOrderEvents").mockReturnValue({ close: vi.fn() });
+  vi.spyOn(window, "open").mockReturnValue(null);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("upright", () => {
+  beforeEach(() => onPhone());
+
+  it("is one column: the design, the Next card, the timeline, then the buyer", async () => {
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+
+    const design = await screen.findByRole("region", { name: "Design" });
+    const next = screen.getByRole("region", { name: "Next step" });
+    const timeline = screen.getByTestId("timeline-scroll");
+    const buyer = screen.getByRole("region", { name: "From the buyer" });
+    expect(before(design, next)).toBe(true);
+    expect(before(next, timeline)).toBe(true);
+    expect(before(timeline, buyer)).toBe(true);
+    expect(within(design).getByRole("button", { name: "Edit design" })).toBeInTheDocument();
+    expect(within(design).getByRole("button", { name: "Edit mockup" })).toBeInTheDocument();
+  });
+
+  it("shows the progress as one line naming the step", async () => {
+    renderOrder();
+
+    expect(await screen.findByText("Step 2 of 5 ·")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Step 2 of 5: Proof" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Order progress" })).not.toBeInTheDocument();
+  });
+
+  it("opens the timeline at the newest entry", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+
+    const scroller = await screen.findByTestId("timeline-scroll");
+    await waitFor(() => expect(scroller.scrollTop).toBe(900));
+  });
+});
+
+describe("sending on a phone", () => {
+  beforeEach(() => onPhone());
+
+  it("sends from the computer, and says the extension sends it from Chrome", async () => {
+    renderOrder();
+
+    const card = await screen.findByRole("region", { name: "Next step" });
+    expect(
+      within(card).getByText(
+        "Sending goes through the Etsy extension in Chrome, so it happens on your computer.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card).queryByRole("button", { name: "Send proof for approval" }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(within(card).getByRole("button", { name: "Send from your computer" }));
+
+    expect(window.open).not.toHaveBeenCalled();
+    expect(
+      within(card).getByText(
+        "Ready on your computer: open this order there and press Send proof for approval. The extension fills in the Etsy message.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("opens Printify as on the computer", async () => {
+    const page = orderPage({ status: "on_hold_in_printify" });
+    renderOrder({
+      ...page,
+      presentation: {
+        ...page.presentation,
+        next: {
+          title: "Approve the order in Printify",
+          body: "It is on hold.",
+          primary: { label: "Approve in Printify", does: "printify" },
+          secondary: [],
+        },
+      },
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Approve in Printify" }));
+
+    expect(window.open).toHaveBeenCalledWith(
+      "https://printify.com/app/orders",
+      "_blank",
+      "noopener",
+    );
+  });
+
+  it("opens the order on Etsy from the timeline, naming no message for the extension", async () => {
+    renderOrder();
+
+    expect(await screen.findByRole("link", { name: "Etsy" })).toHaveAttribute(
+      "href",
+      "https://www.etsy.com/your/orders/sold?order_id=4271093384",
+    );
+  });
+});
+
+describe("the tools", () => {
+  beforeEach(() => onPhone());
+
+  it.each([
+    ["Edit design", "Design editor"],
+    ["Edit mockup", "Mockup"],
+  ])("%s opens the %s as a full-screen sheet that Done closes", async (pill, title) => {
+    renderOrder();
+
+    await userEvent.click(await screen.findByRole("button", { name: pill }));
+
+    const sheet = screen.getByRole("dialog", { name: title });
+    expect(sheet).toHaveClass("phone-screen");
+    expect(within(sheet).getByText("#4271093384 · Hannah · Ivory · L")).toBeInTheDocument();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("on its side", () => {
+  beforeEach(() => onPhone({ sideways: true }));
+
+  it("keeps two columns: the design and the buyer, beside the Next card and the timeline", async () => {
+    renderOrder();
+
+    const design = await screen.findByRole("region", { name: "Design" });
+    const side = screen.getByRole("complementary", { name: "Next step and timeline" });
+    const buyer = screen.getByRole("region", { name: "From the buyer" });
+    expect(before(design, buyer)).toBe(true);
+    expect(before(buyer, side)).toBe(true);
+    expect(within(side).getByRole("region", { name: "Next step" })).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 5 ·")).toBeInTheDocument();
+  });
+
+  it("still sends from the computer", async () => {
+    renderOrder();
+
+    expect(
+      await screen.findByRole("button", { name: "Send from your computer" }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens a tool as a full-screen sheet", async () => {
+    renderOrder();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
+
+    expect(must(screen.getByRole("dialog", { name: "Design editor" }))).toHaveClass("phone-screen");
+  });
+});

@@ -1,6 +1,7 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { DesktopIcon } from "@phosphor-icons/react/dist/csr/Desktop";
 import { HourglassIcon } from "@phosphor-icons/react/dist/csr/Hourglass";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
@@ -33,23 +34,29 @@ function openIn(url: string) {
 }
 
 /** The one thing to do now. The main button acts directly; a tool button opens its tool
- * through `onTool`, and is disabled without one. */
+ * through `onTool`, and is disabled without one. On a `phone` an Etsy send waits for the
+ * computer, where the Chrome extension fills in the message (interactions, *Phone*). */
 export function NextCard({
   page,
   act,
   refusal,
   onTool,
+  phone = false,
 }: {
   page: OrderPage;
   act: OrderActions;
   refusal: string;
   onTool?: OpenTool;
+  phone?: boolean;
 }) {
   const { order } = page;
   const { title, body, primary, secondary } = page.presentation.next;
   const [opened, setOpened] = useState<Does | null>(null);
+  const [handedOver, setHandedOver] = useState(false);
+  const fromComputer = phone && primary?.does === "etsy";
 
   function press({ does, message, url }: NextAction) {
+    if (fromComputer) return setHandedOver(true);
     if (does === "retry") return void act(() => retryOrder(order.receipt));
     if (does === "etsy") openIn(etsyOrderUrl(order.receipt, message));
     if (does === "printify") openIn(url ?? PRINTIFY_ORDERS_URL);
@@ -74,8 +81,8 @@ export function NextCard({
               disabled={primary.does === "wait"}
               onClick={() => press(primary)}
             >
-              {ICON[primary.does]}
-              {primary.label}
+              {fromComputer ? <DesktopIcon aria-hidden="true" /> : ICON[primary.does]}
+              {fromComputer ? "Send from your computer" : primary.label}
             </button>
           )}
           {secondary.map((tool) => (
@@ -90,6 +97,17 @@ export function NextCard({
             </button>
           ))}
         </div>
+      )}
+      {fromComputer && !handedOver && (
+        <p className="ox-next__phone-note">
+          Sending goes through the Etsy extension in Chrome, so it happens on your computer.
+        </p>
+      )}
+      {fromComputer && handedOver && (
+        <p className="ox-done">
+          <CheckIcon weight="bold" aria-hidden="true" />{" "}
+          {`Ready on your computer: open this order there and press ${primary.label}. The extension fills in the Etsy message.`}
+        </p>
       )}
       {note && (
         <p className="ox-done">
