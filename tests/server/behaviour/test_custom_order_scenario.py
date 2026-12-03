@@ -83,14 +83,17 @@ DEPLOY_WRITES = [
     "create_processing_profile",
     "create_draft_listing",
     "write_inventory",
+    "update_listing_property",
+    "update_listing_property",
+    "update_listing_property",
     "update_personalization",
     "update_listing",
     "upload_listing_image",
     "update_listing",
 ]
 """Every Etsy listing write the deploy makes, in order (ADR-0064): the made-to-order
-processing profile, the draft, its offerings, its questions, its copy, its one photo and the
-photos' order."""
+processing profile, the draft, its offerings, the garment's three attributes, its questions,
+its copy, its one photo and the photos' order."""
 EDITOR = EditorListing(
     name=LISTING,
     title="Custom Pet Portrait Western Tee",

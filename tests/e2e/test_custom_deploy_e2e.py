@@ -17,6 +17,7 @@ Etsy draft, and delete the processing profile if this run created it."""
 
 from __future__ import annotations
 
+import json
 import os
 import random
 import shutil
@@ -47,6 +48,7 @@ from etsy_listings.core.clients.printify import (
     resolve_print_provider,
 )
 from etsy_listings.core.clients.printify import Transport as PrintifyTransport
+from etsy_listings.core.clients.printify.carriers import ETSY_CARRIER_NAMES, OTHER
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.models import (
     PlacedImage,
@@ -68,8 +70,8 @@ from etsy_listings.core.engine.stages.etsy_draft import T_SHIRT_TAXONOMY_ID
 from etsy_listings.core.engine.stages.etsy_inventory import (
     COLOUR_PROPERTY,
     QUANTITY,
+    SIZE_NAME,
     SIZE_PROPERTY,
-    SIZE_SCALE,
 )
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.workspace.workspace import Workspace
@@ -94,7 +96,13 @@ from tests.support.custom_journey import (
     extension_folder,
     jpeg,
 )
-from tests.support.listing_audit import ListingBundle, compare, read_bundle, write_comparison
+from tests.support.listing_audit import (
+    ListingBundle,
+    Row,
+    compare,
+    read_bundle,
+    write_comparison,
+)
 from tests.support.t3 import T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
 
 pytestmark = pytest.mark.e2e
@@ -590,7 +598,7 @@ def _artifacts(tmp_path: Path) -> Path:
 
 def _write_comparison(
     folder: Path, custom: ListingBundle, listing_id: int, reference: Reference
-) -> None:
+) -> list[Row]:
     rows = compare(custom, reference.bundle)
     ids = {"custom": listing_id, "reference": reference.listing_id}
     markdown = write_comparison(
@@ -598,6 +606,21 @@ def _write_comparison(
     )
     different = [f"{r.section}: {r.field}" for r in rows if not r.same]
     print(f"comparison written to {markdown}; {len(different)} fields differ")
+    return rows
+
+
+def _assert_parity_rows(rows: list[Row]) -> None:
+    """The rows the custom deploy now matches the Printify listing on: the size property's
+    name and (absent) scale, and every listing attribute."""
+    wanted = {
+        ("variation properties", f"property {SIZE_PROPERTY} name"),
+        ("variation properties", f"property {SIZE_PROPERTY} scale"),
+    }
+    attributes = [r for r in rows if r.section == "listing properties"]
+    assert attributes, "the reference listing has attributes to match"
+    found = [r for r in rows if (r.section, r.field) in wanted] + attributes
+    assert len(found) == len(wanted) + len(attributes)
+    assert [r for r in found if not r.same] == []
 
 
 def _assert_listing(
@@ -667,7 +690,7 @@ def _assert_product(
     values = {int(v["property_id"]): v for v in product["property_values"]}
     assert set(values) == {SIZE_PROPERTY, COLOUR_PROPERTY}
     size, colour = values[SIZE_PROPERTY], values[COLOUR_PROPERTY]
-    assert size["scale_id"] == SIZE_SCALE
+    assert (size["property_name"], size["scale_id"]) == (SIZE_NAME, None), "as Printify's"
     [size_value], [colour_value] = size["values"], colour["values"]
     [offering] = [o for o in product["offerings"] if not o.get("is_deleted")]
     assert _etsy_money(offering["price"]) == Money.parse(editor.prices[size_value])
@@ -675,6 +698,20 @@ def _assert_product(
     assert offering["readiness_state_id"] == readiness
     assert product["sku"] == f"{slugify(colour_value)}-{size_value}"
     return colour_value, size_value
+
+
+def _assert_attributes(bundle: ListingBundle, garment: Garment) -> None:
+    """The garment profile's attributes, as ``getListingProperties`` reads them."""
+    read = {int(p["property_id"]): p for p in bundle.properties}
+    wanted = garment.profile.etsy_attributes
+    assert wanted, "the fixture profile gets Comfort Colors 1717's known attributes"
+    for attribute in wanted:
+        found = read.get(attribute.property_id)
+        assert found is not None, f"{attribute.name} is not set"
+        assert (tuple(found["value_ids"]), tuple(found["values"])) == (
+            attribute.value_ids,
+            attribute.values,
+        )
 
 
 def _assert_questions(bundle: ListingBundle) -> None:
@@ -902,10 +939,45 @@ def test_a_custom_listing_deploys_to_a_real_etsy_draft_and_is_ordered_from(
     listing_id = app.deploy_listing(LISTING)
     leftovers.listings.append(listing_id)
     custom = read_bundle(leftovers.etsy_transport.get, leftovers.etsy_shop, listing_id)
-    _write_comparison(journey.artifacts, custom, listing_id, journey.reference)
+    rows = _write_comparison(journey.artifacts, custom, listing_id, journey.reference)
     _assert_listing(custom, app.workspace, editor, len(journey.garment.cells()))
     _assert_processing_profile(custom)
     _assert_inventory(custom, journey.garment, editor)
+    _assert_attributes(custom, journey.garment)
+    _assert_parity_rows(rows)
     _assert_questions(custom)
     _order_and_approve(journey.shops, leftovers.etsy_shop, listing_id)
     _finish(journey.shops, leftovers, journey.garment, editor.prices)
+
+
+# ------------------------------------------------------------------- the carriers
+
+
+def _origin_countries(transport: EtsyTransport, shop_id: int) -> list[str]:
+    """US, as the custom shipping profile ships from, and every origin the shop's own
+    profiles name."""
+    profiles = transport.get(f"/v3/application/shops/{shop_id}/shipping-profiles").json()
+    found = {str(p["origin_country_iso"]) for p in profiles.get("results", [])}
+    return sorted(found | {"US"})
+
+
+def test_every_carrier_name_the_app_sends_is_one_etsy_lists(
+    etsy_transport: EtsyTransport, credentials_workspace: Workspace, tmp_path: Path
+) -> None:
+    """``createReceiptShipment``'s ``carrier_name`` takes the names ``getShippingCarriers``
+    lists, which Etsy's docs give nowhere else. Reads only."""
+    shop_id = credentials_workspace.defaults.etsy.require_shop_id()
+    listed: dict[str, list[str]] = {}
+    for country in _origin_countries(etsy_transport, shop_id):
+        body = etsy_transport.get(
+            "/v3/application/shipping-carriers", params={"origin_country_iso": country}
+        ).json()
+        listed[country] = sorted(str(c["name"]) for c in body.get("results", []))
+    folder = _artifacts(tmp_path)
+    folder.mkdir(parents=True, exist_ok=True)
+    mapped = sorted(set(ETSY_CARRIER_NAMES.values()))
+    document = {"mapped": mapped, "other": OTHER, "listed": listed}
+    (folder / "shipping-carriers.json").write_bytes(json.dumps(document, indent=1).encode())
+    print(f"Etsy's carriers: {listed}")
+    missing = [name for name in mapped if name not in listed["US"]]
+    assert missing == [], f"not Etsy carrier names from the US: {missing}"

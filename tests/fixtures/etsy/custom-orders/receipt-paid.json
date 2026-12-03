@@ -101,10 +101,10 @@
    },
    "variations": [
     {
-     "property_id": 62809790533,
+     "property_id": 513,
      "value_id": 61857884540,
-     "formatted_name": "Unisex shirt size",
-     "formatted_value": "S US letter",
+     "formatted_name": "Clothing sizes",
+     "formatted_value": "S",
      "question_id": null,
      "mime_type": null
     },
@@ -143,10 +143,10 @@
    ],
    "product_data": [
     {
-     "property_id": 62809790533,
-     "property_name": "Size",
-     "scale_id": 51,
-     "scale_name": "Unisex letter size",
+     "property_id": 513,
+     "property_name": "Custom Property",
+     "scale_id": null,
+     "scale_name": null,
      "value_ids": [
       61857884540
      ],

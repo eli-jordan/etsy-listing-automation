@@ -71,6 +71,7 @@ CUSTOM_STAGES = [
     "render",
     "etsy_draft",
     "etsy_inventory",
+    "etsy_properties",
     "etsy_personalization",
     "etsy_listing",
     "etsy_media",

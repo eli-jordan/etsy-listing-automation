@@ -80,6 +80,49 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/settings/t3-project": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * T3 Project Status
+     * @description Whether the workspace's T3 project lets design runs find the skill, the repo, the
+     *     ``etsy-listings`` and ``t3`` commands and this app.
+     */
+    get: operations["t3_project_status_api_admin_settings_t3_project_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/settings/t3-project/set-up": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set Up T3 Project
+     * @description Write what the T3 project lacks and can be written: the skill link, the repo note in
+     *     ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and
+     *     server address. Answers what is still missing.
+     */
+    post: operations["set_up_t3_project_api_admin_settings_t3_project_set_up_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/settings/template-positions/impact": {
     parameters: {
       query?: never;
@@ -5148,6 +5191,28 @@ export interface components {
        */
       stage: "etsy_personalization";
     };
+    /** EtsyPropertiesStagePlanDTO */
+    EtsyPropertiesStagePlanDTO: {
+      /**
+       * Drift
+       * @default []
+       */
+      drift: components["schemas"]["DriftDTO"][];
+      /** Group */
+      group?: string | null;
+      /** Outcome */
+      outcome:
+        | components["schemas"]["IdleOutcomeDTO"]
+        | components["schemas"]["WorkOutcomeDTO"]
+        | components["schemas"]["BlockedOutcomeDTO"];
+      /** Snapshot */
+      snapshot?: null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      stage: "etsy_properties";
+    };
     /**
      * EtsySectionSummary
      * @description One row for the Details tab's Section dropdown.
@@ -6852,6 +6917,7 @@ export interface components {
         | components["schemas"]["EtsyActivateStagePlanDTO"]
         | components["schemas"]["EtsyDraftStagePlanDTO"]
         | components["schemas"]["EtsyInventoryStagePlanDTO"]
+        | components["schemas"]["EtsyPropertiesStagePlanDTO"]
         | components["schemas"]["EtsyPersonalizationStagePlanDTO"]
       )[];
     };
@@ -8465,6 +8531,7 @@ export interface components {
         | components["schemas"]["EtsyActivateStagePlanDTO"]
         | components["schemas"]["EtsyDraftStagePlanDTO"]
         | components["schemas"]["EtsyInventoryStagePlanDTO"]
+        | components["schemas"]["EtsyPropertiesStagePlanDTO"]
         | components["schemas"]["EtsyPersonalizationStagePlanDTO"];
       /**
        * @description discriminator enum property added by openapi-typescript
@@ -8672,6 +8739,30 @@ export interface components {
     SwatchResponse: {
       /** Hex */
       hex: string;
+    };
+    /** T3ProjectGap */
+    T3ProjectGap: {
+      /**
+       * Fixable
+       * @description Set up can write it; otherwise the seller has to.
+       */
+      fixable: boolean;
+      /** Key */
+      key: string;
+      /** Message */
+      message: string;
+    };
+    /**
+     * T3ProjectStatus
+     * @description What the design runs' T3 project, rooted at the workspace, still needs.
+     */
+    T3ProjectStatus: {
+      /** Gaps */
+      gaps: components["schemas"]["T3ProjectGap"][];
+      /** Ready */
+      ready: boolean;
+      /** Root */
+      root: string;
     };
     /**
      * TemplateDescriptionConfig
@@ -9288,6 +9379,46 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  t3_project_status_api_admin_settings_t3_project_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["T3ProjectStatus"];
+        };
+      };
+    };
+  };
+  set_up_t3_project_api_admin_settings_t3_project_set_up_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["T3ProjectStatus"];
         };
       };
     };

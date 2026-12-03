@@ -23,7 +23,7 @@ Done when you know the job, the answers and every path you need.
 
 ## The helper and the budget
 
-`kie_designs.py` is `uv run --project REPO python REPO/.claude/skills/custom-order-design/kie_designs.py`, where REPO is the folder that holds this skill's `.claude` folder. Its `--help` lists the commands. RUN below is `paths.run`.
+`kie_designs.py` is `uv run --project REPO python REPO/.claude/skills/custom-order-design/kie_designs.py`, where REPO is the etsy-listings repo. In a workspace's T3 project, the workspace's `AGENTS.md` names it (Admin → Custom designs → Set up writes that note), and the project's `.claude/skills` only links to the repo's skill, so the workspace itself is never REPO. In the repo, REPO is the folder that holds this skill's `.claude` folder. Its `--help` lists the commands. RUN below is `paths.run`.
 
 Every generation goes through it, because it keeps the run's ledger (`ledger.jsonl` in RUN): it reserves each generation first and refuses one that would pass `max_generations` or `max_spend` or use a model outside `allowed_models`. It charges each generation the price the app wrote in the budget's `model_costs`. A refusal means the budget is spent: stop generating and finish with what you have. There is no other stop signal; the app's timeout is the backstop.
 

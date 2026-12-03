@@ -8,6 +8,7 @@ from etsy_listings.core.application import (
     template_position_impact,
     workspace_settings,
 )
+from etsy_listings.core.application.orders import t3_project
 from etsy_listings.core.application.refusals import (
     InvalidSettingsEditError,
     SettingsRevisionConflictError,
@@ -26,6 +27,8 @@ from etsy_listings.server.api.schemas import (
     ListingOutsideBody,
     ProcessingTime,
     SettingsSaveRefusal,
+    T3ProjectGap,
+    T3ProjectStatus,
     TemplatePositionImpactRequest,
     TemplatePositionImpactResponse,
     WorkspaceSettingsPatch,
@@ -154,6 +157,41 @@ def template_positions_impact(
         ],
         templates_needing_inference=list(impact.templates_needing_inference),
     )
+
+
+def _own_address(request: Request) -> str:
+    """Where agents on this machine reach the app: its own port, on loopback."""
+    server = request.scope.get("server")
+    port = server[1] if server else request.url.port
+    return f"http://127.0.0.1:{port}"
+
+
+def _status(request: Request, *, write: bool) -> T3ProjectStatus:
+    root = app_state.workspace(request).root
+    host = t3_project.agent_host(
+        app_state.clients(request).cli_host, server_url=_own_address(request)
+    )
+    state = t3_project.set_up(root, host) if write else t3_project.check(root, host)
+    return T3ProjectStatus(
+        root=str(state.root),
+        ready=state.ready,
+        gaps=[T3ProjectGap(key=g.key, message=g.message, fixable=g.fixable) for g in state.gaps],
+    )
+
+
+@router.get("/t3-project")
+def t3_project_status(request: Request) -> T3ProjectStatus:
+    """Whether the workspace's T3 project lets design runs find the skill, the repo, the
+    ``etsy-listings`` and ``t3`` commands and this app."""
+    return _status(request, write=False)
+
+
+@router.post("/t3-project/set-up")
+def set_up_t3_project(request: Request) -> T3ProjectStatus:
+    """Write what the T3 project lacks and can be written: the skill link, the repo note in
+    ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and
+    server address. Answers what is still missing."""
+    return _status(request, write=True)
 
 
 @router.get("/buyer-messages")

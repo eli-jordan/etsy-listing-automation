@@ -5,7 +5,10 @@ Cassettes are spike 8's draft 4630158848 (2026-12-01): its create response,
 the shop's processing profiles and the 15-product inventory read after the
 write (plan P4). The profile-create answer was not recorded, since the spike
 did not create one; it is the list row's shape with the 3 to 7 day values.
-The refusal texts are spike 8's, quoted in its findings.
+The refusal texts are spike 8's, quoted in its findings. ``properties-read`` is
+the attributes Printify's sync set on the shop's listing 4626428931, read by e2e
+run 47074747602 (2026-12-03); Etsy's answer to one property's write was not
+recorded, so the replay answers with that read's row.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ import pytest
 
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.listings import (
+    AttributeWrite,
     DraftListing,
     EtsyCustomListingClient,
     HttpEtsyListingClient,
@@ -40,7 +44,8 @@ SHOP_ID = 67961328
 LISTING_ID = 4630158848
 PARTNER = 5785693
 READINESS = 1513785863458
-SIZE, COLOUR = 62809790533, 514
+SIZE, COLOUR = 513, 514
+MATERIAL = AttributeWrite(property_id=148789511893, value_ids=(102,), values=("Cotton",))
 PRICES = {"S": "299", "M": "299", "L": "299", "XL": "299", "2X": "339"}
 
 DRAFT = DraftListing(
@@ -65,7 +70,7 @@ def _inventory(prices: dict[str, str] = PRICES, **on_property: tuple[int, ...]) 
         ProductWrite(
             sku=f"SPIKE-{size}-{colour}",
             choices=(
-                PropertyChoice(SIZE, "Size", size, scale_id=51),
+                PropertyChoice(SIZE, "Clothing sizes", size),
                 PropertyChoice(COLOUR, "Color", colour),
             ),
             price=Money(Decimal(prices[size]), "NOK"),
@@ -135,7 +140,7 @@ def test_inventory_is_put_as_json_then_read_back() -> None:
     assert body["products"][0] == {
         "sku": "SPIKE-S-Black",
         "property_values": [
-            {"property_id": SIZE, "property_name": "Size", "values": ["S"], "scale_id": 51},
+            {"property_id": SIZE, "property_name": "Clothing sizes", "values": ["S"]},
             {"property_id": COLOUR, "property_name": "Color", "values": ["Black"]},
         ],
         "offerings": [
@@ -144,6 +149,45 @@ def test_inventory_is_put_as_json_then_read_back() -> None:
     }
     assert (body["price_on_property"], body["sku_on_property"]) == ([SIZE, COLOUR], [SIZE, COLOUR])
     assert (body["quantity_on_property"], body["readiness_state_on_property"]) == ([], [])
+
+
+def test_an_attribute_is_put_as_json_to_its_shop_scoped_property() -> None:
+    """JSON rather than the documented form, so a value holding a comma stays one value."""
+    seen: list[tuple[str, str]] = []
+    body: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        body.update(json.loads(request.content))
+        return httpx.Response(200, json=_property_row(MATERIAL.property_id))
+
+    written = HttpEtsyListingClient(etsy_transport(handler)).update_listing_property(
+        SHOP_ID, LISTING_ID, MATERIAL
+    )
+
+    path = f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}/properties/148789511893"
+    assert seen == [("PUT", path)]
+    assert body == {"value_ids": [102], "values": ["Cotton"]}
+    assert (written.property_name, written.values) == ("Material multi", ("Cotton",))
+
+
+def test_a_listings_attributes_are_read_from_its_shop_scoped_path() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        return httpx.Response(200, json=cassette("properties-read.json"))
+
+    read = HttpEtsyListingClient(etsy_transport(handler)).get_listing_properties(
+        SHOP_ID, LISTING_ID
+    )
+
+    assert seen == [f"/v3/application/shops/{SHOP_ID}/listings/{LISTING_ID}/properties"]
+    assert {p.property_name: p.values for p in read} == {
+        "Neckline": ("Crew",),
+        "Material multi": ("Cotton",),
+        "Sleeve length": ("Short sleeve",),
+    }
 
 
 def test_an_inventory_that_reads_back_differently_is_reported() -> None:
@@ -216,15 +260,28 @@ def test_the_listing_client_writes_personalization_through_the_same_transport() 
 # ------------------------------------------------- shared with the fake
 
 
+def _property_row(property_id: int) -> dict:
+    rows = cassette("properties-read.json")["results"]
+    return next(row for row in rows if row["property_id"] == property_id)
+
+
+def _replaying_properties(request: httpx.Request) -> httpx.Response:
+    if request.method == "PUT":
+        return httpx.Response(200, json=_property_row(int(request.url.path.rsplit("/", 1)[1])))
+    return httpx.Response(200, json=cassette("properties-read.json"))
+
+
 def _replaying_etsy(request: httpx.Request) -> httpx.Response:
     path = request.url.path
+    if "/properties" in path:
+        return _replaying_properties(request)
     if path.endswith("/readiness-state-definitions"):
         if request.method == "POST":
             return httpx.Response(201, json=cassette("processing-profile-created.json"))
         return httpx.Response(200, json=cassette("processing-profiles.json"))
     if path.endswith("/listings"):
         return httpx.Response(201, json=cassette("draft-created.json"))
-    if request.method == "PUT" and '"price_on_property":[62809790533]' in request.content.decode():
+    if request.method == "PUT" and '"price_on_property":[513]' in request.content.decode():
         return httpx.Response(400, json={"error": ON_PROPERTY_REFUSAL})
     return httpx.Response(200, json=cassette("inventory-read.json"))
 
@@ -320,3 +377,13 @@ def test_a_deleted_draft_is_gone() -> None:
     fake.delete_listing(listing.listing_id)
 
     assert fake.get_listing(listing.listing_id) is None
+
+
+def test_a_written_attribute_reads_back_with_its_values(client: EtsyCustomListingClient) -> None:
+    listing = client.create_draft_listing(SHOP_ID, DRAFT)
+
+    written = client.update_listing_property(SHOP_ID, listing.listing_id, MATERIAL)
+
+    read = {p.property_id: p for p in client.get_listing_properties(SHOP_ID, listing.listing_id)}
+    assert (written.value_ids, written.values) == ((102,), ("Cotton",))
+    assert read[MATERIAL.property_id].values == ("Cotton",)

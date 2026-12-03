@@ -176,7 +176,7 @@ def test_a_second_package_is_pushed_once_as_well(
 
     assert [(s.tracking_code, s.carrier_name) for _, s in etsy.shipments_sent] == [
         (UPS_MI, "UPS"),
-        ("GM6045", "DHL eCommerce"),
+        ("GM6045", "DHL"),
     ]
     assert [t.number for t in store.require(RECEIPT).tracking] == [UPS_MI, "GM6045"]
 

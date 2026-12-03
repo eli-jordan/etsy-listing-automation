@@ -163,7 +163,9 @@ The listing build depends on details the spike found:
   Price is a float in shop currency. Inventory needs `property_name` on every
   value, `readiness_state_id` on every offering, and price declared on both
   properties or neither. Colour uses a custom property so it can hold garment
-  names.
+  names, and size the custom "Clothing sizes" property, as the shop's Printify
+  listings do. The garment's attributes (material, sleeve length, neckline) are
+  set as Printify sets them.
 - Personalization question ids change on every write, which is why intake
   matches answers to the questions as they were at order time.
 - Etsy's capital-letters filter rejects question instructions such as

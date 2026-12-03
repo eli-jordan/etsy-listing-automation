@@ -212,6 +212,16 @@ What changes:
   is read as whole units. Inventory needs `property_name` on every value,
   `readiness_state_id` on every offering, and price declared on both properties
   or neither. Colour uses a custom property so it can hold garment names.
+- **Size: the custom "Clothing sizes" property, decided 2026-12-03.** The spike
+  wrote size on Etsy's standard size property (62809790533, unisex letter scale
+  51), which search filters read but which buyers see as "S US letter". The
+  shop's Printify listings use the custom property 513 named "Clothing sizes",
+  no scale, plain "S" (listing 4626428931, compared by PR #304's e2e). The
+  seller chose to match the rest of the shop, so custom listings use 513 for size
+  and 514 for colour.
+- Printify's sync also sets listing attributes (Material multi Cotton, Sleeve
+  length Short sleeve, Neckline Crew on the 1717). Custom listings set the same
+  with `updateListingProperty`, from the garment profile.
 - The shipping profile is USA-only with a US origin; the print provider has to
   match.
 

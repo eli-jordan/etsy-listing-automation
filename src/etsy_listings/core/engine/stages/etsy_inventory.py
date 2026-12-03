@@ -27,22 +27,21 @@ from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
 from etsy_listings.core.engine.stages import etsy_target
-from etsy_listings.core.engine.stages.gates import (
-    check_custom_garment,
-    check_garment_profile_chosen,
-)
 from etsy_listings.core.engine.stages.printify_product import resolve_variant_pricing
 from etsy_listings.core.engine.stages.product_document import money
 
 NO_SHOP_CONSEQUENCE = "this custom listing's sizes and colours will not be set on Etsy"
 
-SIZE_PROPERTY: Final = 62809790533
-SIZE_SCALE: Final = 51
-"""Etsy's size property on the T-shirts category with its unisex letter
-scale, as spike 8 wrote and read them."""
+SIZE_PROPERTY: Final = 513
+SIZE_NAME: Final = "Clothing sizes"
+"""Etsy's first custom property, named as on the listings Printify creates in
+this shop, so buyers see plain "S" rather than the standard size property's
+"S US letter" (listing 4626428931, read 2026-12-03). A custom property has no
+scale."""
 COLOUR_PROPERTY: Final = 514
-"""One of Etsy's two custom properties, so colour can hold the garment's own
-names ("Blue Jean"), which Etsy's colour list lacks (spike 8)."""
+COLOUR_NAME: Final = "Color"
+"""Etsy's second custom property, so colour can hold the garment's own names
+("Blue Jean"), which Etsy's colour list lacks (spike 8)."""
 
 QUANTITY: Final = 999
 """Per size and colour, as on the listings Printify creates: with no
@@ -87,15 +86,9 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
         self, ctx: RunContext, listing: str, applied: AppliedEtsyInventory | None
     ) -> EtsyInventoryDesired | Blocked:
         del applied
-        blocked = etsy_target.check_etsy_shop(ctx, consequence=NO_SHOP_CONSEQUENCE)
-        if blocked is not None:
-            return blocked
-        config = ctx.workspace.load_listing(listing)
-        blocked = check_garment_profile_chosen(config.garment_profile) or check_custom_garment(
-            config, ctx.workspace.load_garment_profile(config.garment_profile)
-        )
-        if blocked is not None:
-            return blocked
+        profile = etsy_target.custom_garment(ctx, listing, consequence=NO_SHOP_CONSEQUENCE)
+        if isinstance(profile, Blocked):
+            return profile
         pricing = resolve_variant_pricing(ctx, listing)
         offers = tuple(
             AppliedOffer(
@@ -171,8 +164,8 @@ def _write(desired: EtsyInventoryDesired, readiness_state_id: int) -> InventoryW
         ProductWrite(
             sku=f"{desired.colour_slugs[offer.colour]}-{offer.size}"[:SKU_LENGTH],
             choices=(
-                PropertyChoice(SIZE_PROPERTY, "Size", offer.size, scale_id=SIZE_SCALE),
-                PropertyChoice(COLOUR_PROPERTY, "Color", offer.colour),
+                PropertyChoice(SIZE_PROPERTY, SIZE_NAME, offer.size),
+                PropertyChoice(COLOUR_PROPERTY, COLOUR_NAME, offer.colour),
             ),
             price=money(offer.price, currency),
             quantity=QUANTITY,

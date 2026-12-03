@@ -9,6 +9,7 @@ revisions and conflicts over HTTP are
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -303,3 +304,30 @@ def test_the_custom_designs_panel_saves_a_setting_and_a_buyer_message(
     text = (workspace_root / "common-copy" / "buyer-message-proof.md").read_text(encoding="utf-8")
     assert text.startswith("---\ntitle: Proof\n")
     assert text.endswith("---\nHi {buyer_first_name}, here is your proof.\n")
+
+
+def test_the_custom_designs_panel_sets_up_the_t3_project(
+    page,
+    expect,
+    calibrator_server: str,
+    workspace_root: Path,
+    theme: str,
+) -> None:
+    """Next to the T3 project field: what the design runs' T3 project lacks, then Set up writes
+    the skill link, the repo note and ``.claude/settings.json``'s env. The fake host has no
+    ``t3``, which Set up can't fix, so that one gap stays."""
+    open_settings(page, calibrator_server, theme)
+    page.get_by_role("link", name="Custom designs").click()
+    setup = page.get_by_role("group", name="T3 project setup")
+    expect(setup).to_contain_text("AGENTS.md doesn't name the etsy-listings repo.")
+    capture(page, theme, "t3-project-missing")
+
+    setup.get_by_role("button", name="Set up").click()
+
+    expect(setup.get_by_role("button", name="Set up")).to_have_count(0)
+    expect(setup.get_by_role("listitem")).to_have_text(["The app can't find t3."])
+    assert (workspace_root / ".claude" / "skills" / "custom-order-design" / "SKILL.md").is_file()
+    assert "etsy-listings repo" in (workspace_root / "AGENTS.md").read_text(encoding="utf-8")
+    env = json.loads((workspace_root / ".claude" / "settings.json").read_bytes())["env"]
+    assert env["ETSY_LISTINGS_SERVER"] == calibrator_server.replace("localhost", "127.0.0.1")
+    capture(page, theme, "t3-project-set-up")

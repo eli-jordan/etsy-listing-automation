@@ -145,6 +145,18 @@ class ProcessingProfile(BaseModel):
     max_processing_days: int | None = None
 
 
+class ListingProperty(BaseModel):
+    """A listing attribute, as ``getListingProperties`` reads it."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    property_id: int
+    property_name: str | None = None
+    scale_id: int | None = None
+    value_ids: tuple[int, ...] = ()
+    values: tuple[str, ...] = ()
+
+
 class InventoryOffering(BaseModel):
     model_config = ConfigDict(extra="ignore")
 

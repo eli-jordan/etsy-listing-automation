@@ -114,6 +114,7 @@ def test_field_change_values_become_plain_json_at_any_depth() -> None:
         "retract",
         "etsy_draft",
         "etsy_inventory",
+        "etsy_properties",
         "etsy_personalization",
     ],
 )

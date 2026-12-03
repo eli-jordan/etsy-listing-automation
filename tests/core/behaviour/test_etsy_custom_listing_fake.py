@@ -56,7 +56,7 @@ def _fake() -> FakeEtsyListingClient:
 def _one_product(price: str, sku: str = "TEE-S") -> ProductWrite:
     return ProductWrite(
         sku=sku,
-        choices=(PropertyChoice(62809790533, "Size", "S"),),
+        choices=(PropertyChoice(513, "Clothing sizes", "S"),),
         price=Money(Decimal(price), "NOK"),
         quantity=999,
         readiness_state_id=READINESS,
@@ -89,7 +89,7 @@ def test_prices_that_vary_need_a_property_to_vary_by() -> None:
     inventory = InventoryWrite(
         products=(_one_product("299"), _one_product("339", sku="TEE-M")),
         price_on_property=(),
-        sku_on_property=(62809790533,),
+        sku_on_property=(513,),
     )
 
     with pytest.raises(EtsyApiError, match="price must be consistent across all products"):

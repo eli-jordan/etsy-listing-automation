@@ -13,6 +13,7 @@ from etsy_listings.core.clients.etsy.models import (
     InventoryProduct,
     Listing,
     ListingImage,
+    ListingProperty,
     ListingVideo,
     ProcessingProfile,
     ProductionPartner,
@@ -303,6 +304,13 @@ def check_read_back(listing_id: int, written: InventoryWrite, read: Inventory) -
         )
 
 
+@dataclass(frozen=True)
+class AttributeWrite:
+    property_id: int
+    value_ids: tuple[int, ...]
+    values: tuple[str, ...]
+
+
 class EtsyCustomListingClient(Protocol):
     """The writes that build a custom listing, which no Printify product
     creates (ADR-0064)."""
@@ -310,6 +318,14 @@ class EtsyCustomListingClient(Protocol):
     def create_draft_listing(self, shop_id: int, draft: DraftListing) -> Listing: ...
 
     def write_inventory(self, listing_id: int, inventory: InventoryWrite) -> Inventory: ...
+
+    def get_listing_properties(
+        self, shop_id: int, listing_id: int
+    ) -> tuple[ListingProperty, ...]: ...
+
+    def update_listing_property(
+        self, shop_id: int, listing_id: int, attribute: AttributeWrite
+    ) -> ListingProperty: ...
 
     def processing_profiles(self, shop_id: int) -> list[ProcessingProfile]: ...
 
@@ -460,6 +476,24 @@ class HttpEtsyListingClient(ShopMetadataReads):
         read = self.get_listing_inventory(listing_id)
         check_read_back(listing_id, inventory, read)
         return read
+
+    def get_listing_properties(self, shop_id: int, listing_id: int) -> tuple[ListingProperty, ...]:
+        response = self._transport.get(
+            f"/v3/application/shops/{shop_id}/listings/{listing_id}/properties"
+        )
+        return tuple(ListingProperty.model_validate(row) for row in results_of(response.json()))
+
+    def update_listing_property(
+        self, shop_id: int, listing_id: int, attribute: AttributeWrite
+    ) -> ListingProperty:
+        """JSON, so a value holding a comma stays one value."""
+        response = self._transport.request(
+            "PUT",
+            f"/v3/application/shops/{shop_id}/listings/{listing_id}/properties/"
+            f"{attribute.property_id}",
+            json={"value_ids": list(attribute.value_ids), "values": list(attribute.values)},
+        )
+        return ListingProperty.model_validate(response.json())
 
     def processing_profiles(self, shop_id: int) -> list[ProcessingProfile]:
         response = self._transport.get(

@@ -7,9 +7,11 @@ A custom listing can't be a Printify-synced listing: Printify's API cannot
 change the art on an imported order, so each order needs its own print file.
 The app therefore creates and maintains custom listings on Etsy itself. They
 still go through plan/apply: the engine picks its stage list by `kind`, and
-`kind: custom` gets `Render → EtsyDraft → EtsyInventory → EtsyPersonalization →
-EtsyListing → EtsyMedia → EtsyVideos`. `EtsyDraft` mints `etsy_listing_id`
-with `createDraftListing`, which Printify publish does for stock listings.
+`kind: custom` gets `Render → EtsyDraft → EtsyInventory → EtsyProperties →
+EtsyPersonalization → EtsyListing → EtsyMedia → EtsyVideos`. `EtsyDraft` mints
+`etsy_listing_id` with `createDraftListing`, which Printify publish does for
+stock listings. `EtsyProperties` (added 2026-12-03) sets the listing attributes
+Printify's sync sets on a stock listing, with `updateListingProperty`.
 
 **Why one engine.** A separate coordinator would have been quicker to start,
 but it would give listings two ways to reach Etsy, with different dirty

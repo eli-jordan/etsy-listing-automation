@@ -5,8 +5,8 @@ listing id the Etsy stages PATCH, and ``EtsyVideos`` follows ``EtsyMedia``
 because Etsy places a second video by the image count at attach time.
 
 A custom listing has no Printify product: ``EtsyDraft`` mints its id instead,
-and ``EtsyInventory`` and ``EtsyPersonalization`` set what Printify's sync
-would have (ADR-0064). :func:`pipeline_for` picks the list by kind."""
+and ``EtsyInventory``, ``EtsyProperties`` and ``EtsyPersonalization`` set what
+Printify's sync would have (ADR-0064). :func:`pipeline_for` picks the list by kind."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from etsy_listings.core.engine.stages.etsy_inventory import EtsyInventoryStage
 from etsy_listings.core.engine.stages.etsy_listing import EtsyListingStage
 from etsy_listings.core.engine.stages.etsy_media import EtsyMediaStage
 from etsy_listings.core.engine.stages.etsy_personalization import EtsyPersonalizationStage
+from etsy_listings.core.engine.stages.etsy_properties import EtsyPropertiesStage
 from etsy_listings.core.engine.stages.etsy_videos import EtsyVideosStage
 from etsy_listings.core.engine.stages.printify_product import PrintifyProductStage
 from etsy_listings.core.engine.stages.publish import PublishStage
@@ -38,7 +39,12 @@ STAGES: list[AnyStage] = [
 def custom_stages() -> list[AnyStage]:
     """What a custom listing runs where a stock listing creates and publishes
     its Printify product."""
-    return [EtsyDraftStage(), EtsyInventoryStage(), EtsyPersonalizationStage()]
+    return [
+        EtsyDraftStage(),
+        EtsyInventoryStage(),
+        EtsyPropertiesStage(),
+        EtsyPersonalizationStage(),
+    ]
 
 
 def pipeline_for(kind: ListingKind, stages: Sequence[AnyStage]) -> list[AnyStage]:
@@ -71,6 +77,7 @@ __all__ = [
     "EtsyListingStage",
     "EtsyMediaStage",
     "EtsyPersonalizationStage",
+    "EtsyPropertiesStage",
     "EtsyVideosStage",
     "PrintifyProductStage",
     "PublishStage",
