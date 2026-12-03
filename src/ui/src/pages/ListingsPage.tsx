@@ -322,7 +322,7 @@ export function ListingsPage() {
             names={candidateNames(listings ?? [])}
             onDeploy={() => void startBatchPlan()}
           />
-          {/* The phone keeps its one button until PR 21 lays out the phone screens. */}
+          {/* A phone keeps one button: a custom listing is set up on the computer. */}
           {!floatingNew && !isPhone && <NewListingMenu />}
           {!floatingNew && isPhone && (
             <button
