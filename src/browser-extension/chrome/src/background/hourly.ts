@@ -59,7 +59,7 @@ export async function runHourly(deps: HourlyDeps, { force }: { force: boolean })
     tab = await tabs.open(INBOX_URL + REFRESH_HASH);
     return await finish(store, await check(deps, tab, at));
   } catch (error) {
-    return finish(store, { at, error: error instanceof Error ? error.message : String(error) });
+    return finish(store, { at, error: describe(error) });
   } finally {
     if (tab !== null) await tabs.close(tab).catch(() => {});
     await store.set("hourlyRunning", 0);
@@ -73,20 +73,36 @@ async function check(deps: HourlyDeps, tab: number, at: number): Promise<HourlyR
   const unread = inbox.rows.filter((row) => row.unread).slice(0, MAX_CONVERSATIONS);
   const opened: string[] = [];
   let replies = 0;
-  for (const row of unread) {
-    const thread = await visit(deps, tab, `${INBOX_URL}/${row.conversationId}${REFRESH_HASH}`, "thread");
-    opened.push(row.conversationId);
-    if (!thread) continue;
-    const report = await deps.capture(thread.receipt, thread.messages);
-    const buyers = new Set(thread.messages.filter((m) => m.sender === "buyer").map((m) => m.id));
-    replies += report.recorded.filter((id) => buyers.has(id)).length;
-  }
+  let failed: string | undefined;
   let restored = true;
-  if (opened.length) {
-    await deps.store.set("restoreIds", opened);
-    restored = Boolean((await visit(deps, tab, INBOX_URL + RESTORE_HASH, "restore"))?.ok);
+  try {
+    for (const row of unread) {
+      const thread = await visit(deps, tab, `${INBOX_URL}/${row.conversationId}${REFRESH_HASH}`, "thread");
+      opened.push(row.conversationId);
+      if (!thread) continue;
+      try {
+        const report = await deps.capture(thread.receipt, thread.messages);
+        const buyers = new Set(thread.messages.filter((m) => m.sender === "buyer").map((m) => m.id));
+        replies += report.recorded.filter((id) => buyers.has(id)).length;
+      } catch (error) {
+        failed ??= describe(error);
+      }
+    }
+  } finally {
+    // Opening a conversation cleared its unread mark, so the marks go back whatever failed.
+    if (opened.length) restored = await restore(deps, tab, opened);
   }
-  return { at, unread: unread.length, opened: opened.length, replies, restored };
+  const result = { at, unread: unread.length, opened: opened.length, replies, restored };
+  return failed ? { ...result, error: failed } : result;
+}
+
+async function restore(deps: HourlyDeps, tab: number, opened: string[]): Promise<boolean> {
+  await deps.store.set("restoreIds", opened);
+  return Boolean((await visit(deps, tab, INBOX_URL + RESTORE_HASH, "restore"))?.ok);
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** Listen before navigating, so a fast page can't report before anyone waits. */

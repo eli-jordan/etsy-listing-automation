@@ -6,7 +6,7 @@ import {
   type AppClient,
   type CapturedMessage,
 } from "../api";
-import { capture, rememberInsert } from "./conversation";
+import { INSERT_KEPT_MS, capture, rememberInsert } from "./conversation";
 import { runHourly, type HourlyDeps } from "./hourly";
 import { memoryStore } from "./store";
 import { checkForUpdate } from "./updates";
@@ -70,6 +70,19 @@ describe("app client", () => {
     );
   });
 
+  it("tells a refusal's 409 from a stale build's", async () => {
+    const refused = { detail: "order 1: proof_sent cannot leave approved" };
+    const answer = appClient("http://a", "b1", respond(409, refused)).sent({
+      receipt: 1,
+      message_id: "m",
+      kind: null,
+      text: "",
+      at: null,
+    });
+    await expect(answer).rejects.not.toBeInstanceOf(StaleExtension);
+    await expect(answer).rejects.toThrow("cannot leave approved");
+  });
+
   it("fetches attachments from the app's address", async () => {
     const fetcher = respond(200, {});
     await appClient("http://localhost:8000", "b1", fetcher).image("/api/orders/1/images/a/file");
@@ -111,6 +124,20 @@ describe("capturing a conversation", () => {
     calls.length = 0;
     await capture({ app, store }, RECEIPT, [buyer("1"), seller("s1"), proof, seller("s3")]);
     expect(calls[1]).toEqual(["sent", { receipt: RECEIPT, message_id: "s3", kind: null, text: "ok", at: null }]);
+  });
+
+  it("forgets an insert the seller never sent", async () => {
+    const { app, calls } = fakeApp();
+    const store = memoryStore();
+    await capture({ app, store }, RECEIPT, [seller("s1")]);
+    await rememberInsert(store, RECEIPT, "proof", 0);
+
+    await capture({ app, store, now: () => INSERT_KEPT_MS + 1 }, RECEIPT, [seller("s1"), seller("s2")]);
+
+    expect(calls.find(([name]) => name === "sent")).toEqual([
+      "sent",
+      { receipt: RECEIPT, message_id: "s2", kind: null, text: "ok", at: null },
+    ]);
   });
 
   it("treats the seller messages it first sees as history, not as new sends", async () => {
@@ -267,6 +294,29 @@ describe("the hourly check", () => {
     expect(result).toEqual({ at: 10 * HOUR, unread: 2, opened: 2, replies: 3, restored: true });
     expect(await deps.store.get("lastHourly")).toEqual(result);
     expect(deps.tabs.close).toHaveBeenCalledWith(7);
+  });
+
+  it("marks the conversations unread again when a capture fails, and carries on", async () => {
+    const { deps, visits } = fakeEtsy({
+      [`${INBOX}#studio-assist-refresh`]: {
+        kind: "inbox",
+        rows: [
+          { conversationId: "11", unread: true },
+          { conversationId: "13", unread: true },
+        ],
+      },
+      [`${INBOX}/11#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [buyer("1")] },
+      [`${INBOX}/13#studio-assist-refresh`]: { kind: "thread", receipt: null, messages: [buyer("9")] },
+      [`${INBOX}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+    });
+    vi.mocked(deps.capture).mockRejectedValueOnce(new Error("The app isn't reachable"));
+
+    const result = await runHourly(deps, { force: true });
+
+    expect(visits.at(-1)).toBe(`${INBOX}#studio-assist-restore`);
+    expect(deps.capture).toHaveBeenCalledTimes(2);
+    expect(await deps.store.get("restoreIds")).toEqual(["11", "13"]);
+    expect(result).toMatchObject({ opened: 2, restored: true, error: "The app isn't reachable" });
   });
 
   it("skips when the seller had Etsy open in the last hour, unless asked", async () => {

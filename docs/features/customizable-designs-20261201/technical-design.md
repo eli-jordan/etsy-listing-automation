@@ -407,7 +407,7 @@ See [ADR-0066](../../adr/0066-ship-a-chrome-extension-as-a-local-client.md).
   OpenAPI types (`src/ui/src/api/schema.ts`), so a changed endpoint breaks its
   type check.
 - **Build and updates:** the Servy pre-launch step builds it into a fixed
-  folder in the main checkout, as [extension-updates.md](extension-updates.md)
+  folder in the app's user directory, as [extension-updates.md](extension-updates.md)
   describes: temporary folder then swap, `GET /api/extension/version`, a
   version header on every request, and 409 on a mismatch.
 - **Reaching the app:** the service worker talks to `http://localhost:8000` by

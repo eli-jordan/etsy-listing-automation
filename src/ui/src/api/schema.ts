@@ -995,7 +995,8 @@ export interface paths {
     /**
      * Message Sent
      * @description The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the
-     *     reply clock, a reminder or an answer moves it on, anything else is logged.
+     *     reply clock, a reminder or an answer moves it on, anything else is logged. A message the
+     *     order's status doesn't take is logged with a warning.
      */
     post: operations["message_sent_api_extension_sent_post"];
     delete?: never;
@@ -10774,13 +10775,13 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description The order's status doesn't take what was sent */
+      /** @description The request came from another build */
       409: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Refusal"];
+          "application/json": components["schemas"]["StaleExtension"];
         };
       };
       /** @description Validation Error */

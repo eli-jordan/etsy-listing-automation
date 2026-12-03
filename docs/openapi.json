@@ -16099,7 +16099,7 @@
     },
     "/api/extension/sent": {
       "post": {
-        "description": "The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the\nreply clock, a reminder or an answer moves it on, anything else is logged.",
+        "description": "The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the\nreply clock, a reminder or an answer moves it on, anything else is logged. A message the\norder's status doesn't take is logged with a warning.",
         "operationId": "message_sent_api_extension_sent_post",
         "parameters": [
           {
@@ -16154,11 +16154,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Refusal"
+                  "$ref": "#/components/schemas/StaleExtension"
                 }
               }
             },
-            "description": "The order's status doesn't take what was sent"
+            "description": "The request came from another build"
           },
           "422": {
             "content": {

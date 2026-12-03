@@ -137,13 +137,11 @@ def capture_messages(request: Request, body: CapturedMessages) -> Captured:
     )
 
 
-@checked.post(
-    "/sent",
-    responses=refusals(_NO_ORDER | {409: "The order's status doesn't take what was sent"}),
-)
+@checked.post("/sent", responses=refusals(_NO_ORDER))
 def message_sent(request: Request, body: SentMessage) -> Sent:
     """The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the
-    reply clock, a reminder or an answer moves it on, anything else is logged."""
+    reply clock, a reminder or an answer moves it on, anything else is logged. A message the
+    order's status doesn't take is logged with a warning."""
     return proofs.record_sent(app_state.workspace(request), body, at=_now())
 
 

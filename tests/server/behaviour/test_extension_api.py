@@ -524,15 +524,21 @@ def test_answering_the_buyers_question_waits_on_them_again(
     assert deadlines.reminder.isoformat() == "2026-12-03T18:30:00+00:00"
 
 
-def test_a_proof_sent_while_none_is_being_picked_is_refused(
+def test_a_proof_sent_while_none_is_being_picked_is_recorded_with_a_warning(
     client: TestClient, store: OrderStore
 ) -> None:
+    """The message went out on Etsy, so it is on the timeline and not reported again."""
     _proof_sent(store)
 
     answer = _sent(client, "proof", "13021990005")
+    again = _sent(client, "proof", "13021990005")
 
-    assert answer.status_code == 409
+    assert answer.status_code == 200
+    assert answer.json() == {"status": "proof_sent", "proof": None, "duplicate": False}
+    assert again.json()["duplicate"] is True
     assert len(store.require(RECEIPT).proofs_sent) == 1
+    kinds = [e.kind for e in store.events(RECEIPT)]
+    assert kinds[-2:] == ["warning", "seller_message"]
 
 
 def _panel(client: TestClient, query: str = "") -> Any:

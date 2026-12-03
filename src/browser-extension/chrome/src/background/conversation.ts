@@ -20,20 +20,30 @@ export interface Report {
 interface Deps {
   app: AppClient;
   store: Store;
+  now?: () => number;
 }
+
+interface Inserted {
+  kind: MessageKind | null;
+  at: number;
+}
+
+/** A reply box filled and never sent (cleared by hand, the tab closed) stops counting: the
+ * seller's next message days later is their own, not that proof. */
+export const INSERT_KEPT_MS = 2 * 3_600_000;
 
 const seenKey = (receipt: number) => `seen:${receipt}`;
 const insertKey = (receipt: number) => `inserted:${receipt}`;
 
 /** *Insert proof* filled the reply box: the seller's next message is that kind. */
-export function rememberInsert(store: Store, receipt: number, kind: MessageKind | null) {
-  return store.set(insertKey(receipt), { kind });
+export function rememberInsert(store: Store, receipt: number, kind: MessageKind | null, at = Date.now()) {
+  return store.set(insertKey(receipt), { kind, at } satisfies Inserted);
 }
 
 /** Report one capture: its count for the zero-capture alert (design.md, *Proofs and the
  * Chrome extension*), new seller messages as sends, then every message. */
 export async function capture(
-  { app, store }: Deps,
+  { app, store, now = Date.now }: Deps,
   receipt: number | null,
   messages: CapturedMessage[],
 ): Promise<Report> {
@@ -42,7 +52,7 @@ export async function capture(
   if (receipt === null) return report;
   const seen = await store.get<string[]>(seenKey(receipt));
   try {
-    if (seen) await reportSends({ app, store }, receipt, messages, seen, report);
+    if (seen) await reportSends({ app, store, now }, receipt, messages, seen, report);
     report.recorded = (await app.messages({ receipt, messages })).recorded;
   } catch (error) {
     if (!(error instanceof NotCustomOrder)) throw error;
@@ -54,7 +64,7 @@ export async function capture(
 }
 
 async function reportSends(
-  { app, store }: Deps,
+  { app, store, now = Date.now }: Deps,
   receipt: number,
   messages: CapturedMessage[],
   seen: string[],
@@ -62,8 +72,9 @@ async function reportSends(
 ) {
   for (const m of messages) {
     if (m.sender !== "seller" || seen.includes(m.id)) continue;
-    const inserted = await store.get<{ kind: MessageKind | null } | null>(insertKey(receipt));
-    const kind = inserted?.kind ?? null;
+    const inserted = await store.get<Inserted | null>(insertKey(receipt));
+    const fresh = inserted && now() - (inserted.at ?? 0) < INSERT_KEPT_MS;
+    const kind = fresh ? inserted.kind : null;
     await app.sent({ receipt, message_id: m.id, kind, text: m.text, at: m.at ?? null });
     report.sent.push({ id: m.id, kind });
     if (inserted) await store.set(insertKey(receipt), null);

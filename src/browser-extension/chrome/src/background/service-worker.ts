@@ -19,10 +19,13 @@ const HOURLY_ALARM = "hourly-check";
 const ETSY_TABS = ["https://www.etsy.com/messages*", "https://www.etsy.com/your/orders/sold*"];
 const HANDOFF_MS = 2 * 3_600_000;
 const INSERT_MS = 60_000;
-const TAB_STEP_MS = 45_000;
+// Under Chrome's 30-second idle stop: a pending timer doesn't keep the worker alive, so a
+// longer wait could die with the worker and leave the hourly tab open.
+const TAB_STEP_MS = 25_000;
 
-let insertingUntil = 0;
-let hourlyTab: number | null = null;
+// The worker can be stopped mid-insert or mid-check, so these outlive it in storage.
+const insertingUntil = async () => (await store.get<number>("insertingUntil")) ?? 0;
+const hourlyTab = async () => (await store.get<number | null>("hourlyTab")) ?? null;
 
 const appUrl = async () => (await store.get<string>("appUrl")) ?? DEFAULT_APP_URL;
 const app = async () => appClient(await appUrl(), LOADED);
@@ -35,7 +38,7 @@ async function update() {
     now: Date.now,
     // After a beat, so the request that found the new build still gets its answer.
     reload: () => setTimeout(() => chrome.runtime.reload(), 500),
-    busy: () => Date.now() < insertingUntil,
+    busy: async () => Date.now() < (await insertingUntil()),
   });
 }
 
@@ -91,14 +94,16 @@ async function hourly(force: boolean) {
       now: Date.now,
       tabs: {
         open: async (url) => {
+          const leftover = await hourlyTab(); // a check the stopped worker never finished
+          if (leftover !== null) await chrome.tabs.remove(leftover).catch(() => {});
           const tab = await chrome.tabs.create({ url, active: false });
           if (tab.id === undefined) throw new Error("Chrome didn't open the inbox tab.");
-          hourlyTab = tab.id;
+          await store.set("hourlyTab", tab.id);
           return tab.id;
         },
         go: async (tab, url) => void (await chrome.tabs.update(tab, { url })),
         close: async (tab) => {
-          hourlyTab = null;
+          await store.set("hourlyTab", null);
           await chrome.tabs.remove(tab);
         },
       },
@@ -162,11 +167,11 @@ const handlers: Handlers = {
     }
   },
   async insertStarted() {
-    insertingUntil = Date.now() + INSERT_MS;
+    await store.set("insertingUntil", Date.now() + INSERT_MS);
     return { ok: true };
   },
   async insertEnded({ receipt, kind, ok }) {
-    insertingUntil = 0;
+    await store.set("insertingUntil", 0);
     if (ok) await rememberInsert(store, receipt, kind);
     void update(); // a reload the insert held back
     return { ok: true };
@@ -190,7 +195,9 @@ const handlers: Handlers = {
   status,
   checkNow: () => hourly(true),
   async setAppUrl({ url }) {
-    await store.set("appUrl", url.trim().replace(/\/+$/, "") || DEFAULT_APP_URL);
+    const typed = url.trim().replace(/\/+$/, "");
+    const withScheme = typed && !/^https?:\/\//i.test(typed) ? `http://${typed}` : typed;
+    await store.set("appUrl", withScheme || DEFAULT_APP_URL);
     return status();
   },
   async openApp({ path }) {
@@ -214,7 +221,6 @@ chrome.runtime.onMessage.addListener((request: Request, sender, reply) => {
 // Alarms, installs and the seller's own Etsy tabs
 
 async function ensureAlarms() {
-  await chrome.alarms.clear("check-build"); // the skeleton's build.json poll
   if (!(await chrome.alarms.get(VERSION_ALARM))) chrome.alarms.create(VERSION_ALARM, { periodInMinutes: 5 });
   if (!(await chrome.alarms.get(HOURLY_ALARM))) {
     chrome.alarms.create(HOURLY_ALARM, { periodInMinutes: 60, delayInMinutes: 1 });
@@ -236,10 +242,9 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   }
 });
 
-chrome.tabs.onUpdated.addListener((tabId, info, tab) => {
-  if (tabId !== hourlyTab && info.status === "complete" && tab.url?.startsWith("https://www.etsy.com/")) {
-    void store.set("lastEtsySeen", Date.now());
-  }
+chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+  if (info.status !== "complete" || !tab.url?.startsWith("https://www.etsy.com/")) return;
+  if (tabId !== (await hourlyTab())) await store.set("lastEtsySeen", Date.now());
 });
 
 void ensureAlarms();

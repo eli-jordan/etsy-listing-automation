@@ -15,7 +15,7 @@ export interface UpdateDeps {
   now: () => number;
   reload: () => void;
   /** An *Insert proof* is in progress: a reload would cut it off. */
-  busy: () => boolean;
+  busy: () => boolean | Promise<boolean>;
 }
 
 export type UpdateCheck = "current" | "reloading" | "deferred" | "unknown";
@@ -30,7 +30,7 @@ export async function checkForUpdate(deps: UpdateDeps): Promise<UpdateCheck> {
   if (!version || version === deps.loaded) return "current";
   const last = await deps.store.get<{ to: string; at: number }>("lastReload");
   if (last?.to === version && deps.now() - last.at < RETRY_MS) return "current";
-  if (deps.busy()) return "deferred";
+  if (await deps.busy()) return "deferred";
   await deps.store.set("lastReload", { from: deps.loaded, to: version, at: deps.now() });
   deps.reload();
   return "reloading";
