@@ -42,7 +42,7 @@ def _host(repo: Path | None, tmp_path: Path, **changes: object) -> AgentHost:
         "repo": repo,
         "command_dirs": {"etsy-listings": tmp_path / "venv" / "Scripts", "t3": tmp_path / "t3"},
         "server_url": SERVER,
-        "path": os.pathsep.join(["C:/Windows", str(tmp_path / "t3")]),
+        "path": os.pathsep.join([str(tmp_path / "system"), str(tmp_path / "t3")]),
     }
     fields.update(changes)
     return AgentHost(**fields)  # type: ignore[arg-type]  # -- the test's overrides, by name
@@ -86,7 +86,11 @@ def test_set_up_links_the_skill_names_the_repo_and_sets_path_and_the_server(
     env = _env(root)
     assert env["ETSY_LISTINGS_SERVER"] == SERVER
     path = env["PATH"].split(os.pathsep)
-    assert path == [str(tmp_path / "venv" / "Scripts"), str(tmp_path / "t3"), "C:/Windows"]
+    assert path == [
+        str(tmp_path / "venv" / "Scripts"),
+        str(tmp_path / "t3"),
+        str(tmp_path / "system"),
+    ]
 
 
 def test_set_up_keeps_what_the_files_already_hold(root: Path, repo: Path, tmp_path: Path) -> None:
