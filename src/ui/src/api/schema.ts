@@ -4220,6 +4220,20 @@ export interface components {
       templates: components["schemas"]["BuyerMessageTemplateBody"][];
     };
     /**
+     * BuyerReading
+     * @description How a buyer message reads now: the seller's last *Not right?*, else the classify run's
+     *     reading.
+     */
+    BuyerReading: {
+      /** Action */
+      action: string | null;
+      /**
+       * Classification
+       * @enum {string}
+       */
+      classification: "approval" | "changes" | "question" | "note";
+    };
+    /**
      * CalibrationSaveRequest
      * @description A single recoverable calibration transaction.
      */
@@ -4835,6 +4849,27 @@ export interface components {
        * @enum {string}
        */
       source: "bundled" | "upload";
+    };
+    /**
+     * DesignTools
+     * @description What the Design editor and the Mockup dialog may do now (interactions, *Design editor*
+     *     and *Design and versions*).
+     */
+    DesignTools: {
+      /** Can Edit */
+      can_edit: boolean;
+      /** Can Generate */
+      can_generate: boolean;
+      /** Can Pick */
+      can_pick: boolean;
+      /** Design Lock */
+      design_lock: string | null;
+      /** Edit Pills */
+      edit_pills: boolean;
+      /** Mockup Lock */
+      mockup_lock: string | null;
+      /** Revision Line */
+      revision_line: string;
     };
     /**
      * DesiredImageSnapshot
@@ -6584,6 +6619,8 @@ export interface components {
      *     (oldest first) and the order's design runs (oldest first).
      */
     OrderPage: {
+      /** Change Request */
+      change_request: string;
       /** Colour Slug */
       colour_slug: string;
       editor: components["schemas"]["DesignEditorFacts"];
@@ -6592,6 +6629,10 @@ export interface components {
       presentation: components["schemas"]["Presentation"];
       /** Questions */
       questions: components["schemas"]["OrderQuestion"][];
+      /** Readings */
+      readings: {
+        [key: string]: components["schemas"]["BuyerReading"];
+      };
       /** Runs */
       runs: components["schemas"]["OrderRun"][];
       /** Stages */
@@ -6673,6 +6714,11 @@ export interface components {
         | "closed"
         | "cancelled"
         | "blocked";
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
       variant: components["schemas"]["Variant"];
     };
     /**
@@ -7175,6 +7221,16 @@ export interface components {
       stage: number;
       /** Stage Warning */
       stage_warning: boolean;
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
+      tools: components["schemas"]["DesignTools"];
+      /** Version Labels */
+      version_labels: {
+        [key: string]: string;
+      };
     };
     /** PreviewRenderedEvent */
     PreviewRenderedEvent: {

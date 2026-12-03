@@ -12,15 +12,8 @@ import {
   styleReferenceUrl,
 } from "../../api/orders";
 import { DesignStage } from "./DesignStage";
-import { buyerName, buyerPhoto, modelHint, modelName, versionLabels } from "./orderText";
-import {
-  canStart,
-  changeRequest,
-  designLock,
-  latestSession,
-  revisionLine,
-  workingStep,
-} from "./tools";
+import { buyerName, buyerPhoto, modelHint, modelName } from "./orderText";
+import { latestSession, workingStep } from "./tools";
 import type { OrderActions } from "./useOrderPage";
 
 type Job = StartRun["job"];
@@ -52,17 +45,17 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
   const { order } = page;
   const hasCurrent = order.current_version !== null;
   const [job, setJob] = useState<Job>(hasCurrent ? "edit" : "generate");
-  const [notes, setNotes] = useState(() => changeRequest(page));
+  const [notes, setNotes] = useState(page.change_request);
   const [models, setModels] = useState(() => startingModels(page, job));
   const [generations, setGenerations] = useState(() => startingGenerations(page, job));
   const [refusal, setRefusal] = useState("");
   const [opened, setOpened] = useState(false);
   const [sending, setSending] = useState(false);
-  const locked = designLock(order);
+  const { tools, version_labels: labels } = page.presentation;
+  const locked = tools.design_lock;
   const step = workingStep(page);
-  const blocked = locked !== null || !canStart(order, job);
+  const blocked = locked !== null || !(job === "edit" ? tools.can_edit : tools.can_generate);
   const spend = mostSpend(page, models, generations);
-  const labels = versionLabels(order);
   const session = opened ? latestSession(page) : undefined;
 
   function choose(next: Job) {
@@ -119,7 +112,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
             className={job === "edit" ? "seg-opt seg-opt--on" : "seg-opt"}
             onClick={() => choose("edit")}
           >
-            Edit {(order.current_version && labels.get(order.current_version)) ?? "current"}
+            Edit {(order.current_version && labels[order.current_version]) ?? "current"}
           </button>
           <button
             type="button"
@@ -232,9 +225,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
               <ChatsCircleIcon aria-hidden="true" />
               Work on this with an agent
             </button>
-            <span className="co-muted co-small">
-              {revisionLine(order, page.editor.free_revisions)}
-            </span>
+            <span className="co-muted co-small">{tools.revision_line}</span>
           </div>
         )}
         {refusal && (

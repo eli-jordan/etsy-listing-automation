@@ -85,7 +85,7 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
               <span className="co-muted co-small">{`${row.variant.colour} · ${row.variant.size}`}</span>
             </td>
             <td>
-              <OrderStatusTag status={row.status} label={row.label} />
+              <OrderStatusTag tone={row.tone} label={row.label} />
             </td>
             <td className="co-small">{row.next}</td>
             <td className="co-num co-nowrap">{row.ship_by ? monthDay(row.ship_by) : ""}</td>
@@ -142,7 +142,7 @@ function PhoneOrders({ rows }: { rows: OrderRow[] }) {
               )}
               <span className="co-list__text">
                 <span className="co-list__id co-num">#{row.receipt}</span>
-                <OrderStatusTag status={row.status} label={row.label} />
+                <OrderStatusTag tone={row.tone} label={row.label} />
                 <span className="co-list__sub">{`${row.listing} · ${row.variant.colour} · ${row.variant.size}`}</span>
                 <span className="co-list__next">{row.next}</span>
               </span>

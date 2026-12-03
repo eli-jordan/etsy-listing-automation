@@ -8,7 +8,7 @@ import time
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-from typing import Final
+from typing import Final, get_args
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
@@ -37,7 +37,7 @@ from etsy_listings.core.orders import (
     Variant,
     transitions,
 )
-from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, present
+from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, Tone, present
 from etsy_listings.core.orders.runs import (
     RunJob,
     RunLogLine,
@@ -81,6 +81,7 @@ class OrderRow(BaseModel):
     """For search by pet or name, and the row's photo."""
     status: Status
     label: str
+    tone: Tone
     group: Group
     next: str
     """The Next column: the Next card's title."""
@@ -163,6 +164,15 @@ class DesignEditorFacts(BaseModel):
     """Whether ``/style-reference`` serves the listing's reference image."""
 
 
+class BuyerReading(BaseModel):
+    """How a buyer message reads now: the seller's last *Not right?*, else the classify run's
+    reading."""
+
+    classification: transitions.Classification
+    action: str | None
+    """What the reading did to the order; ``None`` once the seller re-ran it."""
+
+
 class OrderPage(BaseModel):
     """The order page: the snapshot with its versions, how its status reads, the timeline
     (oldest first) and the order's design runs (oldest first)."""
@@ -177,6 +187,10 @@ class OrderPage(BaseModel):
     presentation: Presentation
     stages: list[str]
     timeline: list[OrderEvent]
+    readings: dict[str, BuyerReading]
+    """Buyer message event id → how it reads now, for each message that has a reading."""
+    change_request: str
+    """The buyer's latest change request, which the Design editor's notes start from."""
     runs: list[OrderRun]
     editor: DesignEditorFacts
 
@@ -238,6 +252,7 @@ def list_orders(request: Request) -> OrderList:
                 answers=order.answers,
                 status=order.status,
                 label=shown.label,
+                tone=shown.tone,
                 group=shown.group,
                 next=shown.next.title,
                 photo=_row_photo(workspace, order),
@@ -561,6 +576,8 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
     workspace = store.workspace
     settings = workspace.capture_settings().custom_designs
     custom = _custom_listing(workspace, order.listing)
+    events = store.events(receipt)
+    readings = _readings(events)
     return OrderPage(
         order=order,
         questions=[
@@ -571,10 +588,38 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         colour_slug=proofs.colour_slug(workspace, order.variant.colour),
         presentation=present(order, settings, shop_currency=workspace.defaults.etsy.currency),
         stages=list(STAGES),
-        timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
+        timeline=[OrderEvent.model_validate(e.model_dump()) for e in events],
+        readings=readings,
+        change_request=_change_request(events, readings),
         runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
         editor=_editor(workspace, order, custom, settings),
     )
+
+
+_CLASSIFICATIONS: Final = frozenset(get_args(transitions.Classification))
+
+
+def _readings(events: list[Event]) -> dict[str, BuyerReading]:
+    readings: dict[str, BuyerReading] = {}
+    for message in (e for e in events if e.kind == "buyer_message"):
+        reading = seller_actions.latest_reading(message, events)
+        classification = reading.get("classification")
+        if classification not in _CLASSIFICATIONS:
+            continue
+        action = reading.get("action")
+        shown = (
+            action if isinstance(action, str) and action and "reclassified" not in reading else None
+        )
+        readings[message.id] = BuyerReading.model_validate(
+            {"classification": classification, "action": shown}
+        )
+    return readings
+
+
+def _change_request(events: list[Event], readings: dict[str, BuyerReading]) -> str:
+    asked = [e for e in events if e.id in readings and readings[e.id].classification == "changes"]
+    text = asked[-1].payload.get("text") if asked else None
+    return text if isinstance(text, str) else ""
 
 
 def _editor(

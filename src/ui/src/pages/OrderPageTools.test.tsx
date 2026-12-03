@@ -8,7 +8,7 @@ import type { OrderPage as Page, OrderRun, OrderStreamEvent } from "../api/order
 import type { EventStreamOptions } from "../api/sse";
 import * as settingsApi from "../api/workspaceSettings";
 import { createLiveRenderer } from "./editor/positions/liveRenderer";
-import { NOW, orderEvent, orderPage } from "../test/orders";
+import { NOW, orderEvent, orderPage, presentation } from "../test/orders";
 import type { TemplateSummary } from "../types";
 import { OrderPage } from "./OrderPage";
 
@@ -63,8 +63,11 @@ function run(over: Partial<OrderRun> = {}): OrderRun {
   } as OrderRun;
 }
 
-/** Marco's order at Review revision: revision 0 sent, the buyer asked for greener eyes. */
-function revision(over: Parameters<typeof orderPage>[0] = {}): Page {
+type Tools = Partial<Page["presentation"]["tools"]>;
+
+/** Marco's order at Review revision: revision 0 sent, the buyer asked for greener eyes. The
+ * server presents the versions' names, the reading of the request and the tools (`tools`). */
+function revision(over: Parameters<typeof orderPage>[0] = {}, tools: Tools = {}): Page {
   return orderPage(
     {
       buyer_first_name: "Marco",
@@ -92,6 +95,13 @@ function revision(over: Parameters<typeof orderPage>[0] = {}): Page {
           "ask",
         ),
       ],
+      readings: { ask: { classification: "changes", action: null } },
+      change_request: "Can her eyes be greener like the photo?",
+      presentation: presentation({
+        label: "Review revision",
+        version_labels: { v1: "Revision 0", v2: "Revision 1", v3: "Revision 2" },
+        tools: { revision_line: "Sending the result uses revision 1 of 2 free.", ...tools },
+      }),
     },
   );
 }
@@ -147,16 +157,18 @@ describe("the Edit pills", () => {
     expect(within(editor).getByRole("button", { name: "Close" })).toHaveFocus();
   });
 
-  it.each(["approved", "on_hold_in_printify", "shipped", "cancelled"] as const)(
-    "are hidden once the order is %s",
-    async (status) => {
-      renderOrder(orderPage({ status }));
+  it("are hidden once the server says the design is settled", async () => {
+    renderOrder(
+      orderPage(
+        { status: "on_hold_in_printify" },
+        { presentation: presentation({ tools: { edit_pills: false } }) },
+      ),
+    );
 
-      await screen.findByRole("region", { name: "Design" });
-      expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Edit mockup" })).not.toBeInTheDocument();
-    },
-  );
+    await screen.findByRole("region", { name: "Design" });
+    expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit mockup" })).not.toBeInTheDocument();
+  });
 });
 
 describe("the Next card's tools", () => {
@@ -173,7 +185,10 @@ describe("the Next card's tools", () => {
   });
 
   it("Generate anyway opens the Design editor on Generate new", async () => {
-    const page = orderPage({ status: "needs_photo", versions: [], current_version: null });
+    const page = orderPage(
+      { status: "needs_photo", versions: [], current_version: null },
+      { presentation: presentation({ tools: { can_edit: false } }) },
+    );
     page.presentation.next.secondary = [{ label: "Generate anyway", tool: "design" }];
     renderOrder(page);
 
@@ -240,7 +255,7 @@ describe("the Design editor", () => {
   });
 
   it("runs the design agent with the job, notes, models and budget, then shows it working", async () => {
-    const queued = revision({ status: "generating" });
+    const queued = revision({ status: "generating" }, { can_edit: false, can_generate: false });
     queued.runs = [run({ state: "queued", started_at: null })];
     const start = vi
       .spyOn(ordersApi, "startDesignRun")
@@ -346,33 +361,20 @@ describe("the Design editor", () => {
     expect(await within(editor).findByRole("alert")).toHaveTextContent("Start T3 Code");
   });
 
-  it.each([
-    [
-      { proofs_sent: [], versions: revision().order.versions.slice(1) },
-      "Free until the first proof is sent.",
-    ],
-    [{}, "Sending the result uses revision 1 of 2 free."],
-    [{ revisions_used: 1 }, "Sending the result uses revision 2 of 2 free."],
-    [
-      { revisions_used: 2 },
-      "Sending the result uses revision 3, the first past the 2 free, at no extra cost.",
-    ],
-    [{ revisions_used: 3 }, "Sending the result uses revision 4, past the 2 free."],
-  ])("counts revisions in its footer (%o)", async (order, line) => {
-    const editor = await openDesignEditor(revision(order));
+  it("counts revisions in its footer as the server words it", async () => {
+    const line = "Sending the result uses revision 3, the first past the 2 free, at no extra cost.";
+    const editor = await openDesignEditor(revision({ revisions_used: 2 }, { revision_line: line }));
 
     expect(within(editor).getByText(line)).toBeInTheDocument();
   });
 
-  it.each([
-    [
-      "blocked",
-      "T3 Code isn't running, so the design agent can't start. Start T3 Code, then retry the order.",
-    ],
-    ["proof_sent", "The proof is with the buyer. The editor opens again when they reply."],
-    ["photo_check", "The photo check hasn't finished yet."],
-  ] as const)("is locked with its reason while %s", async (status, reason) => {
-    const editor = await openDesignEditor(revision({ status, blocked_reason: T3_DOWN }));
+  it("is locked with the reason the server gives", async () => {
+    const reason =
+      "T3 Code isn't running, so the design agent can't start. Start T3 Code, then retry the order.";
+    const locked = { design_lock: reason, can_edit: false, can_generate: false };
+    const editor = await openDesignEditor(
+      revision({ status: "blocked", blocked_reason: T3_DOWN }, locked),
+    );
 
     expect(within(editor).getByText(reason)).toBeInTheDocument();
     expect(within(editor).getByRole("button", { name: "Run design agent" })).toBeDisabled();
@@ -384,7 +386,16 @@ describe("the Design editor", () => {
   it("locks when the buyer approves while it is open", async () => {
     const editor = await openDesignEditor();
 
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(revision({ status: "approved" }));
+    const approved = revision(
+      { status: "approved" },
+      {
+        design_lock:
+          "Locked: the buyer approved this design. A new design would need a new approval.",
+        can_edit: false,
+        can_generate: false,
+      },
+    );
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(approved);
     act(() => stream?.onEvent({ ...orderEvent("status", {}), seq: 3 }));
 
     expect(
@@ -493,17 +504,14 @@ describe("the Mockup dialog", () => {
     expect(within(dialog).getByText("Listing default")).toBeInTheDocument();
   });
 
-  it.each([
-    ["blocked", "Locked while the order is blocked: start T3 Code, then retry the order."],
-    ["approved", "Locked: the buyer approved this design."],
-  ] as const)("is locked while %s", async (status, reason) => {
-    const page = orderPage({ status, blocked_reason: T3_DOWN });
+  it("is locked with the reason the server gives", async () => {
+    const reason = "Locked while the order is blocked: start T3 Code, then retry the order.";
+    const page = orderPage(
+      { status: "blocked", blocked_reason: T3_DOWN },
+      { presentation: presentation({ tools: { mockup_lock: reason } }) },
+    );
     renderOrder(page);
     await screen.findByRole("region", { name: "Design" });
-    if (status === "approved") {
-      expect(screen.queryByRole("button", { name: "Edit mockup" })).toBeNull();
-      return;
-    }
     await userEvent.click(screen.getByRole("button", { name: "Edit mockup" }));
 
     expect(
@@ -527,6 +535,7 @@ describe("Not right?", () => {
         "2026-12-02T14:50:00Z",
       ),
     ];
+    rerun.readings = { ask: { classification: "question", action: null } };
     const reclassify = vi
       .spyOn(ordersApi, "reclassifyMessage")
       .mockResolvedValue({ kind: "done", page: rerun });

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ordersApi from "../api/orders";
 import type { NextCard, OrderPage as Page, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
-import { NOW, nextCard, orderEvent, orderPage } from "../test/orders";
+import { nextCard, NOW, orderEvent, orderPage, presentation } from "../test/orders";
 import { OrderPage } from "./OrderPage";
 
 const RECEIPT = 4271093384;
@@ -405,28 +405,40 @@ describe("design and versions", () => {
   });
 
   it("keeps the strip read-only once the proof is sent", async () => {
-    renderOrder(orderPage({ status: "proof_sent" }));
+    renderOrder(
+      orderPage(
+        { status: "proof_sent" },
+        { presentation: presentation({ tools: { can_pick: false } }) },
+      ),
+    );
 
     expect(await screen.findByRole("radio", { name: /Candidate B/ })).toBeDisabled();
   });
 
-  it("names revisions after the first proof, and the version the buyer saw", async () => {
+  it("names the versions as the server does, and the version the buyer saw", async () => {
     renderOrder(
-      orderPage({
-        status: "proof_ready",
-        proofs_sent: [{ at: "2026-12-02T14:20:00Z", version: "v1" }],
-        versions: [
-          { id: "v1", model: "nano-banana-2.1", made_at: "2026-12-02T14:10:00Z", role: "sent" },
-          { id: "v2", model: "gpt-image-2", made_at: "2026-12-02T14:10:00Z", role: "candidate" },
-          {
-            id: "v3",
-            model: "nano-banana-2.1",
-            made_at: "2026-12-02T14:40:00Z",
-            role: "candidate",
-          },
-        ],
-        current_version: "v3",
-      }),
+      orderPage(
+        {
+          status: "proof_ready",
+          proofs_sent: [{ at: "2026-12-02T14:20:00Z", version: "v1" }],
+          versions: [
+            { id: "v1", model: "nano-banana-2.1", made_at: "2026-12-02T14:10:00Z", role: "sent" },
+            { id: "v2", model: "gpt-image-2", made_at: "2026-12-02T14:10:00Z", role: "candidate" },
+            {
+              id: "v3",
+              model: "nano-banana-2.1",
+              made_at: "2026-12-02T14:40:00Z",
+              role: "candidate",
+            },
+          ],
+          current_version: "v3",
+        },
+        {
+          presentation: presentation({
+            version_labels: { v1: "Revision 0", v2: "Candidate B", v3: "Revision 1" },
+          }),
+        },
+      ),
     );
 
     expect(
@@ -649,7 +661,13 @@ describe("the timeline", () => {
       },
       "2026-12-02T14:32:00Z",
     );
-    renderOrder(orderPage({}, { timeline: [reply, reading] }));
+    const readings = {
+      [reply.id]: {
+        classification: "changes" as const,
+        action: "Revision 1 of 2 free: the design agent edits it",
+      },
+    };
+    renderOrder(orderPage({}, { timeline: [reply, reading], readings }));
 
     expect(await screen.findByText("Changes requested")).toBeInTheDocument();
     expect(
@@ -725,13 +743,13 @@ describe("live updates", () => {
     const sent = orderPage(
       { status: "proof_sent" },
       {
-        presentation: {
+        presentation: presentation({
           label: "Proof sent",
+          tone: "neutral",
           group: "waiting",
           stage: 2,
-          stage_warning: false,
           next: nextCard({ title: "Waiting for Hannah to reply", primary: null, secondary: [] }),
-        },
+        }),
       },
     );
     vi.mocked(ordersApi.getOrder).mockResolvedValue(sent);

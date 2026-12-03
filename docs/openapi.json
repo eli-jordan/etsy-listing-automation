@@ -2593,6 +2593,38 @@
         "title": "BuyerMessagesResponse",
         "type": "object"
       },
+      "BuyerReading": {
+        "description": "How a buyer message reads now: the seller's last *Not right?*, else the classify run's\nreading.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "classification": {
+            "enum": [
+              "approval",
+              "changes",
+              "question",
+              "note"
+            ],
+            "title": "Classification",
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "action"
+        ],
+        "title": "BuyerReading",
+        "type": "object"
+      },
       "CalibrationSaveRequest": {
         "additionalProperties": false,
         "description": "A single recoverable calibration transaction.",
@@ -3928,6 +3960,65 @@
           "source"
         ],
         "title": "DesignSummary",
+        "type": "object"
+      },
+      "DesignTools": {
+        "additionalProperties": false,
+        "description": "What the Design editor and the Mockup dialog may do now (interactions, *Design editor*\nand *Design and versions*).",
+        "properties": {
+          "can_edit": {
+            "title": "Can Edit",
+            "type": "boolean"
+          },
+          "can_generate": {
+            "title": "Can Generate",
+            "type": "boolean"
+          },
+          "can_pick": {
+            "title": "Can Pick",
+            "type": "boolean"
+          },
+          "design_lock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design Lock"
+          },
+          "edit_pills": {
+            "title": "Edit Pills",
+            "type": "boolean"
+          },
+          "mockup_lock": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mockup Lock"
+          },
+          "revision_line": {
+            "title": "Revision Line",
+            "type": "string"
+          }
+        },
+        "required": [
+          "edit_pills",
+          "design_lock",
+          "mockup_lock",
+          "can_edit",
+          "can_generate",
+          "can_pick",
+          "revision_line"
+        ],
+        "title": "DesignTools",
         "type": "object"
       },
       "DesiredImageSnapshot": {
@@ -7894,6 +7985,10 @@
       "OrderPage": {
         "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
         "properties": {
+          "change_request": {
+            "title": "Change Request",
+            "type": "string"
+          },
           "colour_slug": {
             "title": "Colour Slug",
             "type": "string"
@@ -7923,6 +8018,13 @@
             },
             "title": "Questions",
             "type": "array"
+          },
+          "readings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/BuyerReading"
+            },
+            "title": "Readings",
+            "type": "object"
           },
           "runs": {
             "items": {
@@ -7954,6 +8056,8 @@
           "presentation",
           "stages",
           "timeline",
+          "readings",
+          "change_request",
           "runs",
           "editor"
         ],
@@ -8090,6 +8194,18 @@
             "title": "Status",
             "type": "string"
           },
+          "tone": {
+            "enum": [
+              "accent",
+              "ok",
+              "warn",
+              "error",
+              "neutral",
+              "busy"
+            ],
+            "title": "Tone",
+            "type": "string"
+          },
           "variant": {
             "$ref": "#/components/schemas/Variant"
           }
@@ -8104,6 +8220,7 @@
           "answers",
           "status",
           "label",
+          "tone",
           "group",
           "next",
           "photo"
@@ -9273,14 +9390,39 @@
           "stage_warning": {
             "title": "Stage Warning",
             "type": "boolean"
+          },
+          "tone": {
+            "enum": [
+              "accent",
+              "ok",
+              "warn",
+              "error",
+              "neutral",
+              "busy"
+            ],
+            "title": "Tone",
+            "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/DesignTools"
+          },
+          "version_labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Version Labels",
+            "type": "object"
           }
         },
         "required": [
           "label",
+          "tone",
           "group",
           "stage",
           "stage_warning",
-          "next"
+          "next",
+          "tools",
+          "version_labels"
         ],
         "title": "Presentation",
         "type": "object"

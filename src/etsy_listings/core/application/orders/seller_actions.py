@@ -14,27 +14,10 @@ from pydantic import JsonValue
 from etsy_listings.core.application.orders.design_runs import follow_up_reply, request_run
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.model import Event, Order, OrderMockup, Status, new_event
+from etsy_listings.core.orders.model import Event, Order, OrderMockup, new_event
 from etsy_listings.core.orders.runs import RunRecord
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import Classification
-
-DESIGN_SETTLED: Final[frozenset[Status]] = frozenset(
-    {
-        "approved",
-        "finishing",
-        "on_hold_in_printify",
-        "in_production",
-        "shipped",
-        "closed",
-        "cancelled",
-    }
-)
-"""The buyer approved, or the order was cancelled: no design changes after this."""
-
-MOCKUP_LOCKED: Final[frozenset[Status]] = DESIGN_SETTLED | frozenset({"blocked"})
-"""interactions, *Design and versions* and *Blocked*: the Edit pills are hidden once the
-buyer approved, and the Mockup dialog is locked while the order is blocked."""
 
 
 class MockupLockedError(ConflictError):
@@ -57,7 +40,7 @@ def set_mockup(
         raise UnknownTemplateError(mockup.template)
 
     def change(order: Order) -> Order:
-        if order.status in MOCKUP_LOCKED:
+        if transitions.locks_mockup(order):
             raise MockupLockedError(order)
         return order.model_copy(update={"mockup": mockup})
 

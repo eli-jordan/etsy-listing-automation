@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { orderPage } from "../../test/orders";
+import { orderPage, presentation } from "../../test/orders";
 import { DesignStage } from "./DesignStage";
 import { NextCard } from "./NextCard";
 
@@ -30,10 +30,13 @@ describe("the tools", () => {
 
   // While blocked the pills stay, so the dialogs can say why they are locked (interactions,
   // *Design editor*: "locked, with the reason shown").
-  it("hides the Edit pills once the buyer approved, and keeps them while blocked", () => {
+  it("hides the Edit pills when the server settles the design, and keeps them while blocked", () => {
     const { rerender } = render(
       <DesignStage
-        page={orderPage({ status: "on_hold_in_printify" })}
+        page={orderPage(
+          { status: "on_hold_in_printify" },
+          { presentation: presentation({ tools: { edit_pills: false } }) },
+        )}
         act={vi.fn()}
         onTool={vi.fn()}
       />,

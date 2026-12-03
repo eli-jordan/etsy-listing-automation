@@ -19,6 +19,7 @@ from etsy_listings.core.config.custom_designs import (
     quoted_extra_revision_price,
 )
 from etsy_listings.core.config.listing import Listing
+from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Event, Order, Status
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -44,14 +45,14 @@ def message_values(
     """design.md's placeholders for ``order``. ``{revisions_left}`` counts what is left after
     the proof being sent: a revised proof uses one."""
     listing = _listing(workspace, order.listing)
-    used = order.revisions_used + (1 if kind in _REVISED_PROOFS else 0)
+    left = transitions.revisions(order, settings).free_left(sending=kind in _REVISED_PROOFS)
     return {
         "buyer_first_name": order.buyer_first_name,
         "subject_name": _subject_name(order, listing),
         "product": _product(listing),
         "colour": order.variant.colour,
         "size": order.variant.size,
-        "revisions_left": max(settings.free_revisions - used, 0),
+        "revisions_left": left,
         "reply_within": reply_within_text(settings.reply_within_hours),
         "shop_name": workspace.defaults.etsy.shop_name,
         "photo_problem": order.photo_problem,

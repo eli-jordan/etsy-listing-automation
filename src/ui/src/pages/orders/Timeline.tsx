@@ -13,7 +13,6 @@ import {
 } from "../../api/orders";
 import { etsyOrderUrl } from "./links";
 import { buyerName, dayHeading, timeOfDay } from "./orderText";
-import { classificationOf, readingOf } from "./tools";
 import type { OrderActions } from "./useOrderPage";
 
 type Filter = "all" | "messages" | "app";
@@ -166,19 +165,17 @@ function describe(event: OrderEvent, page: OrderPage): Shown {
 function TimelineItem({
   event,
   page,
-  events,
   act,
 }: {
   event: OrderEvent;
   page: OrderPage;
-  events: OrderEvent[];
   act: OrderActions;
 }) {
   const shown = describe(event, page);
   const link = event.kind === "agent_run" ? text(event.payload, "link") : undefined;
-  const classified = event.kind === "buyer_message" ? classificationOf(event, events) : undefined;
-  const reading = readingOf(event, events);
-  const action = reading.reclassified === undefined ? text(reading, "action") : undefined;
+  const reading = event.kind === "buyer_message" ? page.readings[event.id] : undefined;
+  const classified = reading?.classification;
+  const action = reading?.action ?? undefined;
   const photos = sentPhotos(event.payload);
   return (
     <li className={`ox-tl__item ox-tl__item--${event.kind}`}>
@@ -396,13 +393,7 @@ export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderAction
                 {events
                   .filter((e) => dayHeading(e.at) === day)
                   .map((e) => (
-                    <TimelineItem
-                      key={e.id}
-                      event={e}
-                      page={page}
-                      events={page.timeline}
-                      act={act}
-                    />
+                    <TimelineItem key={e.id} event={e} page={page} act={act} />
                   ))}
               </ol>
             </li>

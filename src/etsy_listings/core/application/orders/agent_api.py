@@ -29,11 +29,11 @@ from etsy_listings.core.application.orders.fulfilment import (
     save_supplied_print_file,
 )
 from etsy_listings.core.application.orders.samples import ContextSample
-from etsy_listings.core.application.orders.seller_actions import DESIGN_SETTLED
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
+from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Version, new_event
 from etsy_listings.core.orders.runs import (
     BRIEF_FILE,
@@ -443,12 +443,8 @@ def _closed(record: RunRecord, order: Order) -> bool:
     """A session takes writes until the buyer approves; a ``print-file`` session, opened after
     that, only while the order is blocked on its print file."""
     if record.job == "print-file":
-        reason = order.blocked_reason
-        return order.status != "blocked" or reason is None or reason.cause != "print_file"
-    resume = order.blocked_reason.resume if order.blocked_reason else None
-    return order.status in DESIGN_SETTLED or (
-        order.status == "blocked" and resume in DESIGN_SETTLED
-    )
+        return transitions.blocked_on(order) != "print_file"
+    return transitions.design_settled(order)
 
 
 def _supplying(store: OrderStore, run: str, at: datetime) -> RunRecord:

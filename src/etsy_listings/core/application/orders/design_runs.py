@@ -71,23 +71,11 @@ SCHEMA_FILE: Final = Path(
 _JOB_FOR: Final[dict[Status, RunJob]] = {"photo_check": "photo-check", "generating": "generate"}
 """An order in one of these with no run in hand gets this job."""
 _RUNS_IN: Final[dict[RunJob, Status]] = {
-    # classify leaves the status as it is: see ``CLASSIFIABLE``.
+    # classify leaves the status as it is: it is wanted while ``reply_classified`` may move it.
     "photo-check": "photo_check",
     "generate": "generating",
     "edit": "generating",
 }
-CLASSIFIABLE: Final[frozenset[Status]] = frozenset(
-    {
-        "proof_sent",
-        "silent",
-        "reminder_sent",
-        "question",
-        "awaiting_seller",
-        "extra_revision_requested",
-    }
-)
-"""Where a buyer message is read as a reply to a proof (``reply_classified`` in the
-transition table); a classify run whose order left these is dropped."""
 _STOPPED: Final[frozenset[RunState]] = frozenset({"failed", "timed_out"})
 """Ended runs that block their order until the seller's Retry now."""
 _ENDED: Final[dict[str, RunState]] = {
@@ -152,9 +140,7 @@ def request_classify(
     The order's status stays; the run's end applies the classification."""
     store = OrderStore(workspace)
     with store.lock(receipt):
-        order = store.require(receipt)
-        if order.status not in CLASSIFIABLE:
-            raise TransitionRefusedError(receipt, "classify", order.status)
+        transitions.require(store.require(receipt), "reply_classified", trigger="classify")
         return _queue_run(store, receipt, job="classify", notes=notes, at=at, messages=messages)
 
 
@@ -327,18 +313,12 @@ _SAMPLES_SESSION: Final = (
 
 
 def _check_session(order: Order, job: SessionJob) -> None:
-    receipt = order.receipt
-    if job == "print-file":
-        reason = order.blocked_reason
-        if order.status != "blocked" or reason is None or reason.cause != "print_file":
-            raise TransitionRefusedError(
-                receipt, "open_session", order.status, "its print file isn't what's blocking it"
-            )
-        return
-    if order.status not in transitions.RULES[f"run_requested {job}"]:
-        raise TransitionRefusedError(receipt, "open_session", order.status)
-    if job == "edit" and order.current_version is None:
-        raise TransitionRefusedError(receipt, "open_session", order.status, "nothing to edit")
+    if job != "print-file":
+        transitions.require(order, f"run_requested {job}", trigger="open_session")
+    elif transitions.blocked_on(order) != "print_file":
+        raise TransitionRefusedError(
+            order.receipt, "open_session", order.status, "its print file isn't what's blocking it"
+        )
 
 
 def _session_words(order: Order, job: SessionJob) -> str:
@@ -380,7 +360,7 @@ def open_samples_session(
 
 def _wanted(record: RunRecord, order: Order) -> bool:
     if record.job == "classify":
-        return order.status in CLASSIFIABLE
+        return transitions.allows(order, "reply_classified")
     return _RUNS_IN[record.job] == order.status
 
 
@@ -480,11 +460,9 @@ class DesignRuns:
         at = self._clock()
         with self._lock:
             for order in self._store.all():
-                reason = order.blocked_reason
                 self._requeue_classify(order.receipt)
-                if order.status != "blocked" or reason is None or reason.cause != "t3_not_running":
-                    continue
-                retry(self._workspace, order.receipt, at=at)
+                if transitions.blocked_on(order) == "t3_not_running":
+                    retry(self._workspace, order.receipt, at=at)
             self._fill()
 
     def _requeue_classify(self, receipt: int) -> None:
@@ -874,12 +852,12 @@ def follow_up_reply(
 ) -> str:
     """What a reply the transition table applied does next, as the timeline says it: a change
     request the revision limits allow queues the edit run (design.md, *Revise*)."""
-    free = workspace.capture_settings().custom_designs.free_revisions
     if classification == "changes" and order.status == "changes_requested":
         request_run(workspace, order.receipt, job="edit", notes=notes, at=at)
-        revision = order.revisions_used + 1
-        cost = f"of {free} free" if revision <= free else f"past the {free} free, at no extra cost"
-        return f"Revision {revision} {cost}: the design agent edits it"
+        left = transitions.revisions(order, workspace.capture_settings().custom_designs)
+        free = left.free
+        cost = f"of {free} free" if left.next_is_free else f"past the {free} free, at no extra cost"
+        return f"Revision {left.next} {cost}: the design agent edits it"
     return {
         "approval": "Approved: the proof the buyer last saw goes to print",
         "changes": "An extra revision: waiting on you to reply with the price or make it",

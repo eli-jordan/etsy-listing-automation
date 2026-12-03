@@ -22,7 +22,7 @@ export function OrderHead({ page }: { page: OrderPage }) {
       </Link>
       <div className="page-head ox-head">
         <h1 className="page-head__title co-num">#{order.receipt}</h1>
-        <OrderStatusTag status={order.status} label={presentation.label} />
+        <OrderStatusTag tone={presentation.tone} label={presentation.label} />
         <span className="page-head__meta">{facts.join(" · ")}</span>
       </div>
     </div>

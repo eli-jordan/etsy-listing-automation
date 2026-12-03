@@ -21,13 +21,11 @@ from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, Shipment
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import BEFORE_ON_HOLD, PrintifyOrderClient
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
-from etsy_listings.core.orders import Order, OrderStore, Status, Tracking, new_event, transitions
+from etsy_listings.core.orders import Order, OrderStore, Tracking, new_event, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
-FOLLOWED: Final[frozenset[Status]] = frozenset({"on_hold_in_printify", "in_production", "shipped"})
-"""Statuses whose Printify order the job reads; a closed order is no longer followed."""
 _NOT_YET_APPROVED: Final = BEFORE_ON_HOLD | {"on-hold", "payment-not-received", "canceled"}
 """Printify's statuses before the seller's approval (or instead of it)."""
 _FULFILLED = "fulfilled"
@@ -40,15 +38,15 @@ def follow_printify_orders(
     *,
     now: datetime,
 ) -> None:
-    """Every followed order, one at a time; one that fails is logged and read again next
-    run."""
+    """Every order a shipment may still move (a closed one is no longer followed), one at a
+    time; one that fails is logged and read again next run."""
     shop_id = workspace.defaults.printify.shop_id
     etsy_shop_id = workspace.defaults.etsy.shop_id
     if shop_id is None or etsy_shop_id is None:
         return
     store = OrderStore(workspace)
     for order in store.all():
-        if order.status not in FOLLOWED or order.printify_order_id is None:
+        if not transitions.allows(order, "shipment") or order.printify_order_id is None:
             continue
         try:
             _Follow(store, orders, receipts, shop_id, etsy_shop_id, now).order(order)

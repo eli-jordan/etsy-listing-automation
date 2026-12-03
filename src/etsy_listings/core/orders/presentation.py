@@ -21,8 +21,8 @@ from etsy_listings.core.config.custom_designs import (
     approximate_in_shop_currency,
     quoted_extra_revision_price,
 )
+from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status
-from etsy_listings.core.orders.transitions import is_first_extra_revision
 
 Group = Literal["needs_you", "waiting", "done"]
 """The Custom orders page's groups, in order; the nav badge counts ``needs_you``."""
@@ -81,6 +81,31 @@ _NEEDS_YOU: Final[frozenset[Status]] = frozenset(
 )
 _DONE: Final[frozenset[Status]] = frozenset({"shipped", "closed", "cancelled"})
 
+Tone = Literal["accent", "ok", "warn", "error", "neutral", "busy"]
+"""The status tag's colour: the seller's turn, done, a warning, an error, waiting, working."""
+
+_TONE: Final[dict[Status, Tone]] = {
+    **dict.fromkeys(("paid", "photo_check", "generating", "changes_requested"), "busy"),
+    **dict.fromkeys(("approved", "finishing"), "busy"),
+    "needs_photo": "warn",
+    **dict.fromkeys(
+        (
+            "awaiting_review",
+            "proof_ready",
+            "question",
+            "awaiting_seller",
+            "extra_revision_requested",
+            "on_hold_in_printify",
+        ),
+        "accent",
+    ),
+    **dict.fromkeys(
+        ("proof_sent", "silent", "reminder_sent", "in_production", "cancelled"), "neutral"
+    ),
+    **dict.fromkeys(("shipped", "closed"), "ok"),
+    "blocked": "error",
+}
+
 
 class _Frozen(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -126,13 +151,37 @@ class NextCard(_Frozen):
     """While waiting on the buyer: when the reminder is drafted and the proof prints anyway (P5)."""
 
 
+class DesignTools(_Frozen):
+    """What the Design editor and the Mockup dialog may do now (interactions, *Design editor*
+    and *Design and versions*)."""
+
+    edit_pills: bool
+    """The Edit pills on the design and the mockup: gone once the buyer approved."""
+    design_lock: str | None
+    """Why the Design editor can't start design work now. A run in hand is not a lock: the
+    editor shows it working."""
+    mockup_lock: str | None
+    """Why the Mockup dialog can't change this order's mockup now."""
+    can_edit: bool
+    can_generate: bool
+    can_pick: bool
+    """The version strip picks the proof: only while a proof is being chosen."""
+    revision_line: str
+    """The Design editor's footer: what sending the result costs in revisions."""
+
+
 class Presentation(_Frozen):
     label: str
+    tone: Tone
     group: Group
     stage: int
     """An index into :data:`STAGES`."""
     stage_warning: bool
     next: NextCard
+    tools: DesignTools
+    version_labels: dict[str, str]
+    """Version id → its name on the page: Candidate A, B… until the first proof, then the
+    version the buyer saw is Revision 0 and each made after it counts up."""
 
 
 _GENERATING_NOW = NextAction(label="Generating…", does="wait")
@@ -152,11 +201,95 @@ def present(order: Order, settings: CustomDesignsSettings, *, shop_currency: str
     )
     return Presentation(
         label=_label(order),
+        tone=_TONE[order.status],
         group=_group(order.status),
         stage=stage,
         stage_warning=order.status in ("needs_photo", "blocked"),
         next=card,
+        tools=_tools(order, settings),
+        version_labels=_version_labels(order),
     )
+
+
+def _tools(order: Order, settings: CustomDesignsSettings) -> DesignTools:
+    return DesignTools(
+        edit_pills=not transitions.design_settled(order),
+        design_lock=_design_lock(order),
+        mockup_lock=_mockup_lock(order),
+        can_edit=transitions.allows(order, "run_requested edit"),
+        can_generate=transitions.allows(order, "run_requested generate"),
+        can_pick=transitions.allows(order, "version_picked"),
+        revision_line=_revision_line(order, settings),
+    )
+
+
+_CANCELLED_LOCK: Final = "Locked: the order was cancelled."
+
+
+def _design_lock(order: Order) -> str | None:
+    if order.status == "cancelled":
+        return _CANCELLED_LOCK
+    if transitions.design_settled(order):
+        return "Locked: the buyer approved this design. A new design would need a new approval."
+    if order.status == "blocked":
+        return _blocked_design_lock(order)
+    if transitions.waiting_on_buyer(order):
+        return "The proof is with the buyer. The editor opens again when they reply."
+    if order.status in ("paid", "photo_check"):
+        return "The photo check hasn't finished yet."
+    return None
+
+
+def _blocked_design_lock(order: Order) -> str:
+    if transitions.blocked_on(order) == "t3_not_running":
+        return (
+            "T3 Code isn't running, so the design agent can't start. Start T3 Code, then retry "
+            "the order."
+        )
+    detail = order.blocked_reason.detail if order.blocked_reason else "a step failed"
+    return f"The order is blocked: {detail} Retry the order first."
+
+
+def _mockup_lock(order: Order) -> str | None:
+    if order.status == "cancelled":
+        return _CANCELLED_LOCK
+    if transitions.design_settled(order):
+        return "Locked: the buyer approved this design."
+    if not transitions.locks_mockup(order):
+        return None
+    if transitions.blocked_on(order) == "t3_not_running":
+        return "Locked while the order is blocked: start T3 Code, then retry the order."
+    return "Locked while the order is blocked: retry the order first."
+
+
+def _revision_line(order: Order, settings: CustomDesignsSettings) -> str:
+    if not order.proofs_sent:
+        return "Free until the first proof is sent."
+    left = transitions.revisions(order, settings)
+    uses = f"Sending the result uses revision {left.next}"
+    if left.next_is_free:
+        return f"{uses} of {left.free} free."
+    if left.next_is_first_extra:
+        return f"{uses}, the first past the {left.free} free, at no extra cost."
+    return f"{uses}, past the {left.free} free."
+
+
+def _version_labels(order: Order) -> dict[str, str]:
+    first = order.proofs_sent[0] if order.proofs_sent else None
+    labels: dict[str, str] = {}
+    candidates = revisions = 0
+    for version in order.versions:
+        if first is not None and version.made_at > first.at:
+            revisions += 1
+            labels[version.id] = f"Revision {revisions}"
+            continue
+        labels[version.id] = (
+            "Revision 0"
+            if first is not None and version.id == first.version
+            else f"Candidate {chr(ord('A') + candidates)}"
+        )
+        candidates += 1
+    return labels
 
 
 def _label(order: Order) -> str:
@@ -210,10 +343,9 @@ def _pick_card(order: Order, name: str, settings: CustomDesignsSettings) -> Next
             primary=NextAction(label="Send proof for approval", does="etsy", message="proof"),
             secondary=[NextTool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
         )
-    revision = order.revisions_used + 1
-    free = settings.free_revisions
-    first_extra = is_first_extra_revision(order, settings)
-    if revision <= free:
+    left = transitions.revisions(order, settings)
+    revision, free, first_extra = left.next, left.free, left.next_is_first_extra
+    if left.next_is_free:
         uses = f"Sending it uses {revision} of {_possessive(name)} {free} free revisions."
     elif first_extra:
         uses = (

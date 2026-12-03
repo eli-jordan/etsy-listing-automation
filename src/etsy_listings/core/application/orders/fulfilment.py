@@ -61,7 +61,7 @@ def make_print_files(workspace: Workspace, upscaler: Upscaler, *, now: datetime)
     that moves on meanwhile (cancelled on Etsy while it upscales) keeps its new status."""
     store = OrderStore(workspace)
     for order in store.all():
-        if order.status != "approved":
+        if not transitions.allows(order, "print_file_ready"):
             continue
         try:
             make_print_file(workspace, order.receipt, upscaler, at=now)
@@ -84,8 +84,7 @@ def make_print_file(
     at = at or datetime.now(UTC)
     store = OrderStore(workspace)
     order = store.require(receipt)
-    if order.status != "approved":
-        raise TransitionRefusedError(receipt, "print_file_ready", order.status)
+    transitions.require(order, "print_file_ready")
     folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
     supplied = folder / layout.ORDER_SUPPLIED_PRINT_FILE
     try:
@@ -155,10 +154,7 @@ class PrintFileNotBlockedError(ConflictError):
 
 def _print_file_blocked(order: Order) -> str:
     """The approved version, while the order is blocked on its print file."""
-    reason = order.blocked_reason
-    if order.status != "blocked" or reason is None or reason.cause != "print_file":
-        raise PrintFileNotBlockedError(order)
-    if order.current_version is None:
+    if transitions.blocked_on(order) != "print_file" or order.current_version is None:
         raise PrintFileNotBlockedError(order)
     return order.current_version
 
@@ -193,12 +189,8 @@ def print_anyway(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
     with store.lock(receipt):
         order = store.require(receipt)
         _print_file_blocked(order)
-        reason = order.blocked_reason
-        problems = list(reason.problems) if reason else []
-        if not problems:
-            raise TransitionRefusedError(
-                receipt, "print_anyway", order.status, "no print file failed its checks"
-            )
+        transitions.require(order, "print_anyway")
+        problems = list(order.blocked_reason.problems) if order.blocked_reason else []
         folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
         failed = _failed_file(folder, order)
         if failed is None:

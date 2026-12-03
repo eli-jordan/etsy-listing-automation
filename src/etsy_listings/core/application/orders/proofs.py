@@ -28,7 +28,6 @@ from etsy_listings.core.workspace.workspace import Workspace
 PROOF_KINDS: frozenset[BuyerMessageKind] = frozenset(
     {"proof", "revised-proof", "extra-revised-proof"}
 )
-_ANSWERING: frozenset[Status] = frozenset({"question", "awaiting_seller"})
 
 
 class SentMessage(BaseModel):
@@ -98,7 +97,7 @@ def _apply(  # noqa: PLR0913 -- the send, the order it lands on, and where it is
         return order, proof
     if sent.kind == "reminder":
         return transitions.reminder_sent(store, receipt, at=when), None
-    if sent.kind is None and order.status in _ANSWERING:
+    if sent.kind is None and transitions.allows(order, "question_answered"):
         settings = workspace.capture_settings().custom_designs
         return transitions.question_answered(store, receipt, at=when, settings=settings), None
     return order, None

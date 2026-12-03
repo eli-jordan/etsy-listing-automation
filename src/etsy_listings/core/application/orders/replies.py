@@ -16,7 +16,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from etsy_listings.core.application.orders.attachments import wanted
-from etsy_listings.core.application.orders.design_runs import CLASSIFIABLE, request_classify
+from etsy_listings.core.application.orders.design_runs import request_classify
+from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Event, EventKind, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -78,7 +79,7 @@ def capture_messages(
             store.append(receipt, _message_event(message, at))
         from_buyer = [m for m in fresh if m.sender == "buyer"]
         run = None
-        if from_buyer and order.status in CLASSIFIABLE:
+        if from_buyer and transitions.allows(order, "reply_classified"):
             run = request_classify(
                 workspace,
                 receipt,
