@@ -14,6 +14,7 @@ export const SEL = {
   buyerBubble: '[id^="emoji-reaction-bubble-"]', // id carries Etsy's message id; buyer only
   avatar: "img.convo-user-avatar-large", // on buyer rows only
   timestamp: ".timestamp-color", // local time, "1:02 PM"
+  orderCard: ".buyer-info", // the sidebar's order card: the panel docks under it
   orderLink: '.buyer-info a[href*="/your/orders/"]', // "Ordered Dec 1 #<receipt>"
 
   // Reply box
