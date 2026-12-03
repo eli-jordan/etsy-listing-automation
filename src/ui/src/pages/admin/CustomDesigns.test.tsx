@@ -52,6 +52,7 @@ const MESSAGES: BuyerMessages = {
 };
 
 const PRICE = "Extra revision price (USD, quoted to the buyer)";
+const RESERVE = "Keep for using Kittl yourself (credits per day)";
 const READY: T3ProjectStatus = { root: "C:/shop", ready: true, gaps: [] };
 const NO_T3 = { key: "command:t3", message: "The app can't find t3.", fixable: false };
 const NOT_SET_UP: T3ProjectStatus = {
@@ -99,7 +100,12 @@ it("shows the saved settings, the processing time and the provider order", async
   expect(within(panel).getByLabelText("Print anyway after (hours)")).toHaveValue(48);
   expect(within(panel).getByLabelText("Free revisions")).toHaveValue(2);
   expect(panel).toHaveTextContent("3 to 7 business days, made to order");
-  expect(within(panel).getByLabelText("Provider order")).toHaveValue("kie,kittl");
+  const order = within(panel).getByLabelText("Provider order");
+  expect(order).toHaveValue("kittl,kie");
+  expect(within(order).getByRole("option", { selected: true })).toHaveTextContent(
+    "Kittl, then Kie when Kittl is out of credits",
+  );
+  expect(within(panel).getByLabelText(RESERVE)).toHaveValue(10);
   expect(within(panel).getByLabelText("Design runs at once")).toHaveValue(10);
   expect(within(panel).getByLabelText("Run time limit (minutes)")).toHaveValue(20);
   expect(within(panel).getByLabelText("Generations per run")).toHaveValue(8);
@@ -227,10 +233,10 @@ it("saves the provider order and the upscaler model when picked", async () => {
   const panel = await open();
 
   fireEvent.change(within(panel).getByLabelText("Provider order"), {
-    target: { value: "kittl,kie" },
+    target: { value: "kie,kittl" },
   });
   await waitFor(() =>
-    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { providers: ["kittl", "kie"] } }),
+    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { providers: ["kie", "kittl"] } }),
   );
   fireEvent.change(within(panel).getByLabelText("Upscaler model"), {
     target: { value: "realesrgan-x4plus-anime" },
@@ -238,10 +244,24 @@ it("saves the provider order and the upscaler model when picked", async () => {
   await waitFor(() =>
     expect(save).toHaveBeenLastCalledWith("s2", {
       custom_designs: {
-        providers: ["kittl", "kie"],
+        providers: ["kie", "kittl"],
         upscaler: { model: "realesrgan-x4plus-anime" },
       },
     }),
+  );
+});
+
+it("saves the Kittl reserve, where 0 turns it off, and refuses less", async () => {
+  const panel = await open();
+  const field = within(panel).getByLabelText(RESERVE);
+
+  edit(field, "-1");
+  expect(within(panel).getByRole("alert")).toHaveTextContent("A whole number, 0 or more.");
+  expect(save).not.toHaveBeenCalled();
+
+  edit(field, "0");
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { kittl_reserve_per_day: 0 } }),
   );
 });
 

@@ -532,8 +532,12 @@ None of this is product behaviour:
 
 ## Open questions
 
-- **Shop settings:** processing time and the provider order (Kie first, Kittl
-  if out of credits) left the listing. They need a place in shop settings.
+- **Shop settings:** processing time and the provider order left the listing for
+  Admin → Custom designs. The order is Kittl first, Kie when Kittl is out of
+  credits, by default (2026-12-03), with *Keep for using Kittl yourself (credits
+  per day)* beside it: 10 by default, 0 turns it off. While Kittl's monthly
+  credits left per day until they renew are fewer than that, design runs try Kie
+  first (design.md, *Generation providers*).
 - **Phone Next card copy:** on a phone the body still describes the Etsy
   hand-off. Phone copy should say the send happens on the computer.
 - **Phone Etsy link:** on a phone the timeline's Etsy link should open the

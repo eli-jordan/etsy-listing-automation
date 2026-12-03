@@ -168,6 +168,8 @@ processing profile the app creates.
 | `budget.max_generations`, `budget.max_spend` | 8, 0.60 | Default per-run budget |
 | `upscaler.model` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files |
 | `print_files.semi_transparent_limit` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8% |
+| `providers` | `[kittl, kie]` | The order the design skill tries providers in, the next when one is out of credits |
+| `kittl_reserve_per_day` | 10 | Kittl credits a day the seller keeps for using Kittl by hand. While Kittl comes before Kie and its monthly credits left per day until they renew are fewer, the skill tries Kie first; 0 turns it off |
 | `messages.<kind>` | the shop's defaults | Which common-copy file each message uses |
 
 `KIE_API_KEY` stays out of the app: the skill reads it from the workspace
@@ -446,8 +448,13 @@ app: the skill's Kie helper (moved from today's `generate_designs.py`) and the
 Kittl MCP connector the agent already has. Model availability and prompts then
 change by editing the skill, not by deploying the app.
 
-The app writes each run's budget (`max_generations`, `max_spend`) and the
-listing's allowed models into `runs/<run_id>/budget.json`. The skill's
+The app writes each run's budget (`max_generations`, `max_spend`), the
+listing's allowed models, the provider order and the Kittl reserve into
+`runs/<run_id>/budget.json`. Before the first generation the skill reads Kittl's
+balance through its MCP tools and passes it to the helper's `order` command,
+which prints the order to use (design.md, *Generation providers*). A Kittl
+generation is reserved in the same ledger at the model's Kie price, so it counts
+against `max_spend` like a Kie one. The skill's
 helpers count generations and spend in `runs/<run_id>/ledger.jsonl` and refuse
 past the cap. The app backstops what it can see: the wall-clock timeout, a cap
 on versions added per run, and the spend total the run reports, which the

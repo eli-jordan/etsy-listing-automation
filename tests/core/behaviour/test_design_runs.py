@@ -648,7 +648,8 @@ def test_each_run_writes_its_brief_and_budget(
         "max_versions": 8,
         "allowed_models": ["nano-banana-2.1"],
         "model_costs": {"nano-banana-2.1": 0.03},
-        "providers": ["kie", "kittl"],
+        "providers": ["kittl", "kie"],
+        "kittl_reserve_per_day": 10,
     }
 
 

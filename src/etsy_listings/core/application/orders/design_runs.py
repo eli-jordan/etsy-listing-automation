@@ -429,6 +429,8 @@ def run_budget(
         "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
         # The order the skill tries providers in, from the Admin page's Custom designs panel.
         "providers": [*shop.providers],
+        # The Kittl credits a day the seller keeps; the skill's `order` puts Kie first below it.
+        "kittl_reserve_per_day": shop.kittl_reserve_per_day,
     }
 
 

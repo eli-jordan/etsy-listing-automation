@@ -338,6 +338,7 @@ def _budget(
         "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
         # As an order's run: the order the skill tries providers in.
         "providers": [*shop.providers],
+        "kittl_reserve_per_day": shop.kittl_reserve_per_day,
     }
 
 
