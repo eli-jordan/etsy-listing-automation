@@ -53,6 +53,7 @@ beforeEach(() => {
   });
   vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
     ready: false,
+    has_design: true,
     batch_pending: false,
     deploying: false,
   });

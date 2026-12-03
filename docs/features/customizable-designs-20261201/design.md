@@ -276,31 +276,38 @@ them, and the app has a single agent integration.
 
 Kie.ai and Kittl both run the same models (Nano Banana 2.1, GPT Image 2,
 Seedream and others), and the spike got a near-identical Nano Banana image from
-each. The design agent's generate and edit commands go through this router.
-Each candidate slot names a model; the app routes it to whichever
-provider offers that model and has balance, cheapest first, checking credits
-before starting. When neither can run it, the order shows *blocked* rather than
-silently swapping to a different model, because a different model changes the
-style the buyer saw on the listing. Cost is recorded when a job completes,
-because failed jobs cost nothing on either provider.
+each. Each candidate slot names a model; the design skill sends it to the
+providers in the seller's order (Admin → Custom designs → Provider order),
+moving to the next only when one is out of credits. When none can run it, the
+order shows *blocked* rather than silently swapping to a different model,
+because a different model changes the style the buyer saw on the listing. Cost
+is recorded when a job completes, because failed jobs cost nothing on either
+provider.
 
-**Kie is primary.** It is called over its REST API with an API key, and buyer
-photos go to Kie first: Kittl keeps uploads and results on a public CDN URL
-that needs no login. The Kie code that exists today lives in skill scripts and
-moves into `src/` behind a provider interface.
+**Kittl is first by default** (the seller's decision, 2026-12-03). The seller
+pays a fixed price for Kittl's AI credits, so they are used before Kie's
+pay-as-you-go ones. Kittl is reached through the Kittl MCP connector the design
+agent already has (ADR-0065). Kittl spends a daily 200-credit bucket before the
+monthly pool, about 10 Nano Banana 2K images a day.
 
-**Kittl is the fallback**, reached by the server acting as an MCP client against
-`mcp.kittl.com/mcp`. The seller approves it once in the browser; the server
-then holds a 30-minute access token and a refresh token that rotates on every
-refresh. Only one process refreshes, under a lock, and it saves the new refresh
-token before using the access token; a lost refresh token means the seller
-approves again, so the app has a *Kittl disconnected* state that routes
-everything to Kie until then. The grant has no scopes, so the token is stored
-like a password. Kittl spends a daily 200-token bucket before the monthly pool,
-which is about 10 Nano Banana 2K images a day, so the router checks the daily
-remainder as well as the total. Photos always go through Kittl's upload tool,
-because Kittl cannot fetch some public URLs. The server never publishes to the
-Kittl community, which would hand the image's rights to Kittl.
+**The seller keeps a Kittl reserve.** They also use Kittl by hand, so before a
+run's first generation the skill reads Kittl's balance and puts Kie first when
+the monthly credits left, divided by the days until the pool renews (a part day
+counts as a day), come to fewer than *Keep for using Kittl yourself (credits per
+day)*: 10 by default, 0 to turn the check off. The reserve applies only while
+Kittl comes before Kie. When the balance can't be read (an MCP error, or Kittl
+disconnected), Kie goes first. When Kie is out of credits, Kittl still runs.
+
+**Buyer photos go to Kittl** (the seller's decision, 2026-12-03). With Kittl
+first, every generation uploads the buyer's photo crop through Kittl's upload
+tool, and Kittl keeps uploads and results on public, unlisted URLs that need no
+login. The seller accepted this in exchange for spending the credits they
+already pay for. Photos always go through the upload tool, because Kittl cannot
+fetch some public URLs. Nothing is published to the Kittl community, which would
+hand the image's rights to Kittl.
+
+**Kie** is called over its REST API with an API key by the skill's helper,
+which also keeps every run's budget ledger, Kittl generations included.
 
 Upscaling uses the same routing (Kittl upscale, free, or Kie Topaz/Recraft).
 Kittl's upscale returns a JPEG, so the cutout always runs after the upscale.

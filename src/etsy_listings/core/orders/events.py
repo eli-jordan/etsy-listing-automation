@@ -20,7 +20,7 @@ EventKind = Literal[
     "order", "buyer_message", "seller_message", "app", "agent_run", "warning", "status", "changed"
 ]
 """``changed`` is silent: it tells the order's other open pages to reload (the mockup was
-nudged) and the timeline never shows it."""
+nudged, or a running design run's thread was found) and the timeline never shows it."""
 
 
 class EventBody(BaseModel):
@@ -120,8 +120,14 @@ class StatusChanged(EventBody):
 
 
 class Changed(EventBody):
+    """Silent: the order's other open pages reload, and the timeline hides it. ``mockup`` when
+    the seller nudged the mockup; ``run`` when a running design run's agent thread was found,
+    so **Open agent session** shows while it goes."""
+
     kind: ClassVar[EventKind] = "changed"
-    what: str = ""
+    what: Literal["mockup", "run"]
+    run: str | None = None
+    """The design run whose thread was found (``run``)."""
 
 
 class RunProgress(EventBody):

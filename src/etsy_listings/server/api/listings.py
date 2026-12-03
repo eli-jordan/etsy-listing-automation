@@ -458,7 +458,7 @@ def _scene_layers(target: Target, template: str, colour: str | None) -> SceneLay
         raise HTTPException(
             status_code=404, detail=f"listing {target.name!r} does not load"
         ) from exc
-    return SceneLayers(colour, listing.artwork, listing.boxes(template))
+    return SceneLayers(colour, listing.artwork(template, colour), listing.boxes(template))
 
 
 @router.get(
@@ -482,7 +482,9 @@ def scene_artwork_picture(
         raise HTTPException(
             status_code=404, detail=f"listing {target.name!r} does not load"
         ) from exc
-    path = layer_artwork(workspace, template, SceneLayers(colour, listing.artwork), placement)
+    path = layer_artwork(
+        workspace, template, SceneLayers(colour, listing.artwork(template, colour)), placement
+    )
     if path is None:
         raise HTTPException(status_code=404, detail="this layer prints nothing")
     artwork = PREVIEW_IMAGES.design(path, max_edge=LIVE_ARTWORK_EDGE)

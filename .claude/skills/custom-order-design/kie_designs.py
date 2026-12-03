@@ -3,6 +3,7 @@
     kie_designs.py generate RUN MODEL OUTPUT --look LOOK_FILE [--text TEXT] \
         --image CROP [--image REFERENCE]
     kie_designs.py edit RUN MODEL CURRENT OUTPUT --change CHANGE_FILE
+    kie_designs.py order RUN [--kittl-monthly-remaining N --kittl-monthly-expires ISO]
     kie_designs.py reserve RUN MODEL --provider kittl
     kie_designs.py refund RUN ENTRY
     kie_designs.py spend RUN
@@ -22,6 +23,11 @@ crop and the style reference, in that order. `edit` sends the current version wi
 change. Both save the design on its magenta key colour to OUTPUT, with the prompt beside
 it as OUTPUT.prompt.md. `reserve` and `refund` count a Kittl generation against the same
 budget. `spend` prints the run's totals as JSON, for the output's `spend`.
+
+`order` prints the providers to try, in order, as JSON: the budget's `providers`, with Kittl
+moved after Kie when Kittl's monthly credits left, shared over the days until they renew, fall
+below the budget's `kittl_reserve_per_day` (credits the seller keeps for using Kittl by hand).
+Without Kittl's balance, Kie goes first.
 """
 
 from __future__ import annotations
@@ -29,6 +35,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import sys
@@ -37,7 +44,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -61,6 +68,10 @@ BASE_URL_ENV = "KIE_BASE_URL"
 """Another host serving Kie's API, such as a test's fake Kie server; unset, Kie.ai."""
 KEY_HEX = "#FF00FF"  # magenta: a green key cuts holes in green eyes (design.md, Generation)
 CENTS = 4
+DEFAULT_PROVIDERS = ("kittl", "kie")
+"""The app's default, for a budget.json written before it carried ``providers``."""
+DEFAULT_KITTL_RESERVE = 10
+"""Kittl credits a day the seller keeps, for a budget.json written before it carried one."""
 BLANK_RUN = re.compile(r"\n{3,}")
 """What an empty paragraph leaves behind in the prompt."""
 REFERENCE = (
@@ -253,6 +264,91 @@ def model_spec(model: str) -> KieModel:
         raise BudgetError(f"no Kie model for {model}; known: {', '.join(MODELS)}") from None
 
 
+# ---------------------------------------------------------------- provider order
+
+
+def now() -> datetime:
+    """The current time; tests replace it."""
+    return datetime.now(UTC)
+
+
+def provider_order(
+    budget: dict[str, Any],
+    *,
+    kittl_remaining: float | None,
+    kittl_expires: datetime | None,
+    at: datetime,
+) -> dict[str, Any]:
+    """The providers to try, in order, with the reason. Kittl goes after Kie when its monthly
+    credits left per day until they renew (a part day counts as a day) are below the reserve,
+    or when its balance is unknown; the reserve applies only while Kittl comes before Kie."""
+    listed = budget.get("providers")
+    providers = (
+        [p for p in listed if isinstance(p, str)]
+        if isinstance(listed, list)
+        else list(DEFAULT_PROVIDERS)
+    )
+    reserve = budget.get("kittl_reserve_per_day", DEFAULT_KITTL_RESERVE)
+    reserve = reserve if isinstance(reserve, int | float) else DEFAULT_KITTL_RESERVE
+    answer: dict[str, Any] = {"providers": providers, "reserve_per_day": reserve}
+    if not _kittl_before_kie(providers):
+        return {**answer, "reason": "Kittl doesn't come before Kie, so the reserve doesn't apply."}
+    if reserve <= 0:
+        return {**answer, "reason": "The Kittl reserve is 0, so the check is off."}
+    if kittl_remaining is None or kittl_expires is None:
+        reason = "Kittl's balance couldn't be read, so Kie goes first."
+        return {**answer, "providers": _kie_first(providers), "reason": reason}
+    if kittl_expires <= at:
+        reason = (
+            f"Kittl's monthly credits expired at {kittl_expires.isoformat()}, so the balance is "
+            "out of date and Kie goes first."
+        )
+        return {**answer, "providers": _kie_first(providers), "reason": reason}
+    return {**answer, **_by_credits_a_day(providers, reserve, kittl_remaining, kittl_expires - at)}
+
+
+def _by_credits_a_day(
+    providers: list[str], reserve: float, remaining: float, left: timedelta
+) -> dict[str, Any]:
+    days = max(1, math.ceil(left / timedelta(days=1)))
+    per_day = remaining / days
+    shown = f"Kittl has {remaining:g} monthly credits for {days} day{'s' if days != 1 else ''}"
+    if per_day < reserve:
+        return {
+            "providers": _kie_first(providers),
+            "kittl_per_day": round(per_day, 1),
+            "reason": f"{shown}, {per_day:.1f} a day, under the {reserve:g} a day the seller "
+            "keeps, so Kie goes first.",
+        }
+    return {
+        "providers": providers,
+        "kittl_per_day": round(per_day, 1),
+        "reason": f"{shown}, {per_day:.1f} a day, at or above the {reserve:g} a day the seller "
+        "keeps, so Kittl stays first.",
+    }
+
+
+def _kittl_before_kie(providers: list[str]) -> bool:
+    return (
+        "kittl" in providers
+        and "kie" in providers
+        and providers.index("kittl") < providers.index("kie")
+    )
+
+
+def _kie_first(providers: list[str]) -> list[str]:
+    """Kittl moved to just after Kie, the rest kept in order."""
+    without = [p for p in providers if p != "kittl"]
+    kie = without.index("kie")
+    return [*without[: kie + 1], "kittl", *without[kie + 1 :]]
+
+
+def _instant(text: str) -> datetime:
+    """An ISO time, as Kittl writes ``expiresAt`` (``2026-12-11T14:42:28.000Z``)."""
+    parsed = datetime.fromisoformat(text)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
 # ---------------------------------------------------------------- generating
 
 
@@ -337,6 +433,18 @@ def parser() -> argparse.ArgumentParser:
     change.add_argument("current", type=Path)
     change.add_argument("output", type=Path)
     change.add_argument("--change", type=Path, required=True, help="a file saying what to change")
+    order = commands.add_parser("order")
+    order.add_argument("run", type=Path)
+    order.add_argument(
+        "--kittl-monthly-remaining",
+        type=float,
+        help="balance.monthly.remaining from kittl-get-token-balance; omit when unread",
+    )
+    order.add_argument(
+        "--kittl-monthly-expires",
+        type=_instant,
+        help="balance.monthly.expiresAt from kittl-get-token-balance; omit when unread",
+    )
     hold = commands.add_parser("reserve")
     hold.add_argument("run", type=Path)
     hold.add_argument("model", choices=sorted(MODELS))
@@ -369,9 +477,19 @@ def run_command(args: argparse.Namespace) -> None:
         prompt = edit_prompt(args.change.read_text(encoding="utf-8"), image_key_hex(args.current))
         say(generate(args.run, args.model, prompt, [args.current], args.output))
 
+    def order() -> None:
+        decided = provider_order(
+            Ledger(args.run).budget(),
+            kittl_remaining=args.kittl_monthly_remaining,
+            kittl_expires=args.kittl_monthly_expires,
+            at=now(),
+        )
+        say(json.dumps(decided))
+
     commands: dict[str, Callable[[], None]] = {
         "generate": make,
         "edit": change,
+        "order": order,
         "reserve": lambda: say(Ledger(args.run).reserve(args.model, provider=args.provider)),
         "refund": lambda: Ledger(args.run).refund(args.entry),
         "spend": lambda: say(json.dumps(Ledger(args.run).totals().__dict__)),

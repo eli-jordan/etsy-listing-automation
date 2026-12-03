@@ -146,6 +146,7 @@ export function NextCard({
           <CheckIcon weight="bold" aria-hidden="true" /> {note}
         </p>
       )}
+      <RunningSessions page={page} />
       <ResumedRuns page={page} act={act} />
       {page.presentation.next.print_file && (
         <PrintFileFixes
@@ -160,6 +161,30 @@ export function NextCard({
         </p>
       )}
     </section>
+  );
+}
+
+/** A design run still working whose T3 thread the app has found: the seller can open its
+ * session before it ends. Its timeline entry, with the same link, comes once it ends. */
+function RunningSessions({ page }: { page: OrderPage }) {
+  const running = page.runs.filter((run) => run.state === "running" && run.link);
+  if (running.length === 0) return null;
+  return (
+    <div className="ox-next__actions" aria-label="Running design agent">
+      {running.map((run) => (
+        <a
+          key={run.id}
+          className="btn btn-secondary"
+          href={run.link ?? undefined}
+          target="_blank"
+          rel="noreferrer"
+          title={`Opens design run ${run.id}'s T3 thread while it works`}
+        >
+          <ArrowSquareOutIcon aria-hidden="true" />
+          {running.length > 1 ? `Open agent session (${run.job})` : "Open agent session"}
+        </a>
+      ))}
+    </div>
   );
 }
 

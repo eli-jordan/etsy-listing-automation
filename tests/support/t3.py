@@ -7,7 +7,9 @@ stopped to ask. With no T3 Code server it fails within a second, exit 1, with
 "No running T3 Code server … Start T3 Code, then retry." Every run is a thread:
 its id comes back as ``threadId`` (with ``runId`` and the agent's ``reply``), and
 its link only from ``t3 thread show <id> --json``, as T3 Code 0.1.12-nightly
-answered on 2026-12-02 (plan PR 8b).
+answered on 2026-12-02 (plan PR 8b). While the run goes, ``t3 thread list --project
+<project> --json`` shows it by the ``--title`` it started with, link and all (checked
+2026-12-03, plan PR 30).
 """
 
 from __future__ import annotations
@@ -54,6 +56,30 @@ def t3_shown(*, thread: str = THREAD, link: str = LINK) -> subprocess.CompletedP
     return completed(json.dumps({"thread": shown, "messages": [], "error": None}))
 
 
+def t3_listed(*titles: str, thread: str = THREAD, link: str = LINK) -> str:
+    """``t3 thread list --project <p> --json``'s stdout: a JSON array, newest first, of the
+    project's threads, here one per title (each the same ``thread``)."""
+    return json.dumps(
+        [
+            {
+                "threadId": thread,
+                "projectId": "1673a89e-bc06-4d0c-b8a1-8b9638ac99e0",
+                "title": title,
+                "link": link,
+                "createdBy": "mcp",
+                "creationSource": "mcp",
+                "status": "running",
+            }
+            for title in reversed(titles)
+        ]
+    )
+
+
+def started_title(argv: list[str]) -> str | None:
+    """The ``--title`` a ``thread start`` argv names."""
+    return argv[argv.index("--title") + 1] if "--title" in argv else None
+
+
 def t3_completed(output: JsonValue, *, thread: str = THREAD) -> ProcessResult:
     return finished(_payload("completed", output, None, thread))
 
@@ -98,10 +124,17 @@ JobAnswer = Callable[[str], ProcessResult]
 class DesignAgent:
     """A ``managed`` answer for ``("thread", "start")`` that reads the brief as the
     custom-order-design skill does: the job and run id from its ``Job:`` and ``Run:``
-    lines. ``jobs`` says what each job does while it runs; ``briefs`` keeps every brief."""
+    lines. ``jobs`` says what each job does while it runs; ``briefs`` keeps every brief.
+    :meth:`listed` answers ``("thread", "list")`` with every thread started so far, from
+    the moment it starts, as T3 Code does."""
 
     jobs: Mapping[str, JobAnswer]
     briefs: list[str] = field(default_factory=list)
+    titles: list[str] = field(default_factory=list)
+
+    def listed(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
+        del argv
+        return completed(t3_listed(*self.titles))
 
     def __call__(
         self,
@@ -112,8 +145,11 @@ class DesignAgent:
         deadline: Deadline,
         cancel_event: threading.Event | None,
     ) -> ProcessResult:
-        del argv, cwd, deadline, cancel_event
+        del cwd, deadline, cancel_event
         self.briefs.append(input_text)
+        title = started_title(argv)
+        if title is not None:
+            self.titles.append(title)
         job = _line(input_text, "Job")
         if job not in self.jobs:
             raise AssertionError(f"the agent was not scripted for a {job} run")

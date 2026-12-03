@@ -486,23 +486,67 @@ def _check_template_tones(template: ListingTemplate, profile: GarmentProfile) ->
     return _unclassified_issue("warn", template.garment_profile, unclassified)
 
 
-def _no_design(listing: Listing) -> list[Issue]:
-    """A custom listing prints each buyer's design, so only its mockup photos need a file."""
-    if listing.kind == "stock":
-        return [
-            Issue("block", "variants", _ARTWORK_WHERE, "No design is chosen for this listing yet")
-        ]
-    if not any(isinstance(entry, TemplateMediaEntry) for entry in listing.media):
-        return []
-    return [
-        Issue(
-            "block",
-            "images",
-            "Listing Images",
-            "Mockup photos print the listing's design file, and this listing designs per order, "
-            "so it has none. Use your own photos, or choose a file under One design file: it "
-            "stays when you switch back.",
+@dataclass(frozen=True)
+class SampleFacts:
+    """What the gallery checks need of one of a custom listing's samples."""
+
+    label: str
+    proofs: frozenset[str]
+
+
+NO_SAMPLES: Final[Mapping[str, SampleFacts]] = MappingProxyType({})
+
+_GALLERY_WHERE = "Listing Images"
+
+
+def _scene_name(entry: TemplateMediaEntry) -> str:
+    return entry.template if entry.colour is None else f"{entry.template} · {entry.colour}"
+
+
+def _sample_issue(entry: TemplateMediaEntry, samples: Mapping[str, SampleFacts]) -> str | None:
+    """Why ``entry`` prints no sample's proof, or ``None`` when it prints one."""
+    scene = _scene_name(entry)
+    choice = entry.sample
+    if choice is None:
+        return f"Choose a sample for {scene}"
+    found = samples.get(choice.id)
+    if found is None:
+        return f"Sample {choice.id} was removed: choose another sample for {scene}"
+    if choice.proof not in found.proofs:
+        return (
+            f"{found.label}'s proof {choice.proof} is gone, made again since: choose a proof "
+            f"for {scene}"
         )
+    return None
+
+
+def check_gallery_samples(
+    listing: Listing, samples: Mapping[str, SampleFacts] = NO_SAMPLES
+) -> list[Issue]:
+    """A custom listing has no design file, so each mockup photo prints one of its samples'
+    proofs (interactions, *Listing Images*). Its own photos need none."""
+    mockups = [entry for entry in listing.media if isinstance(entry, TemplateMediaEntry)]
+    if not mockups:
+        return []
+    if not any(facts.proofs for facts in samples.values()):
+        step = (
+            "Generate proofs for the samples on the Customisation tab"
+            if samples
+            else "Add a sample on the Customisation tab and generate its proofs"
+        )
+        return [
+            Issue(
+                "block",
+                "images",
+                _GALLERY_WHERE,
+                f"Mockup photos print a sample's proof, and this listing has none yet. {step}, "
+                "or use your own photos.",
+            )
+        ]
+    problems = (_sample_issue(entry, samples) for entry in mockups)
+    return [
+        Issue("block", "images", _GALLERY_WHERE, problem)
+        for problem in dict.fromkeys(problem for problem in problems if problem is not None)
     ]
 
 
@@ -510,10 +554,15 @@ def check_artwork(
     listing: Listing,
     profile: GarmentProfile | None,
     templates: Mapping[str, TemplateInfo],
+    samples: Mapping[str, SampleFacts] = NO_SAMPLES,
 ) -> list[Issue]:
+    if listing.kind == "custom":
+        return check_gallery_samples(listing, samples)
     design = listing.design
     if representative(design) is None:
-        return _no_design(listing)
+        return [
+            Issue("block", "variants", _ARTWORK_WHERE, "No design is chosen for this listing yet")
+        ]
     if profile is None:
         return []
 
@@ -811,6 +860,8 @@ class CheckInputs:
     style_reference: Path | None = None
     """A custom listing's ``style_reference`` resolved in the workspace, or
     ``None`` when it does not resolve."""
+    samples: Mapping[str, SampleFacts] = NO_SAMPLES
+    """A custom listing's samples by id, which its mockup photos print."""
 
 
 MAX_QUESTIONS: Final = 5
@@ -955,7 +1006,7 @@ def check_listing(
     garment_profile, templates = inputs.garment_profile, inputs.templates
     issues: list[Issue] = []
     issues += _check_garment_profile_exists(listing, inputs.garment_profile_names)
-    issues += check_artwork(listing, garment_profile, templates)
+    issues += check_artwork(listing, garment_profile, templates, inputs.samples)
     issues += _check_colours_enabled(listing)
     issues += _check_price_source(listing)
     issues += _check_media_present(listing)

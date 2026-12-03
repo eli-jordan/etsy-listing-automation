@@ -42,7 +42,13 @@ export interface SceneSource {
   version: string;
   /** Each template's saved-position signature. */
   positions?: Readonly<Record<string, string>>;
+  /** A custom listing's: each gallery scene's sample signature, by `sceneKey`. */
+  samples?: Readonly<Record<string, string>>;
 }
+
+/** A scene's key, as `render_file` keys it: the template, then its colour if it has one. */
+export const sceneKey = (template: string, colour: string | null) =>
+  colour === null ? template : `${template}/${colour}`;
 
 export function sceneSource(
   listing: string,
@@ -143,7 +149,8 @@ export function templatePicture(
     return templateDesignPreviewUrl(template, artwork, colour);
   }
   const position = artwork.positions?.[template];
-  const version = position ? `${artwork.version}.${position}` : artwork.version;
+  const sample = artwork.samples?.[sceneKey(template, colour)];
+  const version = [artwork.version, position, sample].filter(Boolean).join(".");
   return listingScenePreviewUrl(artwork.listing, template, colour, version);
 }
 

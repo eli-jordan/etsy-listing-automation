@@ -93,6 +93,7 @@ OLD_LINES: list[tuple[str, dict[str, JsonValue], type[EventBody]]] = [
         StatusChanged,
     ),
     ("changed", {"what": "mockup"}, Changed),
+    ("changed", {"what": "run", "run": "4271093384-2"}, Changed),
     ("app", {"title": "Photo checked and cropped to the pet"}, AppNote),
     ("app", {"title": "Print file ready", "detail": "Upscaled, background removed"}, AppNote),
     ("app", {"note": "Closed: no delivery was reported."}, AppNote),

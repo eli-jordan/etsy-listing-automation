@@ -37,7 +37,7 @@ TEMPLATE = "flat-lay-01"
 
 
 def _layers(workspace: Workspace) -> SceneLayers:
-    return SceneLayers("black", scene_artwork(workspace, FIXTURE_LISTING))
+    return SceneLayers("black", scene_artwork(workspace, FIXTURE_LISTING, TEMPLATE, "black"))
 
 
 def _shown(workspace: Workspace) -> RenderedScene:

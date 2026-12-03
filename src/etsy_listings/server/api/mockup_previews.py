@@ -6,9 +6,6 @@ rather than by a listing."""
 
 from __future__ import annotations
 
-import hashlib
-import uuid
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
@@ -24,7 +21,7 @@ from etsy_listings.core.config.template_positions import (
     PlacementPositions,
     layer_boxes,
 )
-from etsy_listings.core.imaging.cutout import cut_out
+from etsy_listings.core.imaging.cutout import made_once, printable
 from etsy_listings.core.render.config import LayerBoxes
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 from etsy_listings.server.api import app_state
@@ -57,46 +54,14 @@ def _design_file(request: Request, design: Annotated[str, Query()]) -> Path:
 
 
 def _printable(workspace: Workspace, path: Path) -> Path:
-    """The design agent's versions and a style reference sit on a flat key colour, which
-    fulfilment cuts out before printing (``fulfilment.py``, step 2). The preview prints that
-    cutout, kept in the cache per file version."""
     try:
-        with Image.open(path) as image:
-            if image.mode == "RGBA":
-                return path
+        return printable(path, workspace.mockup_cutouts_dir())
     except OSError as exc:
         raise HTTPException(status_code=422, detail=f"not a readable image: {exc}") from exc
-    stat = path.stat()
-    key = hashlib.sha256(f"{path}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()
-    try:
-        return _cached(
-            workspace.cache(_CUTOUTS, f"{key[:32]}.png"), lambda partial: cut_out(path, partial)
-        )
     except ValueError as exc:
         raise HTTPException(
             status_code=422, detail=f"{path.name} has no transparency and {exc}"
         ) from exc
-
-
-def _cached(path: Path, make: Callable[[Path], None]) -> Path:
-    """``path``, made by ``make`` the first time it is asked for."""
-    if path.is_file():
-        return path
-    # The picker asks for several previews of one design at once: each request makes a file of
-    # its own, and the first to finish wins.
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(f"{path.stem}.{uuid.uuid4().hex}.part.png")
-    make(partial)
-    try:
-        partial.replace(path)
-    except OSError:
-        if not path.is_file():
-            raise
-        partial.unlink(missing_ok=True)
-    return path
-
-
-_CUTOUTS = "mockup-cutouts"
 
 
 @dataclass(frozen=True)
@@ -173,7 +138,7 @@ _INK, _PAPER = (32, 30, 29, 215), (245, 234, 216, 235)
 
 
 def _print_area_outline(workspace: Workspace) -> Path:
-    return _cached(workspace.cache(_CUTOUTS, "print-area-outline-v1.png"), _draw_outline)
+    return made_once(workspace.mockup_cutouts_dir() / "print-area-outline-v1.png", _draw_outline)
 
 
 def _draw_outline(path: Path) -> None:
