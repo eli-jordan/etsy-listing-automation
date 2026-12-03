@@ -63,6 +63,26 @@ describe("inbox", () => {
     ]);
   });
 
+  it("never ticks another row's checkbox for a card without one", async () => {
+    document.querySelector("li:nth-child(2) input")!.remove();
+    const result = await markUnread(document, ["1490110022"], { ...fast, timeoutMs: 20 });
+    expect(result.results).toEqual({ "1490110022": "not listed" });
+    expect([...document.querySelectorAll<HTMLInputElement>("input")].some((b) => b.checked)).toBe(false);
+  });
+
+  it("finds Mark Unread by its text, aria-label or title, whatever its case", async () => {
+    const toolbar = [...document.querySelectorAll("button")].find((b) => b.textContent === "Mark Unread")!;
+    toolbar.textContent = "Mark unread";
+    let pressed = 0;
+    toolbar.addEventListener("click", () => pressed++);
+    await markUnread(document, ["1489203317"], { ...fast, timeoutMs: 20 });
+    toolbar.remove();
+    document.body.insertAdjacentHTML("beforeend", '<button type="button" aria-label="Mark as unread">✉</button>');
+    document.querySelector("button[aria-label]")!.addEventListener("click", () => pressed++);
+    await markUnread(document, ["1489203317"], { ...fast, timeoutMs: 20 });
+    expect(pressed).toBe(2);
+  });
+
   it("marks conversations unread with the bulk action, as a real click does", async () => {
     const button = [...document.querySelectorAll("button")].find(
       (b) => b.textContent === "Mark Unread",
@@ -78,11 +98,16 @@ describe("inbox", () => {
         }
       }
     });
+    // A row whose checkbox lacks spike 6's data-clg-id still gets ticked.
+    document.querySelector("li:nth-child(3) input")!.removeAttribute("data-clg-id");
 
-    const result = await markUnread(document, ["1489203317", "999"], fast);
+    const result = await markUnread(document, ["1489203317", "1471200045", "999"], fast);
 
     expect(seen).toEqual(["pointerdown", "mousedown", "pointerup", "mouseup", "click"]);
-    expect(result).toEqual({ ok: true, results: { "1489203317": "unread", "999": "not listed" } });
+    expect(result).toEqual({
+      ok: true,
+      results: { "1489203317": "unread", "1471200045": "unread", "999": "not listed" },
+    });
     expect(listInbox(document)[0]).toEqual({ conversationId: "1489203317", unread: true });
   });
 });

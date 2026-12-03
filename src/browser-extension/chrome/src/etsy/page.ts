@@ -211,10 +211,12 @@ export function listInbox(doc: Document): { conversationId: string; unread: bool
   }));
 }
 
+/** The card's first label reads "read message" or "unread message"; a replied card has a
+ * second one, "You have replied to this message". */
 const isUnread = (row: Element | null) =>
-  text(row?.querySelector(SEL.srOnly) ?? document.createElement("i"))
-    .toLowerCase()
-    .startsWith(LABEL.unread);
+  [...(row?.querySelectorAll(SEL.srOnly) ?? [])].some((l) =>
+    text(l).toLowerCase().startsWith(LABEL.unread),
+  );
 
 /** Etsy ignores a bare element.click() on its bulk actions; a real click's events work. */
 function press(el: HTMLElement) {
@@ -234,10 +236,22 @@ const rowLink = (doc: Document, id: string) =>
 function checkboxFor(row: Element | null): HTMLInputElement | null {
   let el = row?.parentElement ?? null;
   for (let i = 0; el && i < 8; i++, el = el.parentElement) {
-    const box = el.querySelector<HTMLInputElement>(SEL.rowCheckbox);
+    if (el.querySelectorAll(SEL.inboxRow).length > 1) return null; // past the card: the list
+    const box =
+      el.querySelector<HTMLInputElement>(SEL.rowCheckbox) ??
+      el.querySelector<HTMLInputElement>('input[type="checkbox"]');
     if (box) return box;
   }
   return null;
+}
+
+/** The inbox toolbar's "Mark Unread", or a control named so by its label or tooltip. */
+function markUnreadButton(doc: Document): HTMLElement | undefined {
+  return [...doc.querySelectorAll<HTMLElement>("button")].find((b) =>
+    [text(b), b.getAttribute("aria-label"), b.getAttribute("title")].some((name) =>
+      SEL.markUnread.test(name?.trim() ?? ""),
+    ),
+  );
 }
 
 export interface Restored {
@@ -256,7 +270,7 @@ export async function markUnread(doc: Document, ids: string[], timing: Timing = 
     else if (!box.checked) box.click();
     return Boolean(box);
   });
-  const button = [...doc.querySelectorAll("button")].find((b) => text(b) === SEL.markUnreadText);
+  const button = markUnreadButton(doc);
   if (!picked.length || !button) return { ok: false, results };
   await sleep(timing.pauseMs ?? 600); // Etsy needs a moment to register the ticks
   press(button);

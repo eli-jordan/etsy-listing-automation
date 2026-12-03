@@ -3,11 +3,11 @@
 // and classes. When Etsy changes its page, this is the file to fix; the zero-capture health
 // report tells the app when that happens (ADR-0066, *Consequences*).
 export const SEL = {
-  // Inbox (/messages)
+  // Inbox (/messages): cards in main#main-content > div.conversations-subapp (seen 2026-12-03)
   inboxRow: 'a.convo-card-link[href^="/messages/"]', // class fragile; the href route is stable
   srOnly: ".screen-reader-only", // "read message" / "unread message", "Date:", "Message:"
-  rowCheckbox: 'input[type="checkbox"][data-clg-id="WtCheckbox"]',
-  markUnreadText: "Mark Unread", // the bulk action button's text
+  rowCheckbox: 'input[type="checkbox"][data-clg-id="WtCheckbox"]', // else any checkbox in the card
+  markUnread: /^mark (as )?unread$/i, // the toolbar's "Mark Unread", by text, label or tooltip
 
   // Conversation (/messages/<id>)
   messageList: ".scrolling-message-list", // one child per row
