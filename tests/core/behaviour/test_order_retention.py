@@ -30,7 +30,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import configure_backups
 from tests.support.builders import edit_listing, set_shop_id
-from tests.support.print_files import AT, finishing_order, key_design
+from tests.support.print_files import AT, approved_order, finishing_order, key_design
 from tests.support.restic import InMemoryRestic
 
 RECEIPT = 4271093384
@@ -222,3 +222,56 @@ def test_a_second_sweep_asks_for_no_second_rewrite(
     clear_delivered_orders(workspace, printify, products, now=DUE + timedelta(days=1))
 
     assert BackupRewrites(workspace).pending() == ()
+
+
+CANCELLED = AT + timedelta(days=2)
+DAY = timedelta(days=1)
+
+
+def _cancelled_with_printify(store: OrderStore, printify: FakePrintifyOrderClient) -> None:
+    """Cancelled on Etsy while its Printify order sat on hold."""
+    finishing_order(store, 2, key_design())
+    printify_id = printify.create_order(SHOP_ID, _spec())
+    transitions.printify_status(store, 2, status="on_hold", printify_order_id=printify_id, at=AT)
+    transitions.cancelled(store, 2, at=CANCELLED)
+
+
+def test_a_cancelled_order_s_buyer_data_goes_90_days_after_cancellation(
+    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
+) -> None:
+    """A cancelled order never delivers, so its clock starts at cancellation; design.md,
+    *Data retention*, keeps no buyer data for good. Without a Printify order, Printify is
+    never asked."""
+    store = OrderStore(workspace)
+    approved_order(store, 2, key_design())
+    transitions.cancelled(store, 2, at=CANCELLED)
+    versions = workspace.order_dir(2) / layout.ORDER_VERSIONS_DIR
+
+    clear_delivered_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR - DAY)
+    assert versions.is_dir()
+
+    clear_delivered_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
+    assert not versions.exists()
+    assert store.require(2).buyer_data_deleted_at == CANCELLED + KEEP_FOR
+    assert products.deleted == []
+    assert BackupRewrites(workspace).pending() == ("orders/2/versions",)
+
+
+def test_a_cancelled_order_s_printify_product_goes_once_its_printify_order_is_cancelled(
+    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
+) -> None:
+    """Fulfilment cancels the on-hold Printify order (plan PR 17). Until it has, the product
+    stays and the order is tried again; the buyer's files go regardless."""
+    store = OrderStore(workspace)
+    _cancelled_with_printify(store, printify)
+    [product] = list(products.products)
+    due = CANCELLED + KEEP_FOR
+
+    clear_delivered_orders(workspace, printify, products, now=due)
+    assert not (workspace.order_dir(2) / layout.ORDER_VERSIONS_DIR).exists()
+    assert (products.deleted, store.require(2).buyer_data_deleted_at) == ([], None)
+
+    store.update(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
+    clear_delivered_orders(workspace, printify, products, now=due + DAY)
+    assert products.deleted == [product]
+    assert store.require(2).buyer_data_deleted_at == due + DAY

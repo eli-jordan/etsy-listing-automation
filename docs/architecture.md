@@ -967,7 +967,7 @@ refuses a status change that comes without its status event.
 sees (label, Needs you / Waiting / Done, the stepper stage and the Next card),
 so the API and the UI agree. The daily `retention` job
 (`core/application/orders/retention.py`) clears an order 90 days after it closed on
-delivery: it deletes `photo/`, `versions/` and `proofs/` and the one-off product
+delivery, or after it was cancelled: it deletes `photo/`, `versions/` and `proofs/` and the one-off product
 Printify made for the order, keeps `order.json`, `events.jsonl`, the run records and
 `print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
 `core/application/backup_rewrites.py` to have the backup rewrite those folders out of

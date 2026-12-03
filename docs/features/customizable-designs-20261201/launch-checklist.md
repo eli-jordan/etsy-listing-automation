@@ -84,7 +84,7 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
 10. [ ] **Cancel and refund** the test order on Etsy once it has done its job. If it is
     still on hold in Printify, the app cancels it there.
 
-## Retention, 90 days after delivery
+## Retention, 90 days after delivery or cancellation
 
 The `retention` job deletes the order's `photo/`, `versions/` and `proofs/` and the
 one-off product Printify made for the order. It keeps `order.json`, `events.jsonl`, the
@@ -104,8 +104,9 @@ backups*; ADR-0063).
   on) take the files out of every snapshot. After the first real retention run, the
   backup history shows the next run succeeded, and a restore of an older snapshot has
   no `photo/` folder for that order.
-- [ ] **Cancelled orders.** Retention starts at delivery, so a cancelled order keeps its
-  buyer photo. Decide whether cancelled orders are cleared too, and when.
+- [ ] **Cancelled orders.** A cancelled order never delivers, so its 90 days start at
+  cancellation; its Printify product goes once fulfilment has cancelled the Printify order.
+  Confirm the seller agrees: design.md, *Data retention*, names only delivery.
 
 ## Still to agree (plan *Follow-ups*)
 
