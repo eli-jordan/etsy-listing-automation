@@ -39,11 +39,22 @@ def save_style_reference(workspace: Workspace, listing: str, payload: bytes) -> 
             f"a style reference must be a PNG or JPEG, and this is a {kind or 'different'} image"
         )
     folder = workspace.listing_dir(listing)
+    # The file the saved listing names stays until the editor saves the new ref, so a save that
+    # never lands leaves the listing with a reference that still exists.
+    named = _named(workspace, listing)
     for old in folder.glob(f"{STEM}.*"):
-        if old.suffix != suffix:
+        if old.suffix != suffix and old != named:
             old.unlink()
     write_bytes_atomic(folder / f"{STEM}{suffix}", payload)
     return f"./{STEM}{suffix}"
+
+
+def _named(workspace: Workspace, listing: str) -> Path | None:
+    try:
+        custom = workspace.load_listing(listing).custom
+    except (OSError, ValueError):
+        return None
+    return style_reference_file(workspace, listing, custom)
 
 
 def style_reference_file(

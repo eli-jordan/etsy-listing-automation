@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Final
 
 from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, ShipmentRequest
+from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyOrderClient
 from etsy_listings.core.orders import Order, OrderStore, Status, Tracking, new_event, transitions
@@ -97,19 +98,39 @@ class _Follow:
         on_etsy = {s.tracking_code for s in posted}
         for shipment in shipments:
             carrier = shipment.etsy_carrier_name
-            if shipment.number not in on_etsy:
-                request = ShipmentRequest(tracking_code=shipment.number, carrier_name=carrier)
-                self.receipts.create_receipt_shipment(self.etsy_shop_id, order.receipt, request)
+            if shipment.number not in on_etsy and not self._posted(order, shipment.number, carrier):
+                continue
             tracking = Tracking(number=shipment.number, carrier=carrier)
             order = transitions.shipment(self.store, order.receipt, tracking=tracking, at=self.at)
             note = f"Sent tracking {shipment.number} ({carrier}) to Etsy, which emailed the buyer."
             self.store.append(order.receipt, new_event("app", self.at, note=note))
         return order
 
+    def _posted(self, order: Order, number: str, carrier: str) -> bool:
+        """``False`` when Etsy refuses it: retried hourly, but a refusal won't pass on its own,
+        so the seller is told once."""
+        request = ShipmentRequest(tracking_code=number, carrier_name=carrier)
+        try:
+            self.receipts.create_receipt_shipment(self.etsy_shop_id, order.receipt, request)
+        except EtsyApiError as exc:
+            if not _refused(exc):
+                raise
+            self._warn_once(order, f"Etsy refused tracking {number} ({carrier}): {exc}")
+            return False
+        return True
+
     def _warn_once(self, order: Order, title: str) -> None:
         events = self.store.events(order.receipt)
         if not any(e.kind == "warning" and e.payload.get("title") == title for e in events):
             self.store.append(order.receipt, new_event("warning", self.at, title=title))
+
+
+def _refused(exc: EtsyApiError) -> bool:
+    return _HTTP_BAD_REQUEST <= exc.status_code < _HTTP_SERVER_ERROR
+
+
+_HTTP_BAD_REQUEST: Final = 400
+_HTTP_SERVER_ERROR: Final = 500
 
 
 def _approved(live: PrintifyOrder) -> bool:

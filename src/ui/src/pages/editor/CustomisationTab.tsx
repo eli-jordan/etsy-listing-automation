@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { CustomListing } from "../../api/customListings";
 import { listingDesign, type MockupChoice, mockupPreviewUrl } from "../../api/mockupPreviews";
 import { MockupPicker } from "../../mockups/MockupPicker";
@@ -34,23 +34,28 @@ export function CustomisationTab({
   detail: ListingDetail;
   onUpdate: (patch: Record<string, unknown>) => void;
   onFlush: () => void;
-  /** PR 19's samples panel: the whole dock, its `.lse-dock__head` (the Samples heading
-   * and the run bar) included, given the `custom:` block as edited so far, so its form
-   * asks the current questions. Until it lands the dock says what samples are for. */
-  samples?: (custom: CustomListing) => ReactNode;
+  /** The samples panel: the whole dock, its `.lse-dock__head` (the Samples heading and the
+   * run bar) included, given the `custom:` block as edited so far, so its form asks the
+   * current questions. */
+  samples: (custom: CustomListing) => ReactNode;
 }) {
   const custom = detail.custom ?? EMPTY;
   const phone = useIsPhone();
   const [picking, setPicking] = useState(false);
-  const save = (patch: Partial<CustomListing>) => onUpdate({ custom: { ...custom, ...patch } });
+  // The latest block, not this render's: a style reference upload answers after the seller may
+  // have typed into the brief, and the patch replaces the whole block.
+  const latest = useRef(custom);
+  useEffect(() => {
+    latest.current = custom;
+  }, [custom]);
+  const save = (patch: Partial<CustomListing>) =>
+    onUpdate({ custom: { ...latest.current, ...patch } });
   const commit = (patch: Partial<CustomListing>) => {
     save(patch);
     onFlush();
   };
   const ref = custom.style_reference;
-  // The mockup preview prints a file among the listing's own, so a reference kept in its folder.
-  const design =
-    detail.name !== "" && ref?.startsWith("./") ? listingDesign(detail.name, ref.slice(2)) : null;
+  const design = referenceDesign(detail.name, ref ?? null);
 
   const picker = (on: string) => (
     <MockupPicker
@@ -126,18 +131,7 @@ export function CustomisationTab({
 
       {/* Stays in view beside the sheet (interactions, *Samples*). */}
       <aside className="lse-dock" aria-label="Samples">
-        {samples === undefined ? (
-          <>
-            <div className="lse-dock__head">
-              <h2>Samples</h2>
-            </div>
-            <p className="le-help">
-              Samples are pretend orders for checking this setup before you deploy.
-            </p>
-          </>
-        ) : (
-          samples(custom)
-        )}
+        {samples(custom)}
       </aside>
     </div>
   );
@@ -215,4 +209,12 @@ function Row({
       <div className="lse-row__body">{children}</div>
     </section>
   );
+}
+
+/** The reference as a mockup design: `./` is the listing's folder, anything else is rooted at
+ * the workspace, as the listing model reads it. */
+function referenceDesign(listing: string, ref: string | null): string | null {
+  if (ref === null) return null;
+  if (!ref.startsWith("./")) return ref;
+  return listing === "" ? null : listingDesign(listing, ref.slice(2));
 }

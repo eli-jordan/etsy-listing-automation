@@ -66,15 +66,22 @@ class OrderStore:
         return [order for receipt in self.receipts() if (order := self.load(receipt))]
 
     def load(self, receipt: int) -> Order | None:
+        """``None`` for no snapshot, and for one that doesn't read, which is logged: every job
+        and page skips it."""
         try:
             raw = json.loads(read_bytes_retrying(self._workspace.order_file(receipt)))
-        except (OSError, ValueError):
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError) as exc:
+            _log.warning("order %s: its order.json doesn't read: %s", receipt, exc)
             return None
         if not isinstance(raw, dict) or raw.get("schema") != SCHEMA:
+            _log.warning("order %s: its order.json isn't schema %s", receipt, SCHEMA)
             return None
         try:
             return Order.model_validate(raw)
-        except ValidationError:
+        except ValidationError as exc:
+            _log.warning("order %s: its order.json doesn't validate: %s", receipt, exc)
             return None
 
     def require(self, receipt: int) -> Order:

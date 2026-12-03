@@ -16,6 +16,7 @@ production: the seller approves it in Printify (design.md, *Fulfilment*).
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 import shutil
 from datetime import UTC, datetime
@@ -34,6 +35,7 @@ from etsy_listings.core.imaging.realesrgan import UpscaleError, Upscaler
 from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.atomic import read_bytes_retrying
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -52,9 +54,19 @@ def make_print_files(workspace: Workspace, upscaler: Upscaler, *, now: datetime)
     that moves on meanwhile (cancelled on Etsy while it upscales) keeps its new status."""
     store = OrderStore(workspace)
     for order in store.all():
-        if order.status == "approved":
+        if order.status != "approved":
+            continue
+        try:
+            make_print_file(workspace, order.receipt, upscaler, at=now)
+        except TransitionRefusedError:
+            continue
+        except Exception as exc:
+            # Blocked, so the next run doesn't upscale it again every minute, and the seller
+            # sees why.
+            logger.exception("order %s: making its print file failed", order.receipt)
             with contextlib.suppress(TransitionRefusedError):
-                make_print_file(workspace, order.receipt, upscaler, at=now)
+                detail = f"Making the print file failed: {exc}"
+                transitions.blocked(store, order.receipt, cause="print_file", detail=detail, at=now)
 
 
 def make_print_file(
@@ -68,7 +80,10 @@ def make_print_file(
     folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
     supplied = folder / layout.ORDER_SUPPLIED_PRINT_FILE
     try:
-        candidate = supplied if supplied.is_file() else _upscaled_and_cut(order, folder, upscaler)
+        if _supplied_for(folder) == order.current_version and supplied.is_file():
+            candidate = supplied
+        else:
+            candidate = _upscaled_and_cut(order, folder, upscaler)
         _check(candidate, workspace.capture_settings().custom_designs.print_files)
     except _StepFailedError as failed:
         return transitions.blocked(store, receipt, cause="print_file", detail=str(failed), at=at)
@@ -81,6 +96,16 @@ def make_print_file(
         note = "The app upscaled and cut out the approved design; the print file passed its checks."
     store.append(receipt, new_event("app", at, note=note))
     return transitions.print_file_ready(store, receipt, at=at)
+
+
+def _supplied_for(folder: Path) -> str | None:
+    """The version a supplied print file was made for."""
+    try:
+        meta = json.loads(read_bytes_retrying(folder / layout.ORDER_SUPPLIED_PRINT_META))
+    except (OSError, ValueError):
+        return None
+    version = meta.get("version") if isinstance(meta, dict) else None
+    return version if isinstance(version, str) else None
 
 
 def _upscaled_and_cut(order: Order, folder: Path, upscaler: Upscaler) -> Path:

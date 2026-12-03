@@ -366,6 +366,29 @@ def test_a_receipt_whose_photo_failed_is_read_again_next_run_and_the_rest_go_ahe
     assert OrderStore(workspace).require(failing.receipt_id).status == "photo_check"
 
 
+def test_a_failed_receipt_without_a_change_time_doesn_t_rewind_to_the_shop_s_history(
+    workspace: Workspace,
+) -> None:
+    failing = _paid(updated_timestamp=None)
+
+    class Undated(Asked):
+        """Etsy listing a receipt with no ``updated_timestamp``."""
+
+        @override
+        def receipts_changed_since(self, shop_id: int, since: int) -> list[Receipt]:
+            super().receipts_changed_since(shop_id, since)
+            return [failing]
+
+    etsy = Undated()
+    broken = Photos()
+    del broken.files[MAIN_PHOTO]
+    take_in_receipts(workspace, etsy, fetch_photo=broken, now=lambda: NOW)
+
+    take_in_receipts(workspace, etsy, fetch_photo=broken, now=lambda: NOW + timedelta(hours=1))
+
+    assert etsy.since[-1] == etsy.since[0]
+
+
 def _cancelled(status: str = "Canceled") -> Receipt:
     return _paid(status=status, updated_timestamp=int(NOW.timestamp()) + 60)
 

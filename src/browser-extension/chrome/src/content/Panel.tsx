@@ -3,7 +3,7 @@
 // presses Etsy's Send, and the next capture reports what went out.
 import { useCallback, useEffect, useState } from "react";
 import type { ExtensionOrder } from "../api";
-import { insertProof, messageCount, readThread, undoInsert, waitFor } from "../etsy/page";
+import { insertProof, messageCount, readThread, receiptOnPage, undoInsert, waitFor } from "../etsy/page";
 import { SEL } from "../etsy/selectors";
 import { ask, type Replies } from "../messages";
 import { AppMark } from "../shared";
@@ -85,7 +85,9 @@ export function Panel({ receipt, docked }: { receipt: number; docked: boolean })
     const kind = order.message?.kind ?? null;
     const text = order.message?.text ?? "";
     await ask({ type: "insertStarted" }); // holds back a reload (extension-updates.md)
-    const result = await insertProof(document, { files: files.map(toFile), text });
+    const where = location.pathname;
+    const stillHere = () => location.pathname === where && receiptOnPage(document) === receipt;
+    const result = await insertProof(document, { files: files.map(toFile), text }, { stillHere });
     await ask({ type: "insertEnded", receipt, kind, ok: result.ok });
     if (result.ok) {
       setInserted({ names: files.map((f) => f.name), lines: text.split("\n").length });

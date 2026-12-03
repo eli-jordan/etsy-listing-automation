@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw
 
+from etsy_listings.core.application.orders import fulfilment
 from etsy_listings.core.application.orders.fulfilment import make_print_file, make_print_files
 from etsy_listings.core.imaging.checks import NOT_TRANSPARENT, print_gate_problems
 from etsy_listings.core.imaging.realesrgan import UpscaleError
@@ -101,11 +102,14 @@ def test_a_failed_step_blocks_the_order_with_its_reason(
     assert not print_file.exists()
 
 
-def _supply(store: OrderStore, image: Image.Image) -> bytes:
+def _supply(store: OrderStore, image: Image.Image, version: str = "v1") -> bytes:
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
     _print_dir(store).mkdir(parents=True, exist_ok=True)
     (_print_dir(store) / layout.ORDER_SUPPLIED_PRINT_FILE).write_bytes(buffer.getvalue())
+    (_print_dir(store) / layout.ORDER_SUPPLIED_PRINT_META).write_bytes(
+        f'{{"version": "{version}"}}'.encode()
+    )
     return buffer.getvalue()
 
 
@@ -120,6 +124,37 @@ def test_a_supplied_print_file_skips_the_upscale_and_cutout(store: OrderStore) -
     assert order.status == "finishing"
     assert upscaler.calls == []
     assert (_print_dir(store) / layout.ORDER_PRINT_FILE).read_bytes() == supplied
+
+
+def test_a_print_file_supplied_for_an_earlier_version_isn_t_printed(store: OrderStore) -> None:
+    """The buyer asked for changes after it was supplied, and approved a later version."""
+    art = Image.new("RGBA", (3000, 3600), (0, 0, 0, 0))
+    supplied = _supply(store, art, version="v0")
+    upscaler = FakeUpscaler()
+
+    make_print_file(store.workspace, RECEIPT, upscaler, at=AT)
+
+    assert len(upscaler.calls) == 1
+    assert (_print_dir(store) / layout.ORDER_PRINT_FILE).read_bytes() != supplied
+
+
+def test_an_unexpected_failure_blocks_that_order_and_the_job_goes_on(
+    store: OrderStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    approved_order(store, OTHER, key_design())
+
+    def locked(*_: object) -> None:
+        raise PermissionError("print.png is open in another program")
+
+    monkeypatch.setattr(fulfilment, "cut_out", locked)
+
+    make_print_files(store.workspace, FakeUpscaler(), now=AT)
+
+    for receipt in (RECEIPT, OTHER):
+        order = store.require(receipt)
+        assert order.status == "blocked"
+        assert order.blocked_reason is not None
+        assert "open in another program" in order.blocked_reason.detail
 
 
 def test_a_supplied_print_file_that_fails_a_gate_blocks_the_order(store: OrderStore) -> None:

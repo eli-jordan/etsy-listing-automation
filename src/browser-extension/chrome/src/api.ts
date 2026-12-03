@@ -41,6 +41,17 @@ export class StaleExtension extends Error {
   }
 }
 
+function isStale(detail: unknown): detail is Stale {
+  return typeof detail === "object" && detail !== null && "expected" in detail;
+}
+
+/** The app answers without the extension's routes: it needs updating. */
+export class AppTooOld extends Error {
+  constructor() {
+    super("The app doesn't have the extension's routes yet. Update and restart the app.");
+  }
+}
+
 /** 404: the receipt isn't a custom order the app knows. */
 export class NotCustomOrder extends Error {}
 
@@ -64,9 +75,18 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
     if (checked) headers.set(VERSION_HEADER, build);
     const res = await fetcher(root + path, { ...init, headers, cache: "no-store" });
     if (res.status === 409 && checked) {
-      throw new StaleExtension(((await res.json()) as Schemas["StaleExtension"]).detail);
+      // A route's own refusal is a 409 too; only the build check's names the build expected.
+      const { detail } = (await res.json()) as { detail?: unknown };
+      if (isStale(detail)) throw new StaleExtension(detail);
+      throw new Error(typeof detail === "string" ? detail : `${path}: HTTP 409`);
     }
-    if (res.status === 404) throw new NotCustomOrder(path);
+    if (res.status === 404) {
+      // FastAPI's own 404 for a route it lacks: an app from before these routes.
+      const { detail } = (await res.json().catch(() => ({}))) as { detail?: unknown };
+      if (detail === "Not Found") throw new AppTooOld();
+      throw new NotCustomOrder(path);
+    }
+    if (res.status === 405) throw new AppTooOld();
     if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
     return (await res.json()) as T;
   }

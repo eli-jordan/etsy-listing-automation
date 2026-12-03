@@ -241,6 +241,20 @@ describe("insert proof", () => {
     expect(document.querySelector("textarea")!.value).toBe("");
   });
 
+  it("stops when the seller opens another conversation during the insert", async () => {
+    let here = true;
+    const attach = (input: HTMLInputElement, file: File) => {
+      etsyAttach(input, file);
+      here = false; // the seller clicked another buyer while the first upload ran
+    };
+
+    const result = await insertProof(document, { files, text: "Hi" }, { ...fast, attach, stillHere: () => here });
+
+    expect(result).toEqual({ ok: false, error: expect.stringContaining("conversation changed") });
+    expect(document.querySelectorAll('button[aria-label^="Remove "]')).toHaveLength(1);
+    expect(document.querySelector("textarea")!.value).toBe("");
+  });
+
   it("undoes an insert: removes the attachments and clears the text", async () => {
     await insertProof(document, { files, text: "Hi" }, { ...fast, attach: etsyAttach });
 

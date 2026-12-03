@@ -12,9 +12,11 @@ from typing import Any
 import pytest
 import yaml
 
+from etsy_listings.core.application.orders import deadlines
 from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -162,3 +164,35 @@ def test_a_reply_after_the_reminder_cancels_the_print_anyway(store: OrderStore) 
 
     assert store.require(RECEIPT).status == "question"
     assert [d["drafted"] for d in _drafts(store)] == ["reminder"]
+
+
+@pytest.mark.parametrize("state", ["queued", "running", "asking", "blocked"])
+def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, state: Any) -> None:
+    """The buyer replied in time; the classify run that reads it is queued, working, waiting
+    on the seller, or blocked until T3 Code runs. The old proof mustn't print meanwhile."""
+    _send_proof(store)
+    new_run(
+        store, RECEIPT, job="classify", notes="please change the ears", at=_after(47), state=state
+    )
+
+    check_deadlines(store.workspace, now=_after(48))
+
+    assert store.require(RECEIPT).status == "proof_sent"
+    assert _drafts(store) == []
+
+
+def test_a_deadline_that_fails_is_logged_and_tried_next_run(
+    store: OrderStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _send_proof(store)
+    passed: list[int] = []
+
+    def flaky(_store: OrderStore, receipt: int, *_: object) -> None:
+        passed.append(receipt)
+        raise OSError("the order folder is locked")
+
+    monkeypatch.setattr(deadlines, "_pass", flaky)
+
+    check_deadlines(store.workspace, now=_after(48))
+
+    assert passed == [RECEIPT]

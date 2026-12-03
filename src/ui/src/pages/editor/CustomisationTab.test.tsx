@@ -73,7 +73,7 @@ function renderTab(
           setDetail((d) => ({ ...d, ...patch }));
         }}
         onFlush={vi.fn()}
-        {...(samples === undefined ? {} : { samples })}
+        samples={samples ?? (() => null)}
       />
     );
   }
@@ -114,7 +114,7 @@ describe("Buyer questions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save question" }));
 
     expect(last().questions[1]).toEqual({
-      id: "q2",
+      id: expect.stringMatching(/^q/),
       type: "text",
       label: "Name on the shirt",
       required: false,
@@ -168,6 +168,19 @@ describe("Buyer questions", () => {
     fireEvent.click(screen.getByRole("button", { name: /Upload a clear photo/ }));
     expect(screen.getByRole("radio", { name: "Photo upload" })).toBeEnabled();
     expect(screen.getByLabelText("Question the buyer sees")).toHaveValue(PHOTO.label);
+  });
+
+  it("never gives a new question the id of one removed, whose sample answers remain", () => {
+    const { last } = renderTab();
+    fireEvent.click(screen.getByRole("button", { name: "Remove question 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add question" }));
+    fireEvent.change(screen.getByLabelText("Question the buyer sees"), {
+      target: { value: "Pet's name" },
+    });
+    fireEvent.change(screen.getByLabelText("Fills"), { target: { value: "name" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save question" }));
+
+    expect(last().questions.map((q) => q.id)).not.toContain("q2");
   });
 
   it("edits a row, clearing the limit a choice cannot have", () => {
@@ -292,6 +305,12 @@ describe("Proofs per order", () => {
   });
 });
 
+it("says when the proof models couldn't be loaded", async () => {
+  vi.mocked(customApi.listProofModels).mockRejectedValue(new Error("HTTP 500"));
+  renderTab();
+  expect(await within(proofs()).findByRole("alert")).toHaveTextContent("HTTP 500");
+});
+
 describe("Proof mockup", () => {
   it("previews the listing's colours on the reference and saves proof_mockup", () => {
     const { last } = renderTab();
@@ -309,14 +328,27 @@ describe("Proof mockup", () => {
   });
 });
 
-describe("Samples dock", () => {
-  it("says what samples are for until a panel fills it", () => {
-    renderTab();
-    const dock = screen.getByRole("complementary", { name: "Samples" });
-    expect(within(dock).getByRole("heading", { name: "Samples" })).toBeInTheDocument();
-    expect(dock).toHaveTextContent("Samples are pretend orders");
-  });
+describe("a style reference upload", () => {
+  it("keeps the brief typed while it uploaded", async () => {
+    const answers: ((ref: string) => void)[] = [];
+    vi.spyOn(customApi, "uploadStyleReference").mockImplementation(
+      () => new Promise<string>((resolve) => void answers.push(resolve)),
+    );
+    const { last } = renderTab({ style_reference: null });
+    const file = new File(["x"], "ref.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Upload a style reference"), {
+      target: { files: [file] },
+    });
+    fireEvent.change(screen.getByLabelText("Style brief"), { target: { value: "A woodcut." } });
 
+    must(answers[0])("./style-reference.png");
+
+    await waitFor(() => expect(last().style_reference).toBe("./style-reference.png"));
+    expect(last().brief).toBe("A woodcut.");
+  });
+});
+
+describe("Samples dock", () => {
   it("hands the samples panel the whole dock and the current questions", () => {
     renderTab({}, "western-pet-tee", (current) => (
       <p>{`panel asks ${current.questions.map((q) => q.fills).join(", ")}`}</p>

@@ -177,8 +177,9 @@ def _pick_card(order: Order, name: str, settings: CustomDesignsSettings) -> Next
     if not order.proofs_sent:
         return NextCard(
             title=f"Pick the design for {_possessive(name)} proof",
-            body=f"Pick a version and check the mockup. Sending opens {_possessive(name)} Etsy "
-            "conversation with both images and the message filled in; you press Send there.",
+            body=f"Pick a version and check the mockup. Sending opens the order on Etsy: open "
+            f"{_possessive(name)} conversation from it, and the Etsy extension attaches both "
+            "images and fills in the message; you press Send there.",
             primary=NextAction(label="Send proof for approval", does="etsy", message="proof"),
             secondary=[NextTool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
         )

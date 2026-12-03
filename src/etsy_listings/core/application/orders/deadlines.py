@@ -4,8 +4,9 @@ A sent proof sets the order's reply clock. When the stated reply time passes wit
 the order falls silent and a reminder is drafted for the seller to send; when the
 print-anyway time passes, the latest proof counts as approved and a printing notice is
 drafted. A classified reply clears the clock (``transitions.reply_classified``), which is
-how a reply before either cancels it. The job runs every ten minutes and may run twice:
-each step is a transition, refused once the order has moved on.
+how a reply before either cancels it; a reply still waiting on its classify run holds the
+clock, so a slow or blocked run can't let the order print over it. The job runs every ten
+minutes and may run twice: each step is a transition, refused once the order has moved on.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from etsy_listings.core.application.orders.messages import draft
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status, new_event
+from etsy_listings.core.orders.runs import ACTIVE, RunState, runs_of
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import Deadline, TransitionRefusedError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -31,12 +33,22 @@ def check_deadlines(workspace: Workspace, *, now: datetime) -> None:
     store = OrderStore(workspace)
     for order in store.all():
         due = _due(order, now)
-        if due is None:
+        if due is None or _reply_unread(store, order.receipt):
             continue
         try:
             _pass(store, order.receipt, due, now)
         except TransitionRefusedError as refused:
             logger.info("deadline for order %s no longer applies: %s", order.receipt, refused)
+        except Exception:
+            logger.exception("order %s: its deadline failed; trying again next run", order.receipt)
+
+
+_READING: Final[frozenset[RunState]] = ACTIVE | {"blocked"}
+
+
+def _reply_unread(store: OrderStore, receipt: int) -> bool:
+    """A buyer reply has a classify run that hasn't finished (``blocked`` retries hourly)."""
+    return any(r.job == "classify" and r.state in _READING for r in runs_of(store, receipt))
 
 
 def _due(order: Order, now: datetime) -> Deadline | None:

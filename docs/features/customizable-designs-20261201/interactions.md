@@ -156,7 +156,7 @@ a tool.
 
 | Status | Main button does | Other buttons |
 |---|---|---|
-| Pick a proof | **Send proof for approval**: opens the buyer's Etsy conversation in Chrome; the extension attaches both images and fills the message | Refine design, Adjust mockup |
+| Pick a proof | **Send proof for approval**: opens the order on Etsy in Chrome (the Etsy API gives no conversation link); from its conversation the extension attaches both images and fills the message | Refine design, Adjust mockup |
 | Proof sent | **Send a reminder now** (same hand-off). The body gives the reminder time (the stated reply time, 24 hours by default) and the print-anyway time (48 hours) | — |
 | Review revision | **Send revision 1 for approval** (same hand-off) | Edit again, Adjust mockup |
 | Needs a clearer photo | **Ask for a new photo** (same hand-off, no images) | Generate anyway |
