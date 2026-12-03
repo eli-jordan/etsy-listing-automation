@@ -111,6 +111,17 @@ class SampleMissingError(MissingError):
 class SampleRefusedError(RefusedError): ...
 
 
+class SampleEditedError(ConflictError):
+    """The run read the sample's old inputs: a proof of them would show under the new ones."""
+
+    def __init__(self, record: SampleRun, sample: Sample) -> None:
+        super().__init__(
+            f"sample {sample.id} was saved again after samples run {record.id} started, so a "
+            "proof from this run would show its old inputs; it shows Not run until the next "
+            "Generate"
+        )
+
+
 class NoSamplesError(ConflictError):
     def __init__(self) -> None:
         super().__init__("add a sample first: Generate makes proofs for the listing's samples")
@@ -223,7 +234,7 @@ def _checked(custom: CustomListing, answers: dict[str, str], *, has_photo: bool)
 
 
 def _allowed(question: CustomQuestion, value: str) -> str:
-    limit = question.max_length
+    limit = question.text_limit
     if limit is not None and len(value) > limit:
         raise SampleRefusedError(f"{question.label!r} takes up to {limit} characters")
     if question.type == "choice" and value not in question.options:
@@ -421,6 +432,8 @@ def add_proof(  # noqa: PLR0913 -- the proof's fields
     """Save a proof for ``sample``; the first a run saves replaces the sample's older proofs.
     The caller holds the listing's lock and has checked the run's budget."""
     found = require_sample(workspace, record.listing, sample)
+    if found.saved_at > (record.started_at or record.queued_at):
+        raise SampleEditedError(record, found)
     folder = workspace.listing_samples_dir(record.listing) / found.id / PROOFS_DIR
     kept = found.proofs if found.run == record.id else []
     if not kept:

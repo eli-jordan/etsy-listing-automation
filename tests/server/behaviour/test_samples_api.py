@@ -127,6 +127,23 @@ def test_an_answer_the_questions_dont_allow_is_refused(
     assert named in response.json()["detail"]
 
 
+def test_a_text_answer_past_the_limit_etsy_gets_is_refused_when_the_question_sets_none(
+    client: TestClient, workspace: Workspace
+) -> None:
+    """Deploy sends Etsy 256 for a text question without max_length, so buyers can't type more."""
+    unlimited = {**NAME, "max_length": None}
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={"brief": "A woodcut of the {subject}.", "questions": [PHOTO, unlimited]},
+    )
+
+    response = _save(client, {"name": "X" * 257}, photo=_jpeg())
+
+    assert response.status_code == 422
+    assert "256" in response.json()["detail"]
+
+
 def test_editing_a_sample_keeps_its_photo_and_clears_its_proofs_until_the_next_generate(
     client: TestClient, workspace: Workspace
 ) -> None:
@@ -225,3 +242,24 @@ def test_the_agent_reads_the_samples_and_saves_a_proof_per_sample(
     [sample] = client.get(URL).json()["samples"]
     assert [(p["id"], p["model"]) for p in sample["proofs"]] == [("v1", "gpt-image-2")]
     assert sample["run"] == run
+
+
+def test_a_sample_saved_again_while_its_run_works_takes_no_proof_of_its_old_inputs(
+    client: TestClient, workspace: Workspace
+) -> None:
+    """interactions, *Samples*: a saved sample shows Not run until the next Generate."""
+    _save(client, {"name": "BISCUIT"}, photo=_jpeg())
+    run = client.post(f"{URL}/runs", json={}).json()["run"]["id"]
+    record = samples.load_run(workspace, run)
+    samples.save_run(workspace, record.model_copy(update={"state": "running"}))
+    _save(client, {"name": "MAPLE"}, sample="s1")
+
+    saved = client.post(
+        f"/api/design-runs/{run}/versions",
+        files={"image": ("design.png", key_design(), "image/png")},
+        data={"model": "gpt-image-2", "verdict": "Likeness close", "sample": "s1"},
+    )
+
+    assert saved.status_code == 409
+    [sample] = client.get(URL).json()["samples"]
+    assert sample["proofs"] == []

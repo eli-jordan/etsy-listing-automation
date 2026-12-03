@@ -42,9 +42,6 @@ ETSY_TYPES: Final = {"photo": "unlabeled_upload", "text": "text_input", "choice"
 """One photo is ``unlabeled_upload``: ``labeled_upload`` needs two slots or
 more (spike 8). ``dropdown`` was not measured by the spike."""
 
-TEXT_LIMIT: Final = 256
-"""Sent for a text question with no ``max_length``; Etsy requires one."""
-
 GENERATED_KEY: Final = "personalization"
 
 
@@ -167,13 +164,12 @@ class EtsyPersonalizationStage(
 
 
 def _question(question: CustomQuestion) -> AppliedQuestion:
-    max_length = question.max_length if question.type == "text" else None
     return AppliedQuestion(
         id=question.id,
         type=ETSY_TYPES[question.type],
         text=question.label,
         required=question.required,
-        max_length=max_length or (TEXT_LIMIT if question.type == "text" else None),
+        max_length=question.text_limit,
         options=tuple(question.options),
     )
 

@@ -27,6 +27,8 @@ import { useIsPhone } from "../../../phone/usePhone";
 import { SampleForm } from "./SampleForm";
 import "./samples.css";
 
+/** What max $ takes: dollars, with at most two places of cents. */
+const SPEND = /^\d+(\.\d{1,2})?$/;
 const POLL_MS = 2000;
 
 /**
@@ -50,7 +52,9 @@ export function SamplesPanel({
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<SampleDraft | null>(null);
   const [maxSpend, setMaxSpend] = useState<string | null>(null);
-  const [open, setOpen] = useState<number | null>(null);
+  // The open slide by id: polling rebuilds the slides, and an index would drift to another.
+  const [open, setOpen] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
   const [actualSize, setActualSize] = useState(false);
   const working = isWorking(page?.run ?? null);
   const phone = useIsPhone();
@@ -77,12 +81,24 @@ export function SamplesPanel({
 
   const colour = useProofColour(custom.proof_mockup?.template, colours);
 
-  // The run's proofs land while it works, and nothing pushes them: look again meanwhile.
+  // The run's proofs land while it works, and nothing pushes them: look again meanwhile,
+  // leaving any error on show.
   useEffect(() => {
     if (!working) return;
-    const timer = window.setInterval(() => void act(() => listSamples(listing)), POLL_MS);
+    const look = () => void listSamples(listing).then(setPage, () => undefined);
+    const timer = window.setInterval(look, POLL_MS);
     return () => window.clearInterval(timer);
-  }, [act, listing, working]);
+  }, [listing, working]);
+
+  function generate(cap: string) {
+    if (starting) return;
+    if (!SPEND.test(cap.trim())) {
+      setError("max $ takes an amount in dollars and cents, such as 0.60.");
+      return;
+    }
+    setStarting(true);
+    void act(() => generateSamples(listing, cap.trim())).finally(() => setStarting(false));
+  }
 
   const head = (busyBar: boolean) => (
     <div className="lse-dock__head">
@@ -93,7 +109,8 @@ export function SamplesPanel({
           proofs={(custom.proofs ?? []).length}
           maxSpend={maxSpend ?? page.max_spend}
           onMaxSpend={setMaxSpend}
-          onGenerate={() => void act(() => generateSamples(listing, maxSpend ?? page.max_spend))}
+          starting={starting}
+          onGenerate={() => generate(maxSpend ?? page.max_spend)}
           onSession={() =>
             void act(async () => {
               const opened = await openSamplesSession(listing);
@@ -154,6 +171,7 @@ export function SamplesPanel({
   const samples = page?.samples ?? [];
   const current = samples.find((s) => s.id === selected) ?? samples[0];
   const items = lightboxItems(listing, samples, custom, colour);
+  const openIndex = open === null ? -1 : items.findIndex((item) => item.id === open);
   const blank = (): SampleDraft => ({
     id: null,
     label: `Sample ${samples.length + 1}`,
@@ -186,9 +204,7 @@ export function SamplesPanel({
             })
           }
           onRemove={() => void act(() => removeSample(listing, current.id))}
-          onOpen={(proof, kind) =>
-            setOpen(items.findIndex((item) => item.id === itemId(current, proof, kind)))
-          }
+          onOpen={(proof, kind) => setOpen(itemId(current, proof, kind))}
         />
       ) : (
         page && (
@@ -216,13 +232,13 @@ export function SamplesPanel({
           {form(true)}
         </PhoneScreen>
       )}
-      {open !== null && open >= 0 && (
+      {openIndex >= 0 && (
         <Lightbox
           items={items}
-          index={open}
+          index={openIndex}
           actualSize={actualSize}
           onActualSizeChange={setActualSize}
-          onIndexChange={setOpen}
+          onIndexChange={(index) => setOpen(items[index]?.id ?? null)}
           onClose={() => setOpen(null)}
         />
       )}
@@ -235,6 +251,7 @@ function RunBar({
   proofs,
   maxSpend,
   onMaxSpend,
+  starting,
   onGenerate,
   onSession,
 }: {
@@ -242,6 +259,7 @@ function RunBar({
   proofs: number;
   maxSpend: string;
   onMaxSpend: (value: string) => void;
+  starting: boolean;
   onGenerate: () => void;
   onSession: () => void;
 }) {
@@ -252,7 +270,7 @@ function RunBar({
       <button
         type="button"
         className="btn btn-secondary btn-sm"
-        disabled={working || count === 0}
+        disabled={working || starting || count === 0}
         onClick={onGenerate}
         title={`Make ${proofs} proofs for each of the ${count} samples`}
       >
@@ -368,10 +386,10 @@ function SampleDetail({
           </div>
         ))}
         <div className="ls-answer__btns">
-          <button type="button" className="le-link" onClick={onEdit}>
+          <button type="button" className="le-link" onClick={onEdit} disabled={working}>
             <PencilSimpleIcon aria-hidden="true" /> Edit inputs
           </button>
-          <button type="button" className="le-link ls-danger" onClick={onRemove}>
+          <button type="button" className="le-link ls-danger" onClick={onRemove} disabled={working}>
             <TrashIcon aria-hidden="true" /> Remove
           </button>
         </div>
@@ -483,7 +501,7 @@ function SampleStrip({
           </button>
         );
       })}
-      <button type="button" className="ls-thumb ls-thumb--add" onClick={onAdd}>
+      <button type="button" className="ls-thumb ls-thumb--add" onClick={onAdd} disabled={working}>
         <span className="ls-thumb__face" aria-hidden="true">
           <PlusIcon weight="bold" />
         </span>
