@@ -22,8 +22,9 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
   - Design runs at once is **set to 1**. It ships at 10, the technical design's default
     (plan P9); raise it again only once parallel T3 runs are shown to work (spike 10
     follow-up);
-  - the provider order, reply and print-anyway hours, and free revisions are what the
-    seller wants to state;
+  - the provider order, reply and print-anyway hours, free revisions and the extra
+    revision price are what the seller wants to state. The price ships empty, so the
+    message says "a small fee", until a research task picks a sensible default;
   - each buyer message reads right in the Buyer messages list.
 - [ ] **The design agent's T3 runtime.** The workspace's T3 project finds the
   `custom-order-design` skill, and a run can call its helper:
@@ -79,10 +80,13 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
 5. [ ] **A change request and a revision.** The buyer asks for a change. The reply is
    captured, classified as changes, and an edit run adds a revised version. Send the
    revised proof.
-   - A third change request, past the two free revisions, goes to "Buyer asked a
-     question" (`awaiting_seller`). That rule is one of the statuses still to agree
-     (below).
-6. [ ] **Approval.** The buyer approves. The order moves to approved, then to finishing.
+   - On a test order, the third change request (the first past the two free revisions)
+     still runs an edit, and its proof's message says it comes at no additional cost,
+     but further revisions will cost extra. The fourth goes to Extra revision requested:
+     Reply with price fills the extra revision price message, and Make it anyway runs the
+     edit (design.md, *Revision limits*).
+6. [ ] **Approval.** The buyer approves. The order moves to approved, then to finishing,
+   both shown as Preparing print.
 7. [ ] **The print file**, made on the machine that runs the app. If it fails its checks,
    try each of Supply a print file, Fix with an agent and Print anyway once on a test
    order, and check the timeline records the override. The upscaler needs a
@@ -141,15 +145,18 @@ backups*; ADR-0063).
 - [ ] **Orders with no delivery report** close 60 days after their last shipment, with
   a timeline line, and are cleared 90 days after that. Confirm the seller agrees with the
   60 days.
-- [ ] **Cancelled orders.** A cancelled order never delivers, so its 90 days start at
+- [x] **Cancelled orders.** A cancelled order never delivers, so its 90 days start at
   cancellation; its Printify product goes once fulfilment has cancelled the Printify order.
-  Confirm the seller agrees: design.md, *Data retention*, names only delivery.
+  - 2026-12-03: the seller agreed; design.md, *Data retention*, records it.
 
 ## Still to agree (plan *Follow-ups*)
 
-- [ ] **Statuses:** the status names, folding the print-file step into Generating, and
-  what a third change request does (today: "Buyer asked a question",
-  `awaiting_seller`).
+- [x] **Statuses:** the status names, folding the print-file step into Generating, and
+  what a third change request does.
+  - 2026-12-03: agreed and built in PR 28. The names stay; the print-file step is its own
+    status, Preparing print (Waiting); the first change request past the free revisions
+    is still made, and later ones go to Extra revision requested (design.md, *Revision
+    limits*).
 - [ ] **Raising `design_runs.max_concurrent`** above 1, after the spike-10 follow-up
   shows parallel T3 runs work.
 - [ ] **Moving the backup coordinator's loop onto the scheduler**, a later cleanup.

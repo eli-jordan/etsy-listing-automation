@@ -145,7 +145,8 @@ processing profile the app creates.
 |---|---|---|
 | `reply_within_hours` | 24 | Stated in proofs; the reminder fires after it |
 | `print_anyway_after_hours` | 48 | Auto-approve and print after it; must be ≥ the stated time |
-| `free_revisions` | 2 | Revisions included before the seller decides |
+| `free_revisions` | 2 | Revised proofs included. The first change request past them is still made, at no additional cost; later ones wait on the seller |
+| `extra_revision_price` | none | What a later revision costs, in the shop's currency; the message says "a small fee" while it is unset |
 | `processing_profile_id` | none | The 3 to 7 day profile, created once by the app |
 | `design_runs.max_concurrent` | 10 | Design agent runs at once |
 | `design_runs.timeout_minutes` | 20 | Wall-clock limit the app enforces |
@@ -170,7 +171,7 @@ matter:
 ---
 title: Proof
 targets: [buyer-message]
-message: proof          # proof | revised-proof | photo-request | reminder | printing-notice
+message: proof          # proof | revised-proof | extra-revised-proof | extra-revision-price | photo-request | reminder | printing-notice
 ---
 Hi {buyer_first_name}, here is the proof for {product} ({colour}, size {size}). ...
 ```
@@ -227,8 +228,8 @@ same lock and are never rewritten; a reader tolerates a torn last line.
 
 The internal states are design.md's (`paid`, `photo_check`, `needs_photo`,
 `generating`, `awaiting_review`, `proof_ready`, `proof_sent`,
-`changes_requested`, `question`, `awaiting_seller`, `silent`, `reminder_sent`,
-`approved`, `finishing`, `on_hold_in_printify`, `in_production`, `shipped`,
+`changes_requested`, `question`, `awaiting_seller`, `extra_revision_requested`,
+`silent`, `reminder_sent`, `approved`, `finishing`, `on_hold_in_printify`, `in_production`, `shipped`,
 `closed`, `cancelled`, `blocked`). Every change goes through one transition
 table in `core/orders/transitions.py`: a function per trigger (`intake`,
 `photo_checked`, `run_finished`, `proof_sent`, `reply_classified`,
@@ -236,9 +237,9 @@ table in `core/orders/transitions.py`: a function per trigger (`intake`,
 `cancelled`) that validates the source state, updates the snapshot and appends
 a `status` event. Nothing else writes `status`.
 
-The seller sees the shorter list from the status proposal (Pick a proof,
-Proof sent, Review revision, Needs a clearer photo, Approve in Printify,
-Blocked and so on). `core/orders/presentation.py` maps internal states to those
+The seller sees the shorter list in interactions.md, *Order statuses* (Pick a
+proof, Proof sent, Review revision, Needs a clearer photo, Preparing print,
+Approve in Printify, Blocked and so on; agreed 2026-12-03). `core/orders/presentation.py` maps internal states to those
 labels, the group (needs you, waiting, done) and the Next card, so the UI and
 the API agree.
 

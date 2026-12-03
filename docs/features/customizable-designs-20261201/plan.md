@@ -847,9 +847,11 @@ Exit when:
 
 ## Follow-ups
 
-- **Statuses still to agree**: the status names, folding the print-file step
-  into Generating, and what a third change request does. These are open in the
-  Order statuses frame. PR 5 and PR 14 follow design.md until then.
+- **Statuses**: agreed 2026-12-03 and delivered in PR 28. The names stay; the
+  print-file step is its own status, Preparing print; a change request past the
+  free revisions and the free extra one goes to Extra revision requested, with
+  Reply with price and Make it anyway (design.md, *Revision limits*). Cancelled
+  orders keep 90 days from cancellation (design.md, *Data retention*).
 - **Raise `design_runs.max_concurrent`** only after the spike-10 follow-up
   shows parallel T3 runs work (technical design, *Open questions*).
 - **The T3 runtime mode** for unattended runs (spike 10 follow-up).

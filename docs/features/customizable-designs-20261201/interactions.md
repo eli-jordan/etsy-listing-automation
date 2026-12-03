@@ -116,18 +116,21 @@ its order.
 
 ## Order statuses
 
-The **Order statuses** frame proposes one seller-facing status per order. Each
-status says what happens next, and internal steps fold into it. This list is
-still open for review in the canvas thread on that frame.
+Each order shows one seller-facing status. Each status says what happens next,
+and internal steps fold into it. The seller agreed this list on 2026-12-03,
+keeping the names the **Order statuses** frame proposed and giving the print
+file its own status, Preparing print.
 
 | Status | Group | Leaves when |
 |---|---|---|
 | Needs a clearer photo | Needs you | The buyer sends a new photo in Etsy Messages (the extension captures it, and the photo check runs again), or the seller chooses Generate anyway |
-| Generating | Waiting | The design agent saves its versions, or the print file is ready |
+| Generating | Waiting | The design agent saves its versions |
 | Pick a proof | Needs you | The seller sends the proof on Etsy |
 | Proof sent | Waiting | The buyer's reply is classified, or the print-anyway time passes (48 hours by default): the proof counts as approved and the app drafts a printing notice |
 | Review revision | Needs you | The seller sends the revision |
 | Buyer asked a question | Needs you | The seller answers on Etsy |
+| Extra revision requested | Needs you | The seller presses Make it anyway (after replying with the price and the buyer paying), or the buyer approves or asks a question instead. Only a change request past the free revisions and the free extra one comes here (design.md, *Revision limits*) |
+| Preparing print | Waiting | The print file is ready and the Printify order is on hold. A print file that fails its checks goes to Blocked |
 | Approve in Printify | Needs you | The seller approves the on-hold order in Printify |
 | In production | Waiting | Printify reports a shipment |
 | Shipped | Done | Etsy reports it delivered, or 60 days pass after the last shipment with no delivery report; either way it closes |
@@ -165,8 +168,10 @@ a tool.
 | Proof sent | **Send a reminder now** (same hand-off). The body gives the reminder time (the stated reply time, 24 hours by default) and the print-anyway time (48 hours) | — |
 | Review revision | **Send revision 1 for approval** (same hand-off) | Edit again, Adjust mockup |
 | Needs a clearer photo | **Ask for a new photo** (same hand-off, no images) | Generate anyway |
+| Extra revision requested | **Reply with price** (same hand-off): fills a message saying another revision costs the extra revision price ("a small fee" while none is set), and that the seller will send a custom order on Etsy to pay for it | **Make it anyway**: runs the edit on the buyer's change request, like any other |
 | Approve in Printify | **Approve in Printify**: opens the on-hold order in Printify | — |
 | Generating | **Generating…**, disabled | — |
+| Preparing print | **Preparing print…**, disabled. The title reads "Approved: making the print file" | — |
 | Shipped | **Track on UPS** | — |
 | Blocked | **Retry now** | On a print file that failed: Supply a print file, Fix with an agent (or Open agent session once one is open), Print anyway |
 
@@ -492,7 +497,7 @@ The Design editor and Mockup open as full-screen sheets with **Done**.
 **Sending on a phone.** Proofs, reminders and photo requests go through the
 Chrome extension, so the main button reads **Send from your computer**. A line
 explains that the Etsy extension sends it from Chrome on the computer.
-Approve in Printify, Track and Retry now work as on desktop.
+Approve in Printify, Track, Retry now and Make it anyway work as on desktop.
 
 **Customisation upright** follows the desktop order: Inputs, Outputs, then
 Samples. Proof mockup is a summary whose **Change template or position** opens
@@ -531,10 +536,6 @@ None of this is product behaviour:
 
 ## Open questions
 
-- **Statuses:** the names, folding the print-file step into Generating, and
-  what a third change request does. Both are listed in the Order statuses
-  frame. The reply times are settled in [design.md](design.md): reply within
-  24 hours, print anyway at 48, both shop settings.
 - **Shop settings:** processing time and the provider order (Kie first, Kittl
   if out of credits) left the listing. They need a place in shop settings.
 - **Phone Next card copy:** on a phone the body still describes the Etsy

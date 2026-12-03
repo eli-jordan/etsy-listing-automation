@@ -33,7 +33,7 @@ and each listing's SEO can target its own style niche.
 | Review | Seller picks a candidate on the order page, or starts another agent run with notes. Only failed checks show, as a warning on that version: misspelled buyer text, any text when the buyer gave none, any word from the style reference | Seller |
 | Proof | The app builds the proof: the low-resolution design image and a mockup of it on the shirt colour the buyer ordered, made by the existing mockup pipeline. The Chrome extension attaches both and fills the message on the Etsy conversation; the seller presses Send | Seller with extension |
 | Reply | The extension captures the buyer's reply; the app classifies it as approve, changes or question | Extension, app |
-| Revise | On changes, a design agent run edits the sent proof with the buyer's notes and queues it for review. Regenerating from scratch is also offered, and text fixes always regenerate or use a masked edit. Two revisions are included | App, design agent, seller |
+| Revise | On changes, a design agent run edits the sent proof with the buyer's notes and queues it for review. Regenerating from scratch is also offered, and text fixes always regenerate or use a masked edit. The free revisions (a shop setting, 2 by default) are included, and the first change request past them is still made: its proof says it comes at no additional cost, but further revisions will cost extra. A later change request waits on the seller, who replies with the price and makes it once the buyer has paid (see *Revision limits*) | App, design agent, seller |
 | Silence | The proof asks for a reply within the stated time (default 24 hours). When it passes, the app drafts a reminder. At the print-anyway time (default 48 hours) the latest proof counts as approved and goes to print, and the app drafts a printing notice. Both times are shop settings, and the listing description states the policy (see *Buyer messages*) | App, seller sends reminder and notice |
 | Post-approval | Upscale, cutout and print-area gate run automatically, then the app uploads the print file to Printify and creates an on-hold order | App |
 | Production | The seller approves the order in Printify, as for every other order | Seller |
@@ -52,6 +52,8 @@ paid → photo_check ─┬→ needs_photo → (new photo captured) → photo_ch
                     └→ generating → awaiting_review → proof_ready → proof_sent
 proof_sent ─┬→ approved → finishing → on_hold_in_printify → in_production → shipped → closed
             ├→ changes_requested → generating (edit) → awaiting_review
+            ├→ extra_revision_requested (past the free revisions and the free extra one)
+            │    → generating (edit), when the seller makes it
             ├→ question → awaiting_seller
             └→ silent (stated reply time) → reminder_sent → approved (print-anyway time, printing notice)
 shipped → closed: delivered, or 60 days after the last shipment with no delivery reported
@@ -72,6 +74,30 @@ design the buyer approved never changes.
 
 The order is durable app state, not in-memory: unlike today's jobs, an order
 lives for days and must survive restarts of the port-8000 service.
+
+### Revision limits
+
+Agreed with the seller on 2026-12-03. `revisions_used` counts the revised proofs
+sent, and a change request starts an edit on its own while that count is at most
+the free revisions. So every free revision is made, and so is the first past
+them, whose *Revised proof, first extra revision* message says it comes at no
+additional cost, but further revisions will cost extra. With the default of 2,
+revisions 1 to 3 are made on their own. From the next change request on
+(revision 4 with the default), no edit starts: the order goes to
+`extra_revision_requested`, shown as Extra revision requested in Needs you. Its
+Next card offers **Reply with price**, which drafts the *Extra revision price*
+message through the usual Etsy hand-off, and **Make it anyway**, which runs the
+edit like any other. Payment is manual: the seller sends a custom order with
+Etsy's *Create custom order* in the conversation, and presses Make it anyway
+once the buyer has paid. A buyer who approves or asks a question instead moves
+the order as from any proof.
+
+This replaced sending a third change request to Buyer asked a question
+(`awaiting_seller`), which now holds only real questions. Making the first
+extra revision for free keeps a buyer who is nearly happy from meeting a price
+at the last step, and asking for payment after that stops a design being
+revised without end. The rule is relative to the free-revisions setting, so a
+shop that changes it keeps the same shape.
 
 ## Custom listing
 
@@ -312,6 +338,8 @@ messages state (free revisions, reply time) is shop-wide too.
 |---|---|---|
 | Proof | The seller sends the first proof | Here is the design and how it looks on the shirt; reply "approved" or say what to change; free revisions left; please reply within the stated time |
 | Revised proof | The seller sends a revision | What changed; revisions left; please reply within the stated time |
+| Revised proof, first extra revision | The seller sends the first revision past the free ones | What changed; this one comes at no additional cost, but further revisions will cost extra; please reply within the stated time |
+| Extra revision price | A later change request reaches the seller (Reply with price) | Another revision costs the extra revision price; the seller will send a custom order on Etsy to pay for it |
 | Photo request | The photo check fails | Why the photo didn't work and what a good photo looks like |
 | Reminder | The stated reply time passes with no reply | A nudge; still time to ask for changes; the design prints as shown if there is no reply |
 | Printing notice | The print-anyway time passes and the proof goes to print | No reply came, so the design is printing as shown |
@@ -320,8 +348,10 @@ A reply to a buyer's question has no template; the seller writes it on Etsy.
 
 **Placeholders.** `{buyer_first_name}`, `{subject_name}` (the pet's name when
 the buyer gave one), `{product}`, `{colour}`, `{size}`, `{revisions_left}`,
-`{reply_within}`, `{shop_name}`, and `{photo_problem}` for the photo request (a
-sentence from the photo check, such as "half of Maple's face is in shadow"). A
+`{reply_within}`, `{shop_name}`, `{photo_problem}` for the photo request (a
+sentence from the photo check, such as "half of Maple's face is in shadow"), and
+`{extra_revision_price}`: the *Extra revision price* setting in the shop's
+currency ("5.00 USD"), or "a small fee" while it is unset. A
 line whose placeholder is empty is dropped, the same rule as `{name}` in the
 style brief, so a message never reads "Hi , here is the proof".
 
@@ -400,7 +430,10 @@ Today only the backup coordinator runs on a timer (its own 5-minute loop), so th
 
 Buyer photos, candidates and proofs are deleted 90 days after delivery, which
 covers the return and case window. An order whose delivery is never reported
-closes 60 days after its last shipment, and its 90 days start there. Approved print files are kept for reprints.
+closes 60 days after its last shipment, and its 90 days start there. A cancelled
+order never delivers, so its 90 days start at cancellation (agreed 2026-12-03):
+nothing is printed or shipped, but the buyer may still open a case about the
+cancellation, and the same window covers it. Approved print files are kept for reprints.
 Buyer photos are never used in listing images without asking the buyer.
 
 ## Policy notes
