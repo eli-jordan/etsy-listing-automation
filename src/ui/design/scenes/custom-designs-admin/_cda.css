@@ -1,0 +1,1192 @@
+/* Custom designs settings: the three directions' shared pieces. Tokens only; one-off
+   geometry stays local. At promotion this moves to pages/admin/customDesigns.css, and the
+   phone block to src/phone/admin.css. */
+
+.cda-content {
+  min-width: 0;
+  max-width: 980px;
+}
+
+/* frames that show the page scrolled (useScrolledTo) */
+.cda-scrolled .shell {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.cda-scrolled .shell__main {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.cda-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cda-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.cda-head__title {
+  margin: 0 0 4px;
+  font-size: 25px;
+  text-wrap: balance;
+}
+
+.cda-head__lede {
+  margin: 0;
+  max-width: 62ch;
+  color: color-mix(in srgb, var(--color-text) 68%, transparent);
+  font-size: 14px;
+}
+
+.cda-card {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-6);
+  margin-bottom: var(--space-4);
+}
+
+.cda-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+
+.cda-card__title {
+  margin: 0;
+  font-size: 20px;
+}
+
+.cda-card__aside {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 13px;
+}
+
+.cda-card__sub {
+  margin: var(--space-4) 0 0;
+  font-size: 15px;
+}
+
+/* ── rows ── */
+
+.cda-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-divider);
+}
+
+.cda-card__head + .cda-row,
+.cda-rows > .cda-row:first-child {
+  border-top: none;
+}
+
+.cda-row--stack {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.cda-row--stack .cda-row__control {
+  justify-content: flex-start;
+}
+
+.cda-row__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cda-row__name {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.cda-row__hint {
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cda-row__control {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.cda-readonly {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ── a number with its unit ── */
+
+.cda-unit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  gap: 6px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-size: 14px;
+  cursor: text;
+}
+
+.cda-unit:hover {
+  border-color: color-mix(in srgb, var(--color-text) 32%, transparent);
+}
+
+.cda-unit:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.cda-unit--invalid {
+  border-color: var(--color-danger);
+}
+
+.cda-unit__input {
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-text);
+  caret-color: var(--color-accent);
+  outline: none;
+}
+
+.cda-unit__affix {
+  color: color-mix(in srgb, var(--color-text) 58%, transparent);
+  white-space: nowrap;
+}
+
+.cda-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 14px;
+}
+
+.cda-seg .seg-opt {
+  color: inherit;
+}
+
+.cda-seg .seg-opt:not(.seg-opt--on):hover {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+
+.cda-seg .seg-opt--on {
+  color: var(--color-bg);
+}
+
+/* ── tone icons, status text ── */
+
+.cda-tone--ok {
+  color: var(--color-accent-2-600);
+}
+
+.cda-tone--warn {
+  color: var(--color-warning);
+}
+
+.cda-tone--bad {
+  color: var(--color-danger);
+}
+
+.cda-tone {
+  flex: none;
+}
+
+.cda-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.cda-muted {
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+}
+
+.cda-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── meter: Kittl credits a day against the reserve ── */
+
+.cda-meter {
+  position: relative;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+
+.cda-meter__fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-accent-2);
+}
+
+.cda-meter__fill--low {
+  background: var(--color-warning);
+}
+
+.cda-meter__mark {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: var(--color-text);
+}
+
+/* ── notices ── */
+
+.cda-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--color-warning) 16%, var(--color-bg));
+  color: var(--color-warning-ink);
+  font-size: 13.5px;
+}
+
+.cda-notice--bad {
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-bg));
+  color: var(--color-danger-700);
+}
+
+.cda-notice > span {
+  flex: 1;
+}
+
+.cda-notice .btn {
+  flex: none;
+}
+
+/* ── the T3 project ── */
+
+.cda-t3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.cda-t3__project {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.cda-t3__name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.cda-t3__root {
+  display: block;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--color-text) 58%, transparent);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cda-t3__project > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.cda-gaps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13.5px;
+}
+
+.cda-gaps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* picker: a listbox of T3 projects, open under its trigger */
+.cda-picker {
+  position: relative;
+}
+
+.cda-picker__trigger {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cda-picker__trigger:hover {
+  border-color: color-mix(in srgb, var(--color-text) 32%, transparent);
+}
+
+.cda-picker__trigger[aria-expanded="true"] {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+}
+
+.cda-picker__menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-lg);
+}
+
+.cda-picker__option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.cda-picker__option:hover,
+.cda-picker__option--active {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.cda-picker__option[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.cda-picker__option[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
+.cda-picker__option > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.cda-picker__sep {
+  height: 1px;
+  margin: var(--space-1) 0;
+  background: var(--color-divider);
+}
+
+.cda-picker__new {
+  color: var(--color-accent-700);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* ── buyer messages ── */
+
+.cda-msgs {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cda-msg {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-2);
+  margin: 0 calc(-1 * var(--space-2));
+  border-top: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.cda-msg:first-child {
+  border-top: none;
+}
+
+.cda-msg:hover {
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+.cda-msg__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+
+.cda-msg__when {
+  display: block;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.cda-msg__gist {
+  overflow: hidden;
+  color: color-mix(in srgb, var(--color-text) 78%, transparent);
+  font-size: 13.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cda-msg__gist .cda-filled {
+  display: inline;
+  white-space: nowrap;
+}
+
+.cda-msg--open {
+  cursor: default;
+  background: var(--color-bg);
+}
+
+.cda-msg--open:hover {
+  background: var(--color-bg);
+}
+
+.cda-edited {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-accent-100);
+  color: var(--color-accent-800);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cda-filled {
+  margin: 0;
+  white-space: pre-line;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.cda-filled--clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cda-fill {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  color: inherit;
+}
+
+.cda-preview {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.cda-preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cda-preview__sample {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-text) 72%, transparent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cda-preview__sample:hover {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+
+.cda-bubble {
+  padding: var(--space-3) var(--space-4);
+  border-radius: 14px 14px 14px 4px;
+  background: var(--color-neutral-100);
+  box-shadow: var(--shadow-sm);
+}
+
+.cda-preview--compact .cda-filled {
+  font-size: 13.5px;
+}
+
+.cda-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cda-chips__label {
+  margin-right: 2px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.cda-chip {
+  padding: 3px 10px;
+  border: 1px dashed color-mix(in srgb, var(--color-accent) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-accent) 8%, transparent);
+  color: var(--color-accent-800);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cda-chip:hover {
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+.cda-editor {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.cda-editor__text {
+  width: 100%;
+  min-height: 0;
+  resize: vertical;
+  background: var(--color-bg);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.cda-editor__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cda-file {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-text) 50%, transparent);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+}
+
+.cda-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+}
+
+/* ── V1: Advanced disclosure ── */
+
+.cda-disclosure {
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.cda-disclosure__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-4) var(--space-6);
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cda-disclosure__summary:hover .cda-disclosure__title {
+  color: var(--color-accent-700);
+}
+
+.cda-disclosure__title {
+  font-family: var(--font-heading);
+  font-size: 20px;
+}
+
+.cda-disclosure__facts {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: color-mix(in srgb, var(--color-text) 64%, transparent);
+  font-size: 13px;
+}
+
+.cda-disclosure__facts > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cda-disclosure__body {
+  padding: 0 var(--space-6) var(--space-4);
+}
+
+.cda-disclosure__caret {
+  transition: transform 160ms ease-out;
+}
+
+.cda-disclosure[data-open="true"] .cda-disclosure__caret {
+  transform: rotate(180deg);
+}
+
+/* inline editor row, V1 */
+.cda-msg-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  padding: var(--space-3) 0 var(--space-4);
+}
+
+/* ── V2: health strip, two columns ── */
+
+.cda-health {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.cda-health__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px 10px;
+  align-items: center;
+  align-content: start;
+  padding: var(--space-3) var(--space-4);
+  border: none;
+  border-left: 1px solid var(--color-divider);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cda-health__item:first-child {
+  border-left: none;
+}
+
+.cda-health__item:hover {
+  background: color-mix(in srgb, var(--color-text) 5%, transparent);
+}
+
+.cda-health__name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+}
+
+.cda-health__state {
+  grid-column: 2;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.cda-health__detail {
+  grid-column: 2;
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.cda-health__item--warn {
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+}
+
+.cda-health__item--bad {
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+}
+
+.cda-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.cda-grid > div > .cda-card:last-child {
+  margin-bottom: 0;
+}
+
+.cda-buyer-says {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.cda-buyer-says strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+.cda-providers {
+  display: grid;
+  gap: 6px;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cda-provider {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.cda-provider__rank {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cda-provider__grip {
+  color: color-mix(in srgb, var(--color-text) 40%, transparent);
+  cursor: grab;
+}
+
+.cda-provider__name {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* V2: a sheet over the page */
+.cda-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--color-neutral-900) 38%, transparent);
+}
+
+.cda-sheet {
+  position: fixed;
+  z-index: 41;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(880px, 92vw);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-lg);
+}
+
+.cda-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.cda-sheet__head > div {
+  flex: 1;
+}
+
+.cda-sheet__title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.cda-sheet__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  overflow: auto;
+}
+
+.cda-sheet__foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--color-divider);
+}
+
+.cda-icon-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cda-icon-btn:hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+
+/* ── V3: tabs and master-detail ── */
+
+.cda-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.cda-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cda-tab:hover {
+  color: var(--color-text);
+}
+
+.cda-tab[aria-selected="true"] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.cda-tab__count {
+  color: color-mix(in srgb, var(--color-text) 50%, transparent);
+  font-weight: 500;
+}
+
+.cda-md {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+.cda-md__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.cda-md__item {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 2px 10px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.cda-md__item:hover {
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+
+.cda-md__item[aria-selected="true"] {
+  background: var(--color-bg);
+  box-shadow: var(--shadow-sm);
+}
+
+.cda-md__step {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--color-text) 35%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.cda-md__item[aria-selected="true"] .cda-md__step {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+.cda-md__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cda-md__when {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 12.5px;
+}
+
+.cda-md__detail {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.cda-md__split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.cda-tabpanel-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* V2 uses the width: two columns side by side */
+.cda-content--wide {
+  max-width: 1240px;
+}
+
+/* ── V3: the order's timeline, revision steps, provider balances ── */
+
+.cda-flow {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0 0 0 var(--space-4);
+  list-style: none;
+  border-left: 2px solid color-mix(in srgb, var(--color-accent) 40%, transparent);
+}
+
+.cda-flow li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  font-size: 13.5px;
+}
+
+.cda-flow li::before {
+  content: "";
+  position: absolute;
+  left: calc(-1 * var(--space-4) - 6px);
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 3px var(--color-surface);
+}
+
+.cda-flow strong {
+  font-size: 14px;
+}
+
+.cda-flow span {
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+}
+
+.cda-rev {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.cda-rev__step {
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-2-100);
+  color: var(--color-accent-2-900);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.cda-rev__step small {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.cda-rev__step--paid {
+  background: var(--color-accent-100);
+  color: var(--color-accent-900);
+}
+
+.cda-balance {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.cda-balance__item {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.cda-balance__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* ── phone ── */
+
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .cda-content {
+    padding-top: var(--space-3);
+  }
+
+  .cda-head__title {
+    font-size: 22px;
+  }
+
+  .cda-card,
+  .cda-disclosure__summary,
+  .cda-disclosure__body {
+    padding-inline: var(--space-4);
+  }
+
+  .cda-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-3);
+  }
+
+  .cda-row__hint {
+    font-size: 12.5px;
+  }
+
+  .cda-unit {
+    min-height: 44px;
+  }
+
+  .cda-health {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .cda-health__item:nth-child(3) {
+    border-left: none;
+  }
+
+  .cda-health__item:nth-child(n + 3) {
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .cda-grid,
+  .cda-md,
+  .cda-md__split,
+  .cda-tabpanel-grid,
+  .cda-msg-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cda-msg {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .cda-msg__gist {
+    display: none;
+  }
+
+  .cda-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--space-3));
+    padding-inline: var(--space-3);
+  }
+
+  .cda-tab {
+    flex: none;
+    min-height: 44px;
+  }
+}
