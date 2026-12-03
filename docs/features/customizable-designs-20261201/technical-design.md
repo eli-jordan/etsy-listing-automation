@@ -163,7 +163,8 @@ processing profile the app creates.
 
 ### Shop-wide settings
 
-`settings.yaml` gains a `custom_designs:` section, edited on the Admin page:
+`settings.yaml` gains a `custom_designs:` section, edited on Admin → Settings → Custom
+designs (tabs **Orders** and **Design agent**):
 
 | Key | Default | Purpose |
 |---|---|---|
@@ -175,17 +176,34 @@ processing profile the app creates.
 | `design_runs.max_concurrent` | 10 | Design agent runs at once |
 | `design_runs.timeout_minutes` | 20 | Wall-clock limit the app enforces |
 | (constant) `UNANSWERED_QUESTION_LIMIT` | 4 hours | A run that stopped to ask is stopped after it with no answer; `config/custom_designs.py`, beside the setting above |
-| `design_runs.t3_project` | none | T3 project rooted at the workspace |
+| `design_runs.t3_project` | none | The T3 project design runs start in. Unset, the workspace root names it: `t3` takes any path inside a project. An override with no field on the page |
 | `design_runs.provider`, `model`, `options` | none | Passed to `t3 thread start` |
 | `budget.max_generations`, `budget.max_spend` | 8, 0.60 | Default per-run budget |
-| `upscaler.model` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files |
-| `print_files.semi_transparent_limit` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8% |
+| (constant) `UPSCALER_MODEL` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files; was `upscaler.model` |
+| (constant) `SEMI_TRANSPARENT_LIMIT` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8%; was `print_files.semi_transparent_limit` |
 | `providers` | `[kittl, kie]` | The order the design skill tries providers in, the next when one is out of credits |
 | `kittl_reserve_per_day` | 10 | Kittl credits a day the seller keeps for using Kittl by hand. While Kittl comes before Kie and its monthly credits left per day until they renew are fewer, the skill tries Kie first; 0 turns it off |
 | `messages.<kind>` | the shop's defaults | Which common-copy file each message uses |
 
+A `settings.yaml` that still has `upscaler:` or `print_files:` loads, and the keys are
+dropped; a save that names them is refused.
+
 `KIE_API_KEY` stays out of the app: the skill reads it from the workspace
-`.env`, as the skill scripts do today.
+`.env`, as the skill scripts do today. The app only checks that it is there.
+
+**The T3 project on the page.** `t3` has no `project list`, so the card shows the workspace
+root and the shop's name, and asks `t3 thread list --project <root> --json`, which exits 1
+with "No T3 Code project matches" when no project holds the root. That is a gap **Set up**
+fixes with `t3 project add <root> --title <shop name>`, beside the skill link, the repo note
+and `.claude/settings.json`'s env (`GET /api/admin/settings/t3-project`, `POST …/set-up`).
+A `design_runs.t3_project` that `t3` doesn't know is a gap for the seller.
+
+**Provider balances.** The app can't read Kittl. `kie_designs.py order` records what it saw
+in the run folder's `providers.json`: Kittl's monthly credits left and their renewal as the
+skill passed them, Kie's credits read with the run's key (`/api/v1/chat/credit`), the order
+and its reason, and `seen_at`. `GET /api/admin/settings/provider-balances` answers the newest
+record across order and samples runs, plus whether the Kie key is set; the Design agent tab
+shows it as "seen in the last run", or "not seen yet" before any run.
 
 ### Buyer message templates
 

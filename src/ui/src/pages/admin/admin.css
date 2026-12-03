@@ -427,11 +427,6 @@
   position: relative;
 }
 
-.sa-gaps {
-  margin: var(--space-1) 0 var(--space-2);
-  padding-left: var(--space-4);
-}
-
 .sb-box {
   width: 16px;
   height: 16px;

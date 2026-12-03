@@ -31,7 +31,7 @@ from etsy_listings.core.application.orders.printify_orders import (
     cancel_printify_order,
     place_printify_order,
 )
-from etsy_listings.core.config.custom_designs import PrintFileSettings
+from etsy_listings.core.config.custom_designs import SEMI_TRANSPARENT_LIMIT
 from etsy_listings.core.config.listing_validation import required_design_pixels
 from etsy_listings.core.errors import ConflictError, RefusedError, UserFacingError
 from etsy_listings.core.imaging.checks import print_file_problems, print_gate_problems
@@ -92,9 +92,7 @@ def make_print_file(
             candidate = supplied
         else:
             candidate = _upscaled_and_cut(order, folder, upscaler, area)
-        problems = _problems(
-            candidate, workspace.capture_settings().custom_designs.print_files, area
-        )
+        problems = _problems(candidate, area)
     except _StepFailedError as failed:
         return transitions.blocked(store, receipt, cause="print_file", detail=str(failed), at=at)
     if problems:
@@ -248,11 +246,11 @@ def _upscaled_and_cut(
     return cut
 
 
-def _problems(candidate: Path, settings: PrintFileSettings, area: _PrintArea) -> list[str]:
+def _problems(candidate: Path, area: _PrintArea) -> list[str]:
     try:
         return print_gate_problems(
             candidate.read_bytes(),
-            semi_limit=settings.semi_transparent_limit,
+            semi_limit=SEMI_TRANSPARENT_LIMIT,
             required=area.required,
         )
     except RefusedError as exc:

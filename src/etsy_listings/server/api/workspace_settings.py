@@ -8,7 +8,7 @@ from etsy_listings.core.application import (
     template_position_impact,
     workspace_settings,
 )
-from etsy_listings.core.application.orders import t3_project
+from etsy_listings.core.application.orders import provider_balances, t3_project
 from etsy_listings.core.application.refusals import (
     InvalidSettingsEditError,
     SettingsRevisionConflictError,
@@ -24,8 +24,10 @@ from etsy_listings.server.api.schemas import (
     BuyerMessageSave,
     BuyerMessagesResponse,
     BuyerMessageTemplateBody,
+    KittlBalance,
     ListingOutsideBody,
     ProcessingTime,
+    ProviderBalances,
     SettingsSaveRefusal,
     T3ProjectGap,
     T3ProjectStatus,
@@ -167,13 +169,23 @@ def _own_address(request: Request) -> str:
 
 
 def _status(request: Request, *, write: bool) -> T3ProjectStatus:
-    root = app_state.workspace(request).root
+    workspace = app_state.workspace(request)
+    root = workspace.root
+    try:
+        project = workspace.capture_settings().custom_designs.design_runs.t3_project
+    except ConfigLoadError:
+        project = None
     host = t3_project.agent_host(
-        app_state.clients(request).cli_host, server_url=_own_address(request)
+        app_state.clients(request).cli_host,
+        server_url=_own_address(request),
+        project=project,
+        title=workspace.defaults.etsy.shop_name or root.name,
     )
     state = t3_project.set_up(root, host) if write else t3_project.check(root, host)
     return T3ProjectStatus(
         root=str(state.root),
+        project=project,
+        title=workspace.defaults.etsy.shop_name or root.name,
         ready=state.ready,
         gaps=[T3ProjectGap(key=g.key, message=g.message, fixable=g.fixable) for g in state.gaps],
     )
@@ -181,17 +193,38 @@ def _status(request: Request, *, write: bool) -> T3ProjectStatus:
 
 @router.get("/t3-project")
 def t3_project_status(request: Request) -> T3ProjectStatus:
-    """Whether the workspace's T3 project lets design runs find the skill, the repo, the
-    ``etsy-listings`` and ``t3`` commands and this app."""
+    """Whether T3 Code has a project for the workspace, and whether it lets design runs find
+    the skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app."""
     return _status(request, write=False)
 
 
 @router.post("/t3-project/set-up")
 def set_up_t3_project(request: Request) -> T3ProjectStatus:
-    """Write what the T3 project lacks and can be written: the skill link, the repo note in
+    """Write what the T3 project lacks and can be written: the project itself (``t3 project
+    add`` with the shop's name), the skill link, the repo note in
     ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and
     server address. Answers what is still missing."""
     return _status(request, write=True)
+
+
+@router.get("/provider-balances")
+def read_provider_balances(request: Request) -> ProviderBalances:
+    """Kittl's and Kie's balances as the newest design run recorded them; the app can't read
+    Kittl itself."""
+    workspace = app_state.workspace(request)
+    seen = provider_balances.last_seen(workspace)
+    key_set = provider_balances.kie_key_set(workspace)
+    if seen is None:
+        return ProviderBalances(kie_key_set=key_set)
+    kittl = seen.kittl
+    return ProviderBalances(
+        seen_at=seen.seen_at,
+        kittl=None
+        if kittl is None
+        else KittlBalance(remaining=kittl.remaining, expires=kittl.expires),
+        kie_credits=None if seen.kie is None else seen.kie.credits,
+        kie_key_set=key_set,
+    )
 
 
 @router.get("/buyer-messages")

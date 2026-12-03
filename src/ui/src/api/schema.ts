@@ -80,6 +80,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/settings/provider-balances": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read Provider Balances
+     * @description Kittl's and Kie's balances as the newest design run recorded them; the app can't read
+     *     Kittl itself.
+     */
+    get: operations["read_provider_balances_api_admin_settings_provider_balances_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/settings/t3-project": {
     parameters: {
       query?: never;
@@ -89,8 +110,8 @@ export interface paths {
     };
     /**
      * T3 Project Status
-     * @description Whether the workspace's T3 project lets design runs find the skill, the repo, the
-     *     ``etsy-listings`` and ``t3`` commands and this app.
+     * @description Whether T3 Code has a project for the workspace, and whether it lets design runs find
+     *     the skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app.
      */
     get: operations["t3_project_status_api_admin_settings_t3_project_get"];
     put?: never;
@@ -112,7 +133,8 @@ export interface paths {
     put?: never;
     /**
      * Set Up T3 Project
-     * @description Write what the T3 project lacks and can be written: the skill link, the repo note in
+     * @description Write what the T3 project lacks and can be written: the project itself (``t3 project
+     *     add`` with the shop's name), the skill link, the repo note in
      *     ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and
      *     server address. Answers what is still missing.
      */
@@ -4646,7 +4668,6 @@ export interface components {
        * @default 48
        */
       print_anyway_after_hours: number;
-      print_files?: components["schemas"]["PrintFileSettings"];
       /**
        * Processing Profile Id
        * @description The 3 to 7 day processing profile, created once by the app.
@@ -4664,7 +4685,6 @@ export interface components {
        * @default 24
        */
       reply_within_hours: number;
-      upscaler?: components["schemas"]["UpscalerSettings"];
     };
     /** CustomListing */
     CustomListing: {
@@ -4826,7 +4846,8 @@ export interface components {
       provider?: string | null;
       /**
        * T3 Project
-       * @description The T3 project rooted at the workspace.
+       * @description The T3 project design runs start in; unset, the workspace root names it (``t3``
+       *     takes any path inside a project).
        */
       t3_project?: string | null;
       /**
@@ -5534,6 +5555,19 @@ export interface components {
       warn: number;
     };
     JsonValue: unknown;
+    /** KittlBalance */
+    KittlBalance: {
+      /**
+       * Expires
+       * @description When they renew.
+       */
+      expires?: string | null;
+      /**
+       * Remaining
+       * @description Monthly credits left.
+       */
+      remaining: number;
+    };
     /** ListChangeDTO */
     ListChangeDTO: {
       /** Added */
@@ -7313,14 +7347,6 @@ export interface components {
       /** Problems */
       problems: string[];
     };
-    /** PrintFileSettings */
-    PrintFileSettings: {
-      /**
-       * Semi Transparent Limit
-       * @default 0.025
-       */
-      semi_transparent_limit: number;
-    };
     /** PrintifyLookupsBody */
     PrintifyLookupsBody: {
       /** Available */
@@ -7543,6 +7569,23 @@ export interface components {
        *     drawer heading's *Out of date: {reason}. Still usable*.
        */
       reasons: string[];
+    };
+    /**
+     * ProviderBalances
+     * @description The image providers as the newest design run saw them; ``seen_at`` is ``None`` before
+     *     any run recorded them.
+     */
+    ProviderBalances: {
+      /** Kie Credits */
+      kie_credits?: number | null;
+      /**
+       * Kie Key Set
+       * @description Whether the workspace's ``.env`` (or the app's environment) has ``KIE_API_KEY``.
+       */
+      kie_key_set: boolean;
+      kittl?: components["schemas"]["KittlBalance"] | null;
+      /** Seen At */
+      seen_at?: string | null;
     };
     /** ProviderCatalog */
     ProviderCatalog: {
@@ -8846,10 +8889,21 @@ export interface components {
     T3ProjectStatus: {
       /** Gaps */
       gaps: components["schemas"]["T3ProjectGap"][];
+      /**
+       * Project
+       * @description ``design_runs.t3_project`` when settings.yaml names one; otherwise ``root`` is the
+       *     project.
+       */
+      project?: string | null;
       /** Ready */
       ready: boolean;
       /** Root */
       root: string;
+      /**
+       * Title
+       * @description The shop's name, the title Set up gives a new project.
+       */
+      title: string;
     };
     /**
      * TemplateDescriptionConfig
@@ -9094,15 +9148,6 @@ export interface components {
        * @enum {string}
        */
       type: "undo";
-    };
-    /** UpscalerSettings */
-    UpscalerSettings: {
-      /**
-       * Model
-       * @default realesrgan-x4plus
-       * @enum {string}
-       */
-      model: "realesrgan-x4plus" | "realesrgan-x4plus-anime";
     };
     /** ValidationError */
     ValidationError: {
@@ -9526,6 +9571,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  read_provider_balances_api_admin_settings_provider_balances_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProviderBalances"];
         };
       };
     };
