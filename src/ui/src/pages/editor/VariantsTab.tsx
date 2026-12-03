@@ -32,16 +32,13 @@ import { PrintsCard } from "./PrintsCard";
 import { useIsPhone } from "../../phone/usePhone";
 import { printAreaUrl } from "../../api/mockupPreviews";
 import type { Sample } from "../../api/samples";
-import { pickedProof, type SamplePick, sampleMockupUrl } from "./perOrder";
-import { PreviewWith } from "./SamplePreview";
+import { newestProof, sampleMockupUrl } from "./perOrder";
 
-/** A listing that designs per order: the stage prints a sample's proof, picked under it. */
+/** A listing that designs per order: the stage prints its newest sample proof, or a
+ * placeholder until the Customisation tab has made one. */
 export interface PerOrderPreview {
   /** `null` until they load. */
   samples: readonly Sample[] | null;
-  pick: SamplePick;
-  onPick: (pick: SamplePick) => void;
-  onAddSample: () => void;
 }
 
 interface Props {
@@ -326,15 +323,6 @@ export function VariantsTab({
             perOrder={perOrder}
           />
         </div>
-        {perOrder?.samples != null && (
-          <PreviewWith
-            listing={detail.name}
-            samples={perOrder.samples}
-            pick={perOrder.pick}
-            onPick={perOrder.onPick}
-            onAdd={perOrder.onAddSample}
-          />
-        )}
         {printsOwnArtwork && shown !== null && profile !== undefined && (
           <PrintsCard
             colour={shown}
@@ -401,7 +389,7 @@ function Stage({
   return <img src={templatePicture(template, colour, scene)} alt={`${colour} on ${template}`} />;
 }
 
-/** The picked sample's proof on `colour`, or, before any proof, where each order prints. */
+/** The newest sample proof on `colour`, or, before any proof, where each order prints. */
 function PerOrderStage({
   listing,
   preview,
@@ -414,8 +402,8 @@ function PerOrderStage({
   colour: string;
 }) {
   if (preview.samples === null) return null;
-  const picked = pickedProof(preview.samples, preview.pick);
-  if (picked?.proof == null) {
+  const shown = newestProof(preview.samples);
+  if (shown === null) {
     return (
       <img
         src={printAreaUrl(template, colour)}
@@ -423,7 +411,7 @@ function PerOrderStage({
       />
     );
   }
-  const { sample, proof } = picked;
+  const { sample, proof } = shown;
   return (
     <>
       <img

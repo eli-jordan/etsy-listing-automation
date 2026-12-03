@@ -863,19 +863,6 @@ describe("ListingEditorPage", () => {
       expect(radio("Designed per order")).toBeDisabled();
       expect(screen.getByText(reason)).toBeInTheDocument();
     });
-
-    it("opens the Customisation tab's Add sample form from under the Variants preview", async () => {
-      vi.spyOn(customApi, "listProofModels").mockResolvedValue([]);
-      vi.spyOn(samplesApi, "listSamples").mockResolvedValue(samplesPage(0));
-      vi.spyOn(listingsApi, "getListing").mockResolvedValue(
-        detail({ kind: "custom", design: {}, custom: SETUP }),
-      );
-      renderAt("/listings/take-a-hike");
-
-      fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
-
-      expect(await screen.findByRole("button", { name: "Save sample" })).toBeInTheDocument();
-    });
   });
 
   it("opens New listing on a custom draft from ?kind=custom", async () => {
