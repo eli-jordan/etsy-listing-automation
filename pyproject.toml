@@ -107,7 +107,10 @@ lint = ["format-check", "ruff", "mypy", "imports", "complexity", "dead-code", "d
 # deselected by tests/conftest.py, as in CI's browser job.
 #
 # Every suite task runs under pytest-xdist: `-n auto` starts one worker per
-# core and `worksteal` hands a long test's neighbours to idle workers, which
+# core the machine can spare when the run starts, judged by idle CPU and free
+# memory, so concurrent runs share the machine instead of swamping it
+# (tests/support/worker_budget.py; the report header shows the choice, and
+# PYTEST_XDIST_AUTO_NUM_WORKERS overrides it). `worksteal` hands a long test's neighbours to idle workers, which
 # matters because a few tests (agent lint, Marigold preview detail) run for
 # 20-50s each. Serially the hermetic layers took ~13 min on a 10-core machine;
 # in parallel, with coverage, ~3.5 min. pytest-cov combines the workers'
