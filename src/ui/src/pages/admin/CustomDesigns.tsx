@@ -176,13 +176,13 @@ export function CustomDesignsSettings({
   );
 }
 
+type Read<T> = (text: string) => { value: T } | { problem: string };
+
 function NumberField({
-  label,
-  hint,
   saved,
   step = 1,
   check,
-  onCommit,
+  ...field
 }: {
   label: string;
   hint?: string;
@@ -191,17 +191,55 @@ function NumberField({
   check: Check;
   onCommit: (value: number) => void;
 }) {
+  const read: Read<number> = (text) => {
+    const value = text.trim() === "" ? Number.NaN : Number(text);
+    const problem = check(value);
+    return problem === null ? { value } : { problem };
+  };
+  return <BlurField {...field} saved={saved} text={String(saved)} read={read} step={step} />;
+}
+
+function TextField({
+  saved,
+  ...field
+}: {
+  label: string;
+  hint: string;
+  saved: string | null;
+  onCommit: (value: string | null) => void;
+}) {
+  const read: Read<string | null> = (text) => ({ value: text.trim() || null });
+  return <BlurField {...field} saved={saved} text={saved ?? ""} read={read} />;
+}
+
+/** An input that saves on leaving it when `read` accepts a changed value. */
+function BlurField<T>({
+  label,
+  hint,
+  saved,
+  text: initial,
+  read,
+  step,
+  onCommit,
+}: {
+  label: string;
+  hint?: string;
+  saved: T;
+  text: string;
+  read: Read<T>;
+  step?: number;
+  onCommit: (value: T) => void;
+}) {
   const id = useId();
-  const [text, setText] = useState(String(saved));
+  const [text, setText] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const committed = useRef(saved);
   const commit = () => {
-    const value = text.trim() === "" ? Number.NaN : Number(text);
-    const problem = check(value);
-    setError(problem);
-    if (problem !== null || value === committed.current) return;
-    committed.current = value;
-    onCommit(value);
+    const outcome = read(text);
+    setError("problem" in outcome ? outcome.problem : null);
+    if ("problem" in outcome || outcome.value === committed.current) return;
+    committed.current = outcome.value;
+    onCommit(outcome.value);
   };
   return (
     <div className="sa-field">
@@ -211,8 +249,7 @@ function NumberField({
       <input
         id={id}
         className="input"
-        type="number"
-        step={step}
+        {...(step !== undefined && { type: "number", step })}
         value={text}
         aria-invalid={error !== null ? true : undefined}
         onChange={(event) => setText(event.target.value)}
@@ -224,43 +261,6 @@ function NumberField({
           {error}
         </p>
       )}
-    </div>
-  );
-}
-
-function TextField({
-  label,
-  hint,
-  saved,
-  onCommit,
-}: {
-  label: string;
-  hint: string;
-  saved: string | null;
-  onCommit: (value: string | null) => void;
-}) {
-  const id = useId();
-  const [text, setText] = useState(saved ?? "");
-  const committed = useRef(saved);
-  const commit = () => {
-    const value = text.trim() || null;
-    if (value === committed.current) return;
-    committed.current = value;
-    onCommit(value);
-  };
-  return (
-    <div className="sa-field">
-      <label className="sd-label sd-label__name" htmlFor={id}>
-        {label}
-      </label>
-      <input
-        id={id}
-        className="input"
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-      />
-      <p className="sp-limit-hint">{hint}</p>
     </div>
   );
 }
