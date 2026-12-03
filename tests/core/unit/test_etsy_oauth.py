@@ -78,11 +78,19 @@ def test_the_redirect_uri_is_sent_unescaped_as_etsys_examples_show_it() -> None:
     assert f"redirect_uri={oauth.REDIRECT_URI}&" in url
 
 
-def test_the_registered_scopes_cover_listing_and_shop_section_writes() -> None:
-    """ADR-0026. `listings_d` is deliberately absent: it deletes listings, and
-    image delete is covered by `listings_w`."""
-    assert set(oauth.SCOPES) == {"listings_r", "listings_w", "shops_r", "shops_w"}
-    assert "listings_d" not in oauth.SCOPES
+def test_the_registered_scopes_cover_listing_shop_and_receipt_access() -> None:
+    """ADR-0026, amended by ADR-0064: custom orders read receipts and post
+    tracking, and deleting a custom listing calls Etsy directly (`listings_d`),
+    since no Printify product deletion cascades to it."""
+    assert set(oauth.SCOPES) == {
+        "listings_r",
+        "listings_w",
+        "listings_d",
+        "shops_r",
+        "shops_w",
+        "transactions_r",
+        "transactions_w",
+    }
 
 
 def test_the_redirect_uri_matches_what_is_registered_with_the_app() -> None:

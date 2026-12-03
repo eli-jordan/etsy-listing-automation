@@ -5,13 +5,10 @@ from typing import Literal, override
 
 from pydantic import BaseModel, ConfigDict
 
+# jscpd:ignore-start -- S05/S07: the Etsy stages import the same engine names; a shared
+# re-export would hide each stage's dependencies.
 from etsy_listings.core.clients.etsy.models import Listing as EtsyListing
-from etsy_listings.core.clients.etsy.shopcatalog import (
-    EtsyShopCatalog,
-    ReturnPolicyTerms,
-    ShopCatalogError,
-)
-from etsy_listings.core.config.defaults import EtsyReturnPolicyDefaults
+from etsy_listings.core.clients.etsy.shopcatalog import EtsyShopCatalog
 from etsy_listings.core.engine.change import (
     Change,
     Drift,
@@ -24,6 +21,7 @@ from etsy_listings.core.engine.change import (
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
+from etsy_listings.core.engine.stages.etsy_settings import EtsySettings, WantedSettings
 from etsy_listings.core.engine.stages.etsy_target import (
     check_etsy_shop,
     etsy_listing_id,
@@ -33,6 +31,8 @@ from etsy_listings.core.engine.stages.gates import (
     check_garment_profile_chosen,
     concrete_description,
 )
+
+# jscpd:ignore-end -- dependencies stay explicit in each stage.
 
 NO_SHOP_CONSEQUENCE = "this listing's copy and settings cannot be patched on Etsy"
 
@@ -178,38 +178,17 @@ class EtsyListingStage(Stage[EtsyListingDesired, AppliedEtsyListing, EtsyListing
         if isinstance(description, Blocked):
             return description
 
-        shop_id = workspace.defaults.etsy.require_shop_id()
-        catalog = EtsyShopCatalog(ctx.require_etsy(), shop_id)
         listing_defaults = workspace.defaults.etsy.listing_defaults
-
-        try:
-            section = (
-                catalog.shop_section(config.etsy.section)
-                if config.etsy.section is not None
-                else None
-            )
-
-            shipping_profile_name = (
-                config.etsy.shipping_profile or listing_defaults.shipping_profile
-            )
-            if shipping_profile_name is None:
-                return Blocked(
-                    "no shipping_profile is configured for this listing, and "
-                    "shop.yaml's etsy.listing_defaults.shipping_profile is unset.\n"
-                    "Set one of the two -- by name, from the shop's shipping profiles."
-                )
-            shipping_profile = catalog.shipping_profile(shipping_profile_name)
-
-            return_policy = catalog.return_policy(_terms(listing_defaults.return_policy))
-
-            partner_names: tuple[str, ...] = ()
-            partner_ids: tuple[int, ...] = ()
-            if listing_defaults.who_made == "someone_else":
-                partner = catalog.production_partner(listing_defaults.production_partner)
-                partner_names = (partner.partner_name or "",)
-                partner_ids = (partner.production_partner_id,)
-        except ShopCatalogError as exc:
-            return Blocked(str(exc))
+        settings = EtsySettings.of(ctx).resolve(
+            WantedSettings.of(config, profile, listing_defaults), consequence=NO_SHOP_CONSEQUENCE
+        )
+        if isinstance(settings, Blocked):
+            return settings
+        section, policy, partner = (
+            settings.section,
+            settings.return_policy,
+            settings.production_partner,
+        )
 
         renewal = config.etsy.renewal or listing_defaults.renewal
         tags = tuple(config.etsy.tags)
@@ -221,22 +200,22 @@ class EtsyListingStage(Stage[EtsyListingDesired, AppliedEtsyListing, EtsyListing
             materials=tuple(profile.materials),
             shop_section=section.title if section is not None else None,
             shop_section_id=section.shop_section_id if section is not None else None,
-            shipping_profile=shipping_profile.title,
-            shipping_profile_id=shipping_profile.shipping_profile_id,
+            shipping_profile=settings.shipping_profile.title,
+            shipping_profile_id=settings.shipping_profile.shipping_profile_id,
             return_policy=ReturnPolicyApplied(
-                accepts_returns=bool(return_policy.accepts_returns),
-                accepts_exchanges=bool(return_policy.accepts_exchanges),
-                within_days=return_policy.return_deadline,
+                accepts_returns=bool(policy.accepts_returns),
+                accepts_exchanges=bool(policy.accepts_exchanges),
+                within_days=policy.return_deadline,
             ),
-            return_policy_id=return_policy.return_policy_id,
+            return_policy_id=policy.return_policy_id,
             who_made=listing_defaults.who_made,
             when_made=listing_defaults.when_made,
             is_supply=listing_defaults.is_supply,
-            production_partners=partner_names,
-            production_partner_ids=partner_ids,
+            production_partners=(partner.partner_name or "",) if partner is not None else (),
+            production_partner_ids=(partner.production_partner_id,) if partner is not None else (),
             should_auto_renew=renewal == "auto",
             state=_desired_state(config.lifecycle, applied),
-            catalog=catalog,
+            catalog=settings.catalog,
         )
 
     @override
@@ -339,16 +318,6 @@ def _desired_state(
     if lifecycle is None and applied is not None and applied.state == "inactive":
         return "active"
     return None
-
-
-def _terms(config: EtsyReturnPolicyDefaults | None) -> ReturnPolicyTerms | None:
-    if config is None:
-        return None
-    return ReturnPolicyTerms(
-        accepts_returns=config.accepts_returns,
-        accepts_exchanges=config.accepts_exchanges,
-        within_days=config.within_days,
-    )
 
 
 _FIELDS: tuple[str, ...] = (

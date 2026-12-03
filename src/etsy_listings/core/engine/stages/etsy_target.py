@@ -5,9 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from etsy_listings.core.clients.etsy.listings import EtsyListingClient
+from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked
+from etsy_listings.core.engine.stages.gates import (
+    check_garment_profile_chosen,
+    custom_garment_shape,
+)
+from etsy_listings.core.garment_shape.facts import GarmentShape
 
 ETSY_LISTING_ID_KEY = "etsy_listing_id"
 """The Etsy listing id in ``lock.remote``. Written by `publish`, read by
@@ -56,3 +62,26 @@ def require_etsy_listing_id(lock: Lockfile, *, to: str) -> int:
     if listing_id is None:
         raise EtsyListingNotMintedError(to)
     return listing_id
+
+
+@dataclass(frozen=True)
+class CustomGarment:
+    profile: GarmentProfile
+    shape: GarmentShape
+
+
+def custom_garment(ctx: RunContext, listing: str, *, consequence: str) -> CustomGarment | Blocked:
+    """A custom listing's garment profile and its shape, once the shop is connected and the
+    garment is one custom listings support."""
+    blocked = check_etsy_shop(ctx, consequence=consequence)
+    if blocked is not None:
+        return blocked
+    config = ctx.workspace.load_listing(listing)
+    blocked = check_garment_profile_chosen(config.garment_profile)
+    if blocked is not None:
+        return blocked
+    profile = ctx.workspace.load_garment_profile(config.garment_profile)
+    shape = custom_garment_shape(config, profile)
+    if isinstance(shape, Blocked):
+        return shape
+    return CustomGarment(profile=profile, shape=shape)

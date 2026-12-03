@@ -1,0 +1,163 @@
+{
+ "receipt_id": 4259189703,
+ "receipt_type": 0,
+ "seller_user_id": 1289325253,
+ "seller_email": "seller@example.test",
+ "buyer_user_id": 1000000001,
+ "buyer_email": null,
+ "name": "Test Buyer",
+ "first_line": "1 Example Street",
+ "second_line": "Apt 2",
+ "city": "Springfield",
+ "state": "NJ",
+ "zip": "07000-0001",
+ "status": "Completed",
+ "formatted_address": "Test Buyer\n1 Example Street\nApt 2\nSPRINGFIELD, NJ 07000-0001\nUnited States",
+ "country_iso": "US",
+ "payment_method": "cc",
+ "payment_email": null,
+ "message_from_payment": null,
+ "message_from_seller": null,
+ "message_from_buyer": null,
+ "is_shipped": true,
+ "is_paid": true,
+ "create_timestamp": 1796217743,
+ "created_timestamp": 1796217743,
+ "update_timestamp": 1796217827,
+ "updated_timestamp": 1796217827,
+ "is_gift": false,
+ "gift_message": "",
+ "gift_sender": "",
+ "grandtotal": {
+  "amount": 5150,
+  "divisor": 100,
+  "currency_code": "NOK"
+ },
+ "subtotal": {
+  "amount": 350,
+  "divisor": 100,
+  "currency_code": "NOK"
+ },
+ "total_price": {
+  "amount": 500,
+  "divisor": 100,
+  "currency_code": "NOK"
+ },
+ "total_shipping_cost": {
+  "amount": 4800,
+  "divisor": 100,
+  "currency_code": "NOK"
+ },
+ "total_tax_cost": {
+  "amount": 0,
+  "divisor": 100,
+  "currency_code": "NOK"
+ },
+ "total_vat_cost": {
+  "amount": 0,
+  "divisor": 100,
+  "currency_code": "NOK"
+ },
+ "discount_amt": {
+  "amount": 150,
+  "divisor": 100,
+  "currency_code": "NOK"
+ },
+ "gift_wrap_price": {
+  "amount": 0,
+  "divisor": 100,
+  "currency_code": "NOK"
+ },
+ "shipments": [
+  {
+   "receipt_shipping_id": 1538062933898,
+   "shipment_notification_timestamp": 1796217827,
+   "carrier_name": "other",
+   "tracking_code": "SPIKE0000000001"
+  }
+ ],
+ "transactions": [
+  {
+   "transaction_id": 5328706838,
+   "title": "SPIKE custom listing - safe to delete",
+   "description": "Throwaway technical spike for an API-built custom listing. Safe to delete. Not for sale.",
+   "seller_user_id": 1289325253,
+   "buyer_user_id": 1000000001,
+   "create_timestamp": 1796217743,
+   "created_timestamp": 1796217743,
+   "paid_timestamp": 1796217754,
+   "shipped_timestamp": 1796217827,
+   "quantity": 1,
+   "listing_image_id": 9012013875,
+   "receipt_id": 4259189703,
+   "is_digital": false,
+   "file_data": "",
+   "listing_id": 4630158848,
+   "sku": "SPIKE-S-Black",
+   "product_id": 36573938076,
+   "transaction_type": "listing",
+   "price": {
+    "amount": 500,
+    "divisor": 100,
+    "currency_code": "NOK"
+   },
+   "shipping_cost": {
+    "amount": 0,
+    "divisor": 100,
+    "currency_code": "NOK"
+   },
+   "variations": [
+    {
+     "property_id": 513,
+     "value_id": 61857884540,
+     "formatted_name": "Clothing sizes",
+     "formatted_value": "S",
+     "question_id": null,
+     "mime_type": null
+    },
+    {
+     "property_id": 514,
+     "value_id": 50308703618,
+     "formatted_name": "Color",
+     "formatted_value": "Black",
+     "question_id": null,
+     "mime_type": null
+    },
+    {
+     "property_id": 54,
+     "value_id": 9000000001,
+     "formatted_name": "Main photo",
+     "formatted_value": "https://i.etsystatic.com/ipf/0a0a0a/9000000001/ipf_fullxfull.9000000001_test0001.jpg?version=0",
+     "question_id": 1463201270401,
+     "mime_type": "image/jpeg"
+    },
+    {
+     "property_id": 54,
+     "value_id": 9000000002,
+     "formatted_name": "Extra angle",
+     "formatted_value": "https://i.etsystatic.com/ipf/0b0b0b/9000000002/ipf_fullxfull.9000000002_test0002.jpg?version=0",
+     "question_id": 1463201270401,
+     "mime_type": "image/jpeg"
+    },
+    {
+     "property_id": 54,
+     "value_id": null,
+     "formatted_name": "Name to add (optional)",
+     "formatted_value": "Biscuit",
+     "question_id": 1463201270403,
+     "mime_type": null
+    }
+   ],
+   "product_data": null,
+   "shipping_profile_id": 315930439120,
+   "min_processing_days": 2,
+   "max_processing_days": 5,
+   "shipping_method": null,
+   "shipping_upgrade": null,
+   "expected_ship_date": 1796217827,
+   "buyer_coupon": 1.5,
+   "shop_coupon": 1.5
+  }
+ ],
+ "refunds": []
+}

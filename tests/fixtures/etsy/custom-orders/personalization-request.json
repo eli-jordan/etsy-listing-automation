@@ -1,0 +1,26 @@
+{
+ "personalization_questions": [
+  {
+   "question_type": "labeled_upload",
+   "question_text": "Photo of your pet",
+   "instructions": "A clear, well-lit photo with your pet's face visible. Photos or phone pictures work.",
+   "required": true,
+   "max_allowed_files": 2,
+   "options": [
+    {
+     "label": "Main photo"
+    },
+    {
+     "label": "Extra angle"
+    }
+   ]
+  },
+  {
+   "question_type": "text_input",
+   "question_text": "Name to add (optional)",
+   "instructions": "Up to 20 characters, e.g. your pet's name. Leave empty for no text.",
+   "required": false,
+   "max_allowed_characters": 20
+  }
+ ]
+}

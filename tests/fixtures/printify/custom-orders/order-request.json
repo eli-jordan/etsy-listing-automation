@@ -1,0 +1,31 @@
+{
+  "external_id": "4259189703",
+  "label": "4259189703",
+  "line_items": [
+    {
+      "blueprint_id": 706,
+      "print_provider_id": 29,
+      "variant_id": 73199,
+      "quantity": 1,
+      "print_areas": {
+        "front": "https://placehold.co/3000x3000/png?text=SPIKE"
+      }
+    }
+  ],
+  "shipping_method": 1,
+  "is_printify_express": false,
+  "is_economy_shipping": false,
+  "send_shipping_notification": false,
+  "address_to": {
+    "first_name": "Test",
+    "last_name": "Buyer",
+    "email": "buyer@example.com",
+    "phone": "5555550100",
+    "country": "US",
+    "region": "NJ",
+    "address1": "1 Example Street",
+    "address2": "Apt 2",
+    "city": "Springfield",
+    "zip": "07000"
+  }
+}

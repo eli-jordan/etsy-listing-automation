@@ -43,25 +43,21 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "create-mockup-template-cc1717"))
-import kie
+# One copy of the key colour and the cutout, shared with the app's design checks and print
+# files (plan PR 8b and PR 16).
+from etsy_listings.core.imaging.checks import GREEN, key_colour, semi_transparent_share
+from etsy_listings.core.imaging.cutout import CANVAS, cut_out
+
+# The Kie helper lives with the custom-order-design skill, which runs it for buyer
+# orders; kie_designs re-exports the shared Kie transport.
+sys.path.insert(0, str(Path(__file__).parents[1] / "custom-order-design"))
+import kie_designs
+from kie_designs import kie
 
 ASPECT_RATIO = "4:5"  # the closest the generator offers to the 5:6 print area
-CANVAS = (4500, 5400)
-MAX_ART = (4300, 5000)
-TOP_MARGIN = 150
-GREEN = (0, 255, 0)
-MAGENTA = (255, 0, 255)
-KEY_TOLERANCE = 110  # how far a background corner may sit from the pure key colour
-ART_DISTANCE = 120  # pixels this far from the key colour are artwork
-SPECK_PIXELS = 12
-EDGE_BLUR = 1.2
-EDGE_THRESHOLD = 150
-ERODE_ITERATIONS = 2  # pulls the edge in past any key-coloured fringe
 EDIT_SOURCE = (1856, 2304)  # the generator's 2K 4:5 size
 UPSCALE_SOURCE = 1600  # long side sent to Kittl, which returns about 4096
 EDGE_BAND = 13  # MinFilter size: keeps the original colours 6 px in from the edge
@@ -69,7 +65,6 @@ ASPECT_SLACK = 0.03
 FULL_2K = 1800  # a raw narrower than this came back at 1K
 OPEN_TARGET = 0.4  # share of the artwork's box left bare
 SEMI_LIMIT = 0.005
-OPAQUE = 255
 CELL = (420, 504)
 REFERENCE_WIDTH = 150
 CAPTION = 18
@@ -77,79 +72,6 @@ PER_ROW = 4
 SHIRT_HEX = re.compile(r"printed on an? [^(]*\((#[0-9a-f]{6})\)", re.IGNORECASE)
 KEY_HEX = re.compile(r"background \((#[0-9a-f]{6})\)", re.IGNORECASE)
 NEUTRAL_SHIRT = "#b4b4b4"
-EDIT_PROMPT = """Edit the attached t-shirt design. Change only this:
-
-{change}
-
-Keep everything else exactly as it is: the composition, style, colours, line weights and \
-every word. The background stays a perfectly flat solid {hex} filling the whole canvas, and \
-{hex} appears nowhere in the artwork. Flat screen-print colour with crisp edges: no glows, \
-soft shadows, sheen or semi-transparent areas."""
-
-
-# ---------------------------------------------------------------- cutting out
-
-
-def key_colour(pixels: np.ndarray) -> tuple[int, int, int]:
-    corners = pixels[[8, 8, -9, -9], [8, -9, 8, -9]].astype(float).mean(axis=0)
-    for colour in (GREEN, MAGENTA):
-        if np.linalg.norm(corners - colour) < KEY_TOLERANCE:
-            return colour
-    raise ValueError(f"background is {corners.round().tolist()}, neither green nor magenta")
-
-
-def despill(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
-    """Remove the tint the key colour leaves on the artwork."""
-    wide = pixels.astype(np.int32)
-    red, green, blue = wide[..., 0], wide[..., 1], wide[..., 2]
-    if key == GREEN:
-        green = np.minimum(green, np.maximum(red, blue))
-    else:
-        excess = np.maximum(np.minimum(red, blue) - green, 0)
-        red, blue = red - excess, blue - excess
-    return np.dstack([red, green, blue]).astype(np.uint8)
-
-
-def art_mask(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
-    distance = np.linalg.norm(pixels.astype(np.int32) - np.array(key), axis=2)
-    mask = (distance > ART_DISTANCE).astype(np.uint8) * 255
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
-    for label in range(1, count):
-        if stats[label, cv2.CC_STAT_AREA] < SPECK_PIXELS:
-            mask[labels == label] = 0
-    return mask
-
-
-def cut_out(raw: Path, output: Path) -> None:
-    with Image.open(raw) as image:
-        pixels = np.asarray(image.convert("RGB"))
-    key = key_colour(pixels)
-    mask = art_mask(pixels, key)
-    ys, xs = np.where(mask)
-    if not xs.size:
-        raise ValueError("no artwork on the background")
-    box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
-    art = despill(pixels, key)[box[1] : box[3], box[0] : box[2]]
-    edge = mask[box[1] : box[3], box[0] : box[2]]
-    scale = min(MAX_ART[0] / art.shape[1], MAX_ART[1] / art.shape[0])
-    size = (round(art.shape[1] * scale), round(art.shape[0] * scale))
-    big = np.asarray(Image.fromarray(art).resize(size, Image.Resampling.LANCZOS))
-    soft = cv2.GaussianBlur(
-        cv2.resize(edge, size, interpolation=cv2.INTER_CUBIC), (0, 0), EDGE_BLUR
-    )
-    alpha = cv2.erode(
-        (soft > EDGE_THRESHOLD).astype(np.uint8) * 255,
-        np.ones((3, 3), np.uint8),
-        iterations=ERODE_ITERATIONS,
-    )
-    canvas = np.zeros((CANVAS[1], CANVAS[0], 4), np.uint8)
-    left = (CANVAS[0] - size[0]) // 2
-    area = canvas[TOP_MARGIN : TOP_MARGIN + size[1], left : left + size[0]]
-    area[..., :3] = big
-    area[..., 3] = alpha
-    canvas[canvas[..., 3] == 0] = 0
-    output.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(canvas).save(output, "PNG", dpi=(300, 300))
 
 
 # ---------------------------------------------------------------- idea folders
@@ -285,7 +207,7 @@ def revise(idea: Path, change: Path) -> None:
     brief = idea / "raw" / f"{idea.name}-edit.md"
     source = edit_source(idea, colour)
     hex_code = "#{:02X}{:02X}{:02X}".format(*colour)
-    brief.write_bytes(EDIT_PROMPT.format(change=text, hex=hex_code).encode("utf-8"))
+    brief.write_bytes(kie_designs.edit_prompt(text, hex_code).encode("utf-8"))
     key = kie.api_key()
     paid_for(key, [idea.name])
     try:
@@ -358,8 +280,7 @@ def print_problems(image: Image.Image) -> tuple[list[str], float]:
     corners = [alpha.getpixel(xy) for xy in ((0, 0), (right, 0), (0, bottom), (right, bottom))]
     if any(corners):
         problems.append("opaque corner")
-    small = np.asarray(alpha.resize((900, 1080)))
-    semi = float(((small > 0) & (small < OPAQUE)).mean())
+    semi = semi_transparent_share(image)
     if semi > SEMI_LIMIT:
         problems.append(f"{semi:.1%} semi-transparent")
     box = alpha.getbbox()

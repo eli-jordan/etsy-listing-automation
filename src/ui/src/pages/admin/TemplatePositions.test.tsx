@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { SettingsPanel } from "./SettingsPanel";
+import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
 
 const LIMITS = { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 };
 const WEIGHTS = {
@@ -25,6 +26,7 @@ const initial = (
   default_weights: WEIGHTS,
   step_limit_minutes: 5,
   run_limit_minutes: 20,
+  ...CUSTOM_DESIGNS_FIELDS,
 });
 
 beforeEach(() => {

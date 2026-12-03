@@ -1,0 +1,346 @@
+/* Order state pages (changes, needs photo, in Printify): what _orders.css lacks. App tokens only. */
+
+/* Page head: crumb, order number and state on one baseline, as on the pick-a-proof page */
+.co-st .page-head { align-items: center; }
+.co-st .page-head__title { margin: 0; }
+
+/* The folded-shirt photos: zoom in past the baked colour name, then sit the design on the
+   chest below the pendant, slightly right of centre (positions are in the zoomed frame). */
+.co-st .co-mockup { aspect-ratio: 1.1; }
+.co-st .co-mockup__shirt { transform: scale(1.3); transform-origin: 50% 30%; }
+/* The designs are transparent PNGs: composite them like ink, not with multiply,
+   which drops light ink on a dark shirt. */
+.co-st .co-mockup__design {
+  left: 51.3%;
+  top: 44.6%;
+  width: 38%;
+  mix-blend-mode: normal;
+  opacity: 0.94;
+}
+
+/* Panel header with a trailing meta (revisions, timestamps) */
+.co-st-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.co-st-panel-head .co-panel__title { margin: 0; }
+
+/* ── Buyer replied ─────────────────────────────────────────────────────── */
+.co-st-reply {
+  position: relative;
+  border-top-left-radius: 4px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-divider);
+  font-size: 16px;
+  line-height: 1.45;
+}
+.co-st-reply footer { display: flex; align-items: center; gap: 6px; }
+.co-st-reply footer svg { width: 14px; height: 14px; }
+
+.co-st-classify {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: 13.5px;
+}
+.co-st-classify__label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.co-st-classify__label svg { color: var(--color-accent); width: 16px; height: 16px; }
+.co-st-classify__alt { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.co-st-classify__alt .co-muted { margin-right: 4px; }
+
+/* Small chip-like buttons (reclassify) */
+.co-st-chip {
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 12.5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--color-divider);
+  background: transparent;
+  color: var(--color-text);
+  transition: background-color 0.15s ease-out, border-color 0.15s ease-out;
+}
+.co-st-chip:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); border-color: color-mix(in srgb, var(--color-text) 30%, transparent); }
+.co-st-chip svg { width: 14px; height: 14px; }
+
+/* ── Revisions meter ───────────────────────────────────────────────────── */
+.co-st-meter { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; white-space: nowrap; }
+.co-st-meter__bar { display: inline-flex; gap: 3px; }
+.co-st-meter__bar span { width: 18px; height: 6px; border-radius: 99px; background: var(--color-neutral-300); }
+.co-st-meter__bar .is-used { background: var(--color-accent); }
+
+/* ── Before / after ────────────────────────────────────────────────────── */
+.co-st-compare {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+.co-st-compare__arrow {
+  align-self: center;
+  display: grid;
+  place-items: center;
+  margin-top: -40px;
+  color: color-mix(in srgb, var(--color-text) 45%, transparent);
+}
+.co-st-version { display: flex; flex-direction: column; gap: var(--space-2); }
+.co-st-version__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: 12.5px; }
+.co-st-version__name { font-weight: 700; font-size: 13.5px; }
+.co-st-version .co-mockup { border: 2px solid transparent; }
+.co-st-version--new .co-mockup { border-color: var(--color-accent); }
+
+/* Zoomed detail strip: the part of the design the buyer asked about */
+.co-st-zoom {
+  position: relative;
+  height: 84px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-neutral-900);
+  background-repeat: no-repeat;
+  background-size: 300%;
+  background-position: 50% 41.5%;
+}
+.co-st-zoom__label {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  font-size: 11px;
+}
+.co-st-zoom__label svg { width: 12px; height: 12px; }
+
+.co-st-checks { margin-top: var(--space-3); flex-direction: row; flex-wrap: wrap; gap: 6px var(--space-4); }
+
+/* ── Edit notes + actions ──────────────────────────────────────────────── */
+.co-st-notes { margin: 0; }
+.co-st-notes textarea { min-height: 72px; font-size: 14px; }
+.co-st-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: var(--space-2) 0 0;
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
+.co-st-hint svg { flex: none; width: 15px; height: 15px; margin-top: 2px; }
+.co-st .co-actions .btn svg { width: 16px; height: 16px; }
+.co-st-actions-split { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); width: 100%; }
+.co-st-actions-split .co-st-push { margin-left: auto; }
+.co-st-actions-split > .co-muted { flex: 1 1 160px; min-width: 0; line-height: 1.4; }
+
+/* ── Photo check ───────────────────────────────────────────────────────── */
+.co-st-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--color-warning) 18%, var(--color-bg));
+  color: var(--color-warning-ink);
+}
+.co-st-alert > svg { flex: none; width: 22px; height: 22px; margin-top: 1px; color: var(--color-warning-ink); }
+.co-st-alert__title { font-family: var(--font-heading); font-size: 19px; line-height: 1.2; margin: 0 0 2px; text-wrap: balance; }
+.co-st-alert p { margin: 0; font-size: 13.5px; }
+
+.co-st-photo-check {
+  display: grid;
+  grid-template-columns: 288px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+  margin-top: var(--space-4);
+}
+.co-st-annot { position: relative; margin: 0; border-radius: var(--radius-sm); overflow: hidden; }
+.co-st-annot img { width: 100%; display: block; }
+.co-st-box {
+  position: absolute;
+  border: 2px solid var(--color-warning);
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-warning-ink) 35%, transparent);
+}
+.co-st-box__tag {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  transform: translateY(-100%);
+  padding: 1px 7px;
+  border-radius: 5px 5px 5px 0;
+  background: var(--color-warning);
+  color: var(--color-warning-ink);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* A box against the right edge hangs its tag from its right corner */
+.co-st-box--edge .co-st-box__tag { left: auto; right: -1px; border-radius: 5px 5px 0 5px; }
+.co-st-annot figcaption {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  margin: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  color: var(--color-text);
+  font-size: 11.5px;
+}
+
+.co-st-checklist { display: flex; flex-direction: column; gap: var(--space-3); }
+.co-st-checklist .co-checks { gap: var(--space-3); }
+.co-st-checklist .co-checks li { flex-direction: row; }
+.co-st-check-name { font-weight: 600; }
+.co-st-check-detail { display: block; font-size: 12.5px; color: color-mix(in srgb, var(--color-text) 65%, transparent); }
+.co-check--fail .co-st-check-name { color: var(--color-danger); }
+.co-st-spend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 13px;
+}
+.co-st-spend svg { flex: none; width: 16px; height: 16px; color: var(--color-accent-2-700); }
+
+/* Drafted message */
+.co-st-message textarea { min-height: 0; font-size: 14px; line-height: 1.55; background: var(--color-bg); }
+.co-st-warn-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  color: var(--color-warning-ink);
+}
+.co-st-warn-inline svg { width: 15px; height: 15px; color: var(--color-warning); flex: none; }
+
+/* ── Printify ──────────────────────────────────────────────────────────── */
+.co-st .co-steps { gap: 0; }
+.co-st .co-steps li {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+.co-st .co-steps li:last-child { border-bottom: 0; padding-bottom: 0; }
+.co-st .co-steps li:first-child { padding-top: 0; }
+.co-st .co-steps svg { width: 20px; height: 20px; }
+.co-st-step-name { font-weight: 600; }
+.co-st-step-detail { font-size: 12.5px; color: color-mix(in srgb, var(--color-text) 62%, transparent); }
+.co-st-step-when { font-size: 12.5px; color: color-mix(in srgb, var(--color-text) 60%, transparent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.co-st .co-steps .is-current .co-st-step-name { color: var(--color-accent-700); }
+
+.co-st-fulfil {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.co-st-printfile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.co-st-printfile { margin: 0; }
+.co-st-printfile .co-candidate__art { aspect-ratio: 5 / 6; border-radius: var(--radius-sm); }
+.co-st-printfile .co-candidate__art img { width: 86%; height: 86%; }
+.co-st-file-meta { margin: 0; color: var(--color-text); font-size: 12px; display: flex; flex-direction: column; gap: 1px; }
+.co-st-file-name { font-weight: 600; font-size: 13px; word-break: break-all; }
+
+.co-st-summary { display: flex; flex-direction: column; }
+.co-st-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-divider);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.co-st-total small { display: block; font-weight: 400; font-size: 12px; color: color-mix(in srgb, var(--color-text) 60%, transparent); }
+.co-st-summary .btn-primary { margin-top: var(--space-4); width: 100%; padding-block: 11px; font-size: 15px; }
+.co-st-summary .btn-primary svg { width: 17px; height: 17px; }
+.co-st-summary .co-st-hint { margin-top: var(--space-2); }
+
+/* What happens next */
+.co-st-next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr) 20px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.co-st-next__arrow { align-self: center; display: grid; place-items: center; margin-top: -6px; color: color-mix(in srgb, var(--color-text) 40%, transparent); }
+.co-st-next__step { display: flex; gap: 10px; align-items: flex-start; }
+.co-st-next__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-accent-700);
+}
+.co-st-next__icon svg { width: 18px; height: 18px; }
+.co-st-next__name { font-weight: 600; font-size: 13.5px; line-height: 1.3; }
+.co-st-next__who { display: block; font-size: 12px; color: color-mix(in srgb, var(--color-text) 62%, transparent); line-height: 1.4; margin-top: 2px; }
+
+/* ── Changes page: loupe, divided action area, edit-again row ─────────── */
+.co-st-version__stage { position: relative; }
+.co-st-version__stage .co-st-zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 46%;
+  height: 72px;
+  border: 2px solid var(--color-bg);
+  box-shadow: var(--shadow-md);
+}
+.co-st-headlink { font-size: 13.5px; }
+.co-st-headlink svg { width: 15px; height: 15px; }
+.co-st-divided { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--color-divider); }
+.co-st-edit-again {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+  margin-top: var(--space-3);
+}
+.co-st-edit-again .field { margin: 0; }
+.co-st-edit-again .field textarea { display: block; min-height: 38px; height: 38px; padding-block: 8px; border-radius: var(--radius-sm); }
+.co-st-edit-again .btn svg { width: 16px; height: 16px; }
+
+/* Printify order facts: label over value, two per row */
+.co-st-facts2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+.co-st-facts2 dt { font-size: 12px; color: color-mix(in srgb, var(--color-text) 60%, transparent); }
+.co-st-facts2 dd { margin: 1px 0 0; font-size: 14px; font-weight: 600; }
+.co-st .co-st-summary .co-st-total { margin-top: var(--space-3); }
+.co-st-facts2__sub { display: block; font-size: 12px; font-weight: 400; color: color-mix(in srgb, var(--color-text) 60%, transparent); }
+
+/* Needs-photo: the risky fallback sits on its own row with its cost beside it */
+.co-st-fallback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-divider);
+}
+.co-st-fallback .btn svg { width: 16px; height: 16px; }

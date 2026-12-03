@@ -28,9 +28,16 @@ from etsy_listings.core.application.deploy.events import (
     RunEvent,
     RunScope,
 )
+from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
+from etsy_listings.core.application.orders.panel import PanelMessage, PanelReply, PanelState
 from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
+from etsy_listings.core.config.custom_designs import (
+    CustomDesignsSettings,
+    DesignBudgetSettings,
+)
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import MediaEntry, MediaKind
@@ -42,6 +49,9 @@ from etsy_listings.core.config.settings import (
     TemplatePositionLimits,
 )
 from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.orders.events import Classification
+from etsy_listings.core.orders.model import Status as OrderStatus
+from etsy_listings.core.orders.presentation import Group
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 
@@ -206,7 +216,7 @@ its shape."""
 IssueSeverity = Literal["block", "warn", "info"]
 """`listing_validation.Severity` on the wire. ``info`` is shown quietly and
 counted nowhere: `IssueCounts` counts the two a seller has to act on."""
-IssueTab = Literal["variants", "pricing", "images", "details"]
+IssueTab = Literal["variants", "pricing", "images", "details", "customisation"]
 
 
 class Issue(ApiModel):
@@ -239,6 +249,8 @@ class ListingSummary(ApiModel):
     facts as ``status``."""
     section: str | None = None
     """The shop section the listing files under, by name; ``None`` with none chosen."""
+    kind: ListingKind = "stock"
+    """``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter)."""
 
 
 class ResolvedPrice(ApiModel):
@@ -304,6 +316,11 @@ class ListingDetail(EditorTabFields, Listing):
     """Hash of the selected design refs and bytes, for AI proposal
     staleness; an unreadable file hashes as a stable marker. ``None`` only with
     no design."""
+    kind_locked: bool = False
+    """The listing deployed as its ``kind``, so the editor's design switch may not
+    change it (ADR-0064); always false for the unsaved draft."""
+    kind_lock_reason: str | None = None
+    """Why, in the seller's words, when ``kind_locked``."""
 
 
 class GarmentProfileSummary(ApiModel):
@@ -809,6 +826,10 @@ class SeoReadinessResponse(ApiModel):
 
     ready: bool
     reason: str | None = None
+    has_design: bool = False
+    """Whether the run has an image to look at, whatever else fails: the selected design,
+    or on a custom listing a sample proof or the style reference. AI Mode's *A sample or
+    style reference* requirement shows it."""
     batch_pending: bool = False
     """A batch row owns this listing's AI: the editor follows the
     batch run instead of offering its own."""
@@ -1028,6 +1049,51 @@ class ShopSaveRefusal(ApiModel):
     field_errors: dict[str, str] = Field(default_factory=dict)
 
 
+class ProcessingTime(ApiModel):
+    """In business days."""
+
+    min_days: int
+    max_days: int
+
+
+class T3ProjectGap(ApiModel):
+    key: str
+    message: str
+    fixable: bool
+    """Set up can write it; otherwise the seller has to."""
+
+
+class T3ProjectStatus(ApiModel):
+    """What the design runs' T3 project, rooted at the workspace, still needs."""
+
+    root: str
+    project: str | None = None
+    """``design_runs.t3_project`` when settings.yaml names one; otherwise ``root`` is the
+    project."""
+    title: str
+    """The shop's name, the title Set up gives a new project."""
+    ready: bool
+    gaps: list[T3ProjectGap]
+
+
+class KittlBalance(ApiModel):
+    remaining: float
+    """Monthly credits left."""
+    expires: datetime | None = None
+    """When they renew."""
+
+
+class ProviderBalances(ApiModel):
+    """The image providers as the newest design run saw them; ``seen_at`` is ``None`` before
+    any run recorded them."""
+
+    seen_at: datetime | None = None
+    kittl: KittlBalance | None = None
+    kie_credits: float | None = None
+    kie_key_set: bool
+    """Whether the workspace's ``.env`` (or the app's environment) has ``KIE_API_KEY``."""
+
+
 class WorkspaceSettingsResponse(ApiModel):
     revision: str
     template_positions: TemplatePositionLimits
@@ -1043,6 +1109,10 @@ class WorkspaceSettingsResponse(ApiModel):
     computes that floor from ``providers`` as the seller edits."""
     backup: BackupSettings | None = None
     """The ``backup:`` block; ``None`` while backups are off."""
+    custom_designs: CustomDesignsSettings
+    custom_processing: ProcessingTime
+    """The made-to-order processing time custom listings deploy with. Fixed by the app, so the
+    Custom designs panel shows it without editing it."""
 
 
 class WorkspaceSettingsChanges(ApiModel):
@@ -1060,6 +1130,8 @@ class WorkspaceSettingsChanges(ApiModel):
     created, inside a folder that must exist."""
     backup_interval_hours: int | None = None
     backup_retention: dict[str, Any] | None = None
+    custom_designs: dict[str, Any] | None = None
+    """Part of the section; only the leaves it changes are written."""
 
 
 class WorkspaceSettingsPatch(ApiModel):
@@ -1248,3 +1320,104 @@ class BackupRepairResponse(ApiModel):
     outcome: CopyOutcome
     """How the copy after it went."""
     message: str | None = None
+
+
+class DesignRunLogRequest(ApiModel):
+    text: str = Field(min_length=1)
+    """One line for the run's timeline step."""
+
+
+class PickVersionRequest(ApiModel):
+    version: str = Field(min_length=1)
+    """The version the order page shows and the next proof uses."""
+
+
+class ReclassifyRequest(ApiModel):
+    classification: Classification
+    """What the buyer's message really was; the order updates as if it had been classified so."""
+
+
+class StartRunRequest(ApiModel):
+    """The design editor's **Run design agent** (interactions, *Design editor*)."""
+
+    job: Literal["edit", "generate"]
+    """Edit the current version, or generate new ones."""
+    notes: str = ""
+    """What should change; the agent reads it from the run's brief."""
+    budget: DesignBudgetSettings | None = None
+    """This run's generations and spend; the shop's ``custom_designs.budget`` when absent."""
+    models: list[str] | None = Field(default=None, min_length=1)
+    """The listing's models the run may use; all of them when absent."""
+
+
+class ExtensionVersion(ApiModel):
+    version: str | None
+    """The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build."""
+
+
+class StaleBuild(ApiModel):
+    message: str
+    expected: str
+    """The build the app has: the extension reloads to it."""
+    got: str | None
+    """The build the request came from, or ``None`` without the header."""
+
+
+class StaleExtension(ApiModel):
+    """409 from an extension endpoint: the request came from another build."""
+
+    detail: StaleBuild
+
+
+class CapturedMessages(ApiModel):
+    receipt: int
+    """The order, from the conversation sidebar's ``#<receipt>`` link (spike 6)."""
+    messages: list[CapturedMessage]
+
+
+class AttachmentSaved(ApiModel):
+    status: OrderStatus
+    """The order's status after the photo was saved: ``photo_check`` when it replaced the
+    photo of an order that needed a clearer one."""
+
+
+class ExtensionAttachment(ApiModel):
+    role: Literal["design", "mockup"]
+    url: str
+    """An app path: the extension fetches it from the app's address."""
+
+
+class ExtensionOrder(ApiModel):
+    """The extension panel's order (interactions, *Etsy extension*)."""
+
+    receipt: int
+    status: OrderStatus
+    label: str
+    """The seller's status, as the order page shows it."""
+    group: Group
+    """The Custom orders page's group, which colours the reply box's status chip."""
+    next: str
+    """The Next card's title: what happens now."""
+    order_url: str
+    """The order page in the app, for *Change in app* and *Open order in app*."""
+    state: PanelState
+    message: PanelMessage | None
+    """What *Insert* fills: the template filled for this order."""
+    attachments: list[ExtensionAttachment]
+    """The design and its proof mockup, for a proof; empty otherwise."""
+    reply: PanelReply | None
+    """The buyer's latest message, as the app read it."""
+
+
+class NeedsYouOrder(ApiModel):
+    """An order waiting on the seller, for the extension popup's *Waiting on you* list."""
+
+    receipt: int
+    buyer_first_name: str | None
+    label: str
+    """The seller's status, as the Custom orders page shows it."""
+
+
+class ExtensionNeedsYou(ApiModel):
+    orders: list[NeedsYouOrder]
+    """The Custom orders page's *Needs you* group, in its order: newest first."""

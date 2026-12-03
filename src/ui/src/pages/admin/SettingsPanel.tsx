@@ -5,11 +5,12 @@ import type { SaveStatus } from "./useSaveQueue";
 import { MarketWeights } from "./MarketWeights";
 import { AiSettingsSections } from "./AiTimeLimits";
 import { TemplatePositions } from "./TemplatePositions";
+import { CustomDesignsSettings } from "./CustomDesigns";
 import { type BackupPage, BackupSection } from "./backup/BackupSection";
 import type { BackupConnected } from "../../api/backup";
 import "./settings.css";
 
-export type SettingsSection = "ai" | "rendering" | "backup";
+export type SettingsSection = "ai" | "rendering" | "custom" | "backup";
 
 export function SettingsPanel({
   section = "ai",
@@ -22,6 +23,17 @@ export function SettingsPanel({
 }) {
   const state = useWorkspaceSettings();
   const { settings, status } = state;
+  // Every Custom designs field saves under the one `custom_designs` key, and the save queue
+  // keeps only the newest save per key: each save carries every field changed since the panel
+  // loaded, so a failed earlier one rides along and Retry replays it too.
+  const customChanges = useRef<{ version: number; changes: Changes }>({ version: -1, changes: {} });
+  const saveCustom = (changes: Changes) => {
+    const held = customChanges.current;
+    const since = held.version === state.loadedVersion ? held.changes : {};
+    const merged = mergeChanges(since, changes);
+    customChanges.current = { version: state.loadedVersion, changes: merged };
+    state.save({ custom_designs: merged });
+  };
   // Outlives BackupSection, which the reload after set-up remounts.
   const [connected, setConnected] = useState<BackupConnected | null>(null);
   if (state.loadError)
@@ -112,6 +124,17 @@ export function SettingsPanel({
           onConfirm={state.confirmSave}
         />
       </fieldset>
+      {section === "custom" && (
+        <fieldset disabled={state.locked} className="settings-fields">
+          <CustomDesignsSettings
+            key={`custom-${state.loadedVersion}`}
+            settings={settings.custom_designs}
+            processing={settings.custom_processing}
+            fieldErrors={state.fieldErrors}
+            onSave={saveCustom}
+          />
+        </fieldset>
+      )}
       {section === "backup" && (
         <fieldset disabled={state.locked} className="settings-fields">
           <BackupSection
@@ -191,4 +214,19 @@ function statusText(status: SaveStatus): string {
   if (status.kind === "saved") return "Saved";
   if (status.kind === "error") return status.message;
   return "";
+}
+
+type Changes = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Changes =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** `next` over `base`, field by field, as the server applies a settings change. */
+function mergeChanges(base: Changes, next: Changes): Changes {
+  const merged: Changes = { ...base };
+  for (const [key, value] of Object.entries(next)) {
+    const held = merged[key];
+    merged[key] = isRecord(held) && isRecord(value) ? mergeChanges(held, value) : value;
+  }
+  return merged;
 }

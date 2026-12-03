@@ -113,12 +113,13 @@ package never drags in OpenCV, FastAPI or Typer to reach one name.
 | `cli` | Typer commands, terminal presentation of engine reports (`cli/render.py`), command options, prompts and the `auth`/`setup`/`new` wizards' question order (`cli/auth.py`, `cli/setup.py`, `cli/new.py`, with `cli/credentials.py` and `cli/pickers.py`) | Uses engine reports rather than computing a second diff; wizards call core operations for every decision and write; only `cli/ui.py` imports the server, and only `server.hosting` |
 | `server` | FastAPI routing and wire schemas (`server/api/`), the one refusal-to-status table (`REFUSAL_STATUS` in `server/api/refusal_status.py`), SSE framing (`server/api/sse.py`), reconnect and disconnect polling, request-serving caches (`imagecache`, `etsystate`, thumbnails), static SPA serving and app startup/shutdown (`server/hosting.py`, the lifespan in `server/api/app.py`) | Constructs one of each core coordinator and store per process and starts and stops them; decides no workflow rule itself |
 | `core/application` | Operations shared by server and CLI: listing reads, edits, creation, rename/delete and pricing plans; the wizards' reusable operations (credentials, workspace setup, shop discovery, garment profiles); mockup-template calibration and preview scenes; listing-template library; batch staging and workflow; deployment runs (`deploy/`); AI runs, batch AI queue, readiness and proposals (`ai/`); host-supplied seams (`dependencies.py`) and typed refusals (`refusals.py`) | Owns the records that follow a listing or listing template, and holds a listing template's lock around each of its check-then-writes; listing documents and listing-keyed files are edited only through `core/workspace/listing_documents.py` and `core/listing_artifacts.py`; answers with results or typed refusals, never status codes or terminal text; constructing a coordinator starts no thread; takes decoded images and upload streams, never request objects or caches |
-| `core/engine` | Stage protocol, comparison, lockfile, lifecycle, runs, previews and status | Stages return values; the engine decides execution and records progress |
+| `core/engine` | Stage protocol, comparison, lockfile, lifecycle, runs, previews and status; `stages/etsy_settings.py` resolves a listing's Etsy settings (shipping profile, return policy, production partner, section, processing profile) for the draft, listing and inventory stages | Stages return values; the engine decides execution and records progress. A setting the shop lacks refuses every asking stage with the same reason after that stage's consequence |
 | `core/workspace` | Root discovery, layout, reference resolution, file loading, atomic writes, in-place YAML edits (ADR-0055), video probes, Cygwin path translation and request facts; `locks.py`, the process-wide keyed locks for listings, mockup templates and listing templates; `listing_documents.py` is the one reader and writer of `listing.yaml` and takes each listing's lock | Owns workspace layout and containment; callers may do I/O on paths it supplies, except `listing.yaml`, which every writer edits through `ListingDocuments` |
 | `core/listing_artifacts.py` | Moving and removing everything keyed by a listing's name: its directory, render cache, previews, market snapshot and cached proposal | One list serves rename, wipe and a pending delete; every operation holds the listing's lock. Designs, garment profiles and pricing plans are reusable and stay. A delete pending its remote retraction (ADR-0035) drops only the snapshot and proposal, since the seller has finished researching the listing. Batch rows and AI runs stay with `core/application/listing_identity.py` |
 | `core/render` | Configuration and pure image passes | No workspace knowledge; callers supply images and geometry |
 | `core/clients` | Typed protocols, transports, Printify catalog/product and Etsy APIs, OAuth tokens and fakes | Shared transport per vendor; separate caller authority through protocols |
 | `core/config` | Validated documents, settings, money, slugs, secrets and local listing refusals | No knowledge of directory layout; path-based loaders and the design-resolution check currently perform file I/O |
+| `core/garment_shape` | A garment's shape for a custom listing: its Etsy facts as data (`facts.py`: category, the size and colour variation properties, attributes, SKU, stock, and which blanks have a shape), its listing cells from the Printify catalog (`cells.py`), and those cells as Etsy offerings written and read back from inventory and receipts (`offerings.py`) | Deploy stages, intake and fulfilment's order spec all ask it; `facts.py` is pure so `core/config`'s refusals can read it, and the package `__init__.py` imports nothing, so reading it pulls in no client. Offerings show Printify's colour names, which is what a receipt reads back and the catalog matches a variant by |
 | `core/ai` | Provider calls, prompts, saved-listing inputs, validation and cached proposals | Requests and comparison snapshots share one interpretation of saved facts; suggestions enter listing content only through acceptance |
 | `core/listing_templates` | Template conversion and frozen document/assets/timestamp capture | Capture occurs under the template write lock before upload; shared references are revalidated at confirm and retry |
 | `core/market` | Comparable-listing research, scoring and evidence snapshots | Read-only Etsy data informs wording rather than product facts |
@@ -749,7 +750,7 @@ AI, and holds those names against new AI until deployment ends (ADR-0050).
 
 `create_app` also builds one `JobGate` (`core/application/job_gate.py`) and
 passes it to `Deployments`, the `AiCoordinator` and its batch queue,
-`Preparations` and the scene warmer. It is the workspace backup's pause
+`Preparations`, the scene warmer and the scheduler. It is the workspace backup's pause
 (workspace-backup spec, *Pausing jobs*). A unit of work is admitted when it
 starts and holds a ticket until it ends. The gate owns the rules every
 coordinator shares, so the races are fixed and tested once
@@ -763,7 +764,7 @@ caller:
   it, because it has nowhere else to wait. The gate keeps the line, so a
   resume that lands just before the run joins it still starts the run.
 - `wait_admit` blocks in line until admitted, and gives up when the gate
-  stops. The deploy executor and the scene warmer loops use it.
+  stops. The deploy executor, the scene warmer loops and each timed job use it.
 
 What a ticket is handed to owns it. An AI run, manual or batch, releases its
 ticket in `finish`, after its listeners have written the batch row, and a
@@ -926,6 +927,295 @@ memory. There is no cross-process lock protecting concurrent CLI and server
 writes, no shared registry across multiple ASGI workers or servers on one
 workspace, and CLI `apply` neither consults nor joins the server's queue.
 Atomic file replacement prevents torn files; it does not prevent lost updates.
+
+## Custom designs: orders, timed work, design runs and the extension
+
+The [customizable designs](features/customizable-designs-20261201/plan.md)
+feature is being built as a stacked PR series; this section is the target the
+stack builds towards, and it states which parts have landed. The
+[technical design](features/customizable-designs-20261201/technical-design.md)
+holds the detail and ADRs 0063 to 0068 the decisions.
+
+**Custom listings** (landed). A listing's `kind` is `stock` (the default,
+today's listings) or `custom`. A custom listing carries a `custom:` block in
+`listing.yaml` (`core/config/custom_listing.py`): the style `brief`, the
+`style_reference` image, the buyer `questions`, one `proofs` row per proof each
+order gets, and the `proof_mockup` template and position. The listing checks
+put its problems on the editor's `customisation` tab. Nothing about the
+feature runs until a listing has `kind: custom`, and no setting hides it.
+`settings.yaml`'s `custom_designs:` section holds the shop-wide reply and
+print-anyway hours, revisions, design-run limits and budgets, the order the design
+agent tries Kie and Kittl in (written into each run's `budget.json`), the print-file
+settings, and the shop default `common-copy/` file for each buyer message. The Admin
+page's Custom designs panel edits the section through the settings save, which writes
+only the leaves a save changes. Buyer messages are common copy with the
+`buyer-message` target; a custom listing's `custom.messages` names a file or holds its
+own text per kind, over the shop defaults. `core/application/buyer_messages.py`
+resolves an order's text from its listing and fills the order's placeholders and the
+listing's question fills; no AI rewrites them. The listing editor's Buyer messages tab
+(`core/application/listing_messages.py`) edits the files with a revision check,
+keeping the front matter, and previews from the listing's samples.
+
+**The orders store**. Each custom order is a folder in the workspace,
+`orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
+days and must survive restarts: `order.json` is the snapshot, `events.jsonl`
+the append-only history the timeline reads, beside the buyer's photo, the
+versions, the sent proofs, the print file and each design run's files
+(ADR-0063). `core/orders/store.py` reuses the batch record pattern: a pydantic
+model with a schema version, a per-order lock and an atomic snapshot write;
+events append under the same lock and a reader tolerates a torn last line.
+Every status change goes through one transition table,
+`core/orders/transitions.py`; nothing else writes `status`, and the store
+refuses a status change that comes without its status event. The same table
+answers questions (`allows`, `deadline_due`, `blocked_on`, `revisions`), so jobs,
+routes and the presentation ask it instead of keeping their own status sets.
+`core/orders/events.py` names each event kind as a typed variant: writers build
+one, and `Event.body` reads a stored line as one. Old lines keep reading because
+a variant keeps keys it doesn't name and a line no variant reads is kept as it
+is; nothing rewrites the log. `core/orders/log.py` (`OrderLog`) is the one place
+that asks the log (a message's reading, the pending draft, missing attachments,
+the last move to a status).
+`core/orders/presentation.py` maps the internal states to what the seller
+sees (label, tone, Needs you / Waiting / Done, the stepper stage, the Next card,
+the Design editor and Mockup dialog locks and the version labels), and
+`core/orders/timeline.py` turns the log into the timeline's entries, so the API
+and the UI agree and the UI keeps no rules of its own. The daily `retention` job
+(`core/application/orders/retention.py`) clears an order 90 days after it closed on
+delivery, or after it was cancelled: it deletes `photo/`, `versions/` and `proofs/` and the one-off product
+Printify made for the order, keeps `order.json`, `events.jsonl`, the run records and
+`print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
+`core/application/backup_rewrites.py` to have the backup rewrite those folders out of
+its snapshots; the requests wait in `.state/backup-rewrites.json` (ADR-0063).
+
+**The scheduler**. `core/application/scheduler.py` runs one APScheduler
+`BackgroundScheduler` with an in-memory job store, started in the FastAPI
+lifespan after the other services and stopped right after the job gate
+(ADR-0067). `create_app` takes a `timed_jobs` factory, called with the
+workspace and the app's `ClientFactories`, and none by default, so an app built
+in a test starts no thread; `etsy-listings ui` passes custom orders' seven
+(`core/application/custom_design_jobs.py`): receipt intake, Printify order
+status and tracking, deadlines, the design-run queue, print files, blocked-run
+retry and retention, each a named function whose body the feature fills. Each job's last
+completed run persists in `.state/schedule.json`. At start a job that never
+ran, or whose interval passed while the server was down, runs once (APScheduler
+coalesces, so it is once, not once per missed interval); the rest wait out what
+is left of theirs. The clock is injected and alone decides what is due, while
+APScheduler counts the wait on the wall clock. Every run waits in
+`JobGate.wait_admit`, so a backup or restore pauses it; one the stopping gate
+drops is not recorded and runs at the next start. A failing job is logged, is
+not recorded as completed and runs again on its next interval; the other jobs
+are unaffected. A late run still runs once (`misfire_grace_time` is off).
+`Scheduler.run_now` runs a job in the caller's thread through the same gate,
+after any run of it already going (a lock per job keeps the two apart), and
+answers whether it completed. The backup coordinator keeps its own loop.
+
+**Intake**. The `etsy_receipts` job runs `core/application/orders/intake.py`.
+It finds the `kind: custom` listings by the Etsy id in their lockfile, then
+lists the shop's receipts changed since `.state/etsy-receipts.json` records
+(less an hour's overlap; 30 days on the first run). A paid receipt with a
+transaction on one of them becomes `orders/<receipt>/`: each photo answer is
+downloaded from its public `i.etsystatic.com` URL into `photo/<n>.jpg`, then
+`transitions.intake` writes `order.json`, which is the commit point. Answers
+match our question ids through the Etsy question ids each deploy recorded in
+`generated.yaml`, so an order placed before a rewording still matches; an id no
+deploy recorded falls back to the question's text, and an answer that matches
+nothing is kept in a warning. Intake appends the Order placed event and the
+buyer's checkout note, then requests the photo-check run. A receipt that fails
+holds the watermark at its own timestamp and is read again; an order a crash
+left at `paid` gets what it lacks next run. A cancelled or fully refunded
+receipt cancels its order through the transition table, which records
+`printify_cancel_needed` when Printify may hold it; one already in production
+is flagged to the seller instead.
+
+**Design runs**. Generation, photo checks, edits and reply classification run
+as T3 Code sessions of one skill, `custom-order-design` (ADR-0065).
+`core/clients/t3.py` runs `t3 thread start <project> - --output-schema … --wait
+--json` through the injected `CliHost` with the brief on stdin, and reads spike
+10's answers: exit 0 with the schema output, 1 a failed run, 2 an agent that
+stopped to ask, and "No running T3 Code server" for T3 not running. The answer
+carries `threadId` but no link, so the client reads it from `t3 thread show <id>
+--json`; `t3` has no command to stop a thread, so a stopped run leaves its
+thread running in T3 Code.
+`core/application/orders/design_runs.py` is the queue. Each run is a folder,
+`runs/<receipt>-<n>/` with `run.json` (its state), `brief.txt` and
+`budget.json` (generations, spend, the version cap and the listing's models),
+so the queue is the order folders and nothing is held only in memory. The
+`design_runs` job tends every order each minute: a run a previous server left
+`running` is queued again, a run whose order moved on (cancelled on Etsy) is
+dropped or its process stopped, an order in `photo_check` or `generating` with
+no run in hand gets one, and queued runs start on their own threads while fewer
+than `design_runs.max_concurrent` run. A run's deadline is
+`timeout_minutes`; past it the host kills the process tree. A finished run
+appends an `agent_run` event (thread, link, summary, spend and the versions
+`add-version` saved) and moves the order on through the transition table; exit
+2 leaves it waiting with the thread to open; T3 not running blocks it
+(`t3_not_running`, retried by the hourly `blocked_retry` job); a failed or
+timed-out run blocks it as `run_failed`, which waits for the seller's retry.
+A custom listing's samples (pretend orders on the Customisation tab) live in
+`listings/<name>/samples/<id>/` (`sample.json` with the answers and the latest
+run's proofs, the photo, `proofs/`), kept out of the listing's media files.
+**Generate** queues one `samples` run, `samples/runs/samples-<listing>-<n>/`,
+which the same queue starts beside order runs
+(`core/application/orders/samples.py`); the agent saves each proof with
+`add-version --sample`, and the run's end changes no status.
+Model providers (Kie, Kittl) live in the skill, not the app
+(`.claude/skills/custom-order-design/`): its `kie_designs.py` reserves each
+generation in the run's `ledger.jsonl` and refuses one past `budget.json`'s
+generations, spend or models, and the run reports the ledger's spend in its
+output. The output schema the app passes,
+`core/application/resources/design-run.schema.json`, is the only copy; the
+skill's examples are tested against it. The agent changes
+an order only through `core/application/orders/agent_api.py`, which
+`etsy-listings design context|check|add-version|log|print-file|photo-crop`
+(`cli/design.py`, an HTTP client opening no workspace) reaches over
+`/api/design-runs/{run}/…` (`server/api/design_runs.py`), so the server stays
+the only writer; nothing there changes status, sends a message or touches
+Printify. `add-version` refuses a model outside the run's `budget.json` and a
+run past its version cap, and runs `core/imaging/checks.py` (key colour left,
+clear of the edge, 2K), keeping a failure in the version's warning. A run that
+stopped to ask still takes writes, since the seller answers in its thread; the
+first records `resumed_at`. `photo-crop` saves the crop and the `needs_photo`
+sentence on the run, which its end applies through `photo_checked`.
+The Design editor's *Work on this with an agent* opens the same skill with
+`T3Client.open_thread` (`thread start` without `--wait` or an output schema)
+as an `interactive` run: the queue never starts or ends it and the order's
+status stays, but it takes writes like a running run until the buyer approves
+or the order is cancelled, and its `agent_run` event at the start carries the
+thread's link.
+
+**Print files**. The `print_files` job runs
+`core/application/orders/fulfilment.py` each minute on every `approved` order
+(technical design, *Print files and fulfilment*, steps 1 to 3). It upscales the
+approved version 4x with realesrgan-ncnn-vulkan (`core/imaging/realesrgan.py`,
+ADR-0068), cuts out the key colour (`core/imaging/cutout.py`, which the
+etsy-research-design skill's `generate_designs.py` imports) and checks the
+result with `checks.print_gate_problems`: the print-file checks plus a
+semi-transparency share under `custom_designs.print_files.semi_transparent_limit`
+(2.5%, which lets engraving hatching through). A passing file becomes
+`print/print.png` and the order moves to `finishing`; a failed step blocks it
+as `print_file` with the step's sentence, and **Retry now** returns it to
+`approved` for the next tick. A `print/supplied.png` from `design print-file`
+skips the upscale and cutout. The binary is provisioned like restic (below):
+xinntao's v0.2.5.0 release pinned by SHA-256 for Windows, macOS and Linux, each
+model file checked against its own digest, installed under
+`<home>/.etsy-listings/realesrgan-ncnn-vulkan/` on first use, or named by
+`ETSY_LISTINGS_REALESRGAN_BINARY` with its `models/` beside it. It runs through
+the `CliHost` and needs a Vulkan GPU: it has no CPU path
+(`docs/features/customizable-designs-20261201/upscaler-spike.md`).
+
+**Printify orders and shipping**. The same tick then runs step 4
+(`core/application/orders/printify_orders.py`) on every `finishing` order: it
+reads the receipt's address with `getShopReceipt`, uploads `print/print.png`,
+and creates the Printify order with `external_id` = receipt id, the garment
+profile's blueprint and provider (never Printify Choice's pick) and the
+upload's `preview_url` as the print area. Nothing calls `send_to_production`:
+the seller approves the order in Printify. `printify_create_started` is written
+before the create, so a run after a timeout or a crash lists the shop's orders
+by external id before creating again. A refusal blocks the order as `printify`;
+a timeout or a 5xx leaves it for the next tick. A cancelled order with
+`printify_cancel_needed` has its on-hold order cancelled there, and one already
+in production is flagged. The hourly `printify_orders` job
+(`core/application/orders/shipping.py`) reads each on-hold, in-production and
+shipped order's Printify order: the seller's approval moves it to
+`in_production`, each distinct tracking number goes to Etsy once with
+`createReceiptShipment` and the carrier map (a number the receipt already
+shows is recorded, not posted again), and every package delivered closes it.
+The Next card's **Approve in Printify** opens the store's order list searched
+by Printify's order number, `<store id>.<n>`, since Printify has no
+documented per-order page.
+
+**The orders API**. `server/api/orders.py` serves the Custom orders page and
+the order page: `GET /api/orders` lists each order with its presentation, the
+needs-you count and when `etsy_receipts` last completed, `POST /api/orders/sync`
+(**Sync orders**) runs that job now and answers the same list, and
+`GET /api/orders/{receipt}` returns the snapshot, the presentation, the
+timeline (`events.jsonl`), the order's runs, and from the listing its
+questions and proof mockup. Intake keeps Etsy's expected ship date as
+`ship_by`. A finished generate or edit run makes the first version it saved
+current. Its actions
+change status only through `transitions`: picking the current version
+(`version_picked`), *Not right?* on a buyer message (`reply_classified` again,
+recorded as an `app` event naming the message, since the log is append-only),
+an edit or generate run with the seller's notes and budget
+(`design_runs.request_run`), **Retry now** (`design_runs.retry`, which the
+hourly `blocked_retry` shares: a run T3 never started is queued again, a
+failed one is replaced by a run with its job, notes and budget), and finishing
+a run that stopped to ask and then resumed in its thread, which ends it through
+the queue's own end-of-run path on what it saved. The order's own mockup is a
+plain snapshot update, locked once approved and while blocked. The queue's
+minute tick starts any run these queue. `GET /api/orders/{receipt}/events` is
+`sse.event_stream` over the events log, polled five times a second; a frame's
+id is the event's place in the log, so `Last-Event-ID` replays the rest, and
+the stream ends once the order is closed or cancelled. Each version
+`add-version` saves and each `log` line is also an `app` event with `run` and
+`step`, so a run's progress reaches the page while it works.
+`GET /api/orders/{receipt}/images/{path}/file|thumbnail` serves pictures under
+the order's `photo/` and `versions/` only (`Workspace.order_image`).
+
+**The order pages**. `/orders` (`CustomOrdersPage`) and `/orders/:receipt`
+(`OrderPage`, parts in `src/ui/src/pages/orders/`) read the orders API. The
+order page follows its order's stream from the last event it loaded and loads
+the page again on each event, numbering loads so a slow answer never replaces
+a newer one. A status event, or an action the page took, announces that the
+orders changed, and the list and the nav's needs-you badge (`useOrderList`)
+load again then and whenever the window regains focus. Send buttons open the
+receipt on Etsy; nothing on the page sends there.
+
+**The mockup picker**. `src/ui/src/mockups/` holds what the Listing Images
+tab shares with the custom-design screens: `TemplateLocator` and
+`TemplateRow` (label search, "N of M templates", a template's row) and
+`PreviewPane` (the preview with *Adjust position*, driven by
+`usePositioning`, which edits a positions map through a callback rather than
+a listing). `MockupPicker` composes them for a listing's proof mockup and an
+order's own mockup; its value has the shape of `ProofMockup`, so `null` in
+order mode is the listing's. Its pictures come from `GET /api/mockup-preview`
+(`server/api/mockup_previews.py`): one design file, named by its workspace
+path and allowed only where `Workspace.mockup_design` says (an order's
+`photo/` and `versions/` through `order_image`, or a listing's own images,
+where its samples live), on a template at a colour
+and a `template_positions`-shaped position, through `saved_scene`; `/artwork`
+serves the file as Position mode draws it under a drag.
+
+**The Chrome extension** (`src/browser-extension/chrome/`, its own npm package). A local
+client of the app (ADR-0066): its service worker is the only part that talks to the app,
+unauthenticated like the rest of the app, through `/api/extension/*`, typed from the SPA's
+generated OpenAPI schema so a changed endpoint breaks its type check. Every Etsy selector
+is in `src/etsy/selectors.ts`. The content script renders the panel in a shadow root on a
+conversation; *Insert proof* attaches through Etsy's file input and fills the reply box,
+and the seller presses Send. The next capture reports a seller message the worker hasn't
+seen to `/sent`, with the inserted kind, before posting the thread to `/messages`. The
+hourly check reads unread conversations in a background tab and marks them unread again.
+`scripts/frontend_gate.py build` builds it after the SPA (`scripts/build_extension.py`:
+Vite into a staging folder, stamped, swapped into the install folder; never on CI), and
+the worker reloads itself when `/api/extension/version` differs from its manifest.
+
+**The extension API** (`server/api/extension.py`). `GET /api/extension/version`
+reads the built extension's stamp from its install folder
+(`core/browser_extension.py`: `~/.etsy-listings/browser-extension/chrome`, a
+`create_app(extension_dir=…)` seam for tests), and every other route refuses a
+request whose `X-Extension-Version` differs with 409, so a stale extension
+reloads instead of writing. CORS allows only the pinned extension origin.
+`GET /api/extension/orders/{receipt}` is the panel: the message *Insert* fills
+(the kind the Next card handed off in the Etsy URL's `#studio-assist=<kind>`,
+else a drafted reminder or printing notice not yet sent, else the status's),
+the design and proof-mockup URLs, and the buyer's latest reply as the app read
+it (`core/application/orders/panel.py`). `POST /messages` records captured
+messages once by Etsy message id and queues a `classify` run for new buyer
+messages on an order waiting on the buyer. `orders/buyer_replies.py` owns a
+reply from there: capture, whether it is still unread (its classify run in
+hand), and applying a reading, the classify run's (design runs hand it the
+run's output) or the seller's *Not right?*: the reply transition and, for
+changes within the free revisions, an `edit` run on the change notes. It asks
+for runs through a small `ReplyRuns` port that `design_runs.QueuedReplyRuns`
+fills, so its tests need no T3 Code or queue threads. A reading is an `app`
+event naming the messages, since messages are never rewritten.
+`POST /sent` applies what the seller sent once: a proof runs `proof_sent` from
+Etsy's send time and keeps `proofs/<n>/` (`orders/proofs.py`). `POST /health`
+keeps the last capture report in `.state/extension-health.json` and raises an
+alert when a capture read nothing, which `GET /api/orders` carries to the Custom
+orders page. The `deadlines` job
+(`orders/deadlines.py`) drafts the reminder at the stated reply time and
+approves the latest proof with a printing notice at the print-anyway time.
 
 ## Workspace references and media ownership
 
@@ -1523,14 +1813,16 @@ then the `backup.restic_binary` setting, then restic 0.19.1 pinned by the
 SHA-256 of its Windows amd64 and Linux amd64 release files. Only `backup init`
 installs the pinned release. It downloads into a staging directory beside
 `<home>/.etsy-listings/restic/0.19.1/`, checks the digest, unpacks and renames
-the directory into place, and removes the staging directory on any failure.
-Import Linter admits only `binary.py` to `installation.py`.
+the directory into place, and removes the staging directory on any failure
+(`core/pinned_release.py`, which the upscaler's pinned binary shares). Import
+Linter admits only `binary.py` to `installation.py`.
 
 `core/backup/repository.py`'s `Repository` is the seam between the backup's
 application modules and restic. Its operations are the backup's own: `init`,
 `snapshots` (with or without a lock), `back_up` a folder with excludes
 (reporting `BackupFigures`, returning a `BackupSummary` whose warnings name
-unreadable files), `forget` by the retention, `prune`, `check` (a
+unreadable files), `forget` by the retention, `prune`, `rewrite` every snapshot
+without the paths some excludes match, `check` (a
 `RepositoryCheck`), `restore` a snapshot into a target (reporting
 `RestoreProgress`), and `verify_password`. Every operation that takes `cancel`
 checks it before it starts. No application module knows a subcommand, flag,
@@ -1579,8 +1871,11 @@ recorded.
 
 `core/application/backup_run.py`'s `BackupRunner.run` is one backup. Given the
 server's `JobGate`, it pauses, waits for work in flight, and resumes jobs as
-soon as `restic backup` ends, whether it succeeded or not. `forget`, and the
-weekly `prune` and `check`, run after the resume. The CLI's `backup run`
+soon as `restic backup` ends, whether it succeeded or not. `forget`, any rewrite the
+custom orders' retention asked for (`restic rewrite --forget --exclude`, drained from
+`.state/backup-rewrites.json` so deleted buyer data leaves the snapshots before the
+prune), and the weekly `prune` and `check`, run after the resume. A restore holding the
+repository skips them all and leaves the requests for the next run. The CLI's `backup run`
 passes no gate. A failed or interrupted check blocks copying and repair until
 the repository passes a check. `EXCLUDES` leaves out the temporary names the app's own
 writers use, and `tests/core/behaviour/test_backup_excludes.py` fails when a

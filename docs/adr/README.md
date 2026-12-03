@@ -80,3 +80,9 @@ so the trade-off remains visible.
 | 0060 | [Back up the workspace with restic from the app](0060-back-up-the-workspace-with-restic-from-the-app.md) | 2026-11-23 |
 | 0061 | [Group backup retention by workspace ID](0061-group-backup-retention-by-workspace-id.md) | 2026-11-24 |
 | 0062 | [Keep Printify's placement unless the listing pins one](0062-keep-printify-placement-unless-the-listing-pins-one.md) | 2026-12-01 |
+| 0063 | [Keep custom orders as workspace records](0063-keep-custom-orders-as-workspace-records.md) | 2026-12-02 |
+| 0064 | [Deploy custom listings through their own stage set](0064-deploy-custom-listings-through-their-own-stage-set.md) | 2026-12-02 |
+| 0065 | [Run design work as T3 agent sessions](0065-run-design-work-as-t3-agent-sessions.md) | 2026-12-02 |
+| 0066 | [Ship a Chrome extension as a local client](0066-ship-a-chrome-extension-as-a-local-client.md) | 2026-12-02 |
+| 0067 | [Run timed jobs with APScheduler](0067-run-timed-jobs-with-apscheduler.md) | 2026-12-02 |
+| 0068 | [Upscale print files with a pinned realesrgan-ncnn-vulkan](0068-upscale-print-files-with-pinned-realesrgan-ncnn-vulkan.md) | 2026-12-02 |

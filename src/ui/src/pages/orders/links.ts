@@ -1,0 +1,29 @@
+import type { NextAction, OrderPage } from "../../api/orders";
+
+type Tracking = OrderPage["order"]["tracking"][number];
+
+type MessageKind = NonNullable<NextAction["message"]>;
+
+/** The receipt on Etsy, where the seller messages the buyer. A send names the message in the
+ * fragment, which Etsy never sees, for the extension's panel to fill. */
+export function etsyOrderUrl(receipt: number, message?: MessageKind | null): string {
+  const url = `https://www.etsy.com/your/orders/sold?order_id=${receipt}`;
+  return message ? `${url}#studio-assist=${message}` : url;
+}
+
+export const PRINTIFY_ORDERS_URL = "https://printify.com/app/orders";
+
+/** Keyed by the carrier names the app gives Etsy. */
+const TRACKERS: Record<string, (number: string) => string> = {
+  UPS: (n) => `https://www.ups.com/track?tracknum=${n}`,
+  USPS: (n) => `https://tools.usps.com/go/TrackConfirmAction?tLabels=${n}`,
+  FedEx: (n) => `https://www.fedex.com/fedextrack/?trknbr=${n}`,
+  DHL: (n) => `https://www.dhl.com/global-en/home/tracking.html?tracking-id=${n}`,
+};
+
+/** The latest parcel on its carrier's site; otherwise Etsy's receipt shows the tracking. */
+export function trackingUrl(receipt: number, tracking: Tracking[]): string {
+  const latest = tracking.at(-1);
+  const tracker = latest && TRACKERS[latest.carrier];
+  return tracker ? tracker(encodeURIComponent(latest.number)) : etsyOrderUrl(receipt);
+}

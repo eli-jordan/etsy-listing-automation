@@ -349,6 +349,52 @@
     min-height: 46px;
     justify-content: center;
   }
+  /* Custom designs: the two tabs scroll sideways, the cards stack, and the fields are tall
+     enough to tap. */
+  .cds-head__title {
+    font-size: 22px;
+  }
+  .cds-card {
+    padding-inline: var(--space-4);
+  }
+  .cds-row {
+    gap: var(--space-3);
+  }
+  .cds-row__hint {
+    font-size: 12.5px;
+  }
+  .cds-unit {
+    min-height: 44px;
+  }
+  .cds-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cds-rev {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cds-t3__gaps {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cds-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .cds-seg .seg-opt {
+    justify-content: center;
+    min-height: 44px;
+  }
+  .cds-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--space-3));
+    padding-inline: var(--space-3);
+  }
+  .cds-tab {
+    flex: none;
+    min-height: 44px;
+  }
 }
 
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference),

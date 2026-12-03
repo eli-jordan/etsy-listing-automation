@@ -50,8 +50,11 @@ export async function patchListing(
   return withTuples<ListingDetail>(data);
 }
 
-export async function getListingDraft(): Promise<ListingDetail> {
-  const { data, error } = await api.GET("/api/listing-draft");
+/** `custom`: a draft with `kind: custom` and the default proofs (`?kind=custom`). */
+export async function getListingDraft(kind: "stock" | "custom" = "stock"): Promise<ListingDetail> {
+  const { data, error } = await api.GET("/api/listing-draft", {
+    params: { query: { kind } },
+  });
   if (error || !data) throw new ListingsApiError("could not start a new listing");
   return withTuples<ListingDetail>(data);
 }
@@ -87,6 +90,19 @@ export async function renameListing(name: string, newName: string): Promise<List
   });
   if (error || !data) throw new ListingsApiError(`could not rename ${name} to ${newName}`);
   return withTuples<ListingDetail>(data);
+}
+
+/** A custom listing whose draft was deleted on Etsy: **Create it again** (the next deploy makes
+ * a new draft) or **Unlink** (it stays here, undeployed, with its Etsy ids cleared). */
+export async function relinkDeletedListing(
+  name: string,
+  choice: "recreate" | "unlink",
+): Promise<void> {
+  const { error } = await api.POST("/api/listings/{name}/deleted-on-etsy", {
+    params: { path: { name } },
+    body: { choice },
+  });
+  if (error) throw new ListingsApiError(detailMessage(error, `could not ${choice} ${name}`));
 }
 
 export async function listGarmentProfiles(): Promise<GarmentProfileSummary[]> {

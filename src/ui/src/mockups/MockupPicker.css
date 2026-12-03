@@ -1,0 +1,33 @@
+/* The mockup picker: only what the Listing Images classes don't already cover. */
+.mockup-picker {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+.mockup-picker .locator {
+  align-self: start;
+}
+.mockup-picker .loc-tmpl__body > * + * {
+  margin-top: var(--space-2);
+}
+.loc-tmpl--dimmed .loc-tmpl__mini img {
+  opacity: 0.45;
+}
+.loc-tmpl--dimmed .loc-tmpl__name {
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.cchip--none {
+  opacity: 0.45;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+/* The read-only picker: the fieldset only disables, it takes no room of its own. */
+.mockup-picker__fields {
+  display: contents;
+}
+.mockup-picker__locked {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-200);
+  font-size: 13.5px;
+}

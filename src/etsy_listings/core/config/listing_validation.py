@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from dataclasses import field as dataclass_field
 from pathlib import Path
 from types import MappingProxyType
-from typing import Literal, NamedTuple
+from typing import Final, Literal, NamedTuple
 
 from PIL import Image, UnidentifiedImageError
 
@@ -18,12 +19,14 @@ from etsy_listings.core.config.artwork import (
     resolve,
     slot_users,
 )
+from etsy_listings.core.config.custom_listing import PROOF_MODELS, VARIABLE, CustomListing
 from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.listing import Listing, TemplateMediaEntry
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import ProbeFailure, VideoFacts
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
+from etsy_listings.core.garment_shape.facts import garment_shape
 from etsy_listings.core.render.config import AnyTemplate, BoundingBox, MultipleTemplate
 from etsy_listings.core.render.positions import Pose, decompose
 
@@ -31,7 +34,7 @@ Severity = Literal["block", "warn", "info"]
 """``info`` is a note about what Etsy will do, not a problem with the listing
 -- the one today is that Etsy strips a video's sound. The banner shows
 it quietly and `engine/stages/gates.py` never refuses on it."""
-Tab = Literal["variants", "pricing", "images", "details"]
+Tab = Literal["variants", "pricing", "images", "details", "customisation"]
 
 Production = Listing | ListingTemplate
 """What the production checks read: the fields a listing and a listing
@@ -257,6 +260,28 @@ def _check_garment_profile_exists(
     ]
 
 
+CUSTOM_T_SHIRTS_ONLY: Final = "Custom designs work on T-shirts only for now"
+
+
+def check_custom_garment(kind: str, garment_profile: str, profile: GarmentProfile) -> list[Issue]:
+    """A custom listing is created in its garment shape's Etsy category with its sizes, so a
+    hoodie, a mug or a sticker would deploy as a T-shirt."""
+    if kind != "custom" or garment_shape(profile) is not None:
+        return []
+    title = profile.blueprint.title
+    what = f"is a {title}" if title else f"({profile.blueprint}) has no blueprint title saying"
+    return [
+        Issue(
+            "block",
+            "variants",
+            _GARMENT_PROFILE_WHERE,
+            f"{CUSTOM_T_SHIRTS_ONLY}: garment profile {garment_profile!r} {what}, and a custom "
+            "listing goes on Etsy in the T-shirts category with T-shirt sizes. Choose a T-shirt "
+            "garment profile.",
+        )
+    ]
+
+
 def check_price_source(*, pricing_plan: str | None, priced_sizes: bool) -> list[Issue]:
     if pricing_plan is not None or priced_sizes:
         return []
@@ -455,11 +480,78 @@ def _check_template_tones(template: ListingTemplate, profile: GarmentProfile) ->
     return _unclassified_issue("warn", template.garment_profile, unclassified)
 
 
+@dataclass(frozen=True)
+class SampleFacts:
+    """What the gallery checks need of one of a custom listing's samples."""
+
+    label: str
+    proofs: frozenset[str]
+
+
+NO_SAMPLES: Final[Mapping[str, SampleFacts]] = MappingProxyType({})
+
+_GALLERY_WHERE = "Listing Images"
+
+
+def _scene_name(entry: TemplateMediaEntry) -> str:
+    return entry.template if entry.colour is None else f"{entry.template} · {entry.colour}"
+
+
+def _sample_issue(entry: TemplateMediaEntry, samples: Mapping[str, SampleFacts]) -> str | None:
+    """Why ``entry`` prints no sample's proof, or ``None`` when it prints one."""
+    scene = _scene_name(entry)
+    choice = entry.sample
+    if choice is None:
+        return f"Choose a sample for {scene}"
+    found = samples.get(choice.id)
+    if found is None:
+        return f"Sample {choice.id} was removed: choose another sample for {scene}"
+    if choice.proof not in found.proofs:
+        return (
+            f"{found.label}'s proof {choice.proof} is gone, made again since: choose a proof "
+            f"for {scene}"
+        )
+    return None
+
+
+def check_gallery_samples(
+    listing: Listing, samples: Mapping[str, SampleFacts] = NO_SAMPLES
+) -> list[Issue]:
+    """A custom listing has no design file, so each mockup photo prints one of its samples'
+    proofs (interactions, *Listing Images*). Its own photos need none."""
+    mockups = [entry for entry in listing.media if isinstance(entry, TemplateMediaEntry)]
+    if not mockups:
+        return []
+    if not any(facts.proofs for facts in samples.values()):
+        step = (
+            "Generate proofs for the samples on the Customisation tab"
+            if samples
+            else "Add a sample on the Customisation tab and generate its proofs"
+        )
+        return [
+            Issue(
+                "block",
+                "images",
+                _GALLERY_WHERE,
+                f"Mockup photos print a sample's proof, and this listing has none yet. {step}, "
+                "or use your own photos.",
+            )
+        ]
+    problems = (_sample_issue(entry, samples) for entry in mockups)
+    return [
+        Issue("block", "images", _GALLERY_WHERE, problem)
+        for problem in dict.fromkeys(problem for problem in problems if problem is not None)
+    ]
+
+
 def check_artwork(
     listing: Listing,
     profile: GarmentProfile | None,
     templates: Mapping[str, TemplateInfo],
+    samples: Mapping[str, SampleFacts] = NO_SAMPLES,
 ) -> list[Issue]:
+    if listing.kind == "custom":
+        return check_gallery_samples(listing, samples)
     design = listing.design
     if representative(design) is None:
         return [
@@ -759,6 +851,130 @@ class CheckInputs:
     """The caller's failed ``settings.yaml`` read; positions are then refused
     with it rather than checked against defaults."""
     listing_name: str = ""
+    style_reference: Path | None = None
+    """A custom listing's ``style_reference`` resolved in the workspace, or
+    ``None`` when it does not resolve."""
+    samples: Mapping[str, SampleFacts] = NO_SAMPLES
+    """A custom listing's samples by id, which its mockup photos print."""
+
+
+MAX_QUESTIONS: Final = 5
+"""Etsy's limit on personalization questions (design.md, *Custom listing*)."""
+MAX_PHOTO_QUESTIONS: Final = 1
+"""Etsy allows one upload question (interactions.md, *Inputs*)."""
+MAX_PROOFS: Final = 4
+"""interactions.md, *Outputs*: at least one proof, and four is the most."""
+
+_CUSTOMISATION = "Customisation"
+_QUESTIONS_WHERE = "Customisation › Buyer questions"
+_BRIEF_WHERE = "Customisation › Style brief"
+_REFERENCE_WHERE = "Customisation › Style reference"
+_PROOFS_WHERE = "Customisation › Proofs per order"
+_MOCKUP_WHERE = "Customisation › Proof mockup"
+_PLACEHOLDER = re.compile(r"\{(" + VARIABLE.pattern + r")\}")
+
+
+def _custom_issue(where: str, message: str) -> Issue:
+    return Issue("block", "customisation", where, message)
+
+
+def _check_questions(custom: CustomListing) -> list[Issue]:
+    issues: list[Issue] = []
+    count = len(custom.questions)
+    if count > MAX_QUESTIONS:
+        issues.append(
+            _custom_issue(
+                _QUESTIONS_WHERE,
+                f"{count} questions; Etsy allows at most {MAX_QUESTIONS}. Delete "
+                f"{count - MAX_QUESTIONS}.",
+            )
+        )
+    photos = sum(question.type == "photo" for question in custom.questions)
+    if photos > MAX_PHOTO_QUESTIONS:
+        issues.append(
+            _custom_issue(
+                _QUESTIONS_WHERE,
+                f"{photos} photo questions; Etsy allows one photo upload per listing.",
+            )
+        )
+    return issues
+
+
+def _check_brief(custom: CustomListing) -> list[Issue]:
+    filled = {question.fills for question in custom.questions}
+    unfilled = dict.fromkeys(
+        name for name in _PLACEHOLDER.findall(custom.brief) if name not in filled
+    )
+    return [
+        _custom_issue(
+            _BRIEF_WHERE,
+            f"The brief uses {{{name}}}, but no question fills it. Add a question that "
+            f"fills {name}, or take {{{name}}} out of the brief.",
+        )
+        for name in unfilled
+    ]
+
+
+def _check_style_reference(custom: CustomListing, resolved: Path | None) -> list[Issue]:
+    ref = custom.style_reference
+    if ref is None or (resolved is not None and resolved.is_file()):
+        return []
+    return [_custom_issue(_REFERENCE_WHERE, f"Style reference not found: {ref}.")]
+
+
+def _check_proofs(custom: CustomListing) -> list[Issue]:
+    issues: list[Issue] = []
+    count = len(custom.proofs)
+    if not 1 <= count <= MAX_PROOFS:
+        issues.append(
+            _custom_issue(
+                _PROOFS_WHERE,
+                f"{count} proofs per order; each order needs at least one and at most "
+                f"{MAX_PROOFS}.",
+            )
+        )
+    known = ", ".join(PROOF_MODELS)
+    unknown = dict.fromkeys(p.model for p in custom.proofs if p.model not in PROOF_MODELS)
+    issues += [
+        _custom_issue(_PROOFS_WHERE, f"Unknown model {model!r}; choose one of {known}.")
+        for model in unknown
+    ]
+    return issues
+
+
+def _check_proof_mockup(
+    custom: CustomListing, templates: Mapping[str, TemplateInfo]
+) -> list[Issue]:
+    mockup = custom.proof_mockup
+    if mockup is None or mockup.template in templates:
+        return []
+    return [
+        _custom_issue(
+            _MOCKUP_WHERE, f"Mockup template {mockup.template!r} does not exist in this workspace."
+        )
+    ]
+
+
+def check_customisation(listing: Listing, inputs: CheckInputs) -> list[Issue]:
+    """The customisation tab's issues. A stock listing has none: a ``custom:`` block it
+    carries is the setup kept from when it designed per order, unused until it does again."""
+    custom = listing.custom
+    if listing.kind == "stock":
+        return []
+    if custom is None:
+        return [
+            _custom_issue(
+                _CUSTOMISATION,
+                "A custom listing needs a custom: block with its brief, questions and proofs.",
+            )
+        ]
+    return [
+        *_check_questions(custom),
+        *_check_brief(custom),
+        *_check_style_reference(custom, inputs.style_reference),
+        *_check_proofs(custom),
+        *_check_proof_mockup(custom, inputs.templates),
+    ]
 
 
 def _check_positions(listing: Listing, inputs: CheckInputs) -> list[Issue]:
@@ -784,13 +1000,15 @@ def check_listing(
     garment_profile, templates = inputs.garment_profile, inputs.templates
     issues: list[Issue] = []
     issues += _check_garment_profile_exists(listing, inputs.garment_profile_names)
-    issues += check_artwork(listing, garment_profile, templates)
+    issues += check_artwork(listing, garment_profile, templates, inputs.samples)
     issues += _check_colours_enabled(listing)
     issues += _check_price_source(listing)
     issues += _check_media_present(listing)
     issues += _check_copy(listing, description_ref_error=inputs.description_ref_error)
     if garment_profile is not None:
-        issues += _check_design(design_paths, garment_profile)
+        issues += check_custom_garment(listing.kind, listing.garment_profile, garment_profile)
+        if listing.kind != "custom":  # each custom order prints its own file, not this one
+            issues += _check_design(design_paths, garment_profile)
         issues += _check_printify_variant_limit(listing, garment_profile)
     issues += _check_template_kind_colour_match(listing, templates)
     issues += _check_variation_images(listing)
@@ -803,6 +1021,7 @@ def check_listing(
             issues += check_prepared_maps(name, info.preparation_error)
     issues += check_videos(inputs.videos)
     issues += _check_tags(listing)
+    issues += check_customisation(listing, inputs)
     if published is not None:
         issues += check_lifecycle_verb(listing.lifecycle, published=published)
     return issues

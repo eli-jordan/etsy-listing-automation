@@ -84,11 +84,6 @@ def test_the_print_file_is_transparent_and_full_size(
     assert tuple(pixels[2500, 2250][:3]) == RED
 
 
-def test_a_green_tint_is_taken_off_the_artwork(designs: ModuleType) -> None:
-    tinted = np.array([[[180, 210, 60]]], dtype=np.uint8)
-    assert designs.despill(tinted, GREEN).tolist() == [[[180, 180, 60]]]
-
-
 def test_a_background_that_is_not_the_key_colour_is_refused(
     designs: ModuleType, tmp_path: Path
 ) -> None:

@@ -8,6 +8,7 @@ import * as settingsApi from "../../../api/workspaceSettings";
 import { BackupStatusProvider } from "../../../shell/BackupStatusProvider";
 import { BACKUP_ICLOUD, BACKUP_REPOSITORY, backupsMissing, backupsOn } from "../../../test/backup";
 import { AdminPage } from "../AdminPage";
+import { CUSTOM_DESIGNS_FIELDS } from "../../../test/customDesigns";
 
 /* Workspace-backup plan, PR 8: the missing-repository banner's Create a new
    repository and Connect an existing repository (spec, *Missing
@@ -37,6 +38,7 @@ beforeEach(() => {
     default_weights: weights,
     step_limit_minutes: 5,
     run_limit_minutes: 20,
+    ...CUSTOM_DESIGNS_FIELDS,
     backup: { repository: REPO, destinations: [], interval_hours: 12 },
   });
   vi.spyOn(settingsApi, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1, providers: {} });

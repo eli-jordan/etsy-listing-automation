@@ -14,6 +14,7 @@ from etsy_listings.core.application.refusals import (
     SettingsRevisionConflictError,
     field_errors_of,
 )
+from etsy_listings.core.config.custom_designs import RETIRED_KEYS
 from etsy_listings.core.config.errors import ConfigLoadError, parse_yaml
 from etsy_listings.core.config.market_weights import METRICS, MarketWeights
 from etsy_listings.core.config.settings import Settings
@@ -31,6 +32,9 @@ PROVIDERS = "ai.providers"
 STEP_LIMIT = "ai.step_limit_minutes"
 RUN_LIMIT = "ai.run_limit_minutes"
 TEMPLATE_POSITIONS = "template_positions"
+CUSTOM_DESIGNS = "custom_designs"
+"""The Custom designs panel's section; like :data:`TEMPLATE_POSITIONS`, a save names part of
+it and only the leaves it changes are written."""
 BACKUP = "backup"
 BACKUP_REPOSITORY = "backup.repository"
 """Not editable from Setup; written by the missing-repository actions."""
@@ -50,6 +54,7 @@ EDITABLE_KEYS: tuple[str, ...] = (
     STEP_LIMIT,
     RUN_LIMIT,
     TEMPLATE_POSITIONS,
+    CUSTOM_DESIGNS,
     BACKUP_DESTINATIONS,
     BACKUP_INTERVAL,
     BACKUP_RETENTION,
@@ -130,8 +135,18 @@ def _refuse_shape(changes: Mapping[str, object], editable: tuple[str, ...]) -> N
         refused[WEIGHTS] = problem
     if TEMPLATE_POSITIONS in changes and not isinstance(changes[TEMPLATE_POSITIONS], Mapping):
         refused[TEMPLATE_POSITIONS] = "give the limits as scale, offset and rotation"
+    if CUSTOM_DESIGNS in changes:
+        refused.update(_custom_designs_shape(changes[CUSTOM_DESIGNS]))
     if refused:
         raise InvalidSettingsEditError(refused)
+
+
+def _custom_designs_shape(custom: object) -> dict[str, str]:
+    if not isinstance(custom, Mapping):
+        return {CUSTOM_DESIGNS: "give the custom_designs values to change"}
+    return {
+        f"{CUSTOM_DESIGNS}.{key}": "no longer a setting" for key in RETIRED_KEYS if key in custom
+    }
 
 
 def _edited(path: Path, source: bytes, changes: Mapping[str, object]) -> tuple[bytes, Settings]:
@@ -159,17 +174,21 @@ _SEQUENCE_KEYS: dict[tuple[str, ...], str] = {
 }
 
 
+_SECTIONS = (TEMPLATE_POSITIONS, CUSTOM_DESIGNS)
+
+
 def _leaf_changes(changes: Mapping[str, object], original: Settings) -> dict[str, object]:
-    """A limits leaf the file does not hold yet is written, so validation can name it."""
-    result = {key: value for key, value in changes.items() if key != TEMPLATE_POSITIONS}
-    section = changes.get(TEMPLATE_POSITIONS)
-    if isinstance(section, Mapping):
-        current = original.template_positions.model_dump()
-        result.update(
-            (f"{TEMPLATE_POSITIONS}.{path}", value)
-            for path, value in _leaves(section)
-            if _at(current, path) != value
-        )
+    """A section leaf the file does not hold yet is written, so validation can name it."""
+    result = {key: value for key, value in changes.items() if key not in _SECTIONS}
+    for name in _SECTIONS:
+        section = changes.get(name)
+        if isinstance(section, Mapping):
+            current = getattr(original, name).model_dump()
+            result.update(
+                (f"{name}.{path}", value)
+                for path, value in _leaves(section)
+                if _at(current, path) != value
+            )
     return result
 
 

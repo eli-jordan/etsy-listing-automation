@@ -3,6 +3,8 @@ import { DesignThumb } from "../../components/ListingHover";
 import { STATUS_LABELS, StatusTag } from "../../components/StatusTag";
 import type { ListingStatus, ListingSummary } from "../../types";
 import type { Gesture } from "../listingLifecycle";
+import { CustomTag, OrdersLink } from "../listings/customListings";
+import type { OrderCount } from "../listings/listingKinds";
 import { ActionSheet } from "./ActionSheet";
 import { rowActions } from "./rowActions";
 import { StatusChips } from "./StatusChips";
@@ -17,12 +19,16 @@ function IssueBadge({ row }: { row: ListingSummary }) {
   return null;
 }
 
+/** Each row opens its listing; a custom listing with open orders has a second line under
+ * it, outside the row's button, that opens Custom orders on that listing. */
 export function PhoneListingList({
   rows,
+  orders,
   onOpen,
   onGesture,
 }: {
   rows: ListingSummary[];
+  orders?: Map<string, OrderCount>;
   onOpen: (row: ListingSummary) => void;
   onGesture: (row: ListingSummary, gesture: Gesture) => void;
 }) {
@@ -34,6 +40,7 @@ export function PhoneListingList({
       <ul className="m-list" aria-label="Listings">
         {rows.map((row) => {
           const actions = rowActions(row, onGesture);
+          const count = row.kind === "custom" ? orders?.get(row.name) : undefined;
           return (
             <li key={row.name} className="m-row">
               <button type="button" className="m-row__main" onClick={() => onOpen(row)}>
@@ -42,6 +49,7 @@ export function PhoneListingList({
                   <span className="m-row__name">{row.name}</span>
                   <span className="m-row__sub">
                     <IssueBadge row={row} />
+                    {row.kind === "custom" && <CustomTag />}
                     {row.garment_profile}
                   </span>
                 </span>
@@ -56,6 +64,11 @@ export function PhoneListingList({
                 >
                   <span aria-hidden="true">⋯</span>
                 </button>
+              )}
+              {count !== undefined && count.open > 0 && (
+                <div className="m-row__orders">
+                  <OrdersLink listing={row.name} count={count} />
+                </div>
               )}
             </li>
           );

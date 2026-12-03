@@ -1,0 +1,108 @@
+// The content script, on Etsy Messages and on the order page the app's send buttons open.
+// Etsy Messages is a single-page app, so it follows the URL. In the seller's tabs it shows the
+// assist in the reply box; in the hourly check's background tab it reports each page to the
+// service worker.
+import { createRoot, type Root } from "react-dom/client";
+import { restoreIds } from "../background/hourly";
+import { chromeStore } from "../background/store";
+import {
+  inboxLoaded,
+  listInbox,
+  markUnread,
+  placeFloating,
+  placeInReplyBox,
+  readThread,
+  receiptOnPage,
+  replyBox,
+  route,
+  threadLoaded,
+  waitFor,
+  type Route,
+} from "../etsy/page";
+import { ask } from "../messages";
+import css from "../panel.css?inline";
+import { Assist } from "./Assist";
+
+const HOST_ID = "studio-assist";
+const CHIP_ID = "studio-assist-chip";
+let root: Root | null = null;
+/** The tray (or the floating panel) and, in Etsy's reply box, the chip: each in a shadow
+ * root of its own, so Etsy's CSS can't reach them and theirs can't reach Etsy's page. */
+let host: HTMLElement | null = null;
+let chipHost: HTMLElement | null = null;
+
+function shadowHost(id: string): [HTMLElement, HTMLElement] {
+  const el = document.createElement(id === CHIP_ID ? "span" : "div");
+  el.id = id;
+  const shadow = el.attachShadow({ mode: "open" });
+  const style = document.createElement("style");
+  style.textContent = css;
+  const container = document.createElement(id === CHIP_ID ? "span" : "div");
+  shadow.append(style, container);
+  return [el, container];
+}
+
+function place() {
+  if (!host) return;
+  if (chipHost) placeInReplyBox(document, host, chipHost);
+  else placeFloating(document, host);
+}
+
+async function mount(receipt: number) {
+  // Etsy renders the reply box after the thread; without one it knows, the panel floats.
+  const href = location.href;
+  const known = await waitFor(() => replyBox(document), { timeoutMs: 8000 });
+  if (location.href !== href || host) return; // the seller moved on, or it's mounted already
+  let container: HTMLElement;
+  [host, container] = shadowHost(HOST_ID);
+  let chipRoot: HTMLElement | null = null;
+  if (known) [chipHost, chipRoot] = shadowHost(CHIP_ID);
+  place();
+  root = createRoot(container);
+  root.render(<Assist receipt={receipt} chipRoot={chipRoot} />);
+}
+
+function unmount() {
+  root?.unmount();
+  root = null;
+  host = null;
+  chipHost = null;
+  // Also what the build before a reload left behind.
+  for (const id of [HOST_ID, CHIP_ID]) document.getElementById(id)?.remove();
+}
+
+async function show(r: Route) {
+  if (r.page === "order" && r.handoff) {
+    await ask({ type: "handoff", receipt: r.receipt, kind: r.handoff });
+  } else if (r.page === "conversation") {
+    const receipt = await waitFor(() => receiptOnPage(document), { timeoutMs: 10000 });
+    if (r.mode === "refresh") {
+      await threadLoaded(document);
+      const messages = readThread(document, new Date()) ?? [];
+      await ask({ type: "refreshResult", kind: "thread", data: { receipt, messages } });
+    } else if (receipt) {
+      await mount(receipt);
+    }
+  } else if (r.page === "inbox" && r.mode === "refresh") {
+    await inboxLoaded(document);
+    await ask({ type: "refreshResult", kind: "inbox", data: { rows: listInbox(document) } });
+  } else if (r.page === "inbox" && r.mode === "restore") {
+    const data = await markUnread(document, await restoreIds(chromeStore));
+    await ask({ type: "refreshResult", kind: "restore", data });
+  }
+}
+
+let shownFor = "";
+const timer = setInterval(follow, 1000);
+
+function follow() {
+  // After a reload this copy is cut off from the extension; the new one takes over.
+  if (!chrome.runtime?.id) return clearInterval(timer);
+  if ((host && !host.isConnected) || (chipHost && !chipHost.isConnected)) place(); // Etsy re-rendered the box
+  if (location.href === shownFor) return;
+  shownFor = location.href;
+  unmount();
+  void show(route(new URL(location.href)));
+}
+
+follow();

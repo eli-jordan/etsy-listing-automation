@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import html
 from collections.abc import Mapping
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator, model_validator
+
+from etsy_listings.core.config.money import Money
 
 
 class Shop(BaseModel):
@@ -118,12 +121,51 @@ class InventoryPropertyValue(BaseModel):
     values: tuple[str, ...] = ()
 
 
+class EtsyMoney(BaseModel):
+    """Etsy's money: ``amount`` over ``divisor``, so 299 NOK is ``29900 / 100``."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    amount: int
+    divisor: int
+    currency_code: str
+
+    def to_money(self) -> Money:
+        return Money(Decimal(self.amount) / Decimal(self.divisor), self.currency_code)
+
+
+class ProcessingProfile(BaseModel):
+    """A readiness state definition: what Shop Manager calls a processing profile."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    readiness_state_id: int
+    readiness_state: str | None = None
+    min_processing_days: int | None = None
+    max_processing_days: int | None = None
+
+
+class ListingProperty(BaseModel):
+    """A listing attribute, as ``getListingProperties`` reads it."""
+
+    model_config = ConfigDict(extra="ignore", frozen=True)
+
+    property_id: int
+    property_name: str | None = None
+    scale_id: int | None = None
+    value_ids: tuple[int, ...] = ()
+    values: tuple[str, ...] = ()
+
+
 class InventoryOffering(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     offering_id: int | None = None
     quantity: int | None = None
     is_enabled: bool | None = None
+    is_deleted: bool = False
+    price: EtsyMoney | None = None
+    readiness_state_id: int | None = None
 
 
 class InventoryProduct(BaseModel):
@@ -131,6 +173,7 @@ class InventoryProduct(BaseModel):
 
     product_id: int | None = None
     sku: str | None = None
+    is_deleted: bool = False
     property_values: tuple[InventoryPropertyValue, ...] = ()
     offerings: tuple[InventoryOffering, ...] = ()
 
@@ -139,6 +182,9 @@ class Inventory(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     products: tuple[InventoryProduct, ...] = ()
+    price_on_property: tuple[int, ...] = ()
+    quantity_on_property: tuple[int, ...] = ()
+    sku_on_property: tuple[int, ...] = ()
 
 
 def _unescape_copy(value: dict[str, Any]) -> dict[str, Any]:

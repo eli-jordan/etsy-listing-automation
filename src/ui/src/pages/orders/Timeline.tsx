@@ -1,0 +1,287 @@
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
+import { ShoppingBagIcon } from "@phosphor-icons/react/dist/csr/ShoppingBag";
+import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
+import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  type Classification,
+  orderImageUrl,
+  type OrderPage,
+  reclassifyMessage,
+  type TimelineEntry,
+} from "../../api/orders";
+import { etsyOrderUrl } from "./links";
+import { dayHeading, timeOfDay } from "./orderText";
+import type { OrderActions } from "./useOrderPage";
+
+type Filter = "all" | "messages" | "app";
+
+const FILTERS: { key: Filter; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "messages", label: "Messages" },
+  { key: "app", label: "App" },
+];
+
+const CLASSIFIED: Record<Classification, string> = {
+  changes: "Changes requested",
+  approval: "Approval",
+  question: "Question",
+  note: "Note, no reply needed",
+};
+
+function isMessage(entry: TimelineEntry): boolean {
+  return entry.kind === "buyer_message" || entry.kind === "seller_message";
+}
+
+function Icon({ entry }: { entry: TimelineEntry }) {
+  switch (entry.icon) {
+    case "buyer":
+      return <>{entry.who[0]}</>;
+    case "seller":
+      return <StorefrontIcon aria-hidden="true" />;
+    case "etsy":
+      return <ShoppingBagIcon aria-hidden="true" />;
+    case "warning":
+      return <WarningIcon weight="fill" aria-hidden="true" />;
+    default:
+      return <RobotIcon aria-hidden="true" />;
+  }
+}
+
+function TimelineItem({
+  entry,
+  page,
+  act,
+}: {
+  entry: TimelineEntry;
+  page: OrderPage;
+  act: OrderActions;
+}) {
+  const { receipt } = page.order;
+  const versions = entry.versions ?? [];
+  const photos = entry.photos ?? [];
+  return (
+    <li className={`ox-tl__item ox-tl__item--${entry.kind}`}>
+      <span className="ox-tl__icon">
+        <Icon entry={entry} />
+      </span>
+      <div className="ox-tl__body">
+        <div className="ox-tl__head">
+          <span className="ox-tl__who">{entry.who}</span>
+          <span className="co-muted co-num">{timeOfDay(entry.at)}</span>
+          {entry.at_checkout && <span className="tag">Before the order</span>}
+        </div>
+        {entry.message && <p className="ox-tl__msg">{entry.message}</p>}
+        {entry.title && <p className="ox-tl__title">{entry.title}</p>}
+        {entry.detail && <p className="ox-tl__detail">{entry.detail}</p>}
+        {entry.link && (
+          <a className="ox-link ox-tl__session" href={entry.link} target="_blank" rel="noreferrer">
+            <ArrowSquareOutIcon aria-hidden="true" /> Open agent session
+          </a>
+        )}
+        {versions.length > 0 && (
+          <div className="ox-tl__imgs">
+            {versions.map((id) => (
+              <img
+                key={id}
+                src={orderImageUrl(receipt, `versions/${id}.png`, "thumbnail")}
+                alt=""
+              />
+            ))}
+          </div>
+        )}
+        {photos.length > 0 && (
+          <div className="ox-tl__imgs">
+            {photos.map(({ path, alt }) => (
+              <img key={path} src={orderImageUrl(receipt, path, "thumbnail")} alt={alt} />
+            ))}
+          </div>
+        )}
+        {entry.reading && (
+          <Classified
+            classified={entry.reading.classification}
+            action={entry.reading.action ?? undefined}
+            onRerun={(c) => act(() => reclassifyMessage(receipt, entry.id, c))}
+          />
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** A buyer message's chip and what it did, and **Not right?**: the seller picks what it really
+ * was and confirms before the order re-runs as that (interactions, *Timeline*). */
+function Classified({
+  classified,
+  action,
+  onRerun,
+}: {
+  classified: Classification;
+  action: string | undefined;
+  onRerun: (classification: Classification) => Promise<string>;
+}) {
+  const [menu, setMenu] = useState<"down" | "up" | null>(null);
+  const [chosen, setChosen] = useState<Classification | null>(null);
+  const [sending, setSending] = useState(false);
+  const confirm = (classification: Classification) => {
+    if (sending) return;
+    setSending(true);
+    void onRerun(classification)
+      .then(() => setChosen(null))
+      .finally(() => setSending(false));
+  };
+  const others = (Object.keys(CLASSIFIED) as Classification[]).filter((c) => c !== classified);
+  return (
+    <div className="ox-tl__class">
+      <span className={`ox-chip ox-chip--${classified}`}>{CLASSIFIED[classified]}</span>
+      {chosen === null && action && <span className="ox-tl__action">→ {action}</span>}
+      {chosen !== null && (
+        <>
+          <span className="ox-tl__action">
+            {`→ Re-run as ${CLASSIFIED[chosen].toLowerCase()}: the order updates when you confirm.`}
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={sending}
+            onClick={() => confirm(chosen)}
+          >
+            Confirm
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setChosen(null)}>
+            Cancel
+          </button>
+        </>
+      )}
+      {chosen === null && (
+        <span className="row-menu ox-tl__fix">
+          <button
+            type="button"
+            className="ox-link"
+            aria-haspopup="menu"
+            aria-expanded={menu !== null}
+            onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
+          >
+            Not right?
+          </button>
+          {menu && (
+            <span
+              className={
+                menu === "up"
+                  ? "row-menu__panel ox-tl__menu ox-tl__menu--up"
+                  : "row-menu__panel ox-tl__menu"
+              }
+              role="menu"
+            >
+              {others.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  role="menuitem"
+                  className="row-menu__item"
+                  onClick={() => {
+                    setChosen(c);
+                    setMenu(null);
+                  }}
+                >
+                  Mark as {CLASSIFIED[c].toLowerCase()}
+                </button>
+              ))}
+            </span>
+          )}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const MENU_HEIGHT = 140;
+
+/** Up when the menu would run past the bottom of the timeline's scroll area. */
+function menuDirection(button: HTMLElement): "down" | "up" {
+  const area = button.closest(".ox-tl-scroll");
+  if (area === null) return "down";
+  const room = area.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
+  return room < MENU_HEIGHT ? "up" : "down";
+}
+
+/** Whether the first day's heading is scrolled out of view: the list's own top padding can
+ * scroll a few pixels when every entry fits. */
+function olderHidden(scroller: HTMLElement): boolean {
+  const first = scroller.querySelector(".ox-tl__date");
+  if (first === null) return false;
+  return first.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
+}
+
+/** Etsy messages and the app's steps in time order, in their own scroll area that opens at
+ * the newest entry. */
+export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderActions }) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const [older, setOlder] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const events = page.entries.filter(
+    (e) => !e.hidden && (filter === "all" || (filter === "messages") === isMessage(e)),
+  );
+  const days = [...new Set(events.map((e) => dayHeading(e.at)))];
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    element.scrollTop = element.scrollHeight;
+    setOlder(olderHidden(element));
+  }, [filter, events.length]);
+
+  return (
+    <>
+      <div className="ox-tl-bar">
+        <h2>Timeline</h2>
+        <div className="seg" role="radiogroup" aria-label="Show">
+          {FILTERS.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={filter === key}
+              className={filter === key ? "seg-opt seg-opt--on" : "seg-opt"}
+              onClick={() => setFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <a
+          className="ox-link"
+          href={etsyOrderUrl(page.order.receipt)}
+          target="_blank"
+          rel="noreferrer"
+          title="Open the order on Etsy"
+        >
+          <ArrowSquareOutIcon aria-hidden="true" /> Etsy
+        </a>
+      </div>
+      <div
+        className="ox-tl-scroll"
+        data-testid="timeline-scroll"
+        ref={scroller}
+        onScroll={(e) => setOlder(olderHidden(e.currentTarget))}
+      >
+        {older && <span className="ox-tl-older">Scroll up for older</span>}
+        <ol className="ox-tl">
+          {days.map((day) => (
+            <li key={day} className="ox-tl__day">
+              <span className="ox-tl__date">{day}</span>
+              <ol>
+                {events
+                  .filter((e) => dayHeading(e.at) === day)
+                  .map((e) => (
+                    <TimelineItem key={e.id} entry={e} page={page} act={act} />
+                  ))}
+              </ol>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </>
+  );
+}

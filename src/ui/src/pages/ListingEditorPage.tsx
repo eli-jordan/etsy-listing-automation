@@ -1,4 +1,11 @@
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getListing, getListingDraft } from "../api/listings";
@@ -18,6 +25,11 @@ import { ArtworkStrip } from "./editor/ArtworkStrip";
 import { representative, type SlotTarget, type Tone } from "./editor/artwork";
 import { DesignSelect } from "./editor/DesignSelect";
 import { DEFAULT_PREVIEW, type PreviewDesign, previewArtwork } from "./editor/previewDesign";
+import { BuyerMessagesTab } from "./editor/buyerMessages/BuyerMessagesTab";
+import { CustomisationTab } from "./editor/CustomisationTab";
+import { CustomSummary, DesignSource } from "./editor/DesignSource";
+import { type PerOrder, usePerOrder } from "./editor/usePerOrder";
+import { SamplesPanel } from "./editor/customisation/SamplesPanel";
 import { DetailsTab } from "./editor/DetailsTab";
 import { PricingTab } from "./editor/PricingTab";
 import { IssuesBanner } from "./editor/IssuesBanner";
@@ -29,21 +41,42 @@ import { ImagesTab } from "./editor/ImagesTab";
 import { metaFor } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
 import { VariantsTab } from "./editor/VariantsTab";
-import { isNullableString, useViewScroll, useViewState, viewScope } from "./editor/editorView";
+import {
+  isNullableString,
+  useViewScroll,
+  useViewState,
+  type ViewScope,
+  viewScope,
+} from "./editor/editorView";
 
-type Tab = IssueTab;
+/** The issue tabs, and Buyer messages, which no issue points at. */
+type Tab = IssueTab | "messages";
 
-const TABS: { id: Tab; desktopPrefix?: string; label: string }[] = [
+const TABS: { id: Tab; desktopPrefix?: string; label: string; phoneLabel?: string }[] = [
   { id: "variants", label: "Variants" },
   { id: "pricing", label: "Pricing" },
   { id: "images", desktopPrefix: "Listing ", label: "Images" },
   { id: "details", desktopPrefix: "Listing ", label: "Details" },
+  { id: "customisation", label: "Customisation" },
+  { id: "messages", label: "Buyer messages", phoneLabel: "Messages" },
 ];
 
-const TAB_IDS = TABS.map((t) => t.id);
+const CUSTOM_ONLY: ReadonlySet<Tab> = new Set(["customisation", "messages"]);
+
+/** A custom listing's tabs end with Customisation and Buyer messages; a stock listing never
+ * shows them. */
+function tabsFor(detail: ListingDetail) {
+  return detail.kind === "custom" ? TABS : TABS.filter((t) => !CUSTOM_ONLY.has(t.id));
+}
 
 function isTab(value: unknown): value is Tab {
   return TABS.some((t) => t.id === value);
+}
+
+/** The remembered tab, or Variants when this listing has no such tab. */
+function useShownTab(scope: ViewScope, tabs: typeof TABS): [Tab, (next: Tab) => void] {
+  const [remembered, setTab] = useViewState<Tab>(scope, "tab", "variants", isTab);
+  return [tabs.some((t) => t.id === remembered) ? remembered : "variants", setTab];
 }
 
 function issueCount(issues: Issue[], tab: Tab): number {
@@ -58,6 +91,8 @@ export function ListingEditorPage() {
   const { name } = useParams<{ name?: string }>();
   const navigate = useNavigate();
   const routeName = name ?? null;
+  // `?kind=custom` opens the draft with `kind: custom`; the design switch does the same.
+  const draftKind = useSearchParams()[0].get("kind") === "custom" ? "custom" : "stock";
 
   // The listing as the editor that just named it had it. Naming crosses from
   // `/listings/new` to `/listings/:name`, a different route pattern, which React
@@ -82,7 +117,7 @@ export function ListingEditorPage() {
   useEffect(() => {
     if (initial !== null) return;
     let current = true;
-    (routeName === null ? getListingDraft() : getListing(routeName))
+    (routeName === null ? getListingDraft(draftKind) : getListing(routeName))
       .then((loaded) => {
         if (!current) return;
         setLoadError("");
@@ -99,7 +134,7 @@ export function ListingEditorPage() {
     return () => {
       current = false;
     };
-  }, [routeName, initial]);
+  }, [routeName, initial, draftKind]);
 
   if (loadError) return <p className="app__status">{loadError}</p>;
   if (initial === null) return <p className="app__status">Loading…</p>;
@@ -269,6 +304,7 @@ export function EditorHead({
           )}
           <span className="page-head__sep">/</span>
           {title}
+          {listing && detail.kind === "custom" && <span className="tag tag-accent">Custom</span>}
           {isPhone && actions && <HeadMore title={detail.name || "Actions"}>{actions}</HeadMore>}
 
           {listing && <StatusTag status={detail.status} />}
@@ -349,13 +385,24 @@ function ShellIssues({
   );
 }
 
+/** A custom listing's AI Mode looks at its samples, which the Customisation tab makes without
+ * changing the listing, so opening Details asks the server again. */
+function useCustomAiRecheck(detail: ListingDetail, tab: Tab, recheck: (() => void) | undefined) {
+  const custom = detail.kind === "custom";
+  useEffect(() => {
+    if (custom && tab === "details") recheck?.();
+  }, [custom, tab, recheck]);
+}
+
 export function ListingEditorShell(props: ShellProps) {
   const { detail, update, flush, head } = props;
   const template = props.kind === "listing-template";
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const scope = viewScope(template ? "listing-template" : "listing", detail.name);
-  const [tab, setTab] = useViewState<Tab>(scope, "tab", "variants", isTab);
+  const tabs = tabsFor(detail);
+  const [tab, setTab] = useShownTab(scope, tabs);
   useViewScroll(scope);
+  useCustomAiRecheck(detail, tab, aiSeo?.recheck);
   const [openSlot, setOpenSlot] = useState<SlotTarget | null>(null);
   const [previewed, setPreviewed] = useViewState<string | null>(
     scope,
@@ -403,7 +450,13 @@ export function ListingEditorShell(props: ShellProps) {
     flush();
   }
 
-  usePager(pager, { items: TAB_IDS, current: tab, onPick: pickTab });
+  usePager(pager, { items: tabs.map((t) => t.id), current: tab, onPick: pickTab });
+  const perOrder = usePerOrder({
+    detail,
+    tab,
+    commit,
+    openCustomisation: () => pickTab("customisation"),
+  });
 
   return (
     <div className="editor">
@@ -436,7 +489,9 @@ export function ListingEditorShell(props: ShellProps) {
       {props.kind === "listing-template" ? (
         <DesignSelect preview={preview} onPreview={setPreview} />
       ) : (
-        <ArtworkStrip
+        <ListingArtwork
+          kind={detail.kind}
+          perOrder={perOrder}
           design={detail.design}
           colours={detail.colors}
           garmentProfile={detail.garment_profile}
@@ -448,7 +503,7 @@ export function ListingEditorShell(props: ShellProps) {
       )}
 
       <div className="tabs seg" ref={tabStrip}>
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const count = issueCount(detail.issues, t.id);
           return (
             <div
@@ -473,6 +528,7 @@ export function ListingEditorShell(props: ShellProps) {
             onPreview={setPreviewed}
             onChooseSlot={chooseSlot}
             {...(artwork === undefined ? {} : { artwork })}
+            {...perOrder.variants}
           />
         )}
         {tab === "pricing" && <PricingTab detail={detail} onUpdate={update} onFlush={flush} />}
@@ -481,6 +537,7 @@ export function ListingEditorShell(props: ShellProps) {
             detail={detail}
             onUpdate={update}
             onFlush={flush}
+            samples={perOrder.samples}
             {...(artwork === undefined ? {} : { artwork })}
             {...(owner === undefined ? {} : { owner })}
           />
@@ -491,8 +548,50 @@ export function ListingEditorShell(props: ShellProps) {
           ) : (
             <DetailsTab detail={detail} onUpdate={update} onFlush={flush} aiSeo={aiSeo} />
           ))}
+        {tab === "customisation" && (
+          <CustomisationTab
+            detail={detail}
+            onUpdate={update}
+            onFlush={flush}
+            samples={(custom) => (
+              <SamplesPanel
+                listing={detail.name}
+                custom={custom}
+                colours={detail.colors}
+                media={detail.media}
+              />
+            )}
+          />
+        )}
+        {tab === "messages" && (
+          <BuyerMessagesTab detail={detail} onUpdate={update} onFlush={flush} />
+        )}
       </TabPanel>
+      {perOrder.dialog}
     </div>
+  );
+}
+
+/** The design switch over the picker, or, while the listing designs per order and so has
+ * no artwork to choose, over the summary of its setup. */
+function ListingArtwork({
+  kind,
+  perOrder,
+  ...strip
+}: { kind: ListingDetail["kind"]; perOrder: PerOrder } & ComponentProps<typeof ArtworkStrip>) {
+  return (
+    <DesignSource kind={kind} lockReason={perOrder.lockReason} onPick={perOrder.pickKind}>
+      {kind === "custom" ? (
+        <CustomSummary
+          styleReference={perOrder.styleReference}
+          styleUrl={perOrder.styleUrl}
+          counts={perOrder.counts}
+          onOpen={perOrder.openCustomisation}
+        />
+      ) : (
+        <ArtworkStrip {...strip} />
+      )}
+    </DesignSource>
   );
 }
 
@@ -530,6 +629,7 @@ function TabPanel({
 }
 
 function TabLabel({ tab, phone }: { tab: (typeof TABS)[number]; phone: boolean }) {
+  if (phone && tab.phoneLabel !== undefined) return tab.phoneLabel;
   if (tab.desktopPrefix === undefined) return tab.label;
   if (!phone) return `${tab.desktopPrefix}${tab.label}`;
   return (

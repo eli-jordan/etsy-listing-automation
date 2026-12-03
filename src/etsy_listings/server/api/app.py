@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
@@ -21,25 +22,36 @@ from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
     ClientFactories,
     ContextFactory,
+    TimedJobFactory,
 )
 from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
 from etsy_listings.core.application.scene_warming import SceneWarmer
+from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.batches import BatchStore, StagingStore
+from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
 from etsy_listings.server.api.backup import router as backup_router
 from etsy_listings.server.api.batches import router as batches_router
+from etsy_listings.server.api.custom_listings import router as custom_listings_router
+from etsy_listings.server.api.design_runs import router as design_runs_router
 from etsy_listings.server.api.designs import router as designs_router
+from etsy_listings.server.api.extension import VERSION_HEADER
+from etsy_listings.server.api.extension import router as extension_router
+from etsy_listings.server.api.listing_messages import router as listing_messages_router
 from etsy_listings.server.api.listing_templates import router as listing_templates_router
 from etsy_listings.server.api.listings import router as listings_router
 from etsy_listings.server.api.listings import support_router as listings_support_router
 from etsy_listings.server.api.media_files import router as media_files_router
+from etsy_listings.server.api.mockup_previews import router as mockup_previews_router
+from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS
 from etsy_listings.server.api.runs import router as runs_router
+from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.seo import router as seo_router
 from etsy_listings.server.api.shop import router as shop_router
 from etsy_listings.server.api.templates import router as templates_router
@@ -66,6 +78,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     clients: ClientFactories = DEFAULT_CLIENTS,
     backup: BackupEnvironment | None = None,
     model_discovery: ModelDiscovery | None = None,
+    timed_jobs: TimedJobFactory | None = None,
+    extension_dir: Path | None = None,
 ) -> FastAPI:
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
@@ -87,6 +101,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     scene_warmer = SceneWarmer(workspace, gate=job_gate)
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
     discovery = ModelDiscovery() if model_discovery is None else model_discovery
+    jobs = () if timed_jobs is None else timed_jobs(workspace, clients)
+    scheduler = Scheduler(workspace, jobs, gate=job_gate)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -97,10 +113,12 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         ai.start()
         scene_warmer.start()
         backups.start()
+        scheduler.start()
         try:
             yield
         finally:
             job_gate.stop()
+            await run_in_threadpool(scheduler.stop)
             await run_in_threadpool(backups.stop)
             await run_in_threadpool(discovery.stop)
             scene_warmer.stop()
@@ -109,21 +127,33 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
             await run_in_threadpool(preparations.close)
 
     app = FastAPI(title="etsy-listings", version="0.1.0", lifespan=lifespan)
-    app.state.preparations = preparations
-    app.state.workspace = workspace
-    app.state.model_discovery = discovery
-    app.state.deployments = deployments
-    app.state.job_gate = job_gate
-    app.state.backups = backups
-    app.state.context_factory = context_factory
-    app.state.clients = clients
-    app.state.ai = ai
-    app.state.staging_store = staging_store
-    app.state.batch_store = batch_store
-    app.state.proposal_store = proposal_store
-    app.state.scene_warmer = scene_warmer
+    _keep_on_state(
+        app,
+        preparations=preparations,
+        workspace=workspace,
+        model_discovery=discovery,
+        deployments=deployments,
+        job_gate=job_gate,
+        backups=backups,
+        context_factory=context_factory,
+        clients=clients,
+        ai=ai,
+        staging_store=staging_store,
+        batch_store=batch_store,
+        proposal_store=proposal_store,
+        scene_warmer=scene_warmer,
+        scheduler=scheduler,
+        extension_dir=install_dir() if extension_dir is None else extension_dir,
+    )
 
     register_refusals(app)
+    # ADR-0066: only the pinned extension calls from another origin (the SPA is same-origin).
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[EXTENSION_ORIGIN],
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type", VERSION_HEADER],
+    )
 
     for router in API_ROUTERS:
         app.include_router(router)
@@ -144,16 +174,29 @@ API_ROUTERS = (
     designs_router,
     listings_router,
     listings_support_router,
+    custom_listings_router,
+    listing_messages_router,
+    samples_router,
     listing_templates_router,
     batches_router,
     media_files_router,
+    mockup_previews_router,
     runs_router,
     ai_runs_router,
     seo_router,
     shop_router,
     workspace_settings_router,
     backup_router,
+    design_runs_router,
+    orders_router,
+    extension_router,
 )
+
+
+def _keep_on_state(app: FastAPI, **services: object) -> None:
+    """``app_state`` reads each back by its keyword, typed."""
+    for name, service in services.items():
+        setattr(app.state, name, service)
 
 
 def register_refusals(app: FastAPI) -> None:

@@ -25,6 +25,8 @@ export function templateAsListing(template: ListingTemplateDetail): ListingDetai
     design: {},
     printify_placement: {},
     brief: "",
+    kind: "stock",
+    kind_locked: false,
     etsy: {
       title: "",
       tags: [],

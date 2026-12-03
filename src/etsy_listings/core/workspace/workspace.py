@@ -32,9 +32,12 @@ from etsy_listings.core.render.config import AnyTemplate, PlacementId
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_yaml_atomic
 from etsy_listings.core.workspace.common_copy import (
+    DESCRIPTION_TARGET,
     CommonCopyDocument,
     CommonCopyError,
+    CommonCopyTarget,
     parse_common_copy,
+    require_target,
 )
 from etsy_listings.core.workspace.trees import remove_tree
 from etsy_listings.core.workspace.userpath import to_native_path
@@ -386,6 +389,66 @@ class Workspace:
     def batch_upload_file(self, batch: str, sha256: str) -> Path:
         return self.batch_dir(batch) / layout.STAGING_UPLOADS_DIR / f"{_segment(sha256)}.png"
 
+    # Custom orders (ADR-0063): workspace data, one folder per Etsy receipt id.
+
+    def orders_dir(self) -> Path:
+        return self.root / layout.ORDERS_DIR
+
+    def order_dir(self, receipt: int) -> Path:
+        return self.orders_dir() / str(receipt)
+
+    def order_file(self, receipt: int) -> Path:
+        return self.order_dir(receipt) / layout.ORDER_FILE
+
+    def order_events_file(self, receipt: int) -> Path:
+        return self.order_dir(receipt) / layout.ORDER_EVENTS_FILE
+
+    def order_image(self, receipt: int, path: str) -> Path:
+        """A picture the order page shows: the buyer's photo and its crop under ``photo/``, or
+        a version under ``versions/``. Nothing else in the order folder, and nothing outside
+        it, is one; a missing file is the caller's 404."""
+        directory = self.order_dir(receipt)
+        if path.split("/", 1)[0] not in (layout.ORDER_PHOTO_DIR, layout.ORDER_VERSIONS_DIR):
+            raise NotAMediaFileError(path, directory)
+        return self._media_file_in(directory, path)
+
+    def mockup_design(self, ref: str) -> Path:
+        """A design a mockup preview prints, named from the workspace root: a picture of an
+        order (:meth:`order_image`) or an image among a listing's files, where its samples
+        live (:meth:`listing_media_file`). A missing file is the caller's 404."""
+        owner, _, rest = ref.partition("/")
+        name, _, path = rest.partition("/")
+        if owner == layout.ORDERS_DIR and name.isdigit():
+            found = self.order_image(int(name), path)
+        elif owner == layout.LISTINGS_DIR:
+            found = self.listing_media_file(name, path)
+        else:
+            raise NotAMediaFileError(ref, self.root)
+        if found.suffix.lower() not in IMAGE_EXTENSIONS:
+            raise NotAMediaFileError(ref, self.root)
+        return found
+
+    def order_receipts(self) -> list[int]:
+        parent = self.orders_dir()
+        if not parent.is_dir():
+            return []
+        return sorted(int(p.name) for p in parent.iterdir() if p.is_dir() and p.name.isdigit())
+
+    def schedule_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.SCHEDULE_FILE
+
+    def receipts_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.RECEIPTS_FILE
+
+    def intake_health_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.INTAKE_HEALTH_FILE
+
+    def extension_health_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.EXTENSION_HEALTH_FILE
+
+    def backup_rewrites_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.BACKUP_REWRITES_FILE
+
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
         parent = self.cache(directory)
         if not parent.is_dir():
@@ -470,6 +533,11 @@ class Workspace:
     def lock_file(self, listing: str) -> Path:
         return self.listing_dir(listing) / layout.LOCK_FILE
 
+    def generated_file(self, listing: str) -> Path:
+        """What a deploy learnt that ``listing.yaml`` cannot say, such as the
+        personalization question texts Etsy has had under each id (ADR-0064)."""
+        return self.listing_dir(listing) / layout.GENERATED_FILE
+
     def designs_dir(self) -> Path:
         return self.root / layout.DESIGNS_DIR
 
@@ -495,7 +563,17 @@ class Workspace:
         return self._media_file_in(self.listing_dir(listing), path)
 
     def listing_media_files(self, listing: str) -> list[Path]:
-        return self._media_files_in(self.listing_dir(listing))
+        """The listing's own pictures and videos, leaving out its samples' photos and proofs
+        (:meth:`listing_samples_dir`), which are no media a listing uploads."""
+        samples = self.listing_samples_dir(listing)
+        return [
+            p
+            for p in self._media_files_in(self.listing_dir(listing))
+            if not p.is_relative_to(samples)
+        ]
+
+    def listing_samples_dir(self, listing: str) -> Path:
+        return self.listing_dir(listing) / layout.LISTING_SAMPLES_DIR
 
     def _media_file_in(self, directory: Path, path: str) -> Path:
         """Tighter than :meth:`resolve`: the file must resolve inside
@@ -552,11 +630,17 @@ class Workspace:
             return []
         return sorted(p for p in shared.glob("*.md") if p.is_file())
 
-    def load_common_copy(self, ref: str) -> CommonCopyDocument:
+    def load_common_copy(
+        self, ref: str, *, target: CommonCopyTarget = DESCRIPTION_TARGET
+    ) -> CommonCopyDocument:
+        """``ref`` parsed, refused unless it names ``target``: a buyer message
+        is never a description body, nor the other way round."""
         path = self.common_copy_file(ref)
         if not path.is_file():
             raise CommonCopyError(f"{ref!r}: file not found")
-        return parse_common_copy(ref, path.read_text(encoding="utf-8"))
+        document = parse_common_copy(ref, path.read_text(encoding="utf-8"))
+        require_target(ref, document, target)
+        return document
 
     def resolve_description(self, description: DescriptionConfig) -> DescriptionResolution:
         text = description.text
@@ -766,6 +850,9 @@ class Workspace:
             self.renders_dir(listing) / _segment(template),
             self.preview_dir(listing) / _segment(template),
         )
+
+    def mockup_cutouts_dir(self) -> Path:
+        return self.cache(layout.MOCKUP_CUTOUTS_DIR)
 
     def catalog_cache_dir(self) -> Path:
         return self.cache(layout.CATALOG_DIR)

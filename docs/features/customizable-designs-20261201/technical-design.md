@@ -1,0 +1,726 @@
+# Customizable designs: technical design
+
+Status: agreed in a design session on 2026-12-02. It covers how the feature is
+built in this codebase: the new models, where state lives, the background
+work, the design agent's boundary with the app, the Chrome extension and the
+libraries and tools it adds. What the feature does is in [design.md](design.md),
+the UI contract is in [interactions.md](interactions.md), and the evidence is in
+the [spike report](spike-report.md). The decisions that are hard to reverse
+have ADRs (0063 to 0068, listed at the end).
+
+## Scope
+
+The first release is the full loop: custom listing setup, order intake, the
+design agent, proofs sent through the Chrome extension, reply capture,
+fulfilment through Printify and shipping updates to Etsy. Desktop screens come
+first, then the phone layouts (upright and sideways, as the prototype shows)
+in the same release, so desktop components keep the phone structure in mind.
+The feature is always on: no setting hides it, and nothing happens until a
+listing has `kind: custom`.
+
+## Overview
+
+```mermaid
+flowchart LR
+  subgraph Etsy
+    R[Receipts API]
+    M[Messages pages]
+  end
+  subgraph App["App (port 8000)"]
+    S[Scheduler]
+    I[Intake]
+    O[(orders/&lt;receipt&gt;)]
+    D[Design runs]
+    F[Fulfilment]
+    UI[SPA: Custom orders, order page, Customisation tab]
+  end
+  subgraph T3["T3 Code"]
+    A[Design agent: custom-order-design skill]
+  end
+  X[Chrome extension]
+  P[Printify]
+
+  S --> I --> R
+  I --> O
+  O --> D --> A
+  A -- "etsy-listings design … (HTTP)" --> O
+  A -- "Kie, Kittl MCP" --> A
+  X <-- "/api/extension/*" --> O
+  X <--> M
+  F --> P
+  S --> F
+  UI <-- "REST + SSE" --> O
+```
+
+The app owns state and every status change. The design agent only produces
+versions and log lines. The extension only moves messages and attachments
+between Etsy's pages and the app. Sending a message, approving a Printify
+order and choosing a design stay seller clicks.
+
+## Custom listings
+
+### Model
+
+`listing.yaml` gains an explicit `kind` and a `custom:` block. `Listing`
+(`core/config/listing.py`) is `extra="forbid"`, so both are new fields:
+
+```yaml
+kind: custom            # absent or "stock" for today's listings
+custom:
+  brief: |              # the style brief: how the style looks, nothing else
+    A vintage western woodcut badge of the {subject}, ...
+  style_reference: custom/western-badge.webp
+  questions:            # written to Etsy with updateListingPersonalization
+    - id: subject_photo
+      type: photo       # photo | text | choice
+      label: Upload a clear photo of your pet's face
+      required: true
+      fills: subject
+    - id: name
+      type: text
+      label: Name on the shirt (optional, up to 12 letters)
+      max_length: 12
+      required: false
+      fills: name
+  proofs:               # one entry per proof each order gets
+    - model: nano-banana-2.1
+    - model: gpt-image-2
+  proof_mockup:
+    template: cc1717-folded
+    position: { scale: 1.05, dx: 0, dy: -0.04, rotation: 0 }
+  messages:             # optional; a kind it doesn't name uses the shop default
+    proof: { text: "Hi {buyer_first_name}, ... The banner reads {name}." }
+    reminder: { ref: common-copy/buyer-message-reminder-friendly.md }
+media:                  # the Listing Images gallery, as for any listing
+  - { template: flat-lay-01, colour: black, sample: { id: s2, proof: v1 } }
+  - ./front.jpg         # the listing's own photos print nothing
+```
+
+- **`kind: custom` is explicit**, not inferred from the block, so a listing's
+  kind is readable at a glance and validation can say "a custom listing needs a
+  `custom:` block" instead of silently treating it as stock.
+- **The brief holds only the look.** The generic rules (key-colour
+  background, keep the subject's markings, no shirt or scene, print area,
+  lettering checks) live in the design skill, not on each listing.
+- **`questions` replaces design.md's `personalization`.** The app maps them to
+  Etsy's personalization payload: one photo question becomes
+  `unlabeled_upload`, as the spike found. Etsy's question ids change on every
+  write, so intake matches answers by the question text as it was at order
+  time, which `generated.yaml` records on each deploy.
+- **`proofs` replaces `candidates`**: one row per proof, each with its model,
+  as the Customisation tab shows. The same model may appear twice.
+- **`proof_mockup`** is the listing's default mockup template and position for
+  proofs, picked with the shared mockup picker. An order can override it.
+- **`messages`** chooses each buyer message's text: `{ref}` names a
+  `common-copy/` file with the `buyer-message` target, `{text}` is written for
+  this listing. Exactly one of the two. A kind it doesn't name uses
+  `settings.yaml`'s `custom_designs.messages.<kind>`, so a new custom listing
+  names none and follows the shop's defaults (*Buyer message templates*).
+- **A mockup's `sample`** names the sample proof it prints
+  (`samples/<id>/proofs/<proof>.png`), since a custom listing has no design file
+  (seller, 2026-12-03). The render stage, the editor's scene previews and so the
+  deploy's uploaded gallery images all print it, cut off its key colour like the
+  samples' own mockups (`core/imaging/cutout.printable`, cached under
+  `.cache/mockup-cutouts/`), at the mockup's saved position. It is optional:
+  a stock listing ignores it, and a listing switched back to one design file
+  keeps it unused. Proof ids restart with each samples run, so the editor's
+  preview URL also carries the proof's `made_at`.
+
+The editor's tab type comes from the backend `IssueTab` Literal
+(`server/api/schemas.py`, mirrored in `core/config/listing_validation.py`), so
+the Customisation tab adds `customisation` to both and regenerates the client.
+
+### Deploying
+
+Plan/apply chooses its stage list by listing kind. Stock listings keep
+`Render → PrintifyProduct → Publish → EtsyListing → EtsyMedia → EtsyVideos`.
+Custom listings get a second list:
+
+`Render → EtsyDraft → EtsyInventory → EtsyProperties → EtsyPersonalization → EtsyListing → EtsyMedia → EtsyVideos`
+
+- `EtsyDraft` calls `createDraftListing` on the first deploy and records
+  `etsy_listing_id` in the lockfile, which Printify publish records today.
+- `EtsyInventory` writes size × colour offerings priced from Printify catalog
+  costs with `updateListingInventory`, then reads them back. Size is Etsy's custom
+  property 513 named "Clothing sizes" with no scale, and colour the custom property
+  514, as on the listings Printify creates in this shop, so buyers see "S" rather
+  than the standard size property's "S US letter". Decided 2026-12-03 from the
+  real-draft comparison (PR #304): the seller chose matching the rest of the shop
+  over the standard property's search filters. Price, quantity (999) and SKU vary
+  by both.
+- `EtsyProperties` sets the listing attributes Printify's sync sets (Material,
+  Sleeve length, Neckline) with `updateListingProperty`, one call per attribute,
+  from the garment profile's `etsy_attributes`. A profile that names none gets
+  its blank's known ones (the garment shape's, in `core/garment_shape/facts.py`; Comfort Colors 1717 today:
+  Cotton, Short sleeve, Crew, as on listing 4626428931); `etsy_attributes: []`
+  sets none. An attribute the profile stops naming stays on Etsy.
+- `EtsyPersonalization` writes the questions and records the question text per
+  id in `generated.yaml`.
+- `EtsyListing`, `EtsyMedia` and `EtsyVideos` are today's stages, unchanged.
+
+The lockfile, the Deploy button, dirty detection, retire and delete work as
+for stock listings. Retire and delete call Etsy directly for custom listings,
+since there is no Printify product to retract through.
+
+This reverses or amends four ADRs, recorded in
+[ADR-0064](../../adr/0064-deploy-custom-listings-through-their-own-stage-set.md):
+ADR-0029 (never call `updateListingInventory`) no longer holds for custom
+listings; ADR-0001 (Printify creates the listing) and ADR-0028 (production
+partner) are amended; ADR-0026's Shop Manager stance is amended for the one
+processing profile the app creates.
+
+### Shop-wide settings
+
+`settings.yaml` gains a `custom_designs:` section, edited on Admin → Settings → Custom
+designs (tabs **Orders** and **Design agent**):
+
+| Key | Default | Purpose |
+|---|---|---|
+| `reply_within_hours` | 24 | Stated in proofs; the reminder fires after it |
+| `print_anyway_after_hours` | 48 | Auto-approve and print after it; must be ≥ the stated time |
+| `free_revisions` | 2 | Revised proofs included. The first change request past them is still made, at no additional cost; later ones wait on the seller |
+| `extra_revision_price` | 5.50 | US dollars, quoted to the buyer as "$5.50" whatever the shop's currency; cleared, the message says "a small fee". Paid by an Etsy custom order ([pricing research](../../research/extra-revision-pricing-2026-12.md)) |
+| `processing_profile_id` | none | The 3 to 7 day profile, created once by the app |
+| `design_runs.max_concurrent` | 10 | Design agent runs at once |
+| `design_runs.timeout_minutes` | 20 | Wall-clock limit the app enforces |
+| (constant) `UNANSWERED_QUESTION_LIMIT` | 4 hours | A run that stopped to ask is stopped after it with no answer; `config/custom_designs.py`, beside the setting above |
+| `design_runs.t3_project` | none | The T3 project design runs start in. Unset, the workspace root names it: `t3` takes any path inside a project. An override with no field on the page |
+| `design_runs.provider`, `model`, `options` | none | Passed to `t3 thread start` |
+| `budget.max_generations`, `budget.max_spend` | 8, 0.60 | Default per-run budget |
+| (constant) `UPSCALER_MODEL` | `realesrgan-x4plus` (upscaler spike) | Real-ESRGAN model for print files; was `upscaler.model` |
+| (constant) `SEMI_TRANSPARENT_LIMIT` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8%; was `print_files.semi_transparent_limit` |
+| `providers` | `[kittl, kie]` | The order the design skill tries providers in, the next when one is out of credits |
+| `kittl_reserve_per_day` | 10 | Kittl credits a day the seller keeps for using Kittl by hand. While Kittl comes before Kie and its monthly credits left per day until they renew are fewer, the skill tries Kie first; 0 turns it off |
+| `messages.<kind>` | the seeded files | The shop default for each message: the common-copy file a custom listing uses when its `custom.messages` doesn't name the kind |
+
+A `settings.yaml` that still has `upscaler:` or `print_files:` loads, and the keys are
+dropped; a save that names them is refused.
+
+`KIE_API_KEY` stays out of the app: the skill reads it from the workspace
+`.env`, as the skill scripts do today. The app only checks that it is there.
+
+**The T3 project on the page.** `t3` has no `project list`, so the card shows the workspace
+root and the shop's name, and asks `t3 thread list --project <root> --json`, which exits 1
+with "No T3 Code project matches" when no project holds the root. That is a gap **Set up**
+fixes with `t3 project add <root> --title <shop name>`, beside the skill link, the repo note
+and `.claude/settings.json`'s env (`GET /api/admin/settings/t3-project`, `POST …/set-up`).
+A `design_runs.t3_project` that `t3` doesn't know is a gap for the seller.
+
+**Provider balances.** The app can't read Kittl. `kie_designs.py order` records what it saw
+in the run folder's `providers.json`: Kittl's monthly credits left and their renewal as the
+skill passed them, Kie's credits read with the run's key (`/api/v1/chat/credit`), the order
+and its reason, and `seen_at`. `GET /api/admin/settings/provider-balances` answers the newest
+record across order and samples runs, plus whether the Kie key is set; the Design agent tab
+shows it as "seen in the last run", or "not seen yet" before any run.
+
+### Buyer message templates
+
+Message text lives in `common-copy/` like description snippets. Common copy
+gains a second target, `buyer-message`, and an optional `message` field in the
+front matter naming the kind a file was written for:
+
+```markdown
+---
+title: Proof
+targets: [buyer-message]
+message: proof          # optional; proof | revised-proof | extra-revised-proof | extra-revision-price | photo-request | reminder | printing-notice
+---
+Hi {buyer_first_name}, here is the proof for {product} ({colour}, size {size}). ...
+```
+
+`message` is informational: any `buyer-message` file can serve any kind, so a
+listing may use the friendly reminder as its printing notice. `setup` seeds one
+file per kind, `common-copy/buyer-message-<kind>.md`, from the package's
+defaults, and `settings.yaml`'s `custom_designs.messages` names them as the shop
+defaults.
+
+`core/application/buyer_messages.py` resolves a kind's text for a listing (its
+`custom.messages` entry, else the shop default, else the packaged text while a
+workspace lacks the seeded file) and fills it with design.md's rule: a line
+whose placeholder is empty is dropped. The placeholders are the order's plus the
+listing's text and choice questions' `fills`, filled from `order.answers` by
+question id; anything else is refused. `core/application/orders/messages.py`
+builds the values for an order, and for a sample as an order (its answers, the
+listing's first colour, a medium, the free revisions, the shop's reply time and
+extra revision price). Every draft (the extension panel, the timeline, the
+deadlines job) goes through it, so an order always reads its own listing's
+text.
+
+The Buyer messages tab's routes (`server/api/listing_messages.py`) read the
+listing's messages, every common-copy file usable as a source with how many
+other custom listings use it, the placeholders with labels, and the samples;
+fill a preview server-side from a sample, with the lines it left out; and edit
+files through the revision-checked writer: save a file's text (front matter
+kept; a stale revision overwrites nothing), create
+`common-copy/buyer-message-<kind>-<n>.md` from the current text, add the
+`buyer-message` target to a description snippet, and reset a seeded file to the
+packaged text. Which source a message uses is part of the `custom:` block and
+saves with the listing's autosave, so the Customisation and Buyer messages tabs
+never race each other over it.
+
+## Orders
+
+### Where they live
+
+Each order is a folder in the workspace, not under `.cache/`, because it is
+real state that lasts days:
+
+```
+orders/<receipt_id>/
+  order.json          # current state (the snapshot)
+  events.jsonl        # append-only history; the timeline reads it
+  photo/              # buyer uploads as downloaded, and the crop
+  versions/<id>.png   # designs the agent added, with <id>.json metadata
+  proofs/<n>/         # what each sent proof contained: design + mockup
+  print/              # the approved print file and its upscaled source
+  runs/<run_id>/      # brief, budget ledger and output of each design run
+```
+
+`Workspace` gains `orders_dir()` and `order_dir(receipt)`; `layout.py` names
+the files. The design agent's T3 project is rooted at the workspace, so it can
+read the order folder directly; it writes only through the app.
+
+### The T3 project's setup
+
+A run in the workspace's T3 project needs four things the workspace doesn't
+have by itself (the local real-T3 run, PR #304): the skill, a note naming the
+etsy-listings repo (the skill's helper runs `uv run --project REPO`), `PATH`
+holding `etsy-listings` and `t3`, and the app's address for the design CLI,
+which otherwise calls `localhost:8000`. Admin → Custom designs shows beside the
+T3 project field whether the project is ready, lists what is missing, and
+**Set up** writes it (`core/application/orders/t3_project.py`):
+
+| What | Where |
+|---|---|
+| The skill | `.claude/skills/custom-order-design`, a directory junction to the repo's skill |
+| The repo note | A marked block in the workspace's `AGENTS.md`, rewritten in place when the repo moves; `CLAUDE.md` gets an `@AGENTS.md` import |
+| `PATH` | `.claude/settings.json` `env.PATH`: the folders holding `etsy-listings` and `t3`, then the app's own `PATH` |
+| The app's address | `.claude/settings.json` `env.ETSY_LISTINGS_SERVER`, `http://127.0.0.1:<the app's port>` |
+
+The note lives in `AGENTS.md`, which Codex reads, and `CLAUDE.md` only imports
+it, because T3's Claude sessions read `CLAUDE.md` and never `AGENTS.md`.
+Existing content in all three files is kept. What the app can't write is listed
+without a Set up: the app running from an installed wheel (no skill to link),
+`t3` not on the app's `PATH`, an unreadable `settings.json`, or a skill folder
+that isn't the link.
+
+Writing the project beat teaching the skill to find the repo and the commands
+itself. The skill can't change its own session's `PATH` or the CLI's default
+address, so every run would still need them from somewhere, and a check the
+seller sees before the first order fails earlier than a run that fails at its
+first command. The app knows all four facts (its checkout, its scripts folder,
+where it found `t3`, its port), so it writes them rather than the seller.
+`.claude/settings.json`'s `env` reaches Claude sessions only; a Codex-run
+project needs its own environment until T3 passes one through.
+
+### Model
+
+`core/orders/model.py` (new package `core/orders`):
+
+- `Order`: receipt id, listing name, buyer first name, variant (colour,
+  size), answers (question id → value or photo path), `status`, `versions`
+  (ids with model, made-at, verdict, warning, role: candidate / sent / approved),
+  `current_version`, `mockup` (template and position, or null to use the
+  listing's), `revisions_used`, `proofs_sent` (timestamps, version ids),
+  `printify_order_id`, `tracking` (pushed numbers), `deadlines` (reminder,
+  print anyway), `blocked_reason`, `schema` version.
+- `Event`: id, at, kind (`order`, `buyer_message`, `seller_message`, `app`,
+  `agent_run`, `warning`, `status`), payload. Buyer messages carry the Etsy
+  message id, text, classification, and the action taken. Agent runs carry the
+  T3 thread id and a summary.
+
+`core/orders/store.py` reuses the batch record-store pattern
+(`core/batches/records.py`): pydantic model, schema version, per-order lock,
+`write_json_atomic` for the snapshot. Events append one JSON line under the
+same lock and are never rewritten; a reader tolerates a torn last line.
+
+### Statuses
+
+The internal states are design.md's (`paid`, `photo_check`, `needs_photo`,
+`generating`, `awaiting_review`, `proof_ready`, `proof_sent`,
+`changes_requested`, `question`, `awaiting_seller`, `extra_revision_requested`,
+`silent`, `reminder_sent`, `approved`, `finishing`, `on_hold_in_printify`, `in_production`, `shipped`,
+`closed`, `cancelled`, `blocked`). Every change goes through one transition
+table in `core/orders/transitions.py`: a function per trigger (`intake`,
+`photo_checked`, `run_finished`, `proof_sent`, `reply_classified`,
+`deadline_passed`, `print_file_ready`, `printify_status`, `shipment`,
+`cancelled`) that validates the source state, updates the snapshot and appends
+a `status` event. Nothing else writes `status`.
+
+The seller sees the shorter list in interactions.md, *Order statuses* (Pick a
+proof, Proof sent, Review revision, Needs a clearer photo, Preparing print,
+Approve in Printify, Blocked and so on; agreed 2026-12-03). `core/orders/presentation.py` maps internal states to those
+labels, the group (needs you, waiting, done) and the Next card, so the UI and
+the API agree.
+
+### Idempotency
+
+Every timed job can run twice or stop halfway, so each step checks before it
+acts:
+
+- Intake creates `orders/<receipt>/` only if it does not exist.
+- A captured message is ignored if its Etsy message id is already in the
+  events.
+- The Printify order is created only when `printify_order_id` is empty, with
+  `external_id` = receipt id, and a create that times out is resolved by
+  looking the order up by `external_id` before retrying.
+- Each tracking number is pushed to Etsy once and recorded in `tracking`.
+
+## Timed work
+
+The server gains one scheduler: **APScheduler** (3.x, `BackgroundScheduler`,
+in-memory job store), started and stopped in the FastAPI lifespan beside the
+other services. Jobs re-register at start. The app persists each job's last
+completed run in `.state/schedule.json` in the workspace, so on start any job
+whose interval passed while the server was down runs once (catch-up), which
+the in-memory store alone cannot know. Every job runs through `JobGate`, so a
+backup or restore pauses it. See
+[ADR-0067](../../adr/0067-run-timed-jobs-with-apscheduler.md).
+
+| Job | Every | Does |
+|---|---|---|
+| `etsy_receipts` | hour | Intake of new paid receipts on custom listings; cancellations |
+| `printify_orders` | hour | Printify status (approved, in production, shipped); tracking push |
+| `deadlines` | 10 min | Reminders and print-anyway at the stated hours |
+| `design_runs` | 1 min | Starts queued runs up to the concurrency limit; times out stuck ones |
+| `print_files` | 1 min | Steps 1 to 4 of *Print files and fulfilment* for approved and finishing orders, and cancelling the Printify orders of cancelled ones (plan PRs 16, 17) |
+| `blocked_retry` | hour | Retries runs blocked because T3 wasn't running |
+| `retention` | day | The 90-day sweep (below) |
+
+The backup coordinator keeps its own 5-minute loop for now; moving it onto the
+scheduler is a later cleanup, not part of this feature.
+
+## Intake
+
+`core/application/orders/intake.py`, run by `etsy_receipts`. A sync that
+raises, or where any receipt failed, counts towards an alert kept in
+`.state/intake-health.json`: after 3 in a row the Custom orders page and the
+Dashboard show the last error with **Sync now**, and the next sync that works
+clears it. An order's creation writes its first status event, Order placed
+and its warnings in one append; a crash before they land is repaired from the
+receipt on the next run.
+
+1. List receipts changed since the last run (`getShopReceipts` with
+   `min_last_modified`), keep those with a transaction on a `kind: custom`
+   listing, and skip ones already in `orders/`.
+2. Download each photo answer from its public `i.etsystatic.com` URL (property
+   54, one variation per upload slot). Etsy already rejects HEIC and
+   re-encodes PNG as JPEG, so nothing converts formats.
+3. Match answers to the listing's questions by the question text recorded at
+   deploy time.
+4. Run the photo check (subject count, size, light) as the first job of the
+   design agent, which crops to the subject, or ends in `needs_photo` with the
+   sentence the photo request quotes.
+5. Queue the first design run.
+
+The Etsy client gains wrappers for receipts, transactions, createDraftListing,
+updateListingInventory, personalization, processing profiles and
+createReceiptShipment, with fakes and contract tests per ADR-0010.
+`oauth.SCOPES` gains `transactions_r` and `transactions_w`; the live token was
+re-authorised with them on 2026-12-02.
+
+## The design agent
+
+Design work runs as T3 Code agent sessions of one skill,
+`custom-order-design`. See
+[ADR-0065](../../adr/0065-run-design-work-as-t3-agent-sessions.md).
+
+### Jobs
+
+| Job | Started by | Output |
+|---|---|---|
+| `photo-check` | Intake | Crop or a `needs_photo` reason |
+| `generate` | Intake, or *Generate new* in the design editor | One version per proof slot |
+| `edit` | A classified change request, or *Edit* in the design editor | One version edited from the current one |
+| `classify` | A captured buyer message | approval / changes / question / note, a one-line summary, and change notes when it's a change |
+| `samples` | *Generate* on the Customisation tab | Versions for each sample on the listing |
+
+Classifying through the agent keeps every model call in one place with one
+log: each classification is a T3 thread the seller can open. The app applies
+the result through the transition table; a wrong classification is fixed with
+"Not right?", which re-runs the transition, not the agent.
+
+### Starting a run
+
+`core/clients/t3.py` wraps the `t3` CLI through the injected `CliHost`, as
+AGENTS.md requires for external commands:
+
+```
+t3 thread start <project> - --provider <id> --model <slug> --option <k=v> \
+  --output-schema design-run.schema.json --wait --json < brief.txt
+```
+
+The brief is short: the order (or listing) id, the job, the run id, and the
+notes the seller typed. Everything else the skill
+reads from the workspace and from `etsy-listings design context`. Exit 0
+returns output matching the schema; exit 1 is a failed run; exit 2 means the
+agent stopped to ask, which the app shows on the order with an *Open agent
+session* link. T3 not running fails within a second with exit 1 and a known
+message, which puts the order in `blocked` with "Start T3 Code"; the
+`blocked_retry` job tries again hourly.
+
+`core/application/orders/design_runs.py` owns a queue: runs wait in
+`queued`, start when fewer than `max_concurrent` are running, and are stopped
+after `timeout_minutes` (the host kills the process tree). The queue is
+rebuilt from the order folders at startup, so a restart re-queues runs that
+were in flight. Every rewrite of a `run.json` reads and writes it under the
+owner's lock (the order's, or the listing's for a samples run), so a version
+or log line the agent added meanwhile is never lost.
+
+`thread start --wait` prints the thread only when the run ends, so each run
+starts with a `--title` unique to that start ("Design run <id> (<job>) <start
+time>") and the T3 client looks it up in `t3 thread list --project <project>
+--json` (an array, newest first, of `threadId`, `title`, `link` and more) every
+3 seconds for the first minute, then every 15, until it shows or the run ends.
+The run's `thread_id` and `link` are saved as soon as it shows, with a silent
+`changed` event so open order pages reload, and the order's Next card and the
+samples panel offer **Open agent session** while the run works. The thread the
+run ends with wins; a run that ends without one (timed out, cancelled) keeps
+the one found.
+
+A run that stopped to ask (exit 2) and has had no answer for 4 hours (no write
+from its T3 thread since) is ended `timed_out` by the `design_runs` job: its
+order is blocked with cause `run_failed` and the timeline says "Stopped: the
+design agent's question went unanswered for 4 hours"; a classify run warns
+instead, as a failed one does. `t3 thread` has no stop or interrupt command
+(T3 Code 0.1.12-nightly: `list`, `start`, `send`, `show`), so its thread is
+left for the seller.
+
+A restart or a timeout still leaves the T3 agent running, so a run queued again
+can have two agents on one order. Adopting the old thread instead needs a way
+to read its result: `thread start` without `--wait` returns the thread id, but
+`thread show --json` gives the thread's `status` and its messages' text, not
+the `--output-schema` output, and has no `--wait`. This stays open until `t3`
+can stop a thread or hand back a finished run's output.
+
+Order runs and samples runs share one record, `RunRecord` in
+`core/orders/runs.py`. The caps the server enforces (`max_versions`,
+`allowed_models`, and the budget a retry reuses) live in its `run.json`;
+`budget.json` is the skill's copy, which the agent could write, and the server
+never reads its caps from it.
+
+### What the agent can call
+
+The skill calls the app only through a CLI that is a thin HTTP client to the
+running server, so the server stays the only writer (locks are per process):
+
+| Command | Does |
+|---|---|
+| `etsy-listings design context <run>` | Prints the order or listing, answers, notes, brief, style reference, allowed models, budget and the paths to read |
+| `etsy-listings design check <run> <image>` | Runs the app's mechanical checks (key colour left, print area, resolution) so the app and the agent agree on them |
+| `etsy-listings design add-version <run> <image> --model … --verdict … [--warning …]` | Saves a version, re-runs the checks server-side, refuses past the version cap or a model the listing doesn't allow |
+| `etsy-listings design log <run> <text>` | Adds a line to the run's timeline step |
+| `etsy-listings design print-file <run> <image>` | Override: supplies a hand-made print file instead of the app's |
+
+They map to `/api/design-runs/{run}/…` endpoints. There is no command to
+change status, send a message or touch Printify.
+
+### Providers and budgets
+
+Kie (Nano Banana, GPT Image) and Kittl are called from the skill, not the
+app: the skill's Kie helper (moved from today's `generate_designs.py`) and the
+Kittl MCP connector the agent already has. Model availability and prompts then
+change by editing the skill, not by deploying the app.
+
+The app writes each run's budget (`max_generations`, `max_spend`), the
+listing's allowed models, the provider order and the Kittl reserve into
+`runs/<run_id>/budget.json`. Before the first generation the skill reads Kittl's
+balance through its MCP tools and passes it to the helper's `order` command,
+which prints the order to use (design.md, *Generation providers*). A Kittl
+generation is reserved in the same ledger at the model's Kie price, so it counts
+against `max_spend` like a Kie one. The skill's
+helpers count generations and spend in `runs/<run_id>/ledger.jsonl` and refuse
+past the cap. The app backstops what it can see: the wall-clock timeout, a cap
+on versions added per run, and the spend total the run reports, which the
+timeline shows.
+
+## Proofs
+
+### Proof mockup
+
+The proof mockup reuses `core/application/scene_previews.saved_scene` with the
+order's mockup (or the listing's `proof_mockup`) and the buyer's colour, the
+same render the listing editor's position editor uses. The order page's Mockup
+dialog and the Customisation tab share one picker component (below).
+
+### Sending through the extension
+
+The order page's *Send proof for approval* opens the order on Etsy, which
+links to the buyer's conversation (the Etsy API gives no conversation link), and
+hands the message kind to the extension. In the conversation the extension's panel shows the filled message, *Insert proof*
+attaches the design and the mockup and fills the reply box, and the seller
+presses Send. The extension then reports the sent message, and the app moves
+the order to `proof_sent`, records the proof in `proofs/<n>/` and starts the
+reply clock.
+
+## Chrome extension
+
+See [ADR-0066](../../adr/0066-ship-a-chrome-extension-as-a-local-client.md).
+
+- **Package:** `src/browser-extension/chrome/`, leaving room for other
+  browsers beside it. Manifest V3 with a `key` that pins the extension id.
+- **Stack:** Vite (multi-entry: service worker, content script, popup),
+  TypeScript and React, like the SPA. The panel renders React inside a shadow
+  root so Etsy's CSS can't reach it. The extension imports the SPA's generated
+  OpenAPI types (`src/ui/src/api/schema.ts`), so a changed endpoint breaks its
+  type check.
+- **Build and updates:** the Servy pre-launch step builds it into a fixed
+  folder in the app's user directory, as [extension-updates.md](extension-updates.md)
+  describes: temporary folder then swap, `GET /api/extension/version`, a
+  version header on every request, and 409 on a mismatch.
+- **Reaching the app:** the service worker talks to `http://localhost:8000` by
+  default; the popup can change the address. Content scripts never call the
+  app directly (CORS and Local Network Access).
+- **No auth:** like the rest of the app, the endpoints are unauthenticated on
+  the seller's network.
+- **Endpoints:** `GET /api/extension/version`, `GET /api/extension/orders/{receipt}`
+  (panel state, filled message, attachment URLs),
+  `POST /api/extension/messages` (captured messages, deduplicated by Etsy
+  message id, with the image URLs a buyer message carries; the answer lists the
+  attachments the app hasn't saved), `POST /api/extension/attachments` (one
+  photo, downloaded by the service worker from Etsy's image URL, posted as a
+  form), `POST /api/extension/sent` (a proof or message was sent),
+  `POST /api/extension/health` (zero messages captured, or an empty inbox, so
+  the app can alert). All but `/version` carry the build header.
+- **Tests:** Vitest for the service worker's logic and the DOM parsing,
+  against saved Etsy page fixtures.
+
+## Print files and fulfilment
+
+After approval (`approved` → `finishing`), app code makes the print file:
+
+1. **Upscale** the approved version with **realesrgan-ncnn-vulkan**, the
+   Vulkan build of Real-ESRGAN that Upscayl wraps, run through `CliHost`. It is
+   provisioned like restic: a pinned release with a SHA-256 per platform,
+   installed into the user directory, overridable with an environment variable.
+   The model comes from a short spike over the spike-7 designs
+   (`realesrgan-x4plus`, `x4plus-anime`, Upscayl's `digital-art-4x`). See
+   [ADR-0068](../../adr/0068-upscale-print-files-with-pinned-realesrgan-ncnn-vulkan.md).
+2. **Cut out** the key colour into a canvas the size of the garment profile's
+   `print_area`, with the despill and cutout code moved from
+   `generate_designs.py` into `core/imaging/`.
+3. **Check** with the existing print gates (resolution against the garment
+   profile's print area, as `check_design_resolution` measures it, and RGBA),
+   plus the semi-transparency share from the skill script, with a tolerance for
+   engraving styles.
+4. **Upload** to Printify, then create the order on hold with
+   `external_id` = receipt id, the garment profile's blueprint and provider,
+   and the receipt's address. Never `send_to_production`.
+
+A failed step blocks the order with its reason. A print file supplied through
+`design print-file` skips steps 1 and 2. When the file fails its checks, the
+blocked order keeps the failed checks (`BlockedReason.problems`) and offers:
+
+| Action | Route | Does |
+|---|---|---|
+| Supply a print file | `POST /api/orders/{receipt}/print-file` | Saves the PNG for the approved version and runs step 3 at once; step 4 follows when it passes |
+| Fix with an agent | `POST /api/orders/{receipt}/print-file-session` | A `print-file` T3 session, allowed after the design is settled for this cause only. It can supply a print file and nothing else, and its file is checked at once; it closes once the order leaves Blocked |
+| Print anyway | `POST /api/orders/{receipt}/print-anyway` | Sends the failing file to step 4 as it is; the timeline records the override with the checks it failed |
+
+The upscaler has no CPU mode (upscaler-spike.md): on a machine without a working
+Vulkan GPU every print file blocks with a reason that says so and names the two
+ways on, a working GPU or a supplied print file. **Launch checklist:** confirm
+the seller's machine upscales one real print file. Its RTX 3070 does, in about
+20 s per design.
+
+The `printify_orders` job follows the order to `in_production` and
+`shipped`, and closes it once Printify reports every package delivered. A
+shipped order with no delivery report closes 60 days after its last shipment
+(`CLOSE_UNREPORTED_AFTER`, beside `KEEP_FOR` in `retention.py`); the
+`retention` job does it before its sweep. The job also pushes each distinct
+tracking number to Etsy with `createReceiptShipment`, mapping Printify carrier
+codes to Etsy carrier names.
+The Printify client gains orders (create, get, list by `external_id`,
+cancel), shipments and product delete, with fakes and contract tests.
+
+## Retention and backups
+
+The workspace backup covers everything, buyer photos included. The `retention`
+job runs daily: 90 days after delivery it deletes the order's `photo/`,
+`versions/` and `proofs/`, and the one-off Printify product the order created.
+It keeps `order.json`, `events.jsonl` and the approved print file for reprints.
+Because older restic snapshots still hold the deleted files, the job also asks
+the backup coordinator to rewrite those snapshots without the order's paths
+(`restic rewrite --exclude`) before its next prune, so deleted buyer data
+leaves the backups within one retention cycle. See
+[ADR-0063](../../adr/0063-keep-custom-orders-as-workspace-records.md).
+
+## UI
+
+- **Routes:** `/orders` (Custom orders) and `/orders/:receipt` (the order
+  page), added to `createBrowserRouter` in `main.tsx`; a *Custom orders* nav
+  item with the needs-you count in `AppShell`.
+- **API:** new routers `server/api/orders.py`, `design_runs.py` and
+  `extension.py` in `API_ROUTERS`; wrappers `src/ui/src/api/orders.ts` and
+  `customListings.ts` over the generated client.
+- **Live updates:** one SSE stream per order, `GET /api/orders/{receipt}/events`,
+  built on the existing `server/api/sse.py` and `src/ui/src/api/sse.ts`: new
+  events and status changes push to the order page while the agent works. The
+  Custom orders list refetches on focus and when a stream reports a status
+  change.
+- **Shared components:** the listing images tab's template locator (with its
+  label search) and preview pane with *Adjust position* become shared
+  components used by the Images tab, the Customisation tab's proof mockup and
+  the order's Mockup dialog. The app's `Lightbox` shows sample proofs.
+- **Customisation tab:** `src/ui/src/pages/editor/CustomisationTab.tsx`, the
+  spec-sheet layout from the prototype (Inputs, Outputs, Samples).
+- **Admin:** a *Custom designs* panel for the settings above and the buyer
+  message templates.
+
+## Testing
+
+- **Behaviour tests** with fakes for Etsy receipts and listing writes,
+  Printify orders and shipments, the `t3` CLI (`ScriptedCliHost`) and the
+  upscaler. The transition table gets a test per trigger and state.
+- **Contract tests** (cassettes through `httpx.MockTransport`) for each new
+  Etsy and Printify endpoint, per ADR-0010.
+- **Scheduler tests** drive jobs directly with a fixed clock; the
+  catch-up-on-start rule gets its own test.
+- **Extension tests** in Vitest against saved Etsy page fixtures.
+- **No automated e2e places real orders.** Before launch, a written checklist
+  walks one real test order through the loop with the seller.
+
+## New modules
+
+| Path | Holds |
+|---|---|
+| `core/orders/` | `model.py`, `store.py`, `transitions.py`, `presentation.py` |
+| `core/application/orders/` | `intake.py`, `design_runs.py`, `fulfilment.py`, `shipping.py`, `deadlines.py`, `retention.py`, `t3_project.py` |
+| `core/application/buyer_messages.py` | Template filling |
+| `core/application/scheduler.py` | APScheduler setup, catch-up, JobGate wrapping |
+| `core/clients/t3.py` | The `t3` CLI wrapper |
+| `core/clients/etsy/receipts.py`, `personalization.py` | New Etsy wrappers |
+| `core/clients/printify/orders.py` | Printify orders and shipments |
+| `core/imaging/` | Key-colour cutout, despill, print checks, the upscaler wrapper |
+| `core/engine/stages/etsy_draft.py`, `etsy_inventory.py`, `etsy_properties.py`, `etsy_personalization.py` | The custom stage set |
+| `server/api/orders.py`, `design_runs.py`, `extension.py` | Routers |
+| `cli/design.py` | The agent's `etsy-listings design` commands |
+| `src/browser-extension/chrome/` | The extension |
+| `.claude/skills/custom-order-design/` | The design skill, its Kie helper and the output schema |
+
+## ADRs
+
+| ADR | Decision |
+|---|---|
+| [0063](../../adr/0063-keep-custom-orders-as-workspace-records.md) | Custom orders live in `orders/<receipt>/` as a snapshot plus an event log; full backups, with deleted buyer data rewritten out of snapshots |
+| [0064](../../adr/0064-deploy-custom-listings-through-their-own-stage-set.md) | `kind: custom` listings deploy through their own stage set; supersedes ADR-0029 for them and amends 0001, 0026 and 0028 |
+| [0065](../../adr/0065-run-design-work-as-t3-agent-sessions.md) | Generation, checks and classification run as T3 sessions of one skill; providers live in the skill; the app is the only writer |
+| [0066](../../adr/0066-ship-a-chrome-extension-as-a-local-client.md) | The Chrome extension lives in the repo, ships with the app and talks to it unauthenticated on localhost |
+| [0067](../../adr/0067-run-timed-jobs-with-apscheduler.md) | Timed jobs run on APScheduler with an in-memory store and persisted last runs |
+| [0068](../../adr/0068-upscale-print-files-with-pinned-realesrgan-ncnn-vulkan.md) | Print files are upscaled by a pinned realesrgan-ncnn-vulkan |
+
+## Open questions
+
+| Question | Next step |
+|---|---|
+| Which T3 runtime mode runs a design agent unattended without full access? | Follow-up to spike 10 |
+| Do 10 parallel T3 runs work, and does `t3 thread start`'s output stay stable across nightly T3 updates? | Follow-up to spike 10, before raising the default above a few |
+| Which Real-ESRGAN model gives the best print files? | Upscaler spike on the spike-7 designs |
+| Does deleting the auto-created Printify product affect the order? | The recheck scheduled for 2026-12-03 |
+
+## Documentation to update on implementation
+
+- `docs/architecture.md`: the orders store, the scheduler, the design-run
+  boundary and the extension, in its own documentation commit before the code.
+- `CONTEXT.md`: custom listing, custom order, version, proof, design run,
+  revision.

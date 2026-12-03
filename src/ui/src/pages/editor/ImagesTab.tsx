@@ -5,17 +5,23 @@ import { listListingTemplateMediaFiles } from "../../api/listingTemplates";
 import { maskUrl } from "../../api/preparation";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { useCheckedPicture } from "../../hooks/useCheckedPicture";
+import type { Sample } from "../../api/samples";
 import {
   type Artwork,
   type MediaOwner,
+  type SceneSource,
   mediaKind,
   mediaLabel,
   pictureFor,
+  sceneKey,
   sceneSource,
 } from "../../media";
-import type { MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
+import type { MediaEntry, MediaFileSummary, ListingDetail, TemplateSummary } from "../../types";
+import { type SampleChoice, chooseSample, defaultSample, sampleSignatures } from "./gallerySamples";
+import { SamplePicker } from "./SamplePicker";
 import { MediaLocator } from "./MediaLocator";
 import { MediaReel } from "./MediaReel";
+import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { PhoneSheet } from "../../phone/PhoneSheet";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
@@ -32,8 +38,6 @@ import {
 } from "./focus";
 import * as edits from "./mediaEdits";
 import { type Positions, positionSignature } from "./positions/document";
-import { PositionControls, PositionNote } from "./positions/PositionControls";
-import { PositionStage } from "./positions/PositionStage";
 import type { LiveSource } from "./positions/useLiveScene";
 import {
   type Positioning,
@@ -49,6 +53,8 @@ interface Props {
   artwork?: Artwork | null;
   owner?: MediaOwner | null;
   onFlush?: () => void;
+  /** A custom listing's samples, whose proofs its mockups print; `null` until they load. */
+  samples?: Sample[] | null;
 }
 
 function mediaOwner(owner: MediaOwner | null | undefined, name: string): MediaOwner | null {
@@ -62,7 +68,7 @@ function ownDirectory(owner: MediaOwner | null): MediaOwner | null {
   return owner === null || owner.copies !== undefined ? null : owner;
 }
 
-export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush }: Props) {
+export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }: Props) {
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   const [shared, setShared] = useState<MediaFileSummary[]>([]);
   const landscape = useIsPhoneLandscape();
@@ -124,7 +130,11 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush }: Props) 
   }, [directoryKind, directoryName]);
 
   const saved = useSavedPositions(detail);
-  const scene: Artwork | null = artwork !== undefined ? artwork : listingScene(detail, saved);
+  const savedMedia = useSavedMedia(detail);
+  const perOrder = detail.kind === "custom" ? (samples ?? null) : undefined;
+  const scene: Artwork | null =
+    artwork !== undefined ? artwork : listingScene(detail, saved, savedMedia, perOrder);
+  const state: edits.MediaState = { ...detail, newSample: defaultSample(perOrder ?? null) };
 
   function apply(patch: Record<string, unknown> | null) {
     if (patch !== null) onUpdate(patch);
@@ -155,12 +165,14 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush }: Props) 
     artwork === undefined && owner === undefined && detail.name !== "",
   );
   const positioning = usePositioning({
-    detail,
+    positions: detail.template_positions,
+    appliesTo: (template) =>
+      `Applies to all ${templateEntries(detail, template)} ${template} colours in this listing`,
     ...target,
     summary: templates.find((t) => t.name === target.template),
     savedComposite: view?.picture ?? "",
     saved,
-    onUpdate,
+    onPositions: (positions) => onUpdate({ template_positions: positions }),
     onFlush,
     adjustScreen: upright,
   });
@@ -175,10 +187,10 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush }: Props) 
       local={directory === null ? null : local}
       owner={listing}
       shared={shared}
-      onToggleTemplate={(template, colour) => apply(edits.toggleEntry(detail, template, colour))}
+      onToggleTemplate={(template, colour) => apply(edits.toggleEntry(state, template, colour))}
       onToggleFile={(ref) => apply(edits.toggleFile(detail, ref))}
-      onAddMissingColours={(template) => apply(edits.addEveryMissingColour(detail, template))}
-      onToggleSwatchSource={(template) => apply(edits.toggleSwatchSource(detail, template))}
+      onAddMissingColours={(template) => apply(edits.addEveryMissingColour(state, template))}
+      onToggleSwatchSource={(template) => apply(edits.toggleSwatchSource(state, template))}
       onFocus={pointAt}
       scope={scope}
     />
@@ -188,20 +200,38 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush }: Props) 
     <PreviewPane
       view={view}
       positioning={positioning}
-      source={liveSource(detail, focus)}
-      onOpen={setLightboxIndex}
-      onToggle={toggleFocused}
+      source={liveSource(detail, focus, scene)}
+      opener={reelOpener(view, setLightboxIndex)}
+      emptyText={emptyStageText(phone)}
       phone={phone}
       adjustScreen={upright}
+      actions={
+        view === null ? null : (
+          <>
+            <PanePicker
+              media={detail.media}
+              index={view.reelIndex}
+              samples={perOrder}
+              onChoose={chooseFor}
+            />
+            <ToggleButton view={view} onToggle={toggleFocused} />
+          </>
+        )
+      }
     />
   );
+
+  function chooseFor(index: number, choice: SampleChoice) {
+    apply(chooseSample(detail.media, index, choice));
+    onFlush?.();
+  }
 
   function toggleFocused() {
     if (focus === null) return;
     apply(
       focus.kind === "file"
         ? edits.toggleFile(detail, focus.asset.ref)
-        : edits.toggleEntry(detail, focus.template, focus.colour),
+        : edits.toggleEntry(state, focus.template, focus.colour),
     );
   }
 
@@ -234,6 +264,7 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush }: Props) 
           onReorder={(from, to) => apply(edits.reorder(detail, from, to))}
           onFocus={pointAt}
           positioned={new Set(Object.keys(detail.template_positions ?? {}))}
+          {...reelPicker(perOrder, chooseFor)}
           {...phoneReel(phone, {
             onAdd: () => setAdding(true),
             onView: setLightboxIndex,
@@ -349,157 +380,46 @@ function AdjustScreen({
   );
 }
 
-function StagePicture({
-  src,
-  alt,
-  positioning,
-}: {
-  src: string;
-  alt: string;
-  positioning: Positioning | null;
-}) {
-  const [failed, setFailed] = useState<string | null>(null);
-  const attempt = `${positioning?.attempt ?? 0}:${src}`;
-  if (failed === attempt) {
-    return (
-      <span className="image-placeholder">
-        {positioning?.waiting === true
-          ? "This picture will appear when preparation finishes"
-          : "This picture could not load"}
-      </span>
-    );
+/** The gallery as last saved: the server renders a scene from the saved listing, so a URL
+ * that changed before the save landed would cache the picture of the old choice. */
+function useSavedMedia(detail: ListingDetail): readonly MediaEntry[] {
+  const [saved, setSaved] = useState({ at: detail.modified_at, media: detail.media });
+  if (saved.at !== detail.modified_at) {
+    setSaved({ at: detail.modified_at, media: detail.media });
   }
-  return (
-    <img
-      key={attempt}
-      src={src}
-      alt={alt}
-      onError={() => {
-        setFailed(attempt);
-        positioning?.recheck();
-      }}
-    />
-  );
+  return saved.at === detail.modified_at ? saved.media : detail.media;
 }
 
-function emptyStageText(phone: boolean): string {
-  return phone ? "Tap an image in the gallery to see it here" : "Point at something on the left";
-}
-
-function PreviewPane({
-  view,
-  positioning,
-  source,
-  onOpen,
-  onToggle,
-  phone,
-  adjustScreen,
-}: {
-  view: FocusView | null;
-  positioning: Positioning | null;
-  source: LiveSource | null;
-  onOpen: (index: number) => void;
-  onToggle: () => void;
-  phone: boolean;
-  /** The foot stays the same with the switch on or off, so no Add or Remove
-   * (the reel's bar removes) appears as it turns off. */
-  adjustScreen: boolean;
-}) {
-  const adjusting = positioning?.on === true ? positioning : null;
-  return (
-    <div className="preview-pane">
-      <div className="preview-stage preview-stage--large">
-        {view === null && (
-          <div className="image-placeholder">
-            <span>{emptyStageText(phone)}</span>
-          </div>
-        )}
-        {view?.kind === "video" && (
-          /* A click on a clip plays or seeks: its own controls (ADR-0045). */
-          <video
-            key={view.picture}
-            className="preview-stage__video"
-            {...(phone ? { "data-swipe-ignore": "" } : {})}
-            src={view.picture}
-            aria-label={view.title}
-            controls
-            playsInline
-            preload="metadata"
-          />
-        )}
-        {view?.kind === "image" && adjusting !== null && source !== null && (
-          <PositionStage
-            positioning={adjusting}
-            composite={view.picture}
-            title={view.title}
-            source={source}
-          />
-        )}
-        {view?.kind === "image" && adjusting === null && (
-          <button
-            type="button"
-            className="preview-stage__open"
-            title={
-              view.reelIndex !== null
-                ? "Open the listing's images at full size"
-                : "Add it to the listing to open it at full size"
-            }
-            onClick={() => {
-              if (view.reelIndex !== null) onOpen(view.reelIndex);
-            }}
-          >
-            <StagePicture src={view.picture} alt={view.title} positioning={positioning} />
-          </button>
-        )}
-      </div>
-
-      <div className={positioning === null ? "preview-foot" : "preview-foot tp-foot"}>
-        {view !== null && (
-          <>
-            <span className="preview-meta">
-              <span className="preview-meta__title">{view.title}</span>
-              <span className="preview-meta__path">{view.path}</span>
-              {view.notes.map((note) => (
-                <span
-                  key={note.message}
-                  className={`preview-meta__note preview-meta__note--${note.severity}`}
-                >
-                  {note.message}
-                </span>
-              ))}
-              <PositionNote note={positioning?.note ?? null} />
-            </span>
-            <FootActions positioning={positioning} adjustScreen={adjustScreen}>
-              <button
-                type="button"
-                className={
-                  view.reelIndex !== null
-                    ? "btn-like btn-like--ghost btn-sm"
-                    : "btn-like btn-like--primary btn-sm"
-                }
-                onClick={onToggle}
-              >
-                {view.reelIndex !== null ? "Remove from listing" : "+ Add to listing"}
-              </button>
-            </FootActions>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function listingScene(detail: ListingDetail, saved: Positions | null | undefined) {
+/** A custom listing has no design file: each scene's URL changes with its mockup's sample. */
+function listingScene(
+  detail: ListingDetail,
+  saved: Positions | null | undefined,
+  savedMedia: readonly MediaEntry[],
+  perOrder: readonly Sample[] | null | undefined,
+): SceneSource | null {
   const signatures = Object.fromEntries(
     Object.entries(saved ?? {}).map(([template, entry]) => [template, positionSignature(entry)]),
   );
-  return sceneSource(detail.name, detail.design_content_hash, signatures);
+  if (perOrder === undefined)
+    return sceneSource(detail.name, detail.design_content_hash, signatures);
+  if (detail.name === "") return null;
+  return {
+    listing: detail.name,
+    version: "per-order",
+    positions: signatures,
+    samples: sampleSignatures(savedMedia, perOrder),
+  };
 }
 
-function liveSource(detail: ListingDetail, focus: Focus | null): LiveSource | null {
+function liveSource(
+  detail: ListingDetail,
+  focus: Focus | null,
+  scene: Artwork | null,
+): LiveSource | null {
   if (focus?.kind !== "template") return null;
   const { template, colour } = focus;
-  const version = detail.design_content_hash ?? "";
+  const sample = isSceneSource(scene) ? scene.samples?.[sceneKey(template, colour)] : undefined;
+  const version = sample ?? detail.design_content_hash ?? "";
   return {
     photo: templatePhotoUrl(template, colour),
     artwork: (placement) =>
@@ -508,16 +428,75 @@ function liveSource(detail: ListingDetail, focus: Focus | null): LiveSource | nu
   };
 }
 
-function FootActions({
-  positioning,
-  adjustScreen,
-  children,
+function emptyStageText(phone: boolean): string {
+  return phone ? "Tap an image in the gallery to see it here" : "Point at something on the left";
+}
+
+function reelOpener(view: FocusView | null, onOpen: (index: number) => void): PaneOpener {
+  const reelIndex = view?.reelIndex ?? null;
+  return {
+    title:
+      reelIndex !== null
+        ? "Open the listing's images at full size"
+        : "Add it to the listing to open it at full size",
+    onOpen: () => {
+      if (reelIndex !== null) onOpen(reelIndex);
+    },
+  };
+}
+
+function ToggleButton({ view, onToggle }: { view: FocusView; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      className={
+        view.reelIndex !== null
+          ? "btn-like btn-like--ghost btn-sm"
+          : "btn-like btn-like--primary btn-sm"
+      }
+      onClick={onToggle}
+    >
+      {view.reelIndex !== null ? "Remove from listing" : "+ Add to listing"}
+    </button>
+  );
+}
+
+function isSceneSource(artwork: Artwork | null): artwork is SceneSource {
+  return typeof artwork === "object" && artwork !== null && "listing" in artwork;
+}
+
+function reelPicker(
+  samples: readonly Sample[] | null | undefined,
+  onChooseSample: (index: number, choice: SampleChoice) => void,
+) {
+  return samples === undefined ? {} : { samples, onChooseSample };
+}
+
+/** Beside the preview of a custom listing's gallery mockup: the sample it prints. */
+function PanePicker({
+  media,
+  index,
+  samples,
+  onChoose,
 }: {
-  positioning: Positioning | null;
-  adjustScreen: boolean;
-  children: ReactNode;
+  media: readonly MediaEntry[];
+  index: number | null;
+  samples: readonly Sample[] | null | undefined;
+  onChoose: (index: number, choice: SampleChoice) => void;
 }) {
-  if (positioning === null) return <span className="preview-actions">{children}</span>;
-  if (adjustScreen) return <PositionControls positioning={positioning} />;
-  return <PositionControls positioning={positioning}>{children}</PositionControls>;
+  const entry = index === null ? undefined : media[index];
+  if (index === null || entry === undefined || typeof entry === "string" || !samples) return null;
+  return (
+    <SamplePicker
+      choice={entry.sample ?? null}
+      samples={samples}
+      scene={mediaLabel(entry)}
+      className="preview-pane__sample"
+      onChoose={(choice) => onChoose(index, choice)}
+    />
+  );
+}
+
+function templateEntries(detail: ListingDetail, template: string): number {
+  return detail.media.filter((e) => typeof e !== "string" && e.template === template).length;
 }

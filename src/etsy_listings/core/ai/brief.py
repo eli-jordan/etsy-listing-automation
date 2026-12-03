@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from etsy_listings.core.ai.errors import OutputValidationError
-from etsy_listings.core.ai.models import ProviderTask
+from etsy_listings.core.ai.models import CustomListingNote, ProviderTask
 from etsy_listings.core.ai.prompt import build_task_prompt
 
 MAX_BRIEF_LENGTH: Final = 1000
@@ -26,6 +26,7 @@ detailed brief about a busy design is never refused for being thorough."""
 @dataclass(frozen=True)
 class BriefRequest:
     design_image: Path
+    custom: CustomListingNote | None = None
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,9 @@ def default_brief_prompt_text() -> str:
 
 def build_brief_task(seller_prompt: str, request: BriefRequest) -> ProviderTask:
     return ProviderTask(
-        prompt_text=build_task_prompt(seller_prompt, context=None, schema=BRIEF_RESPONSE_SCHEMA),
+        prompt_text=build_task_prompt(
+            seller_prompt, context=None, schema=BRIEF_RESPONSE_SCHEMA, custom=request.custom
+        ),
         response_schema=BRIEF_RESPONSE_SCHEMA,
         design_image=request.design_image,
     )

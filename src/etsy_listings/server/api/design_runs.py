@@ -1,0 +1,108 @@
+"""The design agent's endpoints, behind ``etsy-listings design …`` (technical design,
+*What the agent can call*; ADR-0065, P7). The agent writes to an order only through
+these, so the server stays the only writer. None changes status, sends a message or
+touches Printify: a run's end moves the order, through the transition table."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Form, Request, UploadFile
+
+from etsy_listings.core.application.orders import agent_api
+from etsy_listings.core.application.orders.agent_api import (
+    AgentVersion,
+    DesignCheck,
+    PhotoCheckSaved,
+    PrintFileSaved,
+    RunContext,
+)
+from etsy_listings.core.orders.model import Version
+from etsy_listings.core.orders.runs import RunLogLine
+from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.schemas import DesignRunLogRequest
+
+router = APIRouter(prefix="/api/design-runs", tags=["design-runs"])
+
+_MISSING = {404: "No such design run"}
+_UNREADABLE = {422: "The file is not an image the app can read"}
+_ENDED = {409: "The run has ended: it is neither running nor stopped to ask"}
+
+
+@router.get("/{run}/context", responses=refusals(_MISSING))
+def run_context(request: Request, run: str) -> RunContext:
+    """The run's order, answers, notes, brief, allowed models, budget and paths."""
+    return agent_api.context(app_state.workspace(request), run)
+
+
+@router.post("/{run}/check", responses=refusals(_MISSING | _UNREADABLE))
+def check_design(request: Request, run: str, image: UploadFile) -> DesignCheck:
+    """The app's mechanical checks, so the app and the agent agree on them."""
+    return agent_api.check(app_state.workspace(request), run, image.file.read())
+
+
+@router.post(
+    "/{run}/versions",
+    status_code=201,
+    responses=refusals(
+        _MISSING
+        | {
+            409: "The run has ended, or has added the versions its budget allows",
+            404: "No such design run, or no such sample",
+            422: "The model isn't one the listing allows, the file isn't an image, or the "
+            "sample is missing or not wanted",
+        }
+    ),
+)
+def add_version(  # noqa: PLR0913 -- the form's fields
+    request: Request,
+    run: str,
+    *,
+    image: UploadFile,
+    model: Annotated[str, Form()],
+    verdict: Annotated[str, Form()],
+    warning: Annotated[str | None, Form()] = None,
+    sample: Annotated[str | None, Form()] = None,
+) -> Version:
+    """Save a design as the order's next version, or as a proof of the ``sample`` a samples run
+    names; a check it fails joins its warning."""
+    said = AgentVersion(model=model, verdict=verdict, warning=warning)
+    workspace = app_state.workspace(request)
+    return agent_api.add_version(workspace, run, image.file.read(), said, sample=sample)
+
+
+@router.post("/{run}/log", status_code=201, responses=refusals(_MISSING | _ENDED))
+def add_log_line(request: Request, run: str, body: DesignRunLogRequest) -> RunLogLine:
+    return agent_api.log(app_state.workspace(request), run, body.text)
+
+
+@router.post(
+    "/{run}/print-file", status_code=201, responses=refusals(_MISSING | _ENDED | _UNREADABLE)
+)
+def supply_print_file(request: Request, run: str, image: UploadFile) -> PrintFileSaved:
+    """Override: a hand-made print file instead of the app's upscale and cutout."""
+    return agent_api.print_file(app_state.workspace(request), run, image.file.read())
+
+
+@router.post(
+    "/{run}/photo-crop",
+    status_code=201,
+    responses=refusals(
+        _MISSING
+        | {
+            409: "The run has ended, or isn't a photo check",
+            422: "Neither a crop nor a problem was sent, or the crop isn't an image",
+        }
+    ),
+)
+def save_photo_check(
+    request: Request,
+    run: str,
+    image: UploadFile | None = None,
+    problem: Annotated[str | None, Form()] = None,
+) -> PhotoCheckSaved:
+    """The photo check's crop, or the sentence the photo request will quote; the run's end
+    applies them."""
+    data = None if image is None else image.file.read()
+    return agent_api.photo_crop(app_state.workspace(request), run, data, problem)

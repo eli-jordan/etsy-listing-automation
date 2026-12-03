@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from etsy_listings.core.ai import errors
-from etsy_listings.core.ai.models import ProviderTask
+from etsy_listings.core.ai.models import CustomListingNote, ProviderTask
 from etsy_listings.core.ai.prompt import build_task_prompt
 
 QUERY_COUNT: Final = 3
@@ -17,6 +17,7 @@ class MarketQueriesRequest:
     brief: str
     garment_title: str
     design_image: Path
+    custom: CustomListingNote | None = None
 
 
 @dataclass(frozen=True)
@@ -56,7 +57,9 @@ def default_market_queries_prompt_text() -> str:
 def build_market_queries_task(seller_prompt: str, request: MarketQueriesRequest) -> ProviderTask:
     context = {"listing": {"brief": request.brief, "garment": {"title": request.garment_title}}}
     return ProviderTask(
-        prompt_text=build_task_prompt(seller_prompt, context, MARKET_QUERIES_RESPONSE_SCHEMA),
+        prompt_text=build_task_prompt(
+            seller_prompt, context, MARKET_QUERIES_RESPONSE_SCHEMA, custom=request.custom
+        ),
         response_schema=MARKET_QUERIES_RESPONSE_SCHEMA,
         design_image=request.design_image,
     )

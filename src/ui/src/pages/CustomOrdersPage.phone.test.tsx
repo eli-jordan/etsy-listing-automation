@@ -1,0 +1,136 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as ordersApi from "../api/orders";
+import type { OrderList } from "../api/orders";
+import { must } from "../test/helpers";
+import { NOW, orderRow } from "../test/orders";
+import { onPhone } from "../test/touch";
+import { CustomOrdersPage } from "./CustomOrdersPage";
+
+/** Custom orders on a phone (interactions, *Phone*): one stacked row per order, filtered by
+ * the status chips. */
+
+const LIST: OrderList = {
+  needs_you: 1,
+  synced_at: "2026-12-02T14:46:00Z",
+  extension_alert: null,
+  orders: [
+    orderRow(),
+    orderRow({
+      receipt: 4269902218,
+      buyer_first_name: "Lena",
+      listing: "Metal Pet Tee",
+      status: "proof_sent",
+      label: "Proof sent",
+      group: "waiting",
+      next: "Waiting for Lena to reply",
+      answers: {},
+    }),
+    orderRow({
+      receipt: 4268000001,
+      status: "shipped",
+      label: "Shipped",
+      group: "done",
+      next: "Shipped",
+      answers: {},
+    }),
+  ],
+};
+
+function renderPage(path = "/orders") {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/orders" element={<CustomOrdersPage />} />
+        <Route path="/orders/:receipt" element={<p>order page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+  vi.spyOn(ordersApi, "listOrders").mockResolvedValue(LIST);
+  onPhone();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("Custom orders on a phone", () => {
+  it("opens on what needs you, one row per order with its status, variant, next step and ship-by", async () => {
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Needs you orders" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    const row = must(rows[0]);
+    expect(within(row).getByText("#4271093384")).toBeInTheDocument();
+    expect(within(row).getByText("Pick a proof")).toBeInTheDocument();
+    expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
+    expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
+    expect(within(row).getByText("9 Dec")).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("filters by the status chips, each with its count", async () => {
+    renderPage();
+
+    const chips = await screen.findByRole("radiogroup", { name: "Status" });
+    expect(within(chips).getByRole("radio", { name: /^Needs you/ })).toBeChecked();
+    expect(within(chips).getByRole("radio", { name: /^Needs you/ })).toHaveTextContent(
+      "Needs you1",
+    );
+    await userEvent.click(within(chips).getByRole("radio", { name: /^All/ }));
+    expect(
+      within(screen.getByRole("list", { name: "All orders" })).getAllByRole("listitem"),
+    ).toHaveLength(3);
+    await userEvent.click(within(chips).getByRole("radio", { name: /^Waiting/ }));
+    expect(screen.getByText("#4269902218")).toBeInTheDocument();
+    expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
+  });
+
+  it("opens all orders when none needs you", async () => {
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+      ...LIST,
+      orders: LIST.orders.filter((row) => row.group !== "needs_you"),
+    });
+    renderPage();
+
+    expect(await screen.findByRole("list", { name: "All orders" })).toBeInTheDocument();
+  });
+
+  it("opens an order from its row", async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: /#4271093384/ }));
+
+    expect(screen.getByText("order page")).toBeInTheDocument();
+  });
+
+  it("syncs orders", async () => {
+    vi.spyOn(ordersApi, "syncOrders").mockResolvedValue(LIST);
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Sync orders" }));
+
+    expect(ordersApi.syncOrders).toHaveBeenCalled();
+  });
+
+  it("shows the listing the Listings page opened it on, which can be cleared", async () => {
+    renderPage("/orders?listing=Metal%20Pet%20Tee");
+
+    const list = await screen.findByRole("list", { name: "All orders" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("#4269902218")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Metal Pet Tee: show every listing" }),
+    );
+    expect(screen.getByText("#4271093384")).toBeInTheDocument();
+  });
+});

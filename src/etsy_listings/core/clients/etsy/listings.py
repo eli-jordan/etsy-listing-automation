@@ -1,4 +1,5 @@
-"""The signed-in Etsy surface: listing writes and shop-section creation."""
+"""The signed-in Etsy surface: listing writes and shop-section creation, and
+for custom listings the draft, its inventory and its processing profile."""
 
 from __future__ import annotations
 
@@ -9,14 +10,22 @@ from typing import Any, Protocol
 
 from etsy_listings.core.clients.etsy.models import (
     Inventory,
+    InventoryProduct,
     Listing,
     ListingImage,
+    ListingProperty,
     ListingVideo,
+    ProcessingProfile,
     ProductionPartner,
     ReturnPolicy,
     ShippingProfile,
     ShopSection,
     VariationImageLink,
+)
+from etsy_listings.core.clients.etsy.personalization import (
+    EtsyPersonalizationClient,
+    HttpEtsyPersonalizationClient,
+    PersonalizationQuestion,
 )
 from etsy_listings.core.clients.etsy.shops import ShopMetadataReads
 from etsy_listings.core.clients.etsy.transport import (
@@ -25,6 +34,8 @@ from etsy_listings.core.clients.etsy.transport import (
     Transport,
     results_of,
 )
+from etsy_listings.core.config.money import Money
+from etsy_listings.core.errors import UserFacingError
 
 HTTP_BAD_REQUEST = 400
 HTTP_CONFLICT = 409
@@ -142,9 +153,257 @@ class EtsyListingClient(Protocol):
     def create_shop_section(self, shop_id: int, title: str) -> ShopSection: ...
 
 
+CUSTOM_PROCESSING_DAYS = (3, 7)
+"""design.md, *Processing profile*: custom listings take 3 to 7 business days."""
+
+
+@dataclass(frozen=True)
+class DraftListing:
+    """``createDraftListing``'s form, as spike 8 got it accepted. Shipping
+    profile and processing profile are required for a physical listing,
+    though Etsy's reference marks them optional."""
+
+    title: str
+    description: str
+    price: Money
+    """Major units in the shop's currency: Etsy reads an integer as whole units."""
+    quantity: int
+    taxonomy_id: int
+    who_made: str
+    when_made: str
+    shipping_profile_id: int
+    readiness_state_id: int
+    production_partner_id: int | None = None
+    """One partner: repeated form keys keep only the last (spike 8), and a
+    custom listing has the one print provider. An unknown id is dropped
+    without an error, so the caller checks the answer's partners."""
+    return_policy_id: int | None = None
+    is_supply: bool = False
+    should_auto_renew: bool = False
+
+    def form(self) -> dict[str, str]:
+        form = {
+            "title": self.title,
+            "description": self.description,
+            "price": f"{self.price.amount:.2f}",
+            "quantity": str(self.quantity),
+            "taxonomy_id": str(self.taxonomy_id),
+            "who_made": self.who_made,
+            "when_made": self.when_made,
+            "is_supply": str(self.is_supply).lower(),
+            "should_auto_renew": str(self.should_auto_renew).lower(),
+            "shipping_profile_id": str(self.shipping_profile_id),
+            "readiness_state_id": str(self.readiness_state_id),
+        }
+        if self.production_partner_id is not None:
+            form["production_partner_ids"] = str(self.production_partner_id)
+        if self.return_policy_id is not None:
+            form["return_policy_id"] = str(self.return_policy_id)
+        return form
+
+
+@dataclass(frozen=True)
+class PropertyChoice:
+    property_id: int
+    property_name: str
+    """Required on every value, standard properties included (spike 8)."""
+    value: str
+    value_id: int | None = None
+    """A taxonomy value id; a custom property (garment colours) has none."""
+    scale_id: int | None = None
+
+
+@dataclass(frozen=True)
+class ProductWrite:
+    sku: str
+    choices: tuple[PropertyChoice, ...]
+    price: Money
+    quantity: int
+    readiness_state_id: int
+    """Required on every offering (spike 8)."""
+    is_enabled: bool = True
+
+
+@dataclass(frozen=True)
+class InventoryWrite:
+    """A listing's whole inventory. Once one ``*_on_property`` lists every
+    property, each other lists all or none (spike 8)."""
+
+    products: tuple[ProductWrite, ...]
+    price_on_property: tuple[int, ...]
+    sku_on_property: tuple[int, ...]
+    quantity_on_property: tuple[int, ...] = ()
+    readiness_state_on_property: tuple[int, ...] = ()
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "products": [_product_body(product) for product in self.products],
+            "price_on_property": list(self.price_on_property),
+            "quantity_on_property": list(self.quantity_on_property),
+            "sku_on_property": list(self.sku_on_property),
+            "readiness_state_on_property": list(self.readiness_state_on_property),
+        }
+
+
+def _product_body(product: ProductWrite) -> dict[str, Any]:
+    values = []
+    for choice in product.choices:
+        value: dict[str, Any] = {
+            "property_id": choice.property_id,
+            "property_name": choice.property_name,
+            "values": [choice.value],
+        }
+        if choice.value_id is not None:
+            value["value_ids"] = [choice.value_id]
+        if choice.scale_id is not None:
+            value["scale_id"] = choice.scale_id
+        values.append(value)
+    offering = {
+        "price": float(product.price.amount),
+        "quantity": product.quantity,
+        "is_enabled": product.is_enabled,
+        "readiness_state_id": product.readiness_state_id,
+    }
+    return {"sku": product.sku, "property_values": values, "offerings": [offering]}
+
+
+class InventoryNotReadBackError(UserFacingError, RuntimeError):
+    """Etsy accepted an inventory write but reads back something else."""
+
+
+Offer = tuple[tuple[tuple[int, str], ...], Money | None, int | None, int | None, bool | None]
+
+
+def _written_offer(product: ProductWrite) -> Offer:
+    values = tuple(sorted((c.property_id, c.value) for c in product.choices))
+    return (values, product.price, product.quantity, product.readiness_state_id, product.is_enabled)
+
+
+def _read_offer(product: InventoryProduct) -> Offer | None:
+    """Compared by value, not value id: Etsy answers with listing-level ids
+    rather than the taxonomy's (spike 8)."""
+    offerings = [o for o in product.offerings if not o.is_deleted]
+    if len(offerings) != 1:
+        return None
+    [offering] = offerings
+    values = tuple(sorted((v.property_id, ",".join(v.values)) for v in product.property_values))
+    price = offering.price.to_money() if offering.price is not None else None
+    return (values, price, offering.quantity, offering.readiness_state_id, offering.is_enabled)
+
+
+def check_read_back(listing_id: int, written: InventoryWrite, read: Inventory) -> None:
+    expected = {product.sku: _written_offer(product) for product in written.products}
+    actual = {p.sku or "": _read_offer(p) for p in read.products if not p.is_deleted}
+    wrong = sorted(
+        sku for sku in expected.keys() | actual.keys() if expected.get(sku) != actual.get(sku)
+    )
+    if wrong:
+        raise InventoryNotReadBackError(
+            f"Etsy accepted the inventory of listing {listing_id} but reads back "
+            f"{len(wrong)} product(s) differently: {', '.join(wrong)}"
+        )
+
+
+@dataclass(frozen=True)
+class AttributeWrite:
+    property_id: int
+    value_ids: tuple[int, ...]
+    values: tuple[str, ...]
+
+
+class EtsyCustomListingClient(Protocol):
+    """The writes that build a custom listing, which no Printify product
+    creates (ADR-0064)."""
+
+    def create_draft_listing(self, shop_id: int, draft: DraftListing) -> Listing: ...
+
+    def write_inventory(self, listing_id: int, inventory: InventoryWrite) -> Inventory: ...
+
+    def get_listing_properties(
+        self, shop_id: int, listing_id: int
+    ) -> tuple[ListingProperty, ...]: ...
+
+    def update_listing_property(
+        self, shop_id: int, listing_id: int, attribute: AttributeWrite
+    ) -> ListingProperty: ...
+
+    def processing_profiles(self, shop_id: int) -> list[ProcessingProfile]: ...
+
+    def create_processing_profile(
+        self, shop_id: int, *, min_days: int, max_days: int
+    ) -> ProcessingProfile: ...
+
+    def delete_listing(self, listing_id: int) -> None:
+        """Retire and delete call Etsy directly for a custom listing: there is
+        no Printify product whose deletion cascades (ADR-0064)."""
+        ...
+
+
+class EtsyDeployClient(
+    EtsyListingClient, EtsyCustomListingClient, EtsyPersonalizationClient, Protocol
+):
+    """Everything the deploy engine writes to Etsy, for both listing kinds."""
+
+
+def find_processing_profile(
+    profiles: Sequence[ProcessingProfile],
+    min_days: int = CUSTOM_PROCESSING_DAYS[0],
+    max_days: int = CUSTOM_PROCESSING_DAYS[1],
+) -> ProcessingProfile | None:
+    for profile in profiles:
+        if (profile.readiness_state, profile.min_processing_days, profile.max_processing_days) == (
+            "made_to_order",
+            min_days,
+            max_days,
+        ):
+            return profile
+    return None
+
+
+def ensure_processing_profile(
+    client: EtsyCustomListingClient,
+    shop_id: int,
+    *,
+    min_days: int = CUSTOM_PROCESSING_DAYS[0],
+    max_days: int = CUSTOM_PROCESSING_DAYS[1],
+) -> ProcessingProfile:
+    """The shop's made-to-order profile for ``min_days`` to ``max_days``,
+    created when it lacks one. Etsy answers 409 to a duplicate (its reference),
+    so a profile another run created meanwhile is found on a second look."""
+    found = find_processing_profile(client.processing_profiles(shop_id), min_days, max_days)
+    if found is not None:
+        return found
+    try:
+        return client.create_processing_profile(shop_id, min_days=min_days, max_days=max_days)
+    except EtsyApiError as exc:
+        if exc.status_code != HTTP_CONFLICT:
+            raise
+        found = find_processing_profile(client.processing_profiles(shop_id), min_days, max_days)
+        if found is None:
+            raise
+        return found
+
+
 class HttpEtsyListingClient(ShopMetadataReads):
     def __init__(self, transport: Transport) -> None:
         self._transport = transport
+        self._personalization = HttpEtsyPersonalizationClient(transport)
+
+    def get_personalization(self, listing_id: int) -> tuple[PersonalizationQuestion, ...]:
+        return self._personalization.get_personalization(listing_id)
+
+    def update_personalization(
+        self, shop_id: int, listing_id: int, questions: Sequence[PersonalizationQuestion]
+    ) -> tuple[PersonalizationQuestion, ...]:
+        return self._personalization.update_personalization(shop_id, listing_id, questions)
+
+    def delete_listing(self, listing_id: int) -> None:
+        """Needs ``listings_d``. A listing already gone is not an error."""
+        try:
+            self._transport.delete(f"/v3/application/listings/{listing_id}")
+        except EtsyApiError as exc:
+            if exc.status_code != HTTP_NOT_FOUND:
+                raise
 
     def get_listing(
         self, listing_id: int, *, include_images: bool = False, include_videos: bool = False
@@ -201,6 +460,60 @@ class HttpEtsyListingClient(ShopMetadataReads):
     def production_partners(self, shop_id: int) -> list[ProductionPartner]:
         response = self._transport.get(f"/v3/application/shops/{shop_id}/production-partners")
         return [ProductionPartner.model_validate(row) for row in results_of(response.json())]
+
+    def create_draft_listing(self, shop_id: int, draft: DraftListing) -> Listing:
+        response = self._transport.post(
+            f"/v3/application/shops/{shop_id}/listings", data=draft.form()
+        )
+        return Listing.model_validate(response.json())
+
+    def write_inventory(self, listing_id: int, inventory: InventoryWrite) -> Inventory:
+        """Replace the inventory, then read it back and compare: Etsy accepts
+        some writes it reads differently (ADR-0064 lifts ADR-0029's ban on this
+        call for custom listings, which have no Printify product to own it)."""
+        path = f"/v3/application/listings/{listing_id}/inventory"
+        self._transport.request("PUT", path, json=inventory.body())
+        read = self.get_listing_inventory(listing_id)
+        check_read_back(listing_id, inventory, read)
+        return read
+
+    def get_listing_properties(self, shop_id: int, listing_id: int) -> tuple[ListingProperty, ...]:
+        response = self._transport.get(
+            f"/v3/application/shops/{shop_id}/listings/{listing_id}/properties"
+        )
+        return tuple(ListingProperty.model_validate(row) for row in results_of(response.json()))
+
+    def update_listing_property(
+        self, shop_id: int, listing_id: int, attribute: AttributeWrite
+    ) -> ListingProperty:
+        """JSON, so a value holding a comma stays one value."""
+        response = self._transport.request(
+            "PUT",
+            f"/v3/application/shops/{shop_id}/listings/{listing_id}/properties/"
+            f"{attribute.property_id}",
+            json={"value_ids": list(attribute.value_ids), "values": list(attribute.values)},
+        )
+        return ListingProperty.model_validate(response.json())
+
+    def processing_profiles(self, shop_id: int) -> list[ProcessingProfile]:
+        response = self._transport.get(
+            f"/v3/application/shops/{shop_id}/readiness-state-definitions"
+        )
+        return [ProcessingProfile.model_validate(row) for row in results_of(response.json())]
+
+    def create_processing_profile(
+        self, shop_id: int, *, min_days: int, max_days: int
+    ) -> ProcessingProfile:
+        response = self._transport.post(
+            f"/v3/application/shops/{shop_id}/readiness-state-definitions",
+            data={
+                "readiness_state": "made_to_order",
+                "min_processing_time": str(min_days),
+                "max_processing_time": str(max_days),
+                "processing_time_unit": "days",
+            },
+        )
+        return ProcessingProfile.model_validate(response.json())
 
     def create_shop_section(self, shop_id: int, title: str) -> ShopSection:
         response = self._transport.post(

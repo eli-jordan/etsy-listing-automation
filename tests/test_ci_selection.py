@@ -122,7 +122,20 @@ def test_frontend_gate_runs_the_same_npm_scripts_in_ci_and_poe_check() -> None:
     assert {"check:api", "test:coverage", "test:design"} <= set(ci)
 
 
-# The six screenshot scenes are review artifacts, not regression tests (T11):
+def test_the_chrome_extension_gate_runs_the_same_scripts_in_ci_and_poe_check() -> None:
+    # G5 (customizable-designs plan): the extension's typecheck, lint and tests.
+    workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
+    job = workflow["jobs"]["extension"]
+    ci = [script for step in job["steps"] for script in _npm_scripts(step.get("run", ""))]
+    gate = shlex.split(_poe_command("extension"))
+    assert gate[gate.index("--package") + 1] == "extension"
+    assert ci == gate[gate.index("--package") + 2 :] == ["typecheck", "lint", "test"]
+    assert job["defaults"]["run"]["working-directory"] == "src/browser-extension/chrome"
+    tasks = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["poe"]["tasks"]
+    assert "extension" in tasks["check"]
+
+
+# The screenshot scenes are review artifacts, not regression tests (T11):
 # they only assert that a PNG was written. They run when asked for by marker.
 CAPTURE_SCENES = {
     "test_capture_full_page_screenshot",
@@ -131,6 +144,12 @@ CAPTURE_SCENES = {
     "test_capture_multiple_editor_screenshot",
     "test_capture_workbench_screenshot",
     "test_capture_approved_marigold_states",
+    "test_capture_custom_orders_screens",
+    "test_capture_customisation_tab_and_listings",
+    "test_capture_samples_add_sample_and_lightbox",
+    "test_capture_order_tool_dialogs",
+    "test_capture_phone_custom_designs",
+    "test_capture_custom_design_switch",
 }
 # The Admin journeys run once, in light; their dark pass only feeds review
 # screenshots, so the `theme` fixture puts it under `capture` too.
@@ -183,7 +202,7 @@ def test_required_browser_selection_excludes_only_the_opt_in_captures(tmp_path: 
     assert everything - required == {n for n in everything if _is_capture(_names({n}).pop())}
 
 
-def test_the_capture_marker_selects_the_six_scenes_and_each_journey_s_dark_pass(
+def test_the_capture_marker_selects_the_capture_scenes_and_each_journey_s_dark_pass(
     tmp_path: Path,
 ) -> None:
     root = ROOT

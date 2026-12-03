@@ -1,11 +1,14 @@
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
 import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
+import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { getWorkspace } from "../api/listings";
 import "../pages/admin/backup/backup.css";
+import { useOrderList } from "../pages/orders/useOrderList";
+import "../pages/orders/orders.css";
 import { useIsPhone } from "../phone/usePhone";
 import { useBackupStatus } from "./backupStatus";
 import { BackupStatusProvider } from "./BackupStatusProvider";
@@ -16,7 +19,7 @@ function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
 }
 
-/** A phone's tab bar gives each entry a sixth of the width. */
+/** A phone's tab bar gives each entry a seventh of the width. */
 function navLabel(isPhone: boolean, full: string, short: string) {
   return isPhone ? { label: short, aria: full } : { label: full, aria: undefined };
 }
@@ -36,6 +39,8 @@ function Shell() {
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
   const mockupTemplates = navLabel(isPhone, "Mockup Templates", "Mockups");
+  const customOrders = navLabel(isPhone, "Custom orders", "Orders");
+  const needsYou = useOrderList().list?.needs_you ?? 0;
 
   useEffect(() => {
     document.title = pageTitle(pathname);
@@ -95,6 +100,15 @@ function Shell() {
               <line x1="8.5" y1="18" x2="20" y2="18" />
             </svg>
             Listings
+          </NavLink>
+          <NavLink to="/orders" className={navClass} aria-label={customOrders.aria}>
+            <ReceiptIcon />
+            {customOrders.label}
+            {needsYou > 0 && !isPhone && (
+              <span className="co-nav-count" aria-label={`${needsYou} orders need you`}>
+                {needsYou}
+              </span>
+            )}
           </NavLink>
           <NavLink to="/batches" className={navClass}>
             <PackageIcon />

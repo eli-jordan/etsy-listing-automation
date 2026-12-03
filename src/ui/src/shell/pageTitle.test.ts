@@ -19,6 +19,8 @@ describe("the tab title", () => {
     ["/batches/abc", "Batch · Listings"],
     ["/templates", "Mockup Templates · Listings"],
     ["/admin", "Admin · Listings"],
+    ["/orders", "Custom orders · Listings"],
+    ["/orders/4271093384", "Order #4271093384 · Listings"],
     ["/somewhere-else", "Listings"],
   ])("is right for %s", (pathname, title) => {
     expect(pageTitle(pathname)).toBe(title);

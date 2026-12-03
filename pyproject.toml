@@ -34,6 +34,7 @@ dependencies = [
     # One locked, byte-budgeted LRU (core/bounded_cache.py) holds every
     # in-process cache of decoded arrays; cachetools supplies the eviction.
     "cachetools>=7,<8",
+    "apscheduler>=3,<4",
 ]
 
 [project.scripts]
@@ -66,6 +67,8 @@ dev = [
     "complexipy>=8.0,<9",
     "types-cachetools>=7,<8",
     "pytest-xdist>=3.6,<4",
+    "jsonschema>=4.23,<5",
+    "types-jsonschema>=4.23,<5",
 ]
 
 # Every check is defined once, here (spec S09). `uv run poe check` is what you
@@ -129,12 +132,14 @@ test-browser = "pytest -m browser -n auto --dist worksteal"
 # required, but a separate Vitest project outside production coverage.
 # Skipped, not failed, when npm is not on PATH.
 frontend = "python scripts/frontend_gate.py format lint check:api typecheck test:coverage test:design"
+# G5 (customizable-designs plan): the Chrome extension's own checks, in its package.
+extension = "python scripts/frontend_gate.py --package extension typecheck lint test"
 # Fix, then format (so a fix's output is formatted and E501 is judged on
 # formatted lines), then report what is left. The gates run one after another
 # on purpose: `test` already keeps every core busy, so running lint and the
 # frontend beside it measured no faster (~6.5 min either way) and pushed the
 # slowest subprocess tests past their timeouts.
-check = ["fix", "format", "lint", "test", "frontend"]
+check = ["fix", "format", "lint", "test", "frontend", "extension"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -284,6 +289,11 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = "questionary.*"
+ignore_missing_imports = true
+
+# APScheduler 3.x ships no type information (4.x does, but is not stable).
+[[tool.mypy.overrides]]
+module = "apscheduler.*"
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

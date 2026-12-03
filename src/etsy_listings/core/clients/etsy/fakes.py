@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 import time
 from collections.abc import Callable, Sequence
@@ -12,28 +13,52 @@ import httpx
 
 from etsy_listings.core.clients.etsy.listings import (
     DAILY_VIDEO_ASSOCIATIONS,
+    HTTP_CONFLICT,
     VIDEO_SLOTS,
+    AttributeWrite,
+    DraftListing,
+    EtsyCustomListingClient,
     EtsyListingClient,
     ImageUpload,
+    InventoryWrite,
     VideoBudgetExhaustedError,
     VideoSlotsFullError,
+    check_read_back,
     video_content_type,
 )
 from etsy_listings.core.clients.etsy.market import BATCH_LIMIT, EtsyMarketClient
 from etsy_listings.core.clients.etsy.models import (
     ALREADY_DECODED,
+    EtsyMoney,
     Inventory,
+    InventoryOffering,
+    InventoryProduct,
+    InventoryPropertyValue,
     Listing,
     ListingImage,
+    ListingProperty,
     ListingVideo,
     MarketCandidate,
     MarketListing,
+    ProcessingProfile,
     ProductionPartner,
     ReturnPolicy,
     ShippingProfile,
     Shop,
     ShopSection,
     VariationImageLink,
+)
+from etsy_listings.core.clients.etsy.personalization import (
+    EtsyPersonalizationClient,
+    PersonalizationOption,
+    PersonalizationQuestion,
+    PersonalizationRefusedError,
+)
+from etsy_listings.core.clients.etsy.receipts import (
+    EtsyReceiptClient,
+    Receipt,
+    ReceiptShipment,
+    ShipmentRequest,
 )
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient, ShopMetadataClient
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
@@ -114,7 +139,86 @@ class FakeEtsyShopClient(_FakeShopMetadata, EtsyShopClient):
         return self._owned
 
 
-class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient):
+CAPITAL_RUN = re.compile(r"\b[A-Z]{3}")
+"""Etsy's capitals filter: more than one word starting with three capitals
+("JPG, PNG or HEIC") refuses the instructions (spike 8)."""
+
+LABELED_UPLOAD_MIN_FILES = 2
+UPLOADS = frozenset({"labeled_upload", "unlabeled_upload"})
+"""Etsy refuses either with no ``max_allowed_files``: spike 8 for a labeled upload, the
+first real custom deploy (2026-12-03) for an unlabeled one."""
+
+
+def _personalization_problems(
+    questions: Sequence[PersonalizationQuestion],
+) -> list[tuple[str, str, str]]:
+    """The refusals spike 8 measured, as Etsy words them."""
+    problems: list[tuple[str, str, str]] = []
+    for index, question in enumerate(questions):
+        at = f"/questions/{index}"
+        if len(CAPITAL_RUN.findall(question.instructions)) > 1:
+            message = "more than 1 start with 3 sequential capital letters"
+            problems.append((f"{at}/instructions", "all_caps", message))
+        if question.question_type in UPLOADS and question.max_allowed_files is None:
+            problems.append((f"{at}/validations", "array_too_short", "cannot be less than 2 items"))
+        if question.question_type == "labeled_upload":
+            problems.extend(_labeled_upload_problems(at, question))
+    return problems
+
+
+def _labeled_upload_problems(
+    at: str, question: PersonalizationQuestion
+) -> list[tuple[str, str, str]]:
+    problems: list[tuple[str, str, str]] = []
+    files = question.max_allowed_files
+    if files is not None and files < LABELED_UPLOAD_MIN_FILES:
+        message = "MAX_FILES validation value should be greater or equal to 2"
+        problems.append(
+            (f"{at}/validations", "personalization_upload_validation_bad_data", message)
+        )
+    if not question.options:
+        problems.append((f"{at}/options", "null", "cannot be null"))
+    elif files is not None and len(question.options) < files:
+        problems.append((f"{at}/options", "array_too_short", f"cannot be less than {files} items"))
+    return problems
+
+
+def _inventory_refusal(inventory: InventoryWrite) -> str | None:
+    """The inventory refusals spike 8 measured, as Etsy words them."""
+    if (refusal := _linked_refusal(inventory)) is not None:
+        return refusal
+    if not inventory.price_on_property and len({p.price for p in inventory.products}) > 1:
+        return "price must be consistent across all products"
+    if not inventory.sku_on_property and len({p.sku for p in inventory.products}) > 1:
+        return "sku must be consistent across all products"
+    return None
+
+
+def _linked_refusal(inventory: InventoryWrite) -> str | None:
+    """Once one ``*_on_property`` lists every property, each other lists all or none."""
+    linked = {
+        "price_on_property": set(inventory.price_on_property),
+        "quantity_on_property": set(inventory.quantity_on_property),
+        "sku_on_property": set(inventory.sku_on_property),
+        "readiness_state_on_property": set(inventory.readiness_state_on_property),
+    }
+    properties = {c.property_id for p in inventory.products for c in p.choices}
+    if not properties or properties not in linked.values():
+        return None
+    count = len(properties)
+    for name, ids in linked.items():
+        if ids and ids != properties:
+            return (
+                f"{name}: unsupported number of property IDs. Supports only zero or all "
+                f"{count} variation properties, as at least one *_on_property field is "
+                f"linked to all {count} properties."
+            )
+    return None
+
+
+class FakeEtsyListingClient(
+    _FakeShopMetadata, EtsyListingClient, EtsyPersonalizationClient, EtsyCustomListingClient
+):
     """Where Etsy's behaviour was never measured, the fake refuses with a
     :class:`ValueError` naming the gap rather than guessing, so a stage that
     comes to depend on unmeasured behaviour finds out in a test.
@@ -130,12 +234,23 @@ class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient):
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._clock = clock
+        self.currency = "NOK"
+        """The shop's: Etsy reads every price in it, whatever was meant."""
+        self._processing_profiles: list[ProcessingProfile] = []
+        self._next_listing_id = 4630158800
+        self._value_ids: dict[tuple[int, str], int] = {}
+        self.created_drafts: list[DraftListing] = []
+        self.deleted_listings: list[int] = []
         self._listings: dict[int, Listing] = {}
         self._images: dict[int, list[ListingImage]] = {}
         self._known_images: dict[int, dict[int, ListingImage]] = {}
         """Every image a listing has ever had, attached or not."""
         self._inventory: dict[int, Inventory] = {}
+        self._properties: dict[int, dict[int, ListingProperty]] = {}
+        self.property_writes: list[tuple[int, AttributeWrite]] = []
         self._variation_images: dict[int, list[VariationImageLink]] = {}
+        self._personalization: dict[int, tuple[PersonalizationQuestion, ...]] = {}
+        self._next_question_id = 1463201270000
         self._shipping_profiles = list(shipping_profiles or [])
         self._production_partners = list(production_partners or [])
         self._sections = list(sections or [])
@@ -174,6 +289,9 @@ class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient):
         attached = self._attach(listing_id, video.video_id)
         self._videos[listing_id][-1].state = video_state
         return attached.model_copy(update={"video_state": video_state})
+
+    def seed_processing_profile(self, profile: ProcessingProfile) -> None:
+        self._processing_profiles.append(profile)
 
     def seed_inventory(self, listing_id: int, inventory: Inventory) -> None:
         self._inventory[listing_id] = inventory
@@ -388,6 +506,243 @@ class FakeEtsyListingClient(_FakeShopMetadata, EtsyListingClient):
         self, shop_id: int, listing_id: int, links: list[VariationImageLink]
     ) -> None:
         self._variation_images[listing_id] = list(links)
+
+    @override
+    def create_draft_listing(self, shop_id: int, draft: DraftListing) -> Listing:
+        """An unknown production partner is dropped without an error, as Etsy
+        does (spike 8)."""
+        profile = self._profile(draft.readiness_state_id)
+        self._next_listing_id += 1
+        partners = tuple(
+            p
+            for p in self._production_partners
+            if p.production_partner_id == draft.production_partner_id
+        )
+        self.seed_listing(
+            self._next_listing_id,
+            shop_id=shop_id,
+            state="draft",
+            title=draft.title,
+            description=draft.description,
+            who_made=draft.who_made,
+            when_made=draft.when_made,
+            is_supply=draft.is_supply,
+            should_auto_renew=draft.should_auto_renew,
+            shipping_profile_id=draft.shipping_profile_id,
+            return_policy_id=draft.return_policy_id,
+            readiness_state_id=draft.readiness_state_id,
+            processing_min=profile.min_processing_days,
+            processing_max=profile.max_processing_days,
+            production_partners=partners,
+        )
+        self.created_drafts.append(draft)
+        return self._listings[self._next_listing_id]
+
+    @override
+    def delete_listing(self, listing_id: int) -> None:
+        self.deleted_listings.append(listing_id)
+        self._listings.pop(listing_id, None)
+
+    def _profile(self, readiness_state_id: int) -> ProcessingProfile:
+        for profile in self._processing_profiles:
+            if profile.readiness_state_id == readiness_state_id:
+                return profile
+        raise ValueError(f"unmeasured: processing profile {readiness_state_id} the shop lacks")
+
+    @override
+    def processing_profiles(self, shop_id: int) -> list[ProcessingProfile]:
+        return list(self._processing_profiles)
+
+    @override
+    def create_processing_profile(
+        self, shop_id: int, *, min_days: int, max_days: int
+    ) -> ProcessingProfile:
+        """A duplicate is a 409, as Etsy's reference documents (not measured)."""
+        days = (min_days, max_days)
+        if any(
+            (p.min_processing_days, p.max_processing_days) == days
+            for p in self._processing_profiles
+            if p.readiness_state == "made_to_order"
+        ):
+            raise EtsyApiError(HTTP_CONFLICT, error="A matching definition already exists")
+        profile = ProcessingProfile(
+            readiness_state_id=max(
+                (p.readiness_state_id for p in self._processing_profiles), default=0
+            )
+            + 1,
+            readiness_state="made_to_order",
+            min_processing_days=min_days,
+            max_processing_days=max_days,
+        )
+        self._processing_profiles.append(profile)
+        return profile
+
+    @override
+    def write_inventory(self, listing_id: int, inventory: InventoryWrite) -> Inventory:
+        """Replaced whole and read back. Values get listing-level ids, not the
+        taxonomy's, and prices are read in the shop's currency (spike 8)."""
+        if listing_id not in self._listings:
+            raise ValueError(f"unmeasured: inventory for listing {listing_id}, which is not seeded")
+        if (refusal := _inventory_refusal(inventory)) is not None:
+            raise EtsyApiError(400, error=refusal)
+        self._inventory[listing_id] = Inventory(
+            products=tuple(
+                InventoryProduct(
+                    sku=product.sku,
+                    property_values=tuple(
+                        InventoryPropertyValue(
+                            property_id=choice.property_id,
+                            property_name=choice.property_name,
+                            value_ids=(self._value_id(choice.property_id, choice.value),),
+                            values=(choice.value,),
+                        )
+                        for choice in product.choices
+                    ),
+                    offerings=(
+                        InventoryOffering(
+                            quantity=product.quantity,
+                            is_enabled=product.is_enabled,
+                            price=EtsyMoney(
+                                amount=product.price.minor_units,
+                                divisor=100,
+                                currency_code=self.currency,
+                            ),
+                            readiness_state_id=product.readiness_state_id,
+                        ),
+                    ),
+                )
+                for product in inventory.products
+            ),
+            price_on_property=inventory.price_on_property,
+            quantity_on_property=inventory.quantity_on_property,
+            sku_on_property=inventory.sku_on_property,
+        )
+        read = self.get_listing_inventory(listing_id)
+        check_read_back(listing_id, inventory, read)
+        return read
+
+    @override
+    def get_listing_properties(self, shop_id: int, listing_id: int) -> tuple[ListingProperty, ...]:
+        return tuple(self._properties.get(listing_id, {}).values())
+
+    @override
+    def update_listing_property(
+        self, shop_id: int, listing_id: int, attribute: AttributeWrite
+    ) -> ListingProperty:
+        """Etsy's documented refusals: a value per value id, and no parentheses."""
+        if listing_id not in self._listings:
+            raise ValueError(f"unmeasured: a property on listing {listing_id}, which is not seeded")
+        if not attribute.value_ids or len(attribute.value_ids) != len(attribute.values):
+            raise EtsyApiError(400, error="value_ids and values must be the same length")
+        if any(c in value for value in attribute.values for c in "()"):
+            raise EtsyApiError(400, error="values may not contain parentheses")
+        written = ListingProperty(
+            property_id=attribute.property_id,
+            value_ids=attribute.value_ids,
+            values=attribute.values,
+        )
+        self._properties.setdefault(listing_id, {})[attribute.property_id] = written
+        self.property_writes.append((listing_id, attribute))
+        return written
+
+    def _value_id(self, property_id: int, value: str) -> int:
+        return self._value_ids.setdefault((property_id, value), 61857884540 + len(self._value_ids))
+
+    @override
+    def get_personalization(self, listing_id: int) -> tuple[PersonalizationQuestion, ...]:
+        return self._personalization.get(listing_id, ())
+
+    @override
+    def update_personalization(
+        self, shop_id: int, listing_id: int, questions: Sequence[PersonalizationQuestion]
+    ) -> tuple[PersonalizationQuestion, ...]:
+        """Replace every question, each with new question and option ids, as
+        Etsy does on every write."""
+        if listing_id not in self._listings:
+            raise ValueError(f"unmeasured: personalizing listing {listing_id}, which is not seeded")
+        if problems := _personalization_problems(questions):
+            raise PersonalizationRefusedError.from_problems(400, problems)
+        written = tuple(
+            question.model_copy(
+                update={
+                    "question_id": self._new_question_id(),
+                    "options": tuple(
+                        PersonalizationOption(option_id=self._new_question_id(), label=o.label)
+                        for o in question.options
+                    ),
+                }
+            )
+            for question in questions
+        )
+        self._personalization[listing_id] = written
+        return written
+
+    def _new_question_id(self) -> int:
+        self._next_question_id += 2
+        return self._next_question_id
+
+
+RECEIPT_NOT_FOUND = "Could not find a Shop Receipt"
+
+
+class FakeEtsyReceiptClient(EtsyReceiptClient):
+    """A shop's receipts, seeded by a test. Posting tracking does what it did
+    to spike 2's order: the receipt is Completed and shipped, with the
+    shipment recorded; a receipt outside the shop is a 404."""
+
+    def __init__(self, *, clock: Callable[[], float] = time.time) -> None:
+        self._clock = clock
+        self._receipts: dict[tuple[int, int], Receipt] = {}
+        self._next_shipment_id = 1538062933000
+        self.shipments_sent: list[tuple[int, ShipmentRequest]] = []
+
+    def seed_receipt(self, shop_id: int, receipt: Receipt) -> None:
+        self._receipts[(shop_id, receipt.receipt_id)] = receipt
+
+    def receipt(self, shop_id: int, receipt_id: int) -> Receipt:
+        return self._receipts[(shop_id, receipt_id)]
+
+    @override
+    def receipts_changed_since(self, shop_id: int, since: int) -> list[Receipt]:
+        """Newest first, as Etsy lists them; ``since`` is inclusive."""
+        changed = [
+            receipt
+            for (shop, _), receipt in self._receipts.items()
+            if shop == shop_id and (receipt.updated_timestamp or 0) >= since
+        ]
+        return sorted(changed, key=lambda r: r.created_timestamp or 0, reverse=True)
+
+    @override
+    def get_receipt(self, shop_id: int, receipt_id: int) -> Receipt:
+        receipt = self._receipts.get((shop_id, receipt_id))
+        if receipt is None:
+            raise EtsyApiError(404, error=RECEIPT_NOT_FOUND)
+        return receipt
+
+    @override
+    def create_receipt_shipment(
+        self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
+    ) -> Receipt:
+        receipt = self.get_receipt(shop_id, receipt_id)
+        now = int(self._clock())
+        self._next_shipment_id += 1
+        shipped = ReceiptShipment(
+            receipt_shipping_id=self._next_shipment_id,
+            carrier_name=shipment.carrier_name,
+            tracking_code=shipment.tracking_code,
+            shipment_notification_timestamp=now,
+        )
+        receipt = receipt.model_copy(
+            update={
+                "status": "Completed",
+                "is_shipped": True,
+                "updated_timestamp": now,
+                "shipments": (*receipt.shipments, shipped),
+            }
+        )
+        self._receipts[(shop_id, receipt_id)] = receipt
+        self.shipments_sent.append((receipt_id, shipment))
+        return receipt
 
 
 MarketMethod = Literal["search_active", "listings_by_ids", "review_count"]

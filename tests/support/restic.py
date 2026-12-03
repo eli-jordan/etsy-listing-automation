@@ -109,7 +109,7 @@ class InMemoryRestic:
     """Opens repositories that live in memory; ``now`` dates each backup.
 
     Operations are named as the interface names them: ``init``,
-    ``snapshots``, ``back_up``, ``forget``, ``prune``, ``check``,
+    ``snapshots``, ``back_up``, ``forget``, ``prune``, ``rewrite``, ``check``,
     ``restore`` and ``verify_password``.
     """
 
@@ -130,6 +130,8 @@ class InMemoryRestic:
         self.on_start: Callable[[str], None] | None = None
         """Told each operation's name as it starts."""
         self.operations: list[str] = []
+        self.rewritten: list[tuple[str, ...]] = []
+        """Each rewrite's exclude patterns."""
         self.reads_without_lock = 0
         self._failing: dict[str, ResticError] = {}
         self._holds: dict[str, threading.Event] = {}
@@ -278,6 +280,11 @@ class _Repository:
     def prune(self, *, cancel: threading.Event | None = None) -> None:
         self._start("prune", cancel)
         self._restic.wait_if_held("prune", cancel)
+
+    def rewrite(self, excludes: Sequence[str], *, cancel: threading.Event | None = None) -> None:
+        self._start("rewrite", cancel)
+        self._restic.wait_if_held("rewrite", cancel)
+        self._restic.rewritten.append(tuple(excludes))
 
     def check(self, *, cancel: threading.Event | None = None) -> RepositoryCheck:
         try:

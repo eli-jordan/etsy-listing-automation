@@ -1,0 +1,194 @@
+"""The ``retention`` job: 90 days after delivery, a custom order's buyer data goes (customizable
+designs technical design, *Retention and backups*; design.md, *Data retention*; ADR-0063).
+
+The buyer's photo, the versions and the proofs are deleted, and so are the design runs' own
+files (the photo crop, candidate designs, briefs quoting the buyer) and the one-off product
+Printify made when the app created the order (spike 3). ``order.json``, ``events.jsonl``, each
+run's record, budget and ledger, and ``print/`` stay, so the approved print file is there for a
+reprint. The backup is asked to rewrite the deleted paths out of every snapshot before its next
+prune.
+
+A cancelled order never delivers, so its clock starts at cancellation; design.md keeps no buyer
+data for good. Its Printify product goes only once fulfilment has cancelled the Printify order.
+
+Each step can run again: the rewrite is asked for before the folders go, only while one is still
+there, and the order is marked done once its product is gone too. A Printify failure leaves the
+product for the next day's run; the buyer's files never wait on it.
+"""
+
+from __future__ import annotations
+
+import logging
+import shutil
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Final
+
+from etsy_listings.core.application.backup_rewrites import BackupRewrites
+from etsy_listings.core.clients.printify import Order as PrintifyOrder
+from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
+from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders.events import AppNote
+from etsy_listings.core.orders.log import OrderLog
+from etsy_listings.core.orders.runs import BUDGET_FILE, LEDGER_FILE, RUN_FILE
+from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.workspace import Workspace
+
+logger = logging.getLogger(__name__)
+
+KEEP_FOR: Final = timedelta(days=90)
+"""design.md, *Data retention*: covers the return and case window."""
+CLOSE_UNREPORTED_AFTER: Final = timedelta(days=60)
+"""A shipped order whose delivery Printify never reports closes this long after its last
+shipment, so its buyer data is cleared :data:`KEEP_FOR` after that like a delivered order's."""
+BUYER_DATA_DIRS: Final = (
+    layout.ORDER_PHOTO_DIR,
+    layout.ORDER_VERSIONS_DIR,
+    layout.ORDER_PROOFS_DIR,
+)
+RUN_RECORDS: Final = frozenset({RUN_FILE, BUDGET_FILE, LEDGER_FILE})
+"""What a run folder keeps: everything else in it was made from the buyer's photo or words."""
+
+
+def clear_finished_orders(
+    workspace: Workspace,
+    orders: PrintifyOrderClient,
+    products: PrintifyClient,
+    *,
+    now: datetime,
+) -> None:
+    """Every order delivered or cancelled at least :data:`KEEP_FOR` ago and not yet cleared;
+    one that fails is logged and tried again on the next run."""
+    store = OrderStore(workspace)
+    close_unreported(store, now=now)
+    for order in store.all():
+        if order.buyer_data_deleted_at is not None:
+            continue
+        finished = _finished_at(store, order)
+        if finished is None or now - finished < KEEP_FOR:
+            continue
+        try:
+            _clear(store, order, orders, products, now=now)
+        except Exception:
+            logger.exception("order %s: clearing its buyer data failed", order.receipt)
+
+
+def close_unreported(store: OrderStore, *, now: datetime) -> None:
+    """Each shipped order whose last shipment is :data:`CLOSE_UNREPORTED_AFTER` old with no
+    delivery reported closes, with a timeline line saying why."""
+    for order in store.all():
+        shipped = _last_shipment(store, order) if order.status == "shipped" else None
+        if shipped is None or now - shipped < CLOSE_UNREPORTED_AFTER:
+            continue
+        try:
+            transitions.closed(store, order.receipt, at=now, unreported=True)
+        except transitions.TransitionRefusedError:
+            continue
+        days = CLOSE_UNREPORTED_AFTER.days
+        note = f"Closed: no delivery was reported in the {days} days after the last shipment."
+        store.append(order.receipt, new_event(AppNote(note=note), now))
+
+
+def _last_shipment(store: OrderStore, order: Order) -> datetime | None:
+    """The last tracking push; for one recorded without its time, the order's move to
+    shipped."""
+    pushed = [t.at for t in order.tracking if t.at is not None]
+    if pushed:
+        return max(pushed)
+    return OrderLog(store.events(order.receipt)).last_moved_to("shipped")
+
+
+def _finished_at(store: OrderStore, order: Order) -> datetime | None:
+    """When the order closed (the ``printify_orders`` job closes it once Printify reports every
+    package delivered) or was cancelled."""
+    if order.status not in ("closed", "cancelled"):
+        return None
+    return OrderLog(store.events(order.receipt)).last_moved_to(order.status)
+
+
+def _clear(
+    store: OrderStore,
+    order: Order,
+    orders: PrintifyOrderClient,
+    products: PrintifyClient,
+    *,
+    now: datetime,
+) -> None:
+    workspace = store.workspace
+    folder = workspace.order_dir(order.receipt)
+    present = [folder / name for name in BUYER_DATA_DIRS if (folder / name).exists()]
+    run_files = _run_buyer_files(folder / layout.ORDER_RUNS_DIR)
+    if present or run_files:
+        root = workspace.root
+        paths = [*present, *run_files]
+        BackupRewrites(workspace).request(path.relative_to(root).as_posix() for path in paths)
+    for path in present:
+        shutil.rmtree(path)
+    for path in run_files:
+        _remove(path)
+    if not _delete_product(workspace, order, orders, products):
+        return
+    store.update(order.receipt, lambda o: o.model_copy(update={"buyer_data_deleted_at": now}))
+    store.append(order.receipt, new_event(AppNote(note=_note(order)), now))
+
+
+def _run_buyer_files(runs: Path) -> list[Path]:
+    """Each run folder's top-level entries but its records, which hold no buyer data."""
+    return sorted(
+        entry
+        for run in (runs.iterdir() if runs.is_dir() else ())
+        if run.is_dir()
+        for entry in run.iterdir()
+        if entry.name not in RUN_RECORDS
+    )
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
+
+
+def _note(order: Order) -> str:
+    after = "cancellation" if order.status == "cancelled" else "delivery"
+    product = " and the order's product in Printify" if order.printify_order_id else ""
+    return (
+        f"Deleted the buyer's photo, the designs and the proofs{product} 90 days after {after}. "
+        "The print file is kept for reprints."
+    )
+
+
+def _delete_product(
+    workspace: Workspace, order: Order, orders: PrintifyOrderClient, products: PrintifyClient
+) -> bool:
+    """True once the order has no product left in Printify. Printify answers absent for a
+    product already deleted, so a repeat is harmless, and an order Printify no longer has leaves
+    no product to find. A Printify order still to cancel keeps its product until fulfilment has
+    cancelled it."""
+    if order.printify_cancel_needed:
+        logger.info("order %s: its Printify product waits for the order's cancel", order.receipt)
+        return False
+    if order.printify_order_id is None and order.printify_create_started is None:
+        return True
+    shop_id = workspace.defaults.printify.shop_id
+    if shop_id is None:
+        raise ValueError("shop.yaml has no Printify shop id, so the order's product can't be found")
+    made = _printify_orders(order, orders, shop_id)
+    items = (item for live in made for item in live.line_items)
+    for product_id in dict.fromkeys(item.product_id for item in items if item.product_id):
+        products.delete_product(shop_id, product_id)
+    return True
+
+
+def _printify_orders(
+    order: Order, orders: PrintifyOrderClient, shop_id: int
+) -> list[PrintifyOrder]:
+    """By its id, or by the receipt as external id when a create timed out before the id came
+    back and the order was cancelled meanwhile (*Idempotency*)."""
+    if order.printify_order_id is None:
+        return orders.orders_by_external_id(shop_id, str(order.receipt))
+    live = orders.get_order(shop_id, order.printify_order_id)
+    if live is None:
+        logger.info("order %s: Printify has no order %s", order.receipt, order.printify_order_id)
+    return [] if live is None else [live]

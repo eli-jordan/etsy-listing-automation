@@ -281,6 +281,68 @@ def test_a_partial_grant_is_reported_rather_than_refused(tmp_path: Path) -> None
     assert not signed_in.granted_every_scope
 
 
+PRE_ORDERS_SCOPES = "listings_r listings_w shops_r shops_w"
+"""The live token's grant before custom orders added the transaction scopes."""
+
+
+def test_a_token_granted_before_the_transaction_scopes_still_loads_and_signs_requests(
+    tmp_path: Path,
+) -> None:
+    """ADR-0064: the live token kept working when the scopes grew. Nothing
+    compares a stored grant against :data:`oauth.SCOPES`; Etsy's 403 on a
+    receipt call is what names the missing scope."""
+    store = _token_store(tmp_path)
+    store.record(
+        TokenResponse(
+            access_token="12345678.access",
+            refresh_token="12345678.refresh",
+            expires_in=3600,
+            scope=PRE_ORDERS_SCOPES,
+        )
+    )
+
+    assert store.access_token() == "12345678.access"
+    assert credentials.credential_status(tmp_path, tokens=store, now=T0).sign_in.present
+
+
+def test_a_grant_is_complete_whatever_order_etsy_lists_the_scopes_in(tmp_path: Path) -> None:
+    sign_in = credentials.begin_etsy_sign_in(EtsyAppKey("k", "s"))
+    reordered = TokenResponse(
+        access_token="12345678.access",
+        refresh_token="12345678.refresh",
+        expires_in=3600,
+        scope=" ".join(reversed((*oauth.SCOPES, "email_r"))),
+    )
+
+    signed_in = credentials.complete_etsy_sign_in(
+        sign_in,
+        Callback(code="c0de", state=sign_in.state),
+        oauth_client=_OAuth(reordered),
+        tokens=_token_store(tmp_path),
+    )
+
+    assert signed_in.granted_every_scope
+
+
+def test_a_grant_without_the_transaction_scopes_is_reported_as_partial(tmp_path: Path) -> None:
+    sign_in = credentials.begin_etsy_sign_in(EtsyAppKey("k", "s"))
+    old = TokenResponse(
+        access_token="12345678.access",
+        refresh_token="12345678.refresh",
+        expires_in=3600,
+        scope=PRE_ORDERS_SCOPES,
+    )
+
+    signed_in = credentials.complete_etsy_sign_in(
+        sign_in,
+        Callback(code="c0de", state=sign_in.state),
+        oauth_client=_OAuth(old),
+        tokens=_token_store(tmp_path),
+    )
+
+    assert not signed_in.granted_every_scope
+
+
 def test_a_redirect_from_another_request_is_refused_before_any_exchange(tmp_path: Path) -> None:
     sign_in = credentials.begin_etsy_sign_in(EtsyAppKey("k", "s"))
     client = _OAuth(ALL_SCOPES)

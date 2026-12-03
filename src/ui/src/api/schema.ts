@@ -43,6 +43,71 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/settings/provider-balances": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read Provider Balances
+     * @description Kittl's and Kie's balances as the newest design run recorded them; the app can't read
+     *     Kittl itself.
+     */
+    get: operations["read_provider_balances_api_admin_settings_provider_balances_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/settings/t3-project": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * T3 Project Status
+     * @description Whether T3 Code has a project for the workspace, and whether it lets design runs find
+     *     the skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app.
+     */
+    get: operations["t3_project_status_api_admin_settings_t3_project_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/settings/t3-project/set-up": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set Up T3 Project
+     * @description Write what the T3 project lacks and can be written: the project itself (``t3 project
+     *     add`` with the shop's name), the skill link, the repo note in
+     *     ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and
+     *     server address. Answers what is still missing.
+     */
+    post: operations["set_up_t3_project_api_admin_settings_t3_project_set_up_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/settings/template-positions/impact": {
     parameters: {
       query?: never;
@@ -674,6 +739,125 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/design-runs/{run}/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Design
+     * @description The app's mechanical checks, so the app and the agent agree on them.
+     */
+    post: operations["check_design_api_design_runs__run__check_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/context": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Run Context
+     * @description The run's order, answers, notes, brief, allowed models, budget and paths.
+     */
+    get: operations["run_context_api_design_runs__run__context_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/log": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Log Line */
+    post: operations["add_log_line_api_design_runs__run__log_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/photo-crop": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save Photo Check
+     * @description The photo check's crop, or the sentence the photo request will quote; the run's end
+     *     applies them.
+     */
+    post: operations["save_photo_check_api_design_runs__run__photo_crop_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/print-file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Supply Print File
+     * @description Override: a hand-made print file instead of the app's upscale and cutout.
+     */
+    post: operations["supply_print_file_api_design_runs__run__print_file_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/versions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Version
+     * @description Save a design as the order's next version, or as a proof of the ``sample`` a samples run
+     *     names; a check it fails joins its warning.
+     */
+    post: operations["add_version_api_design_runs__run__versions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/designs": {
     parameters: {
       query?: never;
@@ -759,6 +943,153 @@ export interface paths {
      *     the editor's normal autosave after this returns successfully.
      */
     post: operations["create_etsy_section_api_etsy_sections_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/attachments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save Attachment
+     * @description A photo from a buyer's message, downloaded by the extension (Etsy's image URLs need its
+     *     session). An order that needs a clearer photo takes it as its photo and checks it again;
+     *     any other order records it on the timeline.
+     */
+    post: operations["save_attachment_api_extension_attachments_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/health": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Extension Health
+     * @description A capture's counts; zero messages, or an empty inbox, raises the alert.
+     */
+    post: operations["extension_health_api_extension_health_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Capture Messages
+     * @description Messages read from the buyer's conversation, deduplicated by Etsy message id; new
+     *     buyer messages on an order waiting on the buyer queue a classify run.
+     */
+    post: operations["capture_messages_api_extension_messages_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/needs-you": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Extension Needs You
+     * @description The orders waiting on the seller, newest first: the Custom orders page's *Needs you*
+     *     group, for the toolbar popup's *Waiting on you* list.
+     */
+    get: operations["extension_needs_you_api_extension_needs_you_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/orders/{receipt}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Extension Order
+     * @description The panel's state for the order: the filled message, the proof's images and the
+     *     buyer's latest reply. ``message`` is the kind the order page's send button handed off.
+     */
+    get: operations["extension_order_api_extension_orders__receipt__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/sent": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Message Sent
+     * @description The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the
+     *     reply clock, a reminder or an answer moves it on, anything else is logged. A message the
+     *     order's status doesn't take is logged with a warning.
+     */
+    post: operations["message_sent_api_extension_sent_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/extension/version": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Extension Version
+     * @description The built extension's stamp, which the extension reloads itself to match.
+     */
+    get: operations["extension_version_api_extension_version_get"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -859,7 +1190,8 @@ export interface paths {
      *
      *     The server hands over `EMPTY_DRAFT`: nothing chosen, nothing invented, and
      *     a block issue for each thing still to pick. ``name`` comes back empty,
-     *     which the editor refuses to save.
+     *     which the editor refuses to save. ``kind=custom`` (*Custom design listing*)
+     *     adds an empty ``custom:`` block, so it starts with the default proofs.
      */
     get: operations["listing_draft_api_listing_draft_get"];
     put?: never;
@@ -1191,6 +1523,149 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/buyer-messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read Listing Messages
+     * @description The listing's seven messages and where each takes its text from, the files they may
+     *     use, the placeholders they may name, and the samples the preview fills them from.
+     */
+    get: operations["read_listing_messages_api_listings__name__buyer_messages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Message File
+     * @description A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then
+     *     points the message at it.
+     */
+    post: operations["create_message_file_api_listings__name__buyer_messages_files_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/files/reset": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reset Message File
+     * @description A seeded default file back to the shop's packaged text.
+     */
+    post: operations["reset_message_file_api_listings__name__buyer_messages_files_reset_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/files/save": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save Message File
+     * @description The file's text, its front matter kept. Every listing using the file gets the new text.
+     */
+    post: operations["save_message_file_api_listings__name__buyer_messages_files_save_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/files/target": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Message Target
+     * @description ``buyer-message`` added to a description snippet's targets, so a message can use it.
+     */
+    post: operations["add_message_target_api_listings__name__buyer_messages_files_target_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview Listing Message
+     * @description ``text`` filled as one of the listing's samples would read it, by the rule drafts use:
+     *     a line whose placeholder is empty is left out.
+     */
+    post: operations["preview_listing_message_api_listings__name__buyer_messages_preview_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/deleted-on-etsy": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Relink Deleted Listing
+     * @description A custom listing whose draft was deleted on Etsy: **Create it again** or **Unlink**.
+     */
+    post: operations["relink_deleted_listing_api_listings__name__deleted_on_etsy_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listings/{name}/market": {
     parameters: {
       query?: never;
@@ -1323,6 +1798,92 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/samples": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Samples */
+    get: operations["list_samples_api_listings__name__samples_get"];
+    put?: never;
+    /**
+     * Add Sample
+     * @description **Save sample** from Add sample: ``answers`` is a JSON object keyed by question id; the
+     *     photo question's answer is ``photo``.
+     */
+    post: operations["add_sample_api_listings__name__samples_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/samples/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Generate
+     * @description **Generate**: one ``samples`` design run over every sample, which the ``design_runs`` job
+     *     starts within a minute.
+     */
+    post: operations["generate_api_listings__name__samples_runs_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/samples/sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Session
+     * @description **Agent session** before any run has a thread: the design skill on the samples in a T3
+     *     Code thread the seller works in.
+     */
+    post: operations["open_session_api_listings__name__samples_sessions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/samples/{sample}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Edit Sample
+     * @description **Save sample** from Edit inputs: without ``photo`` the sample keeps its own. The sample
+     *     shows Not run until the next Generate.
+     */
+    put: operations["edit_sample_api_listings__name__samples__sample__put"];
+    post?: never;
+    /** Remove Sample */
+    delete: operations["remove_sample_api_listings__name__samples__sample__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listings/{name}/scene-artwork": {
     parameters: {
       query?: never;
@@ -1403,6 +1964,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/style-reference": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Style Reference
+     * @description The image ``custom.style_reference`` names, wherever in the workspace it is.
+     */
+    get: operations["get_style_reference_api_listings__name__style_reference_get"];
+    /**
+     * Upload Style Reference
+     * @description **Replace** or the drop zone: the file lands beside ``listing.yaml``, replacing the
+     *     last upload. The editor then saves the answered ref into ``custom.style_reference``.
+     */
+    put: operations["upload_style_reference_api_listings__name__style_reference_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/marigold/runtime": {
     parameters: {
       query?: never;
@@ -1412,6 +1998,436 @@ export interface paths {
     };
     /** Runtime Status */
     get: operations["runtime_status_api_marigold_runtime_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/mockup-preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mockup Preview
+     * @description ``design`` on every layer of ``template`` in ``colour``, at ``position``.
+     */
+    get: operations["mockup_preview_api_mockup_preview_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/mockup-preview/artwork": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mockup Preview Artwork
+     * @description ``design`` as Position mode draws it under a drag: downscaled, with its
+     *     transparency, like a listing's ``scene-artwork``.
+     */
+    get: operations["mockup_preview_artwork_api_mockup_preview_artwork_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/mockup-preview/print-area": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mockup Print Area
+     * @description ``template`` in ``colour`` with a dashed outline where a design prints, for a
+     *     listing that designs per order before it has a sample to show.
+     */
+    get: operations["mockup_print_area_api_mockup_preview_print_area_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Orders */
+    get: operations["list_orders_api_orders_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/sync": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Sync Orders
+     * @description **Sync orders**: take in new receipts and cancellations from Etsy now, after any
+     *     hourly run already going, then list the orders.
+     */
+    post: operations["sync_orders_api_orders_sync_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Get Order */
+    get: operations["get_order_api_orders__receipt__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/current-version": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pick Version
+     * @description The version strip: only at Pick a proof or Review revision (interactions, *Design and
+     *     versions*); a version the order doesn't have is refused too.
+     */
+    post: operations["pick_version_api_orders__receipt__current_version_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/events": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Stream Events
+     * @description ``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
+     *     as it is appended (status changes, agent runs, messages), until the order is closed or
+     *     cancelled (technical design, *UI › Live updates*).
+     */
+    get: operations["stream_events_api_orders__receipt__events_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/extra-revision": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Make Extra Revision
+     * @description **Make it anyway** on an extra revision request: queues the edit on the change notes the
+     *     buyer's request was classified with, as an automatic revision would.
+     */
+    post: operations["make_extra_revision_api_orders__receipt__extra_revision_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/images/{path}/file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Order Image
+     * @description The buyer's photo and crop (``photo/…``, as the order's answers name them) and the
+     *     versions (``versions/<id>.png``).
+     */
+    get: operations["order_image_api_orders__receipt__images__path__file_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/images/{path}/thumbnail": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Order Image Thumbnail */
+    get: operations["order_image_thumbnail_api_orders__receipt__images__path__thumbnail_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/messages/{message}/classification": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reclassify Message
+     * @description *Not right?* on a buyer message: re-runs the transition, not the agent. Once the order
+     *     has moved past the reply, only the reading is corrected and the order stays.
+     */
+    post: operations["reclassify_message_api_orders__receipt__messages__message__classification_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/mockup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Set Mockup
+     * @description The Mockup dialog: this order's own template and position.
+     */
+    put: operations["set_mockup_api_orders__receipt__mockup_put"];
+    post?: never;
+    /**
+     * Reset Mockup
+     * @description *Reset to listing*: the order uses the listing's proof mockup again.
+     */
+    delete: operations["reset_mockup_api_orders__receipt__mockup_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/print-anyway": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Print Anyway
+     * @description **Print anyway**: the print file that failed its checks goes to Printify as it is; the
+     *     timeline records the override.
+     */
+    post: operations["print_anyway_api_orders__receipt__print_anyway_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/print-file": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Supply Print File
+     * @description **Supply a print file** on an approved order blocked on its print file: the PNG is
+     *     checked like the app's own, and the Printify order follows when it passes.
+     */
+    post: operations["supply_print_file_api_orders__receipt__print_file_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/print-file-session": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Print File Session
+     * @description **Fix with an agent**: a T3 Code session that only makes a print file from the approved
+     *     design; the file it supplies is checked at once.
+     */
+    post: operations["open_print_file_session_api_orders__receipt__print_file_session_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/retry": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Retry Order
+     * @description **Retry now** on a blocked order: back to its step, its run queued again for the
+     *     ``design_runs`` job, which starts it within a minute.
+     */
+    post: operations["retry_order_api_orders__receipt__retry_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/runs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Start Run
+     * @description Queue an edit or generate run with the seller's notes and budget; the ``design_runs``
+     *     job starts it within a minute.
+     */
+    post: operations["start_run_api_orders__receipt__runs_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/runs/{run}/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Finish Run
+     * @description Finish a run that stopped to ask and carried on in its T3 thread, on what it saved.
+     */
+    post: operations["finish_run_api_orders__receipt__runs__run__finish_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Session
+     * @description *Work on this with an agent*: open the design skill in a T3 Code thread the seller
+     *     works in, without waiting on it; the order page's runs and timeline carry its link.
+     */
+    post: operations["open_session_api_orders__receipt__sessions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/style-reference": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Style Reference
+     * @description The listing's style reference, which the Design editor shows beside the buyer's photo.
+     */
+    get: operations["style_reference_api_orders__receipt__style_reference_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1512,6 +2528,26 @@ export interface paths {
      *     labelling every plan as differing from a garment nobody picked.
      */
     get: operations["list_pricing_plans_api_pricing_plans_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/proof-models": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Proof Models
+     * @description Every model a proof row may name, in the app's order, for the cost per order.
+     */
+    get: operations["proof_models_api_proof_models_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2451,6 +3487,37 @@ export interface components {
        */
       kind: "colour-matrix" | "multiple" | "single";
     };
+    /** AttachmentSaved */
+    AttachmentSaved: {
+      /**
+       * Status
+       * @description The order's status after the photo was saved: ``photo_check`` when it replaced the
+       *     photo of an order that needed a clearer one.
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+    };
     /**
      * BackupConnectRequest
      * @description Connect an existing repository, such as a destination copy restored
@@ -3083,10 +4150,81 @@ export interface components {
        */
       type: "blocked";
     };
+    /** BlockedReason */
+    BlockedReason: {
+      /**
+       * Cause
+       * @enum {string}
+       */
+      cause: "t3_not_running" | "provider" | "run_failed" | "print_file" | "printify";
+      /** Detail */
+      detail: string;
+      /**
+       * Problems
+       * @default []
+       */
+      problems: string[];
+      /**
+       * Resume
+       * @enum {string}
+       */
+      resume:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+    };
+    /** Body_add_sample_api_listings__name__samples_post */
+    Body_add_sample_api_listings__name__samples_post: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: string;
+      /** Label */
+      label: string;
+      /** Photo */
+      photo?: string | null;
+    };
     /** Body_add_to_batch_api_batches__batch_id__staging_post */
     Body_add_to_batch_api_batches__batch_id__staging_post: {
       /** Files */
       files?: string[] | null;
+    };
+    /** Body_add_version_api_design_runs__run__versions_post */
+    Body_add_version_api_design_runs__run__versions_post: {
+      /** Image */
+      image: string;
+      /** Model */
+      model: string;
+      /** Sample */
+      sample?: string | null;
+      /** Verdict */
+      verdict: string;
+      /** Warning */
+      warning?: string | null;
+    };
+    /** Body_check_design_api_design_runs__run__check_post */
+    Body_check_design_api_design_runs__run__check_post: {
+      /** Image */
+      image: string;
     };
     /** Body_create_staging_api_staging_post */
     Body_create_staging_api_staging_post: {
@@ -3095,6 +4233,46 @@ export interface components {
       /** Listing Template */
       listing_template: string;
     };
+    /** Body_edit_sample_api_listings__name__samples__sample__put */
+    Body_edit_sample_api_listings__name__samples__sample__put: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: string;
+      /** Label */
+      label: string;
+      /** Photo */
+      photo?: string | null;
+    };
+    /** Body_save_attachment_api_extension_attachments_post */
+    Body_save_attachment_api_extension_attachments_post: {
+      /** Image */
+      image: string;
+      /** Message Id */
+      message_id: string;
+      /** Receipt */
+      receipt: number;
+      /** Url */
+      url: string;
+    };
+    /** Body_save_photo_check_api_design_runs__run__photo_crop_post */
+    Body_save_photo_check_api_design_runs__run__photo_crop_post: {
+      /** Image */
+      image?: string | null;
+      /** Problem */
+      problem?: string | null;
+    };
+    /** Body_supply_print_file_api_design_runs__run__print_file_post */
+    Body_supply_print_file_api_design_runs__run__print_file_post: {
+      /** Image */
+      image: string;
+    };
+    /** Body_supply_print_file_api_orders__receipt__print_file_post */
+    Body_supply_print_file_api_orders__receipt__print_file_post: {
+      /** Image */
+      image: string;
+    };
     /** Body_upload_design_api_designs_post */
     Body_upload_design_api_designs_post: {
       /** File */
@@ -3102,6 +4280,11 @@ export interface components {
     };
     /** Body_upload_listing_design_api_listing_designs_post */
     Body_upload_listing_design_api_listing_designs_post: {
+      /** File */
+      file: string;
+    };
+    /** Body_upload_style_reference_api_listings__name__style_reference_put */
+    Body_upload_style_reference_api_listings__name__style_reference_put: {
       /** File */
       file: string;
     };
@@ -3114,6 +4297,20 @@ export interface components {
         components["schemas"]["Point"],
         components["schemas"]["Point"],
       ];
+    };
+    /**
+     * BuyerReading
+     * @description How a buyer message reads now: the seller's last *Not right?*, else the classify run's
+     *     reading.
+     */
+    BuyerReading: {
+      /** Action */
+      action: string | null;
+      /**
+       * Classification
+       * @enum {string}
+       */
+      classification: "approval" | "changes" | "question" | "note";
     };
     /**
      * CalibrationSaveRequest
@@ -3129,6 +4326,64 @@ export interface components {
       mask_edits?: components["schemas"]["MaskEdit"][];
       /** Request Id */
       request_id: string;
+    };
+    /**
+     * CaptureReport
+     * @description What one capture saw: the conversation page's messages, or the inbox's rows.
+     */
+    CaptureReport: {
+      /** Conversations */
+      conversations?: number | null;
+      /** Messages */
+      messages: number;
+      /**
+       * Page
+       * @enum {string}
+       */
+      page: "conversation" | "inbox";
+    };
+    /** Captured */
+    Captured: {
+      /**
+       * Attachments
+       * @default []
+       */
+      attachments: components["schemas"]["WantedAttachment"][];
+      /** Classify Run */
+      classify_run: string | null;
+      /** Duplicates */
+      duplicates: string[];
+      /** Recorded */
+      recorded: string[];
+    };
+    /**
+     * CapturedMessage
+     * @description One message the extension read from the buyer's Etsy conversation.
+     */
+    CapturedMessage: {
+      /** At */
+      at?: string | null;
+      /** Attachments */
+      attachments?: string[];
+      /** Id */
+      id: string;
+      /**
+       * Sender
+       * @enum {string}
+       */
+      sender: "buyer" | "seller";
+      /** Text */
+      text: string;
+    };
+    /** CapturedMessages */
+    CapturedMessages: {
+      /** Messages */
+      messages: components["schemas"]["CapturedMessage"][];
+      /**
+       * Receipt
+       * @description The order, from the conversation sidebar's ``#<receipt>`` link (spike 6).
+       */
+      receipt: number;
     };
     /** ChangedFile */
     ChangedFile: {
@@ -3287,6 +4542,54 @@ export interface components {
        */
       state: "connected" | "not_connected" | "lookup_failed";
     };
+    /**
+     * ContextRun
+     * @description The run as ``design context`` shows it (named apart from the backup's ``RunRecord`` in
+     *     the OpenAPI contract).
+     */
+    ContextRun: {
+      /** Id */
+      id: string;
+      /**
+       * Job
+       * @enum {string}
+       */
+      job: "photo-check" | "generate" | "edit" | "classify" | "samples" | "print-file";
+      /** Log */
+      log: components["schemas"]["RunLogLine"][];
+      /** Notes */
+      notes: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state:
+        | "queued"
+        | "running"
+        | "finished"
+        | "asking"
+        | "failed"
+        | "timed_out"
+        | "blocked"
+        | "cancelled"
+        | "interactive";
+      /** Versions */
+      versions: string[];
+    };
+    /**
+     * ContextSample
+     * @description A sample as ``design context`` shows it: a photo answer is the file's absolute path.
+     */
+    ContextSample: {
+      /** Answers */
+      answers: {
+        [key: string]: string;
+      };
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+    };
     /** CopyRecord */
     CopyRecord: {
       /** Destination */
@@ -3383,6 +4686,142 @@ export interface components {
       /** Name */
       name: string;
     };
+    /** CustomDesignsSettings */
+    CustomDesignsSettings: {
+      budget?: components["schemas"]["DesignBudgetSettings-Output"];
+      design_runs?: components["schemas"]["DesignRunSettings"];
+      /**
+       * Extra Revision Price
+       * @description US dollars, whatever the shop's currency: what the buyer is quoted for a revision past the
+       *     free extra one. ``None`` quotes "a small fee".
+       * @default 5.50
+       */
+      extra_revision_price: string | null;
+      /**
+       * Free Revisions
+       * @description Revised proofs included. The first change request past them is still made; later ones
+       *     wait on the seller as extra revision requests.
+       * @default 2
+       */
+      free_revisions: number;
+      /**
+       * Kittl Reserve Per Day
+       * @description Kittl credits a day the seller keeps for using Kittl by hand. When Kittl comes before Kie
+       *     and its monthly credits left, shared over the days until they renew, fall below this, the
+       *     skill tries Kie first. 0 turns the check off.
+       * @default 10
+       */
+      kittl_reserve_per_day: number;
+      /**
+       * Messages
+       * @description The shop's default ``common-copy/`` file for each buyer message: what a custom listing
+       *     that names none of its own uses.
+       */
+      messages?: {
+        [key: string]: string;
+      };
+      /**
+       * Print Anyway After Hours
+       * @description The latest proof counts as approved after it. Never shown to the buyer (P5).
+       * @default 48
+       */
+      print_anyway_after_hours: number;
+      /**
+       * Processing Profile Id
+       * @description The 3 to 7 day processing profile, created once by the app.
+       */
+      processing_profile_id?: number | null;
+      /**
+       * Providers
+       * @description The order the design agent tries providers in: the next when one is out of credits
+       *     (interactions, *Open questions*: it left the listing for shop settings).
+       */
+      providers?: ("kie" | "kittl")[];
+      /**
+       * Reply Within Hours
+       * @description Stated to the buyer in each proof; the reminder is drafted after it (P5).
+       * @default 24
+       */
+      reply_within_hours: number;
+    };
+    /** CustomListing */
+    CustomListing: {
+      /**
+       * Brief
+       * @description How the style looks, with ``{placeholders}`` the questions fill. Rules
+       *     every design needs live in the design skill, not here.
+       * @default
+       */
+      brief: string;
+      /**
+       * Messages
+       * @description The buyer messages this listing words its own way; a kind it doesn't name uses the
+       *     shop's default (``settings.yaml`` ``custom_designs.messages``).
+       * @default {}
+       */
+      messages: {
+        [key: string]: components["schemas"]["MessageSource"];
+      };
+      proof_mockup?: components["schemas"]["ProofMockup"] | null;
+      /** Proofs */
+      proofs?: components["schemas"]["ProofSlot"][];
+      /**
+       * Questions
+       * @default []
+       */
+      questions: components["schemas"]["CustomQuestion"][];
+      /**
+       * Style Reference
+       * @description Workspace-rooted path to the reference image. It must hold no lettering.
+       */
+      style_reference?: string | null;
+    };
+    /**
+     * CustomQuestion
+     * @description One Etsy personalization question and the brief variable it fills.
+     */
+    CustomQuestion: {
+      /** Fills */
+      fills: string;
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Max Length */
+      max_length?: number | null;
+      /**
+       * Options
+       * @default []
+       */
+      options: string[];
+      /**
+       * Required
+       * @default false
+       */
+      required: boolean;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "photo" | "text" | "choice";
+    };
+    /**
+     * Deadlines
+     * @description The reply clock a sent proof starts (P5): the reminder is drafted at ``reminder`` and
+     *     the latest proof counts as approved at ``print_anyway``.
+     */
+    Deadlines: {
+      /**
+       * Print Anyway
+       * Format: date-time
+       */
+      print_anyway: string;
+      /**
+       * Reminder
+       * Format: date-time
+       */
+      reminder: string;
+    };
     /** DescriptionConfig */
     DescriptionConfig: {
       /**
@@ -3398,6 +4837,92 @@ export interface components {
       ref?: string | null;
       /** Text */
       text?: string | null;
+    };
+    /** DesignBudgetSettings */
+    "DesignBudgetSettings-Input": {
+      /**
+       * Max Generations
+       * @default 8
+       */
+      max_generations: number;
+      /**
+       * Max Spend
+       * @default 0.60
+       */
+      max_spend: number | string;
+    };
+    /** DesignBudgetSettings */
+    "DesignBudgetSettings-Output": {
+      /**
+       * Max Generations
+       * @default 8
+       */
+      max_generations: number;
+      /**
+       * Max Spend
+       * @default 0.60
+       */
+      max_spend: string;
+    };
+    /** DesignCheck */
+    DesignCheck: {
+      /** Problems */
+      problems: string[];
+    };
+    /**
+     * DesignEditorFacts
+     * @description What the Design editor offers beside the order (interactions, *Design editor*).
+     */
+    DesignEditorFacts: {
+      /** Free Revisions */
+      free_revisions: number;
+      /** Max Generations */
+      max_generations: number;
+      /** Models */
+      models: components["schemas"]["EditorModel"][];
+      /** Style Reference */
+      style_reference: boolean;
+    };
+    /** DesignRunLogRequest */
+    DesignRunLogRequest: {
+      /**
+       * Text
+       * @description One line for the run's timeline step.
+       */
+      text: string;
+    };
+    /** DesignRunSettings */
+    DesignRunSettings: {
+      /**
+       * Max Concurrent
+       * @description Design agent runs at once (plan P9: the technical design's default).
+       * @default 10
+       */
+      max_concurrent: number;
+      /** Model */
+      model?: string | null;
+      /**
+       * Options
+       * @description Passed to ``t3 thread start`` as ``--option key=value``.
+       * @default {}
+       */
+      options: {
+        [key: string]: string;
+      };
+      /** Provider */
+      provider?: string | null;
+      /**
+       * T3 Project
+       * @description The T3 project design runs start in; unset, the workspace root names it (``t3``
+       *     takes any path inside a project).
+       */
+      t3_project?: string | null;
+      /**
+       * Timeout Minutes
+       * @description The wall-clock limit the app enforces on a run.
+       * @default 20
+       */
+      timeout_minutes: number;
     };
     /**
      * DesignSummary
@@ -3420,6 +4945,27 @@ export interface components {
        * @enum {string}
        */
       source: "bundled" | "upload";
+    };
+    /**
+     * DesignTools
+     * @description What the Design editor and the Mockup dialog may do now (interactions, *Design editor*
+     *     and *Design and versions*).
+     */
+    DesignTools: {
+      /** Can Edit */
+      can_edit: boolean;
+      /** Can Generate */
+      can_generate: boolean;
+      /** Can Pick */
+      can_pick: boolean;
+      /** Design Lock */
+      design_lock: string | null;
+      /** Edit Pills */
+      edit_pills: boolean;
+      /** Mockup Lock */
+      mockup_lock: string | null;
+      /** Revision Line */
+      revision_line: string;
     };
     /**
      * DesiredImageSnapshot
@@ -3537,6 +5083,20 @@ export interface components {
       /** Path */
       path: string;
     };
+    /** EditorModel */
+    EditorModel: {
+      /** Cost */
+      cost: string | null;
+      /** Id */
+      id: string;
+    };
+    /** EntryPhoto */
+    EntryPhoto: {
+      /** Alt */
+      alt: string;
+      /** Path */
+      path: string;
+    };
     /**
      * EtsyActivateStagePlanDTO
      * @description Only in a run that asked to publish drafts (``publishing_pipeline``).
@@ -3561,6 +5121,54 @@ export interface components {
        * @enum {string}
        */
       stage: "etsy_activate";
+    };
+    /**
+     * EtsyDraftStagePlanDTO
+     * @description A custom listing's stages (ADR-0064) carry no snapshot: their changes
+     *     are the review.
+     */
+    EtsyDraftStagePlanDTO: {
+      /**
+       * Drift
+       * @default []
+       */
+      drift: components["schemas"]["DriftDTO"][];
+      /** Group */
+      group?: string | null;
+      /** Outcome */
+      outcome:
+        | components["schemas"]["IdleOutcomeDTO"]
+        | components["schemas"]["WorkOutcomeDTO"]
+        | components["schemas"]["BlockedOutcomeDTO"];
+      /** Snapshot */
+      snapshot?: null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      stage: "etsy_draft";
+    };
+    /** EtsyInventoryStagePlanDTO */
+    EtsyInventoryStagePlanDTO: {
+      /**
+       * Drift
+       * @default []
+       */
+      drift: components["schemas"]["DriftDTO"][];
+      /** Group */
+      group?: string | null;
+      /** Outcome */
+      outcome:
+        | components["schemas"]["IdleOutcomeDTO"]
+        | components["schemas"]["WorkOutcomeDTO"]
+        | components["schemas"]["BlockedOutcomeDTO"];
+      /** Snapshot */
+      snapshot?: null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      stage: "etsy_inventory";
     };
     /** EtsyListingConfig */
     EtsyListingConfig: {
@@ -3699,6 +5307,50 @@ export interface components {
        */
       stage: "etsy_media";
     };
+    /** EtsyPersonalizationStagePlanDTO */
+    EtsyPersonalizationStagePlanDTO: {
+      /**
+       * Drift
+       * @default []
+       */
+      drift: components["schemas"]["DriftDTO"][];
+      /** Group */
+      group?: string | null;
+      /** Outcome */
+      outcome:
+        | components["schemas"]["IdleOutcomeDTO"]
+        | components["schemas"]["WorkOutcomeDTO"]
+        | components["schemas"]["BlockedOutcomeDTO"];
+      /** Snapshot */
+      snapshot?: null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      stage: "etsy_personalization";
+    };
+    /** EtsyPropertiesStagePlanDTO */
+    EtsyPropertiesStagePlanDTO: {
+      /**
+       * Drift
+       * @default []
+       */
+      drift: components["schemas"]["DriftDTO"][];
+      /** Group */
+      group?: string | null;
+      /** Outcome */
+      outcome:
+        | components["schemas"]["IdleOutcomeDTO"]
+        | components["schemas"]["WorkOutcomeDTO"]
+        | components["schemas"]["BlockedOutcomeDTO"];
+      /** Snapshot */
+      snapshot?: null;
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      stage: "etsy_properties";
+    };
     /**
      * EtsySectionSummary
      * @description One row for the Details tab's Section dropdown.
@@ -3781,6 +5433,104 @@ export interface components {
       /** Step */
       step: string;
     };
+    /** ExtensionAttachment */
+    ExtensionAttachment: {
+      /**
+       * Role
+       * @enum {string}
+       */
+      role: "design" | "mockup";
+      /**
+       * Url
+       * @description An app path: the extension fetches it from the app's address.
+       */
+      url: string;
+    };
+    /** ExtensionNeedsYou */
+    ExtensionNeedsYou: {
+      /**
+       * Orders
+       * @description The Custom orders page's *Needs you* group, in its order: newest first.
+       */
+      orders: components["schemas"]["NeedsYouOrder"][];
+    };
+    /**
+     * ExtensionOrder
+     * @description The extension panel's order (interactions, *Etsy extension*).
+     */
+    ExtensionOrder: {
+      /**
+       * Attachments
+       * @description The design and its proof mockup, for a proof; empty otherwise.
+       */
+      attachments: components["schemas"]["ExtensionAttachment"][];
+      /**
+       * Group
+       * @description The Custom orders page's group, which colours the reply box's status chip.
+       * @enum {string}
+       */
+      group: "needs_you" | "waiting" | "done";
+      /**
+       * Label
+       * @description The seller's status, as the order page shows it.
+       */
+      label: string;
+      /** @description What *Insert* fills: the template filled for this order. */
+      message: components["schemas"]["PanelMessage"] | null;
+      /**
+       * Next
+       * @description The Next card's title: what happens now.
+       */
+      next: string;
+      /**
+       * Order Url
+       * @description The order page in the app, for *Change in app* and *Open order in app*.
+       */
+      order_url: string;
+      /** Receipt */
+      receipt: number;
+      /** @description The buyer's latest message, as the app read it. */
+      reply: components["schemas"]["PanelReply"] | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "proof_ready" | "message_ready" | "reply_captured" | "waiting";
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+    };
+    /** ExtensionVersion */
+    ExtensionVersion: {
+      /**
+       * Version
+       * @description The built extension's ``<commit>[-dirty]-<UTC stamp>``; ``None`` before any build.
+       */
+      version: string | null;
+    };
     /** FieldChangeDTO */
     FieldChangeDTO: {
       /** After */
@@ -3794,6 +5544,46 @@ export interface components {
       kind: "field";
       /** Path */
       path: string;
+    };
+    /** FileCreate */
+    FileCreate: {
+      /** Body */
+      body: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+    };
+    /** FileRevision */
+    FileRevision: {
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
+    };
+    /** FileSave */
+    FileSave: {
+      /** Body */
+      body: string;
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
+    };
+    /** FilledSegment */
+    FilledSegment: {
+      /** Placeholder */
+      placeholder: string | null;
+      /** Text */
+      text: string;
     };
     /** GarmentProfileSummary */
     GarmentProfileSummary: {
@@ -3818,6 +5608,22 @@ export interface components {
     HTTPValidationError: {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
+    };
+    /**
+     * Health
+     * @description ``.state/extension-health.json``: the last report and the alert it raised.
+     */
+    Health: {
+      /** Alert */
+      alert: string | null;
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      report: components["schemas"]["CaptureReport"];
+      /** Version */
+      version: string | null;
     };
     /** HistoryEntry */
     HistoryEntry: {
@@ -3858,7 +5664,7 @@ export interface components {
        * Tab
        * @enum {string}
        */
-      tab: "variants" | "pricing" | "images" | "details";
+      tab: "variants" | "pricing" | "images" | "details" | "customisation";
       /** Where */
       where: string;
     };
@@ -3868,6 +5674,20 @@ export interface components {
       block: number;
       /** Warn */
       warn: number;
+    };
+    JsonValue: unknown;
+    /** KittlBalance */
+    KittlBalance: {
+      /**
+       * Expires
+       * @description When they renew.
+       */
+      expires?: string | null;
+      /**
+       * Remaining
+       * @description Monthly credits left.
+       */
+      remaining: number;
     };
     /** ListChangeDTO */
     ListChangeDTO: {
@@ -3928,6 +5748,18 @@ export interface components {
       /** Row Id */
       row_id: string;
     };
+    /** ListingBuyerMessages */
+    ListingBuyerMessages: {
+      /** Files */
+      files: components["schemas"]["MessageFileBody"][];
+      /** Kinds */
+      kinds: components["schemas"]["MessageKindInfo"][];
+      /** Messages */
+      messages: components["schemas"]["ListingMessage"][];
+      placeholders: components["schemas"]["PlaceholderGroups"];
+      /** Samples */
+      samples: components["schemas"]["SampleOrderInfo"][];
+    };
     /** ListingDesignSummary */
     ListingDesignSummary: {
       /**
@@ -3951,6 +5783,7 @@ export interface components {
       brief: string;
       /** Colors */
       colors: string[];
+      custom?: components["schemas"]["CustomListing"] | null;
       /**
        * Description Composed
        * @description The final `etsy.description` text, as `Workspace.compose_description`
@@ -4018,6 +5851,24 @@ export interface components {
       gestures: ("delete" | "retire" | "un-retire" | "cancel" | "renew")[];
       /** Issues */
       issues: components["schemas"]["Issue"][];
+      /**
+       * Kind
+       * @default stock
+       * @enum {string}
+       */
+      kind: "stock" | "custom";
+      /**
+       * Kind Lock Reason
+       * @description Why, in the seller's words, when ``kind_locked``.
+       */
+      kind_lock_reason?: string | null;
+      /**
+       * Kind Locked
+       * @description The listing deployed as its ``kind``, so the editor's design switch may not
+       *     change it (ADR-0064); always false for the unsaved draft.
+       * @default false
+       */
+      kind_locked: boolean;
       /** Lifecycle */
       lifecycle?: ("retired" | "deleted" | "renew") | null;
       /** Media */
@@ -4107,6 +5958,32 @@ export interface components {
        * @enum {string}
        */
       type: "listing_failed";
+    };
+    /** ListingMessage */
+    ListingMessage: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+      /** Problem */
+      problem?: string | null;
+      /** Ref */
+      ref: string | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "default" | "file" | "listing";
+      /** Text */
+      text: string | null;
     };
     /** ListingOutsideBody */
     ListingOutsideBody: {
@@ -4199,6 +6076,13 @@ export interface components {
        */
       gestures: ("delete" | "retire" | "un-retire" | "cancel" | "renew")[];
       issue_counts: components["schemas"]["IssueCounts"];
+      /**
+       * Kind
+       * @description ``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter).
+       * @default stock
+       * @enum {string}
+       */
+      kind: "stock" | "custom";
       /** Name */
       name: string;
       /** Printify Product Id */
@@ -4628,6 +6512,76 @@ export interface components {
        */
       ref: string;
     };
+    /** MessageFileBody */
+    MessageFileBody: {
+      /** Body */
+      body: string;
+      /** Default Body */
+      default_body: string | null;
+      /** Edited */
+      edited: boolean;
+      /** Message */
+      message:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | null;
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
+      /** Summary */
+      summary: string | null;
+      /** Targets */
+      targets: string[];
+      /** Title */
+      title: string;
+      /** Used By Others */
+      used_by_others: number;
+    };
+    /** MessageKindInfo */
+    MessageKindInfo: {
+      /** Default Ref */
+      default_ref: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+      /** Title */
+      title: string;
+    };
+    /** MessagePreview */
+    MessagePreview: {
+      /** Dropped */
+      dropped: number;
+      /** Lines */
+      lines: components["schemas"]["FilledSegment"][][];
+    };
+    /**
+     * MessageSource
+     * @description Where one buyer message's text comes from: a ``common-copy/`` file, or text written for
+     *     this listing alone.
+     */
+    MessageSource: {
+      /** Ref */
+      ref?: string | null;
+      /** Text */
+      text?: string | null;
+    };
     /** ModelCatalogs */
     ModelCatalogs: {
       /**
@@ -4715,6 +6669,446 @@ export interface components {
         components["schemas"]["PhotoWarpRenderer"] | components["schemas"]["MarigoldRenderer"];
     };
     /**
+     * NeedsYouOrder
+     * @description An order waiting on the seller, for the extension popup's *Waiting on you* list.
+     */
+    NeedsYouOrder: {
+      /** Buyer First Name */
+      buyer_first_name: string | null;
+      /**
+       * Label
+       * @description The seller's status, as the Custom orders page shows it.
+       */
+      label: string;
+      /** Receipt */
+      receipt: number;
+    };
+    /**
+     * NextAction
+     * @description The Next card's main button: open the Etsy conversation through the extension (with the
+     *     message it fills, if any), open the order in Printify, track the parcel, retry, or wait.
+     */
+    NextAction: {
+      /**
+       * Does
+       * @enum {string}
+       */
+      does: "etsy" | "printify" | "track" | "wait" | "retry";
+      /** Label */
+      label: string;
+      /** Message */
+      message?:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | null;
+      /** Url */
+      url?: string | null;
+    };
+    /** NextCard */
+    NextCard: {
+      /** Body */
+      body: string;
+      /**
+       * Make Anyway
+       * @default false
+       */
+      make_anyway: boolean;
+      primary?: components["schemas"]["NextAction"] | null;
+      /** Print Anyway At */
+      print_anyway_at?: string | null;
+      print_file?: components["schemas"]["PrintFileFix"] | null;
+      /** Reminder At */
+      reminder_at?: string | null;
+      /**
+       * Secondary
+       * @default []
+       */
+      secondary: components["schemas"]["NextTool"][];
+      /** Title */
+      title: string;
+    };
+    /**
+     * NextTool
+     * @description A Next card button that opens the Design editor or the Mockup dialog.
+     */
+    NextTool: {
+      /** Label */
+      label: string;
+      /**
+       * Tool
+       * @enum {string}
+       */
+      tool: "design" | "mockup";
+    };
+    /** Order */
+    Order: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: {
+        [key: string]: string;
+      };
+      blocked_reason?: components["schemas"]["BlockedReason"] | null;
+      /** Buyer Data Deleted At */
+      buyer_data_deleted_at?: string | null;
+      /** Buyer First Name */
+      buyer_first_name?: string | null;
+      /** Current Version */
+      current_version?: string | null;
+      deadlines?: components["schemas"]["Deadlines"] | null;
+      /** Listing */
+      listing: string;
+      mockup?: components["schemas"]["OrderMockup"] | null;
+      /**
+       * Ordered At
+       * Format: date-time
+       */
+      ordered_at: string;
+      /** Photo Problem */
+      photo_problem?: string | null;
+      /**
+       * Printify Cancel Needed
+       * @default false
+       */
+      printify_cancel_needed: boolean;
+      /** Printify Create Started */
+      printify_create_started?: string | null;
+      /** Printify Order Id */
+      printify_order_id?: string | null;
+      /** Printify Order Label */
+      printify_order_label?: string | null;
+      /**
+       * Proofs Sent
+       * @default []
+       */
+      proofs_sent: components["schemas"]["ProofSent"][];
+      /**
+       * Quantity
+       * @default 1
+       */
+      quantity: number;
+      /** Receipt */
+      receipt: number;
+      /**
+       * Revisions Used
+       * @default 0
+       */
+      revisions_used: number;
+      /**
+       * Schema
+       * @default 1
+       */
+      schema: number;
+      /** Ship By */
+      ship_by?: string | null;
+      /**
+       * Status
+       * @default paid
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+      /**
+       * Tracking
+       * @default []
+       */
+      tracking: components["schemas"]["Tracking"][];
+      variant: components["schemas"]["Variant"];
+      /**
+       * Versions
+       * @default []
+       */
+      versions: components["schemas"]["Version"][];
+    };
+    /**
+     * OrderEvent
+     * @description A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
+     *     job's ``Event`` in the contract.
+     */
+    OrderEvent: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Id */
+      id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "order"
+        | "buyer_message"
+        | "seller_message"
+        | "app"
+        | "agent_run"
+        | "warning"
+        | "status"
+        | "changed";
+      /**
+       * Payload
+       * @default {}
+       */
+      payload: {
+        [key: string]: components["schemas"]["JsonValue"];
+      };
+    };
+    /** OrderList */
+    OrderList: {
+      /** Extension Alert */
+      extension_alert: string | null;
+      /** Intake Alert */
+      intake_alert?: string | null;
+      /** Needs You */
+      needs_you: number;
+      /** Orders */
+      orders: components["schemas"]["OrderRow"][];
+      /** Synced At */
+      synced_at: string | null;
+    };
+    /**
+     * OrderMockup
+     * @description This order's own mockup; ``None`` on the order uses the listing's ``proof_mockup``.
+     */
+    OrderMockup: {
+      /** Position */
+      position?:
+        components["schemas"]["BoxPosition"] | components["schemas"]["PlacementPositions"] | null;
+      /** Template */
+      template: string;
+    };
+    /**
+     * OrderPage
+     * @description The order page: the snapshot with its versions, how its status reads, the timeline
+     *     (oldest first) and the order's design runs (oldest first).
+     */
+    OrderPage: {
+      /** Change Request */
+      change_request: string;
+      /** Colour Slug */
+      colour_slug: string;
+      editor: components["schemas"]["DesignEditorFacts"];
+      /** Entries */
+      entries: components["schemas"]["TimelineEntry"][];
+      listing_mockup: components["schemas"]["ProofMockup"] | null;
+      order: components["schemas"]["Order"];
+      presentation: components["schemas"]["Presentation"];
+      /** Questions */
+      questions: components["schemas"]["OrderQuestion"][];
+      /** Runs */
+      runs: components["schemas"]["OrderRun"][];
+      /** Stages */
+      stages: string[];
+      /** Timeline */
+      timeline: components["schemas"]["OrderEvent"][];
+    };
+    /**
+     * OrderQuestion
+     * @description One of the listing's questions, naming the buyer's answer stored under its id.
+     */
+    OrderQuestion: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "photo" | "text" | "choice";
+    };
+    /**
+     * OrderRow
+     * @description A row of the Custom orders page; the whole row opens the order.
+     */
+    OrderRow: {
+      /** Answers */
+      answers: {
+        [key: string]: string;
+      };
+      /** Buyer First Name */
+      buyer_first_name: string | null;
+      /**
+       * Group
+       * @enum {string}
+       */
+      group: "needs_you" | "waiting" | "done";
+      /** Label */
+      label: string;
+      /** Listing */
+      listing: string;
+      /** Next */
+      next: string;
+      /**
+       * Ordered At
+       * Format: date-time
+       */
+      ordered_at: string;
+      /** Photo */
+      photo: string | null;
+      /** Receipt */
+      receipt: number;
+      /** Ship By */
+      ship_by: string | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
+      variant: components["schemas"]["Variant"];
+    };
+    /**
+     * OrderRun
+     * @description A design run on the order page: its state, its T3 thread (*Open agent session*) and
+     *     the lines it logged. Named apart from the backup's ``RunRecord`` in the contract.
+     */
+    OrderRun: {
+      /** Ended At */
+      ended_at?: string | null;
+      /** Id */
+      id: string;
+      /**
+       * Job
+       * @enum {string}
+       */
+      job: "photo-check" | "generate" | "edit" | "classify" | "samples" | "print-file";
+      /** Link */
+      link?: string | null;
+      /**
+       * Log
+       * @default []
+       */
+      log: components["schemas"]["RunLogLine"][];
+      /**
+       * Messages
+       * @default []
+       */
+      messages: string[];
+      /**
+       * Notes
+       * @default
+       */
+      notes: string;
+      /** Photo Problem */
+      photo_problem?: string | null;
+      /**
+       * Queued At
+       * Format: date-time
+       */
+      queued_at: string;
+      /** Receipt */
+      receipt: number;
+      /** Resumed At */
+      resumed_at?: string | null;
+      /** Started At */
+      started_at?: string | null;
+      /**
+       * State
+       * @default queued
+       * @enum {string}
+       */
+      state:
+        | "queued"
+        | "running"
+        | "finished"
+        | "asking"
+        | "failed"
+        | "timed_out"
+        | "blocked"
+        | "cancelled"
+        | "interactive";
+      /** Thread Id */
+      thread_id?: string | null;
+      /**
+       * Versions
+       * @default []
+       */
+      versions: string[];
+    };
+    /** PanelMessage */
+    PanelMessage: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+      /** Text */
+      text: string;
+    };
+    /** PanelReply */
+    PanelReply: {
+      /** Action */
+      action: string | null;
+      /** Classification */
+      classification: string | null;
+      /** Message Id */
+      message_id: string | null;
+      /** Text */
+      text: string;
+    };
+    /**
      * PhaseEvent
      * @description The run (or one of the two run kinds) moved to a new phase. Always the
      *     first event of a run and always its last, whichever phase that turns out
@@ -4737,6 +7131,13 @@ export interface components {
        * @enum {string}
        */
       type: "phase";
+    };
+    /** PhotoCheckSaved */
+    PhotoCheckSaved: {
+      /** Crop */
+      crop: string | null;
+      /** Problem */
+      problem: string | null;
     };
     /** PhotoWarpConfig */
     PhotoWarpConfig: {
@@ -4790,12 +7191,34 @@ export interface components {
       /** Score */
       score: number;
     };
+    /** PickVersionRequest */
+    PickVersionRequest: {
+      /**
+       * Version
+       * @description The version the order page shows and the next proof uses.
+       */
+      version: string;
+    };
     /** PixelSize */
     PixelSize: {
       /** Height */
       height: number;
       /** Width */
       width: number;
+    };
+    /** PlaceholderGroups */
+    PlaceholderGroups: {
+      /** Order */
+      order: components["schemas"]["PlaceholderInfo"][];
+      /** Questions */
+      questions: components["schemas"]["PlaceholderInfo"][];
+    };
+    /** PlaceholderInfo */
+    PlaceholderInfo: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
     };
     /** Placement */
     Placement: {
@@ -4843,6 +7266,10 @@ export interface components {
         | components["schemas"]["EtsyVideosStagePlanDTO"]
         | components["schemas"]["RetractStagePlanDTO"]
         | components["schemas"]["EtsyActivateStagePlanDTO"]
+        | components["schemas"]["EtsyDraftStagePlanDTO"]
+        | components["schemas"]["EtsyInventoryStagePlanDTO"]
+        | components["schemas"]["EtsyPropertiesStagePlanDTO"]
+        | components["schemas"]["EtsyPersonalizationStagePlanDTO"]
       )[];
     };
     /** PlanRunDetail */
@@ -5085,6 +7512,50 @@ export interface components {
        */
       resync: true;
     };
+    /** Presentation */
+    Presentation: {
+      /**
+       * Group
+       * @enum {string}
+       */
+      group: "needs_you" | "waiting" | "done";
+      /** Label */
+      label: string;
+      next: components["schemas"]["NextCard"];
+      /** Stage */
+      stage: number;
+      /** Stage Warning */
+      stage_warning: boolean;
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
+      tools: components["schemas"]["DesignTools"];
+      /** Version Labels */
+      version_labels: {
+        [key: string]: string;
+      };
+    };
+    /** PreviewBody */
+    PreviewBody: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+      /** Sample */
+      sample?: string | null;
+      /** Text */
+      text: string;
+    };
     /** PreviewRenderedEvent */
     PreviewRenderedEvent: {
       /** Colour */
@@ -5134,6 +7605,25 @@ export interface components {
        */
       ref: string;
     };
+    /**
+     * PrintFileFix
+     * @description An approved order blocked on its print file (interactions, *Blocked*): **Supply a print
+     *     file**, **Fix with an agent**, and **Print anyway** when the file failed its checks.
+     */
+    PrintFileFix: {
+      /**
+       * Problems
+       * @default []
+       */
+      problems: string[];
+    };
+    /** PrintFileSaved */
+    PrintFileSaved: {
+      /** Path */
+      path: string;
+      /** Problems */
+      problems: string[];
+    };
     /** PrintifyLookupsBody */
     PrintifyLookupsBody: {
       /** Available */
@@ -5162,6 +7652,16 @@ export interface components {
       x: number;
       /** Y */
       y: number;
+    };
+    /**
+     * ProcessingTime
+     * @description In business days.
+     */
+    ProcessingTime: {
+      /** Max Days */
+      max_days: number;
+      /** Min Days */
+      min_days: number;
     };
     /**
      * ProductSnapshot
@@ -5236,6 +7736,45 @@ export interface components {
       type: "progress";
     };
     /**
+     * ProofMockup
+     * @description The mockup template, and the position on it, every proof starts from.
+     *     ``position`` has the shape of ``template_positions`` entries; absent means
+     *     the template's own geometry.
+     */
+    ProofMockup: {
+      /** Position */
+      position?:
+        components["schemas"]["BoxPosition"] | components["schemas"]["PlacementPositions"] | null;
+      /** Template */
+      template: string;
+    };
+    /** ProofModel */
+    ProofModel: {
+      /** Cost */
+      cost: string | null;
+      /** Id */
+      id: string;
+    };
+    /** ProofSent */
+    ProofSent: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Version */
+      version: string;
+    };
+    /**
+     * ProofSlot
+     * @description One proof each order gets, made by ``model``. The same model may
+     *     appear twice.
+     */
+    ProofSlot: {
+      /** Model */
+      model: string;
+    };
+    /**
      * ProposalChoices
      * @description The validated proposal the seller chooses from.
      */
@@ -5308,6 +7847,23 @@ export interface components {
        */
       reasons: string[];
     };
+    /**
+     * ProviderBalances
+     * @description The image providers as the newest design run saw them; ``seen_at`` is ``None`` before
+     *     any run recorded them.
+     */
+    ProviderBalances: {
+      /** Kie Credits */
+      kie_credits?: number | null;
+      /**
+       * Kie Key Set
+       * @description Whether the workspace's ``.env`` (or the app's environment) has ``KIE_API_KEY``.
+       */
+      kie_key_set: boolean;
+      kittl?: components["schemas"]["KittlBalance"] | null;
+      /** Seen At */
+      seen_at?: string | null;
+    };
     /** ProviderCatalog */
     ProviderCatalog: {
       /**
@@ -5357,6 +7913,15 @@ export interface components {
        */
       stage: "publish";
     };
+    /** ReclassifyRequest */
+    ReclassifyRequest: {
+      /**
+       * Classification
+       * @description What the buyer's message really was; the order updates as if it had been classified so.
+       * @enum {string}
+       */
+      classification: "approval" | "changes" | "question" | "note";
+    };
     /**
      * Refusal
      * @description A refusal :data:`REFUSAL_STATUS` answers: ``detail`` is its message.
@@ -5364,6 +7929,16 @@ export interface components {
     Refusal: {
       /** Detail */
       detail: string;
+    };
+    /** RelinkRequest */
+    RelinkRequest: {
+      /**
+       * Choice
+       * @description ``recreate``: the next deploy makes a new draft. ``unlink``: the listing stays here,
+       *     undeployed, with its Etsy ids cleared.
+       * @enum {string}
+       */
+      choice: "recreate" | "unlink";
     };
     /** RenameListingRequest */
     RenameListingRequest: {
@@ -5611,6 +8186,46 @@ export interface components {
       /** Active Run */
       active_run: string;
     };
+    /**
+     * RunContext
+     * @description ``design context``: what the run works from. Paths are absolute, for the agent to read.
+     *     A ``samples`` run has no order: it works on the listing's ``samples`` instead.
+     */
+    RunContext: {
+      /** Allowed Models */
+      allowed_models: string[];
+      /** Brief */
+      brief: string;
+      /** Budget */
+      budget: {
+        [key: string]: components["schemas"]["JsonValue"];
+      };
+      custom: components["schemas"]["CustomListing"] | null;
+      order: components["schemas"]["Order"] | null;
+      /** Paths */
+      paths: {
+        [key: string]: string;
+      };
+      run: components["schemas"]["ContextRun"];
+      /**
+       * Samples
+       * @default []
+       */
+      samples: components["schemas"]["ContextSample"][];
+    };
+    /**
+     * RunLogLine
+     * @description A line ``etsy-listings design log`` added to the run's timeline step.
+     */
+    RunLogLine: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Text */
+      text: string;
+    };
     /** RunRecord */
     RunRecord: {
       /**
@@ -5694,6 +8309,127 @@ export interface components {
       /** Waiting Since */
       waiting_since?: string | null;
     };
+    /** Sample */
+    Sample: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: {
+        [key: string]: string;
+      };
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /**
+       * Proofs
+       * @default []
+       */
+      proofs: components["schemas"]["Version"][];
+      /** Run */
+      run?: string | null;
+      /**
+       * Saved At
+       * Format: date-time
+       */
+      saved_at: string;
+    };
+    /**
+     * SampleChoice
+     * @description One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``.
+     */
+    SampleChoice: {
+      /** Id */
+      id: string;
+      /** Proof */
+      proof: string;
+    };
+    /** SampleOrderInfo */
+    SampleOrderInfo: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+    };
+    /**
+     * SampleRun
+     * @description A ``samples`` design run as the Customisation tab shows it.
+     */
+    SampleRun: {
+      /** Ended At */
+      ended_at?: string | null;
+      /** Error */
+      error?: string | null;
+      /**
+       * Id
+       * @description ``samples-<listing>-<n>``, so a run id names its listing.
+       */
+      id: string;
+      /**
+       * Job
+       * @default samples
+       * @constant
+       */
+      job: "samples";
+      /** Link */
+      link?: string | null;
+      /** Listing */
+      listing: string;
+      /** Log */
+      log?: components["schemas"]["RunLogLine"][];
+      /**
+       * Notes
+       * @default
+       */
+      notes: string;
+      /**
+       * Queued At
+       * Format: date-time
+       */
+      queued_at: string;
+      /** Spend */
+      spend?: number | null;
+      /** Started At */
+      started_at?: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state:
+        | "queued"
+        | "running"
+        | "finished"
+        | "asking"
+        | "failed"
+        | "timed_out"
+        | "blocked"
+        | "cancelled"
+        | "interactive";
+      /** Summary */
+      summary?: string | null;
+      /** Thread Id */
+      thread_id?: string | null;
+      /**
+       * Versions
+       * @description ``<sample>/<proof>`` for each proof ``add-version`` saved.
+       */
+      versions?: string[];
+    };
+    /** SamplesPage */
+    SamplesPage: {
+      /**
+       * Max Spend
+       * @description **max $**'s starting value: the shop's ``custom_designs.budget.max_spend``.
+       */
+      max_spend: string;
+      /** @description The latest samples run: while it is queued or running the panel shows Generating. */
+      run: components["schemas"]["SampleRun"] | null;
+      /** Samples */
+      samples: components["schemas"]["Sample"][];
+      /** @description The latest run with a T3 thread, which **Agent session** opens. */
+      session: components["schemas"]["SampleRun"] | null;
+    };
     /**
      * SceneCheckResponse
      * @description Whether the Listing Images preview showed the wrong scene: one found
@@ -5771,6 +8507,62 @@ export interface components {
       /** Views Per Day */
       views_per_day: number | null;
     };
+    /** Sent */
+    Sent: {
+      /** Duplicate */
+      duplicate: boolean;
+      /** Proof */
+      proof: number | null;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+    };
+    /** SentMessage */
+    SentMessage: {
+      /** At */
+      at?: string | null;
+      /** Kind */
+      kind:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | null;
+      /** Message Id */
+      message_id: string;
+      /** Receipt */
+      receipt: number;
+      /** Text */
+      text: string;
+    };
     /**
      * SeoProposalSnapshot
      * @description The generation inputs, frozen before the provider starts: the
@@ -5838,6 +8630,14 @@ export interface components {
        * @default false
        */
       deploying: boolean;
+      /**
+       * Has Design
+       * @description Whether the run has an image to look at, whatever else fails: the selected design,
+       *     or on a custom listing a sample proof or the style reference. AI Mode's *A sample or
+       *     style reference* requirement shows it.
+       * @default false
+       */
+      has_design: boolean;
       /** Ready */
       ready: boolean;
       /** Reason */
@@ -6142,7 +8942,11 @@ export interface components {
         | components["schemas"]["EtsyMediaStagePlanDTO"]
         | components["schemas"]["EtsyVideosStagePlanDTO"]
         | components["schemas"]["RetractStagePlanDTO"]
-        | components["schemas"]["EtsyActivateStagePlanDTO"];
+        | components["schemas"]["EtsyActivateStagePlanDTO"]
+        | components["schemas"]["EtsyDraftStagePlanDTO"]
+        | components["schemas"]["EtsyInventoryStagePlanDTO"]
+        | components["schemas"]["EtsyPropertiesStagePlanDTO"]
+        | components["schemas"]["EtsyPersonalizationStagePlanDTO"];
       /**
        * @description discriminator enum property added by openapi-typescript
        * @enum {string}
@@ -6264,6 +9068,61 @@ export interface components {
       /** Typed */
       typed: boolean;
     };
+    /** StaleBuild */
+    StaleBuild: {
+      /**
+       * Expected
+       * @description The build the app has: the extension reloads to it.
+       */
+      expected: string;
+      /**
+       * Got
+       * @description The build the request came from, or ``None`` without the header.
+       */
+      got: string | null;
+      /** Message */
+      message: string;
+    };
+    /**
+     * StaleExtension
+     * @description 409 from an extension endpoint: the request came from another build.
+     */
+    StaleExtension: {
+      detail: components["schemas"]["StaleBuild"];
+    };
+    /**
+     * StartRunRequest
+     * @description The design editor's **Run design agent** (interactions, *Design editor*).
+     */
+    StartRunRequest: {
+      /** @description This run's generations and spend; the shop's ``custom_designs.budget`` when absent. */
+      budget?: components["schemas"]["DesignBudgetSettings-Input"] | null;
+      /**
+       * Job
+       * @description Edit the current version, or generate new ones.
+       * @enum {string}
+       */
+      job: "edit" | "generate";
+      /**
+       * Models
+       * @description The listing's models the run may use; all of them when absent.
+       */
+      models?: string[] | null;
+      /**
+       * Notes
+       * @description What should change; the agent reads it from the run's brief.
+       * @default
+       */
+      notes: string;
+    };
+    /** StartSamplesRunRequest */
+    StartSamplesRunRequest: {
+      /**
+       * Max Spend
+       * @description US dollars the run may spend, retries for failed checks included.
+       */
+      max_spend?: number | string | null;
+    };
     /** Stroke */
     Stroke: {
       /** Diameter Px */
@@ -6281,6 +9140,11 @@ export interface components {
        */
       type: "stroke";
     };
+    /** StyleReferenceSaved */
+    StyleReferenceSaved: {
+      /** Ref */
+      ref: string;
+    };
     /**
      * SwatchResponse
      * @description A colour-matrix colour's real garment shade, sampled off its own scene
@@ -6289,6 +9153,41 @@ export interface components {
     SwatchResponse: {
       /** Hex */
       hex: string;
+    };
+    /** T3ProjectGap */
+    T3ProjectGap: {
+      /**
+       * Fixable
+       * @description Set up can write it; otherwise the seller has to.
+       */
+      fixable: boolean;
+      /** Key */
+      key: string;
+      /** Message */
+      message: string;
+    };
+    /**
+     * T3ProjectStatus
+     * @description What the design runs' T3 project, rooted at the workspace, still needs.
+     */
+    T3ProjectStatus: {
+      /** Gaps */
+      gaps: components["schemas"]["T3ProjectGap"][];
+      /**
+       * Project
+       * @description ``design_runs.t3_project`` when settings.yaml names one; otherwise ``root`` is the
+       *     project.
+       */
+      project?: string | null;
+      /** Ready */
+      ready: boolean;
+      /** Root */
+      root: string;
+      /**
+       * Title
+       * @description The shop's name, the title Set up gives a new project.
+       */
+      title: string;
     };
     /**
      * TemplateDescriptionConfig
@@ -6329,6 +9228,7 @@ export interface components {
     TemplateMediaEntry: {
       /** Colour */
       colour?: string | null;
+      sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
     };
@@ -6454,6 +9354,77 @@ export interface components {
        */
       width?: number | null;
     };
+    /** TimelineEntry */
+    TimelineEntry: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /**
+       * At Checkout
+       * @default false
+       */
+      at_checkout: boolean;
+      /** Detail */
+      detail?: string | null;
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Icon
+       * @enum {string}
+       */
+      icon: "buyer" | "seller" | "etsy" | "app" | "warning";
+      /** Id */
+      id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "order"
+        | "buyer_message"
+        | "seller_message"
+        | "app"
+        | "agent_run"
+        | "warning"
+        | "status"
+        | "changed";
+      /** Link */
+      link?: string | null;
+      /** Message */
+      message?: string | null;
+      /**
+       * Photos
+       * @default []
+       */
+      photos: components["schemas"]["EntryPhoto"][];
+      reading?: components["schemas"]["BuyerReading"] | null;
+      /** Title */
+      title?: string | null;
+      /**
+       * Versions
+       * @default []
+       */
+      versions: string[];
+      /** Who */
+      who: string;
+    };
+    /**
+     * Tracking
+     * @description A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).
+     */
+    Tracking: {
+      /** At */
+      at?: string | null;
+      /** Carrier */
+      carrier: string;
+      /** Number */
+      number: string;
+    };
     /** Undo */
     Undo: {
       /**
@@ -6474,6 +9445,45 @@ export interface components {
       msg: string;
       /** Error Type */
       type: string;
+    };
+    /** Variant */
+    Variant: {
+      /** Colour */
+      colour: string;
+      /** Size */
+      size: string;
+    };
+    /**
+     * Version
+     * @description A design the agent added to the order: ``versions/<id>.png``.
+     */
+    Version: {
+      /** Id */
+      id: string;
+      /**
+       * Made At
+       * Format: date-time
+       */
+      made_at: string;
+      /** Model */
+      model: string;
+      /**
+       * Role
+       * @default candidate
+       * @enum {string}
+       */
+      role: "candidate" | "sent" | "approved";
+      /** Verdict */
+      verdict?: string | null;
+      /** Warning */
+      warning?: string | null;
+    };
+    /** WantedAttachment */
+    WantedAttachment: {
+      /** Message Id */
+      message_id: string;
+      /** Url */
+      url: string;
     };
     /** WorkOutcomeDTO */
     WorkOutcomeDTO: {
@@ -6583,6 +9593,13 @@ export interface components {
       } | null;
       /** Concurrency */
       concurrency?: number | null;
+      /**
+       * Custom Designs
+       * @description Part of the section; only the leaves it changes are written.
+       */
+      custom_designs?: {
+        [key: string]: unknown;
+      } | null;
       /** Providers */
       providers?:
         | {
@@ -6617,6 +9634,12 @@ export interface components {
       backup?: components["schemas"]["BackupSettings"] | null;
       /** Concurrency */
       concurrency: number;
+      custom_designs: components["schemas"]["CustomDesignsSettings"];
+      /**
+       * @description The made-to-order processing time custom listings deploy with. Fixed by the app, so the
+       *     Custom designs panel shows it without editing it.
+       */
+      custom_processing: components["schemas"]["ProcessingTime"];
       /** Default Weights */
       default_weights: {
         [key: string]: number;
@@ -6761,6 +9784,66 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  read_provider_balances_api_admin_settings_provider_balances_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProviderBalances"];
+        };
+      };
+    };
+  };
+  t3_project_status_api_admin_settings_t3_project_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["T3ProjectStatus"];
+        };
+      };
+    };
+  };
+  set_up_t3_project_api_admin_settings_t3_project_set_up_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["T3ProjectStatus"];
         };
       };
     };
@@ -7923,6 +11006,302 @@ export interface operations {
       };
     };
   };
+  check_design_api_design_runs__run__check_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_check_design_api_design_runs__run__check_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignCheck"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file is not an image the app can read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  run_context_api_design_runs__run__context_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunContext"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_log_line_api_design_runs__run__log_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignRunLogRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunLogLine"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended: it is neither running nor stopped to ask */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_photo_check_api_design_runs__run__photo_crop_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_save_photo_check_api_design_runs__run__photo_crop_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PhotoCheckSaved"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended, or isn't a photo check */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Neither a crop nor a problem was sent, or the crop isn't an image */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  supply_print_file_api_design_runs__run__print_file_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_supply_print_file_api_design_runs__run__print_file_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PrintFileSaved"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended: it is neither running nor stopped to ask */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file is not an image the app can read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  add_version_api_design_runs__run__versions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_add_version_api_design_runs__run__versions_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Version"];
+        };
+      };
+      /** @description No such design run, or no such sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended, or has added the versions its budget allows */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The model isn't one the listing allows, the file isn't an image, or the sample is missing or not wanted */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
   list_designs_api_designs_get: {
     parameters: {
       query?: never;
@@ -8091,6 +11470,332 @@ export interface operations {
       };
     };
   };
+  save_attachment_api_extension_attachments_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_save_attachment_api_extension_attachments_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AttachmentSaved"];
+        };
+      };
+      /** @description No custom order with that receipt, or no buyer message with that attachment */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Not an image the app can read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  extension_health_api_extension_health_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CaptureReport"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Health"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  capture_messages_api_extension_messages_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CapturedMessages"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Captured"];
+        };
+      };
+      /** @description No custom order with that receipt */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_needs_you_api_extension_needs_you_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionNeedsYou"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_order_api_extension_orders__receipt__get: {
+    parameters: {
+      query?: {
+        message?:
+          | (
+              | "proof"
+              | "revised-proof"
+              | "extra-revised-proof"
+              | "extra-revision-price"
+              | "photo-request"
+              | "reminder"
+              | "printing-notice"
+            )
+          | null;
+      };
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionOrder"];
+        };
+      };
+      /** @description No custom order with that receipt */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  message_sent_api_extension_sent_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SentMessage"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Sent"];
+        };
+      };
+      /** @description No custom order with that receipt */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_version_api_extension_version_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionVersion"];
+        };
+      };
+    };
+  };
   list_garment_profiles_api_garment_profiles_get: {
     parameters: {
       query?: never;
@@ -8219,7 +11924,9 @@ export interface operations {
   };
   listing_draft_api_listing_draft_get: {
     parameters: {
-      query?: never;
+      query?: {
+        kind?: "stock" | "custom";
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -8233,6 +11940,15 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ListingDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -8952,6 +12668,346 @@ export interface operations {
       };
     };
   };
+  read_listing_messages_api_listings__name__buyer_messages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ListingBuyerMessages"];
+        };
+      };
+      /** @description No such listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  create_message_file_api_listings__name__buyer_messages_files_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FileCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since `revision`; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  reset_message_file_api_listings__name__buyer_messages_files_reset_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FileRevision"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since `revision`; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  save_message_file_api_listings__name__buyer_messages_files_save_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FileSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since `revision`; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  add_message_target_api_listings__name__buyer_messages_files_target_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FileRevision"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since `revision`; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  preview_listing_message_api_listings__name__buyer_messages_preview_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PreviewBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessagePreview"];
+        };
+      };
+      /** @description No such listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  relink_deleted_listing_api_listings__name__deleted_on_etsy_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RelinkRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ListingDetail"];
+        };
+      };
+      /** @description Etsy still has the listing, or the listing has no Etsy id */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   get_market_snapshot_api_listings__name__market_get: {
     parameters: {
       query?: never;
@@ -9181,6 +13237,305 @@ export interface operations {
       };
     };
   };
+  list_samples_api_listings__name__samples_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_sample_api_listings__name__samples_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_add_sample_api_listings__name__samples_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing isn't a custom listing */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A required answer is missing, or an answer isn't allowed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  generate_api_listings__name__samples_runs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartSamplesRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not a custom listing, no samples yet, or a samples run is in hand */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  open_session_api_listings__name__samples_sessions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not a custom listing, no samples yet, no T3 project, or T3 Code didn't start the session */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  edit_sample_api_listings__name__samples__sample__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sample: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_edit_sample_api_listings__name__samples__sample__put"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing isn't a custom listing */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A required answer is missing, or an answer isn't allowed */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  remove_sample_api_listings__name__samples__sample__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        sample: string;
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SamplesPage"];
+        };
+      };
+      /** @description No such listing or sample */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The listing isn't a custom listing */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   scene_artwork_picture_api_listings__name__scene_artwork_get: {
     parameters: {
       query: {
@@ -9297,6 +13652,90 @@ export interface operations {
       };
     };
   };
+  get_style_reference_api_listings__name__style_reference_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such listing, or it has no style reference */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  upload_style_reference_api_listings__name__style_reference_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_style_reference_api_listings__name__style_reference_put"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StyleReferenceSaved"];
+        };
+      };
+      /** @description No such listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not a PNG or JPEG */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
   runtime_status_api_marigold_runtime_get: {
     parameters: {
       query?: never;
@@ -9313,6 +13752,1024 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["MarigoldRuntimeResponse"];
+        };
+      };
+    };
+  };
+  mockup_preview_api_mockup_preview_get: {
+    parameters: {
+      query: {
+        template: string;
+        design: string;
+        colour?: string | null;
+        scale?: "editor" | "full";
+        position?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such design file, template or colour photo */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A design that is not an order's picture or a listing's image, or a malformed position */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  mockup_preview_artwork_api_mockup_preview_artwork_get: {
+    parameters: {
+      query: {
+        design: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such design file, template or colour photo */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A design that is not an order's picture or a listing's image, or a malformed position */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  mockup_print_area_api_mockup_preview_print_area_get: {
+    parameters: {
+      query: {
+        template: string;
+        colour?: string | null;
+        scale?: "editor" | "full";
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such template or colour photo */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_orders_api_orders_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderList"];
+        };
+      };
+    };
+  };
+  sync_orders_api_orders_sync_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderList"];
+        };
+      };
+      /** @description Taking in receipts failed; the server log says why */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description This server doesn't take in custom orders */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  get_order_api_orders__receipt__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  pick_version_api_orders__receipt__current_version_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PickVersionRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order's status forbids it */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  stream_events_api_orders__receipt__events_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  make_extra_revision_api_orders__receipt__extra_revision_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No extra revision request is waiting */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  order_image_api_orders__receipt__images__path__file_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Not a picture in the order's photo/ or versions/ folder */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No such picture */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  order_image_thumbnail_api_orders__receipt__images__path__thumbnail_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        path: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Not a picture in the order's photo/ or versions/ folder */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No such picture */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  reclassify_message_api_orders__receipt__messages__message__classification_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        message: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReclassifyRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order, or no such message on it */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not a buyer message */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_mockup_api_orders__receipt__mockup_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OrderMockup"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The mockup is locked: approved or blocked */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No such mockup template */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  reset_mockup_api_orders__receipt__mockup_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The mockup is locked: approved or blocked */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  print_anyway_api_orders__receipt__print_anyway_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order isn't blocked on its print file, or no file failed its checks to print */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  supply_print_file_api_orders__receipt__print_file_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_supply_print_file_api_orders__receipt__print_file_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order isn't blocked on its print file */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not an image the app can read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  open_print_file_session_api_orders__receipt__print_file_session_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order isn't blocked on its print file, there is no T3 project, or T3 Code didn't start the session */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  retry_order_api_orders__receipt__retry_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order isn't blocked */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  start_run_api_orders__receipt__runs_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order's status forbids a design run, or has nothing to edit */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A model the listing doesn't allow */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  finish_run_api_orders__receipt__runs__run__finish_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order, or no such design run on it */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run hasn't stopped to ask, hasn't resumed, or saved nothing to finish on */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  open_session_api_orders__receipt__sessions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["StartRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order's status forbids design work, there is no T3 project, or T3 Code didn't start the session */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A model the listing doesn't allow */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  style_reference_api_orders__receipt__style_reference_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description No such custom order, or its listing has no style reference */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -9527,6 +14984,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  proof_models_api_proof_models_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ProofModel"][];
         };
       };
     };

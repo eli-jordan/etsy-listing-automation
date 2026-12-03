@@ -1,6 +1,6 @@
 # ADR-0026: Use minimal Etsy scopes and a fixed loopback callback
 
-Status: accepted.
+Status: accepted. Amended by ADR-0064: custom orders add `transactions_r` and `transactions_w`, the app creates the one processing profile custom listings use, and `listings_d` deletes custom listings, which no Printify cascade removes.
 
 Use `listings_r`, `listings_w`, `shops_r` and `shops_w`, with the registered callback `http://localhost:8517/oauth/callback`. The fixed port follows Etsy's exact redirect-string matching: an ephemeral port cannot be registered in advance, so a busy port is an error. `shops_w` authorises the seller's inline section-creation action; shipping-profile creation stays in Shop Manager. `listings_d` is absent because draft retraction uses Printify's cascade and the tool never calls Etsy listing deletion. Refresh tokens are refreshed on demand, with an expiry warning.
 

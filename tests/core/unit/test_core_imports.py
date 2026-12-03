@@ -28,8 +28,10 @@ CORE_MODULES = [
     "etsy_listings.core.connections",
     "etsy_listings.core.engine",
     "etsy_listings.core.errors",
+    "etsy_listings.core.imaging",
     "etsy_listings.core.listing_templates",
     "etsy_listings.core.market",
+    "etsy_listings.core.orders",
     "etsy_listings.core.render",
     "etsy_listings.core.workspace",
 ]

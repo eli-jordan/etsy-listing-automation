@@ -1,0 +1,143 @@
+/* The reply-box assist and the popup: the app's tokens (src/ui/src/index.css) and direction B
+   of the marver board chrome-extension (src/ui/design/scenes/chrome-extension/_b.css). The
+   chip and the tray each load this inside a shadow root, so Etsy's CSS can't reach them and
+   they can't reach Etsy's page. */
+:host,
+:root {
+  --color-bg: #f5ead8;
+  --color-surface: #ebddc5;
+  --color-text: #201e1d;
+  --color-accent: #c67139;
+  --color-divider: color-mix(in srgb, #201e1d 16%, transparent);
+  --color-neutral-200: #eee7db;
+  --color-neutral-300: #dcd3c4;
+  --color-neutral-500: #a19786;
+  --color-neutral-800: #474238;
+  --color-accent-100: #fff2eb;
+  --color-accent-200: #ffe1d0;
+  --color-accent-600: #b2622d;
+  --color-accent-700: #8c491a;
+  --color-accent-800: #643312;
+  --color-accent-2-100: #f0fae1;
+  --color-accent-2-200: #e1eecc;
+  --color-accent-2-500: #8fa073;
+  --color-accent-2-700: #56633f;
+  --color-accent-2-800: #3d472b;
+  --color-accent-2-900: #272e1b;
+  --color-danger: #b23a2d;
+  --color-danger-700: #7d2617;
+  --font-heading: "Caprasimo", system-ui, sans-serif;
+  --font-body: "Figtree", system-ui, sans-serif;
+  --space-1: 4.4px;
+  --space-2: 8.8px;
+  --space-3: 13.2px;
+  --space-4: 17.6px;
+  --radius-sm: 4px;
+  --shadow-md: 0 3px 10px color-mix(in srgb, #2e2b25 16%, transparent);
+  --shadow-lg: 0 12px 32px color-mix(in srgb, #2e2b25 22%, transparent);
+  --muted: color-mix(in srgb, var(--color-text) 62%, transparent);
+}
+* { box-sizing: border-box; }
+:host { display: block; max-width: 100%; }
+/* The chip sits in Etsy's toolbar row, after its icon buttons: a small inline control. */
+:host(#studio-assist-chip) { display: inline-flex; align-items: center; margin: 0 6px; vertical-align: middle; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font: 400 14px/1.2 var(--font-heading); color: var(--color-text); background: transparent; border: 1px solid transparent; padding: var(--space-2) calc(var(--space-3) * 1.2); border-radius: var(--radius-sm); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--color-accent) 30%, transparent); }
+.btn-primary { background: var(--color-accent); color: var(--color-bg); white-space: nowrap; }
+.btn-primary:hover:not(:disabled) { background: var(--color-accent-600); }
+.btn-secondary { border-color: var(--color-divider); }
+.btn-secondary:hover:not(:disabled) { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+.input { min-height: 36px; padding: 6px 14px; font: 14px var(--font-body); color: var(--color-text); background: color-mix(in srgb, #fff 55%, var(--color-bg)); border: 1px solid var(--color-divider); border-radius: var(--radius-sm); }
+.tag { display: inline-flex; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; background: var(--color-accent-100); color: var(--color-accent-800); }
+.sa-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: var(--color-accent); color: var(--color-bg); }
+.sa-icon { flex: none; }
+.sa-muted { color: var(--muted); font-size: 12px; }
+.sa-strong { font-weight: 700; font-size: 13px; }
+.sa-num { font-variant-numeric: tabular-nums; }
+.sa-link { padding: 0; gap: 4px; white-space: nowrap; color: var(--color-accent-700); font: 600 12.5px var(--font-body); }
+.sa-link:hover { text-decoration: underline; }
+.sa-iconbtn { width: 28px; height: 28px; padding: 0; color: var(--muted); }
+.sa-iconbtn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-text) 8%, transparent); color: var(--color-text); }
+
+/* The chip: the order's status in words; it opens and hides the tray. */
+.sa-chip { height: 30px; gap: 6px; padding: 0 10px 0 5px; border-radius: 99px; font: 600 12.5px/1 var(--font-body); white-space: nowrap; background: var(--color-accent-100); color: var(--color-accent-800); }
+.sa-chip:hover { background: var(--color-accent-200); }
+.sa-chip .sa-mark { width: 20px; height: 20px; border-radius: 99px; }
+.sa-chip--waiting { background: var(--color-accent-2-100); color: var(--color-accent-2-800); }
+.sa-chip--waiting:hover { background: var(--color-accent-2-200); }
+.sa-chip--done { background: var(--color-neutral-200); color: var(--color-neutral-800); }
+.sa-chip--off { background: color-mix(in srgb, var(--color-danger) 12%, #fff); color: var(--color-danger-700); }
+.sa-chip--off .sa-mark { background: var(--color-neutral-500); }
+.sa-chip__label { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
+
+/* The tray, just above Etsy's reply box and as wide as it. Narrow, it stacks. */
+.sa-root { container-type: inline-size; color: var(--color-text); font: 13.5px/1.5 var(--font-body); }
+.sa-tray, .sa-strip { margin: 0 0 8px; border: 1px solid var(--color-divider); border-radius: 12px; background: var(--color-bg); }
+.sa-tray { padding: var(--space-2) var(--space-3) var(--space-3) var(--space-4); }
+.sa-tray__head { display: flex; align-items: center; gap: 2px; margin-bottom: var(--space-2); }
+.sa-tray__title { margin-right: auto; min-width: 0; font: 16px/1.2 var(--font-heading); text-wrap: balance; }
+.sa-tray__head .sa-num { margin: 0 var(--space-2); }
+.sa-grid { display: grid; grid-template-columns: 148px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; }
+.sa-grid--text { grid-template-columns: minmax(0, 1fr) auto; }
+.sa-grid--reply { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+.sa-thumbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.sa-thumbs img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: var(--radius-sm); box-shadow: 0 0 0 1px var(--color-divider); }
+.sa-msg { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; margin: 0; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.sa-act { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); }
+.sa-quote { margin: 0; align-self: stretch; display: flex; align-items: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--color-surface); font-size: 13px; overflow-wrap: anywhere; }
+.sa-read { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
+.sa-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); font-size: 13px; }
+.sa-steps { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-3) 0 0; padding: var(--space-2) 0 0; border-top: 1px dashed var(--color-divider); list-style: none; counter-reset: step; font-size: 12.5px; }
+.sa-steps li { display: flex; align-items: center; gap: 6px; counter-increment: step; }
+.sa-steps li::before { content: counter(step); display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 99px; background: var(--color-neutral-200); font-size: 11px; font-weight: 700; }
+.sa-steps li.is-now::before { background: var(--color-accent); color: var(--color-bg); }
+@container (max-width: 520px) {
+  .sa-grid, .sa-grid--reply { grid-template-columns: minmax(0, 1fr); }
+  .sa-thumbs { grid-template-columns: repeat(2, 72px); }
+  .sa-act { flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+}
+
+/* One-line states: inserted, sent, not connected, updating, an error. */
+.sa-strip { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); font-size: 13px; }
+.sa-strip > span:not(.sa-spin) { flex: 1; min-width: 0; }
+.sa-strip--ok { background: var(--color-accent-2-100); color: var(--color-accent-2-900); }
+.sa-strip--ok > .sa-icon, .sa-strip--info > .sa-icon { color: var(--color-accent-2-700); }
+.sa-strip--off { background: color-mix(in srgb, var(--color-danger) 9%, var(--color-bg)); }
+.sa-strip--off > .sa-icon { color: var(--color-danger); }
+.sa-spin { flex: none; width: 15px; height: 15px; border: 2px solid var(--color-neutral-300); border-top-color: var(--color-accent); border-radius: 99px; animation: sa-spin 0.9s linear infinite; }
+@keyframes sa-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .sa-spin { animation: none; } }
+
+/* Floating, only where Etsy's reply box isn't one the assist knows: at the top of the page,
+   away from the reply box and Send. */
+.sa-floating { position: fixed; top: 80px; right: 16px; z-index: 2147483647; width: 360px; max-height: calc(100vh - 96px); overflow: auto; padding: var(--space-2); border-radius: 12px; background: #fff; box-shadow: var(--shadow-lg), 0 0 0 1px color-mix(in srgb, var(--color-text) 8%, transparent); }
+.sa-floating__head { margin-bottom: var(--space-2); }
+.sa-floating .sa-tray, .sa-floating .sa-strip { margin-bottom: 0; }
+.sa-floating .sa-strip + .sa-tray, .sa-floating .sa-strip + .sa-strip { margin-top: var(--space-2); }
+
+/* The toolbar popup: what waits on the seller first, then the connection and the hourly check. */
+.sa-popup { width: 340px; background: var(--color-bg); color: var(--color-text); font: 13.5px/1.5 var(--font-body); }
+.sa-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-divider); }
+.sa-head__title { font: 17px/1 var(--font-heading); white-space: nowrap; }
+.sa-version { margin-left: auto; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sa-sec { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-divider); }
+.sa-sec--quiet { background: color-mix(in srgb, var(--color-surface) 45%, var(--color-bg)); font-size: 12.5px; }
+.sa-sec__title { font-size: 12px; font-weight: 700; color: color-mix(in srgb, var(--color-text) 70%, transparent); }
+.sa-list { display: flex; flex-direction: column; margin: 0 calc(var(--space-2) * -1); padding: 0; list-style: none; }
+.sa-item { width: 100%; justify-content: flex-start; gap: var(--space-2); padding: var(--space-2); border-radius: 6px; font: 600 13.5px var(--font-body); text-align: left; }
+.sa-item:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+.sa-item__who { margin-right: auto; }
+.sa-item .sa-icon { color: var(--muted); }
+.sa-row { display: flex; align-items: center; gap: var(--space-2); }
+.sa-row--links { gap: var(--space-4); }
+.sa-dot { width: 8px; height: 8px; flex: none; border-radius: 99px; background: var(--color-accent-2-500); }
+.sa-dot--off { background: var(--color-danger); }
+.sa-error { padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--color-danger) 12%, var(--color-bg)); font-size: 13px; }
+.sa-settings { padding: var(--space-3) var(--space-4); }
+.sa-settings summary { display: flex; align-items: center; gap: var(--space-2); list-style: none; cursor: pointer; font-size: 12.5px; font-weight: 600; }
+.sa-settings summary::-webkit-details-marker { display: none; }
+.sa-settings summary .sa-icon { margin-left: auto; }
+.sa-settings__field { display: flex; gap: var(--space-2); margin-top: var(--space-2); }
+.sa-settings__field .input { flex: 1; min-width: 0; }

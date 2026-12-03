@@ -1,6 +1,6 @@
 # ADR-0001: Let Printify create the Etsy listing
 
-Status: accepted.
+Status: accepted. Amended for `kind: custom` listings by ADR-0064.
 
 Create the Etsy listing through Printify's native integration, then patch it through Etsy's API. Creating an independent Etsy draft would bypass the connection that routes orders to the printer. The Printify product's `external.id` is the bridge to the Etsy listing.
 

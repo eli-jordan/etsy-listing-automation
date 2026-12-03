@@ -7,7 +7,7 @@ The root [README](../README.md) covers installation and contributor commands;
 
 | Kind | Purpose | Entry point |
 |---|---|---|
-| Guides | Tasks a person can follow | [Getting started](guides/getting-started.md), [setup](guides/setup.md), [restoring a backup](guides/restore-a-backup.md), [moving the workspace out of iCloud Drive](guides/migrate-the-workspace-out-of-icloud.md) |
+| Guides | Tasks a person can follow | [Getting started](guides/getting-started.md), [setup](guides/setup.md), [restoring a backup](guides/restore-a-backup.md), [moving the workspace out of iCloud Drive](guides/migrate-the-workspace-out-of-icloud.md), [the Chrome extension](guides/chrome-extension.md) |
 | Architecture | Current modules, data flow and development invariants | [Architecture](architecture.md) |
 | Decisions | Rationale for choices that are costly to reverse | [ADR index](adr/README.md) |
 | Reference | Current conventions needed to interpret configuration and deployment | [Reference index](reference/README.md) |
@@ -45,6 +45,7 @@ identify the start of the work, not its release date.
 | Mockup template labels | [Spec](features/template-labels-20261106/spec.md) | [Interactions](features/template-labels-20261106/interactions.md) | [Plan](features/template-labels-20261106/plan.md) |
 | Workspace backup | [Spec](features/workspace-backup-20261123/spec.md) | [Interactions](features/workspace-backup-20261123/interactions.md) | [Plan](features/workspace-backup-20261123/plan.md) |
 | Batches section and adding designs | [Spec](features/batches-section-20261201/spec.md) | [Interactions](features/batches-section-20261201/interactions.md) | [Plan](features/batches-section-20261201/plan.md) |
+| Customizable designs | [Draft design](features/customizable-designs-20261201/design.md) , [spikes](features/customizable-designs-20261201/spikes.md) and [spike report](features/customizable-designs-20261201/spike-report.md), [technical design](features/customizable-designs-20261201/technical-design.md) | [Interactions](features/customizable-designs-20261201/interactions.md) | [Plan](features/customizable-designs-20261201/plan.md) |
 
 Test suite quality also keeps an [audit-to-delivery map](features/test-suite-quality-20261003/coverage-map.md)
 and an [execution record](features/test-suite-quality-20261003/execution.md)
@@ -65,6 +66,7 @@ does not imply a missing implementation.
 | [API findings](research/api-findings.md) | Measured requests, responses and integration surprises |
 | [Architecture audit, 2026-09-30](research/architecture-audit-20260930.html) | Current module/dependency inventory, invariant violations, reproductions and proposed repairs |
 | [Marigold experiments, 2026-10-01](research/marigold-20261001/README.md) | Native Windows model trials, rendering comparisons, performance data and prototypes |
+| [Extra revision pricing, 2026-12](research/extra-revision-pricing-2026-12.md) | What comparable Etsy sellers charge for a revision past the free ones, and the seller's choice of USD 5.50 |
 
 Research records evidence from the investigation date. Consult the current
 feature requirements and client code for application behaviour; a measurement

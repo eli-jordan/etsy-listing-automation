@@ -1,5 +1,6 @@
 """Retract a never-live listing: Printify DELETE, confirm the Etsy draft went with
-it, then the run wipes local files.
+it, then the run wipes local files. A custom listing has no Printify product,
+so its draft is deleted on Etsy directly (ADR-0064).
 
 The Etsy 404 is polled, not read once, because Etsy's read-after-write lags the
 cascade."""
@@ -58,7 +59,9 @@ class RetractStage(Stage[RetractDesired, AppliedRetract, RetractLive]):
         sleep: Callable[[float], None] | None = None,
         now: Callable[[], float] | None = None,
         poll_ceiling: float = POLL_CEILING_SECONDS,
+        delete_on_etsy: bool = False,
     ) -> None:
+        self._delete_on_etsy = delete_on_etsy
         # Looked up per instance, not as a default, so a test's monkeypatched
         # `time.sleep` is the one used.
         self._sleep = sleep or time.sleep
@@ -97,7 +100,9 @@ class RetractStage(Stage[RetractDesired, AppliedRetract, RetractLive]):
             actions.append(
                 Action(description=f"DELETE Printify product {live.product_id} (still connected)")
             )
-        if live.etsy_listing_id is not None:
+        if live.etsy_listing_id is not None and self._delete_on_etsy:
+            actions.append(Action(description=f"DELETE Etsy listing {live.etsy_listing_id}"))
+        elif live.etsy_listing_id is not None:
             actions.append(
                 Action(
                     description=(
@@ -131,11 +136,15 @@ class RetractStage(Stage[RetractDesired, AppliedRetract, RetractLive]):
             shop_id = ctx.workspace.defaults.printify.require_shop_id()
             ctx.emit(f"deleting Printify product {live.product_id}")
             ctx.require_printify().delete_product(shop_id, live.product_id)
+        if live.etsy_listing_id is not None and self._delete_on_etsy:
+            ctx.emit(f"deleting Etsy listing {live.etsy_listing_id}")
+            ctx.require_etsy().delete_listing(live.etsy_listing_id)
         if live.etsy_listing_id is not None:
             ctx.emit(f"checking Etsy listing {live.etsy_listing_id} is gone")
             if not self._wait_for_gone(ctx, live.etsy_listing_id):
+                deleter = "its Etsy delete" if self._delete_on_etsy else "Printify DELETE"
                 raise UserFacingError(
-                    f"Etsy listing {live.etsy_listing_id} survived Printify DELETE.\n"
+                    f"Etsy listing {live.etsy_listing_id} survived {deleter}.\n"
                     "Remove it in Shop Manager, then re-apply. Local files were "
                     "kept so the handle is not lost."
                 )

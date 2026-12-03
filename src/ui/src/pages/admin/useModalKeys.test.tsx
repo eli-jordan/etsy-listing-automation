@@ -36,6 +36,32 @@ it("wraps Tab and Shift+Tab around the dialog's controls", () => {
   expect(screen.getByRole("button", { name: "Last" })).toHaveFocus();
 });
 
+it("reaches a textarea and a [tabindex] element, but not tabindex -1", () => {
+  function Form() {
+    const dialog = useRef<HTMLDivElement>(null);
+    useModalKeys(dialog, () => {});
+    return (
+      <div ref={dialog} role="dialog">
+        <button type="button">First</button>
+        <textarea aria-label="Notes" />
+        <div tabIndex={-1}>Skipped</div>
+        <div tabIndex={0} role="slider" aria-label="Scale" aria-valuenow={1} />
+      </div>
+    );
+  }
+  render(<Form />);
+  screen.getByRole("button", { name: "First" }).focus();
+
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+  expect(screen.getByRole("textbox", { name: "Notes" })).toHaveFocus();
+
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+  expect(screen.getByRole("slider", { name: "Scale" })).toHaveFocus();
+
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: "Tab" });
+  expect(screen.getByRole("button", { name: "First" })).toHaveFocus();
+});
+
 it("cancels on Escape", () => {
   const onCancel = vi.fn();
   render(<Dialog onCancel={onCancel} />);

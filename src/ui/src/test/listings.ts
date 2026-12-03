@@ -30,6 +30,8 @@ export function listingDetail(over: Partial<ListingDetail> = {}): ListingDetail 
     printify_placement: {},
     colors: ["black"],
     brief: "",
+    kind: "stock",
+    kind_locked: false,
     prices: {},
     price_overrides: {},
     pricing_plan: null,

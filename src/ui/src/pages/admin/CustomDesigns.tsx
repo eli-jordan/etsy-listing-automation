@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { getProviderBalances, type ProviderBalances } from "../../api/providerBalances";
+import { getT3ProjectStatus, setUpT3Project, type T3ProjectStatus } from "../../api/t3Project";
+import type { WorkspaceSettings } from "../../api/workspaceSettings";
+import { AgentTab, type T3State } from "./CustomDesignsAgent";
+import { OrdersTab } from "./CustomDesignsOrders";
+import { type Tone, ToneIcon } from "./customDesignsParts";
+import { kittlUnderReserve, type ProviderChoice, providerChoiceOf } from "./customDesignsPolicy";
+import "./customDesigns.css";
+
+// The Admin page's Custom designs section (technical design, *Shop-wide settings*): Orders
+// holds the order policy, Design agent the T3 project, the image providers and each run's
+// limits. Each field saves on leaving it, only what changed. Buyer messages live on each
+// custom listing.
+
+type CustomDesigns = WorkspaceSettings["custom_designs"];
+type Changes = Record<string, unknown>;
+type Tab = "orders" | "agent";
+
+const failed = (error: unknown, fallback: string) =>
+  error instanceof Error ? error.message : fallback;
+
+function useT3Project() {
+  const [state, setState] = useState<T3State>({ kind: "checking" });
+  const shown = useCallback((work: Promise<T3ProjectStatus>) => {
+    void work.then(
+      (status) => setState({ kind: "shown", status, busy: false }),
+      (error: unknown) =>
+        setState({ kind: "failed", message: failed(error, "Could not check the T3 project") }),
+    );
+  }, []);
+  useEffect(() => shown(getT3ProjectStatus()), [shown]);
+  const setUp = () => {
+    setState((now) => (now.kind === "shown" ? { ...now, busy: true } : now));
+    shown(setUpT3Project());
+  };
+  return { state, setUp };
+}
+
+export function CustomDesignsSettings({
+  settings,
+  processing,
+  fieldErrors,
+  onSave,
+}: {
+  settings: CustomDesigns;
+  processing: WorkspaceSettings["custom_processing"];
+  fieldErrors: Record<string, string>;
+  onSave: (changes: Changes) => void;
+}) {
+  const [tab, setTab] = useState<Tab>("orders");
+  const t3 = useT3Project();
+  const [balances, setBalances] = useState<ProviderBalances | null>(null);
+  const [choice, setChoice] = useState<ProviderChoice>(() => providerChoiceOf(settings));
+  const [now] = useState(() => Date.now());
+  useEffect(() => {
+    getProviderBalances().then(setBalances, () => setBalances(null));
+  }, []);
+
+  const agentTone = agentToneOf(t3.state, kittlUnderReserve(choice, balances, now));
+
+  const tabList = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const list = tabList.current;
+    const on = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (list && on && list.scrollWidth > list.clientWidth)
+      list.scrollLeft = on.offsetLeft - list.offsetLeft - 12;
+  }, [tab]);
+
+  const errors = Object.entries(fieldErrors).filter(([key]) => key.startsWith("custom_designs"));
+  return (
+    <section className="cds" aria-labelledby="settings-custom-designs">
+      <div className="cds-head">
+        <h2 className="cds-head__title" id="settings-custom-designs">
+          Custom designs
+        </h2>
+        <p className="cds-head__lede">
+          How custom orders run. A change applies from the next proof. Buyer messages are set on
+          each custom listing.
+        </p>
+      </div>
+      <div className="cds-tabs" role="tablist" aria-label="Custom designs" ref={tabList}>
+        <TabButton id="orders" tab={tab} onPick={setTab}>
+          Orders
+        </TabButton>
+        <TabButton id="agent" tab={tab} onPick={setTab}>
+          Design agent
+          {agentTone && (
+            <span className="cds-tab__tone" aria-label={tabToneText(agentTone)} role="img">
+              <ToneIcon tone={agentTone} size={15} />
+            </span>
+          )}
+        </TabButton>
+      </div>
+      <div
+        role="tabpanel"
+        id="cds-panel-orders"
+        aria-labelledby="cds-tab-orders"
+        hidden={tab !== "orders"}
+      >
+        <OrdersTab settings={settings} processing={processing} onSave={onSave} />
+      </div>
+      <div
+        role="tabpanel"
+        id="cds-panel-agent"
+        aria-labelledby="cds-tab-agent"
+        hidden={tab !== "agent"}
+      >
+        <AgentTab
+          settings={settings}
+          t3={t3.state}
+          onSetUp={t3.setUp}
+          balances={balances}
+          now={now}
+          choice={choice}
+          onChoice={setChoice}
+          onSave={onSave}
+        />
+      </div>
+      {errors.map(([key, message]) => (
+        <p className="adm-error-text" role="alert" key={key}>
+          {message}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+/** Red when design runs can't start, amber when Kittl is under the reserve. */
+function agentToneOf(t3: T3State, kittlLow: boolean): Tone | null {
+  if (t3.kind === "failed" || (t3.kind === "shown" && !t3.status.ready)) return "bad";
+  return kittlLow ? "warn" : null;
+}
+
+function tabToneText(tone: Tone): string {
+  return tone === "bad" ? "Design runs can't start" : "Kittl is under the credits you keep";
+}
+
+function TabButton({
+  id,
+  tab,
+  onPick,
+  children,
+}: {
+  id: Tab;
+  tab: Tab;
+  onPick: (tab: Tab) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      id={`cds-tab-${id}`}
+      aria-controls={`cds-panel-${id}`}
+      aria-selected={id === tab}
+      className="cds-tab"
+      onClick={() => onPick(id)}
+    >
+      {children}
+    </button>
+  );
+}

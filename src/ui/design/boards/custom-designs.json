@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "name": "custom-designs",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "custom-orders"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "etsy-extension"
+      ]
+    ],
+    "scenes": {
+      "custom-orders": {
+        "rows": [
+          [
+            "desktop",
+            {
+              "space": 2
+            },
+            "phone",
+            {
+              "space": 2
+            },
+            "phone-landscape",
+            {
+              "space": 3
+            },
+            "order-states"
+          ]
+        ]
+      },
+      "etsy-extension": {
+        "rows": [
+          [
+            "extension"
+          ]
+        ]
+      }
+    }
+  },
+  "laidOut": {
+    "n_evor6p1pkuow3": "1280x2397"
+  },
+  "nodes": [
+    {
+      "key": "n_evor6p1pkuow3",
+      "frame": "custom-orders/order-states",
+      "x": 3966,
+      "y": 0
+    },
+    {
+      "key": "n_12op81gjby7o6",
+      "frame": "custom-orders/desktop",
+      "x": 404,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "key": "n_1z0ma8q1dmqmyg",
+      "frame": "custom-orders/phone",
+      "x": 1991,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_5mties93fdna",
+      "frame": "custom-orders/phone-landscape",
+      "x": 2661,
+      "y": 0,
+      "w": 844,
+      "h": 390
+    },
+    {
+      "key": "n_ncnaib1wnejm9",
+      "frame": "etsy-extension/extension",
+      "x": 0,
+      "y": 2813,
+      "w": 1280,
+      "h": 800
+    }
+  ],
+  "order": 30,
+  "title": "Customizable Designs",
+  "description": "Customizable designs as clickable prototypes: desktop, phone upright, phone on its side, and the Etsy extension, plus the order status proposal."
+}

@@ -52,11 +52,60 @@ LISTING_TEMPLATES_DIR = "listing-templates"
 template. A sibling of :data:`LISTINGS_DIR`, never inside it, which is what
 keeps a listing template out of listing discovery, ``plan --all`` and deploy
 without a filter anywhere (spec, *Product invariants* 1)."""
+ORDERS_DIR = "orders"
+"""ADR-0063: one folder per custom order, ``orders/<receipt_id>/``. Workspace data,
+not cache: an order is the seller's real state and lasts days."""
+
+# Per custom order, inside ORDERS_DIR/<receipt_id>/
+ORDER_FILE = "order.json"
+"""The snapshot, written atomically under the order's lock."""
+ORDER_EVENTS_FILE = "events.jsonl"
+"""Append-only history, one JSON event per line; the order page's timeline reads it."""
+ORDER_PHOTO_DIR = "photo"
+ORDER_CROP_FILE = "crop.png"
+"""Inside :data:`ORDER_PHOTO_DIR`: the photo check's crop to the subject."""
+ORDER_VERSIONS_DIR = "versions"
+ORDER_PROOFS_DIR = "proofs"
+ORDER_PRINT_DIR = "print"
+ORDER_SUPPLIED_PRINT_FILE = "supplied.png"
+"""Inside :data:`ORDER_PRINT_DIR`: a print file the design agent supplied by hand, which
+skips the app's upscale and cutout (technical design, *Print files and fulfilment*)."""
+ORDER_SUPPLIED_PRINT_META = "supplied.json"
+"""Beside :data:`ORDER_SUPPLIED_PRINT_FILE`: the version it was made for, so a later
+version's approval doesn't print it."""
+ORDER_UPSCALED_FILE = "upscaled.png"
+"""Inside :data:`ORDER_PRINT_DIR`: fulfilment's step 1, the approved version upscaled 4x."""
+ORDER_PRINT_FILE = "print.png"
+"""Inside :data:`ORDER_PRINT_DIR`: the print file that passed its gates, cut out or supplied;
+the one Printify gets (plan PR 17) and the one kept for reprints."""
+ORDER_RUNS_DIR = "runs"
+
+STATE_DIR = ".state"
+"""The server's own records about the workspace that must outlive a restart
+but are not the seller's content."""
+SCHEDULE_FILE = "schedule.json"
+"""Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
+RECEIPTS_FILE = "etsy-receipts.json"
+"""Inside :data:`STATE_DIR`: when intake last read the shop's receipts, so a restart
+asks Etsy only for what changed since."""
+INTAKE_HEALTH_FILE = "intake-health.json"
+"""Inside :data:`STATE_DIR`: how many order syncs with Etsy failed in a row, and why the
+last one did."""
+EXTENSION_HEALTH_FILE = "extension-health.json"
+"""Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
+BACKUP_REWRITES_FILE = "backup-rewrites.json"
+"""Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
+out of every snapshot (ADR-0063)."""
 
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"
 GENERATED_FILE = "generated.yaml"
 LOCK_FILE = "state.lock.json"
+LISTING_SAMPLES_DIR = "samples"
+"""Plan PR 19: the Customisation tab's samples, pretend orders for checking the setup. One
+folder each (``samples/<id>/``: :data:`SAMPLE_FILE`, the photo answer and ``proofs/``), and
+``samples/runs/<run_id>/`` for the ``samples`` design runs. Not the listing's media."""
+SAMPLE_FILE = "sample.json"
 
 # Per mockup template and per listing template: the directory says which kind.
 TEMPLATE_FILE = "template.yaml"
@@ -84,6 +133,8 @@ SCENES_DIR = "scenes"
 """Composed Marigold scenes, one PNG per scene identity, shared by every
 listing and template (``core/preparation/scene_cache.py``). Least recently
 read go first past a byte budget, so nothing here follows a listing."""
+MOCKUP_CUTOUTS_DIR = "mockup-cutouts"
+"""Key-colour cutouts of the proofs mockups print, one PNG per file version; safe to wipe."""
 PIXEL_DIGESTS_DIR = "pixel-digests"
 """Pixel digests of photos and designs, kept across restarts for the Listing
 Images preview (``core/preparation/scene_cache.py``, ``RememberedDigests``).

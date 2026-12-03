@@ -1,6 +1,11 @@
-"""Run npm scripts in src/ui in order, for `poe frontend` (spec S09).
+"""Run npm scripts in src/ui, or in the Chrome extension, in order (spec S09).
 
     python scripts/frontend_gate.py format lint typecheck test:coverage test:design
+    python scripts/frontend_gate.py --package extension typecheck lint test
+
+`build` in src/ui (Servy's pre-launch step) also builds the extension into the folder the
+seller loaded (scripts/build_extension.py; extension-updates.md). The extension's packages
+are installed on first use.
 
 Stops at the first failing script with its exit code. When npm is not on PATH
 it prints that the frontend checks were skipped and exits 0: a Python-only
@@ -10,12 +15,15 @@ the same self-skip the browser pytest layer makes for a missing chromium.
 
 from __future__ import annotations
 
+import argparse
 import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 UI = Path(__file__).resolve().parents[1] / "src" / "ui"
+EXTENSION = UI.parent / "browser-extension" / "chrome"
+PACKAGES = {"ui": UI, "extension": EXTENSION}
 
 
 def npm_command() -> list[str] | None:
@@ -36,17 +44,40 @@ def npm_command() -> list[str] | None:
     return [npm]
 
 
-def main(scripts: list[str]) -> int:
+def run_scripts(npm: list[str], cwd: Path, scripts: list[str]) -> int:
+    for script in scripts:
+        print(f"== frontend: npm run {script} ({cwd.name}) ==", flush=True)
+        code = subprocess.run([*npm, "run", script], cwd=cwd, check=False).returncode
+        if code:
+            return code
+    return 0
+
+
+def install_packages(npm: list[str], cwd: Path) -> int:
+    print(f"== frontend: npm ci ({cwd.name}) ==", flush=True)
+    return subprocess.run([*npm, "ci", "--no-audit", "--no-fund"], cwd=cwd, check=False).returncode
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--package", choices=PACKAGES, default="ui")
+    parser.add_argument("scripts", nargs="*")
+    args = parser.parse_args(argv)
     npm = npm_command()
     if npm is None:
         print("== frontend checks skipped: npm not on PATH ==")
         return 0
-    for script in scripts:
-        print(f"== frontend: npm run {script} ==", flush=True)
-        code = subprocess.run([*npm, "run", script], cwd=UI, check=False).returncode
+    cwd = PACKAGES[args.package]
+    if not (cwd / "node_modules").is_dir() and args.package == "extension":
+        code = install_packages(npm, cwd)
         if code:
             return code
-    return 0
+    code = run_scripts(npm, cwd, args.scripts)
+    if code or args.package != "ui" or "build" not in args.scripts:
+        return code
+    import build_extension  # noqa: PLC0415 -- it imports this module
+
+    return build_extension.install()
 
 
 if __name__ == "__main__":

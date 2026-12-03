@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import os
 import platform
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 from etsy_listings.core.backup import installation
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.pinned_release import Fetch, InstallationError, download
 from etsy_listings.core.user_directory import user_directory
 
 RESTIC_BINARY_ENV_VAR = "ETSY_LISTINGS_RESTIC_BINARY"
@@ -52,9 +52,6 @@ ASSETS: dict[tuple[str, str], ReleaseAsset] = {
         unpack="bz2",
     ),
 }
-
-Fetch = Callable[[str, Path], None]
-"""Download the URL into the file at the path."""
 
 
 class ResticBinaries:
@@ -101,9 +98,9 @@ class ResticBinaries:
                 asset,
                 url=f"{RELEASE_URL}/{asset.name}",
                 target=self.pinned,
-                fetch=self._fetch or installation.download,
+                fetch=self._fetch or download,
             )
-        except installation.InstallationError as exc:
+        except InstallationError as exc:
             raise ResticInstallError(f"Could not install restic {RESTIC_VERSION}: {exc}") from exc
 
     def _platform_asset(self) -> ReleaseAsset:

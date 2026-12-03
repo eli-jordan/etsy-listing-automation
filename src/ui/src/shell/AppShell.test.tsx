@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import * as backupApi from "../api/backup";
 import type { BackupStatus } from "../api/backup";
 import * as listingsApi from "../api/listings";
+import * as ordersApi from "../api/orders";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
 import { AppShell } from "./AppShell";
@@ -22,6 +23,7 @@ function renderAt(path: string) {
           <Route path="/listing-templates/new" element={<p>new listing template</p>} />
           <Route path="/batches/*" element={<p>batches content</p>} />
           <Route path="/admin" element={<p>admin content</p>} />
+          <Route path="/orders/*" element={<p>orders content</p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -34,6 +36,12 @@ beforeEach(() => {
     storage_id: "workspace-1",
   });
   vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(HEALTHY);
+  vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+    orders: [],
+    needs_you: 0,
+    synced_at: null,
+    extension_alert: null,
+  });
 });
 
 const HEALTHY = backupsOn();
@@ -98,11 +106,31 @@ describe("AppShell", () => {
     expect(names).toEqual([
       "Dashboard",
       "Listings",
+      "Custom orders",
       "Batches",
       "Listing Templates",
       "Mockup Templates",
       "Admin",
     ]);
+  });
+
+  it("counts the orders that need the seller on Custom orders", async () => {
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+      orders: [],
+      needs_you: 5,
+      synced_at: null,
+      extension_alert: null,
+    });
+    renderAt("/");
+
+    const orders = screen.getByRole("link", { name: /Custom orders/ });
+    await waitFor(() => expect(orders).toHaveTextContent("Custom orders5"));
+    expect(screen.getByLabelText("5 orders need you")).toBeInTheDocument();
+  });
+
+  it("keeps Custom orders active on an order's page", () => {
+    renderAt("/orders/4271093384");
+    expect(screen.getByRole("link", { name: /Custom orders/ })).toHaveClass("nav-item--active");
   });
 
   it("keeps Listing Templates, and only it, active while naming a new one", () => {

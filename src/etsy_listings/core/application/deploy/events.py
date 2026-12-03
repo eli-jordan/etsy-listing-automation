@@ -265,6 +265,29 @@ class RetractStagePlanDTO(_StagePlanDTO):
     snapshot: None = None
 
 
+class EtsyDraftStagePlanDTO(_StagePlanDTO):
+    """A custom listing's stages (ADR-0064) carry no snapshot: their changes
+    are the review."""
+
+    stage: Literal["etsy_draft"] = "etsy_draft"
+    snapshot: None = None
+
+
+class EtsyInventoryStagePlanDTO(_StagePlanDTO):
+    stage: Literal["etsy_inventory"] = "etsy_inventory"
+    snapshot: None = None
+
+
+class EtsyPersonalizationStagePlanDTO(_StagePlanDTO):
+    stage: Literal["etsy_personalization"] = "etsy_personalization"
+    snapshot: None = None
+
+
+class EtsyPropertiesStagePlanDTO(_StagePlanDTO):
+    stage: Literal["etsy_properties"] = "etsy_properties"
+    snapshot: None = None
+
+
 class EtsyActivateStagePlanDTO(_StagePlanDTO):
     """Only in a run that asked to publish drafts (``publishing_pipeline``)."""
 
@@ -280,9 +303,30 @@ StagePlanDTO = Annotated[
     | EtsyMediaStagePlanDTO
     | EtsyVideosStagePlanDTO
     | RetractStagePlanDTO
-    | EtsyActivateStagePlanDTO,
+    | EtsyActivateStagePlanDTO
+    | EtsyDraftStagePlanDTO
+    | EtsyInventoryStagePlanDTO
+    | EtsyPropertiesStagePlanDTO
+    | EtsyPersonalizationStagePlanDTO,
     Field(discriminator="stage"),
 ]
+
+_NoSnapshotStagePlanDTO = (
+    RetractStagePlanDTO
+    | EtsyActivateStagePlanDTO
+    | EtsyDraftStagePlanDTO
+    | EtsyInventoryStagePlanDTO
+    | EtsyPropertiesStagePlanDTO
+    | EtsyPersonalizationStagePlanDTO
+)
+_NO_SNAPSHOT_STAGES: dict[str, type[_NoSnapshotStagePlanDTO]] = {
+    "retract": RetractStagePlanDTO,
+    "etsy_activate": EtsyActivateStagePlanDTO,
+    "etsy_draft": EtsyDraftStagePlanDTO,
+    "etsy_inventory": EtsyInventoryStagePlanDTO,
+    "etsy_properties": EtsyPropertiesStagePlanDTO,
+    "etsy_personalization": EtsyPersonalizationStagePlanDTO,
+}
 
 
 def _stage_plan_fields(stage_plan: StagePlan) -> dict[str, Any]:
@@ -357,16 +401,14 @@ def stage_plan_dto(
     | EtsyListingStagePlanDTO
     | EtsyMediaStagePlanDTO
     | EtsyVideosStagePlanDTO
-    | RetractStagePlanDTO
-    | EtsyActivateStagePlanDTO
+    | _NoSnapshotStagePlanDTO
 ):
     fields = _stage_plan_fields(stage_plan)
-    if stage_plan.stage in {"retract", "etsy_activate"}:
+    no_snapshot = _NO_SNAPSHOT_STAGES.get(stage_plan.stage)
+    if no_snapshot is not None:
         if stage_plan.snapshot is not None:
             raise TypeError(f"{stage_plan.stage} does not have a snapshot")
-        if stage_plan.stage == "retract":
-            return RetractStagePlanDTO(**fields)
-        return EtsyActivateStagePlanDTO(**fields)
+        return no_snapshot(**fields)
     if stage_plan.stage not in _SNAPSHOT_STAGES:
         raise ValueError(f"unknown stage {stage_plan.stage!r}")
     return _SNAPSHOT_STAGES[stage_plan.stage](stage_plan, fields)

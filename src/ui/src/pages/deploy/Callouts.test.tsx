@@ -185,3 +185,35 @@ describe("Callouts", () => {
     );
   });
 });
+
+describe("a custom listing deleted on Etsy", () => {
+  const message =
+    "This listing was deleted on Etsy.\nCreate it again (the next deploy makes a new draft) or unlink it (it stays here, undeployed, with its Etsy ids cleared). Nothing happens until you choose.";
+
+  it("says so once and offers Create it again and Unlink", () => {
+    const p = plan([
+      stage({ stage: "render", blocked: message }),
+      stage({ stage: "publish", blocked: message }),
+    ]);
+    const onRelink = vi.fn();
+    render(
+      <Callouts plan={p} comparison={buildComparison(p)} applied={false} onRelink={onRelink} />,
+    );
+
+    expect(screen.getAllByText("This listing was deleted on Etsy.")).toHaveLength(1);
+    expect(onRelink).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Create it again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unlink" }));
+
+    expect(onRelink.mock.calls).toEqual([["recreate"], ["unlink"]]);
+  });
+
+  it("offers no choice for any other block", () => {
+    const p = plan([stage({ stage: "publish", blocked: "no shop configured" })]);
+    render(
+      <Callouts plan={p} comparison={buildComparison(p)} applied={false} onRelink={vi.fn()} />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Unlink" })).not.toBeInTheDocument();
+  });
+});

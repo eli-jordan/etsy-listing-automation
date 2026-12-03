@@ -26,6 +26,18 @@ def test_a_fresh_gitignore_gets_every_secret_path(tmp_path: Path) -> None:
         assert any(entry in line for line in added)
 
 
+def test_a_workspace_ignored_before_the_server_kept_state_gains_state_on_the_next_update(
+    tmp_path: Path,
+) -> None:
+    (tmp_path / ".gitignore").write_text(".env\n.auth/\n.cache/\n", encoding="utf-8")
+
+    added = scaffold.update_gitignore(tmp_path)
+
+    lines = (tmp_path / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert any(line.split("#")[0].strip() == ".state/" for line in lines)
+    assert [line.split("#")[0].strip() for line in added] == [".state/"]
+
+
 def test_gitignore_only_appends_what_is_missing(tmp_path: Path) -> None:
     (tmp_path / ".gitignore").write_text(f"{layout.ENV_FILE}\nnotes.txt\n", encoding="utf-8")
 

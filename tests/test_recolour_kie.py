@@ -377,6 +377,49 @@ def test_a_task_with_no_source_image_is_text_to_image_at_the_given_ratio(
     }
 
 
+def test_a_task_can_name_another_model_and_send_several_images(
+    kie: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: dict[str, Any] = {}
+
+    def fake_call(_url: str, _key: str, data: bytes, _type: str) -> dict:
+        sent.update(json.loads(data))
+        return {"taskId": "t1"}
+
+    monkeypatch.setattr(kie, "call", fake_call)
+    images = ["photo", "reference"]
+    kie.task_for(
+        images,
+        "Draw it",
+        tmp_path / "x.task",
+        KEY,
+        "3:4",
+        model=kie.Model("gpt-image-2-image-to-image", "input_urls", output_format=None),
+    )
+    assert sent["model"] == "gpt-image-2-image-to-image"
+    assert sent["input"] == {
+        "prompt": "Draw it",
+        "input_urls": ["photo", "reference"],
+        "aspect_ratio": "3:4",
+        "resolution": "2K",
+    }
+
+
+def test_a_waiting_task_for_another_model_is_not_collected(
+    kie: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ids = iter(["t1", "t2"])
+    monkeypatch.setattr(kie, "call", lambda *_args: {"taskId": next(ids)})
+    ticket = tmp_path / "x.task"
+    gpt = kie.Model("gpt-image-2-image-to-image", "input_urls", output_format=None)
+
+    first = kie.task_for("url", "Draw it", ticket, KEY)
+    other_model = kie.task_for("url", "Draw it", ticket, KEY, model=gpt)
+    collected = kie.task_for("url", "Draw it", ticket, KEY, model=gpt)
+
+    assert (first, other_model, collected) == ("t1", "t2", "t2")
+
+
 def test_an_upload_sends_the_file_and_returns_its_url(
     kie: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

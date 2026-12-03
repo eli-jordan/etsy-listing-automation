@@ -27,6 +27,7 @@ import urllib.request
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,19 @@ SUCCESS = 200  # failures arrive as HTTP 200 with another `code` in the body
 NO_CREDITS = 402
 RATE_LIMITED = 429
 SERVER_ERROR = 500
+
+
+@dataclass(frozen=True)
+class Model:
+    """A Kie market model: its name, the input field its images go in, and the output format
+    it takes, if it takes one at all (GPT Image 2 doesn't)."""
+
+    slug: str
+    image_field: str = "image_input"
+    output_format: str | None = "png"
+
+
+NANO_BANANA = Model(MODEL)
 
 
 class KieError(Exception):
@@ -197,27 +211,35 @@ def finished_url(task_id: str, key: str) -> str:
     )
 
 
-def task_for(
-    image_url: str | None, prompt: str, ticket: Path, key: str, aspect_ratio: str = "1:1"
+def task_for(  # noqa: PLR0913 -- the task's fields
+    image_url: str | list[str] | None,
+    prompt: str,
+    ticket: Path,
+    key: str,
+    aspect_ratio: str = "1:1",
+    *,
+    model: Model = NANO_BANANA,
 ) -> str:
-    """The task for this prompt: one an earlier run left waiting, or a new one.
+    """The task for this prompt and model: one an earlier run left waiting, or a new one.
 
-    With no image_url it's a text-to-image task.
+    With no image_url it's a text-to-image task. Kie names the image list per model.
     """
-    digest = hashlib.sha256(prompt.encode()).hexdigest()
+    digest = hashlib.sha256(f"{model.slug} {prompt}".encode()).hexdigest()
     if ticket.is_file():
         saved, _, task_id = ticket.read_text(encoding="utf-8").partition(" ")
         if saved == digest:
             return task_id
-    source = {"image_input": [image_url]} if image_url else {}
+    images = [image_url] if isinstance(image_url, str) else image_url
+    source = {model.image_field: images} if images else {}
+    output = {"output_format": model.output_format} if model.output_format else {}
     task = {
-        "model": MODEL,
+        "model": model.slug,
         "input": {
             "prompt": prompt,
             **source,
             "aspect_ratio": aspect_ratio,
             "resolution": "2K",
-            "output_format": "png",
+            **output,
         },
     }
     body = json.dumps(task).encode()
@@ -235,13 +257,21 @@ def keep_previous(output: Path) -> None:
         output.replace(output.with_name(f"{output.stem}-round{rounds + 1}.keep"))
 
 
-def generate(
-    image_url: str | None, brief: Path, output: Path, key: str, aspect_ratio: str = "1:1"
+def generate(  # noqa: PLR0913 -- the task's fields
+    image_url: str | list[str] | None,
+    brief: Path,
+    output: Path,
+    key: str,
+    aspect_ratio: str = "1:1",
+    *,
+    model: Model = NANO_BANANA,
 ) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     ticket = output.with_suffix(".task")
+    prompt = prompt_text(brief)
     try:
-        url = finished_url(task_for(image_url, prompt_text(brief), ticket, key, aspect_ratio), key)
+        task_id = task_for(image_url, prompt, ticket, key, aspect_ratio, model=model)
+        url = finished_url(task_id, key)
         request = urllib.request.Request(url, headers={"User-Agent": AGENT})
         raw = retrying(lambda: fetch(request))
     except TransientError:

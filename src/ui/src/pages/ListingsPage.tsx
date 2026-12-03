@@ -22,6 +22,8 @@ import {
   type Gesture,
   LIFECYCLE_OF,
 } from "./listingLifecycle";
+import { CustomTag, KindFilter, OrdersLink, PhoneKindSwitch } from "./listings/customListings";
+import { isKind, KINDS, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { PhoneListingList, PhoneStatusChips } from "./phoneLists/PhoneListingList";
 
@@ -56,9 +58,11 @@ function UndoMarkIcon() {
 
 function ListingsTable({
   rows,
+  orders,
   onGesture,
 }: {
   rows: ListingSummary[];
+  orders: Map<string, OrderCount>;
   onGesture: (row: ListingSummary, gesture: Gesture) => void;
 }) {
   const navigate = useNavigate();
@@ -86,6 +90,7 @@ function ListingsTable({
                     {row.name}
                   </button>
                 </ListingHover>
+                {row.kind === "custom" && <CustomTag />}
                 {hasOpenTargets(row.etsy_listing_id, row.printify_product_id) && (
                   <OpenInMenu
                     etsyListingId={row.etsy_listing_id}
@@ -122,6 +127,7 @@ function ListingsTable({
               </span>
             </td>
             <td className="listings__actions">
+              <OrdersLink listing={row.name} count={orders.get(row.name)} />
               {(row.gestures ?? [])
                 .filter((gesture) => gesture !== "cancel")
                 .map((gesture) => (
@@ -142,6 +148,25 @@ function ListingsTable({
   );
 }
 
+function StatusFilter({ value, onChange }: { value: Filter; onChange: (filter: Filter) => void }) {
+  return (
+    <label className="toolbar__filter">
+      <span className="toolbar__filter-label">Status</span>
+      <select
+        className="input"
+        value={value}
+        onChange={(event) => onChange(event.target.value as Filter)}
+      >
+        {FILTERS.map((f) => (
+          <option key={f} value={f}>
+            {FILTER_LABELS[f]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 function useListFilters(isPhone: boolean) {
   // On a phone the filter and the search live in the address (`?status=`,
   // `?q=`, both replaced rather than pushed), so Back from a listing comes
@@ -150,7 +175,10 @@ function useListFilters(isPhone: boolean) {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(() => (isPhone ? (params.get("q") ?? "") : ""));
   const [desktopFilter, setDesktopFilter] = useState<Filter>("all");
+  const [desktopKind, setDesktopKind] = useState<Kind>("all");
   const filter = isPhone ? filterFrom(params.get("status")) : desktopFilter;
+  const addressKind = params.get("kind");
+  const kind = isPhone ? (KINDS.find((k) => k === addressKind) ?? "all") : desktopKind;
   // `params` lags a render behind setParams, so each edit builds on the last address asked for.
   const latestParams = useRef(params);
   useLayoutEffect(() => {
@@ -170,6 +198,13 @@ function useListFilters(isPhone: boolean) {
     (next: Filter) => replaceParam("status", next === "all" ? "" : next),
     [replaceParam],
   );
+  const setKind = useCallback(
+    (next: Kind) => {
+      if (!isPhone) return setDesktopKind(next);
+      replaceParam("kind", next === "all" ? "" : next);
+    },
+    [isPhone, replaceParam],
+  );
   const addressQuery = params.get("q") ?? "";
   useEffect(
     function copySearchToAddress() {
@@ -178,7 +213,7 @@ function useListFilters(isPhone: boolean) {
     },
     [isPhone, addressQuery, query, replaceParam],
   );
-  return { filter, setPhoneFilter, setDesktopFilter, query, setQuery };
+  return { filter, setPhoneFilter, setDesktopFilter, kind, setKind, query, setQuery };
 }
 
 export function ListingsPage() {
@@ -187,7 +222,9 @@ export function ListingsPage() {
     useState<Awaited<ReturnType<typeof currentWorkspaceRun>>>(null);
   const [status, setStatus] = useState("");
   const isPhone = useIsPhone();
-  const { filter, setPhoneFilter, setDesktopFilter, query, setQuery } = useListFilters(isPhone);
+  const { filter, setPhoneFilter, setDesktopFilter, kind, setKind, query, setQuery } =
+    useListFilters(isPhone);
+  const orders = useOrderCounts(listings);
   const isPhoneSideways = useIsPhoneLandscape();
   const floatingNew = isPhone && !isPhoneSideways;
   const fabHidden = useFabHiddenOnScroll(floatingNew);
@@ -270,8 +307,9 @@ export function ListingsPage() {
     () =>
       (listings ?? [])
         .filter((l) => filter === "all" || l.status === filter)
+        .filter((l) => isKind(kind, l))
         .filter((l) => l.name.toLowerCase().includes(query.toLowerCase())),
-    [listings, filter, query],
+    [listings, filter, kind, query],
   );
 
   return (
@@ -293,6 +331,7 @@ export function ListingsPage() {
             names={candidateNames(listings ?? [])}
             onDeploy={() => void startBatchPlan()}
           />
+          {/* The editor's design switch picks one design file or designed per order. */}
           {!floatingNew && (
             <button
               type="button"
@@ -315,23 +354,16 @@ export function ListingsPage() {
         />
         {isPhone ? (
           listings !== null && (
-            <PhoneStatusChips listings={listings} value={filter} onChange={setPhoneFilter} />
+            <>
+              <PhoneKindSwitch value={kind} onChange={setKind} />
+              <PhoneStatusChips listings={listings} value={filter} onChange={setPhoneFilter} />
+            </>
           )
         ) : (
-          <label className="toolbar__filter">
-            <span className="toolbar__filter-label">Status</span>
-            <select
-              className="input"
-              value={filter}
-              onChange={(event) => setDesktopFilter(event.target.value as Filter)}
-            >
-              {FILTERS.map((f) => (
-                <option key={f} value={f}>
-                  {FILTER_LABELS[f]}
-                </option>
-              ))}
-            </select>
-          </label>
+          <>
+            <KindFilter value={kind} onChange={setKind} />
+            <StatusFilter value={filter} onChange={setDesktopFilter} />
+          </>
         )}
       </div>
 
@@ -342,11 +374,16 @@ export function ListingsPage() {
       {isPhone ? (
         <PhoneListingList
           rows={rows}
+          orders={orders}
           onOpen={(row) => navigate(`/listings/${encodeURIComponent(row.name)}`)}
           onGesture={(row, gesture) => void runGesture(row, gesture)}
         />
       ) : (
-        <ListingsTable rows={rows} onGesture={(row, gesture) => void runGesture(row, gesture)} />
+        <ListingsTable
+          rows={rows}
+          orders={orders}
+          onGesture={(row, gesture) => void runGesture(row, gesture)}
+        />
       )}
 
       {listings !== null && rows.length === 0 && !status && (

@@ -31,6 +31,7 @@ const CHANGE_FOR_ERROR_PREFIX: Record<string, string> = {
   "ai.run_limit_minutes": "run_limit_minutes",
   market_seo: "weights",
   template_positions: "template_positions",
+  custom_designs: "custom_designs",
 };
 
 const answersError = (errorKey: string, changes: SettingsChanges) =>

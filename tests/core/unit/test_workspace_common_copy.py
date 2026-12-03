@@ -128,3 +128,30 @@ class TestComposeDescription:
         description = DescriptionConfig(lead="A relaxed tee.", ref="common-copy/missing.md")
         with pytest.raises(CommonCopyError):
             ws.compose_description(description)
+
+
+class TestCommonCopyTargets:
+    def test_a_buyer_message_is_not_a_description_body(self, workspace_root: Path) -> None:
+        _write_common_copy(
+            workspace_root,
+            "buyer-message-proof.md",
+            front_matter="title: Proof\ntargets: [buyer-message]\nmessage: proof\n",
+            body="Hi {buyer_first_name}",
+        )
+        ws = Workspace.discover(root_override=workspace_root)
+
+        with pytest.raises(CommonCopyError, match="description"):
+            ws.load_common_copy("common-copy/buyer-message-proof.md")
+
+    def test_a_buyer_message_loads_for_its_own_target(self, workspace_root: Path) -> None:
+        _write_common_copy(
+            workspace_root,
+            "buyer-message-proof.md",
+            front_matter="title: Proof\ntargets: [buyer-message]\nmessage: proof\n",
+            body="Hi {buyer_first_name}",
+        )
+        ws = Workspace.discover(root_override=workspace_root)
+
+        doc = ws.load_common_copy("common-copy/buyer-message-proof.md", target="buyer-message")
+
+        assert doc.message == "proof"

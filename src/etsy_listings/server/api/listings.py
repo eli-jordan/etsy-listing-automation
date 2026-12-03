@@ -19,6 +19,7 @@ from fastapi.responses import Response
 from PIL import Image
 
 from etsy_listings.core.application.ai.registry import AiRunRegistry
+from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
 from etsy_listings.core.application.dependencies import ContextFactory, EtsyStates
 from etsy_listings.core.application.listing_creation import create_listing as create
 from etsy_listings.core.application.listing_designs import save_listing_design
@@ -58,6 +59,7 @@ from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError, EtsyRefreshBusyError
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.artwork import representative
+from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.listing import EMPTY_DRAFT, Listing
 from etsy_listings.core.config.listing_validation import Issue as ValidationIssue
@@ -75,6 +77,7 @@ from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGE
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.scene_responses import ScenePreviewQuery, scene_response
 from etsy_listings.server.api.schemas import (
+    ApiModel,
     CommonCopySummary,
     CreateEtsySectionRequest,
     CreateListingRequest,
@@ -170,6 +173,7 @@ def _summary(row: ListingRow) -> ListingSummary:
         printify_product_id=row.printify_product_id,
         gestures=list(row.gestures),
         section=listing.etsy.section if listing is not None else None,
+        kind=listing.kind if listing is not None else "stock",
     )
 
 
@@ -191,6 +195,8 @@ def _project(workspace: Workspace, view: ListingView) -> ListingDetail:
             **garment_fields(profile),
             "description_composed": view.description_composed,
             "design_content_hash": view.design_content_hash,
+            "kind_locked": view.kind_lock is not None,
+            "kind_lock_reason": view.kind_lock,
         },
         context={"currency": workspace.defaults.etsy.currency},
     )
@@ -301,6 +307,26 @@ def create_listing(request: Request, body: CreateListingRequest) -> ListingDetai
         return _describe_draft(workspace, body.document)
     _warm_scenes(request, body.name)
     return _detail(request, body.name)
+
+
+class RelinkRequest(ApiModel):
+    choice: Relink
+    """``recreate``: the next deploy makes a new draft. ``unlink``: the listing stays here,
+    undeployed, with its Etsy ids cleared."""
+
+
+@router.post(
+    "/{name}/deleted-on-etsy",
+    response_model=ListingDetail,
+    responses=refusals({409: "Etsy still has the listing, or the listing has no Etsy id"}),
+)
+def relink_deleted_listing(
+    target: Annotated[Target, Depends(target)], body: RelinkRequest, request: Request
+) -> ListingDetail:
+    """A custom listing whose draft was deleted on Etsy: **Create it again** or **Unlink**."""
+    etsy = app_state.clients(request).etsy_listing(target.workspace.root)
+    relink_deleted(target.workspace, target.name, etsy, body.choice)
+    return _detail(request, target.name)
 
 
 @router.post("/{name}/rename", response_model=ListingDetail)
@@ -432,7 +458,7 @@ def _scene_layers(target: Target, template: str, colour: str | None) -> SceneLay
         raise HTTPException(
             status_code=404, detail=f"listing {target.name!r} does not load"
         ) from exc
-    return SceneLayers(colour, listing.artwork, listing.boxes(template))
+    return SceneLayers(colour, listing.artwork(template, colour), listing.boxes(template))
 
 
 @router.get(
@@ -456,7 +482,9 @@ def scene_artwork_picture(
         raise HTTPException(
             status_code=404, detail=f"listing {target.name!r} does not load"
         ) from exc
-    path = layer_artwork(workspace, template, SceneLayers(colour, listing.artwork), placement)
+    path = layer_artwork(
+        workspace, template, SceneLayers(colour, listing.artwork(template, colour)), placement
+    )
     if path is None:
         raise HTTPException(status_code=404, detail="this layer prints nothing")
     artwork = PREVIEW_IMAGES.design(path, max_edge=LIVE_ARTWORK_EDGE)
@@ -464,14 +492,16 @@ def scene_artwork_picture(
 
 
 @support_router.get("/api/listing-draft", response_model=ListingDetail)
-def listing_draft(request: Request) -> ListingDetail:
+def listing_draft(request: Request, kind: ListingKind = "stock") -> ListingDetail:
     """The listing `+ New listing` opens the editor on, before it has a name.
 
     The server hands over `EMPTY_DRAFT`: nothing chosen, nothing invented, and
     a block issue for each thing still to pick. ``name`` comes back empty,
-    which the editor refuses to save.
+    which the editor refuses to save. ``kind=custom`` (*Custom design listing*)
+    adds an empty ``custom:`` block, so it starts with the default proofs.
     """
-    return _describe_draft(app_state.workspace(request), EMPTY_DRAFT)
+    draft = EMPTY_DRAFT if kind == "stock" else {**EMPTY_DRAFT, "kind": kind, "custom": {}}
+    return _describe_draft(app_state.workspace(request), draft)
 
 
 @support_router.post("/api/listing-draft", response_model=ListingDetail)

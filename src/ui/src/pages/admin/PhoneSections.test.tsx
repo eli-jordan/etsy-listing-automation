@@ -14,7 +14,7 @@ describe("PhoneSections", () => {
       "aria-current",
       "page",
     );
-    expect(nav.querySelectorAll("a")).toHaveLength(5);
+    expect(nav.querySelectorAll("a")).toHaveLength(6);
 
     await userEvent.click(screen.getByRole("link", { name: "Listing defaults" }));
     expect(onPick).toHaveBeenCalledWith("defaults");

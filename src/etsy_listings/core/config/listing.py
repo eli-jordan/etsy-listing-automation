@@ -13,6 +13,7 @@ from pydantic import (
 )
 
 from etsy_listings.core.config.artwork import BASE_KEYS, DEFAULT, TONE_KEYS, is_light_dark
+from etsy_listings.core.config.custom_listing import CustomListing, ListingKind
 from etsy_listings.core.config.description import DescriptionConfig
 from etsy_listings.core.config.errors import (
     load_model,
@@ -224,6 +225,10 @@ class Listing(BaseModel):
     lifecycle: Literal["retired", "deleted", "renew"] | None = None
     """Desired end-of-life, omitted on a working listing. ``plan`` never writes it: a wrong verb is
     ``Blocked``, not rewritten."""
+    kind: ListingKind = "stock"
+    """``custom`` makes a design per order from ``custom``; absent is ``stock``. Explicit rather
+    than inferred from ``custom``, so a mismatch is an issue, not a silent stock listing."""
+    custom: CustomListing | None = None
 
     @field_validator("design")
     @classmethod

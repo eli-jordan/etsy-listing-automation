@@ -112,6 +112,10 @@ def test_field_change_values_become_plain_json_at_any_depth() -> None:
         "etsy_media",
         "etsy_videos",
         "retract",
+        "etsy_draft",
+        "etsy_inventory",
+        "etsy_properties",
+        "etsy_personalization",
     ],
 )
 def test_each_stage_gets_its_own_plan_dto(stage: str) -> None:

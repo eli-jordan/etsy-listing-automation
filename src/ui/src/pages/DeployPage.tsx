@@ -8,13 +8,13 @@ import {
   isReviewedScope,
   markRunSeen,
 } from "../api/runs";
-import { getListing, patchListing, tryGetListing } from "../api/listings";
+import { getListing, patchListing, relinkDeletedListing, tryGetListing } from "../api/listings";
 import { sceneSource } from "../media";
 import { stageWillRun, type ListingDetail } from "../types";
 import { buildComparison, type DriftedField } from "./deploy/comparison";
 import { ComparisonView } from "./deploy/ComparisonView";
 import { scrollToDriftRow } from "./deploy/driftRowAnchor";
-import { Callouts } from "./deploy/Callouts";
+import { Callouts, type Relink } from "./deploy/Callouts";
 import { PriceTable } from "./deploy/PriceTable";
 import { StepStrip } from "./deploy/StepStrip";
 import { ApplyFooter } from "./deploy/ApplyFooter";
@@ -215,6 +215,18 @@ export function DeployPage() {
     };
   }, [state.phase, name]);
 
+  /** A listing deleted on Etsy: plan again to create it, or back to the editor, unlinked. */
+  async function relink(choice: Relink) {
+    try {
+      await relinkDeletedListing(name, choice);
+    } catch (failure) {
+      setStatus(failure instanceof Error ? failure.message : "The listing was not changed.");
+      return;
+    }
+    if (choice === "recreate") await startFreshPlan();
+    else navigate(`/listings/${encodeURIComponent(name)}`);
+  }
+
   async function handleBack() {
     leavingRef.current = true;
     // Wait for the apply POST to register its run, not for the apply: a fast Back
@@ -359,6 +371,7 @@ export function DeployPage() {
                     onRevealDrift: revealDrift,
                     onUsePrintifyPlacement: (field: DriftedField) =>
                       void pinPrintifyPlacement(field),
+                    onRelink: (choice: Relink) => void relink(choice),
                   })}
             />
             {applyFocused ? (

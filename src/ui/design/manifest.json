@@ -70,6 +70,21 @@
       "description": "Clickable prototype (round 3): Adjust position switch + handles + Reset, a multiple template, an out-of-limits entry, and Settings > Template rendering."
     },
     {
+      "name": "chrome-extension",
+      "title": "Chrome extension",
+      "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state, for the seller to pick."
+    },
+    {
+      "name": "custom-designs",
+      "title": "Customizable Designs",
+      "description": "Customizable designs as clickable prototypes: desktop, phone upright, phone on its side, and the Etsy extension, plus the order status proposal."
+    },
+    {
+      "name": "custom-design-toggle",
+      "title": "Custom design toggle",
+      "description": "Three ways to turn a listing into a custom design per order: a mode switch, a toggle on the strip, or a choice made up front. V1 was chosen and is built in the editor."
+    },
+    {
       "name": "marigold-box-controls",
       "title": "Archive · Design Box Options",
       "description": "Option A selected with icon and switch only; integrated into the full workflow."
@@ -88,6 +103,11 @@
       "name": "archive",
       "title": "Archive",
       "description": "Retired directions, grouped by feature - history, not options."
+    },
+    {
+      "name": "custom-designs-admin",
+      "title": "Custom designs settings and buyer messages",
+      "description": "Admin → Custom designs (V3 tabs, clickable: Orders, Design agent) and a custom listing's Buyer messages tab (clickable). Explored variations below."
     },
     {
       "name": "admin-settings",
@@ -223,6 +243,99 @@
       "note": "**Approved: [D · Table, app style](goto:batches-index-lofi/d-table-styled)** (2026-12-01). Direction A in the app's own styles, without the progress column; unconfirmed staging stays in the table.\n\n| | Structure | Add designs from |\n|---|---|---|\n| **A** Table | one row per batch, filter chips, meters for briefs / reviewed / live | a button on each row |\n| **B** By template | cards under each listing template, a drop zone per template starts a batch | a button on each card, or drop PNGs on the card |\n| **C** List and detail | batches on the left grouped by *Needs you / In progress / Complete*, summary on the right | the detail header, or its drop zone |\n\nA, B and C are the wireframes D was chosen from. All lead to [Add designs](goto:batches-index-lofi/add-designs): the usual staging page, appending to the batch with its frozen template copy, at most 25 designs per upload. Spec: `docs/features/batches-section-20261201/`."
     },
     {
+      "name": "chrome-extension",
+      "frames": 27,
+      "brief": "design/scenes/chrome-extension/_brief.md",
+      "description": "Studio assist as a reply-box tool - three directions (A popover, B tray, C side sheet) for moving the extension out of Etsy's sidebar; seller choosing",
+      "note": "**Studio assist in Etsy's reply box: three directions**\n\nWhy: docked under Etsy's order card, the panel sits at the bottom of a long sidebar on the real page. Here it becomes a tool in the reply box.\n\n- **A · Popover** (`a-popover`): an icon with a status dot opens a compact card over the thread, like Etsy's quick replies. Closes on Insert; small callouts carry inserted and sent. Smallest footprint; covers the thread while open.\n- **B · Tray** (`b-tray`): a chip that names the status in words (\"Proof ready\") opens a wide tray inside the reply box, right above the text it fills, and shrinks to a one-line strip after Insert. Cause and effect in one place; costs thread height and lives inside Etsy's reply-box markup, the most fragile place to inject.\n- **C · Side sheet** (`c-sheet`): an \"Assist\" button slides a full-height sheet over Etsy's right sidebar, with stage, next step and a thread log. Never covers the thread or reply box, so it can stay pinned; hides Etsy's order card while open.\n\nStates per direction: ready → inserted → sent (play: Insert, then Send), reply (Marco), extra (Lena, price reply), offline, outdated, closed, popup."
+    },
+    {
+      "name": "custom-design-toggle",
+      "frames": 15,
+      "brief": "design/scenes/custom-design-toggle/_brief.md",
+      "title": "Custom design toggle",
+      "description": "Custom design toggle - three ways to make a listing design-per-order from the editor, with the Variants preview printing a sample (V1 chosen and built, without its Design heading)",
+      "note": "**Three ways to make a listing design-per-order.** One row per variation; frames 1 to 4 run left to right.\n\n| | Where it's set | Sample on Variants | Turning it off |\n|---|---|---|---|\n| **V1 mode switch** | *Design: One design file / Designed per order*, over the picker | Chips under the stage. Preview only, not saved | Dialog. Setup kept, unused |\n| **V2 switch** | *Custom design per order* on the strip; the picker folds to one line | Menu in the card. Saved, so Listing Images use it too | No dialog. A line says what was kept, with *Delete them* |\n| **V3 up front** | Asked on a new listing before any picker; then a kind line with *Change* | The sample starred on Customisation, shown read-only | *Change* opens a dialog: keep or delete |\n\nAll three keep `kind` editable only until the first deploy (`kind_switch_refused`).\n\nV2's no-sample fallback prints the style reference, and references have a solid background (magenta here), so it shows as a box. It only works with a cut-out reference."
+    },
+    {
+      "name": "custom-designs-admin",
+      "frames": 14,
+      "brief": "design/scenes/custom-designs-admin/_brief.md",
+      "title": "Custom designs settings",
+      "description": "Custom designs settings - three redesigns of Admin → Settings → Custom designs; V3 Tabs picked and clickable (v3-5-prototype), now Orders and Design agent only",
+      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row, now Orders and Design agent only: print files use their defaults and buyer messages moved to [each listing](goto:listing-buyer-messages/prototype). The other frames are the first round, as explored. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
+    },
+    {
+      "name": "custom-designs-admin-v1",
+      "frames": 14,
+      "brief": "design/scenes/custom-designs-admin-v1/_brief.md",
+      "title": "Custom designs settings · v1",
+      "description": "Custom designs settings v1 (archived 2026-12-03, before buyer messages moved to the listing) - three redesigns of Admin → Settings → Custom designs; the seller picked V3 Tabs, built as one clickable frame (v3-5-prototype)",
+      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin-v1/v3-5-prototype) leads its row. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
+    },
+    {
+      "name": "custom-orders",
+      "frames": 4,
+      "brief": "design/scenes/custom-orders/_brief.md",
+      "description": "Custom orders - buyer-photo custom designs from intake to Printify, as three clickable prototypes (desktop, phone upright, phone on its side) plus the status proposal",
+      "note": "**Three clickable prototypes.** Each frame plays the whole flow by itself: click through it like the app (no play mode needed). One frame per device: [desktop](goto:custom-orders/desktop), [phone upright](goto:custom-orders/phone), [phone on its side](goto:custom-orders/phone-landscape), plus the [Etsy extension](goto:etsy-extension/extension) on its own.\n\n- **Custom orders:** any row opens that order.\n- **Order page:** the dashed *Prototype · show* strip at the top switches orders, one per status (incl. Noor · Blocked). Try:\n  - pick a candidate; the **Edit** buttons on the design and mockup open the Design editor (design agent run, or *Work on this with an agent*) and the Mockup picker\n  - correct a classification (\"Not right?\"); **Open agent session** on agent runs\n  - Hannah · **Send proof for approval** opens the Etsy extension (desktop); **Insert proof** → **Send** comes back to Custom orders. Marco's extension screen has **Open order in app**.\n- **Listings → Western Pet Portrait Tee:** the Customisation tab. Add or edit a question, add or remove proofs, **Add sample** asks every question, **Generate** runs the samples, and clicking a sample's design or mockup opens the lightbox.\n- **Statuses:** [proposal](goto:custom-orders/order-states), still to agree.\n\nEarlier versions: the custom-orders-vN and etsy-extension-vN bands on the Archive board."
+    },
+    {
+      "name": "custom-orders-v1",
+      "frames": 9,
+      "brief": "design/scenes/custom-orders-v1/_brief.md",
+      "description": "Custom orders - the seller's workspace for buyer-photo custom designs, from intake to Printify (hi-fi in app styles; brief self-answered from the design doc)"
+    },
+    {
+      "name": "custom-orders-v2",
+      "frames": 11,
+      "brief": "design/scenes/custom-orders-v2/_brief.md",
+      "description": "Custom orders v2 snapshot (before the unified order page round) - the seller's workspace for buyer-photo custom designs, from intake to Printify (hi-fi in app styles; brief self-answered from the design doc)",
+      "note": "**Click through it:** press `P` on this board, then click as you would in the app.\n\n- **Hannah's order:** [Orders](goto:custom-orders-v2/orders) → Pick a proof → click either candidate (the proof follows), try Regenerate or Edit pick with notes → Send with Etsy extension → Insert proof → Send on Etsy → back on Orders.\n- **Marco's change request:** Orders → Review edit → flip the classification → Open conversation (the extension's captured reply) → Open order in app.\n- **Listings:** sidebar Listings → change Kind to Custom designs → the orders link jumps to Orders; Western Pet Portrait Tee or + New listing → Custom design listing opens the setup.\n- **Phone:** the same from [Orders · phone](goto:custom-orders-v2/orders-phone) and [Listings · phone](goto:custom-orders-v2/listings-phone); the Kind switch filters live.\n\nOrders still generating, waiting on a proof or shipped have no frame yet, so their rows don't open."
+    },
+    {
+      "name": "custom-orders-v3",
+      "frames": 11,
+      "brief": "design/scenes/custom-orders-v3/_brief.md",
+      "description": "Custom orders v3 snapshot (before the A+B order page merge) - the seller's workspace for buyer-photo custom designs, from intake to Printify (round 3: unified order page in three variations, status proposal, list fixes)",
+      "note": "**Play mode (P) walkthrough**\n\n- **Custom orders:** [list](goto:custom-orders-v3/orders). Any row opens that order on the order page.\n- **Order page:** three variations of one layout, A/B/C. In play mode `[` and `]` swap them in place. The dashed *Prototype · show* strip switches between orders, one per status. Things to try:\n  - Pick a candidate\n  - Open each tool\n  - Drag the design in Mockup\n  - Generate in the Design editor\n  - Correct a classification (\"Not right?\") in the timeline\n- **Statuses:** [proposal](goto:custom-orders-v3/order-states) to agree on before the build.\n- **Etsy hand-off:** Hannah → Send on Etsy → the extension's proof-ready screen. Marco's captured reply → *Open order in app* lands on his order.\n- **Listings:** Kind filter, orders link, and New listing menu ([listings](goto:custom-orders-v3/listings)).\n- **Phone:** [Custom orders · phone](goto:custom-orders-v3/orders-phone). The phone order page is still the old design; it follows whichever variation wins."
+    },
+    {
+      "name": "custom-orders-v4",
+      "frames": 9,
+      "brief": "design/scenes/custom-orders-v4/_brief.md",
+      "description": "Custom orders v4 snapshot (before the timeline and mockup-picker comments) - the seller's workspace for buyer-photo custom designs, from intake to Printify (round 4: one order page, design left and live timeline right, listing-level proof mockup)",
+      "note": "**Play mode (P) walkthrough**\n\n- **Custom orders:** [list](goto:custom-orders-v4/orders). Any row opens that order on the [order page](goto:custom-orders-v4/order).\n- **Order page:** design, mockup and tools on the left. The timeline on the right scrolls on its own and opens at the newest message, with the Next card pinned under it. The dashed *Prototype · show* strip switches orders, one per status. Try:\n  - pick a candidate\n  - **Design editor** and **Mockup** open as large dialogs\n  - drag the design with Adjust position on\n  - correct a classification (\"Not right?\")\n- **Next card:** acts directly. *Send…* opens the Etsy conversation through the extension (Hannah's lands on the extension screen). *Approve in Printify* opens Printify.\n- **Mockups:** the listing's default is set on [Custom listing setup](goto:custom-orders-v4/custom-listing) → Proof mockup. The order's Mockup tool uses the same picker, starts from that default, and has *Reset to listing*.\n- **Statuses:** [proposal](goto:custom-orders-v4/order-states).\n- **Phone:** [Custom orders · phone](goto:custom-orders-v4/orders-phone). The phone order page is still the old design."
+    },
+    {
+      "name": "custom-orders-v5",
+      "frames": 9,
+      "brief": "design/scenes/custom-orders-v5/_brief.md",
+      "description": "Custom orders v5 snapshot (before the design agent and listing editor rework) - the seller's workspace for buyer-photo custom designs, from intake to Printify (round 4: one order page, design left and live timeline right, listing-level proof mockup)",
+      "note": "**Play mode (P) walkthrough**\n\n- **Custom orders:** [list](goto:custom-orders-v5/orders). Any row opens that order on the [order page](goto:custom-orders-v5/order).\n- **Order page:** design and mockup on the left, each with an **Edit** button in its corner. On the right, the Next card sits on top and the timeline below it scrolls on its own, opening at the newest message. The dashed *Prototype · show* strip switches orders, one per status. Try:\n  - pick a candidate\n  - the **Edit** buttons open the Design editor and Mockup as large dialogs\n  - drag the design with Adjust position on\n  - correct a classification (\"Not right?\")\n- **Next card:** acts directly. *Send…* opens the Etsy conversation through the extension (Hannah's lands on the extension screen). *Approve in Printify* opens Printify.\n- **Mockups:** the listing's default is set on [Custom listing setup](goto:custom-orders-v5/custom-listing) → Proof mockup. The order's Mockup tool uses the same picker, starts from that default, and has *Reset to listing*.\n- **Statuses:** [proposal](goto:custom-orders-v5/order-states).\n- **Phone:** [Custom orders · phone](goto:custom-orders-v5/orders-phone). The phone order page is still the old design."
+    },
+    {
+      "name": "custom-orders-v6",
+      "frames": 12,
+      "brief": "design/scenes/custom-orders-v6/_brief.md",
+      "description": "Custom orders v6 snapshot (before listing editor round 2) - the seller's workspace for buyer-photo custom designs, from intake to Printify (round 4: one order page, design left and live timeline right, listing-level proof mockup)",
+      "note": "**Play mode (P) walkthrough**\n\n- **Custom orders:** [list](goto:custom-orders-v6/orders). Any row opens that order on the [order page](goto:custom-orders-v6/order).\n- **Order page:** design and mockup on the left, each with an **Edit** button in its corner. On the right, the Next card sits on top and the timeline below it scrolls on its own, opening at the newest message. The dashed *Prototype · show* strip switches orders, one per status. Try:\n  - pick a candidate\n  - the **Edit** buttons open the Design editor and Mockup as large dialogs. In the editor, **Run design agent** shows the agent working, then adds a version and a timeline step; **Work on this with an agent** opens the same skill in T3\n  - each design agent run in the timeline has **Open agent session** (its T3 thread)\n  - Noor · Blocked: T3 Code isn't running\n  - drag the design with Adjust position on\n  - correct a classification (\"Not right?\")\n- **Next card:** acts directly. *Send…* opens the Etsy conversation through the extension (Hannah's lands on the extension screen). *Approve in Printify* opens Printify.\n- **Mockups:** the listing's default is set on [Custom listing setup](goto:custom-orders-v6/custom-listing) → Proof mockup. The order's Mockup tool uses the same picker, starts from that default, and has *Reset to listing*.\n- **Statuses:** [proposal](goto:custom-orders-v6/order-states).\n- **Phone:** [Custom orders · phone](goto:custom-orders-v6/orders-phone). The phone order page is still the old design."
+    },
+    {
+      "name": "custom-orders-v7",
+      "frames": 12,
+      "brief": "design/scenes/custom-orders-v7/_brief.md",
+      "description": "Custom orders v7 snapshot (listing editor D/E/F, before E won) - the seller's workspace for buyer-photo custom designs, from intake to Printify (round 4: one order page, design left and live timeline right, listing-level proof mockup)",
+      "note": "**Play mode (P) walkthrough**\n\n- **Custom orders:** [list](goto:custom-orders-v7/orders). Any row opens that order on the [order page](goto:custom-orders-v7/order).\n- **Order page:** design and mockup on the left, each with an **Edit** button in its corner. On the right, the Next card sits on top and the timeline below it scrolls on its own, opening at the newest message. The dashed *Prototype · show* strip switches orders, one per status. Try:\n  - pick a candidate\n  - the **Edit** buttons open the Design editor and Mockup as large dialogs. In the editor, **Run design agent** shows the agent working, then adds a version and a timeline step; **Work on this with an agent** opens the same skill in T3\n  - each design agent run in the timeline has **Open agent session** (its T3 thread)\n  - Noor · Blocked: T3 Code isn't running\n  - drag the design with Adjust position on\n  - correct a classification (\"Not right?\")\n- **Next card:** acts directly. *Send…* opens the Etsy conversation through the extension (Hannah's lands on the extension screen). *Approve in Printify* opens Printify.\n- **Mockups:** the listing's default is set on [Custom listing setup](goto:custom-orders-v7/custom-listing) → Proof mockup. The order's Mockup tool uses the same picker, starts from that default, and has *Reset to listing*.\n- **Statuses:** [proposal](goto:custom-orders-v7/order-states).\n- **Phone:** [Custom orders · phone](goto:custom-orders-v7/orders-phone). The phone order page is still the old design."
+    },
+    {
+      "name": "custom-orders-v8",
+      "frames": 9,
+      "brief": "design/scenes/custom-orders-v8/_brief.md",
+      "description": "Custom orders v8 snapshot (before the one-frame-per-device consolidation) - the seller's workspace for buyer-photo custom designs, from intake to Printify (round 4: one order page, design left and live timeline right, listing-level proof mockup)",
+      "note": "**Play mode (P) walkthrough**\n\n- **Custom orders:** [list](goto:custom-orders-v8/orders). Any row opens that order on the [order page](goto:custom-orders-v8/order).\n- **Order page:** design and mockup on the left, each with an **Edit** button in its corner. On the right, the Next card sits on top and the timeline below it scrolls on its own, opening at the newest message. The dashed *Prototype · show* strip switches orders, one per status. Try:\n  - pick a candidate\n  - the **Edit** buttons open the Design editor and Mockup as large dialogs. In the editor, **Run design agent** shows the agent working, then adds a version and a timeline step; **Work on this with an agent** opens the same skill in T3\n  - each design agent run in the timeline has **Open agent session** (its T3 thread)\n  - Noor · Blocked: T3 Code isn't running\n  - drag the design with Adjust position on\n  - correct a classification (\"Not right?\")\n- **Next card:** acts directly. *Send…* opens the Etsy conversation through the extension (Hannah's lands on the extension screen). *Approve in Printify* opens Printify.\n- **Mockups:** the listing's default is set on [Custom listing setup](goto:custom-orders-v8/custom-listing) → Proof mockup. The order's Mockup tool uses the same picker, starts from that default, and has *Reset to listing*.\n- **Listing setup:** [Customisation tab](goto:custom-orders-v8/custom-listing). Add or remove proofs, **Add sample** asks every buyer question, and clicking a sample's design or mockup opens the lightbox with every sample proof.\n- **Statuses:** [proposal](goto:custom-orders-v8/order-states).\n- **Phone:** [Custom orders · phone](goto:custom-orders-v8/orders-phone). The phone order page is still the old design."
+    },
+    {
       "name": "demo",
       "frames": 3
     },
@@ -262,6 +375,32 @@
     {
       "name": "editor-header-v3",
       "frames": 9
+    },
+    {
+      "name": "etsy-extension",
+      "frames": 1,
+      "brief": "design/scenes/etsy-extension/_brief.md",
+      "description": "Etsy assist extension - one clickable frame (extension.tsx) on Etsy in Chrome; the same screens also play inside the custom-orders desktop prototype"
+    },
+    {
+      "name": "etsy-extension-v1",
+      "frames": 4,
+      "brief": "design/scenes/etsy-extension-v1/_brief.md",
+      "description": "Etsy assist extension - the panel the seller sees on Etsy conversations, and the toolbar popup (hi-fi; brief self-answered from the design doc)"
+    },
+    {
+      "name": "etsy-extension-v2",
+      "frames": 4,
+      "brief": "design/scenes/etsy-extension-v2/_brief.md",
+      "description": "Etsy assist extension - the panel the seller sees on Etsy conversations, and the toolbar popup (hi-fi; brief self-answered from the design doc)"
+    },
+    {
+      "name": "listing-buyer-messages",
+      "frames": 2,
+      "brief": "design/scenes/listing-buyer-messages/_brief.md",
+      "title": "Listing buyer messages",
+      "description": "Listing buyer messages - a custom listing's Buyer messages tab, clickable: each message from a common-copy file or written for the listing, with question placeholders",
+      "note": "**Buyer messages, per listing.** Click through [the desktop frame](goto:listing-buyer-messages/prototype).\n\n- **Text from:** a common-copy file (the shop default, or any other found by search), or *Written for this listing*.\n- **Shared file:** editing it in Edit warns how many listings it changes; *Edit for this listing only* copies it here.\n- **Placeholders:** the order's (orange) and this listing's questions (green).\n- **Preview:** the listing's samples as orders. Frenchie has no name, so the banner line is left out.\n\nListing.yaml would hold `custom.messages.<kind>` as `{ref}` or `{text}`; a kind it doesn't name uses the shop default."
     },
     {
       "name": "listing-seo",
@@ -1514,6 +1653,1499 @@
       "variant": "e"
     },
     {
+      "id": "chrome-extension/closed/a-popover",
+      "file": "design/scenes/chrome-extension/closed/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · closed",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Reply box at rest: the tool shows the order's status before anything opens.",
+      "variantGroup": "chrome-extension/closed",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/closed/b-tray",
+      "file": "design/scenes/chrome-extension/closed/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · closed",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Reply box at rest: the tool shows the order's status before anything opens.",
+      "variantGroup": "chrome-extension/closed",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/closed/c-sheet",
+      "file": "design/scenes/chrome-extension/closed/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · closed",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Reply box at rest: the tool shows the order's status before anything opens.",
+      "variantGroup": "chrome-extension/closed",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/extra/a-popover",
+      "file": "design/scenes/chrome-extension/extra/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · extra revision, reply with price",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Lena's 4th change request, past the free revisions: a price reply to insert and the payment steps.",
+      "variantGroup": "chrome-extension/extra",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/extra/b-tray",
+      "file": "design/scenes/chrome-extension/extra/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · extra revision, reply with price",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Lena's 4th change request, past the free revisions: a price reply to insert and the payment steps.",
+      "variantGroup": "chrome-extension/extra",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/extra/c-sheet",
+      "file": "design/scenes/chrome-extension/extra/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · extra revision, reply with price",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Lena's 4th change request, past the free revisions: a price reply to insert and the payment steps.",
+      "variantGroup": "chrome-extension/extra",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/inserted/a-popover",
+      "file": "design/scenes/chrome-extension/inserted/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · inserted, waiting for Send",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Proof inserted into Etsy's reply box, waiting for the seller to press Send; Undo clears it.",
+      "variantGroup": "chrome-extension/inserted",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/inserted/b-tray",
+      "file": "design/scenes/chrome-extension/inserted/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · inserted, waiting for Send",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Proof inserted into Etsy's reply box, waiting for the seller to press Send; Undo clears it.",
+      "variantGroup": "chrome-extension/inserted",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/inserted/c-sheet",
+      "file": "design/scenes/chrome-extension/inserted/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · inserted, waiting for Send",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Proof inserted into Etsy's reply box, waiting for the seller to press Send; Undo clears it.",
+      "variantGroup": "chrome-extension/inserted",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/offline/a-popover",
+      "file": "design/scenes/chrome-extension/offline/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · not connected",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). The app can't be reached: what to do, Try again and the URL setting.",
+      "variantGroup": "chrome-extension/offline",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/offline/b-tray",
+      "file": "design/scenes/chrome-extension/offline/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · not connected",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). The app can't be reached: what to do, Try again and the URL setting.",
+      "variantGroup": "chrome-extension/offline",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/offline/c-sheet",
+      "file": "design/scenes/chrome-extension/offline/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · not connected",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). The app can't be reached: what to do, Try again and the URL setting.",
+      "variantGroup": "chrome-extension/offline",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/outdated/a-popover",
+      "file": "design/scenes/chrome-extension/outdated/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · updating to the app's build",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). The extension is reloading to match the app's newer build.",
+      "variantGroup": "chrome-extension/outdated",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/outdated/b-tray",
+      "file": "design/scenes/chrome-extension/outdated/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · updating to the app's build",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). The extension is reloading to match the app's newer build.",
+      "variantGroup": "chrome-extension/outdated",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/outdated/c-sheet",
+      "file": "design/scenes/chrome-extension/outdated/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · updating to the app's build",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). The extension is reloading to match the app's newer build.",
+      "variantGroup": "chrome-extension/outdated",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/popup/a-popover",
+      "file": "design/scenes/chrome-extension/popup/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · toolbar popup",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). The toolbar popup: connection, hourly check, Check now, Open app, App URL and build.",
+      "variantGroup": "chrome-extension/popup",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/popup/b-tray",
+      "file": "design/scenes/chrome-extension/popup/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · toolbar popup",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). The toolbar popup: connection, hourly check, Check now, Open app, App URL and build.",
+      "variantGroup": "chrome-extension/popup",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/popup/c-sheet",
+      "file": "design/scenes/chrome-extension/popup/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · toolbar popup",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). The toolbar popup: connection, hourly check, Check now, Open app, App URL and build.",
+      "variantGroup": "chrome-extension/popup",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/ready/a-popover",
+      "file": "design/scenes/chrome-extension/ready/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · proof ready",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Proof ready: the fly-out previews both images and the message, with Insert.",
+      "variantGroup": "chrome-extension/ready",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/ready/b-tray",
+      "file": "design/scenes/chrome-extension/ready/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · proof ready",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Proof ready: the fly-out previews both images and the message, with Insert.",
+      "variantGroup": "chrome-extension/ready",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/ready/c-sheet",
+      "file": "design/scenes/chrome-extension/ready/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · proof ready",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Proof ready: the fly-out previews both images and the message, with Insert.",
+      "variantGroup": "chrome-extension/ready",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/reply/a-popover",
+      "file": "design/scenes/chrome-extension/reply/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · reply captured",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Marco's change request captured: how the app read it, the next step and the fix-it links.",
+      "variantGroup": "chrome-extension/reply",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/reply/b-tray",
+      "file": "design/scenes/chrome-extension/reply/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · reply captured",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Marco's change request captured: how the app read it, the next step and the fix-it links.",
+      "variantGroup": "chrome-extension/reply",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/reply/c-sheet",
+      "file": "design/scenes/chrome-extension/reply/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · reply captured",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Marco's change request captured: how the app read it, the next step and the fix-it links.",
+      "variantGroup": "chrome-extension/reply",
+      "variant": "c"
+    },
+    {
+      "id": "chrome-extension/sent/a-popover",
+      "file": "design/scenes/chrome-extension/sent/a-popover.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "A · Popover · sent",
+      "viewport": "laptop",
+      "description": "Direction A (Popover). Just after Send: the proof is logged in the app and the order waits for the buyer.",
+      "variantGroup": "chrome-extension/sent",
+      "variant": "a"
+    },
+    {
+      "id": "chrome-extension/sent/b-tray",
+      "file": "design/scenes/chrome-extension/sent/b-tray.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "B · Tray · sent",
+      "viewport": "laptop",
+      "description": "Direction B (Tray). Just after Send: the proof is logged in the app and the order waits for the buyer.",
+      "variantGroup": "chrome-extension/sent",
+      "variant": "b"
+    },
+    {
+      "id": "chrome-extension/sent/c-sheet",
+      "file": "design/scenes/chrome-extension/sent/c-sheet.tsx",
+      "kind": "tsx",
+      "scene": "chrome-extension",
+      "title": "C · Side sheet · sent",
+      "viewport": "laptop",
+      "description": "Direction C (Side sheet). Just after Send: the proof is logged in the app and the order waits for the buyer.",
+      "variantGroup": "chrome-extension/sent",
+      "variant": "c"
+    },
+    {
+      "id": "custom-design-toggle/v1-1-new-listing",
+      "file": "design/scenes/custom-design-toggle/v1-1-new-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V1 Mode switch · new listing",
+      "viewport": "laptop",
+      "description": "Variation 1, a new listing: the switch (One design file / Designed per order, no heading) sits on the real picker, on One design file. Built."
+    },
+    {
+      "id": "custom-design-toggle/v1-2-custom-on",
+      "file": "design/scenes/custom-design-toggle/v1-2-custom-on.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V1 Mode switch · custom on",
+      "viewport": "laptop",
+      "description": "Variation 1 after picking Designed per order: a setup summary replaces the picker and the Customisation tab joins the strip."
+    },
+    {
+      "id": "custom-design-toggle/v1-3-preview-sample",
+      "file": "design/scenes/custom-design-toggle/v1-3-preview-sample.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V1 Mode switch · sample preview",
+      "viewport": "laptop",
+      "description": "Variation 1, Variants tab: the stage prints a sample; chips under it pick the sample and a small switch the proof. Preview only, nothing saved."
+    },
+    {
+      "id": "custom-design-toggle/v1-3b-preview-no-samples",
+      "file": "design/scenes/custom-design-toggle/v1-3b-preview-no-samples.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V1 Mode switch · no samples",
+      "viewport": "laptop",
+      "description": "Variation 1 before any sample: the shirt shows an empty print area and the chip row offers only Add sample."
+    },
+    {
+      "id": "custom-design-toggle/v1-4-turn-off",
+      "file": "design/scenes/custom-design-toggle/v1-4-turn-off.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V1 Mode switch · back to one file",
+      "viewport": "laptop",
+      "description": "Variation 1: picking One design file on a listing with samples asks first; the setup and samples are kept, unused."
+    },
+    {
+      "id": "custom-design-toggle/v2-1-new-listing",
+      "file": "design/scenes/custom-design-toggle/v2-1-new-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V2 Toggle · new listing",
+      "viewport": "laptop",
+      "description": "Variation 2, a new listing: the real design strip with a Custom design per order switch beside its heading, off."
+    },
+    {
+      "id": "custom-design-toggle/v2-2-custom-on",
+      "file": "design/scenes/custom-design-toggle/v2-2-custom-on.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V2 Toggle · custom on",
+      "viewport": "laptop",
+      "description": "Variation 2 with the switch on: the picker folds to one line pointing at the Customisation tab, which joins the strip."
+    },
+    {
+      "id": "custom-design-toggle/v2-3-preview-sample",
+      "file": "design/scenes/custom-design-toggle/v2-3-preview-sample.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V2 Toggle · sample preview",
+      "viewport": "laptop",
+      "description": "Variation 2, Variants tab: the stage and every colour chip print the saved preview sample, picked from a menu in the card under the stage."
+    },
+    {
+      "id": "custom-design-toggle/v2-3b-preview-no-samples",
+      "file": "design/scenes/custom-design-toggle/v2-3b-preview-no-samples.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V2 Toggle · no samples",
+      "viewport": "laptop",
+      "description": "Variation 2 before any sample: the stage prints the style reference, faded and labelled, so colours can still be judged."
+    },
+    {
+      "id": "custom-design-toggle/v2-4-turn-off",
+      "file": "design/scenes/custom-design-toggle/v2-4-turn-off.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V2 Toggle · switched off",
+      "viewport": "laptop",
+      "description": "Variation 2 switched off on a listing with samples: no dialog; the empty picker returns and a line says what was kept, with Delete them."
+    },
+    {
+      "id": "custom-design-toggle/v3-1-new-listing",
+      "file": "design/scenes/custom-design-toggle/v3-1-new-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V3 Up front · new listing",
+      "viewport": "laptop",
+      "description": "Variation 3, a new listing from any + New listing button: it asks what the listing prints before showing a picker or tabs."
+    },
+    {
+      "id": "custom-design-toggle/v3-2-custom-on",
+      "file": "design/scenes/custom-design-toggle/v3-2-custom-on.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V3 Up front · custom chosen",
+      "viewport": "laptop",
+      "description": "Variation 3 after A design per order: no picker, a kind line with Change, and the editor opens on the real Customisation tab."
+    },
+    {
+      "id": "custom-design-toggle/v3-3-preview-sample",
+      "file": "design/scenes/custom-design-toggle/v3-3-preview-sample.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V3 Up front · sample preview",
+      "viewport": "laptop",
+      "description": "Variation 3, Variants tab: the stage prints the listing's starred sample; the star is set on the Customisation tab, shown here read-only."
+    },
+    {
+      "id": "custom-design-toggle/v3-3b-preview-no-samples",
+      "file": "design/scenes/custom-design-toggle/v3-3b-preview-no-samples.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V3 Up front · no samples",
+      "viewport": "laptop",
+      "description": "Variation 3 before any sample: an empty print area on the shirt and a card that sends the seller to make the first sample."
+    },
+    {
+      "id": "custom-design-toggle/v3-4-turn-off",
+      "file": "design/scenes/custom-design-toggle/v3-4-turn-off.tsx",
+      "kind": "tsx",
+      "scene": "custom-design-toggle",
+      "title": "V3 Up front · change kind",
+      "viewport": "laptop",
+      "description": "Variation 3: Change on the kind line opens a dialog that makes the seller decide whether the setup and samples are kept or deleted."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-1-everyday",
+      "file": "design/scenes/custom-designs-admin-v1/v1-1-everyday.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · healthy · v1",
+      "viewport": "monitor",
+      "description": "Direction 1: order policy on top, design agent and print files folded to one line of facts, buyer messages listed with a filled sample."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-2-needs-setup",
+      "file": "design/scenes/custom-designs-admin-v1/v1-2-needs-setup.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · needs setup · v1",
+      "viewport": "monitor",
+      "description": "Direction 1 when the T3 project needs setting up and Kittl is under the reserve: a notice at the top, warnings in the folded line."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-3-advanced-open",
+      "file": "design/scenes/custom-designs-admin-v1/v1-3-advanced-open.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · design agent open · v1",
+      "viewport": "monitor",
+      "description": "Direction 1 with the design agent and print files unfolded (Fix it lands here): T3 project with Set up, providers, Kittl reserve meter, run limits."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-4-edit-message",
+      "file": "design/scenes/custom-designs-admin-v1/v1-4-edit-message.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · editing a message · v1",
+      "viewport": "monitor",
+      "description": "Direction 1 editing the Proof message in place: placeholder chips, the text, Reset to default, and the preview filled from a sample order."
+    },
+    {
+      "id": "custom-designs-admin-v1/v1-5-phone",
+      "file": "design/scenes/custom-designs-admin-v1/v1-5-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V1 Everyday first · phone · v1",
+      "viewport": "mobile",
+      "description": "Direction 1 on a phone, needing setup: the notice, then the order policy as stacked rows."
+    },
+    {
+      "id": "custom-designs-admin-v1/v2-1-healthy",
+      "file": "design/scenes/custom-designs-admin-v1/v2-1-healthy.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V2 Health first · healthy · v1",
+      "viewport": "monitor",
+      "description": "Direction 2: a health strip (T3, Kittl, Kie, print files), then buyer-facing settings left and the design agent's machinery right."
+    },
+    {
+      "id": "custom-designs-admin-v1/v2-2-needs-attention",
+      "file": "design/scenes/custom-designs-admin-v1/v2-2-needs-attention.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V2 Health first · needs attention · v1",
+      "viewport": "monitor",
+      "description": "Direction 2 when the T3 project needs setting up and Kittl is under the reserve: the strip turns red and amber, Set up sits in the agent card, Kie moves first."
+    },
+    {
+      "id": "custom-designs-admin-v1/v2-3-message-sheet",
+      "file": "design/scenes/custom-designs-admin-v1/v2-3-message-sheet.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V2 Health first · message sheet · v1",
+      "viewport": "monitor",
+      "description": "Direction 2 with the Proof message open in a side sheet: text with placeholder chips beside the filled preview, Previous and Next through the seven."
+    },
+    {
+      "id": "custom-designs-admin-v1/v2-4-phone",
+      "file": "design/scenes/custom-designs-admin-v1/v2-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V2 Health first · phone · v1",
+      "viewport": "mobile",
+      "description": "Direction 2 on a phone, needing attention: the health strip as a two-by-two grid over the buyer-facing settings."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-1-orders",
+      "file": "design/scenes/custom-designs-admin-v1/v3-1-orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · Orders · v1",
+      "viewport": "monitor",
+      "description": "Direction 3, Orders tab: the policy fields beside a picture of how an order goes and what revisions cost. The Design agent tab carries a warning."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-2-design-agent",
+      "file": "design/scenes/custom-designs-admin-v1/v3-2-design-agent.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · Design agent, no T3 project · v1",
+      "viewport": "monitor",
+      "description": "Direction 3, Design agent tab before a T3 project is chosen: the project picker open on what t3 lists, and Kittl under the reserve."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-3-buyer-messages",
+      "file": "design/scenes/custom-designs-admin-v1/v3-3-buyer-messages.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · Buyer messages, editing · v1",
+      "viewport": "monitor",
+      "description": "Direction 3, Buyer messages tab: the seven messages as numbered steps on the left, Proof open in Edit with its live preview."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-4-phone",
+      "file": "design/scenes/custom-designs-admin-v1/v3-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · phone, a message · v1",
+      "viewport": "mobile",
+      "description": "Direction 3 on a phone: the tabs as a scrolling row, the Reminder message previewed with a sample order, Edit beside it."
+    },
+    {
+      "id": "custom-designs-admin-v1/v3-5-prototype",
+      "file": "design/scenes/custom-designs-admin-v1/v3-5-prototype.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin-v1",
+      "title": "V3 Tabs · clickable · v1",
+      "viewport": "monitor",
+      "description": "The chosen direction as one clickable frame: tabs, live order policy, T3 project from none to ready, provider order, and buyer messages with a searchable common-copy file picker and editor."
+    },
+    {
+      "id": "custom-designs-admin/v1-1-everyday",
+      "file": "design/scenes/custom-designs-admin/v1-1-everyday.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · healthy",
+      "viewport": "monitor",
+      "description": "Direction 1: order policy on top, design agent and print files folded to one line of facts, buyer messages listed with a filled sample."
+    },
+    {
+      "id": "custom-designs-admin/v1-2-needs-setup",
+      "file": "design/scenes/custom-designs-admin/v1-2-needs-setup.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · needs setup",
+      "viewport": "monitor",
+      "description": "Direction 1 when the T3 project needs setting up and Kittl is under the reserve: a notice at the top, warnings in the folded line."
+    },
+    {
+      "id": "custom-designs-admin/v1-3-advanced-open",
+      "file": "design/scenes/custom-designs-admin/v1-3-advanced-open.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · design agent open",
+      "viewport": "monitor",
+      "description": "Direction 1 with the design agent and print files unfolded (Fix it lands here): T3 project with Set up, providers, Kittl reserve meter, run limits."
+    },
+    {
+      "id": "custom-designs-admin/v1-4-edit-message",
+      "file": "design/scenes/custom-designs-admin/v1-4-edit-message.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · editing a message",
+      "viewport": "monitor",
+      "description": "Direction 1 editing the Proof message in place: placeholder chips, the text, Reset to default, and the preview filled from a sample order."
+    },
+    {
+      "id": "custom-designs-admin/v1-5-phone",
+      "file": "design/scenes/custom-designs-admin/v1-5-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · phone",
+      "viewport": "mobile",
+      "description": "Direction 1 on a phone, needing setup: the notice, then the order policy as stacked rows."
+    },
+    {
+      "id": "custom-designs-admin/v2-1-healthy",
+      "file": "design/scenes/custom-designs-admin/v2-1-healthy.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · healthy",
+      "viewport": "monitor",
+      "description": "Direction 2: a health strip (T3, Kittl, Kie, print files), then buyer-facing settings left and the design agent's machinery right."
+    },
+    {
+      "id": "custom-designs-admin/v2-2-needs-attention",
+      "file": "design/scenes/custom-designs-admin/v2-2-needs-attention.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · needs attention",
+      "viewport": "monitor",
+      "description": "Direction 2 when the T3 project needs setting up and Kittl is under the reserve: the strip turns red and amber, Set up sits in the agent card, Kie moves first."
+    },
+    {
+      "id": "custom-designs-admin/v2-3-message-sheet",
+      "file": "design/scenes/custom-designs-admin/v2-3-message-sheet.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · message sheet",
+      "viewport": "monitor",
+      "description": "Direction 2 with the Proof message open in a side sheet: text with placeholder chips beside the filled preview, Previous and Next through the seven."
+    },
+    {
+      "id": "custom-designs-admin/v2-4-phone",
+      "file": "design/scenes/custom-designs-admin/v2-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · phone",
+      "viewport": "mobile",
+      "description": "Direction 2 on a phone, needing attention: the health strip as a two-by-two grid over the buyer-facing settings."
+    },
+    {
+      "id": "custom-designs-admin/v3-1-orders",
+      "file": "design/scenes/custom-designs-admin/v3-1-orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Orders",
+      "viewport": "monitor",
+      "description": "Direction 3, Orders tab: the policy fields beside a picture of how an order goes and what revisions cost. The Design agent tab carries a warning."
+    },
+    {
+      "id": "custom-designs-admin/v3-2-design-agent",
+      "file": "design/scenes/custom-designs-admin/v3-2-design-agent.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Design agent, no T3 project",
+      "viewport": "monitor",
+      "description": "Direction 3, Design agent tab before a T3 project is chosen: the project picker open on what t3 lists, and Kittl under the reserve."
+    },
+    {
+      "id": "custom-designs-admin/v3-3-buyer-messages",
+      "file": "design/scenes/custom-designs-admin/v3-3-buyer-messages.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Buyer messages, editing",
+      "viewport": "monitor",
+      "description": "Direction 3, Buyer messages tab: the seven messages as numbered steps on the left, Proof open in Edit with its live preview."
+    },
+    {
+      "id": "custom-designs-admin/v3-4-phone",
+      "file": "design/scenes/custom-designs-admin/v3-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · phone, a message",
+      "viewport": "mobile",
+      "description": "Direction 3 on a phone: the tabs as a scrolling row, the Reminder message previewed with a sample order, Edit beside it."
+    },
+    {
+      "id": "custom-designs-admin/v3-5-prototype",
+      "file": "design/scenes/custom-designs-admin/v3-5-prototype.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · clickable",
+      "viewport": "monitor",
+      "description": "The chosen direction as one clickable frame: Orders (live timeline and revision prices) and Design agent (T3 project from none to ready, provider order, Kittl reserve). Print files and buyer messages left this page."
+    },
+    {
+      "id": "custom-orders-v1/custom-listing",
+      "file": "design/scenes/custom-orders-v1/custom-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Custom listing setup · v1",
+      "viewport": "laptop",
+      "description": "The listing editor's Custom design section: prompt, style reference, buyer questions, candidate models and sample previews."
+    },
+    {
+      "id": "custom-orders-v1/custom-listing-phone",
+      "file": "design/scenes/custom-orders-v1/custom-listing-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Custom listing setup · phone · v1",
+      "viewport": "mobile",
+      "description": "The Custom design section of the listing editor on a phone."
+    },
+    {
+      "id": "custom-orders-v1/order-changes",
+      "file": "design/scenes/custom-orders-v1/order-changes.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Order · buyer asked for changes · v1",
+      "viewport": "laptop",
+      "description": "The buyer's reply was captured and classified as changes; revision 1, auto-edited with their notes, waits beside the proof they saw."
+    },
+    {
+      "id": "custom-orders-v1/order-in-printify",
+      "file": "design/scenes/custom-orders-v1/order-in-printify.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Order · approved, on hold in Printify · v1",
+      "viewport": "laptop",
+      "description": "After the buyer approved: upscale, cutout and print check done, the order waits on hold for the seller to approve it in Printify."
+    },
+    {
+      "id": "custom-orders-v1/order-needs-photo",
+      "file": "design/scenes/custom-orders-v1/order-needs-photo.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Order · needs a clearer photo · v1",
+      "viewport": "laptop",
+      "description": "The photo check found two dogs, so nothing was generated; a drafted Etsy message asks the buyer for a photo of just Maple."
+    },
+    {
+      "id": "custom-orders-v1/order-review",
+      "file": "design/scenes/custom-orders-v1/order-review.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Order · pick a proof · v1",
+      "viewport": "laptop",
+      "description": "A new custom order: the buyer's photo and text beside two generated candidates with checks, and the proof (design, mockup, message) ready to send."
+    },
+    {
+      "id": "custom-orders-v1/order-review-phone",
+      "file": "design/scenes/custom-orders-v1/order-review-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Order · pick a proof · phone · v1",
+      "viewport": "mobile",
+      "description": "The same new order on a phone: buyer facts, two candidates with the pick, checks in one line, proof and message; sending finishes on the laptop."
+    },
+    {
+      "id": "custom-orders-v1/orders",
+      "file": "design/scenes/custom-orders-v1/orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Orders · v1",
+      "viewport": "laptop",
+      "description": "Every custom order grouped by what it needs from the seller next: needs you, waiting on the buyer or a generation, and done."
+    },
+    {
+      "id": "custom-orders-v1/orders-phone",
+      "file": "design/scenes/custom-orders-v1/orders-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v1",
+      "title": "Orders · phone · v1",
+      "viewport": "mobile",
+      "description": "The Orders page on a phone: what needs you first, one stacked row per order."
+    },
+    {
+      "id": "custom-orders-v2/custom-listing",
+      "file": "design/scenes/custom-orders-v2/custom-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Custom listing setup · v2",
+      "viewport": "laptop",
+      "description": "The listing editor's Custom design section: prompt, style reference, buyer questions, candidate models and sample previews."
+    },
+    {
+      "id": "custom-orders-v2/custom-listing-phone",
+      "file": "design/scenes/custom-orders-v2/custom-listing-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Custom listing setup · phone · v2",
+      "viewport": "mobile",
+      "description": "The Custom design section of the listing editor on a phone."
+    },
+    {
+      "id": "custom-orders-v2/listings",
+      "file": "design/scenes/custom-orders-v2/listings.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Listings · kind filter · v2",
+      "viewport": "laptop",
+      "description": "The Listings page with a Kind filter (stock or custom designs), a Custom tag, each custom listing's open orders, and New listing choosing the kind."
+    },
+    {
+      "id": "custom-orders-v2/listings-phone",
+      "file": "design/scenes/custom-orders-v2/listings-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Listings · kind filter · phone · v2",
+      "viewport": "mobile",
+      "description": "Listings on a phone filtered to custom designs: a Kind switch above the status chips, Custom tag and open orders on each row."
+    },
+    {
+      "id": "custom-orders-v2/order-changes",
+      "file": "design/scenes/custom-orders-v2/order-changes.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Order · buyer asked for changes · v2",
+      "viewport": "laptop",
+      "description": "The buyer's reply was captured and classified as changes; revision 1, auto-edited with their notes, waits beside the proof they saw."
+    },
+    {
+      "id": "custom-orders-v2/order-in-printify",
+      "file": "design/scenes/custom-orders-v2/order-in-printify.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Order · approved, on hold in Printify · v2",
+      "viewport": "laptop",
+      "description": "After the buyer approved: upscale, cutout and print check done, the order waits on hold for the seller to approve it in Printify."
+    },
+    {
+      "id": "custom-orders-v2/order-needs-photo",
+      "file": "design/scenes/custom-orders-v2/order-needs-photo.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Order · needs a clearer photo · v2",
+      "viewport": "laptop",
+      "description": "The photo check found two dogs, so nothing was generated; a drafted Etsy message asks the buyer for a photo of just Maple."
+    },
+    {
+      "id": "custom-orders-v2/order-review",
+      "file": "design/scenes/custom-orders-v2/order-review.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Order · pick a proof · v2",
+      "viewport": "laptop",
+      "description": "A new custom order: the buyer's photo and text beside two generated candidates with checks, and the proof (design, mockup, message) ready to send."
+    },
+    {
+      "id": "custom-orders-v2/order-review-phone",
+      "file": "design/scenes/custom-orders-v2/order-review-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Order · pick a proof · phone · v2",
+      "viewport": "mobile",
+      "description": "The same new order on a phone: buyer facts, two candidates with the pick, checks in one line, proof and message; sending finishes on the laptop."
+    },
+    {
+      "id": "custom-orders-v2/orders",
+      "file": "design/scenes/custom-orders-v2/orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Orders · v2",
+      "viewport": "laptop",
+      "description": "Every custom order grouped by what it needs from the seller next: needs you, waiting on the buyer or a generation, and done."
+    },
+    {
+      "id": "custom-orders-v2/orders-phone",
+      "file": "design/scenes/custom-orders-v2/orders-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v2",
+      "title": "Orders · phone · v2",
+      "viewport": "mobile",
+      "description": "The Orders page on a phone: what needs you first, one stacked row per order."
+    },
+    {
+      "id": "custom-orders-v3/custom-listing",
+      "file": "design/scenes/custom-orders-v3/custom-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Custom listing setup · v3",
+      "viewport": "laptop",
+      "description": "The listing editor's Custom design section: prompt, style reference, buyer questions, candidate models and sample previews."
+    },
+    {
+      "id": "custom-orders-v3/custom-listing-phone",
+      "file": "design/scenes/custom-orders-v3/custom-listing-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Custom listing setup · phone · v3",
+      "viewport": "mobile",
+      "description": "The Custom design section of the listing editor on a phone."
+    },
+    {
+      "id": "custom-orders-v3/listings",
+      "file": "design/scenes/custom-orders-v3/listings.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Listings · kind filter · v3",
+      "viewport": "laptop",
+      "description": "The Listings page with a Kind filter (stock or custom designs), a Custom tag, each custom listing's open orders, and New listing choosing the kind."
+    },
+    {
+      "id": "custom-orders-v3/listings-phone",
+      "file": "design/scenes/custom-orders-v3/listings-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Listings · kind filter · phone · v3",
+      "viewport": "mobile",
+      "description": "Listings on a phone filtered to custom designs: a Kind switch above the status chips, Custom tag and open orders on each row."
+    },
+    {
+      "id": "custom-orders-v3/order-review-phone",
+      "file": "design/scenes/custom-orders-v3/order-review-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Order · pick a proof · phone · v3",
+      "viewport": "mobile",
+      "description": "The same new order on a phone: buyer facts, two candidates with the pick, proof and message; sending finishes on the laptop."
+    },
+    {
+      "id": "custom-orders-v3/order-states",
+      "file": "design/scenes/custom-orders-v3/order-states.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Order statuses · v3",
+      "viewport": "laptop",
+      "description": "Proposed seller-facing order statuses: what each means, what moves an order in and out, and who acts. For review before the build.",
+      "intent": "spec",
+      "contentWidth": 1280
+    },
+    {
+      "id": "custom-orders-v3/order/a-workbench",
+      "file": "design/scenes/custom-orders-v3/order/a-workbench.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "note": "**Three takes on one order page.** Each variation uses the same parts: header, stepper, Next card, design and mockup, buyer, and five tools. They differ in how the tools open.\n\n| | A · drawers | B · timeline | C · tabs |\n|---|---|---|---|\n| Page body | Design + mockup, Next card, buyer | Timeline of messages and app steps, Next pinned at the end | Next bar, then one tab per tool |\n| Tools open | Drawer from the right, page stays visible | Dialog over the page | Full-width tab |\n| Conversation | A drawer, plus \"Latest\" on the page | *Is* the page | A tab |\n| Best when | You mostly glance and act | The story of the order matters most | You work inside one tool for a while |\n\nStatus picks C's opening tab, e.g. Proof sent opens Conversation.",
+      "title": "Order · A · summary + tool drawers · v3",
+      "viewport": "laptop",
+      "description": "One summary layout for every status: design and mockup on the left, the next step and buyer on the right. Tools slide in from the right as drawers.",
+      "variantGroup": "custom-orders-v3/order",
+      "variant": "a"
+    },
+    {
+      "id": "custom-orders-v3/order/b-timeline",
+      "file": "design/scenes/custom-orders-v3/order/b-timeline.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Order · B · timeline spine · v3",
+      "viewport": "laptop",
+      "description": "The order is its timeline: Etsy messages, how each was classified, and every app step, with the next step pinned at the end. Tools open as a dialog.",
+      "variantGroup": "custom-orders-v3/order",
+      "variant": "b"
+    },
+    {
+      "id": "custom-orders-v3/order/c-tabs",
+      "file": "design/scenes/custom-orders-v3/order/c-tabs.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Order · C · tool tabs · v3",
+      "viewport": "laptop",
+      "description": "Same header, stepper and next-step bar in every status; the body is tabs, one per tool, and the status picks which tab opens first.",
+      "variantGroup": "custom-orders-v3/order",
+      "variant": "c"
+    },
+    {
+      "id": "custom-orders-v3/orders",
+      "file": "design/scenes/custom-orders-v3/orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Custom orders · v3",
+      "viewport": "laptop",
+      "description": "Every order on a custom listing, grouped by what it needs next: needs you, waiting, and done. Any row opens the order page."
+    },
+    {
+      "id": "custom-orders-v3/orders-phone",
+      "file": "design/scenes/custom-orders-v3/orders-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v3",
+      "title": "Custom orders · phone · v3",
+      "viewport": "mobile",
+      "description": "The Custom orders page on a phone: what needs you first, one stacked row per order."
+    },
+    {
+      "id": "custom-orders-v4/custom-listing",
+      "file": "design/scenes/custom-orders-v4/custom-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Custom listing setup · v4",
+      "viewport": "laptop",
+      "description": "The listing editor's Custom design section: prompt, style reference, buyer questions, proof mockup, candidate models and sample previews."
+    },
+    {
+      "id": "custom-orders-v4/custom-listing-phone",
+      "file": "design/scenes/custom-orders-v4/custom-listing-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Custom listing setup · phone · v4",
+      "viewport": "mobile",
+      "description": "The Custom design section of the listing editor on a phone."
+    },
+    {
+      "id": "custom-orders-v4/listings",
+      "file": "design/scenes/custom-orders-v4/listings.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Listings · kind filter · v4",
+      "viewport": "laptop",
+      "description": "The Listings page with a Kind filter (stock or custom designs), a Custom tag, each custom listing's open orders, and New listing choosing the kind."
+    },
+    {
+      "id": "custom-orders-v4/listings-phone",
+      "file": "design/scenes/custom-orders-v4/listings-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Listings · kind filter · phone · v4",
+      "viewport": "mobile",
+      "description": "Listings on a phone filtered to custom designs: a Kind switch above the status chips, Custom tag and open orders on each row."
+    },
+    {
+      "id": "custom-orders-v4/order",
+      "file": "design/scenes/custom-orders-v4/order.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Order · v4",
+      "viewport": "laptop",
+      "description": "One order page for every status: design, mockup and tools on the left; the timeline on the right opens at the newest, with the Next card pinned under it. Tools open as dialogs."
+    },
+    {
+      "id": "custom-orders-v4/order-review-phone",
+      "file": "design/scenes/custom-orders-v4/order-review-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Order · pick a proof · phone · v4",
+      "viewport": "mobile",
+      "description": "The same new order on a phone: buyer facts, two candidates with the pick, proof and message; sending finishes on the laptop."
+    },
+    {
+      "id": "custom-orders-v4/order-states",
+      "file": "design/scenes/custom-orders-v4/order-states.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Order statuses · v4",
+      "viewport": "laptop",
+      "description": "Proposed seller-facing order statuses: what each means, what moves an order in and out, and who acts. For review before the build.",
+      "intent": "spec",
+      "contentWidth": 1280
+    },
+    {
+      "id": "custom-orders-v4/orders",
+      "file": "design/scenes/custom-orders-v4/orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Custom orders · v4",
+      "viewport": "laptop",
+      "description": "Every order on a custom listing, grouped by what it needs next: needs you, waiting, and done. Any row opens the order page."
+    },
+    {
+      "id": "custom-orders-v4/orders-phone",
+      "file": "design/scenes/custom-orders-v4/orders-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v4",
+      "title": "Custom orders · phone · v4",
+      "viewport": "mobile",
+      "description": "The Custom orders page on a phone: what needs you first, one stacked row per order."
+    },
+    {
+      "id": "custom-orders-v5/custom-listing",
+      "file": "design/scenes/custom-orders-v5/custom-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Custom listing setup · v5",
+      "viewport": "laptop",
+      "description": "The listing editor's Custom design section: prompt, style reference, buyer questions, proof mockup, candidate models and sample previews."
+    },
+    {
+      "id": "custom-orders-v5/custom-listing-phone",
+      "file": "design/scenes/custom-orders-v5/custom-listing-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Custom listing setup · phone · v5",
+      "viewport": "mobile",
+      "description": "The Custom design section of the listing editor on a phone."
+    },
+    {
+      "id": "custom-orders-v5/listings",
+      "file": "design/scenes/custom-orders-v5/listings.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Listings · kind filter · v5",
+      "viewport": "laptop",
+      "description": "The Listings page with a Kind filter (stock or custom designs), a Custom tag, each custom listing's open orders, and New listing choosing the kind."
+    },
+    {
+      "id": "custom-orders-v5/listings-phone",
+      "file": "design/scenes/custom-orders-v5/listings-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Listings · kind filter · phone · v5",
+      "viewport": "mobile",
+      "description": "Listings on a phone filtered to custom designs: a Kind switch above the status chips, Custom tag and open orders on each row."
+    },
+    {
+      "id": "custom-orders-v5/order",
+      "file": "design/scenes/custom-orders-v5/order.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Order · v5",
+      "viewport": "laptop",
+      "description": "One order page for every status: design and mockup on the left, each with an Edit button that opens its tool as a dialog; the Next card and the timeline (opened at the newest) on the right."
+    },
+    {
+      "id": "custom-orders-v5/order-review-phone",
+      "file": "design/scenes/custom-orders-v5/order-review-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Order · pick a proof · phone · v5",
+      "viewport": "mobile",
+      "description": "The same new order on a phone: buyer facts, two candidates with the pick, proof and message; sending finishes on the laptop."
+    },
+    {
+      "id": "custom-orders-v5/order-states",
+      "file": "design/scenes/custom-orders-v5/order-states.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Order statuses · v5",
+      "viewport": "laptop",
+      "description": "Proposed seller-facing order statuses: what each means, what moves an order in and out, and who acts. For review before the build.",
+      "intent": "spec",
+      "contentWidth": 1280
+    },
+    {
+      "id": "custom-orders-v5/orders",
+      "file": "design/scenes/custom-orders-v5/orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Custom orders · v5",
+      "viewport": "laptop",
+      "description": "Every order on a custom listing, grouped by what it needs next: needs you, waiting, and done. Any row opens the order page."
+    },
+    {
+      "id": "custom-orders-v5/orders-phone",
+      "file": "design/scenes/custom-orders-v5/orders-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v5",
+      "title": "Custom orders · phone · v5",
+      "viewport": "mobile",
+      "description": "The Custom orders page on a phone: what needs you first, one stacked row per order."
+    },
+    {
+      "id": "custom-orders-v6/custom-listing",
+      "file": "design/scenes/custom-orders-v6/custom-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Custom listing setup · v6",
+      "viewport": "laptop",
+      "description": "The listing editor's Custom design section: prompt, style reference, buyer questions, proof mockup, candidate models and sample previews."
+    },
+    {
+      "id": "custom-orders-v6/custom-listing-phone",
+      "file": "design/scenes/custom-orders-v6/custom-listing-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Custom listing setup · phone · v6",
+      "viewport": "mobile",
+      "description": "The Customisation section of the listing editor on a phone."
+    },
+    {
+      "id": "custom-orders-v6/listing/a-sections",
+      "file": "design/scenes/custom-orders-v6/listing/a-sections.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "note": "**Customisation tab, three simplifications**\n\nAll three have the same five parts and use the same pieces: Style, Buyer questions, Models, Proof mockup, Sample previews.\n\n- **Style:** the prompt is now a short style brief. The design skill covers the technical rules.\n- **Removed:** garment and processing. Garment is on Variants; processing moves to a shop setting.\n- **Add question:** works in play mode.\n\n| | A · one column | B · guided steps | C · brief + live samples |\n|---|---|---|---|\n| Layout | Numbered sections, one open at a time | Checklist on the left, one step fills the page | Inputs in a narrow left column, samples large on the right |\n| Closed parts | One-line summary | Summary under each step | Always open; mockup is a dialog |\n| Best when | Editing one thing on a live listing | Setting up a new style from scratch | Tuning the brief by looking at results |",
+      "title": "Listing editor · A · one column · v6",
+      "viewport": "laptop",
+      "description": "Customisation tab as one column of five numbered sections. One opens at a time; closed ones show a one-line summary.",
+      "variantGroup": "custom-orders-v6/listing",
+      "variant": "a"
+    },
+    {
+      "id": "custom-orders-v6/listing/b-steps",
+      "file": "design/scenes/custom-orders-v6/listing/b-steps.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Listing editor · B · guided steps · v6",
+      "viewport": "laptop",
+      "description": "Customisation tab as five steps with a checklist on the left. One step fills the page, with Back and Next.",
+      "variantGroup": "custom-orders-v6/listing",
+      "variant": "b"
+    },
+    {
+      "id": "custom-orders-v6/listing/c-preview",
+      "file": "design/scenes/custom-orders-v6/listing/c-preview.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Listing editor · C · brief + live samples · v6",
+      "viewport": "laptop",
+      "description": "Customisation tab with the inputs in a narrow left column and sample designs large on the right, so every change is checked by looking. Proof mockup opens as a dialog.",
+      "variantGroup": "custom-orders-v6/listing",
+      "variant": "c"
+    },
+    {
+      "id": "custom-orders-v6/listings",
+      "file": "design/scenes/custom-orders-v6/listings.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Listings · kind filter · v6",
+      "viewport": "laptop",
+      "description": "The Listings page with a Kind filter (stock or custom designs), a Custom tag, each custom listing's open orders, and New listing choosing the kind."
+    },
+    {
+      "id": "custom-orders-v6/listings-phone",
+      "file": "design/scenes/custom-orders-v6/listings-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Listings · kind filter · phone · v6",
+      "viewport": "mobile",
+      "description": "Listings on a phone filtered to custom designs: a Kind switch above the status chips, Custom tag and open orders on each row."
+    },
+    {
+      "id": "custom-orders-v6/order",
+      "file": "design/scenes/custom-orders-v6/order.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Order · v6",
+      "viewport": "laptop",
+      "description": "One order page for every status: design and mockup on the left, each with an Edit button that opens its tool as a dialog; the Next card and the timeline (opened at the newest) on the right."
+    },
+    {
+      "id": "custom-orders-v6/order-review-phone",
+      "file": "design/scenes/custom-orders-v6/order-review-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Order · pick a proof · phone · v6",
+      "viewport": "mobile",
+      "description": "The same new order on a phone: buyer facts, two candidates with the pick, proof and message; sending finishes on the laptop."
+    },
+    {
+      "id": "custom-orders-v6/order-states",
+      "file": "design/scenes/custom-orders-v6/order-states.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Order statuses · v6",
+      "viewport": "laptop",
+      "description": "Proposed seller-facing order statuses: what each means, what moves an order in and out, and who acts. For review before the build.",
+      "intent": "spec",
+      "contentWidth": 1280
+    },
+    {
+      "id": "custom-orders-v6/orders",
+      "file": "design/scenes/custom-orders-v6/orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Custom orders · v6",
+      "viewport": "laptop",
+      "description": "Every order on a custom listing, grouped by what it needs next: needs you, waiting, and done. Any row opens the order page."
+    },
+    {
+      "id": "custom-orders-v6/orders-phone",
+      "file": "design/scenes/custom-orders-v6/orders-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v6",
+      "title": "Custom orders · phone · v6",
+      "viewport": "mobile",
+      "description": "The Custom orders page on a phone: what needs you first, one stacked row per order."
+    },
+    {
+      "id": "custom-orders-v7/custom-listing",
+      "file": "design/scenes/custom-orders-v7/custom-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Custom listing setup · v7",
+      "viewport": "laptop",
+      "description": "The listing editor's Custom design section: prompt, style reference, buyer questions, proof mockup, candidate models and sample previews."
+    },
+    {
+      "id": "custom-orders-v7/custom-listing-phone",
+      "file": "design/scenes/custom-orders-v7/custom-listing-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Custom listing setup · phone · v7",
+      "viewport": "mobile",
+      "description": "The Customisation section of the listing editor on a phone."
+    },
+    {
+      "id": "custom-orders-v7/listing/d-bands",
+      "file": "design/scenes/custom-orders-v7/listing/d-bands.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "note": "**Customisation tab, round 2: one page, inputs then outputs**\n\nAll three use the same order: **Inputs** (1 Buyer questions, 2 Style) then **Outputs** (3 Proofs per order, 4 Proof mockup, 5 Samples).\n\n- **Samples:** a compact strip; click one to see its proofs and its answers.\n- **Add sample:** asks every current buyer question, so a new question adds a field.\n- **Run:** a design agent run, with a budget, a working state and the agent session link.\n\n| | D · bands | E · spec sheet | F · recipe |\n|---|---|---|---|\n| Shape | Inputs band flows down into an Outputs band | Numbered rows under Inputs and Outputs headings | Pinned pipeline across the top, sections stacked below |\n| Samples | Slim tray pinned to the bottom of the window | Dock on the right that stays in view | Last section, strip at its bottom |\n| Proof mockup | Summary, picker in a dialog | Picker inline | Picker inline |\n| Add sample | Dialog | Replaces the dock | Inline in the section |\n| Best when | Seeing samples while editing anything | Editing field by field next to a live preview | Reading the setup as a story and jumping to a step |",
+      "title": "Listing editor · D · input and output bands · v7",
+      "viewport": "laptop",
+      "description": "Customisation on one page as two bands: Inputs (questions, style) flow into Outputs (proofs per order, proof mockup). Samples sit in a tray pinned to the bottom of the window.",
+      "variantGroup": "custom-orders-v7/listing",
+      "variant": "d"
+    },
+    {
+      "id": "custom-orders-v7/listing/e-spec-sheet",
+      "file": "design/scenes/custom-orders-v7/listing/e-spec-sheet.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Listing editor · E · spec sheet with sample dock · v7",
+      "viewport": "laptop",
+      "description": "Customisation as a numbered spec sheet under Inputs and Outputs headings, with a sample dock on the right that stays in view: run, the selected sample's proofs and answers, and the strip.",
+      "variantGroup": "custom-orders-v7/listing",
+      "variant": "e"
+    },
+    {
+      "id": "custom-orders-v7/listing/f-recipe",
+      "file": "design/scenes/custom-orders-v7/listing/f-recipe.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Listing editor · F · recipe pipeline · v7",
+      "viewport": "laptop",
+      "description": "Customisation as a recipe: a pinned pipeline (Buyer gives, In this style, Each order gets, Proofs look like, Try it) sums up each step and jumps to it; the steps stack below with the sample strip last.",
+      "variantGroup": "custom-orders-v7/listing",
+      "variant": "f"
+    },
+    {
+      "id": "custom-orders-v7/listings",
+      "file": "design/scenes/custom-orders-v7/listings.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Listings · kind filter · v7",
+      "viewport": "laptop",
+      "description": "The Listings page with a Kind filter (stock or custom designs), a Custom tag, each custom listing's open orders, and New listing choosing the kind."
+    },
+    {
+      "id": "custom-orders-v7/listings-phone",
+      "file": "design/scenes/custom-orders-v7/listings-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Listings · kind filter · phone · v7",
+      "viewport": "mobile",
+      "description": "Listings on a phone filtered to custom designs: a Kind switch above the status chips, Custom tag and open orders on each row."
+    },
+    {
+      "id": "custom-orders-v7/order",
+      "file": "design/scenes/custom-orders-v7/order.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Order · v7",
+      "viewport": "laptop",
+      "description": "One order page for every status: design and mockup on the left, each with an Edit button that opens its tool as a dialog; the Next card and the timeline (opened at the newest) on the right."
+    },
+    {
+      "id": "custom-orders-v7/order-review-phone",
+      "file": "design/scenes/custom-orders-v7/order-review-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Order · pick a proof · phone · v7",
+      "viewport": "mobile",
+      "description": "The same new order on a phone: buyer facts, two candidates with the pick, proof and message; sending finishes on the laptop."
+    },
+    {
+      "id": "custom-orders-v7/order-states",
+      "file": "design/scenes/custom-orders-v7/order-states.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Order statuses · v7",
+      "viewport": "laptop",
+      "description": "Proposed seller-facing order statuses: what each means, what moves an order in and out, and who acts. For review before the build.",
+      "intent": "spec",
+      "contentWidth": 1280
+    },
+    {
+      "id": "custom-orders-v7/orders",
+      "file": "design/scenes/custom-orders-v7/orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Custom orders · v7",
+      "viewport": "laptop",
+      "description": "Every order on a custom listing, grouped by what it needs next: needs you, waiting, and done. Any row opens the order page."
+    },
+    {
+      "id": "custom-orders-v7/orders-phone",
+      "file": "design/scenes/custom-orders-v7/orders-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v7",
+      "title": "Custom orders · phone · v7",
+      "viewport": "mobile",
+      "description": "The Custom orders page on a phone: what needs you first, one stacked row per order."
+    },
+    {
+      "id": "custom-orders-v8/custom-listing",
+      "file": "design/scenes/custom-orders-v8/custom-listing.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Custom listing setup · v8",
+      "viewport": "laptop",
+      "description": "The listing's Customisation tab as a spec sheet: Inputs (buyer questions, style), Outputs (proofs per order, proof mockup), and a samples panel that stays in view."
+    },
+    {
+      "id": "custom-orders-v8/custom-listing-phone",
+      "file": "design/scenes/custom-orders-v8/custom-listing-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Custom listing setup · phone · v8",
+      "viewport": "mobile",
+      "description": "The Customisation section of the listing editor on a phone."
+    },
+    {
+      "id": "custom-orders-v8/listings",
+      "file": "design/scenes/custom-orders-v8/listings.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Listings · kind filter · v8",
+      "viewport": "laptop",
+      "description": "The Listings page with a Kind filter (stock or custom designs), a Custom tag, each custom listing's open orders, and New listing choosing the kind."
+    },
+    {
+      "id": "custom-orders-v8/listings-phone",
+      "file": "design/scenes/custom-orders-v8/listings-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Listings · kind filter · phone · v8",
+      "viewport": "mobile",
+      "description": "Listings on a phone filtered to custom designs: a Kind switch above the status chips, Custom tag and open orders on each row."
+    },
+    {
+      "id": "custom-orders-v8/order",
+      "file": "design/scenes/custom-orders-v8/order.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Order · v8",
+      "viewport": "laptop",
+      "description": "One order page for every status: design and mockup on the left, each with an Edit button that opens its tool as a dialog; the Next card and the timeline (opened at the newest) on the right."
+    },
+    {
+      "id": "custom-orders-v8/order-review-phone",
+      "file": "design/scenes/custom-orders-v8/order-review-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Order · pick a proof · phone · v8",
+      "viewport": "mobile",
+      "description": "The same new order on a phone: buyer facts, two candidates with the pick, proof and message; sending finishes on the laptop."
+    },
+    {
+      "id": "custom-orders-v8/order-states",
+      "file": "design/scenes/custom-orders-v8/order-states.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Order statuses · v8",
+      "viewport": "laptop",
+      "description": "Proposed seller-facing order statuses: what each means, what moves an order in and out, and who acts. For review before the build.",
+      "intent": "spec",
+      "contentWidth": 1280
+    },
+    {
+      "id": "custom-orders-v8/orders",
+      "file": "design/scenes/custom-orders-v8/orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Custom orders · v8",
+      "viewport": "laptop",
+      "description": "Every order on a custom listing, grouped by what it needs next: needs you, waiting, and done. Any row opens the order page."
+    },
+    {
+      "id": "custom-orders-v8/orders-phone",
+      "file": "design/scenes/custom-orders-v8/orders-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders-v8",
+      "title": "Custom orders · phone · v8",
+      "viewport": "mobile",
+      "description": "The Custom orders page on a phone: what needs you first, one stacked row per order."
+    },
+    {
+      "id": "custom-orders/desktop",
+      "file": "design/scenes/custom-orders/desktop.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders",
+      "title": "Custom designs · desktop",
+      "viewport": "laptop",
+      "description": "The whole custom-designs flow on a laptop, clickable in this one frame: Custom orders, each order (prototype strip switches status), the Etsy extension, Listings and the custom listing setup."
+    },
+    {
+      "id": "custom-orders/order-states",
+      "file": "design/scenes/custom-orders/order-states.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders",
+      "title": "Order statuses",
+      "viewport": "laptop",
+      "description": "Proposed seller-facing order statuses: what each means, what moves an order in and out, and who acts. For review before the build.",
+      "intent": "spec",
+      "contentWidth": 1280
+    },
+    {
+      "id": "custom-orders/phone",
+      "file": "design/scenes/custom-orders/phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders",
+      "title": "Custom designs · phone",
+      "viewport": "mobile",
+      "description": "The custom-designs flow on a phone held upright, clickable in this one frame: Custom orders, an order, Listings and the custom listing setup."
+    },
+    {
+      "id": "custom-orders/phone-landscape",
+      "file": "design/scenes/custom-orders/phone-landscape.tsx",
+      "kind": "tsx",
+      "scene": "custom-orders",
+      "title": "Custom designs · phone landscape",
+      "viewport": "phone-landscape",
+      "description": "The custom-designs flow on a phone on its side (844 × 390), clickable in this one frame, with the app's landscape phone styles."
+    },
+    {
       "id": "demo/dark",
       "file": "design/scenes/demo/dark.tsx",
       "kind": "tsx",
@@ -2034,6 +3666,105 @@
       "title": "Header · Open in menu",
       "viewport": "laptop",
       "description": "The Open in dropdown open: Etsy and Printify, each shown only when the listing has an id there."
+    },
+    {
+      "id": "etsy-extension-v1/popup",
+      "file": "design/scenes/etsy-extension-v1/popup.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension-v1",
+      "title": "Extension popup · v1",
+      "viewport": "laptop",
+      "description": "The toolbar popup: app connection, last hourly check and its result, and a manual check."
+    },
+    {
+      "id": "etsy-extension-v1/proof-inserted",
+      "file": "design/scenes/etsy-extension-v1/proof-inserted.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension-v1",
+      "title": "Etsy conversation · proof inserted · v1",
+      "viewport": "laptop",
+      "description": "After Insert proof: images attached and message filled; the seller reviews and presses Send."
+    },
+    {
+      "id": "etsy-extension-v1/proof-ready",
+      "file": "design/scenes/etsy-extension-v1/proof-ready.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension-v1",
+      "title": "Etsy conversation · proof ready · v1",
+      "viewport": "laptop",
+      "description": "The assist panel on an Etsy conversation for a custom order whose proof is ready to insert."
+    },
+    {
+      "id": "etsy-extension-v1/reply-captured",
+      "file": "design/scenes/etsy-extension-v1/reply-captured.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension-v1",
+      "title": "Etsy conversation · reply captured · v1",
+      "viewport": "laptop",
+      "description": "The buyer replied; the panel shows the captured reply and how the app classified it."
+    },
+    {
+      "id": "etsy-extension-v2/popup",
+      "file": "design/scenes/etsy-extension-v2/popup.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension-v2",
+      "title": "Extension popup · v2",
+      "viewport": "laptop",
+      "description": "The toolbar popup: app connection, last hourly check and its result, and a manual check."
+    },
+    {
+      "id": "etsy-extension-v2/proof-inserted",
+      "file": "design/scenes/etsy-extension-v2/proof-inserted.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension-v2",
+      "title": "Etsy conversation · proof inserted · v2",
+      "viewport": "laptop",
+      "description": "After Insert proof: images attached and message filled; the seller reviews and presses Send."
+    },
+    {
+      "id": "etsy-extension-v2/proof-ready",
+      "file": "design/scenes/etsy-extension-v2/proof-ready.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension-v2",
+      "title": "Etsy conversation · proof ready · v2",
+      "viewport": "laptop",
+      "description": "The assist panel on an Etsy conversation for a custom order whose proof is ready to insert."
+    },
+    {
+      "id": "etsy-extension-v2/reply-captured",
+      "file": "design/scenes/etsy-extension-v2/reply-captured.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension-v2",
+      "title": "Etsy conversation · reply captured · v2",
+      "viewport": "laptop",
+      "description": "Marco replied to his proof; the panel shows the captured reply and how the app classified it."
+    },
+    {
+      "id": "etsy-extension/extension",
+      "file": "design/scenes/etsy-extension/extension.tsx",
+      "kind": "tsx",
+      "scene": "etsy-extension",
+      "title": "Etsy extension",
+      "viewport": "laptop",
+      "description": "The Studio assist extension on Etsy in Chrome, clickable in this one frame: proof ready → Insert proof → Send, Marco's captured reply, the toolbar popup, and Open order in app."
+    },
+    {
+      "id": "listing-buyer-messages/phone",
+      "file": "design/scenes/listing-buyer-messages/phone.tsx",
+      "kind": "tsx",
+      "scene": "listing-buyer-messages",
+      "title": "Listing buyer messages · phone",
+      "viewport": "mobile",
+      "description": "The same clickable Buyer messages tab on a phone: the list first, a message a tap away."
+    },
+    {
+      "id": "listing-buyer-messages/prototype",
+      "file": "design/scenes/listing-buyer-messages/prototype.tsx",
+      "kind": "tsx",
+      "scene": "listing-buyer-messages",
+      "title": "Listing buyer messages · clickable",
+      "viewport": "monitor",
+      "description": "A custom listing's Buyer messages tab, clickable: each message's text from a common-copy file or written for this listing, with question placeholders and the samples as preview orders."
     },
     {
       "id": "listing-seo-lofi-v1/description-source",

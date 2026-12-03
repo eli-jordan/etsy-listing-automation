@@ -75,3 +75,27 @@ shop once per run, and a name or terms miss refuses the listing instead of
 choosing another resource. See
 [shopcatalog.py](../../src/etsy_listings/core/clients/etsy/shopcatalog.py) and the
 [Etsy specification](../features/etsy-listing-20260910/spec.md).
+
+## Custom listings
+
+`kind: custom` makes a design for each order from the listing's `custom:`
+block; a listing without `kind` is `stock`. The kind is never inferred from
+the block, so `kind: custom` without `custom:`, or `custom:` on a stock
+listing, is an issue on the editor's Customisation tab rather than a silent
+stock listing. `style_reference` is a path reference resolved like `design`.
+`proof_mockup.position` has the shape of a `template_positions` entry, and
+without it proofs use the template's own geometry. `proofs` defaults to one
+`nano-banana-2.1` and one `gpt-image-2` row.
+
+The Customisation tab also refuses more than five questions or more than one
+photo question, a `{placeholder}` in the brief that no question `fills`, a
+style reference or proof mockup template that does not exist, fewer than one
+or more than four proof rows, and a model the design skill cannot run. The
+reply and print-anyway hours are shop-wide in `settings.yaml`'s `custom_designs:`
+section, as is the default `common-copy/` file for each buyer message.
+`custom.messages.<kind>` overrides one for this listing: `{ref: common-copy/...}`
+names another `buyer-message` file, `{text: ...}` is text written for the listing,
+which may use its text and choice questions' `fills` as placeholders. See
+[custom_listing.py](../../src/etsy_listings/core/config/custom_listing.py),
+[custom_designs.py](../../src/etsy_listings/core/config/custom_designs.py) and
+the [technical design](../features/customizable-designs-20261201/technical-design.md).

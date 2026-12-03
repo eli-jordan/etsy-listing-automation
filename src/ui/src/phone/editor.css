@@ -471,6 +471,12 @@
     aspect-ratio: 1;
   }
 
+  /* A finger-sized picker: the tile's label sits above it. */
+  .rtile__sample {
+    min-height: 36px;
+    font-size: 13px;
+  }
+
   /* Too small for a finger, and under the tile's labels: a phone removes
      from the selected tile's bar under the reel. */
   .rtile__x {
@@ -1083,5 +1089,81 @@
 
   .page-head--editor > .page-head__actions:has(.review-btn) .btn {
     width: 100%;
+  }
+}
+
+/* — Phone: the design switch, the per-order summary and the samples the preview prints —
+   The switch takes the full width with its hint under it; the summary's button gets a line
+   of its own; the sample chips shrink to fit four to a row (a sideways scroll would fight the
+   tab swipe). */
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .design-source__head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+  }
+
+  .design-source__head > .design-source__seg {
+    display: flex;
+  }
+
+  .design-source__head .design-source__opt {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 var(--space-2);
+  }
+
+  .design-source__summary {
+    flex-wrap: wrap;
+  }
+
+  .design-source__summary > .btn-like {
+    flex: 1 0 100%;
+    justify-content: center;
+    min-height: 44px;
+  }
+}
+
+/* — Sideways phone: the design switch on one row —
+   Beside its hint, so the tabs stay on the first screen under the issues banner. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .design-source__head {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  .design-source__head > .design-source__seg {
+    display: inline-flex;
+  }
+
+  .design-source__head .design-source__opt {
+    flex: none;
+    min-height: 40px;
+  }
+
+  .design-source__hint {
+    font-size: 12px;
+  }
+}
+
+/* — the Buyer messages tab: one column, thumb-sized rows — */
+@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  .bm-detail {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .bm-split,
+  .bm-source {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bm-shared {
+    flex-wrap: wrap;
+  }
+
+  .bm-item {
+    min-height: 44px;
   }
 }

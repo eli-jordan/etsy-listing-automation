@@ -2,12 +2,15 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../../api/listings";
+import * as ordersApi from "../../api/orders";
 import * as runsApi from "../../api/runs";
 import { EditableName } from "../../components/EditableName";
 import { DashboardPage } from "../DashboardPage";
 import { ListingsPage } from "../ListingsPage";
 import { resetLoadedListingsForTests } from "../loadedListings";
 import { PHONE_QUERY } from "../../phone/usePhone";
+import { must } from "../../test/helpers";
+import { orderRow } from "../../test/orders";
 import type { ListingSummary } from "../../types";
 import { PhoneStatusChips } from "./PhoneListingList";
 import { rowActions } from "./rowActions";
@@ -20,6 +23,7 @@ function summary(over: Partial<ListingSummary> & { name: string }): ListingSumma
     garment_profile: "comfort-colors-1717",
     design: "take-a-hike",
     colour_count: 2,
+    kind: "stock",
     status: "draft",
     issue_counts: { block: 0, warn: 0 },
     gestures: [],
@@ -134,6 +138,77 @@ describe("ListingsPage on a phone", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     fireEvent.click(within(list).getByText("draft-shirt"));
     expect(await screen.findByText("editor for draft-shirt")).toBeTruthy();
+  });
+
+  it("tags a custom listing's row Custom", async () => {
+    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+      needs_you: 0,
+      synced_at: null,
+      extension_alert: null,
+      orders: [],
+    });
+    vi.mocked(listingsApi.listListings).mockResolvedValue([
+      ...LISTINGS,
+      summary({ name: "pet-portrait", kind: "custom" }),
+    ]);
+    renderAt("/listings");
+
+    const list = await screen.findByRole("list", { name: "Listings" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(within(must(rows[3])).getByText("Custom")).toBeInTheDocument();
+    expect(within(must(rows[0])).queryByText("Custom")).toBeNull();
+  });
+
+  it("gives a custom listing with open orders an orders line that opens Custom orders", async () => {
+    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+      needs_you: 1,
+      synced_at: null,
+      extension_alert: null,
+      orders: [
+        orderRow({ listing: "pet-portrait", group: "needs_you" }),
+        orderRow({ receipt: 2, listing: "pet-portrait", group: "waiting" }),
+      ],
+    });
+    vi.mocked(listingsApi.listListings).mockResolvedValue([
+      ...LISTINGS,
+      summary({ name: "pet-portrait", kind: "custom" }),
+    ]);
+    renderAt("/listings");
+
+    const list = await screen.findByRole("list", { name: "Listings" });
+    const custom = must(within(list).getAllByRole("listitem")[3]);
+    const link = await within(custom).findByRole("button", { name: "2 orders · 1 need you" });
+    expect(
+      within(must(within(list).getAllByRole("listitem")[0])).queryByText(/orders?/),
+    ).toBeNull();
+
+    fireEvent.click(link);
+
+    expect(screen.getByLabelText("address")).toHaveTextContent("?listing=pet-portrait");
+  });
+
+  it("filters by kind with an All, Stock, Custom switch kept in the address", async () => {
+    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+      needs_you: 0,
+      synced_at: null,
+      extension_alert: null,
+      orders: [],
+    });
+    vi.mocked(listingsApi.listListings).mockResolvedValue([
+      ...LISTINGS,
+      summary({ name: "pet-portrait", kind: "custom" }),
+    ]);
+    renderAt("/listings");
+    const list = await screen.findByRole("list", { name: "Listings" });
+
+    fireEvent.click(
+      within(screen.getByRole("radiogroup", { name: "Kind" })).getByRole("radio", {
+        name: "Custom",
+      }),
+    );
+
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("pet-portrait")).toBeInTheDocument();
   });
 
   it("puts a row's actions in a sheet, and an action runs the gesture", async () => {

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from typing import override
+from typing import Literal, override
 
 from etsy_listings.core.clients.printify.models import (
     Blueprint,
@@ -18,8 +18,21 @@ from etsy_listings.core.clients.printify.models import (
     UsdCents,
     VariantSet,
 )
+from etsy_listings.core.clients.printify.orders import (
+    Order,
+    OrderCreateUncertainError,
+    OrderLineItem,
+    OrderMetadata,
+    OrderSpec,
+    PrintifyOrderClient,
+    Shipment,
+)
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
-from etsy_listings.core.clients.printify.transport import PrintifyAuthError
+from etsy_listings.core.clients.printify.transport import (
+    HTTP_NOT_FOUND,
+    PrintifyApiError,
+    PrintifyAuthError,
+)
 
 
 class FakeCatalogClient(CatalogClient):
@@ -124,7 +137,13 @@ class FakePrintifyClient(PrintifyClient):
         """Content-addressed like the real one, so a needless re-upload shows."""
         upload_id = hashlib.sha256(contents).hexdigest()[:24]
         self.uploads[upload_id] = contents
-        return Upload(id=upload_id, file_name=file_name, width=4200, height=4800)
+        return Upload(
+            id=upload_id,
+            file_name=file_name,
+            width=4200,
+            height=4800,
+            preview_url=f"https://images.printify.test/{upload_id}.png",
+        )
 
     @override
     def get_product(self, shop_id: int, product_id: str) -> Product | None:
@@ -232,3 +251,141 @@ class FakePrintifyClient(PrintifyClient):
             if vid not in wanted
         ]
         return tuple(enabled + padding)
+
+
+CANCELLABLE = frozenset({"on-hold", "payment-not-received"})
+"""The states Printify's docs allow a cancel from."""
+
+SPIKE_LINE_ITEM_COST = 1304
+SPIKE_LINE_ITEM_SHIPPING = 495
+SPIKE_ORDER_SHIPPING = 535
+"""Spike 3's order, S / White on blueprint 706 to the US. The order's shipping
+is not the line items' sum, so a caller that adds those up shows."""
+
+
+class FakePrintifyOrderClient(PrintifyOrderClient):
+    """Printify's orders as spikes 3 and 4 saw them, held in memory (plan P4).
+
+    A created order reads ``on-hold`` at once (the real one is ``pending`` for
+    up to 90 seconds first), is numbered ``<shop id>.<n>`` as Printify numbers
+    them, and adds a product to ``products`` when given one,
+    titled as Printify titles it. Nothing moves an order to production but
+    :meth:`submit`, the seller's click in Printify.
+    """
+
+    def __init__(self, *, products: FakePrintifyClient | None = None) -> None:
+        self._orders: dict[tuple[int, str], Order] = {}
+        self._products = products
+        self._next = 0
+        self.created: list[OrderSpec] = []
+        self.cancelled: list[str] = []
+        self.create_times_out: Literal["landed", "lost"] | None = None
+        """Fail the next create with :class:`OrderCreateUncertainError`, once:
+        ``landed`` after making the order, ``lost`` before."""
+
+    def seed_order(self, shop_id: int, order: Order) -> None:
+        self._orders[(shop_id, order.id)] = order
+
+    @override
+    def create_order(self, shop_id: int, spec: OrderSpec) -> str:
+        outcome, self.create_times_out = self.create_times_out, None
+        if outcome == "lost":
+            raise OrderCreateUncertainError(spec.external_id)
+        self._next += 1
+        order = Order(
+            id=f"fake-order-{self._next}",
+            app_order_id=f"{shop_id}.{self._next}",
+            status="on-hold",
+            line_items=tuple(self._line_item(spec, index) for index in range(len(spec.line_items))),
+            metadata=OrderMetadata(order_type="api", shop_order_id=spec.external_id),
+            address_to=spec.address_to,
+            total_price=SPIKE_LINE_ITEM_COST * sum(i.quantity for i in spec.line_items),
+            total_shipping=SPIKE_ORDER_SHIPPING,
+            sales_channel_type_id=2,
+        )
+        self._orders[(shop_id, order.id)] = order
+        self.created.append(spec)
+        if outcome == "landed":
+            raise OrderCreateUncertainError(spec.external_id)
+        return order.id
+
+    def _line_item(self, spec: OrderSpec, index: int) -> OrderLineItem:
+        item = spec.line_items[index]
+        product_id = f"fake-order-product-{self._next}-{index + 1}"
+        if self._products is not None:
+            name = f"{spec.address_to.first_name} {spec.address_to.last_name}"
+            self._products.products[product_id] = Product(
+                id=product_id,
+                title=f"API {spec.external_id} - {name}",
+                blueprint_id=item.blueprint_id,
+                print_provider_id=item.print_provider_id,
+            )
+        return OrderLineItem(
+            id=f"fake-line-item-{self._next}-{index + 1}",
+            product_id=product_id,
+            blueprint_id=item.blueprint_id,
+            print_provider_id=item.print_provider_id,
+            variant_id=item.variant_id,
+            quantity=item.quantity,
+            status="on-hold",
+            cost=SPIKE_LINE_ITEM_COST,
+            shipping_cost=SPIKE_LINE_ITEM_SHIPPING,
+        )
+
+    @override
+    def get_order(self, shop_id: int, order_id: str) -> Order | None:
+        return self._orders.get((shop_id, order_id))
+
+    @override
+    def orders_by_external_id(self, shop_id: int, external_id: str) -> list[Order]:
+        """Newest first, as Printify lists them."""
+        return [
+            order
+            for (shop, _), order in reversed(self._orders.items())
+            if shop == shop_id and order.external_id == external_id
+        ]
+
+    @override
+    def cancel_order(self, shop_id: int, order_id: str) -> Order:
+        order = self._order(shop_id, order_id)
+        if order.status not in CANCELLABLE:
+            raise PrintifyApiError(
+                400, code=None, reason=f"An order in {order.status!r} cannot be canceled"
+            )
+        self.cancelled.append(order_id)
+        return self._set_status(shop_id, order, "canceled")
+
+    def submit(self, shop_id: int, order_id: str) -> Order:
+        """The seller approves the order in Printify."""
+        order = self._order(shop_id, order_id)
+        return self._set_status(
+            shop_id, order, "in-production", sent_to_production_at="2026-12-03 10:00:00+00:00"
+        )
+
+    def ship(self, shop_id: int, order_id: str, *, carrier: str, number: str) -> Order:
+        """Printify reaches Ready to ship: one shipment entry per line item,
+        repeating the tracking number, as on the shop's real orders."""
+        order = self._order(shop_id, order_id)
+        shipments = order.shipments + tuple(
+            Shipment(
+                carrier=carrier,
+                number=number,
+                url=f"https://easyordertracking.aftership.com/{number}",
+                line_item_ids=(item.id,),
+            )
+            for item in order.line_items
+        )
+        shipped = order.model_copy(update={"shipments": shipments})
+        return self._set_status(shop_id, shipped, "fulfilled")
+
+    def _order(self, shop_id: int, order_id: str) -> Order:
+        order = self._orders.get((shop_id, order_id))
+        if order is None:
+            raise PrintifyApiError(HTTP_NOT_FOUND, code=None, reason="Not found")
+        return order
+
+    def _set_status(self, shop_id: int, order: Order, status: str, **fields: str) -> Order:
+        items = tuple(item.model_copy(update={"status": status}) for item in order.line_items)
+        updated = order.model_copy(update={"status": status, "line_items": items, **fields})
+        self._orders[(shop_id, order.id)] = updated
+        return updated

@@ -10,14 +10,15 @@ Answers are keyed by an argv prefix *after* the program, so ``("login",
 "status")`` answers ``/usr/bin/codex login status`` wherever ``codex`` was
 found. The longest matching key wins and ``()`` matches anything, which makes
 it the default. An unscripted command fails the test rather than inventing an
-answer.
+answer. A ``runs`` answer may be a callable given the argv, for an answer that
+depends on what ran before (``t3 thread list`` showing the threads started).
 """
 
 from __future__ import annotations
 
 import subprocess
 import threading
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
@@ -25,8 +26,13 @@ from typing import Protocol
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import ProcessResult
 
-type RunAnswer = subprocess.CompletedProcess[str] | Exception
-"""A completed run, or what ``subprocess.run`` raises instead."""
+type RunAnswer = (
+    subprocess.CompletedProcess[str]
+    | Exception
+    | Callable[[list[str]], subprocess.CompletedProcess[str]]
+)
+"""A completed run, what ``subprocess.run`` raises instead, or a callable that answers the
+argv as it runs."""
 
 
 class ManagedResponder(Protocol):
@@ -105,6 +111,8 @@ class ScriptedCliHost:
         answer = _answer(self.runs, argv, "run")
         if isinstance(answer, Exception):
             raise answer
+        if callable(answer):
+            return answer(list(argv))
         return answer
 
     def run_managed(

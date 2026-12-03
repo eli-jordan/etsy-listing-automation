@@ -9,9 +9,10 @@ from pathlib import Path
 
 import httpx
 
-from etsy_listings.core.clients.etsy.listings import EtsyListingClient, HttpEtsyListingClient
+from etsy_listings.core.clients.etsy.listings import HttpEtsyListingClient
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient, HttpEtsyMarketClient
 from etsy_listings.core.clients.etsy.oauth import TokenResponse
+from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, HttpEtsyReceiptClient
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient, HttpEtsyShopClient
 from etsy_listings.core.clients.etsy.tokens import TokenStore, utcnow
 from etsy_listings.core.clients.etsy.transport import OAuthClient
@@ -21,7 +22,9 @@ from etsy_listings.core.clients.printify import (
     CatalogClient,
     HttpCatalogClient,
     HttpPrintifyClient,
+    HttpPrintifyOrderClient,
     PrintifyClient,
+    PrintifyOrderClient,
     Transport,
 )
 from etsy_listings.core.config.secrets import EtsyAppKey, Secrets
@@ -58,6 +61,10 @@ def printify_client(
     workspace: Workspace, *, credentials_root: Path | None = None
 ) -> PrintifyClient:
     return HttpPrintifyClient(printify_transport(credentials_root or workspace.root))
+
+
+def printify_order_client(workspace: Workspace) -> PrintifyOrderClient:
+    return HttpPrintifyOrderClient(printify_transport(workspace.root))
 
 
 def etsy_tokens_file(root: Path) -> Path:
@@ -101,8 +108,14 @@ def etsy_transport(
 
 def etsy_listing_client(
     root: Path, *, http: httpx.Client | None = None, oauth: OAuthFactory = OAuthClient
-) -> EtsyListingClient:
+) -> HttpEtsyListingClient:
     return HttpEtsyListingClient(etsy_transport(root, http=http, oauth=oauth))
+
+
+def etsy_receipt_client(
+    root: Path, *, http: httpx.Client | None = None, oauth: OAuthFactory = OAuthClient
+) -> EtsyReceiptClient:
+    return HttpEtsyReceiptClient(etsy_transport(root, http=http, oauth=oauth))
 
 
 def etsy_shop_client(
