@@ -402,6 +402,17 @@ were in flight. Every rewrite of a `run.json` reads and writes it under the
 owner's lock (the order's, or the listing's for a samples run), so a version
 or log line the agent added meanwhile is never lost.
 
+`thread start --wait` prints the thread only when the run ends, so each run
+starts with a `--title` unique to that start ("Design run <id> (<job>) <start
+time>") and the T3 client looks it up in `t3 thread list --project <project>
+--json` (an array, newest first, of `threadId`, `title`, `link` and more) every
+3 seconds for the first minute, then every 15, until it shows or the run ends.
+The run's `thread_id` and `link` are saved as soon as it shows, with a silent
+`changed` event so open order pages reload, and the order's Next card and the
+samples panel offer **Open agent session** while the run works. The thread the
+run ends with wins; a run that ends without one (timed out, cancelled) keeps
+the one found.
+
 A run that stopped to ask (exit 2) and has had no answer for 4 hours (no write
 from its T3 thread since) is ended `timed_out` by the `design_runs` job: its
 order is blocked with cause `run_failed` and the timeline says "Stopped: the

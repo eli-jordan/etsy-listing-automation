@@ -347,4 +347,43 @@ describe("the run bar", () => {
     expect(link).toHaveAttribute("href", "https://app.t3.codes/threads/t");
     expect(link.getAttribute("title")).toMatch(/^Last run /);
   });
+
+  it("Agent session links the working run's thread once the app has found it", async () => {
+    const working = {
+      id: "samples-western-pet-tee-2",
+      listing: "western-pet-tee",
+      job: "samples" as const,
+      notes: "",
+      state: "running" as const,
+      queued_at: AT,
+      started_at: AT,
+      ended_at: null,
+      thread_id: null,
+      link: null,
+      versions: [],
+      log: [],
+      summary: null,
+      spend: null,
+      error: null,
+    };
+    const older = { ...working, id: "samples-western-pet-tee-1", state: "finished" as const };
+    const session = { ...older, thread_id: "old", link: "https://app.t3.codes/threads/old" };
+    const list = vi
+      .spyOn(samplesApi, "listSamples")
+      .mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working, session }))
+      .mockResolvedValue(
+        pageOf([sample("s1", "Golden")], {
+          run: { ...working, thread_id: "t2", link: "https://app.t3.codes/threads/t2" },
+          session,
+        }),
+      );
+    render(<SamplesPanel listing="western-pet-tee" custom={custom()} colours={["ivory"]} />);
+
+    expect(await screen.findByText("1 × 2 proofs")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Agent session/ })).not.toBeInTheDocument();
+
+    const link = await screen.findByRole("link", { name: /Agent session/ }, { timeout: 4000 });
+    expect(link).toHaveAttribute("href", "https://app.t3.codes/threads/t2");
+    expect(list.mock.calls.length).toBeGreaterThan(1);
+  });
 });

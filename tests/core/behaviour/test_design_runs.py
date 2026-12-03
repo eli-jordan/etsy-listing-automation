@@ -4,7 +4,9 @@ through a scripted ``t3`` that answers as spike 10 saw it (P4, P7)."""
 
 from __future__ import annotations
 
+import itertools
 import threading
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -25,16 +27,17 @@ from etsy_listings.core.application.orders.design_runs import (
     DesignRuns,
     request_classify,
     request_run,
+    thread_title,
 )
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
-from etsy_listings.core.orders.runs import RunLogLine, load_run, order_runs, save_run
+from etsy_listings.core.orders.runs import RunLogLine, RunRecord, load_run, order_runs, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.cli_host import ScriptedCliHost
+from tests.support.cli_host import ScriptedCliHost, completed
 from tests.support.t3 import (
     LINK,
     T3_NOT_RUNNING,
@@ -46,6 +49,7 @@ from tests.support.t3 import (
     t3_asking,
     t3_completed,
     t3_failed,
+    t3_listed,
     t3_shown,
 )
 
@@ -712,3 +716,194 @@ def test_a_photo_check_ends_on_the_sentence_photo_crop_saved_with_its_log_lines(
     order = OrderStore(workspace).require(RECEIPT)
     assert (order.status, order.photo_problem) == ("needs_photo", sentence)
     assert _agent_runs(workspace)[0]["log"] == ["Two subjects found."]
+
+
+OTHER_THREAD = "mcp:0b5d2c11-7f3e-4b8a-9c60-2d4e8f1a3b77"
+OTHER_LINK = "https://app.t3.codes/threads/3ed625a1-f57d-4b56-96e0-3220ea610123/other"
+
+
+FIRST = f"{RECEIPT}-1"
+"""The photo check each test runs; the generate run the queue starts after it finds T3 Code
+not running, so the tests look at the first run only."""
+
+
+def _quick() -> Iterator[float]:
+    return itertools.repeat(0.01)
+
+
+def _checked(check: JobAnswer) -> DesignAgent:
+    return DesignAgent({"photo-check": check, "generate": lambda _run: T3_NOT_RUNNING})
+
+
+def _first_agent_run(workspace: Workspace) -> dict[str, Any]:
+    return next(e for e in _agent_runs(workspace) if e["run"] == FIRST)
+
+
+def _live_queue(
+    workspace: Workspace, agent: DesignAgent, listed: Any = None
+) -> tuple[DesignRuns, ScriptedCliHost]:
+    """A queue whose ``t3`` looks for a run's thread every few milliseconds."""
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): agent},
+        runs={("thread", "list"): listed or agent.listed, ("thread", "show"): t3_shown()},
+    )
+    queue = DesignRuns(workspace, T3Client(host, delays=_quick), clock=lambda: NOW)
+    return queue, host
+
+
+def _check_once_linked(
+    workspace: Workspace, seen: list[RunRecord], ended: ProcessResult | None = None
+) -> JobAnswer:
+    """A photo check that works until the app has saved its thread's link, noting the run as
+    it was then."""
+
+    def check(run: str) -> ProcessResult:
+        photo_crop(workspace, run, key_design(), None)
+        record = load_run(workspace, run)
+        for _ in range(500):
+            if record.link:
+                break
+            time.sleep(0.02)
+            record = load_run(workspace, run)
+        seen.append(record)
+        return ended or t3_completed({"summary": "One dog."})
+
+    return check
+
+
+def test_a_run_starts_its_thread_with_a_title_naming_the_run(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    agent = _checked(_photo_ok(workspace))
+    queue = _queue(workspace, agent)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+
+    title = f"Design run {RECEIPT}-1 (photo-check) {NOW.astimezone():%Y-%m-%d %H:%M:%S}"
+    assert agent.titles[0] == title
+    assert thread_title(load_run(workspace, FIRST)) == title
+
+
+def test_a_running_run_saves_its_thread_and_link_once_t3_lists_it(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    """So **Open agent session** works while the run goes; a silent ``changed`` event tells
+    the order's open pages to reload."""
+    seen: list[RunRecord] = []
+    agent = _checked(_check_once_linked(workspace, seen))
+    queue, _ = _live_queue(workspace, agent)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    queue.tick()
+    assert queue.wait(timeout=10)
+
+    running = seen[0]
+    assert (running.state, running.thread_id, running.link) == ("running", THREAD, LINK)
+    events = [e for e in OrderStore(workspace).events(RECEIPT) if e.payload.get("run") == FIRST]
+    kinds = [(e.kind, e.payload.get("what")) for e in events if e.kind in ("changed", "agent_run")]
+    assert kinds == [("changed", "run"), ("agent_run", None)]
+    assert _first_agent_run(workspace)["link"] == LINK
+
+
+def test_a_run_t3_never_lists_still_gets_its_thread_when_it_ends(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    looked = threading.Event()
+    lists: list[list[str]] = []
+
+    def nothing(argv: list[str]) -> Any:
+        lists.append(argv)
+        if len(lists) >= 3:
+            looked.set()
+        return completed("[]")
+
+    seen: list[RunRecord] = []
+
+    def check(run: str) -> ProcessResult:
+        photo_crop(workspace, run, key_design(), None)
+        assert looked.wait(10)
+        seen.append(load_run(workspace, run))
+        return t3_completed({"summary": "One dog."})
+
+    queue, _ = _live_queue(workspace, _checked(check), nothing)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    queue.tick()
+    assert queue.wait(timeout=10)
+
+    assert (seen[0].thread_id, seen[0].link) == (None, None)
+    record = load_run(workspace, FIRST)
+    assert (record.state, record.thread_id, record.link) == ("finished", THREAD, LINK)
+    assert all(e.kind != "changed" for e in OrderStore(workspace).events(RECEIPT))
+
+
+def test_the_thread_a_run_ends_with_wins_over_the_one_found(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    seen: list[RunRecord] = []
+    agent = _checked(_check_once_linked(workspace, seen))
+
+    def elsewhere(argv: list[str]) -> Any:
+        del argv
+        return completed(t3_listed(*agent.titles, thread=OTHER_THREAD, link=OTHER_LINK))
+
+    queue, _ = _live_queue(workspace, agent, elsewhere)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    queue.tick()
+    assert queue.wait(timeout=10)
+
+    assert (seen[0].thread_id, seen[0].link) == (OTHER_THREAD, OTHER_LINK)
+    record = load_run(workspace, FIRST)
+    assert (record.thread_id, record.link) == (THREAD, LINK)
+    ended = _first_agent_run(workspace)
+    assert (ended["thread"], ended["link"]) == (THREAD, LINK)
+
+
+def test_a_run_that_ends_without_a_thread_keeps_the_one_found(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    """``t3`` killed at the time limit prints nothing: the session found still opens."""
+    seen: list[RunRecord] = []
+    killed = ProcessResult(None, "", "", timed_out=True, cancelled=False)
+    agent = DesignAgent({"photo-check": _check_once_linked(workspace, seen, killed)})
+    queue, _ = _live_queue(workspace, agent)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    queue.tick()
+    assert queue.wait(timeout=10)
+
+    [record] = order_runs(workspace, RECEIPT)
+    assert (record.state, record.thread_id, record.link) == ("timed_out", THREAD, LINK)
+    assert _agent_runs(workspace)[0]["link"] == LINK
+
+
+def test_a_run_started_again_after_a_restart_forgets_the_old_thread(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    left = {"state": "running", "thread_id": OTHER_THREAD, "link": OTHER_LINK}
+    save_run(workspace, record.model_copy(update=left))
+    looked = threading.Event()
+    seen: list[RunRecord] = []
+
+    def check(run: str) -> ProcessResult:
+        seen.append(load_run(workspace, run))
+        looked.set()
+        return T3_NOT_RUNNING
+
+    queue = _queue(workspace, DesignAgent({"photo-check": check}))
+    started.append(queue)
+
+    queue.tick()
+    assert queue.wait(timeout=10)
+
+    assert looked.is_set()
+    assert (seen[0].thread_id, seen[0].link) == (None, None)

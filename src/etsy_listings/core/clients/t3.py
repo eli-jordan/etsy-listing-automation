@@ -17,14 +17,22 @@ Without ``--wait``, ``thread start --json`` exits 0 once the thread has started
 and prints only ``threadId``, ``projectId`` and ``runId`` (checked 2026-12-03,
 plan PR 13): the design editor's *Work on this with an agent* opens a session
 that way and never waits on it.
+
+``--wait`` gives the thread only when the run ends, so a run is started with a ``--title``
+of its own and its thread looked up by that title in ``t3 thread list --project <project>
+--json`` while it goes: a JSON array, newest first, of objects with ``threadId``,
+``title`` and ``link`` among others (checked 2026-12-03, plan PR 30). That lets the seller
+open a run's session while it is still working.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
+import logging
 import subprocess
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final, Literal
@@ -34,6 +42,8 @@ from pydantic import JsonValue
 from etsy_listings.core.ai.host import CliHost
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.ai.process import CliProcessError, ProcessResult
+
+logger = logging.getLogger(__name__)
 
 NOT_RUNNING_MESSAGE: Final = "No running T3 Code server"
 _NOT_INSTALLED: Final = "The t3 command isn't installed. Install T3 Code, then retry."
@@ -56,6 +66,9 @@ class ThreadStart:
     options: Mapping[str, str] = field(default_factory=dict)
     """Each passed as ``--option key=value``, only with both provider and model set. Unset
     provider and model leave the project's."""
+    title: str | None = None
+    """The thread's title in T3 Code, by which :meth:`T3Client.start_thread` finds the
+    thread while the run goes; unique to the run, or the lookup may find another's."""
 
 
 @dataclass(frozen=True)
@@ -67,10 +80,29 @@ class ThreadRun:
     error: str | None = None
 
 
+ThreadFound = Callable[[str, str | None], None]
+"""Told a running thread's id and link (``None`` when T3 gave none) once it is found."""
+
+
+def poll_delays() -> Iterator[float]:
+    """Seconds between ``thread list`` looks for a run's thread: every few seconds for its
+    first minute, then less often. T3 Code makes the thread within a second or two."""
+    yield 2.0
+    yield from itertools.repeat(3.0, 20)
+    yield from itertools.repeat(15.0)
+
+
 class T3Client:
-    def __init__(self, host: CliHost, *, command: str = "t3") -> None:
+    def __init__(
+        self,
+        host: CliHost,
+        *,
+        command: str = "t3",
+        delays: Callable[[], Iterator[float]] = poll_delays,
+    ) -> None:
         self._host = host
         self._command = command
+        self._delays = delays
 
     def start_thread(
         self,
@@ -79,13 +111,26 @@ class T3Client:
         cwd: Path,
         deadline: Deadline,
         cancel: threading.Event | None = None,
+        on_thread: ThreadFound | None = None,
     ) -> ThreadRun:
         """Blocks until the run ends. Past ``deadline`` or on ``cancel`` the host kills the
         process tree; the T3 thread itself is left for the seller to open (``t3`` cannot
-        stop it)."""
+        stop it). With a ``start.title``, ``on_thread`` hears the thread as soon as ``thread
+        list`` shows it, on another thread and always before this returns, so the answer
+        here is the last word."""
         executable = self._host.which(self._command)
         if executable is None:
             return ThreadRun("not_running", error=_NOT_INSTALLED)
+        stop = threading.Event()
+        watcher = None
+        if on_thread is not None and start.title:
+            watcher = threading.Thread(
+                target=self._watch,
+                args=(executable, start, on_thread, stop),
+                name=f"t3-thread-{start.title}",
+                daemon=True,
+            )
+            watcher.start()
         try:
             result = self._host.run_managed(
                 _argv(executable, start),
@@ -96,6 +141,10 @@ class T3Client:
             )
         except CliProcessError as exc:
             return ThreadRun("failed", error=str(exc))
+        finally:
+            stop.set()
+            if watcher is not None:
+                watcher.join()
         run = _ended(result)
         if run.thread_id is None:
             return run
@@ -121,6 +170,32 @@ class T3Client:
             return ThreadRun("failed", error=error)
         return ThreadRun("started", thread, self._link(executable, thread))
 
+    def _watch(
+        self, executable: str, start: ThreadStart, found: ThreadFound, stop: threading.Event
+    ) -> None:
+        """Look for the run's thread by its title until it shows or the run ends."""
+        try:
+            for delay in self._delays():
+                if stop.wait(delay):
+                    return
+                thread = self._listed(executable, start)
+                if thread is not None and not stop.is_set():
+                    thread_id, link = thread
+                    found(thread_id, link or self._link(executable, thread_id))
+                    return
+        except Exception:
+            # The run doesn't depend on its link showing early: its end still gives one.
+            logger.exception("looking up the T3 thread %r failed", start.title)
+
+    def _listed(self, executable: str, start: ThreadStart) -> tuple[str, str | None] | None:
+        """The thread titled ``start.title`` in the project's ``thread list``, if it is there."""
+        argv = [executable, "thread", "list", "--project", start.project, "--json"]
+        try:
+            listed = self._host.run(argv, timeout=_SHOWING)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return _titled(listed.stdout, start.title) if listed.returncode == 0 else None
+
     def _link(self, executable: str, thread_id: str) -> str | None:
         """The link the seller opens, which ``thread start`` doesn't print. A run's outcome
         doesn't depend on it, so a failed lookup leaves it unset."""
@@ -136,8 +211,8 @@ class T3Client:
 _OPENING: Final = 60.0
 """Seconds ``thread start`` without ``--wait`` may take to answer."""
 _SHOWING: Final = 15.0
-"""Seconds ``thread show`` may take: past the run's own deadline, a hung T3 would otherwise
-hold the run's slot in the queue."""
+"""Seconds ``thread show`` or ``thread list`` may take: past the run's own deadline, a hung
+T3 would otherwise hold the run's slot in the queue."""
 
 _EXITS: Final[dict[int | None, Outcome]] = {0: "completed", 2: "asking"}
 """Spike 10's exit codes; any other is a failed run."""
@@ -161,6 +236,8 @@ def _ended(result: ProcessResult) -> ThreadRun:
 
 def _argv(executable: str, start: ThreadStart, *, wait: bool = True) -> list[str]:
     argv = [executable, "thread", "start", start.project, "-"]
+    if start.title:
+        argv += ["--title", start.title]
     if start.provider:
         argv += ["--provider", start.provider]
     if start.model:
@@ -173,6 +250,21 @@ def _argv(executable: str, start: ThreadStart, *, wait: bool = True) -> list[str
     if start.output_schema is not None:
         argv += ["--output-schema", str(start.output_schema)]
     return [*argv, "--wait", "--json"] if wait else [*argv, "--json"]
+
+
+def _titled(stdout: str, title: str | None) -> tuple[str, str | None] | None:
+    """The id and link of the thread titled ``title`` in ``thread list --json``'s array."""
+    try:
+        threads = json.loads(stdout)
+    except ValueError:
+        return None
+    for thread in threads if isinstance(threads, list) else []:
+        if not isinstance(thread, dict) or thread.get("title") != title:
+            continue
+        thread_id = _text(thread, "threadId")
+        if thread_id is not None:
+            return thread_id, _text(thread, "link")
+    return None
 
 
 def _payload(stdout: str) -> dict[str, JsonValue]:

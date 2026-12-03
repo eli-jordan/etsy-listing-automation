@@ -4,7 +4,9 @@ order's, and the agent saves each sample's proofs through ``add-version --sample
 
 from __future__ import annotations
 
+import itertools
 import shutil
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -123,6 +125,40 @@ def test_the_queue_runs_the_samples_job_and_its_proofs_land_on_each_sample(
     found = samples.list_samples(workspace, LISTING)
     assert [[p.model for p in s.proofs] for s in found] == [[NB, GPT], [NB, GPT]]
     assert (workspace.listing_samples_dir(LISTING) / "s2" / "proofs" / "v2.png").is_file()
+
+
+def test_a_samples_run_saves_its_thread_link_while_it_works(workspace: Workspace) -> None:
+    """The panel polls while a run works, so **Agent session** shows as soon as it's saved."""
+    seen: list[Any] = []
+
+    def make_proofs(run: str) -> ProcessResult:
+        record = load_run(workspace, run)
+        for _ in range(500):
+            if record.link:
+                break
+            time.sleep(0.02)
+            record = load_run(workspace, run)
+        seen.append(record)
+        _add(workspace, run, "s1")
+        return t3_completed({"summary": "One proof."})
+
+    agent = DesignAgent({"samples": make_proofs})
+    host = ScriptedCliHost(
+        installed={"t3": T3_PATH},
+        managed={("thread", "start"): agent},
+        runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
+    )
+    delays = lambda: itertools.repeat(0.01)  # noqa: E731 -- a schedule for this test only
+    queue = DesignRuns(workspace, T3Client(host, delays=delays), clock=lambda: NOW)
+    run = samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+
+    queue.tick()
+    assert queue.wait(timeout=10)
+
+    assert agent.titles[0].startswith(f"Design run {run.id} (samples) ")
+    assert (seen[0].state, seen[0].thread_id, seen[0].link) == ("running", THREAD, LINK)
+    ended = load_run(workspace, run.id)
+    assert (ended.state, ended.thread_id, ended.link) == ("finished", THREAD, LINK)
 
 
 def test_a_new_run_replaces_a_samples_older_proofs(workspace: Workspace) -> None:
