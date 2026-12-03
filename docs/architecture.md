@@ -1130,7 +1130,8 @@ applies the reply transition and, for changes within the free revisions, an
 `POST /sent` applies what the seller sent once: a proof runs `proof_sent` from
 Etsy's send time and keeps `proofs/<n>/` (`orders/proofs.py`). `POST /health`
 keeps the last capture report in `.state/extension-health.json` and raises an
-alert when a capture read nothing. The `deadlines` job
+alert when a capture read nothing, which `GET /api/orders` carries to the Custom
+orders page. The `deadlines` job
 (`orders/deadlines.py`) drafts the reminder at the stated reply time and
 approves the latest proof with a printing notice at the print-anyway time.
 
