@@ -48,7 +48,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 # One copy of the key colour and the cutout, shared with the app's design checks and print
 # files (plan PR 8b and PR 16).
-from etsy_listings.core.imaging.checks import GREEN, key_colour
+from etsy_listings.core.imaging.checks import GREEN, key_colour, semi_transparent_share
 from etsy_listings.core.imaging.cutout import CANVAS, cut_out
 
 # The Kie helper lives with the custom-order-design skill, which runs it for buyer
@@ -65,7 +65,6 @@ ASPECT_SLACK = 0.03
 FULL_2K = 1800  # a raw narrower than this came back at 1K
 OPEN_TARGET = 0.4  # share of the artwork's box left bare
 SEMI_LIMIT = 0.005
-OPAQUE = 255
 CELL = (420, 504)
 REFERENCE_WIDTH = 150
 CAPTION = 18
@@ -281,8 +280,7 @@ def print_problems(image: Image.Image) -> tuple[list[str], float]:
     corners = [alpha.getpixel(xy) for xy in ((0, 0), (right, 0), (0, bottom), (right, bottom))]
     if any(corners):
         problems.append("opaque corner")
-    small = np.asarray(alpha.resize((900, 1080)))
-    semi = float(((small > 0) & (small < OPAQUE)).mean())
+    semi = semi_transparent_share(image)
     if semi > SEMI_LIMIT:
         problems.append(f"{semi:.1%} semi-transparent")
     box = alpha.getbbox()

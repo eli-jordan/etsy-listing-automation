@@ -21,6 +21,7 @@ from etsy_listings.core.errors import RefusedError
 
 GREEN: Final = (0, 255, 0)
 MAGENTA: Final = (255, 0, 255)
+OPAQUE: Final = 255
 KEY_TOLERANCE: Final = 110
 """How far a background corner may sit from the pure key colour."""
 ART_DISTANCE: Final = 120
@@ -35,6 +36,13 @@ EDGE_SPECKS: Final = 12
 
 KEY_GONE: Final = "No green or magenta key colour is left around the artwork to cut out."
 AT_EDGE: Final = "The artwork touches the edge of the canvas."
+SEMI_TRANSPARENT_LIMIT: Final = 0.025
+"""The share of a print file's alpha, measured at :data:`SEMI_MEASURE`, that may be neither
+clear nor opaque. The skill script's 0.5% flags every engraving design, which reads 1.2-1.8%
+from its fine hatching rather than a soft cutout (spike 7, finding 6; upscaler-spike.md), so
+fulfilment allows engraving styles and still refuses a glow or a feathered edge."""
+SEMI_MEASURE: Final = (900, 1080)
+"""The print canvas at a fifth, as the skill script measures it."""
 NOT_TRANSPARENT: Final = (
     "The print file has no transparent background: supply a PNG with the artwork cut out."
 )
@@ -73,7 +81,24 @@ def design_problems(data: bytes) -> list[str]:
 def print_file_problems(data: bytes) -> list[str]:
     """What a hand-made print file (``design print-file``) fails: it is already cut out, so
     it needs transparency instead of a key colour."""
+    return _print_file_problems(_read(data))
+
+
+def print_gate_problems(data: bytes) -> list[str]:
+    """Fulfilment's step 3 (technical design, *Print files and fulfilment*): the print file
+    checks plus the semi-transparency share."""
     image = _read(data)
+    share = semi_transparent_share(image)
+    semi = [f"{share:.1%} of it is semi-transparent."] if share > SEMI_TRANSPARENT_LIMIT else []
+    return [*_print_file_problems(image), *semi]
+
+
+def semi_transparent_share(image: Image.Image) -> float:
+    small = np.asarray(image.getchannel("A").resize(SEMI_MEASURE))
+    return float(((small > 0) & (small < OPAQUE)).mean())
+
+
+def _print_file_problems(image: Image.Image) -> list[str]:
     alpha = np.asarray(image.getchannel("A"))
     if not (alpha == 0).any():
         return [NOT_TRANSPARENT, *_resolution(image)]

@@ -70,6 +70,11 @@ ORDER_PRINT_DIR = "print"
 ORDER_SUPPLIED_PRINT_FILE = "supplied.png"
 """Inside :data:`ORDER_PRINT_DIR`: a print file the design agent supplied by hand, which
 skips the app's upscale and cutout (technical design, *Print files and fulfilment*)."""
+ORDER_UPSCALED_FILE = "upscaled.png"
+"""Inside :data:`ORDER_PRINT_DIR`: fulfilment's step 1, the approved version upscaled 4x."""
+ORDER_PRINT_FILE = "print.png"
+"""Inside :data:`ORDER_PRINT_DIR`: the print file that passed its gates, cut out or supplied;
+the one Printify gets (plan PR 17) and the one kept for reprints."""
 ORDER_RUNS_DIR = "runs"
 
 STATE_DIR = ".state"
