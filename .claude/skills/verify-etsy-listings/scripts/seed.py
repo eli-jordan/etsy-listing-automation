@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import yaml
+from PIL import Image, ImageDraw
 from runs import FIXTURE, REPO
 
 if str(REPO) not in sys.path:
@@ -24,6 +25,7 @@ from etsy_listings.core.orders import (
     transitions,
 )
 from etsy_listings.core.orders.model import Tracking
+from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
@@ -56,6 +58,8 @@ RECEIPTS: dict[str, int] = {
     "Blocked": orders.BLOCKED,
     "Cancelled": 4271093395,
     "No reply yet": 4271093396,
+    "Blocked on its print file (supply)": 4271093397,
+    "Blocked on its print file (print anyway)": 4271093398,
 }
 """The order page's status → the seeded receipt that shows it."""
 
@@ -67,6 +71,8 @@ BUYERS = {
     "Shipped": "Mei",
     "Cancelled": "Olu",
     "No reply yet": "Kai",
+    "Blocked on its print file (supply)": "Kim",
+    "Blocked on its print file (print anyway)": "Lou",
 }
 
 
@@ -199,6 +205,28 @@ def _cancelled(store: OrderStore, at: datetime) -> None:
     transitions.cancelled(store, receipt, at=at)
 
 
+PRINT_PROBLEM = "31.0% of it is semi-transparent."
+
+
+def _blocked_on_print_file(store: OrderStore, status: str, at: datetime) -> None:
+    """Approved, then its print file failed the checks; ``print/cut.png`` is that failed file,
+    which Print anyway sends as it is."""
+    receipt = _approved(store, status, at)
+    folder = store.workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    image = Image.new("RGBA", (2400, 2880), (0, 0, 0, 0))
+    ImageDraw.Draw(image).ellipse((300, 300, 2100, 2580), fill=(40, 90, 160, 120))
+    image.save(folder / "cut.png")
+    transitions.blocked(
+        store,
+        receipt,
+        cause="print_file",
+        detail=f"The print file failed its checks: {PRINT_PROBLEM}",
+        problems=[PRINT_PROBLEM],
+        at=at,
+    )
+
+
 def _seed_later_statuses(store: OrderStore, at: datetime) -> None:
     seeders: list[Callable[[], object]] = [
         lambda: _question(store, at),
@@ -208,6 +236,8 @@ def _seed_later_statuses(store: OrderStore, at: datetime) -> None:
         lambda: _shipped(store, at),
         lambda: _cancelled(store, at),
         lambda: _silent(store, at),
+        lambda: _blocked_on_print_file(store, "Blocked on its print file (supply)", at),
+        lambda: _blocked_on_print_file(store, "Blocked on its print file (print anyway)", at),
     ]
     for seeder in seeders:
         seeder()

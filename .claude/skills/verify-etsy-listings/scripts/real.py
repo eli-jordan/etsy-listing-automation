@@ -34,6 +34,8 @@ import yaml
 from runs import LIVE_WORKSPACE, REPO, RunState
 from seed import RECEIPTS
 
+from tests.support.etsy_cassettes import cassette as etsy_cassette
+
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
@@ -41,7 +43,9 @@ from etsy_listings.core import connections
 from etsy_listings.core.ai.host import LocalCliHost
 from etsy_listings.core.application.dependencies import DEFAULT_CLIENTS, ClientFactories
 from etsy_listings.core.clients.etsy.oauth import TokenResponse
+from etsy_listings.core.clients.etsy.receipts import Receipt
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError, StoredTokens, TokenStore
+from etsy_listings.core.clients.printify import PrintifyApiError
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stages.etsy_target import ETSY_LISTING_ID_KEY
@@ -56,6 +60,9 @@ LIVE_TOKENS = LIVE_WORKSPACE / layout.AUTH_DIR / layout.ETSY_TOKENS_FILE
 SPEND_CAP = Decimal("1.00")
 """Kittl and Kie spend one run may make, summed over every design run's ledger."""
 RUN_SPEND = "0.50"
+RUN_GENERATIONS = 2
+"""At most two images per design run."""
+TEST_RECIPIENT = "verify-etsy-listings test - never ordered"
 """Each design run's own budget (``custom_designs.budget.max_spend``)."""
 LEDGER = "real-ledger.jsonl"
 """In evidence/: everything the run created on a real service, for cleanup and the report."""
@@ -65,6 +72,11 @@ PRINT_DESIGN = "verify-print-size"
 HELD_RECEIPT = RECEIPTS["Generating"]
 HOLD_SECONDS = 6 * 3600
 PRINT_DESIGN_SIZE = (4200, 4800)
+SAMPLE = "s1"
+"""Sample ids are `s<number>`; the app skips any other folder."""
+SAMPLE_PROOF_SIZE = (1856, 2304)
+CUSTOM_TITLE = "verify-etsy-listings custom test draft - safe to delete"
+TEST_LEAD = "A test draft made by an automated check. It is deleted when the check ends."
 TEST_PRICE = "349 NOK"
 
 
@@ -93,26 +105,63 @@ def prepare_stock_listing(root: Path, listing: str) -> None:
     """The live garment profile wants a print-size design and a price for each of its sizes;
     the fixture's design is a thumbnail and its sizes are named differently. The design is
     synthetic, made here, so no real design leaves the live workspace."""
+    art = _print_size_art(PRINT_DESIGN_SIZE, background=(0, 0, 0, 0))
+    art.save(root / "designs" / f"{PRINT_DESIGN}.png")
+    path = root / "listings" / listing / "listing.yaml"
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    document["design"] = {"default": f"designs/{PRINT_DESIGN}.png"}
+    document["prices"] = dict.fromkeys(_profile_sizes(root, document), TEST_PRICE)
+    path.write_bytes(yaml.safe_dump(document, sort_keys=False).encode())
+
+
+def prepare_custom_listing(root: Path, listing: str) -> None:
+    """The custom listing deploys as a real draft too: the live profile's sizes priced, copy
+    that says it is a test, and one sample whose print-size synthetic proof every gallery
+    mockup prints (a custom listing's mockups show a sample, not a design file)."""
+    from tests.support.builders import write_sample  # noqa: PLC0415 -- real runs only
+
+    write_sample(root, SAMPLE, proofs={"v1": ("2026-12-03T09:00:00Z", (0, 0, 0))}, listing=listing)
+    proof = root / "listings" / listing / "samples" / SAMPLE / "proofs" / "v1.png"
+    _print_size_art(SAMPLE_PROOF_SIZE, background=(0, 255, 0, 255)).save(proof)
+    path = root / "listings" / listing / "listing.yaml"
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    document["prices"] = dict.fromkeys(_profile_sizes(root, document), TEST_PRICE)
+    etsy = document.setdefault("etsy", {})
+    etsy["title"] = CUSTOM_TITLE
+    etsy.setdefault("description", {})["lead"] = TEST_LEAD
+    for entry in document.get("media", []):
+        if isinstance(entry, dict):
+            entry["sample"] = {"id": SAMPLE, "proof": "v1"}
+    path.write_bytes(yaml.safe_dump(document, sort_keys=False).encode())
+
+
+def _profile_sizes(root: Path, document: dict[str, Any]) -> list[str]:
+    profile_path = root / "garment-profiles" / f"{document['garment_profile']}.yaml"
+    return list(yaml.safe_load(profile_path.read_text(encoding="utf-8"))["sizes"])
+
+
+def _print_size_art(size: tuple[int, int], *, background: tuple[int, int, int, int]) -> Any:
     from PIL import Image, ImageDraw  # noqa: PLC0415 -- real runs only
 
-    image = Image.new("RGBA", PRINT_DESIGN_SIZE, (0, 0, 0, 0))
+    image = Image.new("RGBA", size, background)
     draw = ImageDraw.Draw(image)
-    width, height = PRINT_DESIGN_SIZE
+    width, height = size
     draw.ellipse(
         (width // 6, height // 8, width * 5 // 6, height * 7 // 8), fill=(200, 90, 40, 255)
     )
     draw.rectangle(
         (width // 3, height // 3, width * 2 // 3, height * 2 // 3), fill=(40, 60, 50, 255)
     )
-    design = root / "designs" / f"{PRINT_DESIGN}.png"
-    image.save(design)
-    path = root / "listings" / listing / "listing.yaml"
-    document = yaml.safe_load(path.read_text(encoding="utf-8"))
-    document["design"] = {"default": f"designs/{PRINT_DESIGN}.png"}
-    profile_path = root / "garment-profiles" / f"{document['garment_profile']}.yaml"
-    profile = yaml.safe_load(profile_path.read_text(encoding="utf-8"))
-    document["prices"] = dict.fromkeys(profile["sizes"], TEST_PRICE)
-    path.write_bytes(yaml.safe_dump(document, sort_keys=False).encode())
+    return image
+
+
+def pre_write_agent_settings(root: Path) -> None:
+    """The run's workspace for the design agent's Etsy root and Kie key; Admin's Set up keeps
+    these when it adds its own keys."""
+    path = root / ".claude" / "settings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    env = {"ETSY_LISTINGS_ROOT": str(root), "ETSY_API_WORKSPACE": str(root)}
+    path.write_bytes(json.dumps({"env": env}, indent=2).encode())
 
 
 def copy_live_sign_in(root: Path) -> None:
@@ -151,7 +200,7 @@ def write_design_run_settings(root: Path, project: str) -> None:
     document = document or {}
     custom = document.setdefault("custom_designs", {})
     custom.setdefault("design_runs", {}).update(t3_project=project, max_concurrent=2)
-    custom.setdefault("budget", {})["max_spend"] = RUN_SPEND
+    custom.setdefault("budget", {}).update(max_spend=RUN_SPEND, max_generations=RUN_GENERATIONS)
     document.pop("backup", None)
     path.write_bytes(yaml.safe_dump(document).encode())
 
@@ -220,6 +269,11 @@ class PrintifyGuard(_Passthrough):
         self._ledger.add("printify_product", product.id, shop=shop_id)
         return product
 
+    def upload_image(self, file_name: str, contents: bytes) -> Any:
+        upload = self._inner.upload_image(file_name, contents)
+        self._ledger.add("printify_upload", upload.id, file=file_name)
+        return upload
+
     def delete_product(self, shop_id: int, product_id: str) -> None:
         if product_id not in self._ledger.ids("printify_product"):
             raise refuse(f"deleting Printify product {product_id}, which this run did not create")
@@ -230,8 +284,13 @@ class PrintifyOrderGuard(_Passthrough):
     """No Printify order is created (the client has no call that sends one to production)."""
 
     def create_order(self, shop_id: int, spec: Any) -> str:
-        del spec
-        raise refuse(f"creating a Printify order in shop {shop_id}")
+        """Refused as Printify refuses a bad order (a definite 4xx), so fulfilment blocks the
+        order with this reason instead of retrying."""
+        external = getattr(spec, "external_id", "?")
+        self._ledger.add("printify_order_refused", external, shop=shop_id)
+        raise PrintifyApiError(
+            403, code=None, reason=str(refuse(f"creating a Printify order for {external}"))
+        )
 
 
 class ReceiptGuard(_Passthrough):
@@ -242,7 +301,14 @@ class ReceiptGuard(_Passthrough):
         return []
 
     def get_receipt(self, shop_id: int, receipt_id: int) -> Any:
-        raise refuse(f"reading Etsy receipt {receipt_id} in shop {shop_id}")
+        """A seeded order's receipt is made up here (a test recipient, the cassette's address);
+        a real buyer's is never read."""
+        if receipt_id not in set(RECEIPTS.values()):
+            raise refuse(f"reading Etsy receipt {receipt_id} in shop {shop_id}")
+        raw = etsy_cassette("receipt-paid.json")
+        lines = [t | {"receipt_id": receipt_id} for t in raw["transactions"]]
+        made_up = {"receipt_id": receipt_id, "name": TEST_RECIPIENT, "transactions": lines}
+        return Receipt.model_validate(raw | made_up)
 
     def create_receipt_shipment(self, *args: Any, **kwargs: Any) -> Any:
         del args, kwargs
@@ -323,6 +389,31 @@ def guard_cli_process(state: RunState) -> None:
     connections.printify_client = printify_client  # type: ignore[assignment]  # -- as above
 
 
+def finishing_orders_job(workspace: Workspace, clients: ClientFactories) -> Callable[[], None]:
+    """Fulfilment's last step for each finishing order: the print file is uploaded to Printify
+    for real, then the order guard refuses the create, which blocks the order with that reason."""
+    from etsy_listings.core.application.orders.printify_orders import (  # noqa: PLC0415 -- real runs only
+        PrintifyFulfilment,
+        place_printify_order,
+    )
+    from etsy_listings.core.orders import OrderStore  # noqa: PLC0415 -- as above
+
+    fulfilment = PrintifyFulfilment(
+        uploads=clients.printify(workspace),
+        orders=clients.printify_orders(workspace),
+        catalog=clients.catalog(workspace),
+        receipts=clients.etsy_receipts(workspace.root),
+    )
+
+    def place() -> None:
+        store = OrderStore(workspace)
+        for order in store.all():
+            if order.status == "finishing":
+                place_printify_order(workspace, order.receipt, fulfilment, at=datetime.now(UTC))
+
+    return place
+
+
 # --- T3 Code ------------------------------------------------------------------------------
 
 
@@ -337,30 +428,6 @@ def add_t3_project(state: RunState) -> str:
     if found is None:
         raise RuntimeError(f"t3 project add said: {added}")
     return found.group(1)
-
-
-def configure_t3_project(state: RunState) -> list[str]:
-    """Admin's Set up, plus this workspace for the skill's Kie key and Etsy root; returns gaps."""
-    from etsy_listings.core.application.orders.t3_project import (  # noqa: PLC0415 -- real runs only
-        AgentHost,
-        set_up,
-    )
-
-    root = Path(state.workspace)
-    t3_bin = t3_command(Path(state.real_home)).parent
-    host = AgentHost(
-        repo=REPO,
-        command_dirs={"etsy-listings": Path(sys.executable).parent, "t3": t3_bin},
-        server_url=state.url,
-        path=f"{t3_bin};{Path(sys.executable).parent};C:\\Windows\\System32;C:\\Windows",
-    )
-    setup = set_up(root, host)
-    settings_path = root / ".claude" / "settings.json"
-    settings = json.loads(settings_path.read_bytes())
-    workspace_env = {"ETSY_LISTINGS_ROOT": str(root), "ETSY_API_WORKSPACE": str(root)}
-    settings["env"] = settings.get("env", {}) | workspace_env
-    settings_path.write_bytes(json.dumps(settings, indent=1).encode())
-    return list(setup.gaps)
 
 
 def remove_t3_project(state: RunState) -> str:
@@ -388,7 +455,7 @@ def teardown(state: RunState) -> list[str]:
     ledger = Ledger(Path(state.evidence))
     _record_lockfiles(root, ledger)
     report: list[str] = []
-    for step in (_cancel_orders, _delete_products, _delete_drafts):
+    for step in (_cancel_orders, _delete_products, _delete_drafts, _report_uploads):
         report += _safely(step, root, ledger)
     report += _safely(lambda _r, _l: [f"T3 project: {remove_t3_project(state)}"], root, ledger)
     return report
@@ -411,6 +478,15 @@ def _record_lockfiles(root: Path, ledger: Ledger) -> None:
             ledger.add("printify_product", remote[PRODUCT_ID_KEY], source=lock_path.parent.name)
         if remote.get(ETSY_LISTING_ID_KEY):
             ledger.add("etsy_listing", remote[ETSY_LISTING_ID_KEY], source=lock_path.parent.name)
+
+
+def _report_uploads(_root: Path, ledger: Ledger) -> list[str]:
+    """Print files uploaded to Printify's media library stay there: the app's client has no
+    call that deletes an upload, and nothing uses them once their order was refused."""
+    return [
+        f"Printify upload {upload}: left in the media library"
+        for upload in ledger.ids("printify_upload")
+    ]
 
 
 def _shop_ids(root: Path) -> tuple[int, int]:

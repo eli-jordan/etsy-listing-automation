@@ -40,7 +40,7 @@ Preconditions:
 ## Gotchas
 
 - Proven live on 2026-12-03: help, `plan --all`, `plan` (no name), `apply take-a-hike-classic`, `auth --check`, `unlock`, `backup status`, `marigold status` and `design context` (transcripts in the proof run's `evidence/cli/`).
-- `setup`, `auth` (without `--check`) and `new` prompt and then verify against real Printify and Etsy. With no credentials, `new` stops at `PRINTIFY_API_TOKEN is not set…` and `setup` stops at the token prompt. A full run is `verified-unreachable` (prerequisite: real Printify and Etsy credentials, which only the seller holds). Never feed them real tokens.
+- In a real run `verify.py cli` refuses `setup` and `auth` (they re-authorise the live accounts; `auth --check` only reads), `ui` and `--publish`. `new` prompts and reads the real Printify catalog. In a `--fake` run, with no credentials, `new` stops at `PRINTIFY_API_TOKEN is not set…` and `setup` stops at the token prompt.
 - `marigold setup` and `update` download the worker and weights: `verified-unreachable` (prerequisite: Windows x64 with an NVIDIA GPU, and the seller's go-ahead to install).
 - `ui` serves with the real clients and timed jobs (Etsy receipts, Printify orders, T3 design runs). Never run it from this skill; the run's app is the stand-in.
 - `design add-version`, `log`, `print-file` and `photo-crop` need a run that is still working. A real design run works for minutes; the scripted one finishes in about 4s.

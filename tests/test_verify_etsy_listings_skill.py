@@ -148,19 +148,48 @@ def test_only_the_run_s_own_drafts_and_products_are_deleted(ledger) -> None:
     assert etsy.calls == ["create_draft_listing", "delete_listing"]
 
 
-def test_no_printify_order_is_created_and_no_receipt_is_read_or_written(ledger) -> None:
+def test_no_printify_order_is_created_and_the_refusal_blocks_like_printify_s_own(ledger) -> None:
     import real
 
-    orders, receipts = Recorder(), Recorder()
-    with pytest.raises(real.GuardRefusedError, match="Printify order"):
-        real.PrintifyOrderGuard(orders, ledger).create_order(1, object())
+    from etsy_listings.core.clients.printify import PrintifyApiError
+
+    orders = Recorder()
+    spec = type("Spec", (), {"external_id": "4271093397"})()
+    with pytest.raises(PrintifyApiError, match="creating a Printify order") as refused:
+        real.PrintifyOrderGuard(orders, ledger).create_order(1, spec)
+    assert refused.value.status_code == 403
+    assert orders.calls == []
+    assert ledger.ids("printify_order_refused") == ["4271093397"]
+
+
+def test_a_real_buyer_s_receipt_is_never_read_and_none_is_written(ledger) -> None:
+    import real
+
+    receipts = Recorder()
     guard = real.ReceiptGuard(receipts, ledger)
     assert guard.receipts_changed_since(1, 0) == []
-    with pytest.raises(real.GuardRefusedError):
+    with pytest.raises(real.GuardRefusedError, match="reading Etsy receipt 2"):
         guard.get_receipt(1, 2)
     with pytest.raises(real.GuardRefusedError):
         guard.create_receipt_shipment(1, 2)
-    assert orders.calls == receipts.calls == []
+    assert receipts.calls == []
+
+
+def test_a_seeded_order_s_receipt_is_made_up_with_a_test_recipient(ledger) -> None:
+    import real
+    import seed
+
+    receipt_id = seed.RECEIPTS["Blocked on its print file (supply)"]
+    receipt = real.ReceiptGuard(Recorder(), ledger).get_receipt(1, receipt_id)
+    assert receipt.receipt_id == receipt_id
+    assert receipt.name == real.TEST_RECIPIENT
+
+
+def test_printify_uploads_are_recorded(ledger) -> None:
+    import real
+
+    real.PrintifyGuard(Recorder(), ledger).upload_image("4271093397-print.png", b"png")
+    assert ledger.ids("printify_upload") == ["p-1"]
 
 
 def test_spend_sums_every_run_s_reservations_less_refunds(tmp_path: Path) -> None:
@@ -205,3 +234,34 @@ def test_the_sign_in_is_never_refreshed_only_recopied_from_the_live_file(
     live.write_text(json.dumps(fresh), encoding="utf-8")
     assert store.access_token() == "1.new"
     assert json.loads(live.read_text(encoding="utf-8")) == fresh
+
+
+def test_the_seed_has_two_orders_blocked_on_their_print_file(tmp_path: Path) -> None:
+    import seed
+
+    from etsy_listings.core.orders import OrderStore
+
+    workspace = seed.build_workspace(tmp_path / "workspace")
+    store = OrderStore(workspace)
+    for status in ("supply", "print anyway"):
+        receipt = seed.RECEIPTS[f"Blocked on its print file ({status})"]
+        order = store.require(receipt)
+        assert (order.status, order.blocked_reason.cause) == ("blocked", "print_file")
+        assert (workspace.order_dir(receipt) / "print" / "cut.png").is_file()
+
+
+@pytest.mark.parametrize(
+    ("args", "refused"),
+    [
+        (["setup"], True),
+        (["auth", "etsy"], True),
+        (["auth", "--check"], False),
+        (["ui"], True),
+        (["apply", "take-a-hike", "--publish"], True),
+        (["plan", "--all"], False),
+    ],
+)
+def test_a_real_cli_run_refuses_what_would_reach_live_accounts(args, refused) -> None:
+    import cli_entry
+
+    assert (cli_entry.refusal(args) is not None) is refused

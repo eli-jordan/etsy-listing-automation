@@ -29,6 +29,6 @@ Preconditions:
 
 ## Gotchas
 
-- Snapshots live in memory (`InMemoryRestic`) and vanish at cleanup. A real restic repository is `verified-unreachable` (prerequisite: the pinned restic binary; without it, setup would download restic from GitHub, which the run blocks by pointing `ETSY_LISTINGS_RESTIC_BINARY` at a missing file).
+- A real run backs up with the seller's installed restic binary (only run), into a repository folder the journey puts inside the run (`<run>/backup-repo`), and keeps the backup state in the run's own home; cleanup removes the repository and the restore folder. `journeys/real_backup.py` backs up, restores into `<run>/restore-check` and compares `shop.yaml`. A `--fake` run uses in-memory restic, whose snapshots vanish at cleanup. Never point the storage folder at the seller's real repository.
 - Never point the storage folder at a real location; keep it inside the run folder.
 - The banner and nav dot need a failed backup, which in-memory restic does not produce on its own.

@@ -18,6 +18,7 @@ The order page (`/orders/<receipt>`) shows one custom order: its status tag and 
 - `status-blocked`: Blocked. Retry once the cause is fixed.
 - `status-cancelled`: Cancelled. Tools are locked.
 - `status-no-reply`: No reply yet. The reply time passed, and a reminder is drafted.
+- `status-blocked-print-file`: Blocked on its print file. Supply a print file, fix it with an agent, or print anyway ([order tools](./order-tools.md)).
 
 ## How to get to it (user POV)
 
@@ -48,6 +49,7 @@ For each status, run `verify.py browser goto /orders/<receipt>`, then `verify.py
 | Blocked | 4271402275 | `Start T3 Code` | `Retry now` |
 | Cancelled | 4271093395 | `Cancelled` | none; tools read `Locked: the order was cancelled.` |
 | No reply yet | 4271093396 | `No reply from Kai yet` | `Send the reminder` |
+| Blocked on its print file | 4271093397, 4271093398 | `The print file needs fixing` | `Supply a print file`, `Fix with an agent`, `Print anyway`, `Retry now` |
 
 - **Pick a candidate.** On 4271093384, choose radio `Candidate B`. `img "Candidate B"` shows, `j.order(4271093384)["current_version"]` becomes `v2`, and the warning `Stray lettering in the lower corner` is visible.
 - **Make it anyway.** On 4271093390, choose `Make it anyway`. The h2 becomes `The design agent is working` and the status becomes `generating`. The revision then comes from a real T3 design run (real run, minutes) or the scripted agent (`--fake`, about 4s).

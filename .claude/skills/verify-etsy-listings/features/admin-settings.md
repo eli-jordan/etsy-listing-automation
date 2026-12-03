@@ -32,5 +32,5 @@ Preconditions:
 ## Gotchas
 
 - Model lists are canned (`ModelCli`). Refreshing real lists is `verified-unreachable` (prerequisite: signed-in Codex, Claude or Grok CLIs on PATH, which the run strips).
-- `T3 project setup`: in a real run it finds the real `t3` and sets up the run's own T3 project (launch already did); in a `--fake` run the client host has no `t3`, so it reports `The app can't find t3.`
+- `T3 project setup`: a real run launches with its own T3 project needing setup; `journeys/real_t3_setup.py` presses `Set up` in tab `Design agent` and waits for status `Ready` (the agent's env keeps the run's workspace for its Kie key). In a `--fake` run the client host has no `t3`, so it reports `The app can't find t3.`
 - Rendering limits that put a seeded position outside the range show issues in the editor; see [deploy](./deploy.md) `deploy-issues`.

@@ -30,6 +30,8 @@ This directory is the maintained source for verifying the user-facing behaviour 
 | Blocked (T3 not running) | 4271402275 | Noor |
 | Cancelled | 4271093395 | Olu |
 | No reply yet (reminder drafted) | 4271093396 | Kai |
+| Blocked on its print file (for Supply a print file) | 4271093397 | Kim |
+| Blocked on its print file (for Fix with an agent, Print anyway) | 4271093398 | Lou |
 
 ## What answers each service
 
@@ -38,15 +40,15 @@ A run is real unless it was launched with `--fake`. [SKILL.md](../SKILL.md) list
 | Service | Real run (default) | `--fake` run |
 |---|---|---|
 | Etsy listings, shop, sections, market | The real shop, guarded: drafts only, deletes only its own | `FakeClients`, in memory |
-| Etsy receipts | Guard: Sync takes in nothing, no receipt is read or written | Fake receipts, none seeded |
+| Etsy receipts | Guard: Sync takes in nothing, no real receipt is read or written; a seeded order's receipt is made up (test recipient) so fulfilment reaches the order step | Fake receipts, none seeded |
 | Printify products | Real, guarded: recorded, deleted at cleanup | `FakeClients` |
-| Printify orders | Refused by the guard | Fake (no job creates one) |
+| Printify orders | A job places finishing orders: the print file uploads for real, then the guard refuses the create like a Printify 403, so the order shows blocked with the reason | Fake (no job creates one) |
 | Deploy plan/apply | Real Printify product and Etsy draft; `Publish on Etsy` is refused | Render only; Printify and Etsy stages show "Blocked" |
 | T3 Code design runs | Real, in the run's own T3 project, spending Kittl/Kie credit under the $1.00 cap; the seeded Generating order's run is held, never started | Scripted `t3`: a magenta key-colour design after about 4s |
 | Marigold worker | The seller's installed worker | `tests.support.marigold.PreparationRuntime` |
-| Codex, Claude, Grok (AI Mode, briefs) | `tests.support.ai_runs.ChainProvider` | The same |
-| Model lists | `tests.support.ai_processes.ModelCli` | The same |
-| restic | `tests.support.restic.InMemoryRestic` | The same |
+| Codex, Claude, Grok (AI Mode, briefs) | The signed-in CLIs, with the seller's home (spends AI plans, not money) | `tests.support.ai_runs.ChainProvider` |
+| Model lists | Real discovery from the signed-in CLIs | `tests.support.ai_processes.ModelCli` |
+| restic | The seller's installed binary, only run; the repository and backup state stay in the run | `tests.support.restic.InMemoryRestic` |
 | etsy.com pages in the browser | Chromium host rules and journey routes: a placeholder page or a synthetic fixture. Nothing is sent | The same |
 
 ## Driving conventions
@@ -109,7 +111,7 @@ Admin:
 Custom orders:
 
 - [Custom orders page](./custom-orders.md): search, listing filter, groups and Sync.
-- [Order page statuses](./order-statuses.md): the order page in each of the 14 seeded statuses.
+- [Order page statuses](./order-statuses.md): the order page in each of the 16 seeded orders.
 - [Order tools](./order-tools.md): design editor, Adjust mockup, Not right?, timeline filters, agent sessions, blocked print-file actions and the Send proof hand-off.
 
 Other surfaces:
@@ -123,6 +125,19 @@ Other surfaces:
 Driven end to end on 2026-12-03 against `refactor/custom-designs-34-etsy-settings` at 6a2a5f22:
 
 - [deploy](./deploy.md) in a real run: `journeys/real_deploy_draft.py` titled `take-a-hike-classic`, planned and applied it. It made a real Printify product and Etsy draft 4631701097, and cleanup deleted both and removed the run's T3 project.
+
+Real run `real-6` on 2026-12-03, on the stack top with PRs 39-41 merged (evidence in `C:\cygwin64\tmp\verify-etsy-listings\real-6\evidence\`):
+
+- [admin-settings](./admin-settings.md) T3 project setup: Needs setup, Set up, Ready (`real_t3_setup.py`).
+- [order-tools](./order-tools.md) design editor: one real Refine run on Hannah's order through T3 Code; the live agent session link appeared and version v3 landed from Kittl, one generation, $0.05 (`real_design_run.py`).
+- [order-tools](./order-tools.md) print-file actions: Supply and Print anyway uploaded the print files to Printify and stopped at the order guard; Fix with an agent started a real session (`real_print_file.py`).
+- [mockup-templates](./mockup-templates.md) Marigold: real preparation of `marigold-shirt` in 70s, maps ready (`real_marigold.py`).
+- [admin-backup](./admin-backup.md): a real restic backup and restore inside the run (`real_backup.py`).
+- [editor-details-ai](./editor-details-ai.md): AI Mode with the real providers (`real_ai_mode.py`).
+
+Not yet driven, waiting on a fresh live Etsy sign-in (the live app's access token expired at 21:28 UTC and a run never refreshes it): `real_deleted_on_etsy.py` and `real_lock_and_mark.py`.
+
+Earlier runs:
 
 - [order-tools](./order-tools.md) (`--fake` run): the design editor, mockup position and Send proof hand-off on Pick a proof, through `journeys/order_pick_a_proof.py`.
 - [order-statuses](./order-statuses.md) (all 14 orders) and the groups on [custom-orders](./custom-orders.md), through `journeys/order_statuses.py`.

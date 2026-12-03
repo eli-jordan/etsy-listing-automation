@@ -33,7 +33,7 @@ Preconditions:
 ## Gotchas
 
 - **A real run deploys a real draft.** `take-a-hike-classic` becomes a real Printify product published to an Etsy **draft** (`journeys/real_deploy_draft.py`, about 30s), and cleanup deletes both. `Publish on Etsy`, `apply --publish` and activation are refused by the guard, so the pill never reads `Live`, and publishing (which costs Etsy's listing fee) stays the seller's. A `--fake` run renders only; its Printify and Etsy stages report `Blocked`.
-- `deploy-deleted-on-etsy` needs a custom listing deployed to Etsy whose draft Etsy no longer has. In a real run: deploy `take-a-hike` (it needs a sample's proofs first) and delete its draft in Shop Manager by hand; the guard won't delete what the app didn't record. No browser test covers it either, so it stays unproven.
+- `deploy-deleted-on-etsy`: `journeys/real_deleted_on_etsy.py` deploys `take-a-hike` (the real run seeds it a print-size sample) as a real draft, deletes that draft through the Etsy API (only the run's own listing passes the guard), plans again and drives `Create it again` (a new draft, deleted at cleanup), then deletes again and drives `Unlink`. It needs a fresh live Etsy sign-in, since the run never refreshes it. A `--fake` run can't reach it.
 - The result is marked seen 750ms after it shows. Wait 800ms before leaving if you will reattach.
 - A small batch can finish before the Listings page polls, so `View batch progress` may never show. Wait for `View batch result`.
 - `Waiting for backup` shows while a backup runs.

@@ -73,8 +73,6 @@ def launch(args: argparse.Namespace) -> int:
             _build_extension(state)
         _start_server(state)
         _wait_usable(state)
-        if state.mode == "real":
-            _configure_real(state)
         if state.extension_dir:
             _point_extension_at_run(state)
         browser.start(state, extension=Path(state.extension_dir) if state.extension_dir else None)
@@ -127,6 +125,8 @@ def _prepare_real(state: RunState) -> None:
     real.copy_live_config(Path(state.workspace))
     real.copy_live_sign_in(Path(state.workspace))
     real.prepare_stock_listing(Path(state.workspace), "take-a-hike-classic")
+    real.prepare_custom_listing(Path(state.workspace), "take-a-hike")
+    real.pre_write_agent_settings(Path(state.workspace))
     state.t3_project = real.add_t3_project(state)
     state.save()
     real.write_design_run_settings(Path(state.workspace), state.t3_project)
@@ -140,13 +140,6 @@ def _claim_real_lock(state: RunState) -> None:
         if held.exists() and not load_run(holder).stopped_at:
             raise RefusedError(f"real run {holder} is still live; clean it up first")
     REAL_LOCK.write_text(state.run, encoding="utf-8")
-
-
-def _configure_real(state: RunState) -> None:
-    import real  # noqa: PLC0415 -- real runs only
-
-    gaps = real.configure_t3_project(state)
-    _say("T3 project set up" + (f"; gaps: {gaps}" if gaps else ""))
 
 
 def _build_extension(state: RunState) -> None:
@@ -211,13 +204,31 @@ def child_env(state: RunState) -> dict[str, str]:
     return env
 
 
+def server_env(state: RunState) -> dict[str, str]:
+    """A real run's server keeps the seller's home and PATH, so the AI CLIs and ``t3`` find
+    their sign-ins; the app's own user state is pointed into the run (``serve.py`` passes the
+    backup home and extension folder), and restic is the seller's installed binary, only run."""
+    env = child_env(state)
+    if state.mode != "real":
+        return env
+    real_restic = Path(state.real_home) / ".etsy-listings" / "restic" / "0.19.1" / "restic.exe"
+    env.update(
+        USERPROFILE=state.real_home,
+        HOME=state.real_home,
+        PATH=os.pathsep.join([str(Path(state.real_home) / ".t3" / "bin"), os.environ["PATH"]]),
+    )
+    if real_restic.is_file():
+        env["ETSY_LISTINGS_RESTIC_BINARY"] = str(real_restic)
+    return env
+
+
 def _start_server(state: RunState) -> None:
     folder = Path(state.folder)
     ready = folder / "ready.json"
     with (folder / "server.log").open("ab") as log:
         argv = [sys.executable, str(SERVE), str(state.path)]
         state.launcher_pid = processes.spawn_detached(
-            argv, env=child_env(state), log=log, cwd=folder
+            argv, env=server_env(state), log=log, cwd=folder
         )
     state.save()
     for _ in range(READY_SECONDS * 10):
@@ -391,6 +402,8 @@ def cleanup(state: RunState) -> int:
         "ready.json",
         "server.log",
         "chrome.log",
+        "backup-repo",
+        "restore-check",
     ):
         _remove(folder / name)
     state.stopped_at = datetime.now(UTC).isoformat()

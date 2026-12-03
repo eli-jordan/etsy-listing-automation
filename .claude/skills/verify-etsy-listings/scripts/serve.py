@@ -115,18 +115,15 @@ def main() -> None:
 
 def build_app(workspace: Workspace, state: RunState) -> Any:
     extension = Path(state.extension_dir) if state.extension_dir else Path(state.home) / "none"
-    shared: dict[str, Any] = {
-        "seo_provider_factory": lambda _workspace, _settings: [ChainProvider()],
-        "model_discovery": ModelDiscovery(host=ModelCli().host),
-        "backup": BackupEnvironment(home=Path(state.home), restic=InMemoryRestic(_now)),
-        "extension_dir": extension,
-    }
     if state.mode == "real":
-        return create_app(workspace, **shared, **_real_services(state))
+        return create_app(workspace, extension_dir=extension, **_real_services(state))
     fakes = FakeClients(etsy_market=seeded_market())
     return create_app(
         workspace,
-        **shared,
+        extension_dir=extension,
+        seo_provider_factory=lambda _workspace, _settings: [ChainProvider()],
+        model_discovery=ModelDiscovery(host=ModelCli().host),
+        backup=BackupEnvironment(home=Path(state.home), restic=InMemoryRestic(_now)),
         context_factory=_local_only_context,
         clients=fakes.factories(),
         timed_jobs=_timed_jobs,
@@ -135,21 +132,28 @@ def build_app(workspace: Workspace, state: RunState) -> Any:
 
 
 def _real_services(state: RunState) -> dict[str, Any]:
-    """The real shop, T3 Code, Kittl, Kie and Marigold, behind ``real.py``'s guards. Only design
-    runs are scheduled: no intake of real receipts, no print files or Printify order checks."""
+    """The real shop, T3 Code, Kittl, Kie, Marigold, AI copy providers and restic, behind
+    ``real.py``'s guards. Scheduled: design runs, and placing finishing orders (refused at the
+    create by the order guard). Never: intake of real receipts, upscaling every approved
+    order, Printify status checks or deadlines."""
     real.never_refresh_sign_in()
     ledger = real.Ledger(Path(state.evidence))
     clients = real.guarded_clients(Path(state.workspace), ledger)
 
-    def design_runs(workspace: Workspace, factories: ClientFactories) -> tuple[TimedJob, ...]:
+    def jobs(workspace: Workspace, factories: ClientFactories) -> tuple[TimedJob, ...]:
         runs = DesignRuns(workspace, T3Client(factories.cli_host))
-        return (TimedJob("design_runs", timedelta(seconds=2), runs.tick, label="Design runs"),)
+        place = real.finishing_orders_job(workspace, factories)
+        return (
+            TimedJob("design_runs", timedelta(seconds=2), runs.tick, label="Design runs"),
+            TimedJob("place_orders", timedelta(seconds=5), place, label="Placing orders"),
+        )
 
     return {
         "context_factory": real.guarded_context(ledger),
         "clients": clients,
-        "timed_jobs": design_runs,
+        "timed_jobs": jobs,
         "preparation_runtime": MarigoldRuntime(home=Path(state.real_home)),
+        "backup": BackupEnvironment(home=Path(state.home)),
     }
 
 

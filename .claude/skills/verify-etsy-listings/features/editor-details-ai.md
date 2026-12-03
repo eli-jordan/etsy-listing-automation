@@ -30,7 +30,7 @@ Preconditions:
 
 ## Gotchas
 
-- The suggestions come from `ChainProvider`, a canned double, in both modes. A proof shows the wiring, not suggestion quality; real providers are `verified-unreachable` (prerequisite: a signed-in Codex, Claude or Grok CLI, which the run strips from PATH).
+- In a real run the suggestions come from the signed-in Codex, Claude or Grok CLIs (the seller's AI plans, not money), and the proposal lands in the run's `.cache/proposals/`; `journeys/real_ai_mode.py` runs it on the custom listing, whose seeded sample satisfies the custom gate. In a `--fake` run they come from `ChainProvider`, a canned double. The app does not record which provider answered.
 - The fields have no accessible names in the tests' handles; use the ids `#details-title`, `#details-tag-draft`, `#details-description-lead`, `#details-brief`.
 - `Section` is a select with `Create new section…` in a real run (the real shop's sections; creating one makes a real shop section, which cleanup does not remove, so only create one when the check needs it). In a `--fake` run it is a text input, since there is no Etsy shop id.
 - AI state mounts only once the tab has been opened. A custom listing re-checks readiness each time Details opens, so switch tabs after adding a sample.
