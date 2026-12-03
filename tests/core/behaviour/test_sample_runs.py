@@ -202,16 +202,18 @@ def test_the_context_lists_every_samples_answers(workspace: Workspace) -> None:
 
 
 def test_a_samples_run_tries_providers_in_the_shop_s_order(workspace: Workspace) -> None:
-    """The Admin page's Custom designs panel orders Kie and Kittl for every design run,
-    samples included (plan PR 20)."""
+    """The Admin page's Custom designs panel orders Kie and Kittl, and sets the Kittl reserve,
+    for every design run, samples included (plan PR 20)."""
     path = workspace.root / "settings.yaml"
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
-    document["custom_designs"]["providers"] = ["kittl", "kie"]
+    document["custom_designs"]["providers"] = ["kie", "kittl"]
+    document["custom_designs"]["kittl_reserve_per_day"] = 4
     path.write_bytes(yaml.safe_dump(document).encode())
 
     found = context(workspace, _running(workspace))
 
-    assert found.budget["providers"] == ["kittl", "kie"]
+    assert found.budget["providers"] == ["kie", "kittl"]
+    assert found.budget["kittl_reserve_per_day"] == 4
 
 
 def test_a_samples_proof_must_name_an_allowed_model_its_sample_and_fit_the_cap(
