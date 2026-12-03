@@ -39,7 +39,12 @@ describe("reading orders", () => {
 
 describe("syncing", () => {
   it("takes in receipts now and answers the list", async () => {
-    const list = { orders: [], needs_you: 0, synced_at: "2026-12-02T12:00:00Z" };
+    const list = {
+      orders: [],
+      needs_you: 0,
+      synced_at: "2026-12-02T12:00:00Z",
+      extension_alert: null,
+    };
     const post = vi.spyOn(api, "POST").mockResolvedValue(answer(200, list));
 
     await expect(syncOrders()).resolves.toEqual(list);

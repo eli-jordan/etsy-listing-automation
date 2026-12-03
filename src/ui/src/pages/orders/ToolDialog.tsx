@@ -1,5 +1,5 @@
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { orderDesign } from "../../api/mockupPreviews";
 import { type OrderPage, setOrderMockup } from "../../api/orders";
 import { MockupPicker } from "../../mockups/MockupPicker";
@@ -24,7 +24,9 @@ export function ToolDialog({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
   useModalKeys(dialog, onClose);
+  useEffect(() => close.current?.focus(), []);
   const { order } = page;
   return (
     <div className="oxd-modal-root">
@@ -41,7 +43,13 @@ export function ToolDialog({
           <span className="co-muted co-small">
             {`#${order.receipt} · ${order.buyer_first_name ?? "Buyer"} · ${order.variant.colour} · ${order.variant.size}`}
           </span>
-          <button type="button" className="oxd-close" aria-label="Close" onClick={onClose}>
+          <button
+            type="button"
+            className="oxd-close"
+            aria-label="Close"
+            onClick={onClose}
+            ref={close}
+          >
             <XIcon aria-hidden="true" />
           </button>
         </div>

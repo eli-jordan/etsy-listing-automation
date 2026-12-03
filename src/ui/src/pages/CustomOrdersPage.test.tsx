@@ -10,6 +10,7 @@ import { CustomOrdersPage } from "./CustomOrdersPage";
 const LIST: OrderList = {
   needs_you: 2,
   synced_at: "2026-12-02T14:46:00Z",
+  extension_alert: null,
   orders: [
     orderRow(),
     orderRow({
@@ -176,11 +177,21 @@ describe("CustomOrdersPage", () => {
     await waitFor(() => expect(screen.getByText("#4273000000")).toBeInTheDocument());
   });
 
+  it("shows the extension's capture alert", async () => {
+    const alert =
+      "The extension found no messages on an Etsy conversation. Etsy may have changed its page; buyer replies aren't reaching the app.";
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({ ...LIST, extension_alert: alert });
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(alert);
+  });
+
   it("explains an empty page", async () => {
     vi.mocked(ordersApi.listOrders).mockResolvedValue({
       orders: [],
       needs_you: 0,
       synced_at: null,
+      extension_alert: null,
     });
     renderPage();
 

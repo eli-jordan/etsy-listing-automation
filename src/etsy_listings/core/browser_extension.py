@@ -75,6 +75,14 @@ def report_health(
     return health
 
 
+def capture_alert(workspace: Workspace) -> str | None:
+    """The alert the last capture report raised; a later capture that read again clears it."""
+    try:
+        return Health.model_validate_json(workspace.extension_health_file().read_bytes()).alert
+    except (OSError, ValueError):
+        return None
+
+
 def _alert(report: CaptureReport) -> str | None:
     if report.page == "inbox" and report.conversations == 0:
         return (

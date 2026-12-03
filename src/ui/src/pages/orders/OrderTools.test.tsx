@@ -28,10 +28,10 @@ describe("the tools", () => {
     expect(onTool.mock.calls).toEqual([["design"], ["mockup"]]);
   });
 
-  /* While blocked the pills stay: the dialogs open locked, with the reason (interactions,
-   *Design editor*), which src/pages/OrderTools.test.tsx covers. */
-  it("hides the Edit pills once the buyer approved", () => {
-    render(
+  // While blocked the pills stay, so the dialogs can say why they are locked (interactions,
+  // *Design editor*: "locked, with the reason shown").
+  it("hides the Edit pills once the buyer approved, and keeps them while blocked", () => {
+    const { rerender } = render(
       <DesignStage
         page={orderPage({ status: "on_hold_in_printify" })}
         act={vi.fn()}
@@ -39,7 +39,11 @@ describe("the tools", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit mockup" })).not.toBeInTheDocument();
+
+    rerender(
+      <DesignStage page={orderPage({ status: "blocked" })} act={vi.fn()} onTool={vi.fn()} />,
+    );
+    expect(screen.getByRole("button", { name: "Edit mockup" })).toBeInTheDocument();
   });
 
   it("shows no Edit pills and inert tool buttons without a tool", () => {

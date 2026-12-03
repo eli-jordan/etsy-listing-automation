@@ -13,9 +13,10 @@ keys are ``threadId``, ``runId``, ``status``, ``reply``, ``error`` and
 (only ``list``, ``start``, ``send`` and ``show``), so a run stopped here leaves
 its T3 thread to finish or be stopped in T3 Code.
 
-Without ``--wait``, ``thread start --json`` answers once the thread has started,
-with the same keys: the design editor's *Work on this with an agent* opens a
-session that way and never waits on it.
+Without ``--wait``, ``thread start --json`` exits 0 once the thread has started
+and prints only ``threadId``, ``projectId`` and ``runId`` (checked 2026-12-03,
+plan PR 13): the design editor's *Work on this with an agent* opens a session
+that way and never waits on it.
 """
 
 from __future__ import annotations

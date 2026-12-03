@@ -629,3 +629,17 @@ def test_the_panel_shows_how_the_app_read_the_buyers_reply(
 
 def test_the_panel_for_an_order_the_app_doesnt_have_is_404(client: TestClient) -> None:
     assert client.get("/api/extension/orders/1234").status_code == 404
+
+
+def test_the_custom_orders_list_carries_the_capture_alert_until_a_capture_reads_again(
+    client: TestClient,
+) -> None:
+    """design.md: the app raises an alert when a capture returns zero messages."""
+    assert client.get("/api/orders").json()["extension_alert"] is None
+
+    client.post("/api/extension/health", json=_health(messages=0))
+    alert = client.get("/api/orders").json()["extension_alert"]
+    client.post("/api/extension/health", json=_health(messages=4))
+
+    assert "found no messages" in alert
+    assert client.get("/api/orders").json()["extension_alert"] is None
