@@ -100,6 +100,11 @@
       "description": "Retired directions, grouped by feature - history, not options."
     },
     {
+      "name": "custom-designs-admin",
+      "title": "Custom designs settings",
+      "description": "Three redesigns of Admin → Settings → Custom designs: everyday first, health first, tabs. One row each, phone last; none picked yet."
+    },
+    {
       "name": "admin-settings",
       "title": "Admin page (settings + shop)",
       "description": "Three directions for the Admin page: Shop and Settings sections, blur-save, AI provider chain, batch concurrency, market weights."
@@ -239,6 +244,14 @@
       "title": "Custom design toggle",
       "description": "Custom design toggle - three ways to make a listing design-per-order from the editor, with the Variants preview printing a sample (V1 chosen and built, without its Design heading)",
       "note": "**Three ways to make a listing design-per-order.** One row per variation; frames 1 to 4 run left to right.\n\n| | Where it's set | Sample on Variants | Turning it off |\n|---|---|---|---|\n| **V1 mode switch** | *Design: One design file / Designed per order*, over the picker | Chips under the stage. Preview only, not saved | Dialog. Setup kept, unused |\n| **V2 switch** | *Custom design per order* on the strip; the picker folds to one line | Menu in the card. Saved, so Listing Images use it too | No dialog. A line says what was kept, with *Delete them* |\n| **V3 up front** | Asked on a new listing before any picker; then a kind line with *Change* | The sample starred on Customisation, shown read-only | *Change* opens a dialog: keep or delete |\n\nAll three keep `kind` editable only until the first deploy (`kind_switch_refused`).\n\nV2's no-sample fallback prints the style reference, and references have a solid background (magenta here), so it shows as a box. It only works with a cut-out reference."
+    },
+    {
+      "name": "custom-designs-admin",
+      "frames": 13,
+      "brief": "design/scenes/custom-designs-admin/_brief.md",
+      "title": "Custom designs settings",
+      "description": "Custom designs settings - three redesigns of Admin → Settings → Custom designs (everyday first, health first, tabs), unpicked",
+      "note": "**Three redesigns of Admin → Custom designs.** One row per variation; the last frame of each row is the phone.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
     },
     {
       "name": "custom-orders",
@@ -1745,6 +1758,123 @@
       "title": "V3 Up front · change kind",
       "viewport": "laptop",
       "description": "Variation 3: Change on the kind line opens a dialog that makes the seller decide whether the setup and samples are kept or deleted."
+    },
+    {
+      "id": "custom-designs-admin/v1-1-everyday",
+      "file": "design/scenes/custom-designs-admin/v1-1-everyday.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · healthy",
+      "viewport": "monitor",
+      "description": "Direction 1: order policy on top, design agent and print files folded to one line of facts, buyer messages listed with a filled sample."
+    },
+    {
+      "id": "custom-designs-admin/v1-2-needs-setup",
+      "file": "design/scenes/custom-designs-admin/v1-2-needs-setup.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · needs setup",
+      "viewport": "monitor",
+      "description": "Direction 1 when the T3 project needs setting up and Kittl is under the reserve: a notice at the top, warnings in the folded line."
+    },
+    {
+      "id": "custom-designs-admin/v1-3-advanced-open",
+      "file": "design/scenes/custom-designs-admin/v1-3-advanced-open.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · design agent open",
+      "viewport": "monitor",
+      "description": "Direction 1 with the design agent and print files unfolded (Fix it lands here): T3 project with Set up, providers, Kittl reserve meter, run limits."
+    },
+    {
+      "id": "custom-designs-admin/v1-4-edit-message",
+      "file": "design/scenes/custom-designs-admin/v1-4-edit-message.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · editing a message",
+      "viewport": "monitor",
+      "description": "Direction 1 editing the Proof message in place: placeholder chips, the text, Reset to default, and the preview filled from a sample order."
+    },
+    {
+      "id": "custom-designs-admin/v1-5-phone",
+      "file": "design/scenes/custom-designs-admin/v1-5-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V1 Everyday first · phone",
+      "viewport": "mobile",
+      "description": "Direction 1 on a phone, needing setup: the notice, then the order policy as stacked rows."
+    },
+    {
+      "id": "custom-designs-admin/v2-1-healthy",
+      "file": "design/scenes/custom-designs-admin/v2-1-healthy.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · healthy",
+      "viewport": "monitor",
+      "description": "Direction 2: a health strip (T3, Kittl, Kie, print files), then buyer-facing settings left and the design agent's machinery right."
+    },
+    {
+      "id": "custom-designs-admin/v2-2-needs-attention",
+      "file": "design/scenes/custom-designs-admin/v2-2-needs-attention.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · needs attention",
+      "viewport": "monitor",
+      "description": "Direction 2 when the T3 project needs setting up and Kittl is under the reserve: the strip turns red and amber, Set up sits in the agent card, Kie moves first."
+    },
+    {
+      "id": "custom-designs-admin/v2-3-message-sheet",
+      "file": "design/scenes/custom-designs-admin/v2-3-message-sheet.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · message sheet",
+      "viewport": "monitor",
+      "description": "Direction 2 with the Proof message open in a side sheet: text with placeholder chips beside the filled preview, Previous and Next through the seven."
+    },
+    {
+      "id": "custom-designs-admin/v2-4-phone",
+      "file": "design/scenes/custom-designs-admin/v2-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V2 Health first · phone",
+      "viewport": "mobile",
+      "description": "Direction 2 on a phone, needing attention: the health strip as a two-by-two grid over the buyer-facing settings."
+    },
+    {
+      "id": "custom-designs-admin/v3-1-orders",
+      "file": "design/scenes/custom-designs-admin/v3-1-orders.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Orders",
+      "viewport": "monitor",
+      "description": "Direction 3, Orders tab: the policy fields beside a picture of how an order goes and what revisions cost. The Design agent tab carries a warning."
+    },
+    {
+      "id": "custom-designs-admin/v3-2-design-agent",
+      "file": "design/scenes/custom-designs-admin/v3-2-design-agent.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Design agent, no T3 project",
+      "viewport": "monitor",
+      "description": "Direction 3, Design agent tab before a T3 project is chosen: the project picker open on what t3 lists, and Kittl under the reserve."
+    },
+    {
+      "id": "custom-designs-admin/v3-3-buyer-messages",
+      "file": "design/scenes/custom-designs-admin/v3-3-buyer-messages.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · Buyer messages, editing",
+      "viewport": "monitor",
+      "description": "Direction 3, Buyer messages tab: the seven messages as numbered steps on the left, Proof open in Edit with its live preview."
+    },
+    {
+      "id": "custom-designs-admin/v3-4-phone",
+      "file": "design/scenes/custom-designs-admin/v3-4-phone.tsx",
+      "kind": "tsx",
+      "scene": "custom-designs-admin",
+      "title": "V3 Tabs · phone, a message",
+      "viewport": "mobile",
+      "description": "Direction 3 on a phone: the tabs as a scrolling row, the Reminder message previewed with a sample order, Edit beside it."
     },
     {
       "id": "custom-orders-v1/custom-listing",
