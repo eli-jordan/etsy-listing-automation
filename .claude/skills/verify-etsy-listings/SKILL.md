@@ -1,6 +1,7 @@
 ---
 name: verify-etsy-listings
-description: Drive the etsy-listings app the way the seller does (web UI, the `etsy-listings` CLI, the Studio assist Chrome extension) in a throwaway workspace against the real shop, T3 Code, Kittl, Kie and Marigold behind guards (or every service faked with --fake), and capture evidence. Use to prove a change works in the real app, to verify or screenshot a user-facing feature, or when a brief says to verify with this skill.
+description: Drive the etsy-listings app the way the seller does (web UI, the `etsy-listings` CLI, the Studio assist Chrome extension) in a throwaway workspace against the real shop, T3 Code, Kittl, Kie and Marigold behind guards (or every service faked with --fake), and capture evidence. The seller starts it with /verify-etsy-listings to prove a change works in the real app, or to verify or screenshot a user-facing feature.
+disable-model-invocation: true
 ---
 
 # Verify etsy-listings
