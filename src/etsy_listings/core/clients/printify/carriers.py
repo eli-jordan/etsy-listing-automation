@@ -20,10 +20,11 @@ ETSY_CARRIER_NAMES = {
     # Seen on the shop's real orders (spike 3). Etsy showed Printify's UPS
     # Mail Innovations tracking as "Shipped with UPS" (spike 9).
     "UPS_MAIL_INNOVATIONS": "UPS",
-    # Seen once (spike 3). DHL Global Mail is DHL eCommerce's former name; no
-    # Etsy order has shown which name Etsy displays for it.
-    "DHL_GLOBAL_MAIL": "DHL eCommerce",
-    "DHL_ECOMMERCE": "DHL eCommerce",
+    # Seen once (spike 3). DHL Global Mail is DHL eCommerce's former name. Etsy
+    # lists no DHL eCommerce from the US, only DHL (getShippingCarriers,
+    # 2026-12-03).
+    "DHL_GLOBAL_MAIL": "DHL",
+    "DHL_ECOMMERCE": "DHL",
     # Not seen on an order yet: Printify's docs use ``usps`` as their example,
     # and the rest are the carriers its US providers name.
     "USPS": "USPS",
@@ -32,9 +33,13 @@ ETSY_CARRIER_NAMES = {
     "DHL": "DHL",
     "DHL_EXPRESS": "DHL",
 }
-"""Keyed by the normalised code (:func:`_normalise`). Etsy's API publishes no
-carrier list, so the names are the ones Etsy shows on a shipment; check a new
-one against the first real order that uses it."""
+"""Keyed by the normalised code (:func:`_normalise`). Each name is one Etsy's
+``getShippingCarriers`` lists for a US origin (:data:`ETSY_US_CARRIERS`), which
+``createReceiptShipment``'s ``carrier_name`` takes."""
+
+ETSY_US_CARRIERS = frozenset({"DHL", "FedEx", "UPS", "USPS", "uShip"})
+"""``getShippingCarriers?origin_country_iso=US``, read by the custom deploy e2e on
+2026-12-03 (run 47094133516); the e2e reads it again on every run."""
 
 
 def _normalise(code: str) -> str:

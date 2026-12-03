@@ -121,11 +121,14 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
      phone and the upload's URL, on the profile's provider; it read `pending`, then
      `cost-calculation`, then `on-hold`. The app now treats `cost-calculation` like
      `pending`.
-9. [ ] **Tracking on Etsy**, with the carrier Etsy shows. The carrier map's names (`UPS`,
-   `DHL eCommerce`, `USPS`, `FedEx`, `DHL`) are unverified, since Etsy's docs list none.
-   Compare them with one read-only `getShippingCarriers?origin_country_iso=US` call or
-   with this first real shipment (PR 17).
-   - [ ] **Carrier names against `getShippingCarriers`.** CARRIERS_RESULT
+9. [ ] **Tracking on Etsy**, with the carrier Etsy shows. The carrier map's names
+   (`UPS`, `USPS`, `FedEx`, `DHL`) come from Etsy's `getShippingCarriers` list (below);
+   this first real shipment shows how Etsy displays them (PR 17).
+   - [x] **Carrier names against `getShippingCarriers`.** 2026-12-03, custom deploy e2e
+     run 47094133516 (read-only): Etsy lists `DHL`, `FedEx`, `UPS`, `USPS` and `uShip`
+     from the US, and no `DHL eCommerce`. The map now sends Printify's DHL eCommerce and
+     DHL Global Mail codes as `DHL`; every other name matched. The e2e checks the map
+     against the list on each run. Still to see on this order: which carrier Etsy shows.
    - [ ] **Tracking pushed twice?** The store's "Tracking notifications" setting is
      **Automatic** (2026-12-03, Printify dashboard). On this order, check whether
      Printify also pushes tracking to the Etsy receipt for an API order whose
