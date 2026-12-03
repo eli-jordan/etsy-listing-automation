@@ -14,10 +14,12 @@ from typing import Any
 import pytest
 import yaml
 
+from etsy_listings.core.application.deleted_on_etsy import NotDeletedOnEtsyError, relink_deleted
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.listings import DraftListing
 from etsy_listings.core.clients.etsy.models import Listing, ProductionPartner
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
+from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import ListingOutcome, apply_listings, plan_listings
@@ -380,3 +382,68 @@ def test_a_question_record_that_doesn_t_read_is_skipped_not_raised(workspace_roo
     workspace.generated_file(LISTING).write_bytes(b"questions: [unclosed")
 
     assert recorded_questions(workspace, LISTING) == {}
+
+
+class _DeletedListingEtsy(FakeEtsyListingClient):
+    """Etsy after the seller deleted the draft there: every read of it is a 404."""
+
+    def get_listing_inventory(self, listing_id: int) -> Any:
+        if self.get_listing(listing_id) is None:
+            raise EtsyApiError(404, error="Listing not found")
+        return super().get_listing_inventory(listing_id)
+
+
+def _deleted_on_etsy(workspace_root: Path) -> tuple[RunContext, int]:
+    ctx = _custom_context(workspace_root, etsy=_DeletedListingEtsy)
+    _deployed(ctx)
+    listing_id = etsy_listing_id(_lock(workspace_root))
+    assert listing_id is not None
+    _fake(ctx).delete_listing(listing_id)
+    return ctx, listing_id
+
+
+def test_a_draft_deleted_on_etsy_is_named_at_plan_instead_of_a_404(workspace_root: Path) -> None:
+    ctx, _ = _deleted_on_etsy(workspace_root)
+
+    planned = plan_listings(ctx, [LISTING], real_stages()).outcomes[0].planned
+
+    assert planned is not None
+    blocked = {sp.blocked for sp in planned.plan.stage_plans}
+    assert len(blocked) == 1
+    [message] = blocked
+    assert message is not None
+    assert message.startswith("This listing was deleted on Etsy.")
+    assert not any(sp.will_run for sp in planned.plan.stage_plans)
+
+
+def test_create_it_again_makes_a_new_draft_on_the_next_deploy(workspace_root: Path) -> None:
+    ctx, gone = _deleted_on_etsy(workspace_root)
+
+    relink_deleted(ctx.workspace, LISTING, _fake(ctx), "recreate")
+    assert "etsy_listing_id" not in _lock(workspace_root).remote
+    _deployed(ctx)
+
+    again = etsy_listing_id(_lock(workspace_root))
+    assert again is not None
+    assert again != gone
+    assert len(_fake(ctx).created_drafts) == 2
+
+
+def test_unlink_leaves_the_listing_undeployed_with_no_etsy_ids(workspace_root: Path) -> None:
+    ctx, _ = _deleted_on_etsy(workspace_root)
+
+    relink_deleted(ctx.workspace, LISTING, _fake(ctx), "unlink")
+
+    assert not ctx.workspace.lock_file(LISTING).exists()
+    assert ctx.workspace.load_listing(LISTING).kind == "custom"
+    assert len(_fake(ctx).created_drafts) == 1, "nothing happens until the next deploy"
+
+
+def test_a_listing_etsy_still_has_cannot_be_recreated_or_unlinked(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    _deployed(ctx)
+
+    with pytest.raises(NotDeletedOnEtsyError):
+        relink_deleted(ctx.workspace, LISTING, _fake(ctx), "recreate")
+
+    assert etsy_listing_id(_lock(workspace_root)) is not None

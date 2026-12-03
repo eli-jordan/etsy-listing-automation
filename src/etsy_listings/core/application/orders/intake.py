@@ -13,9 +13,9 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Literal
+from typing import Final, Literal
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, JsonValue, ValidationError
 
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.clients.etsy.receipts import (
@@ -33,6 +33,7 @@ from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Event, Order, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
+from etsy_listings.core.orders.transitions import intake_event
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -106,11 +107,62 @@ def take_in_receipts(
     now: Callable[[], datetime],
 ) -> IntakeResult:
     """Read the receipts changed since the last run and take in the new orders. A
-    receipt that fails is logged and read again next run; the rest go ahead."""
+    receipt that fails is logged and read again next run; the rest go ahead. A sync that
+    fails, whole or for any receipt, counts towards :func:`intake_alert`; one that works
+    clears it."""
+    try:
+        result, errors = _take_in_receipts(workspace, etsy, fetch_photo=fetch_photo, now=now)
+    except Exception as exc:
+        _record_sync(workspace, str(exc) or type(exc).__name__)
+        raise
+    _record_sync(workspace, "; ".join(errors) or None)
+    return result
+
+
+INTAKE_ALERT_AFTER: Final = 3
+"""Order syncs that fail in a row before the Custom orders page and the Dashboard say so."""
+
+
+class _Health(BaseModel):
+    failures: int = 0
+    error: str | None = None
+
+
+def intake_alert(workspace: Workspace) -> str | None:
+    """The banner while the last :data:`INTAKE_ALERT_AFTER` or more syncs all failed."""
+    health = _health(workspace)
+    if health.failures < INTAKE_ALERT_AFTER:
+        return None
+    return (
+        f"The last {health.failures} order syncs with Etsy failed, so new orders and "
+        f"cancellations may be missing: {health.error}"
+    )
+
+
+def _health(workspace: Workspace) -> _Health:
+    try:
+        return _Health.model_validate_json(read_bytes_retrying(workspace.intake_health_file()))
+    except (OSError, ValidationError):
+        return _Health()
+
+
+def _record_sync(workspace: Workspace, error: str | None) -> None:
+    failures = 0 if error is None else _health(workspace).failures + 1
+    health = _Health(failures=failures, error=error)
+    write_json_atomic(workspace.intake_health_file(), health.model_dump(mode="json"))
+
+
+def _take_in_receipts(
+    workspace: Workspace,
+    etsy: EtsyReceiptClient,
+    *,
+    fetch_photo: PhotoFetch,
+    now: Callable[[], datetime],
+) -> tuple[IntakeResult, list[str]]:
     listings = custom_listings(workspace)
     shop_id = workspace.defaults.etsy.shop_id
     if not listings or shop_id is None:
-        return IntakeResult()
+        return IntakeResult(), []
     started = now()
     watermark = _Watermark(workspace.receipts_file())
     intake = _Intake(OrderStore(workspace), fetch_photo, started)
@@ -127,7 +179,8 @@ def take_in_receipts(
             # Without Etsy's change time, hold the watermark where this run read from.
             failed.append(receipt.updated_timestamp or since + _OVERLAP)
     watermark.advance(started, failed)
-    return IntakeResult(created=tuple(done["created"]), cancelled=tuple(done["cancelled"]))
+    result = IntakeResult(created=tuple(done["created"]), cancelled=tuple(done["cancelled"]))
+    return result, intake.errors
 
 
 class _Record(BaseModel):
@@ -170,6 +223,8 @@ class _Intake:
     store: OrderStore
     fetch_photo: PhotoFetch
     at: datetime
+    errors: list[str] = field(default_factory=list)
+    """Why each receipt this run failed on did."""
 
     def handle(self, receipt: Receipt, items: Sequence[_Item]) -> Outcome:
         """A receipt not yet paid is left for a later run, which sees it change."""
@@ -178,10 +233,11 @@ class _Intake:
                 return self.cancel(receipt)
             if receipt.is_paid:
                 return self.take_in(receipt, items)
-        except Exception:
+        except Exception as exc:
             logger.exception(
                 "intake of receipt %s failed; it is read again next run", receipt.receipt_id
             )
+            self.errors.append(f"receipt {receipt.receipt_id}: {exc}")
             return "failed"
         return "unchanged"
 
@@ -207,15 +263,29 @@ class _Intake:
             created = self._create(receipt, items)
         order = self.store.require(receipt.receipt_id)
         if order.status == "paid":
-            if not any(event.kind == "order" for event in self.store.events(order.receipt)):
-                self.store.append(order.receipt, _placed(order, self._photo_count(order.receipt)))
+            self._repair(order, receipt, items)
             request_run(self.store.workspace, order.receipt, job="photo-check", at=self.at)
         return "created" if created else "unchanged"
+
+    def _repair(self, order: Order, receipt: Receipt, items: Sequence[_Item]) -> None:
+        """A crash between ``order.json`` and its events left the order without them: they
+        are made again from the receipt, with the photos already saved."""
+        events = self.store.events(order.receipt)
+        if any(event.kind == "order" for event in events):
+            return
+        transaction, listing = items[0]
+        answers = self._download_answers(order.receipt, transaction, listing)
+        status = (
+            [] if any(e.kind == "status" for e in events) else [intake_event(order, at=self.at)]
+        )
+        self.store.append(
+            order.receipt, *status, *self._intake_events(order, receipt, items, answers)
+        )
 
     def _create(self, receipt: Receipt, items: Sequence[_Item]) -> bool:
         """An order is one receipt, so it designs the first custom item; the seller is
         warned about any other, which would otherwise be lost silently."""
-        (transaction, listing), *others = items
+        transaction, listing = items[0]
         answers = self._download_answers(receipt.receipt_id, transaction, listing)
         order = Order(
             receipt=receipt.receipt_id,
@@ -227,33 +297,30 @@ class _Intake:
             ship_by=_ship_by(transaction),
             answers=answers.matched,
         )
-        if not transitions.intake(self.store, order, at=self.at):
-            return False
-        self.store.append(order.receipt, _placed(order, answers.photos))
+        events = self._intake_events(order, receipt, items, answers)
+        return transitions.intake(self.store, order, at=self.at, events=events)
+
+    def _intake_events(
+        self, order: Order, receipt: Receipt, items: Sequence[_Item], answers: _Answers
+    ) -> list[Event]:
+        """Order placed, the buyer's checkout note, and the warnings about answers and items
+        this order doesn't design."""
+        events = [_placed(order, answers.photos)]
         if receipt.message_from_buyer:
-            note = new_event(
-                "buyer_message", order.ordered_at, text=receipt.message_from_buyer, at_checkout=True
-            )
-            self.store.append(order.receipt, note)
+            text = receipt.message_from_buyer
+            events.append(new_event("buyer_message", order.ordered_at, text=text, at_checkout=True))
         if answers.unmatched:
-            warning = new_event(
-                "warning",
-                self.at,
-                title="Answers that match none of the listing's questions",
-                unmatched=list(answers.unmatched),
+            title = "Answers that match none of the listing's questions"
+            events.append(
+                new_event("warning", self.at, title=title, unmatched=[*answers.unmatched])
             )
-            self.store.append(order.receipt, warning)
-        if others:
-            extra = new_event(
-                "warning",
-                self.at,
-                title="More custom items on this receipt than this order designs",
-                items=[
-                    {"listing": item.name, "transaction": t.transaction_id} for t, item in others
-                ],
-            )
-            self.store.append(order.receipt, extra)
-        return True
+        if others := items[1:]:
+            title = "More custom items on this receipt than this order designs"
+            extra: list[JsonValue] = [
+                {"listing": item.name, "transaction": t.transaction_id} for t, item in others
+            ]
+            events.append(new_event("warning", self.at, title=title, items=extra))
+        return events
 
     def _photo_count(self, receipt: int) -> int:
         photo_dir = self.store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR
@@ -283,9 +350,11 @@ class _Intake:
         return self._save_photo(photo_dir, answers.photos, variation.photo_url)
 
     def _save_photo(self, photo_dir: Path, number: int, url: str) -> str:
+        """Once: an order made again after a crash keeps the photos it already saved."""
         photo_dir.mkdir(parents=True, exist_ok=True)
         name = f"{number}{PHOTO_SUFFIX}"
-        (photo_dir / name).write_bytes(self.fetch_photo(url))
+        if not (photo_dir / name).is_file():
+            (photo_dir / name).write_bytes(self.fetch_photo(url))
         return f"{layout.ORDER_PHOTO_DIR}/{name}"
 
 

@@ -88,6 +88,9 @@ class Tracking(_Frozen):
 
     number: str
     carrier: str
+    at: datetime | None = None
+    """When it was pushed; the order closes on its own 60 days after the last push when no
+    delivery is reported (``retention.CLOSE_UNREPORTED_AFTER``)."""
 
 
 class Deadlines(_Frozen):

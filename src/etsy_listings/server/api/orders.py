@@ -17,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.orders import design_runs, fulfilment, proofs, seller_actions
+from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.clients.t3 import T3Client
@@ -97,6 +98,9 @@ class OrderList(BaseModel):
     """When the app last finished taking in receipts from Etsy."""
     extension_alert: str | None
     """The Chrome extension's last capture read nothing: Etsy's markup may have changed."""
+    intake_alert: str | None = None
+    """The last few order syncs with Etsy all failed, with the last one's error; the next sync
+    that works clears it."""
 
 
 class OrderRun(BaseModel):
@@ -245,6 +249,7 @@ def list_orders(request: Request) -> OrderList:
         needs_you=sum(row.group == "needs_you" for row in rows),
         synced_at=app_state.scheduler(request).last_completed(RECEIPTS_JOB),
         extension_alert=capture_alert(workspace),
+        intake_alert=intake_alert(workspace),
     )
 
 

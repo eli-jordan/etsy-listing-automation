@@ -1,12 +1,12 @@
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { orderImageUrl, syncOrders, type OrderList, type OrderRow } from "../api/orders";
+import { orderImageUrl, type OrderRow } from "../api/orders";
 import { useNow } from "../hooks/useNow";
 import { useIsPhone } from "../phone/usePhone";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
-import { announceOrdersChanged, useOrderList } from "./orders/useOrderList";
+import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
+import { useOrderList } from "./orders/useOrderList";
 import { StatusChips } from "./phoneLists/StatusChips";
 import "./orders/orders.css";
 
@@ -160,45 +160,6 @@ function PhoneOrders({ rows }: { rows: OrderRow[] }) {
   );
 }
 
-function SyncButton({ onSynced }: { onSynced: (list: OrderList) => void }) {
-  const [syncing, setSyncing] = useState(false);
-  const [error, setError] = useState("");
-
-  function sync() {
-    setSyncing(true);
-    setError("");
-    syncOrders()
-      .then((list) => {
-        onSynced(list);
-        announceOrdersChanged(); // the nav's count of orders that need the seller too
-      })
-      .catch((failure: unknown) =>
-        setError(failure instanceof Error ? failure.message : "The orders were not synced."),
-      )
-      .finally(() => setSyncing(false));
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        className="btn btn-ghost"
-        title="Fetch new orders and replies from Etsy now (it also runs every hour)"
-        disabled={syncing}
-        onClick={sync}
-      >
-        <ArrowsClockwiseIcon aria-hidden="true" />
-        {syncing ? "Syncing…" : "Sync orders"}
-      </button>
-      {error && (
-        <p className="app__status co-sync-error" role="alert">
-          {error}
-        </p>
-      )}
-    </>
-  );
-}
-
 export function CustomOrdersPage() {
   const { list, setList, error } = useOrderList();
   const [query, setQuery] = useState("");
@@ -234,6 +195,7 @@ export function CustomOrdersPage() {
           {error}
         </p>
       )}
+      <IntakeAlert list={list} onSynced={setList} />
       {list?.extension_alert && (
         <p className="app__status co-sync-error" role="alert">
           {list.extension_alert}

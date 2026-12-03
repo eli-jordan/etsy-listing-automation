@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from typing import BinaryIO, Final
 
@@ -103,16 +103,16 @@ class OrderStore:
             self._save(after)
             return after
 
-    def create(self, order: Order, status_event: Event) -> bool:
-        """Write the order and its first status event, only if it has no snapshot yet
-        (*Idempotency*). A folder a crash left without ``order.json`` is finished, not skipped.
-        ``transitions.intake`` is the caller."""
+    def create(self, order: Order, status_event: Event, later: Sequence[Event] = ()) -> bool:
+        """Write the order, then its first status event and the ``later`` events in one
+        append, only if it has no snapshot yet (*Idempotency*). A folder a crash left without
+        ``order.json`` is finished, not skipped. ``transitions.intake`` is the caller."""
         _check_status_event(order, status_event)
         with self.lock(order.receipt):
             if self._workspace.order_file(order.receipt).exists():
                 return False
             self._save(order)
-            self.append(order.receipt, status_event)
+            self.append(order.receipt, status_event, *later)
             return True
 
     def commit(self, order: Order, status_event: Event) -> None:
@@ -123,12 +123,13 @@ class OrderStore:
             self._save(order)
             self.append(order.receipt, status_event)
 
-    def append(self, receipt: int, event: Event) -> None:
-        line = event.model_dump_json().encode("utf-8") + _NEWLINE
+    def append(self, receipt: int, event: Event, *more: Event) -> None:
+        """One write for every event given, so a crash keeps all of them or none whole."""
+        lines = b"".join(e.model_dump_json().encode("utf-8") + _NEWLINE for e in (event, *more))
         events_file = self._workspace.order_events_file(receipt)
         with self.lock(receipt), events_file.open("a+b") as stream:
             _drop_torn_tail(stream)
-            stream.write(line)
+            stream.write(lines)
 
     def events(self, receipt: int) -> list[Event]:
         """Under the lock, so an append in progress never reads as torn; only a crash leaves

@@ -17,7 +17,7 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import OrderLineItem
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
-from etsy_listings.core.orders import OrderStore, Tracking, transitions
+from etsy_listings.core.orders import OrderStore, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_etsy_shop_id, set_shop_id
@@ -121,7 +121,7 @@ def test_tracking_is_pushed_once_per_distinct_number_when_printify_repeats_it(
     ]
     order = store.require(RECEIPT)
     assert order.status == "shipped"
-    assert order.tracking == [Tracking(number=UPS_MI, carrier="UPS")]
+    assert [(t.number, t.carrier) for t in order.tracking] == [(UPS_MI, "UPS")]
     assert _statuses(store)[-2:] == [
         ("on_hold_in_printify", "in_production"),
         ("in_production", "shipped"),
@@ -179,7 +179,7 @@ def test_tracking_etsy_already_has_is_recorded_not_pushed_again(
     _follow(store, printify, etsy)
 
     assert etsy.shipments_sent == [(RECEIPT, earlier)]
-    assert store.require(RECEIPT).tracking == [Tracking(number=UPS_MI, carrier="UPS")]
+    assert [(t.number, t.carrier) for t in store.require(RECEIPT).tracking] == [(UPS_MI, "UPS")]
 
 
 def test_an_order_is_closed_once_printify_reports_every_package_delivered(

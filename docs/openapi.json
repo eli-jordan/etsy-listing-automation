@@ -7627,6 +7627,17 @@
             ],
             "title": "Extension Alert"
           },
+          "intake_alert": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intake Alert"
+          },
           "needs_you": {
             "title": "Needs You",
             "type": "integer"
@@ -9911,6 +9922,24 @@
           "detail"
         ],
         "title": "Refusal",
+        "type": "object"
+      },
+      "RelinkRequest": {
+        "properties": {
+          "choice": {
+            "description": "``recreate``: the next deploy makes a new draft. ``unlink``: the listing stays here,\nundeployed, with its Etsy ids cleared.",
+            "enum": [
+              "recreate",
+              "unlink"
+            ],
+            "title": "Choice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "choice"
+        ],
+        "title": "RelinkRequest",
         "type": "object"
       },
       "RenameListingRequest": {
@@ -12992,6 +13021,18 @@
         "additionalProperties": false,
         "description": "A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).",
         "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
           "carrier": {
             "title": "Carrier",
             "type": "string"
@@ -17457,6 +17498,69 @@
         "summary": "Listing Batch",
         "tags": [
           "batches"
+        ]
+      }
+    },
+    "/api/listings/{name}/deleted-on-etsy": {
+      "post": {
+        "description": "A custom listing whose draft was deleted on Etsy: **Create it again** or **Unlink**.",
+        "operationId": "relink_deleted_listing_api_listings__name__deleted_on_etsy_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RelinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Etsy still has the listing, or the listing has no Etsy id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Relink Deleted Listing",
+        "tags": [
+          "listings"
         ]
       }
     },

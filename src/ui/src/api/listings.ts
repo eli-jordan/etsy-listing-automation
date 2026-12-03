@@ -92,6 +92,19 @@ export async function renameListing(name: string, newName: string): Promise<List
   return withTuples<ListingDetail>(data);
 }
 
+/** A custom listing whose draft was deleted on Etsy: **Create it again** (the next deploy makes
+ * a new draft) or **Unlink** (it stays here, undeployed, with its Etsy ids cleared). */
+export async function relinkDeletedListing(
+  name: string,
+  choice: "recreate" | "unlink",
+): Promise<void> {
+  const { error } = await api.POST("/api/listings/{name}/deleted-on-etsy", {
+    params: { path: { name } },
+    body: { choice },
+  });
+  if (error) throw new ListingsApiError(detailMessage(error, `could not ${choice} ${name}`));
+}
+
 export async function listGarmentProfiles(): Promise<GarmentProfileSummary[]> {
   const { data, error } = await api.GET("/api/garment-profiles");
   if (error || !data) throw new ListingsApiError("could not load garment profiles");

@@ -117,12 +117,29 @@ function PlacementConflicts({
   ));
 }
 
+/** The plan's first line for a custom listing whose draft was deleted on Etsy. */
+export const DELETED_ON_ETSY = "This listing was deleted on Etsy.";
+
+export type Relink = "recreate" | "unlink";
+
+/** A listing-wide refusal blocks every stage with the same words: shown once. */
+function distinctBlocks(blocked: PlanDTO["stage_plans"]): { stage: string; lines: string[] }[] {
+  const seen = new Set<string>();
+  return blocked.flatMap((stagePlan) => {
+    const message = stageBlocked(stagePlan) ?? "";
+    if (seen.has(message)) return [];
+    seen.add(message);
+    return [{ stage: stagePlan.stage, lines: message.split("\n") }];
+  });
+}
+
 export function Callouts({
   plan,
   comparison,
   applied,
   onRevealDrift,
   onUsePrintifyPlacement,
+  onRelink,
 }: {
   plan: PlanDTO;
   comparison: Comparison;
@@ -130,6 +147,8 @@ export function Callouts({
   onRevealDrift?: (field: DriftedField) => void;
   /** Pins Printify's placement in the listing, so apply leaves the design where it is. */
   onUsePrintifyPlacement?: (field: DriftedField) => void;
+  /** **Create it again** or **Unlink**, for a listing deleted on Etsy. */
+  onRelink?: (choice: Relink) => void;
 }) {
   const hasWork = plan.stage_plans.some(stageWillRun);
   const blocked = plan.stage_plans.filter((stage) => stageBlocked(stage) !== null);
@@ -180,20 +199,35 @@ export function Callouts({
         </div>
       )}
 
-      {blocked.map((stagePlan) => {
-        const lines = (stageBlocked(stagePlan) ?? "").split("\n");
-        return (
-          <div key={stagePlan.stage} className="dv-callout dv-callout--blocked">
-            <BlockedIcon />
-            <div>
-              <strong>{lines[0]}</strong>
-              {lines.length > 1 && (
-                <div className="dv-callout__remedy">{lines.slice(1).join(" ")}</div>
-              )}
-            </div>
+      {distinctBlocks(blocked).map(({ stage, lines }) => (
+        <div key={stage} className="dv-callout dv-callout--blocked">
+          <BlockedIcon />
+          <div>
+            <strong>{lines[0]}</strong>
+            {lines.length > 1 && (
+              <div className="dv-callout__remedy">{lines.slice(1).join(" ")}</div>
+            )}
+            {lines[0] === DELETED_ON_ETSY && onRelink && (
+              <div className="dv-callout__actions">
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => onRelink("recreate")}
+                >
+                  Create it again
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => onRelink("unlink")}
+                >
+                  Unlink
+                </button>
+              </div>
+            )}
           </div>
-        );
-      })}
+        </div>
+      ))}
 
       {otherDrift.length > 0 && <DriftWarning drifted={otherDrift} onReveal={onRevealDrift} />}
       <PlacementConflicts moved={moved} onUsePrintify={onUsePrintifyPlacement} />

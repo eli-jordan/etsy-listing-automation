@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { listListings } from "../api/listings";
 import { STATUS_LABELS } from "../components/StatusTag";
+import { IntakeAlert } from "./orders/SyncOrders";
+import { useOrderList } from "./orders/useOrderList";
 import { useIsPhone } from "../phone/usePhone";
 import type { ListingStatus, ListingSummary } from "../types";
 
@@ -10,6 +12,7 @@ export function DashboardPage() {
   const [listings, setListings] = useState<ListingSummary[] | null>(null);
   const [status, setStatus] = useState("");
   const isPhone = useIsPhone();
+  const orders = useOrderList();
 
   useEffect(() => {
     listListings()
@@ -41,6 +44,8 @@ export function DashboardPage() {
           </button>
         </div>
       </div>
+
+      <IntakeAlert list={orders.list} onSynced={orders.setList} />
 
       {listings !== null && (
         <div className="stat-row">

@@ -88,6 +88,9 @@ SCHEDULE_FILE = "schedule.json"
 RECEIPTS_FILE = "etsy-receipts.json"
 """Inside :data:`STATE_DIR`: when intake last read the shop's receipts, so a restart
 asks Etsy only for what changed since."""
+INTAKE_HEALTH_FILE = "intake-health.json"
+"""Inside :data:`STATE_DIR`: how many order syncs with Etsy failed in a row, and why the
+last one did."""
 EXTENSION_HEALTH_FILE = "extension-health.json"
 """Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
 BACKUP_REWRITES_FILE = "backup-rewrites.json"

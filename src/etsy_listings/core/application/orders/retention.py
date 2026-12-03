@@ -27,7 +27,7 @@ from typing import Final
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
-from etsy_listings.core.orders import Order, OrderStore, new_event
+from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
 from etsy_listings.core.orders.runs import BUDGET_FILE, LEDGER_FILE, RUN_FILE
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -36,6 +36,9 @@ logger = logging.getLogger(__name__)
 
 KEEP_FOR: Final = timedelta(days=90)
 """design.md, *Data retention*: covers the return and case window."""
+CLOSE_UNREPORTED_AFTER: Final = timedelta(days=60)
+"""A shipped order whose delivery Printify never reports closes this long after its last
+shipment, so its buyer data is cleared :data:`KEEP_FOR` after that like a delivered order's."""
 BUYER_DATA_DIRS: Final = (
     layout.ORDER_PHOTO_DIR,
     layout.ORDER_VERSIONS_DIR,
@@ -55,6 +58,7 @@ def clear_finished_orders(
     """Every order delivered or cancelled at least :data:`KEEP_FOR` ago and not yet cleared;
     one that fails is logged and tried again on the next run."""
     store = OrderStore(workspace)
+    close_unreported(store, now=now)
     for order in store.all():
         if order.buyer_data_deleted_at is not None:
             continue
@@ -65,6 +69,36 @@ def clear_finished_orders(
             _clear(store, order, orders, products, now=now)
         except Exception:
             logger.exception("order %s: clearing its buyer data failed", order.receipt)
+
+
+def close_unreported(store: OrderStore, *, now: datetime) -> None:
+    """Each shipped order whose last shipment is :data:`CLOSE_UNREPORTED_AFTER` old with no
+    delivery reported closes, with a timeline line saying why."""
+    for order in store.all():
+        shipped = _last_shipment(store, order) if order.status == "shipped" else None
+        if shipped is None or now - shipped < CLOSE_UNREPORTED_AFTER:
+            continue
+        try:
+            transitions.closed(store, order.receipt, at=now, unreported=True)
+        except transitions.TransitionRefusedError:
+            continue
+        days = CLOSE_UNREPORTED_AFTER.days
+        note = f"Closed: no delivery was reported in the {days} days after the last shipment."
+        store.append(order.receipt, new_event("app", now, note=note))
+
+
+def _last_shipment(store: OrderStore, order: Order) -> datetime | None:
+    """The last tracking push; for one recorded without its time, the order's move to
+    shipped."""
+    pushed = [t.at for t in order.tracking if t.at is not None]
+    if pushed:
+        return max(pushed)
+    moves = [
+        e.at
+        for e in store.events(order.receipt)
+        if e.kind == "status" and e.payload.get("to") == "shipped"
+    ]
+    return moves[-1] if moves else None
 
 
 def _finished_at(store: OrderStore, order: Order) -> datetime | None:

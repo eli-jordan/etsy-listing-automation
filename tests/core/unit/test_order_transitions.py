@@ -411,7 +411,10 @@ def test_each_tracking_number_is_recorded_once(store: OrderStore) -> None:
     shipped = transitions.shipment(store, RECEIPT, tracking=second, at=NOW)
 
     assert shipped.status == "shipped"
-    assert shipped.tracking == [first, second]
+    assert [(t.number, t.at) for t in shipped.tracking] == [
+        (first.number, NOW),
+        (second.number, NOW),
+    ]
     assert [e.payload["to"] for e in store.events(RECEIPT) if e.kind == "status"] == [
         "in_production",
         "shipped",

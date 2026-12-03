@@ -36,6 +36,14 @@ UNREADABLE_ETSY = (
 )
 
 
+DELETED_ON_ETSY = (
+    "This listing was deleted on Etsy.\n"
+    "Create it again (the next deploy makes a new draft) or unlink it (it stays here, "
+    "undeployed, with its Etsy ids cleared). Nothing happens until you choose."
+)
+"""A custom listing's plan while the draft its lockfile names is gone from Etsy."""
+
+
 def kind_switch_refused(deployed: ListingKind, kind: ListingKind) -> str:
     """A stock listing's Etsy listing belongs to its Printify product, and a
     custom one's to no product at all, so neither stage set can take over the
@@ -70,9 +78,10 @@ class LifecycleWalk:
     that no stage is blocked."""
 
 
-EtsyPublication = Literal["live", "never_live", "unknown"]
+EtsyPublication = Literal["live", "never_live", "unknown", "deleted"]
 """``unknown``: an Etsy id but no client to ask, so delete/retire fails closed.
-No id is ``never_live``, including a Printify-only product."""
+No id is ``never_live``, including a Printify-only product. ``deleted``: Etsy no longer has
+the listing the id names."""
 
 
 def published_on_etsy(ctx: RunContext, lock: Lockfile) -> EtsyPublication:
@@ -82,7 +91,9 @@ def published_on_etsy(ctx: RunContext, lock: Lockfile) -> EtsyPublication:
     if ctx.etsy is None:
         return "unknown"
     live = ctx.etsy.get_listing(listing_id)
-    if live is None or live.state is None or not is_live_etsy_state(live.state):
+    if live is None:
+        return "deleted"
+    if live.state is None or not is_live_etsy_state(live.state):
         return "never_live"
     return "live"
 
@@ -104,8 +115,9 @@ def walk(
         refusal = kind_switch_refused(deployed, config.kind)
         return LifecycleWalk(stages=pipeline, published=False, blocked=refusal)
     publication = published_on_etsy(ctx, lock)
-    if publication == "unknown" and config.lifecycle in {"deleted", "retired"}:
-        return LifecycleWalk(stages=pipeline, published=False, blocked=UNREADABLE_ETSY)
+    unprovable = _publication_refused(publication, config.kind, config.lifecycle)
+    if unprovable is not None:
+        return LifecycleWalk(stages=pipeline, published=False, blocked=unprovable)
     proven = publication == "live"
     verb_block = check_lifecycle_verb(config.lifecycle, published=proven)
     if verb_block is not None:
@@ -118,6 +130,16 @@ def walk(
         published=proven,
         activatable=not proven and config.lifecycle is None,
     )
+
+
+def _publication_refused(
+    publication: EtsyPublication, kind: ListingKind, lifecycle: str | None
+) -> str | None:
+    if publication == "unknown" and lifecycle in {"deleted", "retired"}:
+        return UNREADABLE_ETSY
+    if publication == "deleted" and kind == "custom" and lifecycle is None:
+        return DELETED_ON_ETSY
+    return None
 
 
 def _without_yaml(

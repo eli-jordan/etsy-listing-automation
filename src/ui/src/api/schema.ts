@@ -1452,6 +1452,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/deleted-on-etsy": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Relink Deleted Listing
+     * @description A custom listing whose draft was deleted on Etsy: **Create it again** or **Unlink**.
+     */
+    post: operations["relink_deleted_listing_api_listings__name__deleted_on_etsy_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listings/{name}/market": {
     parameters: {
       query?: never;
@@ -6315,6 +6335,8 @@ export interface components {
     OrderList: {
       /** Extension Alert */
       extension_alert: string | null;
+      /** Intake Alert */
+      intake_alert?: string | null;
       /** Needs You */
       needs_you: number;
       /** Orders */
@@ -7286,6 +7308,16 @@ export interface components {
     Refusal: {
       /** Detail */
       detail: string;
+    };
+    /** RelinkRequest */
+    RelinkRequest: {
+      /**
+       * Choice
+       * @description ``recreate``: the next deploy makes a new draft. ``unlink``: the listing stays here,
+       *     undeployed, with its Etsy ids cleared.
+       * @enum {string}
+       */
+      choice: "recreate" | "unlink";
     };
     /** RenameListingRequest */
     RenameListingRequest: {
@@ -8633,6 +8665,8 @@ export interface components {
      * @description A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).
      */
     Tracking: {
+      /** At */
+      at?: string | null;
       /** Carrier */
       carrier: string;
       /** Number */
@@ -11772,6 +11806,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ListingBatch"] | null;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  relink_deleted_listing_api_listings__name__deleted_on_etsy_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RelinkRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ListingDetail"];
+        };
+      };
+      /** @description Etsy still has the listing, or the listing has no Etsy id */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
       /** @description Validation Error */

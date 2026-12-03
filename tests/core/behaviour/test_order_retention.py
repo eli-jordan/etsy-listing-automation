@@ -7,14 +7,18 @@ every snapshot before it prunes."""
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.backup_run import BackupRunner
-from etsy_listings.core.application.orders.retention import KEEP_FOR, clear_finished_orders
+from etsy_listings.core.application.orders.retention import (
+    CLOSE_UNREPORTED_AFTER,
+    KEEP_FOR,
+    clear_finished_orders,
+)
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
 from etsy_listings.core.clients.printify import (
     OrderCreateUncertainError,
@@ -331,3 +335,55 @@ def test_a_listing_s_samples_are_not_buyer_data_and_stay(
 
     assert sample.is_file()
     assert not any("samples" in pattern for pattern in BackupRewrites(workspace).pending())
+
+
+def _shipped_never_delivered(store: OrderStore, printify: FakePrintifyOrderClient) -> datetime:
+    """Order 2 shipped and Printify never reported it delivered: when it shipped."""
+    finishing_order(store, 2, key_design())
+    printify_id = printify.create_order(SHOP_ID, _spec(receipt=2))
+    transitions.printify_status(store, 2, status="on_hold", printify_order_id=printify_id, at=AT)
+    shipped = AT + timedelta(days=4)
+    tracking = Tracking(number="9400222", carrier="USPS")
+    transitions.shipment(store, 2, tracking=tracking, at=shipped)
+    return shipped
+
+
+def test_a_shipped_order_with_no_delivery_report_closes_60_days_after_its_last_shipment(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    shipped = _shipped_never_delivered(store, printify)
+
+    clear_finished_orders(workspace, printify, products, now=shipped + timedelta(days=59))
+    assert store.require(2).status == "shipped"
+
+    closed_at = shipped + CLOSE_UNREPORTED_AFTER
+    clear_finished_orders(workspace, printify, products, now=closed_at)
+
+    assert store.require(2).status == "closed"
+    [closing] = [e.payload for e in store.events(2) if e.payload.get("to") == "closed"]
+    assert closing["unreported"] is True
+    notes = [str(e.payload.get("note")) for e in store.events(2) if e.kind == "app"]
+    assert "Closed: no delivery was reported in the 60 days after the last shipment." in notes
+
+    clear_finished_orders(workspace, printify, products, now=closed_at + KEEP_FOR)
+
+    assert store.require(2).buyer_data_deleted_at == closed_at + KEEP_FOR
+
+
+def test_a_later_shipment_restarts_the_60_days(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    shipped = _shipped_never_delivered(store, printify)
+    later = shipped + timedelta(days=30)
+    tracking = Tracking(number="9400333", carrier="USPS")
+    transitions.shipment(store, 2, tracking=tracking, at=later)
+
+    clear_finished_orders(workspace, printify, products, now=shipped + timedelta(days=61))
+
+    assert store.require(2).status == "shipped"

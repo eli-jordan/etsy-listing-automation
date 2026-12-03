@@ -10,7 +10,7 @@ refuses a status change without its event.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from typing import Final, Literal
 
@@ -92,12 +92,18 @@ class TransitionRefusedError(ConflictError, ValueError):
         self.status = status
 
 
-def intake(store: OrderStore, order: Order, *, at: datetime) -> bool:
+def intake(store: OrderStore, order: Order, *, at: datetime, events: Sequence[Event] = ()) -> bool:
     """A paid receipt on a custom listing becomes an order, once: ``False`` when its folder
-    already exists (*Idempotency*)."""
+    already exists (*Idempotency*). ``events`` (Order placed and its warnings) are written
+    with its status event."""
     if order.status != "paid":
         raise TransitionRefusedError(order.receipt, "intake", order.status)
-    return store.create(order, _status_event(at, None, order, "intake", {}))
+    return store.create(order, intake_event(order, at=at), events)
+
+
+def intake_event(order: Order, *, at: datetime) -> Event:
+    """The status event an order is created with."""
+    return _status_event(at, None, order, "intake", {})
 
 
 def run_requested(store: OrderStore, receipt: int, *, job: RunJob, at: datetime) -> Order:
@@ -316,15 +322,18 @@ def shipment(store: OrderStore, receipt: int, *, tracking: Tracking, at: datetim
 
     def decide(order: Order) -> Order:
         known = any(t.number == tracking.number for t in order.tracking)
-        numbers = order.tracking if known else [*order.tracking, tracking]
+        pushed = tracking if tracking.at else tracking.model_copy(update={"at": at})
+        numbers = order.tracking if known else [*order.tracking, pushed]
         return _to(order, "shipped", tracking=numbers)
 
     return _move(store, receipt, "shipment", at, decide, tracking=tracking.number)
 
 
-def closed(store: OrderStore, receipt: int, *, at: datetime) -> Order:
-    """Etsy completed the order on delivery."""
-    return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"))
+def closed(store: OrderStore, receipt: int, *, at: datetime, unreported: bool = False) -> Order:
+    """Printify reported every package delivered, or (``unreported``) no delivery was reported
+    long after the last shipment and the order closes on its own."""
+    detail: dict[str, JsonValue] = {"unreported": True} if unreported else {}
+    return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"), **detail)
 
 
 def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> Order:

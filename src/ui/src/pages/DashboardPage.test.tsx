@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import * as listingsApi from "../api/listings";
+import * as ordersApi from "../api/orders";
 import type { ListingSummary } from "../types";
 import { DashboardPage } from "./DashboardPage";
 
@@ -77,5 +78,24 @@ describe("DashboardPage", () => {
 
     await waitFor(() => expect(screen.getByText("failed to load listings")).toBeInTheDocument());
     expect(screen.queryByText("Published")).not.toBeInTheDocument();
+  });
+});
+
+describe("the intake alert", () => {
+  it("shows on the Dashboard while order syncs keep failing", async () => {
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
+    const alert = "The last 4 order syncs with Etsy failed, so new orders may be missing: 503";
+    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+      orders: [],
+      needs_you: 0,
+      synced_at: null,
+      extension_alert: null,
+      intake_alert: alert,
+    });
+
+    renderPage();
+
+    expect(await screen.findByText(alert)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sync now" })).toBeInTheDocument();
   });
 });

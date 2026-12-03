@@ -1189,3 +1189,14 @@ def test_supply_a_print_file_and_print_anyway_over_http(
     assert supplied.status_code == 200
     assert supplied.json()["order"]["status"] == "finishing"
     assert client.post(f"/api/orders/{RECEIPT}/print-anyway").status_code == 409
+
+
+def test_the_order_list_carries_the_intake_alert(store: OrderStore, client: TestClient) -> None:
+    health = store.workspace.intake_health_file()
+    health.parent.mkdir(parents=True, exist_ok=True)
+    health.write_text(json.dumps({"failures": 3, "error": "Etsy is down"}), encoding="utf-8")
+
+    alert = client.get("/api/orders").json()["intake_alert"]
+
+    assert "last 3 order syncs" in alert
+    assert "Etsy is down" in alert

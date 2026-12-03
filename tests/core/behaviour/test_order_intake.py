@@ -5,6 +5,7 @@ buyer email."""
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,10 +13,11 @@ from typing import Any, override
 
 import pytest
 
-from etsy_listings.core.application.orders.intake import take_in_receipts
+from etsy_listings.core.application.orders.intake import intake_alert, take_in_receipts
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
 from etsy_listings.core.clients.etsy.personalization import PersonalizationQuestion
 from etsy_listings.core.clients.etsy.receipts import Receipt
+from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.engine.stages.etsy_personalization import (
     AppliedQuestion,
     record_question_texts,
@@ -479,3 +481,65 @@ def test_a_second_custom_item_on_the_receipt_is_named_in_a_warning_not_lost(
     [warning] = [e for e in OrderStore(workspace).events(receipt.receipt_id) if e.kind == "warning"]
     assert warning.payload["title"] == "More custom items on this receipt than this order designs"
     assert warning.payload["items"] == [{"listing": LISTING, "transaction": 5328706839}]
+
+
+def test_a_crash_before_the_events_landed_gets_them_all_back_on_the_next_run(
+    workspace: Workspace,
+) -> None:
+    """``order.json`` was written and the process died before its events: the next run makes
+    the status, Order placed, the checkout note and the warnings again from the receipt."""
+    receipt = _paid(message_from_buyer="It's Biscuit!")
+    _intake(workspace, _etsy(receipt))
+    store = OrderStore(workspace)
+    order_file = workspace.order_file(receipt.receipt_id)
+    snapshot = json.loads(order_file.read_bytes())
+    snapshot["status"] = "paid"
+    order_file.write_bytes(json.dumps(snapshot).encode())
+    workspace.order_events_file(receipt.receipt_id).write_bytes(b"")
+    photos = Photos()
+
+    _intake(workspace, _etsy(receipt), photos)
+
+    kinds = [e.kind for e in store.events(receipt.receipt_id)]
+    assert kinds == ["status", "order", "buyer_message", "status"]
+    assert photos.fetched == [], "the photos it already saved are kept"
+
+
+class Down(FakeEtsyReceiptClient):
+    @override
+    def receipts_changed_since(self, shop_id: int, since: int) -> list[Receipt]:
+        raise EtsyApiError(503, error="Etsy is down")
+
+
+def test_three_failed_syncs_in_a_row_raise_the_intake_alert_and_a_good_sync_clears_it(
+    workspace: Workspace,
+) -> None:
+    for _ in range(2):
+        with pytest.raises(EtsyApiError):
+            _intake(workspace, Down())
+    assert intake_alert(workspace) is None
+
+    with pytest.raises(EtsyApiError):
+        _intake(workspace, Down())
+
+    alert = intake_alert(workspace)
+    assert alert is not None
+    assert "last 3 order syncs" in alert
+    assert "Etsy is down" in alert
+
+    _intake(workspace, _etsy())
+
+    assert intake_alert(workspace) is None
+
+
+def test_a_sync_where_a_receipt_failed_counts_as_failed(workspace: Workspace) -> None:
+    broken = Photos()
+    del broken.files[MAIN_PHOTO]
+    receipt = _paid()
+
+    for _ in range(3):
+        _intake(workspace, _etsy(receipt), broken)
+
+    alert = intake_alert(workspace)
+    assert alert is not None
+    assert f"receipt {receipt.receipt_id}" in alert

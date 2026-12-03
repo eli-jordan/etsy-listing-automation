@@ -19,6 +19,7 @@ from fastapi.responses import Response
 from PIL import Image
 
 from etsy_listings.core.application.ai.registry import AiRunRegistry
+from etsy_listings.core.application.deleted_on_etsy import Relink, relink_deleted
 from etsy_listings.core.application.dependencies import ContextFactory, EtsyStates
 from etsy_listings.core.application.listing_creation import create_listing as create
 from etsy_listings.core.application.listing_designs import save_listing_design
@@ -76,6 +77,7 @@ from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE, PREVIEW_IMAGE
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.scene_responses import ScenePreviewQuery, scene_response
 from etsy_listings.server.api.schemas import (
+    ApiModel,
     CommonCopySummary,
     CreateEtsySectionRequest,
     CreateListingRequest,
@@ -303,6 +305,26 @@ def create_listing(request: Request, body: CreateListingRequest) -> ListingDetai
         return _describe_draft(workspace, body.document)
     _warm_scenes(request, body.name)
     return _detail(request, body.name)
+
+
+class RelinkRequest(ApiModel):
+    choice: Relink
+    """``recreate``: the next deploy makes a new draft. ``unlink``: the listing stays here,
+    undeployed, with its Etsy ids cleared."""
+
+
+@router.post(
+    "/{name}/deleted-on-etsy",
+    response_model=ListingDetail,
+    responses=refusals({409: "Etsy still has the listing, or the listing has no Etsy id"}),
+)
+def relink_deleted_listing(
+    target: Annotated[Target, Depends(target)], body: RelinkRequest, request: Request
+) -> ListingDetail:
+    """A custom listing whose draft was deleted on Etsy: **Create it again** or **Unlink**."""
+    etsy = app_state.clients(request).etsy_listing(target.workspace.root)
+    relink_deleted(target.workspace, target.name, etsy, body.choice)
+    return _detail(request, target.name)
 
 
 @router.post("/{name}/rename", response_model=ListingDetail)

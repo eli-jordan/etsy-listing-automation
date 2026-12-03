@@ -199,6 +199,28 @@ describe("CustomOrdersPage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(alert);
   });
 
+  it("shows the intake alert with Sync now, which clears it once a sync works", async () => {
+    const alert =
+      "The last 3 order syncs with Etsy failed, so new orders and cancellations may be missing: Etsy is down";
+    vi.mocked(ordersApi.listOrders)
+      .mockResolvedValueOnce({ ...LIST, intake_alert: alert })
+      .mockResolvedValue({ ...LIST, intake_alert: null });
+    const sync = vi
+      .spyOn(ordersApi, "syncOrders")
+      .mockResolvedValue({ ...LIST, intake_alert: null });
+    renderPage();
+
+    const banner = await screen.findByText(alert);
+    await userEvent.click(
+      within(banner.closest(".co-intake-alert") as HTMLElement).getByRole("button", {
+        name: "Sync now",
+      }),
+    );
+
+    expect(sync).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByText(alert)).toBeNull());
+  });
+
   it("explains an empty page", async () => {
     vi.mocked(ordersApi.listOrders).mockResolvedValue({
       orders: [],
