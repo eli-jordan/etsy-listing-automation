@@ -4612,6 +4612,14 @@ export interface components {
        */
       free_revisions: number;
       /**
+       * Kittl Reserve Per Day
+       * @description Kittl credits a day the seller keeps for using Kittl by hand. When Kittl comes before Kie
+       *     and its monthly credits left, shared over the days until they renew, fall below this, the
+       *     skill tries Kie first. 0 turns the check off.
+       * @default 10
+       */
+      kittl_reserve_per_day: number;
+      /**
        * Messages
        * @description Which ``common-copy/`` file each buyer message uses.
        */
@@ -7947,6 +7955,16 @@ export interface components {
       saved_at: string;
     };
     /**
+     * SampleChoice
+     * @description One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``.
+     */
+    SampleChoice: {
+      /** Id */
+      id: string;
+      /** Proof */
+      proof: string;
+    };
+    /**
      * SampleRun
      * @description A ``samples`` design run as the Customisation tab shows it.
      */
@@ -8811,6 +8829,7 @@ export interface components {
     TemplateMediaEntry: {
       /** Colour */
       colour?: string | null;
+      sample?: components["schemas"]["SampleChoice"] | null;
       /** Template */
       template: string;
     };

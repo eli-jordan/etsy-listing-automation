@@ -13,9 +13,11 @@ from fastapi import APIRouter, Depends, Form, Request, UploadFile
 from pydantic import Field
 
 from etsy_listings.core.application.orders import design_runs, samples
-from etsy_listings.core.application.orders.samples import Sample, SampleRefusedError
+from etsy_listings.core.application.orders.samples import SampleRefusedError
 from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.orders import samples as sample_records
 from etsy_listings.core.orders.runs import RunLogLine, RunRecord, RunState, listing_runs
+from etsy_listings.core.orders.samples import Sample
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.listings import Target, target
 from etsy_listings.server.api.refusal_status import refusals
@@ -79,7 +81,7 @@ def _page(target: Target) -> SamplesPage:
     runs = [SampleRun.of(record) for record in listing_runs(workspace, name)]
     linked = [run for run in runs if run.link]
     return SamplesPage(
-        samples=samples.list_samples(workspace, name),
+        samples=sample_records.list_samples(workspace, name),
         run=runs[-1] if runs else None,
         session=linked[-1] if linked else None,
         max_spend=workspace.capture_settings().custom_designs.budget.max_spend,

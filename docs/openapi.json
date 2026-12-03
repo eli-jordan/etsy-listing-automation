@@ -3493,6 +3493,13 @@
             "title": "Free Revisions",
             "type": "integer"
           },
+          "kittl_reserve_per_day": {
+            "default": 10,
+            "description": "Kittl credits a day the seller keeps for using Kittl by hand. When Kittl comes before Kie\nand its monthly credits left, shared over the days until they renew, fall below this, the\nskill tries Kie first. 0 turns the check off.",
+            "minimum": 0.0,
+            "title": "Kittl Reserve Per Day",
+            "type": "integer"
+          },
           "messages": {
             "additionalProperties": {
               "type": "string"
@@ -11017,6 +11024,28 @@
         "title": "Sample",
         "type": "object"
       },
+      "SampleChoice": {
+        "additionalProperties": false,
+        "description": "One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``.",
+        "properties": {
+          "id": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Id",
+            "type": "string"
+          },
+          "proof": {
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Proof",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "proof"
+        ],
+        "title": "SampleChoice",
+        "type": "object"
+      },
       "SampleRun": {
         "description": "A ``samples`` design run as the Customisation tab shows it.",
         "properties": {
@@ -13014,6 +13043,16 @@
               }
             ],
             "title": "Colour"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SampleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "template": {
             "title": "Template",

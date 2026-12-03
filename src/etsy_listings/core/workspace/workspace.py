@@ -851,6 +851,9 @@ class Workspace:
             self.preview_dir(listing) / _segment(template),
         )
 
+    def mockup_cutouts_dir(self) -> Path:
+        return self.cache(layout.MOCKUP_CUTOUTS_DIR)
+
     def catalog_cache_dir(self) -> Path:
         return self.cache(layout.CATALOG_DIR)
 

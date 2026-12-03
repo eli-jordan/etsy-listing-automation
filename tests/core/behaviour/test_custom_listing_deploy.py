@@ -7,12 +7,16 @@ would fail with ``MissingClientError``.
 
 from __future__ import annotations
 
+import io
+import shutil
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 import yaml
+from PIL import Image
 
 from etsy_listings.core.application.deleted_on_etsy import NotDeletedOnEtsyError, relink_deleted
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
@@ -29,7 +33,12 @@ from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import edit_garment_profile, edit_listing, set_etsy_listing_defaults
+from tests.support.builders import (
+    edit_garment_profile,
+    edit_listing,
+    set_etsy_listing_defaults,
+    write_sample,
+)
 from tests.support.pipeline import a_deployable_context, real_stages
 
 CUSTOM_STAGES = [
@@ -79,7 +88,16 @@ def _custom_context(
     with no Printify client, and ``etsy`` knowing the shop's ``partners``."""
     ctx = a_deployable_context(root)
     set_etsy_listing_defaults(root, who_made="someone_else", production_partner="Printify")
-    edit_listing(root, kind="custom", custom=_custom())
+    write_sample(root, "s1", proofs={"v1": ("2026-12-01T10:00:00Z", (200, 40, 40))})
+    edit_listing(
+        root,
+        kind="custom",
+        custom=_custom(),
+        media=[
+            {"template": "flat-lay-01", "colour": colour, "sample": {"id": "s1", "proof": "v1"}}
+            for colour in ("black", "blue-jean", "ivory", "moss")
+        ],
+    )
     base = ctx.require_etsy()
     fake = etsy(
         shipping_profiles=list(base.shipping_profiles(0)),
@@ -546,3 +564,59 @@ def test_a_listing_etsy_still_has_cannot_be_recreated_or_unlinked(workspace_root
         relink_deleted(ctx.workspace, LISTING, _fake(ctx), "recreate")
 
     assert etsy_listing_id(_lock(workspace_root)) is not None
+
+
+BLUE = (40, 40, 200)
+
+
+def _mockups(*samples: str) -> list[dict[str, Any]]:
+    return [
+        {"template": "flat-lay-01", "colour": colour, "sample": {"id": sample, "proof": "v1"}}
+        for colour, sample in zip(("black", "blue-jean", "ivory", "moss"), samples, strict=True)
+    ]
+
+
+def _ink(png: bytes) -> str:
+    """Which proof's ink the picture shows: only the red one's, only the blue one's, or both."""
+    pixels = np.asarray(Image.open(io.BytesIO(png)).convert("RGB")).astype(np.int32)
+    red = bool(((pixels[..., 0] - pixels[..., 2]) > 80).any())
+    blue = bool(((pixels[..., 2] - pixels[..., 0]) > 80).any())
+    return {(True, False): "red", (False, True): "blue"}.get((red, blue), "both or neither")
+
+
+def test_each_mockup_uploads_the_proof_of_the_sample_it_chose(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    write_sample(workspace_root, "s2", proofs={"v1": ("2026-12-02T10:00:00Z", BLUE)})
+    edit_listing(workspace_root, media=_mockups("s1", "s2", "s1", "s2"))
+
+    _deployed(ctx)
+
+    assert [_ink(upload) for upload in _fake(ctx).uploads] == ["red", "blue", "red", "blue"]
+
+
+def test_switching_a_mockups_sample_renders_and_uploads_that_image_again(
+    workspace_root: Path,
+) -> None:
+    ctx = _custom_context(workspace_root)
+    write_sample(workspace_root, "s2", proofs={"v1": ("2026-12-02T10:00:00Z", BLUE)})
+    _deployed(ctx)
+    uploaded = len(_fake(ctx).uploads)
+
+    edit_listing(workspace_root, media=_mockups("s2", "s1", "s1", "s1"))
+
+    assert _working(ctx) == ["render", "etsy_media"]
+    _deployed(ctx)
+    [again] = _fake(ctx).uploads[uploaded:]
+    assert _ink(again) == "blue"
+
+
+def test_a_mockup_whose_sample_was_removed_blocks_the_render(workspace_root: Path) -> None:
+    ctx = _custom_context(workspace_root)
+    write_sample(workspace_root, "s2", proofs={"v1": ("2026-12-02T10:00:00Z", BLUE)})
+    shutil.rmtree(workspace_root / "listings" / LISTING / "samples" / "s1")
+
+    planned = plan_listings(ctx, [LISTING], real_stages()).outcomes[0].planned
+    assert planned is not None
+    [render] = [plan for plan in planned.plan.stage_plans if plan.stage == "render"]
+    assert render.blocked is not None
+    assert "Sample s1 was removed" in render.blocked

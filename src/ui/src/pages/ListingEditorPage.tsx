@@ -531,6 +531,7 @@ export function ListingEditorShell(props: ShellProps) {
             detail={detail}
             onUpdate={update}
             onFlush={flush}
+            samples={perOrder.samples}
             {...(artwork === undefined ? {} : { artwork })}
             {...(owner === undefined ? {} : { owner })}
           />
@@ -547,7 +548,12 @@ export function ListingEditorShell(props: ShellProps) {
             onUpdate={update}
             onFlush={flush}
             samples={(custom) => (
-              <SamplesPanel listing={detail.name} custom={custom} colours={detail.colors} />
+              <SamplesPanel
+                listing={detail.name}
+                custom={custom}
+                colours={detail.colors}
+                media={detail.media}
+              />
             )}
           />
         )}
