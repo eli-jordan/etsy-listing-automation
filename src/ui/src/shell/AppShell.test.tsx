@@ -40,6 +40,7 @@ beforeEach(() => {
     orders: [],
     needs_you: 0,
     synced_at: null,
+    extension_alert: null,
   });
 });
 
@@ -118,6 +119,7 @@ describe("AppShell", () => {
       orders: [],
       needs_you: 5,
       synced_at: null,
+      extension_alert: null,
     });
     renderAt("/");
 

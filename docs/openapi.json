@@ -7123,6 +7123,17 @@
       },
       "OrderList": {
         "properties": {
+          "extension_alert": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extension Alert"
+          },
           "needs_you": {
             "title": "Needs You",
             "type": "integer"
@@ -7150,7 +7161,8 @@
         "required": [
           "orders",
           "needs_you",
-          "synced_at"
+          "synced_at",
+          "extension_alert"
         ],
         "title": "OrderList",
         "type": "object"

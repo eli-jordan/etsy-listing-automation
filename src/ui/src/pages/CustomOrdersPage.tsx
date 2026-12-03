@@ -162,6 +162,11 @@ export function CustomOrdersPage() {
           {error}
         </p>
       )}
+      {list?.extension_alert && (
+        <p className="app__status co-sync-error" role="alert">
+          {list.extension_alert}
+        </p>
+      )}
 
       {list && orders.length === 0 && (
         <div className="bc-empty">

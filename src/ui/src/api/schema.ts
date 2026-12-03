@@ -5865,6 +5865,8 @@ export interface components {
     };
     /** OrderList */
     OrderList: {
+      /** Extension Alert */
+      extension_alert: string | null;
       /** Needs You */
       needs_you: number;
       /** Orders */

@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.orders import design_runs, seller_actions
+from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.custom_listing import (
@@ -85,6 +86,8 @@ class OrderList(BaseModel):
     """The nav badge."""
     synced_at: datetime | None
     """When the app last finished taking in receipts from Etsy."""
+    extension_alert: str | None
+    """The Chrome extension's last capture read nothing: Etsy's markup may have changed."""
 
 
 class OrderRun(RunRecord):
@@ -208,6 +211,7 @@ def list_orders(request: Request) -> OrderList:
         orders=rows,
         needs_you=sum(row.group == "needs_you" for row in rows),
         synced_at=app_state.scheduler(request).last_completed(RECEIPTS_JOB),
+        extension_alert=capture_alert(workspace),
     )
 
 
