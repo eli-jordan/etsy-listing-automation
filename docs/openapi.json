@@ -849,6 +849,42 @@
         "title": "AssignKindRequest",
         "type": "object"
       },
+      "AttachmentSaved": {
+        "properties": {
+          "status": {
+            "description": "The order's status after the photo was saved: ``photo_check`` when it replaced the\nphoto of an order that needed a clearer one.",
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "AttachmentSaved",
+        "type": "object"
+      },
       "BackupConnectRequest": {
         "description": "Connect an existing repository, such as a destination copy restored\nonto a new machine, by copying it to local disk first.",
         "properties": {
@@ -2276,6 +2312,35 @@
         "title": "Body_edit_sample_api_listings__name__samples__sample__put",
         "type": "object"
       },
+      "Body_save_attachment_api_extension_attachments_post": {
+        "properties": {
+          "image": {
+            "contentMediaType": "application/octet-stream",
+            "title": "Image",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt",
+          "message_id",
+          "url",
+          "image"
+        ],
+        "title": "Body_save_attachment_api_extension_attachments_post",
+        "type": "object"
+      },
       "Body_save_photo_check_api_design_runs__run__photo_crop_post": {
         "properties": {
           "image": {
@@ -2611,6 +2676,14 @@
       },
       "Captured": {
         "properties": {
+          "attachments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WantedAttachment"
+            },
+            "title": "Attachments",
+            "type": "array"
+          },
           "classify_run": {
             "anyOf": [
               {
@@ -2660,6 +2733,14 @@
               }
             ],
             "title": "At"
+          },
+          "attachments": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Attachments",
+            "type": "array"
           },
           "id": {
             "minLength": 1,
@@ -13197,6 +13278,24 @@
         "title": "Version",
         "type": "object"
       },
+      "WantedAttachment": {
+        "properties": {
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "url"
+        ],
+        "title": "WantedAttachment",
+        "type": "object"
+      },
       "WorkOutcomeDTO": {
         "additionalProperties": false,
         "properties": {
@@ -15939,6 +16038,86 @@
         "summary": "Create Etsy Section",
         "tags": [
           "listings-support"
+        ]
+      }
+    },
+    "/api/extension/attachments": {
+      "post": {
+        "description": "A photo from a buyer's message, downloaded by the extension (Etsy's image URLs need its\nsession). An order that needs a clearer photo takes it as its photo and checks it again;\nany other order records it on the timeline.",
+        "operationId": "save_attachment_api_extension_attachments_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_save_attachment_api_extension_attachments_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No custom order with that receipt, or no buyer message with that attachment"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtension"
+                }
+              }
+            },
+            "description": "The request came from another build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not an image the app can read"
+          }
+        },
+        "summary": "Save Attachment",
+        "tags": [
+          "extension"
         ]
       }
     },

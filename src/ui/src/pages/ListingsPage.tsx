@@ -381,6 +381,7 @@ export function ListingsPage() {
       {isPhone ? (
         <PhoneListingList
           rows={rows}
+          orders={orders}
           onOpen={(row) => navigate(`/listings/${encodeURIComponent(row.name)}`)}
           onGesture={(row, gesture) => void runGesture(row, gesture)}
         />

@@ -22,6 +22,7 @@ type OrderOp = paths["/api/extension/orders/{receipt}"]["get"];
 type MessagesOp = paths["/api/extension/messages"]["post"];
 type SentOp = paths["/api/extension/sent"]["post"];
 type HealthOp = paths["/api/extension/health"]["post"];
+type AttachmentOp = paths["/api/extension/attachments"]["post"];
 type OrderQuery = NonNullable<OrderOp["parameters"]["query"]>;
 
 export const VERSION_HEADER = "X-Extension-Version";
@@ -62,6 +63,8 @@ export interface AppClient {
   sent(body: Body<SentOp>): Promise<Ok<SentOp>>;
   health(body: Body<HealthOp>): Promise<Ok<HealthOp>>;
   image(path: string): Promise<Blob>;
+  /** A buyer's photo, downloaded from Etsy, for the order's message `messageId`. */
+  attachment(receipt: number, messageId: string, url: string, image: Blob): Promise<Ok<AttachmentOp>>;
 }
 
 /** A route the schema has: a removed or renamed endpoint fails the type check. */
@@ -106,6 +109,14 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
     messages: (body) => post(route("/api/extension/messages"), body),
     sent: (body) => post(route("/api/extension/sent"), body),
     health: (body) => post(route("/api/extension/health"), body),
+    attachment(receipt, messageId, url, image) {
+      const form = new FormData();
+      form.append("receipt", String(receipt));
+      form.append("message_id", messageId);
+      form.append("url", url);
+      form.append("image", image, "attachment");
+      return call(route("/api/extension/attachments"), { method: "POST", body: form });
+    },
     async image(path) {
       const res = await fetcher(new URL(path, root + "/").toString(), { cache: "no-store" });
       if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);

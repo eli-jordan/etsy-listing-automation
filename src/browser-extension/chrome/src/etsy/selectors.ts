@@ -14,6 +14,11 @@ export const SEL = {
   buyerBubble: '[id^="emoji-reaction-bubble-"]', // id carries Etsy's message id; buyer only
   avatar: "img.convo-user-avatar-large", // on buyer rows only
   timestamp: ".timestamp-color", // local time, "1:02 PM"
+  // NOT SEEN ON A REAL PAGE (synthetic fixtures only): a photo the buyer attached, as an Etsy
+  // image inside their message, maybe wrapped in a link to the full-size file. Check on a real
+  // conversation before launch (launch-checklist.md).
+  attachmentImage: 'img[src^="https://i.etsystatic.com/"]:not(.convo-user-avatar-large)',
+  attachmentLink: 'a[href^="https://i.etsystatic.com/"]',
   orderCard: ".buyer-info", // the sidebar's order card: the panel docks under it
   orderLink: '.buyer-info a[href*="/your/orders/"]', // "Ordered Dec 1 #<receipt>"
 

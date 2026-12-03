@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import conversation from "./fixtures/conversation.html?raw";
 import inbox from "./fixtures/inbox.html?raw";
+import newPhoto from "./fixtures/conversation-new-photo.html?raw";
 import sentProof from "./fixtures/sent-proof.html?raw";
 import {
   insertProof,
@@ -137,6 +138,23 @@ describe("conversation", () => {
     expect(new Date(messages[2]!.at!)).toEqual(new Date(2026, 11, 1, 14, 14));
     expect(readThread(document, NOW)).toEqual(messages);
     expect(messageCount(document)).toBe(3);
+  });
+
+  it("reads the photos a buyer attached, at full size when Etsy links it", () => {
+    load(conversation);
+    const [question, , ordered] = readThread(document, NOW)!;
+    expect(question!.attachments).toBeUndefined();
+    expect(ordered!.attachments).toEqual(["https://i.etsystatic.com/biscuit.jpg"]);
+
+    load(newPhoto);
+    const [request, photo] = readThread(document, NOW)!;
+    expect(request!.attachments).toBeUndefined();
+    expect(photo).toMatchObject({
+      id: "5551000003",
+      sender: "buyer",
+      text: "",
+      attachments: ["https://i.etsystatic.com/biscuit-daylight_fullxfull.jpg"],
+    });
   });
 
   it("reads a sent proof, dating it from Etsy's Today header", () => {

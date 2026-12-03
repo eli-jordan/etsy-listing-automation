@@ -1351,6 +1351,12 @@ class CapturedMessages(ApiModel):
     messages: list[CapturedMessage]
 
 
+class AttachmentSaved(ApiModel):
+    status: OrderStatus
+    """The order's status after the photo was saved: ``photo_check`` when it replaced the
+    photo of an order that needed a clearer one."""
+
+
 class ExtensionAttachment(ApiModel):
     role: Literal["design", "mockup"]
     url: str

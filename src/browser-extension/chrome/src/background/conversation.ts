@@ -21,6 +21,14 @@ interface Deps {
   app: AppClient;
   store: Store;
   now?: () => number;
+  /** Downloads an Etsy image URL; the service worker's own fetch, which Etsy's CDN answers. */
+  download?: (url: string) => Promise<Blob>;
+}
+
+async function fetchImage(url: string): Promise<Blob> {
+  const res = await fetch(url, { credentials: "omit", cache: "no-store" });
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.blob();
 }
 
 interface Inserted {
@@ -43,7 +51,7 @@ export function rememberInsert(store: Store, receipt: number, kind: MessageKind 
 /** Report one capture: its count for the zero-capture alert (design.md, *Proofs and the
  * Chrome extension*), new seller messages as sends, then every message. */
 export async function capture(
-  { app, store, now = Date.now }: Deps,
+  { app, store, now = Date.now, download = fetchImage }: Deps,
   receipt: number | null,
   messages: CapturedMessage[],
 ): Promise<Report> {
@@ -53,7 +61,9 @@ export async function capture(
   const seen = await store.get<string[]>(seenKey(receipt));
   try {
     if (seen) await reportSends({ app, store, now }, receipt, messages, seen, report);
-    report.recorded = (await app.messages({ receipt, messages })).recorded;
+    const captured = await app.messages({ receipt, messages });
+    report.recorded = captured.recorded;
+    await sendAttachments(app, download, receipt, captured.attachments ?? []);
   } catch (error) {
     if (!(error instanceof NotCustomOrder)) throw error;
     report.notCustom = true;
@@ -61,6 +71,23 @@ export async function capture(
   const sellers = messages.filter((m) => m.sender === "seller").map((m) => m.id);
   await store.set(seenKey(receipt), [...new Set([...(seen ?? []), ...sellers])]);
   return report;
+}
+
+/** Each photo the app asked for. One that fails to download or post is asked for again at
+ * the next capture, so it doesn't stop the others. */
+async function sendAttachments(
+  app: AppClient,
+  download: (url: string) => Promise<Blob>,
+  receipt: number,
+  wanted: { message_id: string; url: string }[],
+) {
+  for (const { message_id: messageId, url } of wanted) {
+    try {
+      await app.attachment(receipt, messageId, url, await download(url));
+    } catch (error) {
+      console.warn("studio assist: an attachment didn't reach the app", url, error);
+    }
+  }
 }
 
 async function reportSends(

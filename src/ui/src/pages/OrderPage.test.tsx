@@ -510,6 +510,27 @@ describe("the timeline", () => {
     rect.mockRestore();
   });
 
+  it("shows the photo the buyer sent and the one it replaced, and no silent change", async () => {
+    const timeline = [
+      orderEvent(
+        "app",
+        {
+          note: "The buyer sent a new photo in Etsy Messages; the photo check runs again.",
+          photo: "photo/message-1.jpg",
+          replaced: "photo/1.jpg",
+        },
+        "2026-12-02T15:00:00Z",
+      ),
+      orderEvent("changed", { what: "mockup" }, "2026-12-02T15:01:00Z"),
+    ];
+    renderOrder(orderPage({}, { timeline }));
+
+    const sent = await screen.findByRole("img", { name: "The photo the buyer sent" });
+    expect(sent.getAttribute("src")).toContain("photo/message-1.jpg");
+    expect(screen.getByRole("img", { name: "The photo it replaced" })).toBeInTheDocument();
+    expect(screen.queryByText("mockup")).toBeNull();
+  });
+
   it("shows messages and the app's steps by day", async () => {
     renderOrder(orderPage({}, { timeline: TIMELINE }));
 

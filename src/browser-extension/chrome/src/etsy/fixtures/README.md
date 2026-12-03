@@ -16,6 +16,11 @@ findings.md`, *DOM map and selectors*).
 | `inbox.html` | `/messages` | Three conversation rows (one unread, one replied), their checkboxes and the toolbar |
 | `conversation.html` | `/messages/<id>` | A buyer's thread with an image attachment, the sidebar's `#<receipt>` link and an empty reply box |
 | `sent-proof.html` | `/messages/<id>` | The same thread after the seller sent a proof: two images and the proof text |
+| `conversation-new-photo.html` | `/messages/<id>` | A photo request, then the buyer's reply that is only a photo, linked to its full-size file |
+
+How Etsy shows a buyer's photo attachment has not been seen on a real page: the image inside the
+buyer's bubble, and the link to a full-size file, are guesses until the launch checklist's
+real-conversation check.
 
 If the seller agrees to anonymised real pages, add them beside these and point the tests at
 them; every selector lives in `../selectors.ts`.

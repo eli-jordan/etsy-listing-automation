@@ -214,7 +214,7 @@ def test_a_capture_that_found_nothing_raises_an_alert(
 REPLY = "Love it! Could his collar be red instead of blue?"
 
 
-def _capture(client: TestClient, *messages: dict[str, str], receipt: int = RECEIPT) -> Any:
+def _capture(client: TestClient, *messages: dict[str, Any], receipt: int = RECEIPT) -> Any:
     return client.post(
         "/api/extension/messages", json={"receipt": receipt, "messages": list(messages)}
     )
@@ -233,7 +233,12 @@ def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
     again = _capture(client, reply).json()
 
     assert first["recorded"] == ["13021991552"]
-    assert again == {"recorded": [], "duplicates": ["13021991552"], "classify_run": None}
+    assert again == {
+        "recorded": [],
+        "duplicates": ["13021991552"],
+        "classify_run": None,
+        "attachments": [],
+    }
     messages = [e for e in store.events(RECEIPT) if e.kind == "buyer_message"]
     assert [(m.payload["message_id"], m.payload["text"]) for m in messages] == [
         ("13021991552", REPLY)
@@ -662,3 +667,89 @@ def test_a_drafted_reminder_is_dropped_once_the_buyer_replies(
     )
 
     assert _panel(client)["message"] is None
+
+
+PHOTO_URL = "https://i.etsystatic.com/biscuit-again.jpg"
+
+
+def _needs_photo(store: OrderStore) -> None:
+    order = Order(
+        receipt=RECEIPT,
+        listing=LISTING,
+        ordered_at=NOW,
+        variant=Variant(colour="Black", size="L"),
+        answers={"photo": "photo/1.jpg", "name": "Biscuit"},
+    )
+    transitions.intake(store, order, at=NOW)
+    transitions.run_requested(store, RECEIPT, job="photo-check", at=NOW)
+    transitions.photo_checked(store, RECEIPT, problem="Half of his face is in shadow.", at=NOW)
+
+
+def _jpeg() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (64, 48), (120, 100, 80)).save(buffer, "JPEG")
+    return buffer.getvalue()
+
+
+def _attach(
+    client: TestClient, message: str, url: str = PHOTO_URL, image: bytes | None = None
+) -> Any:
+    data = {"receipt": str(RECEIPT), "message_id": message, "url": url}
+    files = {"image": ("photo.jpg", image if image is not None else _jpeg(), "image/jpeg")}
+    return client.post("/api/extension/attachments", data=data, files=files)
+
+
+def test_a_new_photo_from_the_buyer_replaces_the_one_that_needed_a_clearer_photo(
+    client: TestClient, store: OrderStore
+) -> None:
+    """design.md: needs_photo, then the new photo is captured, then the check runs again and
+    generation follows."""
+    _needs_photo(store)
+    message = {"id": "13021991600", "sender": "buyer", "text": "Here's a better one!"}
+
+    captured = _capture(client, {**message, "attachments": [PHOTO_URL]}).json()
+
+    assert captured["attachments"] == [{"message_id": "13021991600", "url": PHOTO_URL}]
+    saved = _attach(client, "13021991600")
+    assert saved.status_code == 200
+    assert saved.json() == {"status": "photo_check"}
+    order = store.require(RECEIPT)
+    assert order.answers["photo"] == "photo/message-1.jpg"
+    folder = store.workspace.order_dir(RECEIPT)
+    assert (folder / "photo" / "message-1.jpg").read_bytes() == _jpeg()
+    [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("attachment")]
+    assert (note["photo"], note["replaced"]) == ("photo/message-1.jpg", "photo/1.jpg")
+    assert [(r.job, r.state) for r in order_runs(store.workspace, RECEIPT)][-1] == (
+        "photo-check",
+        "queued",
+    )
+    assert _capture(client, message).json()["attachments"] == []
+    assert _attach(client, "13021991600").json() == {"status": "photo_check"}, "saved once"
+
+
+def test_a_photo_on_an_order_that_has_its_photo_is_only_recorded(
+    client: TestClient, store: OrderStore
+) -> None:
+    _proof_sent(store)
+    message = {"id": "13021991601", "sender": "buyer", "text": "Another angle"}
+    _capture(client, {**message, "attachments": [PHOTO_URL]})
+
+    _attach(client, "13021991601")
+
+    order = store.require(RECEIPT)
+    assert order.answers["photo"] == "photo/1.jpg"
+    assert order.status == "proof_sent"
+    [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("attachment")]
+    assert note["photo"] == "photo/message-1.jpg"
+    assert "replaced" not in note
+
+
+def test_an_attachment_no_captured_message_named_is_refused(
+    client: TestClient, store: OrderStore
+) -> None:
+    _needs_photo(store)
+
+    assert _attach(client, "13021999999").status_code == 404
+    _capture(client, {"id": "1302", "sender": "buyer", "text": "", "attachments": [PHOTO_URL]})
+    assert _attach(client, "1302", image=b"not an image").status_code == 422
+    assert store.require(RECEIPT).status == "needs_photo"

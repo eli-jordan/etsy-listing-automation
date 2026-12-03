@@ -14,9 +14,10 @@ from datetime import UTC, datetime
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, Request, UploadFile
+from starlette.concurrency import run_in_threadpool
 
-from etsy_listings.core.application.orders import proofs, replies
+from etsy_listings.core.application.orders import attachments, proofs, replies
 from etsy_listings.core.application.orders.panel import Panel, panel
 from etsy_listings.core.application.orders.proofs import (
     Sent,
@@ -31,6 +32,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
+    AttachmentSaved,
     CapturedMessages,
     ExtensionAttachment,
     ExtensionOrder,
@@ -139,6 +141,38 @@ def capture_messages(request: Request, body: CapturedMessages) -> Captured:
     return replies.capture_messages(
         app_state.workspace(request), body.receipt, body.messages, at=_now()
     )
+
+
+@checked.post(
+    "/attachments",
+    responses=refusals(
+        {
+            404: "No custom order with that receipt, or no buyer message with that attachment",
+            422: "Not an image the app can read",
+        }
+    ),
+)
+async def save_attachment(
+    request: Request,
+    receipt: Annotated[int, Form()],
+    message_id: Annotated[str, Form()],
+    url: Annotated[str, Form()],
+    image: UploadFile,
+) -> AttachmentSaved:
+    """A photo from a buyer's message, downloaded by the extension (Etsy's image URLs need its
+    session). An order that needs a clearer photo takes it as its photo and checks it again;
+    any other order records it on the timeline."""
+    data = await image.read()
+    order = await run_in_threadpool(
+        attachments.save_attachment,
+        app_state.workspace(request),
+        receipt,
+        message=message_id,
+        url=url,
+        image=data,
+        at=_now(),
+    )
+    return AttachmentSaved(status=order.status)
 
 
 @checked.post("/sent", responses=refusals(_NO_ORDER))

@@ -94,6 +94,15 @@ function runDetail(payload: Payload): string | undefined {
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }
 
+/** A photo the buyer sent in Etsy Messages, and the one it replaced. */
+function sentPhotos(payload: Payload): [string, string][] {
+  const sent = text(payload, "photo");
+  if (!sent) return [];
+  const replaced = text(payload, "replaced");
+  const shown: [string, string][] = [[sent, "The photo the buyer sent"]];
+  return replaced ? [...shown, [replaced, "The photo it replaced"]] : shown;
+}
+
 interface Shown {
   who: string;
   icon: ReactNode;
@@ -170,6 +179,7 @@ function TimelineItem({
   const classified = event.kind === "buyer_message" ? classificationOf(event, events) : undefined;
   const reading = readingOf(event, events);
   const action = reading.reclassified === undefined ? text(reading, "action") : undefined;
+  const photos = sentPhotos(event.payload);
   return (
     <li className={`ox-tl__item ox-tl__item--${event.kind}`}>
       <span className="ox-tl__icon">{shown.icon}</span>
@@ -194,6 +204,17 @@ function TimelineItem({
                 key={id}
                 src={orderImageUrl(page.order.receipt, `versions/${id}.png`, "thumbnail")}
                 alt=""
+              />
+            ))}
+          </div>
+        )}
+        {photos.length > 0 && !page.order.buyer_data_deleted_at && (
+          <div className="ox-tl__imgs">
+            {photos.map(([path, alt]) => (
+              <img
+                key={path}
+                src={orderImageUrl(page.order.receipt, path, "thumbnail")}
+                alt={alt}
               />
             ))}
           </div>

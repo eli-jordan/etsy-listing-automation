@@ -98,39 +98,67 @@ function hash(value: string): string {
   return (h >>> 0).toString(36);
 }
 
+/** The photos a buyer attached in `scope`, as the full-size URL when Etsy links one. */
+export function attachmentsIn(scope: Element): string[] {
+  const urls = [...scope.querySelectorAll<HTMLImageElement>(SEL.attachmentImage)].map(
+    (img) => img.closest<HTMLAnchorElement>(SEL.attachmentLink)?.href ?? img.src,
+  );
+  return [...new Set(urls)];
+}
+
+interface Day {
+  day: Date | null;
+  label: string | null;
+}
+
 /** The messages Etsy has rendered, oldest first. Long threads load older messages only on
- * scroll; the app deduplicates by id, so a later capture can add them. */
+ * scroll; the app deduplicates by id, so a later capture can add them. A buyer's photo with
+ * no words is a message of its own, carrying its attachments. */
 export function readThread(doc: Document, now: Date): CapturedMessage[] | null {
   const list = doc.querySelector(SEL.messageList);
   if (!list) return null;
   const messages: CapturedMessage[] = [];
   const repeats = new Map<string, number>();
-  let day: Date | null = null;
-  let dayLabel: string | null = null;
+  let when: Day = { day: null, label: null };
   for (const row of list.children) {
     const labels = [...row.querySelectorAll(SEL.srOnly)];
     const date = labels.find((l) => text(l) === LABEL.date)?.nextElementSibling;
-    if (date) {
-      dayLabel = text(date);
-      day = dayOf(dayLabel, now);
-    }
-    const time = row.querySelector(SEL.timestamp)?.textContent?.trim() ?? null;
-    for (const label of labels.filter((l) => text(l) === LABEL.message)) {
-      const bubble = label.closest(SEL.buyerBubble);
-      const sender = bubble || row.querySelector(SEL.avatar) ? "buyer" : "seller";
-      const body = label.nextElementSibling ? text(label.nextElementSibling) : "";
-      const sent = at(day, time);
-      let id = bubble?.id.replace(/\D/g, "");
-      if (!id) {
-        const key = `${day ? day.toDateString() : dayLabel}|${time}|${body}`;
-        const n = (repeats.get(key) ?? 0) + 1;
-        repeats.set(key, n);
-        id = `${sender}-${hash(key)}${n > 1 ? `-${n}` : ""}`;
-      }
-      messages.push({ id, sender, text: body, at: sent ? sent.toISOString() : null });
-    }
+    if (date) when = { label: text(date), day: dayOf(text(date), now) };
+    const said = labels.filter((l) => text(l) === LABEL.message);
+    const parts = said.length > 0 ? said : photoOnly(row);
+    for (const part of parts) messages.push(readMessage(row, part, when, repeats));
   }
   return messages;
+}
+
+/** A buyer row with photos and no "Message:" label: its bubble stands in for the label. */
+function photoOnly(row: Element): Element[] {
+  if (!row.querySelector(SEL.avatar) && !row.querySelector(SEL.buyerBubble)) return [];
+  return attachmentsIn(row).length > 0 ? [row.querySelector(SEL.buyerBubble) ?? row] : [];
+}
+
+function readMessage(
+  row: Element,
+  part: Element,
+  { day, label }: Day,
+  repeats: Map<string, number>,
+): CapturedMessage {
+  const bubble = part.closest(SEL.buyerBubble);
+  const sender = bubble || row.querySelector(SEL.avatar) ? "buyer" : "seller";
+  const said = text(part) === LABEL.message;
+  const body = said && part.nextElementSibling ? text(part.nextElementSibling) : "";
+  const time = row.querySelector(SEL.timestamp)?.textContent?.trim() ?? null;
+  const sent = at(day, time);
+  const pictures = sender === "buyer" ? attachmentsIn(bubble ?? row) : [];
+  let id = bubble?.id.replace(/\D/g, "");
+  if (!id) {
+    const key = `${day ? day.toDateString() : label}|${time}|${body}|${pictures.join(" ")}`;
+    const n = (repeats.get(key) ?? 0) + 1;
+    repeats.set(key, n);
+    id = `${sender}-${hash(key)}${n > 1 ? `-${n}` : ""}`;
+  }
+  const message: CapturedMessage = { id, sender, text: body, at: sent ? sent.toISOString() : null };
+  return pictures.length > 0 ? { ...message, attachments: pictures } : message;
 }
 
 /** Where the panel goes: under Etsy's order card (interactions, *Etsy extension*), in the

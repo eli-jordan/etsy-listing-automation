@@ -26,7 +26,12 @@ function fakeApp(overrides: Partial<AppClient> = {}) {
     },
     messages: async (body) => {
       calls.push(["messages", body]);
-      return { recorded: body.messages.map((m) => m.id), duplicates: [], classify_run: null };
+      return {
+        recorded: body.messages.map((m) => m.id),
+        duplicates: [],
+        classify_run: null,
+        attachments: [],
+      };
     },
     sent: async (body) => {
       calls.push(["sent", body]);
@@ -37,6 +42,10 @@ function fakeApp(overrides: Partial<AppClient> = {}) {
       return { report: body, version: "b1", at: "", alert: null };
     },
     image: async () => new Blob(),
+    attachment: async (receipt, messageId, url) => {
+      calls.push(["attachment", { receipt, messageId, url }]);
+      return { status: "photo_check" };
+    },
     ...overrides,
   };
   return { app, calls };
@@ -359,5 +368,58 @@ describe("the hourly check", () => {
     expect(result.error).toBe("The Etsy inbox didn't load: signed out, or Etsy changed its page.");
     expect(deps.tabs.close).toHaveBeenCalledWith(7);
     expect(await deps.store.get("hourlyRunning")).toBe(0);
+  });
+});
+
+describe("photos the buyer attached", () => {
+  const url = "https://i.etsystatic.com/biscuit-daylight_fullxfull.jpg";
+  const other = "https://i.etsystatic.com/gone.jpg";
+
+  it("downloads each one the app asks for and posts it, past one that fails", async () => {
+    const { app, calls } = fakeApp({
+      messages: async (body) => ({
+        recorded: body.messages.map((m) => m.id),
+        duplicates: [],
+        classify_run: null,
+        attachments: [
+          { message_id: "1", url: other },
+          { message_id: "1", url },
+        ],
+      }),
+    });
+    const download = vi.fn(async (wanted: string) => {
+      if (wanted === other) throw new Error("HTTP 404");
+      return new Blob(["jpeg"]);
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await capture({ app, store: memoryStore(), download }, RECEIPT, [
+      { ...buyer("1", ""), attachments: [other, url] },
+    ]);
+
+    expect(download.mock.calls.map(([wanted]) => wanted)).toEqual([other, url]);
+    expect(calls.filter(([name]) => name === "attachment")).toEqual([
+      ["attachment", { receipt: RECEIPT, messageId: "1", url }],
+    ]);
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it("posts the photo as a form with the extension's build", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ status: "photo_check" })));
+    const app = appClient("http://localhost:8000", "b1", fetcher);
+
+    await app.attachment(RECEIPT, "1", url, new Blob(["jpeg"]));
+
+    const [target, init] = fetcher.mock.calls[0]!;
+    expect(target).toBe("http://localhost:8000/api/extension/attachments");
+    expect(new Headers(init?.headers).get("X-Extension-Version")).toBe("b1");
+    const form = init?.body as FormData;
+    expect([form.get("receipt"), form.get("message_id"), form.get("url")]).toEqual([
+      String(RECEIPT),
+      "1",
+      url,
+    ]);
+    expect(form.get("image")).toBeInstanceOf(Blob);
   });
 });

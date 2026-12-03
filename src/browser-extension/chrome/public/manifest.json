@@ -17,7 +17,8 @@
   ],
   "host_permissions": [
     "http://localhost:8000/*",
-    "https://www.etsy.com/*"
+    "https://www.etsy.com/*",
+    "https://i.etsystatic.com/*"
   ],
   "content_scripts": [
     {

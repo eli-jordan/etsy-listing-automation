@@ -10,6 +10,7 @@ import { ListingsPage } from "../ListingsPage";
 import { resetLoadedListingsForTests } from "../loadedListings";
 import { PHONE_QUERY } from "../../phone/usePhone";
 import { must } from "../../test/helpers";
+import { orderRow } from "../../test/orders";
 import type { ListingSummary } from "../../types";
 import { PhoneStatusChips } from "./PhoneListingList";
 import { rowActions } from "./rowActions";
@@ -156,6 +157,34 @@ describe("ListingsPage on a phone", () => {
     const rows = within(list).getAllByRole("listitem");
     expect(within(must(rows[3])).getByText("Custom")).toBeInTheDocument();
     expect(within(must(rows[0])).queryByText("Custom")).toBeNull();
+  });
+
+  it("gives a custom listing with open orders an orders line that opens Custom orders", async () => {
+    vi.spyOn(ordersApi, "listOrders").mockResolvedValue({
+      needs_you: 1,
+      synced_at: null,
+      extension_alert: null,
+      orders: [
+        orderRow({ listing: "pet-portrait", group: "needs_you" }),
+        orderRow({ receipt: 2, listing: "pet-portrait", group: "waiting" }),
+      ],
+    });
+    vi.mocked(listingsApi.listListings).mockResolvedValue([
+      ...LISTINGS,
+      summary({ name: "pet-portrait", kind: "custom" }),
+    ]);
+    renderAt("/listings");
+
+    const list = await screen.findByRole("list", { name: "Listings" });
+    const custom = must(within(list).getAllByRole("listitem")[3]);
+    const link = await within(custom).findByRole("button", { name: "2 orders · 1 need you" });
+    expect(
+      within(must(within(list).getAllByRole("listitem")[0])).queryByText(/orders?/),
+    ).toBeNull();
+
+    fireEvent.click(link);
+
+    expect(screen.getByLabelText("address")).toHaveTextContent("?listing=pet-portrait");
   });
 
   it("filters by kind with an All, Stock, Custom switch kept in the address", async () => {

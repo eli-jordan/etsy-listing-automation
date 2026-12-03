@@ -921,6 +921,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/attachments": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save Attachment
+     * @description A photo from a buyer's message, downloaded by the extension (Etsy's image URLs need its
+     *     session). An order that needs a clearer photo takes it as its photo and checks it again;
+     *     any other order records it on the timeline.
+     */
+    post: operations["save_attachment_api_extension_attachments_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/extension/health": {
     parameters: {
       query?: never;
@@ -3251,6 +3273,36 @@ export interface components {
        */
       kind: "colour-matrix" | "multiple" | "single";
     };
+    /** AttachmentSaved */
+    AttachmentSaved: {
+      /**
+       * Status
+       * @description The order's status after the photo was saved: ``photo_check`` when it replaced the
+       *     photo of an order that needed a clearer one.
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+    };
     /**
      * BackupConnectRequest
      * @description Connect an existing repository, such as a destination copy restored
@@ -3977,6 +4029,17 @@ export interface components {
       /** Photo */
       photo?: string | null;
     };
+    /** Body_save_attachment_api_extension_attachments_post */
+    Body_save_attachment_api_extension_attachments_post: {
+      /** Image */
+      image: string;
+      /** Message Id */
+      message_id: string;
+      /** Receipt */
+      receipt: number;
+      /** Url */
+      url: string;
+    };
     /** Body_save_photo_check_api_design_runs__run__photo_crop_post */
     Body_save_photo_check_api_design_runs__run__photo_crop_post: {
       /** Image */
@@ -4094,6 +4157,11 @@ export interface components {
     };
     /** Captured */
     Captured: {
+      /**
+       * Attachments
+       * @default []
+       */
+      attachments: components["schemas"]["WantedAttachment"][];
       /** Classify Run */
       classify_run: string | null;
       /** Duplicates */
@@ -4108,6 +4176,8 @@ export interface components {
     CapturedMessage: {
       /** At */
       at?: string | null;
+      /** Attachments */
+      attachments?: string[];
       /** Id */
       id: string;
       /**
@@ -8734,6 +8804,13 @@ export interface components {
       /** Warning */
       warning?: string | null;
     };
+    /** WantedAttachment */
+    WantedAttachment: {
+      /** Message Id */
+      message_id: string;
+      /** Url */
+      url: string;
+    };
     /** WorkOutcomeDTO */
     WorkOutcomeDTO: {
       /**
@@ -10719,6 +10796,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  save_attachment_api_extension_attachments_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_save_attachment_api_extension_attachments_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AttachmentSaved"];
+        };
+      };
+      /** @description No custom order with that receipt, or no buyer message with that attachment */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Not an image the app can read */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };
