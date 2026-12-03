@@ -20,7 +20,8 @@ from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 
-RunJob = Literal["photo-check", "generate", "edit", "classify"]
+RunJob = Literal["photo-check", "generate", "edit", "classify", "samples"]
+"""``samples`` runs belong to a listing, not an order (``application/orders/samples.py``)."""
 RunState = Literal[
     "queued",
     "running",

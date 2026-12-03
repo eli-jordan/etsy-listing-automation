@@ -22,7 +22,9 @@ from typing import Final
 
 from pydantic import BaseModel, JsonValue
 
+from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.design_runs import run_budget
+from etsy_listings.core.application.orders.samples import ContextSample, SampleRun
 from etsy_listings.core.application.orders.seller_actions import DESIGN_SETTLED
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import ConflictError, RefusedError
@@ -51,7 +53,7 @@ RESUMED: Final = "The design run resumed in its T3 thread."
 
 
 class RunNotRunningError(ConflictError):
-    def __init__(self, record: RunRecord) -> None:
+    def __init__(self, record: RunRecord | SampleRun) -> None:
         super().__init__(
             f"design run {record.id} is {record.state}: a run takes writes only while it runs "
             "or after it stopped to ask"
@@ -77,9 +79,18 @@ class ModelNotAllowedError(RefusedError):
 
 
 class VersionCapError(ConflictError):
-    def __init__(self, record: RunRecord, cap: int) -> None:
+    def __init__(self, record: RunRecord | SampleRun, cap: int) -> None:
         versions = "version" if cap == 1 else "versions"
         super().__init__(f"design run {record.id} has added {cap} {versions}, its budget's cap")
+
+
+class SampleNotNamedError(RefusedError):
+    def __init__(self, run: str, *, samples_run: bool) -> None:
+        super().__init__(
+            f"design run {run} makes samples' proofs: name the sample with --sample"
+            if samples_run
+            else f"design run {run} is an order's run, so its versions name no sample"
+        )
 
 
 class NotAPhotoCheckError(ConflictError):
@@ -119,10 +130,12 @@ class ContextRun(BaseModel):
 
 
 class RunContext(BaseModel):
-    """``design context``: what the run works from. Paths are absolute, for the agent to read."""
+    """``design context``: what the run works from. Paths are absolute, for the agent to read.
+    A ``samples`` run has no order: it works on the listing's ``samples`` instead."""
 
     run: ContextRun
-    order: Order
+    order: Order | None
+    samples: list[ContextSample] = []
     custom: CustomListing | None
     brief: str
     allowed_models: list[str]
@@ -147,6 +160,8 @@ class PhotoCheckSaved(BaseModel):
 
 
 def context(workspace: Workspace, run: str) -> RunContext:
+    if samples.is_samples_run(run):
+        return _samples_context(workspace, run)
     store = OrderStore(workspace)
     record = load_run(store, run)
     order = store.require(record.receipt)
@@ -164,13 +179,36 @@ def context(workspace: Workspace, run: str) -> RunContext:
         "run": folder,
         "ledger": folder / LEDGER_FILE,
     }
+    return _run_context(workspace, record, custom, budget, paths, order=order)
+
+
+def _samples_context(workspace: Workspace, run: str) -> RunContext:
+    record = samples.load_run(workspace, run)
+    custom = samples.custom_of(workspace, record.listing)
+    budget = _samples_budget(workspace, record)
+    paths = samples.context_paths(workspace, record)
+    found = samples.context_samples(workspace, record.listing, custom)
+    return _run_context(workspace, record, custom, budget, paths, listed=found)
+
+
+def _run_context(  # noqa: PLR0913 -- what the context gathers
+    workspace: Workspace,
+    record: RunRecord | SampleRun,
+    custom: CustomListing | None,
+    budget: dict[str, JsonValue],
+    paths: dict[str, Path],
+    *,
+    order: Order | None = None,
+    listed: list[ContextSample] | None = None,
+) -> RunContext:
     if custom is not None and custom.style_reference:
         paths["style_reference"] = workspace.root / custom.style_reference
     return RunContext(
         run=ContextRun.model_validate(record.model_dump(include=set(ContextRun.model_fields))),
         order=order,
+        samples=listed or [],
         custom=custom,
-        brief=read_bytes_retrying(folder / BRIEF_FILE).decode("utf-8"),
+        brief=read_bytes_retrying(paths["run"] / BRIEF_FILE).decode("utf-8"),
         allowed_models=_allowed(budget),
         budget=budget,
         paths={name: str(path) for name, path in paths.items()},
@@ -178,30 +216,37 @@ def context(workspace: Workspace, run: str) -> RunContext:
 
 
 def check(workspace: Workspace, run: str, image: bytes) -> DesignCheck:
-    load_run(OrderStore(workspace), run)
+    if samples.is_samples_run(run):
+        samples.load_run(workspace, run)
+    else:
+        load_run(OrderStore(workspace), run)
     return DesignCheck(problems=design_problems(image))
 
 
-def add_version(
-    workspace: Workspace, run: str, image: bytes, said: AgentVersion, *, at: datetime | None = None
+def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run names
+    workspace: Workspace,
+    run: str,
+    image: bytes,
+    said: AgentVersion,
+    *,
+    sample: str | None = None,
+    at: datetime | None = None,
 ) -> Version:
-    """Save a design to ``versions/<id>.png`` with its ``<id>.json`` and add it to the order.
-    The app re-runs the checks and keeps any failure in the version's warning."""
+    """Save a design to ``versions/<id>.png`` with its ``<id>.json`` and add it to the order,
+    or, for a samples run, to the sample it names. The app re-runs the checks and keeps any
+    failure in the version's warning."""
     at = at or datetime.now(UTC)
     problems = design_problems(image)
+    if samples.is_samples_run(run):
+        return _add_proof(workspace, run, image, said, sample=sample, problems=problems, at=at)
+    if sample is not None:
+        raise SampleNotNamedError(run, samples_run=False)
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _taking(store, run, at)
         order = store.require(receipt)
-        budget = _budget(store, record, order)
-        allowed = _allowed(budget)
-        if said.model not in allowed:
-            raise ModelNotAllowedError(said.model, allowed)
-        cap = budget.get("max_versions")
-        if isinstance(cap, int) and len(record.versions) >= cap:
-            raise VersionCapError(record, cap)
-        warning = " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
+        warning = _within_budget(record, _budget(store, record, order), said, problems)
         version = Version(
             id=f"v{len(order.versions) + 1}",
             model=said.model,
@@ -222,11 +267,75 @@ def add_version(
         return version
 
 
+def _within_budget(
+    record: RunRecord | SampleRun,
+    budget: dict[str, JsonValue],
+    said: AgentVersion,
+    problems: list[str],
+) -> str | None:
+    """Refuse a model the run may not use or a version past its cap; answer the version's
+    warning, the agent's own with the checks it fails."""
+    allowed = _allowed(budget)
+    if said.model not in allowed:
+        raise ModelNotAllowedError(said.model, allowed)
+    cap = budget.get("max_versions")
+    if isinstance(cap, int) and len(record.versions) >= cap:
+        raise VersionCapError(record, cap)
+    return " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
+
+
+def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
+    workspace: Workspace,
+    run: str,
+    image: bytes,
+    said: AgentVersion,
+    *,
+    sample: str | None,
+    problems: list[str],
+    at: datetime,
+) -> Version:
+    if sample is None:
+        raise SampleNotNamedError(run, samples_run=True)
+    with samples.lock(workspace, samples.listing_of(run)):
+        record = _taking_samples(workspace, run)
+        warning = _within_budget(record, _samples_budget(workspace, record), said, problems)
+        return samples.add_proof(
+            workspace,
+            record,
+            sample,
+            image,
+            model=said.model,
+            verdict=said.verdict,
+            warning=warning,
+            at=at,
+        )
+
+
+def _taking_samples(workspace: Workspace, run: str) -> SampleRun:
+    record = samples.load_run(workspace, run)
+    if record.state not in _TAKING:
+        raise RunNotRunningError(record)
+    return record
+
+
+def _samples_budget(workspace: Workspace, record: SampleRun) -> dict[str, JsonValue]:
+    try:
+        budget = json.loads(read_bytes_retrying(samples.run_dir(workspace, record) / BUDGET_FILE))
+    except (OSError, ValueError):
+        return {}
+    return budget if isinstance(budget, dict) else {}
+
+
 def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None) -> RunLogLine:
     """A line on the run's timeline step; the run's ``agent_run`` event carries them."""
     at = at or datetime.now(UTC)
     if not text.strip():
         raise BlankLogLineError
+    if samples.is_samples_run(run):
+        with samples.lock(workspace, samples.listing_of(run)):
+            line = RunLogLine(at=at, text=text.strip())
+            samples.add_log_line(workspace, _taking_samples(workspace, run), line)
+            return line
     store = OrderStore(workspace)
     with store.lock(receipt_of(run)):
         record = _taking(store, run, at)

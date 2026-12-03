@@ -49,7 +49,9 @@ def check_design(request: Request, run: str, image: UploadFile) -> DesignCheck:
         _MISSING
         | {
             409: "The run has ended, or has added the versions its budget allows",
-            422: "The model isn't one the listing allows, or the file isn't an image",
+            404: "No such design run, or no such sample",
+            422: "The model isn't one the listing allows, the file isn't an image, or the "
+            "sample is missing or not wanted",
         }
     ),
 )
@@ -61,10 +63,13 @@ def add_version(  # noqa: PLR0913 -- the form's fields
     model: Annotated[str, Form()],
     verdict: Annotated[str, Form()],
     warning: Annotated[str | None, Form()] = None,
+    sample: Annotated[str | None, Form()] = None,
 ) -> Version:
-    """Save a design as the order's next version; a check it fails joins its warning."""
+    """Save a design as the order's next version, or as a proof of the ``sample`` a samples run
+    names; a check it fails joins its warning."""
     said = AgentVersion(model=model, verdict=verdict, warning=warning)
-    return agent_api.add_version(app_state.workspace(request), run, image.file.read(), said)
+    workspace = app_state.workspace(request)
+    return agent_api.add_version(workspace, run, image.file.read(), said, sample=sample)
 
 
 @router.post("/{run}/log", status_code=201, responses=refusals(_MISSING | _ENDED))

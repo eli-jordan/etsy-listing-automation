@@ -9,6 +9,7 @@ import { useIsPhone } from "../phone/usePhone";
 import type { TemplateSummary } from "../types";
 import { PreviewPane } from "./PreviewPane";
 import { TemplateLocator, TemplateRow } from "./TemplateLocator";
+import { covered, hasPhoto, namesColour, perColour } from "./templateColours";
 import "../pages/editor/positions/positions.css";
 import "./MockupPicker.css";
 
@@ -176,23 +177,6 @@ function badgeOf(
   if (mode === "listing") return chosen?.template === name ? "Proof default" : null;
   if (chosen?.template === name) return isDefault ? "Listing default" : "This order";
   return listingDefault?.template === name ? "Listing default" : null;
-}
-
-const perColour = (t: TemplateSummary) => t.kind === "colour-matrix";
-
-/** Whether `photo`'s colour names `colour`, as `Workspace.template_base_image`
- * finds a vendor pack's `{template}-{colour}` file by its trailing segments. */
-function namesColour(photo: string, colour: string): boolean {
-  const tail = colour.split("-");
-  return photo.split("-").slice(-tail.length).join("-") === colour;
-}
-
-function hasPhoto(t: TemplateSummary, colour: string): boolean {
-  return !perColour(t) || t.photos.some((p) => p.colour != null && namesColour(p.colour, colour));
-}
-
-function covered(t: TemplateSummary, colours: readonly string[]): string[] {
-  return colours.filter((c) => hasPhoto(t, c));
 }
 
 /** The colour to preview `t` in: `wanted` if it has that photo, else the first it has. */

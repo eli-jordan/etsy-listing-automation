@@ -11,7 +11,7 @@ The same skill runs headless, started by the app, and interactively when the sel
 
 ## Start
 
-1. Read the brief: `Job`, `Run`, `Notes`.
+1. Read the brief: `Job`, `Run` (`<receipt>-<n>`, or `samples-<listing>-<n>` for a samples run), `Notes`.
 2. Run `etsy-listings design context RUN`. It prints JSON:
    - `order`: the variant, `answers` (keyed by question id; a photo answer is a path inside the order folder), `versions`, `current_version`;
    - `custom`: the listing's `brief` (the look, with `{placeholders}`), `questions` (each `fills` one placeholder), `proofs` (one model per proof), `style_reference`;
@@ -77,9 +77,11 @@ Generate nothing. Done when the classification and a one-line summary are writte
 
 ### samples
 
-The listing's samples stand in for orders, so the seller can judge the brief and the proofs before buyers see them. `design context` lists each sample's answers. For each sample, follow the generate steps with that sample's answers and photo, all inside the one budget.
+The listing's samples stand in for orders, so the seller can judge the brief and the proofs before buyers see them. A samples run has no order: `design context` gives `order` as null and lists `samples` instead, each with its `id`, `label` and `answers` (keyed by question id; a photo answer is the photo's absolute path), plus `paths.samples`. The budget covers every sample.
 
-Done when every sample has its proofs, or the budget refused the next generation.
+For each sample, follow the generate steps with that sample's answers, its photo in place of the crop (crop it to the subject first with `kie_designs.py crop` into RUN, as the photo check would), and `--sample ID` on every `add-version`, so the proof lands on that sample.
+
+Done when every sample has a proof for each entry in `custom.proofs`, or the budget refused the next generation.
 
 ## Inspecting a design
 
@@ -96,7 +98,7 @@ A failure is generated again within the budget. When the budget runs out, the be
 
 ## Adding a version
 
-`etsy-listings design add-version RUN IMAGE --model MODEL --verdict "<what you checked and found>" [--warning "<what it still fails>"]`. The app re-runs the checks, keeps any failure in the version's warning, and refuses a model the listing doesn't allow or a run past `max_versions`. It answers the saved version as JSON; its `id` goes in your output. The app trusts these saved versions, not your output's list.
+`etsy-listings design add-version RUN IMAGE --model MODEL --verdict "<what you checked and found>" [--warning "<what it still fails>"] [--sample ID]`, with `--sample` only in a samples run. The app re-runs the checks, keeps any failure in the version's warning, and refuses a model the listing doesn't allow or a run past `max_versions`. It answers the saved version as JSON; its `id` goes in your output. The app trusts these saved versions, not your output's list.
 
 ## Finishing
 

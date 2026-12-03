@@ -174,3 +174,15 @@ def test_an_unreachable_server_says_how_to_start_it(monkeypatch: pytest.MonkeyPa
 
     assert result.exit_code == 1
     assert "etsy-listings ui" in result.stderr
+
+
+def test_add_version_names_a_samples_proofs_sample(recorder: _Recorder, image: Path) -> None:
+    run = "samples-western-pet-tee-1"
+    result = _design(
+        "add-version", run, image, "--model", MODEL, "--verdict", "ok", "--sample", "s2"
+    )
+
+    assert result.exit_code == 0, result.output
+    [request] = recorder.requests
+    assert request.url.path == f"/api/design-runs/{run}/versions"
+    assert b'name="sample"\r\n\r\ns2\r\n' in request.content
