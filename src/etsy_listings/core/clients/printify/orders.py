@@ -271,9 +271,9 @@ class HttpPrintifyOrderClient(PrintifyOrderClient):
                 f"/v1/shops/{shop_id}/orders.json",
                 params={"page": page, "limit": ORDERS_PAGE_SIZE},
             ).json()
-            orders = [Order.model_validate(row) for row in body.get("data", [])]
-            found.extend(o for o in orders if o.external_id == external_id)
-            if not orders or page >= int(body.get("last_page", page)):
+            rows = body.get("data", [])
+            found.extend(_matching(rows, external_id))
+            if not rows or page >= int(body.get("last_page", page)):
                 return found
             page += 1
 
@@ -282,3 +282,15 @@ class HttpPrintifyOrderClient(PrintifyOrderClient):
             "POST", f"/v1/shops/{shop_id}/orders/{order_id}/cancel.json"
         )
         return Order.model_validate(response.json())
+
+
+def _matching(rows: list[Any], external_id: str) -> list[Order]:
+    """Only rows with this external id are parsed: one old synced order Printify answers with
+    a null zip or name mustn't make every lookup fail."""
+    return [Order.model_validate(row) for row in rows if _external_id(row) == external_id]
+
+
+def _external_id(row: Any) -> str | None:
+    metadata = row.get("metadata") if isinstance(row, dict) else None
+    found = metadata.get("shop_order_id") if isinstance(metadata, dict) else None
+    return None if found is None else str(found)

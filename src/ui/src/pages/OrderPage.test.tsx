@@ -252,6 +252,8 @@ describe("the Next card", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Retry now" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("isn't blocked");
+    // A refusal means the page was out of date: it loads the order again.
+    await waitFor(() => expect(ordersApi.getOrder).toHaveBeenCalledTimes(2));
   });
 
   it("finishes a design run that carried on in its T3 thread after asking", async () => {
@@ -434,14 +436,34 @@ const TIMELINE = [
 ];
 
 describe("the timeline", () => {
+  /** The first day's heading `top` px from the scroll area's top edge. */
+  function firstDayAt(top: number) {
+    return vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return { top: this.classList.contains("ox-tl__date") ? top : 0 } as DOMRect;
+    });
+  }
+
   it("opens scrolled to the newest entry", async () => {
     const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+    const rect = firstDayAt(-400);
     renderOrder(orderPage({}, { timeline: TIMELINE }));
 
     const scroller = await screen.findByTestId("timeline-scroll");
     await waitFor(() => expect(scroller.scrollTop).toBe(900));
     expect(screen.getByText("Scroll up for older")).toBeInTheDocument();
     height.mockRestore();
+    rect.mockRestore();
+  });
+
+  it("offers no older entries when every entry fits", async () => {
+    const rect = firstDayAt(16);
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+
+    await screen.findByText("Order placed");
+    expect(screen.queryByText("Scroll up for older")).toBeNull();
+    rect.mockRestore();
   });
 
   it("shows messages and the app's steps by day", async () => {
@@ -566,6 +588,27 @@ describe("live updates", () => {
     await screen.findByText("Order placed");
     expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(RECEIPT, expect.anything());
     expect(streamFrom).toBe(TIMELINE.length);
+  });
+
+  it("reopens the stream after it drops, from the events the page then holds", async () => {
+    renderOrder(orderPage({}, { timeline: TIMELINE }));
+    await screen.findByText("Order placed");
+    const first = stream;
+
+    act(() => first?.onError?.(new Error("network")));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+
+    await waitFor(() => expect(ordersApi.openOrderEvents).toHaveBeenCalledTimes(2));
+    expect(streamFrom).toBe(TIMELINE.length);
+  });
+
+  it("loads the order again when the window regains focus", async () => {
+    renderOrder();
+    await screen.findByRole("heading", { name: "Pick the design for Hannah's proof" });
+
+    act(() => void window.dispatchEvent(new Event("focus")));
+
+    await waitFor(() => expect(ordersApi.getOrder).toHaveBeenCalledTimes(2));
   });
 
   it("updates the page when the order's status changes", async () => {

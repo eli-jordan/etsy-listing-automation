@@ -243,12 +243,14 @@ describe("the picker in listing mode", () => {
     expect(onChange).toHaveBeenLastCalledWith({ template: "studio", position: null });
   });
 
-  it("says a template showing several colours carries none of its own", async () => {
+  it("says a template showing several colours carries none of its own, and offers no use", async () => {
     listing({ template: "folded" });
+    const pair = await openRow("pair");
 
-    expect(await openRow("pair")).toHaveTextContent(
+    expect(pair).toHaveTextContent(
       "One photo showing several colours at once — it carries no colour of its own.",
     );
+    expect(within(pair).queryByRole("button", { name: "Use as proof mockup" })).toBeNull();
   });
 });
 

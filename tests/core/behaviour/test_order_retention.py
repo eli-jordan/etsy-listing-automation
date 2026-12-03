@@ -122,6 +122,25 @@ def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
     assert "print file is kept" in str(note.payload["note"])
 
 
+def test_the_design_runs_lose_the_crops_and_candidates_but_keep_their_records(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    """The skill writes the photo crop and every candidate into the run folder, and a classify
+    run's brief quotes the buyer."""
+    run = workspace.order_dir(RECEIPT) / "runs" / f"{RECEIPT}-1"
+    run.mkdir(parents=True)
+    for name in ("run.json", "budget.json", "ledger.jsonl", "brief.txt", "crop.png", "nb-1.png"):
+        (run / name).write_bytes(b"{}")
+
+    clear_finished_orders(workspace, printify, products, now=DUE)
+
+    assert sorted(p.name for p in run.iterdir()) == ["budget.json", "ledger.jsonl", "run.json"]
+    assert f"orders/{RECEIPT}/runs/{RECEIPT}-1/crop.png" in BackupRewrites(workspace).pending()
+
+
 def test_an_order_delivered_less_than_ninety_days_ago_keeps_everything(
     workspace: Workspace,
     store: OrderStore,

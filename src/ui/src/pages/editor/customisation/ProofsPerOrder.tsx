@@ -24,7 +24,7 @@ export function ProofsPerOrder({
   proofs: Proof[];
   onChange: (next: Proof[]) => void;
 }) {
-  const models = useProofModels();
+  const { models, failed } = useProofModels();
   const known = (id: string) => models.find((m) => m.id === id);
   const perOrder = proofs.reduce((sum, p) => sum + (known(p.model)?.cost ?? 0), 0);
 
@@ -77,6 +77,11 @@ export function ProofsPerOrder({
           );
         })}
       </ul>
+      {failed !== null && (
+        <p className="le-error" role="alert">
+          {`The models couldn't be loaded, so costs and Add proof wait: ${failed}`}
+        </p>
+      )}
       <div className="ls-proofs__foot">
         <button
           type="button"
@@ -95,16 +100,18 @@ export function ProofsPerOrder({
   );
 }
 
-function useProofModels(): ProofModel[] {
+function useProofModels(): { models: ProofModel[]; failed: string | null } {
   const [models, setModels] = useState<ProofModel[]>([]);
+  const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
-    listProofModels()
-      .then((loaded) => current && setModels(loaded))
-      .catch(() => undefined);
+    listProofModels().then(
+      (loaded) => current && setModels(loaded),
+      (e: unknown) => current && setFailed(e instanceof Error ? e.message : String(e)),
+    );
     return () => {
       current = false;
     };
   }, []);
-  return models;
+  return { models, failed };
 }

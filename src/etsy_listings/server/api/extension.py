@@ -18,13 +18,17 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from etsy_listings.core.application.orders import proofs, replies
 from etsy_listings.core.application.orders.panel import Panel, panel
-from etsy_listings.core.application.orders.proofs import Sent, SentMessage, proof_mockup
+from etsy_listings.core.application.orders.proofs import (
+    Sent,
+    SentMessage,
+    colour_slug,
+    proof_mockup,
+)
 from etsy_listings.core.application.orders.replies import Captured
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
-from etsy_listings.server.api.orders import colour_slug
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     CapturedMessages,
@@ -137,13 +141,11 @@ def capture_messages(request: Request, body: CapturedMessages) -> Captured:
     )
 
 
-@checked.post(
-    "/sent",
-    responses=refusals(_NO_ORDER | {409: "The order's status doesn't take what was sent"}),
-)
+@checked.post("/sent", responses=refusals(_NO_ORDER))
 def message_sent(request: Request, body: SentMessage) -> Sent:
     """The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the
-    reply clock, a reminder or an answer moves it on, anything else is logged."""
+    reply clock, a reminder or an answer moves it on, anything else is logged. A message the
+    order's status doesn't take is logged with a warning."""
     return proofs.record_sent(app_state.workspace(request), body, at=_now())
 
 

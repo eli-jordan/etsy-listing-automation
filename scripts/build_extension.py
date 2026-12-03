@@ -59,6 +59,8 @@ def build(out: Path, *, vite: Callable[[Path], None] = vite) -> str:
     out.parent.mkdir(parents=True, exist_ok=True)
     staging = out.with_name(out.name + ".building")
     old = out.with_name(out.name + ".old")
+    if old.exists() and not out.exists():
+        old.rename(out)  # a swap that failed halfway: the old build is the only good one
     for leftover in (staging, old):
         if leftover.exists():
             shutil.rmtree(leftover)
@@ -71,7 +73,12 @@ def build(out: Path, *, vite: Callable[[Path], None] = vite) -> str:
     (staging / "build.json").write_bytes(json.dumps({"version": version}).encode("utf-8") + b"\n")
     if out.exists():
         out.rename(old)
-    staging.rename(out)
+    try:
+        staging.rename(out)
+    except OSError:
+        if old.exists():
+            old.rename(out)
+        raise
     if old.exists():
         shutil.rmtree(old, ignore_errors=True)
     return version
@@ -100,6 +107,9 @@ def install(
     except subprocess.CalledProcessError as failed:
         print(f"== extension build failed; {target} keeps the loaded build ==")
         return failed.returncode
+    except OSError as failed:
+        print(f"== extension build failed ({failed}); {target} keeps the loaded build ==")
+        return 1
     print(f"built {version} into {target}")
     return 0
 

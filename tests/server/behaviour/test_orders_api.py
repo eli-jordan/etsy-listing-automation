@@ -505,6 +505,31 @@ def test_not_right_names_the_agents_classification_as_the_previous_one(
     assert note["previous"] == "note"
 
 
+def test_not_right_after_the_order_moved_on_records_the_reading_and_changes_nothing(
+    store: OrderStore, client: TestClient
+) -> None:
+    """Review revision: the reply was already acted on, so re-running it can't move the order;
+    the seller never sees a raw transition refusal."""
+    _order(store)
+    _proof_sent(store)
+    message = _message(store, "buyer_message", text="Can her eyes be greener?")
+    transitions.reply_classified(
+        store, RECEIPT, classification="changes", at=NOW, settings=CustomDesignsSettings()
+    )
+    before = store.require(RECEIPT).status
+
+    response = client.post(
+        f"/api/orders/{RECEIPT}/messages/{message}/classification",
+        json={"classification": "question"},
+    )
+
+    assert response.status_code == 200
+    assert store.require(RECEIPT).status == before
+    [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("reclassified")]
+    assert note["classification"] == "question"
+    assert "Nothing changed" in str(note["note"])
+
+
 def test_a_seller_message_cannot_be_reclassified(store: OrderStore, client: TestClient) -> None:
     _order(store)
     _proof_sent(store)
@@ -532,7 +557,7 @@ def test_reclassifying_a_message_the_order_does_not_have_is_404(
     assert response.status_code == 404
 
 
-def test_not_right_is_refused_once_the_order_moved_past_the_reply(
+def test_not_right_on_an_approved_order_only_corrects_the_reading(
     store: OrderStore, client: TestClient
 ) -> None:
     _order(store)
@@ -544,8 +569,9 @@ def test_not_right_is_refused_once_the_order_moved_past_the_reply(
         json={"classification": "changes"},
     )
 
-    assert response.status_code == 409
+    assert response.status_code == 200
     assert store.require(RECEIPT).status == "approved"
+    assert runs_of(store, RECEIPT) == []
 
 
 def test_the_design_editor_queues_an_edit_run_with_its_notes_and_budget(

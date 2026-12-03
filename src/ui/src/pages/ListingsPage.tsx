@@ -22,8 +22,14 @@ import {
   type Gesture,
   LIFECYCLE_OF,
 } from "./listingLifecycle";
-import { CustomTag, KindFilter, NewListingMenu, OrdersLink } from "./listings/customListings";
-import { isKind, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
+import {
+  CustomTag,
+  KindFilter,
+  NewListingMenu,
+  OrdersLink,
+  PhoneKindSwitch,
+} from "./listings/customListings";
+import { isKind, KINDS, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { PhoneListingList, PhoneStatusChips } from "./phoneLists/PhoneListingList";
 
@@ -175,8 +181,10 @@ function useListFilters(isPhone: boolean) {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(() => (isPhone ? (params.get("q") ?? "") : ""));
   const [desktopFilter, setDesktopFilter] = useState<Filter>("all");
-  const [kind, setKind] = useState<Kind>("all");
+  const [desktopKind, setDesktopKind] = useState<Kind>("all");
   const filter = isPhone ? filterFrom(params.get("status")) : desktopFilter;
+  const addressKind = params.get("kind");
+  const kind = isPhone ? (KINDS.find((k) => k === addressKind) ?? "all") : desktopKind;
   // `params` lags a render behind setParams, so each edit builds on the last address asked for.
   const latestParams = useRef(params);
   useLayoutEffect(() => {
@@ -195,6 +203,13 @@ function useListFilters(isPhone: boolean) {
   const setPhoneFilter = useCallback(
     (next: Filter) => replaceParam("status", next === "all" ? "" : next),
     [replaceParam],
+  );
+  const setKind = useCallback(
+    (next: Kind) => {
+      if (!isPhone) return setDesktopKind(next);
+      replaceParam("kind", next === "all" ? "" : next);
+    },
+    [isPhone, replaceParam],
   );
   const addressQuery = params.get("q") ?? "";
   useEffect(
@@ -346,7 +361,10 @@ export function ListingsPage() {
         />
         {isPhone ? (
           listings !== null && (
-            <PhoneStatusChips listings={listings} value={filter} onChange={setPhoneFilter} />
+            <>
+              <PhoneKindSwitch value={kind} onChange={setKind} />
+              <PhoneStatusChips listings={listings} value={filter} onChange={setPhoneFilter} />
+            </>
           )
         ) : (
           <>

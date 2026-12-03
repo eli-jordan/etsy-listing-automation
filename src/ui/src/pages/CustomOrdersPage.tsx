@@ -6,7 +6,7 @@ import { useNow } from "../hooks/useNow";
 import { useIsPhone } from "../phone/usePhone";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
-import { useOrderList } from "./orders/useOrderList";
+import { announceOrdersChanged, useOrderList } from "./orders/useOrderList";
 import { StatusChips } from "./phoneLists/StatusChips";
 import "./orders/orders.css";
 
@@ -35,7 +35,7 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
         <col style={{ width: "19%" }} />
         <col style={{ width: "17%" }} />
         <col />
-        <col style={{ width: "9%" }} />
+        <col style={{ width: "72px" }} />
       </colgroup>
       <thead>
         <tr>
@@ -168,7 +168,10 @@ function SyncButton({ onSynced }: { onSynced: (list: OrderList) => void }) {
     setSyncing(true);
     setError("");
     syncOrders()
-      .then(onSynced)
+      .then((list) => {
+        onSynced(list);
+        announceOrdersChanged(); // the nav's count of orders that need the seller too
+      })
       .catch((failure: unknown) =>
         setError(failure instanceof Error ? failure.message : "The orders were not synced."),
       )

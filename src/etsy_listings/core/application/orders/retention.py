@@ -1,10 +1,12 @@
 """The ``retention`` job: 90 days after delivery, a custom order's buyer data goes (customizable
 designs technical design, *Retention and backups*; design.md, *Data retention*; ADR-0063).
 
-The buyer's photo, the versions and the proofs are deleted, and so is the one-off product
-Printify made when the app created the order (spike 3). ``order.json``, ``events.jsonl``, the run
-records and ``print/`` stay, so the approved print file is there for a reprint. The backup is
-asked to rewrite the deleted folders out of every snapshot before its next prune.
+The buyer's photo, the versions and the proofs are deleted, and so are the design runs' own
+files (the photo crop, candidate designs, briefs quoting the buyer) and the one-off product
+Printify made when the app created the order (spike 3). ``order.json``, ``events.jsonl``, each
+run's record, budget and ledger, and ``print/`` stay, so the approved print file is there for a
+reprint. The backup is asked to rewrite the deleted paths out of every snapshot before its next
+prune.
 
 A cancelled order never delivers, so its clock starts at cancellation; design.md keeps no buyer
 data for good. Its Printify product goes only once fulfilment has cancelled the Printify order.
@@ -19,12 +21,14 @@ from __future__ import annotations
 import logging
 import shutil
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Final
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.orders import Order, OrderStore, new_event
+from etsy_listings.core.orders.runs import BUDGET_FILE, LEDGER_FILE, RUN_FILE
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -37,6 +41,8 @@ BUYER_DATA_DIRS: Final = (
     layout.ORDER_VERSIONS_DIR,
     layout.ORDER_PROOFS_DIR,
 )
+RUN_RECORDS: Final = frozenset({RUN_FILE, BUDGET_FILE, LEDGER_FILE})
+"""What a run folder keeps: everything else in it was made from the buyer's photo or words."""
 
 
 def clear_finished_orders(
@@ -85,15 +91,37 @@ def _clear(
     workspace = store.workspace
     folder = workspace.order_dir(order.receipt)
     present = [folder / name for name in BUYER_DATA_DIRS if (folder / name).exists()]
-    if present:
+    run_files = _run_buyer_files(folder / layout.ORDER_RUNS_DIR)
+    if present or run_files:
         root = workspace.root
-        BackupRewrites(workspace).request(path.relative_to(root).as_posix() for path in present)
+        paths = [*present, *run_files]
+        BackupRewrites(workspace).request(path.relative_to(root).as_posix() for path in paths)
     for path in present:
         shutil.rmtree(path)
+    for path in run_files:
+        _remove(path)
     if not _delete_product(workspace, order, orders, products):
         return
     store.update(order.receipt, lambda o: o.model_copy(update={"buyer_data_deleted_at": now}))
     store.append(order.receipt, new_event("app", now, note=_note(order)))
+
+
+def _run_buyer_files(runs: Path) -> list[Path]:
+    """Each run folder's top-level entries but its records, which hold no buyer data."""
+    return sorted(
+        entry
+        for run in (runs.iterdir() if runs.is_dir() else ())
+        if run.is_dir()
+        for entry in run.iterdir()
+        if entry.name not in RUN_RECORDS
+    )
+
+
+def _remove(path: Path) -> None:
+    if path.is_dir():
+        shutil.rmtree(path)
+    else:
+        path.unlink(missing_ok=True)
 
 
 def _note(order: Order) -> str:

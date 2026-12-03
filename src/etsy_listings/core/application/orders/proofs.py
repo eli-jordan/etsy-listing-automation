@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from etsy_listings.core.application.orders.replies import known_message_ids
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.custom_listing import ProofMockup
+from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.store import OrderStore
@@ -58,21 +59,53 @@ def record_sent(workspace: Workspace, sent: SentMessage, *, at: datetime) -> Sen
         if sent.message_id in known_message_ids(store, receipt):
             return Sent(status=order.status, proof=None, duplicate=True)
         payload: dict[str, JsonValue] = {"message_id": sent.message_id, "text": sent.text}
-        proof = None
         if sent.kind is not None:
             payload["message"] = sent.kind
-        if sent.kind in PROOF_KINDS:
-            settings = workspace.capture_settings().custom_designs
-            order = transitions.proof_sent(store, receipt, at=when, settings=settings)
-            proof = _keep_proof(workspace, order, sent, when)
-            payload |= {"proof": proof, "versions": [order.proofs_sent[-1].version]}
-        elif sent.kind == "reminder":
-            order = transitions.reminder_sent(store, receipt, at=when)
-        elif sent.kind is None and order.status in _ANSWERING:
-            settings = workspace.capture_settings().custom_designs
-            order = transitions.question_answered(store, receipt, at=when, settings=settings)
+        try:
+            order, proof = _apply(workspace, store, order, sent, when=when, payload=payload)
+        except transitions.TransitionRefusedError as refused:
+            # The message went out on Etsy whatever the order's status, so it is recorded;
+            # refusing it would leave the extension re-reporting it on every capture.
+            proof = None
+            store.append(
+                receipt, new_event("warning", when, title=_UNEXPECTED, detail=str(refused))
+            )
         store.append(receipt, new_event("seller_message", when, **payload))
         return Sent(status=order.status, proof=proof, duplicate=False)
+
+
+_UNEXPECTED = "Sent a message the order wasn't waiting for"
+
+
+def _apply(  # noqa: PLR0913 -- the send, the order it lands on, and where it is recorded
+    workspace: Workspace,
+    store: OrderStore,
+    order: Order,
+    sent: SentMessage,
+    *,
+    when: datetime,
+    payload: dict[str, JsonValue],
+) -> tuple[Order, int | None]:
+    """Move the order as the sent message says; ``payload`` gains the proof it recorded."""
+    receipt = sent.receipt
+    if sent.kind in PROOF_KINDS:
+        settings = workspace.capture_settings().custom_designs
+        order = transitions.proof_sent(store, receipt, at=when, settings=settings)
+        proof = _keep_proof(workspace, order, sent, when)
+        payload |= {"proof": proof, "versions": [order.proofs_sent[-1].version]}
+        return order, proof
+    if sent.kind == "reminder":
+        return transitions.reminder_sent(store, receipt, at=when), None
+    if sent.kind is None and order.status in _ANSWERING:
+        settings = workspace.capture_settings().custom_designs
+        return transitions.question_answered(store, receipt, at=when, settings=settings), None
+    return order, None
+
+
+def colour_slug(workspace: Workspace, colour: str) -> str:
+    """The proof mockup's photo colour, as the deploy names Etsy's colour values:
+    ``exceptions.yaml``, else the slug."""
+    return workspace.load_exceptions().get(colour) or slugify(colour)
 
 
 def proof_mockup(workspace: Workspace, order: Order) -> ProofMockup | None:

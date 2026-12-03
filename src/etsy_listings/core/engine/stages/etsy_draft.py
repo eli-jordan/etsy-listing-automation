@@ -15,9 +15,11 @@ from etsy_listings.core.clients.etsy.listings import (
     DraftListing,
     EtsyDeployClient,
     ensure_processing_profile,
+    find_processing_profile,
 )
 from etsy_listings.core.clients.etsy.models import Listing as EtsyListing
 from etsy_listings.core.clients.etsy.shopcatalog import EtsyShopCatalog, ShopCatalogError
+from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.engine.change import Drift, Verdict
 from etsy_listings.core.engine.context import RunContext
@@ -189,12 +191,8 @@ def _processing_profile_id(ctx: RunContext, client: EtsyDeployClient, shop_id: i
     configured = ctx.workspace.capture_settings().custom_designs.processing_profile_id
     if configured is not None:
         return configured
-    for profile in client.processing_profiles(shop_id):
-        if (profile.min_processing_days, profile.max_processing_days) == (3, 7) and (
-            profile.readiness_state == "made_to_order"
-        ):
-            return profile.readiness_state_id
-    return UNSET_PROCESSING_PROFILE
+    found = find_processing_profile(client.processing_profiles(shop_id))
+    return found.readiness_state_id if found is not None else UNSET_PROCESSING_PROFILE
 
 
 class ProductionPartnerDroppedError(UserFacingError):
@@ -211,7 +209,8 @@ def _check_partner(
     if wanted is None or wanted in {p.production_partner_id for p in created.production_partners}:
         return
     removed = False
-    with suppress(EtsyApiError):
+    # A token granted before listings_d is refused with an auth error, not an API one.
+    with suppress(EtsyApiError, EtsyAuthError):
         client.delete_listing(created.listing_id)
         removed = True
     left = "It was deleted again." if removed else f"Delete draft {created.listing_id} on Etsy."

@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { listTemplates, templatePhotoUrl } from "../api/calibrator";
+import { useState } from "react";
+import { templatePhotoUrl } from "../api/calibrator";
 import { type MockupChoice, mockupArtworkUrl, mockupPreviewUrl } from "../api/mockupPreviews";
 import { maskUrl } from "../api/preparation";
 import type { Positions } from "../pages/editor/positions/document";
@@ -10,6 +10,7 @@ import type { TemplateSummary } from "../types";
 import { PreviewPane } from "./PreviewPane";
 import { TemplateLocator, TemplateRow } from "./TemplateLocator";
 import { covered, hasPhoto, namesColour, perColour } from "./templateColours";
+import { useTemplates } from "./useProofColour";
 import "../pages/editor/positions/positions.css";
 import "./MockupPicker.css";
 
@@ -149,16 +150,6 @@ export function MockupPicker({
   );
 }
 
-function useTemplates(): TemplateSummary[] {
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  useEffect(() => {
-    listTemplates()
-      .then(setTemplates)
-      .catch(() => setTemplates([]));
-  }, []);
-  return templates;
-}
-
 function same(a: MockupChoice, b: MockupChoice | null): boolean {
   return (
     b !== null &&
@@ -212,6 +203,13 @@ function ChoiceBody({
   onPreview: (colour: string) => void;
   onUse: () => void;
 }) {
+  if (template.kind === "multiple") {
+    return (
+      <p className="loc-tmpl__note">
+        {`${fixedNote(template)} It can't show the colour a buyer ordered.`}
+      </p>
+    );
+  }
   const has = covered(template, colours);
   if (has.length === 0) {
     const photos = template.photos.flatMap((p) => (p.colour == null ? [] : [p.colour]));

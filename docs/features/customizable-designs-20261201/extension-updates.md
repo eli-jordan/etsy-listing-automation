@@ -12,13 +12,15 @@ The extension ships with the app and updates when the app does. A deploy is
 which takes hours to days. A self-hosted `update_url` needs enterprise policy:
 on a Windows PC that isn't joined to a domain, Chrome only force-installs and
 updates store extensions. So the seller loads the extension once with *Load
-unpacked*, pointed at a fixed folder in the main checkout. A `key` in the
+unpacked*, pointed at a fixed folder in the app's user directory
+(`~/.etsy-listings/browser-extension/chrome`), so it survives checkouts. A `key` in the
 manifest pins the extension id, so the app can keep allowing that origin
 whatever the folder is called.
 
 **Built with the SPA.** Servy's pre-launch step (`scripts/frontend_gate.py
 build`) already rebuilds the SPA before every start. It builds the extension in
-the same step and stamps the git commit into the manifest's `version_name`. The
+the same step and stamps the git commit and the build time into the manifest's
+`version_name`. The
 build writes to a temporary folder and swaps it in when it finishes, so Chrome
 never reads a half-built extension.
 

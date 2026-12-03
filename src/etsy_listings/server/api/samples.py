@@ -76,7 +76,7 @@ def list_samples(target: Annotated[Target, Depends(target)]) -> SamplesPage:
 
 
 @router.post("", status_code=201, responses=_SAVE)
-async def add_sample(
+def add_sample(
     target: Annotated[Target, Depends(target)],
     label: Annotated[str, Form()],
     answers: Annotated[str, Form()] = "{}",
@@ -84,7 +84,7 @@ async def add_sample(
 ) -> SamplesPage:
     """**Save sample** from Add sample: ``answers`` is a JSON object keyed by question id; the
     photo question's answer is ``photo``."""
-    payload = None if photo is None else await photo.read()
+    payload = None if photo is None else photo.file.read()
     samples.save_sample(
         target.workspace,
         target.name,
@@ -98,7 +98,7 @@ async def add_sample(
 
 
 @router.put("/{sample}", responses=_SAVE)
-async def edit_sample(
+def edit_sample(
     target: Annotated[Target, Depends(target)],
     sample: str,
     label: Annotated[str, Form()],
@@ -107,7 +107,7 @@ async def edit_sample(
 ) -> SamplesPage:
     """**Save sample** from Edit inputs: without ``photo`` the sample keeps its own. The sample
     shows Not run until the next Generate."""
-    payload = None if photo is None else await photo.read()
+    payload = None if photo is None else photo.file.read()
     samples.save_sample(
         target.workspace,
         target.name,

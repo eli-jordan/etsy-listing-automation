@@ -7,6 +7,7 @@ rather than by a listing."""
 from __future__ import annotations
 
 import hashlib
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
@@ -68,14 +69,21 @@ def _printable(workspace: Workspace, path: Path) -> Path:
     key = hashlib.sha256(f"{path}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()
     cut = workspace.cache(_CUTOUTS, f"{key[:32]}.png")
     if not cut.is_file():
-        partial = cut.with_suffix(".part.png")
+        # The picker asks for several previews of one design at once: each request cuts into a
+        # file of its own, and the first to finish wins.
+        partial = cut.with_name(f"{cut.stem}.{uuid.uuid4().hex}.part.png")
         try:
             cut_out(path, partial)
         except ValueError as exc:
             raise HTTPException(
                 status_code=422, detail=f"{path.name} has no transparency and {exc}"
             ) from exc
-        partial.replace(cut)
+        try:
+            partial.replace(cut)
+        except OSError:
+            if not cut.is_file():
+                raise
+            partial.unlink(missing_ok=True)
     return cut
 
 

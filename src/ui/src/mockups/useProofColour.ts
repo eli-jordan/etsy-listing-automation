@@ -14,7 +14,7 @@ export function useProofColour(template: string | undefined, colours: string[]):
 }
 
 /** The mockup templates, for the colours each has a photo for; none until they load. */
-function useTemplates(): TemplateSummary[] {
+export function useTemplates(): TemplateSummary[] {
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
   useEffect(() => {
     let live = true;

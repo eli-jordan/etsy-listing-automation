@@ -15,7 +15,7 @@ from etsy_listings.core.application.buyer_messages import (
 )
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
 from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.orders.model import Event, Order
+from etsy_listings.core.orders.model import Event, Order, Status
 from etsy_listings.core.workspace.workspace import Workspace
 
 _TITLE_BREAK: Final = re.compile(r"\s*[,|–—-]\s+|\s+[|–—-]\s*")
@@ -54,14 +54,25 @@ def message_values(
     }
 
 
-def pending_draft(events: list[Event]) -> Event | None:
-    """The latest message the deadlines job drafted, while the seller hasn't sent that kind
-    after it in the log (Etsy's shown send time may be rounded, so log order decides)."""
+_DRAFT_HOLDS: Final[dict[str, frozenset[Status]]] = {
+    "reminder": frozenset({"silent"}),
+    "printing-notice": frozenset({"approved", "finishing", "on_hold_in_printify", "in_production"}),
+}
+"""Where a drafted message still fits: a reminder after the buyer replied, or a printing
+notice once the shirt shipped, would tell the buyer something no longer true."""
+
+
+def pending_draft(order: Order, events: list[Event]) -> Event | None:
+    """The latest message the deadlines job drafted, while the order's status still fits it and
+    the seller hasn't sent that kind after it in the log (Etsy's shown send time may be rounded,
+    so log order decides)."""
     drafts = [n for n, e in enumerate(events) if e.kind == "app" and "drafted" in e.payload]
     if not drafts:
         return None
     latest = events[drafts[-1]]
     kind = latest.payload["drafted"]
+    if order.status not in _DRAFT_HOLDS.get(str(kind), frozenset()):
+        return None
     sent = any(
         e.kind == "seller_message" and e.payload.get("message") == kind
         for e in events[drafts[-1] + 1 :]

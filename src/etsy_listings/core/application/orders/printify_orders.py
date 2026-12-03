@@ -10,7 +10,8 @@ auto-approval also sends API orders to production (spike 4).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from typing import Final
 
 from pydantic import JsonValue
 
@@ -40,6 +41,9 @@ CANCELLABLE = frozenset({"on-hold", "payment-not-received"})
 PENDING = "pending"
 """A new API order reads ``pending`` for up to 90 seconds before ``on-hold`` (spike 3)."""
 UNANSWERED = "Printify didn't answer the create; the app looks it up before retrying"
+CREATE_GRACE: Final = timedelta(minutes=10)
+"""How long a create that didn't answer is looked for before it is tried again: Printify
+downloads the print file during the create, so a slow one can land well after the call."""
 _HTTP_SERVER_ERROR = 500
 _HTTP_TOO_MANY_REQUESTS = 429
 
@@ -75,8 +79,12 @@ def place_printify_order(
     if shop_id is None:
         return _blocked(store, receipt, "No Printify shop is set in shop.yaml.", at)
     step = _Step(store, printify.orders, shop_id, receipt, at)
-    if order.printify_create_started is not None and (found := step.find()) is not None:
-        return step.on_hold(found.id)
+    started = order.printify_create_started
+    if started is not None:
+        if (found := step.find()) is not None:
+            return step.on_hold(found.id)
+        if at - started < CREATE_GRACE:
+            return order
     try:
         spec = _order_spec(workspace, order, printify)
     except _RefusedError as refused:

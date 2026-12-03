@@ -388,8 +388,9 @@ dialog and the Customisation tab share one picker component (below).
 
 ### Sending through the extension
 
-The order page's *Send proof for approval* opens the buyer's Etsy
-conversation. The extension's panel shows the filled message, *Insert proof*
+The order page's *Send proof for approval* opens the order on Etsy, which
+links to the buyer's conversation (the Etsy API gives no conversation link), and
+hands the message kind to the extension. In the conversation the extension's panel shows the filled message, *Insert proof*
 attaches the design and the mockup and fills the reply box, and the seller
 presses Send. The extension then reports the sent message, and the app moves
 the order to `proof_sent`, records the proof in `proofs/<n>/` and starts the
@@ -407,7 +408,7 @@ See [ADR-0066](../../adr/0066-ship-a-chrome-extension-as-a-local-client.md).
   OpenAPI types (`src/ui/src/api/schema.ts`), so a changed endpoint breaks its
   type check.
 - **Build and updates:** the Servy pre-launch step builds it into a fixed
-  folder in the main checkout, as [extension-updates.md](extension-updates.md)
+  folder in the app's user directory, as [extension-updates.md](extension-updates.md)
   describes: temporary folder then swap, `GET /api/extension/version`, a
   version header on every request, and 409 on a mismatch.
 - **Reaching the app:** the service worker talks to `http://localhost:8000` by

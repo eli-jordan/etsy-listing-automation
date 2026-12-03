@@ -55,7 +55,7 @@ def panel(workspace: Workspace, receipt: int, requested: BuyerMessageKind | None
     presentation = present(order, settings)
     primary = presentation.next.primary
     suggested = primary.message if primary else None
-    kind = requested or _drafted(events) or suggested
+    kind = requested or _drafted(order, events) or suggested
     proof = order.current_version if kind in PROOF_KINDS else None
     if kind in PROOF_KINDS and proof is None:
         kind = None
@@ -72,8 +72,8 @@ def panel(workspace: Workspace, receipt: int, requested: BuyerMessageKind | None
     )
 
 
-def _drafted(events: list[Event]) -> BuyerMessageKind | None:
-    found = pending_draft(events)
+def _drafted(order: Order, events: list[Event]) -> BuyerMessageKind | None:
+    found = pending_draft(order, events)
     kind = found.payload.get("drafted") if found else None
     drafted: tuple[BuyerMessageKind, ...] = ("reminder", "printing-notice")
     return next((k for k in drafted if k == kind), None)

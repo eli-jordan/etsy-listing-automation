@@ -116,6 +116,25 @@ def test_an_uploaded_style_reference_replaces_the_last_one_in_the_listing_folder
     assert (folder / "style-reference.jpg").read_bytes() == _png("red", "JPEG")
 
 
+def test_the_reference_the_saved_listing_names_stays_until_the_new_ref_is_saved(
+    workspace_root: Path, fake_clients: FakeClients
+) -> None:
+    """The editor saves the new ref after the upload answers; until then, and if that save never
+    lands, the listing's own reference must still be there."""
+    named = {**CUSTOM, "style_reference": "./style-reference.png"}
+    folder = copy_listing(workspace_root, "pet-badge", kind="custom", custom=named)
+    (folder / "style-reference.png").write_bytes(_png())
+    client = _client(workspace_root, fake_clients)
+
+    client.put(
+        "/api/listings/pet-badge/style-reference",
+        files={"file": ("badge.jpg", _png("red", "JPEG"), "image/jpeg")},
+    )
+
+    assert (folder / "style-reference.png").read_bytes() == _png()
+    assert (folder / "style-reference.jpg").exists()
+
+
 def test_a_style_reference_that_is_not_a_png_or_jpeg_is_refused(
     workspace_root: Path, fake_clients: FakeClients
 ) -> None:
