@@ -50,6 +50,7 @@ from etsy_listings.core.orders.runs import (
     load_run,
     new_run,
     order_runs,
+    output_text,
     receipt_of,
     run_dir,
     save_run,
@@ -676,7 +677,7 @@ class DesignRuns:
             at=self._clock(),
             thread_id=result.thread_id,
             link=result.link,
-            summary=_output_text(result.output, "summary"),
+            summary=output_text(result.output, "summary"),
             spend=_output_number(result.output, "spend"),
             error=result.error,
         )
@@ -803,7 +804,7 @@ def _apply_photo_check(
     """What ``design photo-crop`` saved wins over the output's copy (plan PR 8b). A photo the
     check passed needs its crop: the generate run works from it."""
     receipt = record.order_receipt
-    problem = record.photo_problem or _output_text(result.output, "photo_problem")
+    problem = record.photo_problem or output_text(result.output, "photo_problem")
     crop = store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR / layout.ORDER_CROP_FILE
     if problem is None and not (record.crop_saved and crop.is_file()):
         transitions.blocked(store, receipt, cause="run_failed", detail=_NO_CROP, at=at)
@@ -851,18 +852,13 @@ def _agent_run(record: RunRecord, result: ThreadRun) -> AgentRunStep:
         "outcome": result.outcome,
         "thread": record.thread_id,
         "link": record.link,
-        "summary": _output_text(result.output, "summary"),
+        "summary": output_text(result.output, "summary"),
         "spend": _output_number(result.output, "spend"),
         "versions": list(record.versions),
         "log": [line.text for line in record.log] or None,
         "error": result.error,
     }
     return AgentRunStep.model_validate({k: v for k, v in payload.items() if v is not None})
-
-
-def _output_text(output: JsonValue, key: str) -> str | None:
-    value = output.get(key) if isinstance(output, dict) else None
-    return value if isinstance(value, str) and value.strip() else None
 
 
 def _output_number(output: JsonValue, key: str) -> float | None:
