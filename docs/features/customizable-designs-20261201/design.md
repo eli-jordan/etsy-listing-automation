@@ -48,20 +48,37 @@ seller.
 ## Order states
 
 ```
-paid → photo_check ─┬→ needs_photo → (new photo captured) → generating
+paid → photo_check ─┬→ needs_photo → (new photo captured) → photo_check → generating
                     └→ generating → awaiting_review → proof_ready → proof_sent
 proof_sent ─┬→ approved → finishing → on_hold_in_printify → in_production → shipped → closed
             ├→ changes_requested → generating (edit) → awaiting_review
             ├→ question → awaiting_seller
             └→ silent (stated reply time) → reminder_sent → approved (print-anyway time, printing notice)
+shipped → closed: delivered, or 60 days after the last shipment with no delivery reported
 any state before in_production → cancelled
-blocked (no provider can run the model, or T3 Code is not running) can follow any generating step
+blocked (no provider can run the model, T3 Code is not running, a run failed or its
+  question went unanswered for 4 hours) can follow any generating step
+approved → blocked (print file) → approved (a supplied or agent-made file) or finishing (print anyway)
 ```
+
+The new photo is captured by the Chrome extension from the buyer's messages: an order in
+`needs_photo` takes it as its photo (the old one stays on its timeline) and checks it again.
+A photo sent on any other order is only recorded on the timeline. A design run that stops to
+ask and gets no answer in its T3 thread for 4 hours is stopped, and the order is blocked with
+Retry; `t3` has no command to stop the thread itself. An approved order whose print file fails
+its checks offers three ways on: supply a print file, have an agent make one from the approved
+design, or print the failing file anyway after a confirm that names the failed checks. The
+design the buyer approved never changes.
 
 The order is durable app state, not in-memory: unlike today's jobs, an order
 lives for days and must survive restarts of the port-8000 service.
 
 ## Custom listing
+
+Custom listings are T-shirts only for now: the draft goes into Etsy's T-shirts
+category with its letter size scale, so a listing on any other garment profile is
+a deploy-blocking issue and plan refuses it. Other products Printify prints are
+tracked in issue #303.
 
 A new listing kind extends `listing.yaml` with a `custom` block. Everything
 about the style lives on the listing so a new style is a new listing, not new
@@ -382,7 +399,8 @@ Today only the backup coordinator runs on a timer (its own 5-minute loop), so th
 ## Data retention
 
 Buyer photos, candidates and proofs are deleted 90 days after delivery, which
-covers the return and case window. Approved print files are kept for reprints.
+covers the return and case window. An order whose delivery is never reported
+closes 60 days after its last shipment, and its 90 days start there. Approved print files are kept for reprints.
 Buyer photos are never used in listing images without asking the buyer.
 
 ## Policy notes

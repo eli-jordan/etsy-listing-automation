@@ -88,6 +88,10 @@ The page lists orders on custom listings only, so the nav item and heading read
 **Sync orders** fetches new orders and replies now. The hourly sync runs
 either way.
 
+When the last 3 syncs in a row failed, a banner under the head gives the last
+error and **Sync now**. The Dashboard shows the same banner. It clears on the
+next sync that works.
+
 Orders sit in three groups: **Needs you**, **Waiting** and **Done** (shipped
 this week). The nav badge counts Needs you.
 
@@ -117,7 +121,7 @@ still open for review in the canvas thread on that frame.
 
 | Status | Group | Leaves when |
 |---|---|---|
-| Needs a clearer photo | Needs you | The buyer sends a new photo, or the seller chooses Generate anyway |
+| Needs a clearer photo | Needs you | The buyer sends a new photo in Etsy Messages (the extension captures it, and the photo check runs again), or the seller chooses Generate anyway |
 | Generating | Waiting | The design agent saves its versions, or the print file is ready |
 | Pick a proof | Needs you | The seller sends the proof on Etsy |
 | Proof sent | Waiting | The buyer's reply is classified, or the print-anyway time passes (48 hours by default): the proof counts as approved and the app drafts a printing notice |
@@ -125,8 +129,8 @@ still open for review in the canvas thread on that frame.
 | Buyer asked a question | Needs you | The seller answers on Etsy |
 | Approve in Printify | Needs you | The seller approves the on-hold order in Printify |
 | In production | Waiting | Printify reports a shipment |
-| Shipped | Done | Stays |
-| Blocked | Needs you | T3 Code starts, or credits or auth come back; retries on the next hourly sync |
+| Shipped | Done | Etsy reports it delivered, or 60 days pass after the last shipment with no delivery report; either way it closes |
+| Blocked | Needs you | T3 Code starts, or credits or auth come back (retried on the next hourly sync); the seller's Retry now; for a print file, a supplied or agent-made file that passes, or Print anyway |
 | Cancelled | Done | Stays |
 
 The order page's stepper groups these into five stages: **Photo, Proof, Buyer
@@ -163,7 +167,7 @@ a tool.
 | Approve in Printify | **Approve in Printify**: opens the on-hold order in Printify | — |
 | Generating | **Generating…**, disabled | — |
 | Shipped | **Track on UPS** | — |
-| Blocked | **Retry now** | — |
+| Blocked | **Retry now** | On a print file that failed: Supply a print file, Fix with an agent (or Open agent session once one is open), Print anyway |
 
 After the main button is pressed, a line under it says what happened. For
 example: "Opened the conversation in Chrome. The extension has filled it in;
@@ -254,7 +258,9 @@ The same picker as the listing's proof mockup (see
 - **Adjust position** turns on the drag, resize and tilt handles, within the
   template's limits, as on the Listing Images tab.
 
-Changes apply to this order only.
+Changes apply to this order only. The picker keeps the seller's own choice
+while a change saves, and a nudge made during a save is sent after it. Another
+open page of the same order follows the change without a timeline entry.
 
 ### Blocked
 
@@ -270,6 +276,25 @@ second. The order goes to Blocked:
 
 The Design editor and Mockup are locked until it runs.
 
+A design run that asked a question in its T3 thread and got no answer for 4
+hours is stopped. The order goes to Blocked with **Retry now**, and the
+timeline says "Stopped: the design agent's question went unanswered for 4
+hours". There is no Stop button.
+
+**The print file.** When the approved design's print file fails its checks,
+the Next card reads **The print file needs fixing** with the checks it failed,
+and offers:
+
+- **Supply a print file**: pick a PNG; the app runs the same checks at once,
+  and the Printify order follows when they pass;
+- **Fix with an agent**: a T3 session that only makes a print file from the
+  approved design (for example, removing semi-transparency); its file is
+  checked the same way;
+- **Print anyway**: a confirm that lists the failed checks, then the file goes
+  to Printify as it is. The timeline records the override.
+
+The design the buyer approved never changes.
+
 ## Listings page
 
 ![Listings page](screenshots/listings.png)
@@ -280,7 +305,14 @@ The existing Listings page gets four small changes:
   phone it is an All · Stock · Custom switch above the status chips.
 - A **Custom** tag after a custom listing's name.
 - On custom listing rows, an orders link: "4 orders · 2 need you". It opens
-  Custom orders.
+  Custom orders. On the phone it is a line of its own under the row.
+- On the deploy page, a custom listing whose draft was deleted on Etsy says
+  "This listing was deleted on Etsy" and offers **Create it again** (the next
+  deploy makes a new draft) and **Unlink** (the listing stays here, undeployed,
+  with its Etsy ids cleared). Nothing happens until the seller picks one.
+- A custom listing on a garment profile that isn't a T-shirt has a
+  deploy-blocking issue: "Custom designs work on T-shirts only for now"
+  (issue #303).
 - **+ New listing ▾** opens a menu: **Stock listing** (from a finished design
   file) or **Custom design listing** (the buyer sends a photo, the seller
   sends a proof).

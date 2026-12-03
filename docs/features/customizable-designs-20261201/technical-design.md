@@ -149,6 +149,7 @@ processing profile the app creates.
 | `processing_profile_id` | none | The 3 to 7 day profile, created once by the app |
 | `design_runs.max_concurrent` | 10 | Design agent runs at once |
 | `design_runs.timeout_minutes` | 20 | Wall-clock limit the app enforces |
+| (constant) `UNANSWERED_QUESTION_LIMIT` | 4 hours | A run that stopped to ask is stopped after it with no answer; `config/custom_designs.py`, beside the setting above |
 | `design_runs.t3_project` | none | T3 project rooted at the workspace |
 | `design_runs.provider`, `model`, `options` | none | Passed to `t3 thread start` |
 | `budget.max_generations`, `budget.max_spend` | 8, 0.60 | Default per-run budget |
@@ -280,7 +281,13 @@ scheduler is a later cleanup, not part of this feature.
 
 ## Intake
 
-`core/application/orders/intake.py`, run by `etsy_receipts`:
+`core/application/orders/intake.py`, run by `etsy_receipts`. A sync that
+raises, or where any receipt failed, counts towards an alert kept in
+`.state/intake-health.json`: after 3 in a row the Custom orders page and the
+Dashboard show the last error with **Sync now**, and the next sync that works
+clears it. An order's creation writes its first status event, Order placed
+and its warnings in one append; a crash before they land is repaired from the
+receipt on the next run.
 
 1. List receipts changed since the last run (`getShopReceipts` with
    `min_last_modified`), keep those with a transaction on a `kind: custom`
@@ -345,7 +352,30 @@ message, which puts the order in `blocked` with "Start T3 Code"; the
 `queued`, start when fewer than `max_concurrent` are running, and are stopped
 after `timeout_minutes` (the host kills the process tree). The queue is
 rebuilt from the order folders at startup, so a restart re-queues runs that
-were in flight.
+were in flight. Every rewrite of a `run.json` reads and writes it under the
+owner's lock (the order's, or the listing's for a samples run), so a version
+or log line the agent added meanwhile is never lost.
+
+A run that stopped to ask (exit 2) and has had no answer for 4 hours (no write
+from its T3 thread since) is ended `timed_out` by the `design_runs` job: its
+order is blocked with cause `run_failed` and the timeline says "Stopped: the
+design agent's question went unanswered for 4 hours"; a classify run warns
+instead, as a failed one does. `t3 thread` has no stop or interrupt command
+(T3 Code 0.1.12-nightly: `list`, `start`, `send`, `show`), so its thread is
+left for the seller.
+
+A restart or a timeout still leaves the T3 agent running, so a run queued again
+can have two agents on one order. Adopting the old thread instead needs a way
+to read its result: `thread start` without `--wait` returns the thread id, but
+`thread show --json` gives the thread's `status` and its messages' text, not
+the `--output-schema` output, and has no `--wait`. This stays open until `t3`
+can stop a thread or hand back a finished run's output.
+
+Order runs and samples runs share one record, `RunRecord` in
+`core/orders/runs.py`. The caps the server enforces (`max_versions`,
+`allowed_models`, and the budget a retry reuses) live in its `run.json`;
+`budget.json` is the skill's copy, which the agent could write, and the server
+never reads its caps from it.
 
 ### What the agent can call
 
@@ -419,9 +449,12 @@ See [ADR-0066](../../adr/0066-ship-a-chrome-extension-as-a-local-client.md).
 - **Endpoints:** `GET /api/extension/version`, `GET /api/extension/orders/{receipt}`
   (panel state, filled message, attachment URLs),
   `POST /api/extension/messages` (captured messages, deduplicated by Etsy
-  message id), `POST /api/extension/sent` (a proof or message was sent),
+  message id, with the image URLs a buyer message carries; the answer lists the
+  attachments the app hasn't saved), `POST /api/extension/attachments` (one
+  photo, downloaded by the service worker from Etsy's image URL, posted as a
+  form), `POST /api/extension/sent` (a proof or message was sent),
   `POST /api/extension/health` (zero messages captured, or an empty inbox, so
-  the app can alert).
+  the app can alert). All but `/version` carry the build header.
 - **Tests:** Vitest for the service worker's logic and the DOM parsing,
   against saved Etsy page fixtures.
 
@@ -436,17 +469,26 @@ After approval (`approved` → `finishing`), app code makes the print file:
    The model comes from a short spike over the spike-7 designs
    (`realesrgan-x4plus`, `x4plus-anime`, Upscayl's `digital-art-4x`). See
    [ADR-0068](../../adr/0068-upscale-print-files-with-pinned-realesrgan-ncnn-vulkan.md).
-2. **Cut out** the key colour, with the despill and cutout code moved from
+2. **Cut out** the key colour into a canvas the size of the garment profile's
+   `print_area`, with the despill and cutout code moved from
    `generate_designs.py` into `core/imaging/`.
-3. **Check** with the existing print gates (resolution against the print area,
-   RGBA), plus the semi-transparency share from the skill script, with a
-   tolerance for engraving styles.
+3. **Check** with the existing print gates (resolution against the garment
+   profile's print area, as `check_design_resolution` measures it, and RGBA),
+   plus the semi-transparency share from the skill script, with a tolerance for
+   engraving styles.
 4. **Upload** to Printify, then create the order on hold with
    `external_id` = receipt id, the garment profile's blueprint and provider,
    and the receipt's address. Never `send_to_production`.
 
 A failed step blocks the order with its reason. A print file supplied through
-`design print-file` skips steps 1 and 2.
+`design print-file` skips steps 1 and 2. When the file fails its checks, the
+blocked order keeps the failed checks (`BlockedReason.problems`) and offers:
+
+| Action | Route | Does |
+|---|---|---|
+| Supply a print file | `POST /api/orders/{receipt}/print-file` | Saves the PNG for the approved version and runs step 3 at once; step 4 follows when it passes |
+| Fix with an agent | `POST /api/orders/{receipt}/print-file-session` | A `print-file` T3 session, allowed after the design is settled for this cause only. It can supply a print file and nothing else, and its file is checked at once; it closes once the order leaves Blocked |
+| Print anyway | `POST /api/orders/{receipt}/print-anyway` | Sends the failing file to step 4 as it is; the timeline records the override with the checks it failed |
 
 The upscaler has no CPU mode (upscaler-spike.md): on a machine without a working
 Vulkan GPU every print file blocks with a reason that says so and names the two
@@ -455,8 +497,12 @@ the seller's machine upscales one real print file. Its RTX 3070 does, in about
 20 s per design.
 
 The `printify_orders` job follows the order to `in_production` and
-`shipped`, and pushes each distinct tracking number to Etsy with
-`createReceiptShipment`, mapping Printify carrier codes to Etsy carrier names.
+`shipped`, and closes it once Printify reports every package delivered. A
+shipped order with no delivery report closes 60 days after its last shipment
+(`CLOSE_UNREPORTED_AFTER`, beside `KEEP_FOR` in `retention.py`); the
+`retention` job does it before its sweep. The job also pushes each distinct
+tracking number to Etsy with `createReceiptShipment`, mapping Printify carrier
+codes to Etsy carrier names.
 The Printify client gains orders (create, get, list by `external_id`,
 cancel), shipments and product delete, with fakes and contract tests.
 

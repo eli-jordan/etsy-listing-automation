@@ -34,7 +34,11 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
   design agent without the seller watching, and without full access. Write down the mode
   and where it is set.
 - [ ] A custom listing is deployed and active, with one photo question and at least one
-  proof.
+  proof, on a T-shirt garment profile (other products: issue #303).
+- [ ] **The extension's new host permission.** The build adds `https://i.etsystatic.com/*`
+  so the service worker can download buyers' photos. After the update, Chrome shows the
+  extension enabled (an unpacked extension takes a new host permission without a prompt;
+  check it did).
 
 ## The test order
 
@@ -43,6 +47,13 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
    questions.
 2. [ ] **Photo check.** The photo check run starts, crops to the subject and passes, or
    asks for a clearer photo with a reason the seller agrees with.
+   - [ ] **Check photo-attachment capture on a real conversation.** Etsy's attachment
+     markup has never been seen on a real page; the extension reads it from synthetic
+     fixtures (`SEL.attachmentImage`, `SEL.attachmentLink` in `etsy/selectors.ts`). Have
+     the buyer send a photo in Messages while the order needs a clearer photo: the photo
+     reaches the order (the timeline shows it and the one it replaced), the photo check
+     runs again, and generation follows. Note whether the URL the extension took is the
+     full-size file or a thumbnail, and fix the selectors if Etsy's markup differs.
 3. [ ] **A design run.** The generate run adds one version per proof.
    - This is the first real generation: the prompt template has never run against Kie
      (PR 9). Check each version against the listing's brief and the skill's generic rules.
@@ -63,7 +74,9 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
      question" (`awaiting_seller`). That rule is one of the statuses still to agree
      (below).
 6. [ ] **Approval.** The buyer approves. The order moves to approved, then to finishing.
-7. [ ] **The print file**, made on the machine that runs the app. The upscaler needs a
+7. [ ] **The print file**, made on the machine that runs the app. If it fails its checks,
+   try each of Supply a print file, Fix with an agent and Print anyway once on a test
+   order, and check the timeline records the override. The upscaler needs a
    working Vulkan GPU and has no CPU mode, so without one every print file blocks (PR 16,
    [upscaler-spike.md](upscaler-spike.md)). The seller's RTX 3070 works, at about 20 s
    per design. `print/print.png` passes the print gates.
@@ -71,7 +84,8 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
    - Printify accepts the order with no `email` or `phone` in `address_to`, since Etsy
      gives no buyer email;
    - the upload's `preview_url` works as the print area's URL, and the plain URL form
-     prints the 4500x5400 file at the expected size and place;
+     prints the file (the garment profile's print area, 4500x5400 for the T-shirt front)
+     at the expected size and place;
    - the order names the garment profile's provider, and Printify Choice doesn't
      reroute it;
    - **Approve in Printify** opens the store's order list showing this order. The
@@ -105,6 +119,9 @@ backups*; ADR-0063).
   on) take the files out of every snapshot. After the first real retention run, the
   backup history shows the next run succeeded, and a restore of an older snapshot has
   no `photo/` folder for that order.
+- [ ] **Orders with no delivery report** close 60 days after their last shipment, with
+  a timeline line, and are cleared 90 days after that. Confirm the seller agrees with the
+  60 days.
 - [ ] **Cancelled orders.** A cancelled order never delivers, so its 90 days start at
   cancellation; its Printify product goes once fulfilment has cancelled the Printify order.
   Confirm the seller agrees: design.md, *Data retention*, names only delivery.
