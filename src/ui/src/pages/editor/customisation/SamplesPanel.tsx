@@ -4,7 +4,7 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
 import { listingDesign, mockupPreviewUrl } from "../../../api/mockupPreviews";
 import {
@@ -42,15 +42,10 @@ export function SamplesPanel({
   listing,
   custom,
   colours,
-  addOnOpen = false,
-  onAddOpened,
 }: {
   listing: string;
   custom: CustomListing;
   colours: string[];
-  /** Open on Add sample's form, as **Add sample** under the Variants preview asks. */
-  addOnOpen?: boolean;
-  onAddOpened?: () => void;
 }) {
   const [page, setPage] = useState<SamplesPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -73,18 +68,12 @@ export function SamplesPanel({
     }
   }, []);
 
-  const addOnLoad = useRef(addOnOpen);
-  const added = useRef(onAddOpened);
   useEffect(() => {
     let live = true;
     listSamples(listing).then(
       (loaded) => {
         if (!live) return;
         setPage(loaded);
-        if (!addOnLoad.current) return;
-        addOnLoad.current = false;
-        setDraft(blankDraft(loaded.samples.length));
-        added.current?.();
       },
       (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
     );

@@ -1117,18 +1117,6 @@
     justify-content: center;
     min-height: 44px;
   }
-
-  .preview-with__head {
-    flex-wrap: wrap;
-  }
-
-  .preview-with__head .design-source__opt {
-    min-height: 36px;
-  }
-
-  .preview-with__sample {
-    width: 76px;
-  }
 }
 
 /* — Sideways phone: the design switch on one row —

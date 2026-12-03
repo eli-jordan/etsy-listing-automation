@@ -85,7 +85,7 @@ export function ListingEditorPage() {
   const { name } = useParams<{ name?: string }>();
   const navigate = useNavigate();
   const routeName = name ?? null;
-  // **+ New listing ▾ › Custom design listing** opens the draft with `kind: custom`.
+  // `?kind=custom` opens the draft with `kind: custom`; the design switch does the same.
   const draftKind = useSearchParams()[0].get("kind") === "custom" ? "custom" : "stock";
 
   // The listing as the editor that just named it had it. Naming crosses from
@@ -537,13 +537,7 @@ export function ListingEditorShell(props: ShellProps) {
             onUpdate={update}
             onFlush={flush}
             samples={(custom) => (
-              <SamplesPanel
-                listing={detail.name}
-                custom={custom}
-                colours={detail.colors}
-                addOnOpen={perOrder.addingSample}
-                onAddOpened={perOrder.sampleFormOpened}
-              />
+              <SamplesPanel listing={detail.name} custom={custom} colours={detail.colors} />
             )}
           />
         )}
