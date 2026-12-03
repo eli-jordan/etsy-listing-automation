@@ -25,3 +25,24 @@ it("carries a cleared position so the server can remove it", () => {
     null,
   );
 });
+
+const CUSTOM: NonNullable<ListingDetail["custom"]> = {
+  brief: "A badge",
+  style_reference: null,
+  questions: [],
+  proofs: [{ model: "gpt-image-2" }],
+  proof_mockup: null,
+};
+
+it("writes no kind or custom block for a stock listing that never had one", () => {
+  const document = listingDocument(listingDetail());
+  expect(document).not.toHaveProperty("kind");
+  expect(document).not.toHaveProperty("custom");
+});
+
+it("keeps the setup of a listing that went back to one design file", () => {
+  expect(listingDocument(listingDetail({ kind: "stock", custom: CUSTOM }))).toMatchObject({
+    kind: "stock",
+    custom: CUSTOM,
+  });
+});

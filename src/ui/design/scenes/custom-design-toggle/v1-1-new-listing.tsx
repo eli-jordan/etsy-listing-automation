@@ -6,7 +6,7 @@ import { VariantsPane } from "./_Variants";
 export const meta = {
   title: "V1 Mode switch · new listing",
   viewport: "laptop",
-  description: "Variation 1, a new listing: a Design switch (One design file / Designed per order) sits on the real picker, on One design file.",
+  description: "Variation 1, a new listing: the switch (One design file / Designed per order, no heading) sits on the real picker, on One design file. Built.",
 };
 
 export default function Frame() {

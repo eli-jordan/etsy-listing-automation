@@ -5,6 +5,7 @@ import * as batchesApi from "../api/batches";
 import * as calibrator from "../api/calibrator";
 import * as customApi from "../api/customListings";
 import * as listingsApi from "../api/listings";
+import * as samplesApi from "../api/samples";
 import * as seoApi from "../api/seo";
 import { briefEvent, type FakeAiRuns, fakeAiRuns, stepEvent } from "../test/aiRuns";
 import type { DesignMap, ListingDetail } from "../types";
@@ -735,6 +736,146 @@ describe("ListingEditorPage", () => {
     await screen.findByRole("heading", { name: "take-a-hike" });
     expect(container.querySelectorAll(".tabs .seg-opt")).toHaveLength(4);
     expect(container.querySelector(".page-head .tag-accent")).toBeNull();
+  });
+
+  describe("the design switch", () => {
+    const SETUP = {
+      brief: "A woodcut badge of the {subject}.",
+      style_reference: null,
+      questions: [
+        {
+          id: "photo",
+          type: "photo" as const,
+          label: "Photo",
+          fills: "subject",
+          options: [],
+          required: true,
+        },
+      ],
+      proofs: [{ model: "nano-banana-2.1" }, { model: "gpt-image-2" }],
+      proof_mockup: null,
+    };
+    const AT = "2026-12-01T10:00:00Z";
+
+    function samplesPage(count: number) {
+      return {
+        max_spend: "5",
+        run: null,
+        session: null,
+        samples: Array.from({ length: count }, (_, i) => ({
+          id: `s${i + 1}`,
+          label: `Sample ${i + 1}`,
+          answers: {},
+          proofs: [{ id: "v1", model: "gpt-image-2", made_at: AT, role: "candidate" as const }],
+          saved_at: AT,
+        })),
+      };
+    }
+
+    function radio(name: string) {
+      const group = screen.getByRole("radiogroup", { name: "Where the design comes from" });
+      return within(group).getByRole("radio", { name });
+    }
+
+    function tabLabels(container: HTMLElement) {
+      return Array.from(container.querySelectorAll(".tabs .seg-opt")).map((t) => t.textContent);
+    }
+
+    it("turns a stock listing to designed per order with the default proofs", async () => {
+      vi.spyOn(customApi, "listProofModels").mockResolvedValue([]);
+      vi.spyOn(samplesApi, "listSamples").mockResolvedValue(samplesPage(0));
+      const patch = vi
+        .spyOn(listingsApi, "patchListing")
+        .mockImplementation(async (_name, body) => detail(body as Partial<ListingDetail>));
+      vi.spyOn(listingsApi, "getListing").mockResolvedValue(detail());
+      const { container } = renderAt("/listings/take-a-hike");
+      await screen.findByRole("heading", { name: "take-a-hike" });
+      expect(container.querySelector(".design-strip")).not.toBeNull();
+
+      fireEvent.click(radio("Designed per order"));
+
+      await waitFor(() =>
+        expect(patch).toHaveBeenCalledWith("take-a-hike", {
+          kind: "custom",
+          custom: expect.objectContaining({
+            proofs: [{ model: "nano-banana-2.1" }, { model: "gpt-image-2" }],
+          }),
+        }),
+      );
+      expect(tabLabels(container)).toContain("Customisation");
+      expect(container.querySelector(".design-strip")).toBeNull();
+      fireEvent.click(await screen.findByRole("button", { name: "Set up in Customisation" }));
+      expect(await screen.findByRole("region", { name: "Buyer questions" })).toBeInTheDocument();
+    });
+
+    it("asks before printing one design file again, and keeps the setup", async () => {
+      vi.spyOn(samplesApi, "listSamples").mockResolvedValue(samplesPage(3));
+      const patch = vi
+        .spyOn(listingsApi, "patchListing")
+        .mockImplementation(async () => detail({ kind: "stock", custom: SETUP }));
+      vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+        detail({ kind: "custom", design: {}, custom: SETUP }),
+      );
+      const { container } = renderAt("/listings/take-a-hike");
+      expect(await screen.findByText("3 samples")).toBeInTheDocument();
+
+      fireEvent.click(radio("One design file"));
+      const dialog = screen.getByRole("dialog", { name: "Print one design file instead?" });
+      expect(dialog).toHaveTextContent(
+        "The style, the 1 buyer question and the 3 samples stay with the listing, unused",
+      );
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(patch).not.toHaveBeenCalled();
+
+      fireEvent.click(radio("One design file"));
+      fireEvent.click(screen.getByRole("button", { name: "Use one design file" }));
+
+      await waitFor(() => expect(patch).toHaveBeenCalledWith("take-a-hike", { kind: "stock" }));
+      await waitFor(() => expect(tabLabels(container)).not.toContain("Customisation"));
+    });
+
+    it("prints one design file again without asking when nothing was set up", async () => {
+      vi.spyOn(samplesApi, "listSamples").mockResolvedValue(samplesPage(0));
+      const patch = vi
+        .spyOn(listingsApi, "patchListing")
+        .mockImplementation(async () => detail({ kind: "stock" }));
+      vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+        detail({ kind: "custom", design: {}, custom: { ...SETUP, brief: "", questions: [] } }),
+      );
+      renderAt("/listings/take-a-hike");
+      expect(await screen.findByText("No samples yet")).toBeInTheDocument();
+
+      fireEvent.click(radio("One design file"));
+
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await waitFor(() => expect(patch).toHaveBeenCalledWith("take-a-hike", { kind: "stock" }));
+    });
+
+    it("locks the switch once the listing deployed as its kind", async () => {
+      const reason = "Deployed with one design file, so it stays one.";
+      vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+        detail({ kind_locked: true, kind_lock_reason: reason }),
+      );
+      renderAt("/listings/take-a-hike");
+      await screen.findByRole("heading", { name: "take-a-hike" });
+
+      expect(radio("Designed per order")).toBeDisabled();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+    });
+
+    it("opens the Customisation tab's Add sample form from under the Variants preview", async () => {
+      vi.spyOn(customApi, "listProofModels").mockResolvedValue([]);
+      vi.spyOn(samplesApi, "listSamples").mockResolvedValue(samplesPage(0));
+      vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+        detail({ kind: "custom", design: {}, custom: SETUP }),
+      );
+      renderAt("/listings/take-a-hike");
+
+      fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
+
+      expect(await screen.findByRole("button", { name: "Save sample" })).toBeInTheDocument();
+    });
   });
 
   it("opens New listing on a custom draft from ?kind=custom", async () => {

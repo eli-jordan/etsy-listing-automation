@@ -5586,6 +5586,24 @@
             "title": "Kind",
             "type": "string"
           },
+          "kind_lock_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why, in the seller's words, when ``kind_locked``.",
+            "title": "Kind Lock Reason"
+          },
+          "kind_locked": {
+            "default": false,
+            "description": "The listing deployed as its ``kind``, so the editor's design switch may not\nchange it (ADR-0064); always false for the unsaved draft.",
+            "title": "Kind Locked",
+            "type": "boolean"
+          },
           "lifecycle": {
             "anyOf": [
               {
@@ -18736,6 +18754,87 @@
           }
         },
         "summary": "Mockup Preview Artwork",
+        "tags": [
+          "mockup-preview"
+        ]
+      }
+    },
+    "/api/mockup-preview/print-area": {
+      "get": {
+        "description": "``template`` in ``colour`` with a dashed outline where a design prints, for a\nlisting that designs per order before it has a sample to show.",
+        "operationId": "mockup_print_area_api_mockup_preview_print_area_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "template",
+            "required": true,
+            "schema": {
+              "title": "Template",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "colour",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Colour"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scale",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "editor",
+                "full"
+              ],
+              "title": "Scale",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such template or colour photo"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mockup Print Area",
         "tags": [
           "mockup-preview"
         ]

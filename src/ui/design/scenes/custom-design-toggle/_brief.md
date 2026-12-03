@@ -2,7 +2,7 @@
 title: "Custom design toggle"
 ---
 
-# Custom design toggle - three ways to make a listing design-per-order from the editor, with the Variants preview printing a sample (UNCONFIRMED, open for decision)
+# Custom design toggle - three ways to make a listing design-per-order from the editor, with the Variants preview printing a sample (V1 chosen and built, without its Design heading)
 
 Audience: the shop owner at a laptop, setting up a listing. Mode: Operate.
 

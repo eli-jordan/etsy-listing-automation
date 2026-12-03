@@ -4,7 +4,7 @@
   "auto": false,
   "order": 31,
   "title": "Custom design toggle",
-  "description": "Three ways to turn a listing into a custom design per order: a mode switch, a toggle on the strip, or a choice made up front. Open for decision.",
+  "description": "Three ways to turn a listing into a custom design per order: a mode switch, a toggle on the strip, or a choice made up front. V1 was chosen and is built in the editor.",
   "layout": {
     "rows": [
       [

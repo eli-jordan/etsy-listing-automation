@@ -77,7 +77,7 @@
     {
       "name": "custom-design-toggle",
       "title": "Custom design toggle",
-      "description": "Three ways to turn a listing into a custom design per order: a mode switch, a toggle on the strip, or a choice made up front. Open for decision."
+      "description": "Three ways to turn a listing into a custom design per order: a mode switch, a toggle on the strip, or a choice made up front. V1 was chosen and is built in the editor."
     },
     {
       "name": "marigold-box-controls",
@@ -237,7 +237,7 @@
       "frames": 15,
       "brief": "design/scenes/custom-design-toggle/_brief.md",
       "title": "Custom design toggle",
-      "description": "Custom design toggle - three ways to make a listing design-per-order from the editor, with the Variants preview printing a sample (UNCONFIRMED, open for decision)",
+      "description": "Custom design toggle - three ways to make a listing design-per-order from the editor, with the Variants preview printing a sample (V1 chosen and built, without its Design heading)",
       "note": "**Three ways to make a listing design-per-order.** One row per variation; frames 1 to 4 run left to right.\n\n| | Where it's set | Sample on Variants | Turning it off |\n|---|---|---|---|\n| **V1 mode switch** | *Design: One design file / Designed per order*, over the picker | Chips under the stage. Preview only, not saved | Dialog. Setup kept, unused |\n| **V2 switch** | *Custom design per order* on the strip; the picker folds to one line | Menu in the card. Saved, so Listing Images use it too | No dialog. A line says what was kept, with *Delete them* |\n| **V3 up front** | Asked on a new listing before any picker; then a kind line with *Change* | The sample starred on Customisation, shown read-only | *Change* opens a dialog: keep or delete |\n\nAll three keep `kind` editable only until the first deploy (`kind_switch_refused`).\n\nV2's no-sample fallback prints the style reference, and references have a solid background (magenta here), so it shows as a box. It only works with a cut-out reference."
     },
     {
@@ -1618,7 +1618,7 @@
       "scene": "custom-design-toggle",
       "title": "V1 Mode switch · new listing",
       "viewport": "laptop",
-      "description": "Variation 1, a new listing: a Design switch (One design file / Designed per order) sits on the real picker, on One design file."
+      "description": "Variation 1, a new listing: the switch (One design file / Designed per order, no heading) sits on the real picker, on One design file. Built."
     },
     {
       "id": "custom-design-toggle/v1-2-custom-on",

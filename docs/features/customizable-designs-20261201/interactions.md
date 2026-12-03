@@ -76,7 +76,8 @@ Etsy extension (reply captured)
 Sidebar › Listings ──► Listings page
   a custom listing's name ──► Customisation tab
   N orders link ──► Custom orders page
-  + New listing ▾ › Custom design listing ──► Customisation tab
+  + New listing ▾ › Custom design listing ──► editor, Designed per order
+  + New listing ──► editor ──► Designed per order ──► summary card ──► Customisation tab
 ```
 
 ## Custom orders page
@@ -284,6 +285,44 @@ The existing Listings page gets four small changes:
 - **+ New listing ▾** opens a menu: **Stock listing** (from a finished design
   file) or **Custom design listing** (the buyer sends a photo, the seller
   sends a proof).
+
+## Design switch
+
+![Design switch](screenshots/custom-design-switch/after-custom-sample-preview.png)
+
+Every listing's design section starts with a two-way switch, **One design
+file** / **Designed per order**, whichever New listing button opened it, so
+**Custom design listing** in the menu is only a shortcut. The switch has no
+heading: both options already say "design". Variation V1 of the
+[custom design toggle](../../../src/ui/design/scenes/custom-design-toggle/_brief.md)
+mockups.
+
+- **Designed per order** saves `kind: custom`, adding a `custom:` block with
+  the default proofs the first time. A summary card takes the design picker's
+  place: the style reference, the buyer question and sample counts, and **Set
+  up in Customisation** (**Edit in Customisation** once a style or question is
+  set), which opens the Customisation tab. That tab shows only while the
+  listing designs per order.
+- **One design file** on a listing with a style, questions or samples asks
+  first, in a dialog. `kind: stock` is saved and the `custom:` block and the
+  `samples/` folder stay, unused, with no issue raised, so switching back
+  brings them back. With nothing set up it switches without asking.
+- Once the listing has deployed as its kind (`kind_locked` on the listing),
+  the other option is disabled and the hint says why, instead of the deploy
+  refusing the switch.
+- **Variants**: under the stage, **Preview with** has a chip per sample and a
+  small switch for the proof's model. The stage mocks the picked proof up on
+  the garment profile's preview template in the colour picked on the left.
+  With no samples the stage shows the shirt with a dashed outline where each
+  order's design prints, and the row offers only **Add sample**, which opens
+  the Customisation tab's Add sample form. The pick is view state, never
+  saved.
+- **Listing Images** mock up the listing's own `design:` file, as they do for
+  any listing. A listing that designs per order keeps the file it had (switch
+  to One design file to choose one; it stays when you switch back). With no
+  file its mockups print nothing, so mockups without a file block the deploy
+  on the Listing Images tab, while a listing that only uses its own photos
+  needs no file.
 
 ## Customisation tab
 

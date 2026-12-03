@@ -6,6 +6,7 @@ import { StarIcon } from "@phosphor-icons/react/dist/csr/Star";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import type { ReactNode } from "react";
 import { ArtworkStrip } from "../../../src/pages/editor/ArtworkStrip";
+import { CustomSummary as AppCustomSummary, DesignSource } from "../../../src/pages/editor/DesignSource";
 import { type Colour, type Sample, STYLE_REFERENCE, STYLE_REFERENCE_FILE } from "./_fixtures";
 import { Shirt } from "./_Shirt";
 
@@ -48,43 +49,14 @@ export function SampleStage({ colour, sample, proof = 1 }: { colour: Colour; sam
   );
 }
 
-function Counts({ style, questions, samples }: { style: boolean; questions: number; samples: number }) {
-  return (
-    <ul className="cdt-counts">
-      <li className={style ? "" : "cdt-counts__todo"}>{style ? `Style: ${STYLE_REFERENCE_FILE}` : "Style not set"}</li>
-      <li className={questions > 0 ? "" : "cdt-counts__todo"}>
-        {questions === 0 ? "No buyer questions" : `${questions} buyer ${questions === 1 ? "question" : "questions"}`}
-      </li>
-      <li>{samples === 0 ? "No samples yet" : `${samples} samples`}</li>
-    </ul>
-  );
-}
+/* ── Variation 1: a mode switch in place of the picker (built: the app's own parts) ── */
 
-/* ── Variation 1: a mode switch in place of the picker ──────────────────── */
-
+/** The editor's design switch, without the Design heading the first draft had. */
 export function SourceSwitch({ custom, children }: { custom: boolean; children: ReactNode }) {
   return (
-    <section className="cdt-source" aria-label="Design">
-      <div className="cdt-source__head">
-        <span className="cdt-source__label">Design</span>
-        <div className="cdt-seg" role="radiogroup" aria-label="Where the design comes from">
-          <button type="button" role="radio" aria-checked={!custom} className={custom ? "cdt-seg__opt" : "cdt-seg__opt cdt-seg__opt--on"}>
-            <ImageIcon weight="bold" aria-hidden="true" />
-            One design file
-          </button>
-          <button type="button" role="radio" aria-checked={custom} className={custom ? "cdt-seg__opt cdt-seg__opt--on" : "cdt-seg__opt"}>
-            <UserFocusIcon weight="bold" aria-hidden="true" />
-            Designed per order
-          </button>
-        </div>
-        <span className="cdt-source__hint">
-          {custom
-            ? "The buyer sends a photo on Etsy. Each order gets its own design, and you pick the proof."
-            : "Every order prints the file you choose here."}
-        </span>
-      </div>
+    <DesignSource kind={custom ? "custom" : "stock"} lockReason={null} onPick={() => {}}>
       {children}
-    </section>
+    </DesignSource>
   );
 }
 
@@ -99,19 +71,12 @@ export function CustomSummary({
   samples: number;
 }) {
   return (
-    <div className="design-strip__card cdt-summary">
-      <span className={style ? "cdt-summary__thumb" : "cdt-summary__thumb cdt-summary__thumb--empty"}>
-        {style ? <img src={STYLE_REFERENCE} alt="" /> : <UserFocusIcon size={26} aria-hidden="true" />}
-      </span>
-      <div className="cdt-summary__text">
-        <div className="design-row__title">For every order</div>
-        <div className="design-row__name">{style ? "Western pet badge, from the buyer's photo" : "A design made from the buyer's photo"}</div>
-        <Counts style={style} questions={questions} samples={samples} />
-      </div>
-      <button type="button" className={style ? "btn-like btn-sm" : "btn-like btn-like--primary btn-sm"}>
-        {style ? "Edit in Customisation" : "Set up in Customisation"} <ArrowRightIcon weight="bold" aria-hidden="true" />
-      </button>
-    </div>
+    <AppCustomSummary
+      styleReference={style ? `./${STYLE_REFERENCE_FILE}` : null}
+      styleUrl={style ? STYLE_REFERENCE : null}
+      counts={{ questions, samples }}
+      onOpen={() => {}}
+    />
   );
 }
 

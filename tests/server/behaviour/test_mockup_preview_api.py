@@ -249,3 +249,30 @@ class TestArtwork:
         response = client.get(f"{URL}/artwork", params={"design": VERSION})
 
         assert response.status_code == 404, response.text
+
+
+class TestPrintArea:
+    """A listing that designs per order, before it has a sample: the Variants preview shows
+    the shirt with a dashed outline where each order's design prints."""
+
+    def test_the_outline_prints_at_the_templates_own_box(
+        self, workspace_root: Path, client: TestClient
+    ) -> None:
+        response = client.get(
+            f"{URL}/print-area", params={"template": "flat-lay-01", "colour": "ivory"}
+        )
+        assert response.status_code == 200, response.text
+        outline = workspace_root / ".cache" / "mockup-cutouts" / "print-area-outline-v1.png"
+        relative = outline.relative_to(workspace_root).as_posix()
+
+        assert response.content == expected_scene(
+            workspace_root, "flat-lay-01", "ivory", {"ivory": relative}
+        )
+        with Image.open(outline) as image:
+            assert image.mode == "RGBA"
+            assert image.getpixel((500, 200))[3] == 0
+
+    def test_an_unknown_template_is_not_found(self, client: TestClient) -> None:
+        response = client.get(f"{URL}/print-area", params={"template": "nope", "colour": "ivory"})
+
+        assert response.status_code == 404
