@@ -18,7 +18,9 @@ DELETED = "This listing was deleted on Etsy."
 def run(j: Any) -> None:
     real_steps.require_real(j)
     page = j.page
-    first = real_steps.deploy(j, LISTING, "01-deployed")["etsy_listing_id"]
+    first = real_steps.lock_remote(j, LISTING).get("etsy_listing_id")
+    if first is None:
+        first = real_steps.deploy(j, LISTING, "01-deployed")["etsy_listing_id"]
     _delete_on_etsy(j, first)
     real_steps.plan(j, LISTING)
     page.get_by_text(DELETED, exact=True).wait_for(timeout=real_steps.DEPLOY_MS)
@@ -26,6 +28,7 @@ def run(j: Any) -> None:
     j.shot("02-deleted-callout", full=True)
 
     page.get_by_role("button", name="Create it again").click()
+    page.get_by_text(DELETED, exact=True).wait_for(state="hidden", timeout=real_steps.DEPLOY_MS)
     real_steps.apply_plan(j)
     second = real_steps.lock_remote(j, LISTING)["etsy_listing_id"]
     j.check(second != first, f"a new Etsy draft {second} replaced {first}")
@@ -45,8 +48,10 @@ def run(j: Any) -> None:
 
 
 def _delete_on_etsy(j: Any, listing_id: int) -> None:
+    """The run's own draft, deleted through the Etsy API (the guard refuses any other)."""
+    import real  # noqa: PLC0415 -- the runner puts scripts/ on sys.path
+
     etsy = real_steps.real_etsy(j)
-    etsy.delete_listing(int(listing_id))
-    j.check(
-        int(listing_id) not in etsy.listing_states([int(listing_id)]), f"draft {listing_id} gone"
-    )
+    if real.listing_state(etsy, int(listing_id)) is not None:
+        etsy.delete_listing(int(listing_id))
+    j.check(real.listing_state(etsy, int(listing_id)) is None, f"draft {listing_id} gone on Etsy")

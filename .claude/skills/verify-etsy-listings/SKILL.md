@@ -28,7 +28,7 @@ These hold for every command, and the scripts enforce them:
 - **A spend cap.** Design runs stop starting once the run's Kittl and Kie ledgers reach $1.00, and each design run's own budget is $0.50.
 - **One real run at a time** (`<runs>/real.lock`): two would share the shop and the sign-in.
 - **Never ports 8000 or 9000.** Those are the seller's live app and the orchestrator's test server. The run binds a free port, and the extension's built-in `localhost:8000` App URL is rewritten to the run's URL before Chromium loads it. The launch refuses if any trace of it is left.
-- **Cleanup removes what the run made.** It cancels any Printify order in the run's ledger, deletes the run's Printify products, deletes its Etsy listings only if they are still drafts, and removes its T3 project. `evidence/real-ledger.jsonl` and `evidence/real-cleanup.txt` record each one; a `BY HAND` line needs the seller.
+- **Cleanup removes what the run made.** It cancels any Printify order in the run's ledger, deletes the run's Printify products, deletes its Etsy listings only if they are still drafts (a listing Etsy no longer has counts as gone), archives the Printify uploads the run recorded (`POST /v1/uploads/{id}/archive.json`), and removes its T3 project. `evidence/real-ledger.jsonl` and `evidence/real-cleanup.txt` record each one; a `BY HAND` line needs the seller. Nothing the run did not record is touched.
 - **Kill by PID only.** Other agents and the seller run node, python and uvicorn here. Cleanup stops the PIDs the run recorded, as process trees, and nothing else.
 
 What still uses a test double in a real run: only Etsy pages in the browser (Chromium resolves every Etsy host to nothing; journeys answer them with a placeholder or a synthetic fixture). A real run's server keeps the seller's home and PATH, so the AI CLIs, `t3` and the Marigold worker find their sign-ins and installs; the app's own user state (backup history, the extension folder) is pointed into the run, and CLI children get the run's own home. A `--fake` run uses `scripts/serve.py`'s doubles for everything, strips vendor secrets from children, and finds no T3.
@@ -162,7 +162,7 @@ A proof meets these standards:
 verify.py cleanup --run NAME
 ```
 
-Cleanup stops Chromium, the server and its launcher by their recorded PIDs, as trees. It removes the workspace, home, profile and extension build, and keeps `evidence/` (plus `state.json`, marked stopped). It ends by listing the evidence it kept. Run it after every failed iteration too, and check that the evidence folder still holds your proof.
+Cleanup stops Chromium, the server and its launcher by their recorded PIDs, as trees. A real run's teardown then runs (above). It removes the workspace, home, profile, extension build, backup repository and restore folder, and keeps `evidence/` (plus `state.json`, marked stopped). It ends by listing the evidence it kept. Run it after every failed iteration too, and check that the evidence folder still holds your proof. For a run cleaned up before upload archiving existed, `verify.py archive-uploads --run NAME` archives the uploads its ledger records (with the live workspace's Printify token, read only).
 
 ## Helpers
 

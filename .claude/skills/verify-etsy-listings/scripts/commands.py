@@ -54,6 +54,7 @@ def dispatch(args: argparse.Namespace) -> int:
         "journey": journey,
         "cli": run_cli,
         "browser": browse,
+        "archive-uploads": lambda s, _a: archive_uploads(s),
     }
     return handlers[args.command](state, args)
 
@@ -432,6 +433,20 @@ def _tear_down_real(state: RunState) -> None:
     _say(f"real cleanup:\n{lines}")
     if REAL_LOCK.exists() and REAL_LOCK.read_text(encoding="utf-8").strip() == state.run:
         REAL_LOCK.unlink()
+
+
+def archive_uploads(state: RunState) -> int:
+    """For a run already cleaned up: archive the Printify uploads its ledger records, with
+    the live workspace's Printify token (read only) since the run's copy is gone."""
+    import real  # noqa: PLC0415 -- real runs only
+
+    workspace = Path(state.workspace)
+    credentials = workspace if workspace.exists() else real.LIVE_WORKSPACE
+    report = real.archive_uploads(real.Ledger(Path(state.evidence)), credentials)
+    with Path(state.evidence, "real-cleanup.txt").open("a", encoding="utf-8") as log:
+        log.writelines(f"{line}\n" for line in report)
+    _say("\n".join(report) or "no uploads recorded")
+    return 0
 
 
 def _wait_gone(pids: list[int]) -> None:

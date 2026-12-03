@@ -265,3 +265,42 @@ def test_a_real_cli_run_refuses_what_would_reach_live_accounts(args, refused) ->
     import cli_entry
 
     assert (cli_entry.refusal(args) is not None) is refused
+
+
+class Transport:
+    def __init__(self) -> None:
+        self.requests: list[tuple[str, str]] = []
+
+    def request(self, method: str, path: str):
+        self.requests.append((method, path))
+
+
+def test_only_recorded_uploads_are_archived_and_each_once(ledger, tmp_path: Path) -> None:
+    import real
+
+    ledger.add("printify_upload", "u-1")
+    ledger.add("printify_upload", "u-2")
+    ledger.add("printify_product", "not-an-upload")
+    transport = Transport()
+
+    first = real.archive_uploads(ledger, tmp_path, transport)
+    again = real.archive_uploads(ledger, tmp_path, transport)
+
+    assert transport.requests == [
+        ("POST", "/v1/uploads/u-1/archive.json"),
+        ("POST", "/v1/uploads/u-2/archive.json"),
+    ]
+    assert first == ["Printify upload u-1: archived", "Printify upload u-2: archived"]
+    assert all("already archived" in line for line in again)
+
+
+def test_a_listing_etsy_no_longer_has_reads_as_gone() -> None:
+    import real
+
+    from etsy_listings.core.clients.etsy.transport import EtsyApiError
+
+    class Etsy:
+        def listing_states(self, ids):
+            raise EtsyApiError(404, error=f"Not all requested listings exist. Missing: {ids}")
+
+    assert real.listing_state(Etsy(), 7) is None

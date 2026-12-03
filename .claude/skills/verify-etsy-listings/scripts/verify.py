@@ -6,6 +6,7 @@
     verify.py journey FILE
     verify.py cli NAME [--stdin FILE] -- ARGS...
     verify.py cleanup
+    verify.py archive-uploads
 
 Run it as ``env -u ETSY_LISTINGS_ROOT uv run python .claude/skills/verify-etsy-listings/
 scripts/verify.py ...`` from the repo root. Every command but ``launch`` acts on ``--run``,
@@ -38,6 +39,11 @@ def parser() -> argparse.ArgumentParser:
     )
 
     sub.add_parser("doctor", parents=[common], help="is this run's instance worth driving?")
+    sub.add_parser(
+        "archive-uploads",
+        parents=[common],
+        help="archive the Printify uploads a cleaned-up real run recorded",
+    )
     sub.add_parser(
         "cleanup",
         parents=[common],

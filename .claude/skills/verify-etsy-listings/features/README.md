@@ -135,7 +135,11 @@ Real run `real-6` on 2026-12-03, on the stack top with PRs 39-41 merged (evidenc
 - [admin-backup](./admin-backup.md): a real restic backup and restore inside the run (`real_backup.py`).
 - [editor-details-ai](./editor-details-ai.md): AI Mode with the real providers (`real_ai_mode.py`).
 
-Not yet driven, waiting on a fresh live Etsy sign-in (the live app's access token expired at 21:28 UTC and a run never refreshes it): `real_deleted_on_etsy.py` and `real_lock_and_mark.py`.
+Real run `real-7` on 2026-12-03, after the live app refreshed the Etsy sign-in (evidence in `C:\cygwin64\tmp\verify-etsy-listings\real-7\evidence\`):
+
+- [deploy](./deploy.md) and [listings](./listings.md): `take-a-hike-classic` deployed as Printify product `6b11e343…` and Etsy draft 4631738107; then `real_lock_and_mark.py` found Designed per order locked, marked it for deletion (`lifecycle: deleted`) and undid it.
+- [deploy](./deploy.md) deleted on Etsy: `real_deleted_on_etsy.py` deployed `take-a-hike` as draft 4631739479, deleted it through the API, saw the callout, drove Create it again (draft 4631739645), deleted that and drove Unlink (lockfile gone).
+- Cleanup deleted the product and the stock draft, found the custom drafts already gone, archived the run's upload and removed the T3 project. `real-6`'s two print-file uploads were archived afterwards with `verify.py archive-uploads`.
 
 Earlier runs:
 

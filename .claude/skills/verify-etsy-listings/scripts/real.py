@@ -45,6 +45,7 @@ from etsy_listings.core.application.dependencies import DEFAULT_CLIENTS, ClientF
 from etsy_listings.core.clients.etsy.oauth import TokenResponse
 from etsy_listings.core.clients.etsy.receipts import Receipt
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError, StoredTokens, TokenStore
+from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import PrintifyApiError
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
@@ -78,6 +79,7 @@ SAMPLE_PROOF_SIZE = (1856, 2304)
 CUSTOM_TITLE = "verify-etsy-listings custom test draft - safe to delete"
 TEST_LEAD = "A test draft made by an automated check. It is deleted when the check ends."
 TEST_PRICE = "349 NOK"
+HTTP_NOT_FOUND = 404
 
 
 class GuardRefusedError(RefusedError):
@@ -455,7 +457,7 @@ def teardown(state: RunState) -> list[str]:
     ledger = Ledger(Path(state.evidence))
     _record_lockfiles(root, ledger)
     report: list[str] = []
-    for step in (_cancel_orders, _delete_products, _delete_drafts, _report_uploads):
+    for step in (_cancel_orders, _delete_products, _delete_drafts, _archive_uploads):
         report += _safely(step, root, ledger)
     report += _safely(lambda _r, _l: [f"T3 project: {remove_t3_project(state)}"], root, ledger)
     return report
@@ -480,13 +482,25 @@ def _record_lockfiles(root: Path, ledger: Ledger) -> None:
             ledger.add("etsy_listing", remote[ETSY_LISTING_ID_KEY], source=lock_path.parent.name)
 
 
-def _report_uploads(_root: Path, ledger: Ledger) -> list[str]:
-    """Print files uploaded to Printify's media library stay there: the app's client has no
-    call that deletes an upload, and nothing uses them once their order was refused."""
-    return [
-        f"Printify upload {upload}: left in the media library"
-        for upload in ledger.ids("printify_upload")
-    ]
+def archive_uploads(ledger: Ledger, credentials_root: Path, transport: Any = None) -> list[str]:
+    """Archive each Printify upload the run's ledger records (Printify's
+    ``POST /v1/uploads/{id}/archive.json``), once; an upload the run did not record is never
+    touched."""
+    transport = transport or connections.printify_transport(credentials_root)
+    archived = set(ledger.ids("printify_upload_archived"))
+    report = []
+    for upload in ledger.ids("printify_upload"):
+        if upload in archived:
+            report.append(f"Printify upload {upload}: already archived")
+            continue
+        transport.request("POST", f"/v1/uploads/{upload}/archive.json")
+        ledger.add("printify_upload_archived", upload)
+        report.append(f"Printify upload {upload}: archived")
+    return report
+
+
+def _archive_uploads(root: Path, ledger: Ledger) -> list[str]:
+    return archive_uploads(ledger, root)
 
 
 def _shop_ids(root: Path) -> tuple[int, int]:
@@ -514,19 +528,29 @@ def _delete_products(root: Path, ledger: Ledger) -> list[str]:
     return report
 
 
+def listing_state(etsy: Any, listing_id: int) -> str | None:
+    """The listing's Etsy state, or None when Etsy no longer has it (its batch read answers
+    a missing id with a 404 instead of leaving it out)."""
+    try:
+        return etsy.listing_states([listing_id]).get(listing_id)
+    except EtsyApiError as missing:
+        if getattr(missing, "status_code", None) == HTTP_NOT_FOUND:
+            return None
+        raise
+
+
 def _delete_drafts(root: Path, ledger: Ledger) -> list[str]:
     etsy = DEFAULT_CLIENTS.etsy_listing(root)
     report = []
     for listing_id in ledger.ids("etsy_listing"):
-        states = etsy.listing_states([int(listing_id)])
-        state = states.get(int(listing_id))
+        state = listing_state(etsy, int(listing_id))
         if state is None:
             report.append(f"Etsy listing {listing_id}: already gone")
         elif state not in DRAFT_STATES:
             report.append(f"BY HAND: Etsy listing {listing_id} is {state}, not a draft; left alone")
         else:
             etsy.delete_listing(int(listing_id))
-            gone = int(listing_id) not in etsy.listing_states([int(listing_id)])
+            gone = listing_state(etsy, int(listing_id)) is None
             report.append(
                 f"Etsy draft {listing_id}: {'deleted' if gone else 'BY HAND: still there'}"
             )
