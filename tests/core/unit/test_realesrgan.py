@@ -248,7 +248,7 @@ def test_an_upscale_runs_the_pinned_binary_with_the_chosen_model_at_4x(tmp_path:
 @pytest.mark.parametrize(
     ("answer", "writes", "reason"),
     [
-        (finished(stderr="12.50%\ninvalid gpu device\n25.00%\n", returncode=255), False, "gpu"),
+        (finished(stderr="12.50%\nout of memory\n25.00%\n", returncode=255), False, "memory"),
         (finished(), False, "no output"),
         (ProcessResult(None, "", "", timed_out=True, cancelled=False), False, "minutes"),
     ],
@@ -263,6 +263,34 @@ def test_a_failed_upscale_says_why_and_points_at_a_supplied_print_file(
 
     assert "design print-file" in str(failed.value)
     assert "%" not in str(failed.value)
+
+
+NO_GPU = (
+    "This computer has no working Vulkan GPU, and realesrgan-ncnn-vulkan has no CPU mode, so "
+    "the app can't upscale any print file here."
+)
+
+
+@pytest.mark.parametrize(
+    "stderr",
+    [
+        "[0 NVIDIA GeForce RTX 3070]\ninvalid gpu device\n",
+        "vkCreateInstance failed -9\n",
+        "vkEnumeratePhysicalDevices failed -3\n",
+    ],
+)
+def test_no_working_vulkan_gpu_says_so_and_what_to_do(tmp_path: Path, stderr: str) -> None:
+    """ADR-0068 and the upscaler spike: there is no CPU path, so every print file would block
+    on such a machine until a GPU works or the print file is supplied by hand."""
+    upscaler, _ = _upscaler(tmp_path, finished(stderr=stderr, returncode=255), writes=False)
+
+    with pytest.raises(UpscaleError) as failed:
+        upscaler.upscale(tmp_path / "approved.png", tmp_path / "upscaled.png")
+
+    reason = str(failed.value)
+    assert reason.startswith(NO_GPU)
+    for step in ("graphics driver", "design print-file", "Retry now"):
+        assert step in reason
 
 
 def test_an_install_that_fails_is_an_upscale_failure(tmp_path: Path) -> None:
