@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import conversation from "./fixtures/conversation.html?raw";
+import inbox from "./fixtures/inbox.html?raw";
+import sentProof from "./fixtures/sent-proof.html?raw";
+import {
+  insertProof,
+  listInbox,
+  markUnread,
+  messageCount,
+  readThread,
+  receiptOnPage,
+  route,
+  undoInsert,
+} from "./page";
+
+const NOW = new Date(2026, 11, 3, 12, 0); // Thu, Dec 3 2026, local time
+const fast = { timeoutMs: 500, stepMs: 5, pauseMs: 0 };
+
+function load(html: string) {
+  document.body.innerHTML = html;
+}
+
+describe("route", () => {
+  it("reads the conversation, the inbox and the order page the app hands off to", () => {
+    expect(route(new URL("https://www.etsy.com/messages/1489203317"))).toEqual({
+      page: "conversation",
+      conversationId: "1489203317",
+      mode: "assist",
+    });
+    expect(route(new URL("https://www.etsy.com/messages#studio-assist-refresh"))).toEqual({
+      page: "inbox",
+      mode: "refresh",
+    });
+    expect(route(new URL("https://www.etsy.com/messages?ref=hdr#studio-assist-restore"))).toEqual({
+      page: "inbox",
+      mode: "restore",
+    });
+    expect(
+      route(
+        new URL("https://www.etsy.com/your/orders/sold?order_id=4271093384#studio-assist=proof"),
+      ),
+    ).toEqual({ page: "order", receipt: 4271093384, handoff: "proof", mode: "assist" });
+    expect(route(new URL("https://www.etsy.com/your/orders/sold"))).toEqual({
+      page: "other",
+      mode: "assist",
+    });
+  });
+
+  it("ignores a hand-off kind the app doesn't send", () => {
+    const r = route(new URL("https://www.etsy.com/your/orders/sold?order_id=42#studio-assist=x"));
+    expect(r).toEqual({ page: "order", receipt: 42, mode: "assist" });
+  });
+});
+
+describe("inbox", () => {
+  beforeEach(() => load(inbox));
+
+  it("lists each conversation and whether it is unread", () => {
+    expect(listInbox(document)).toEqual([
+      { conversationId: "1489203317", unread: false },
+      { conversationId: "1490110022", unread: true },
+      { conversationId: "1471200045", unread: false },
+    ]);
+  });
+
+  it("never ticks another row's checkbox for a card without one", async () => {
+    document.querySelector("li:nth-child(2) input")!.remove();
+    const result = await markUnread(document, ["1490110022"], { ...fast, timeoutMs: 20 });
+    expect(result.results).toEqual({ "1490110022": "not listed" });
+    expect([...document.querySelectorAll<HTMLInputElement>("input")].some((b) => b.checked)).toBe(false);
+  });
+
+  it("finds Mark Unread by its text, aria-label or title, whatever its case", async () => {
+    const toolbar = [...document.querySelectorAll("button")].find((b) => b.textContent === "Mark Unread")!;
+    toolbar.textContent = "Mark unread";
+    let pressed = 0;
+    toolbar.addEventListener("click", () => pressed++);
+    await markUnread(document, ["1489203317"], { ...fast, timeoutMs: 20 });
+    toolbar.remove();
+    document.body.insertAdjacentHTML("beforeend", '<button type="button" aria-label="Mark as unread">✉</button>');
+    document.querySelector("button[aria-label]")!.addEventListener("click", () => pressed++);
+    await markUnread(document, ["1489203317"], { ...fast, timeoutMs: 20 });
+    expect(pressed).toBe(2);
+  });
+
+  it("marks conversations unread with the bulk action, as a real click does", async () => {
+    const button = [...document.querySelectorAll("button")].find(
+      (b) => b.textContent === "Mark Unread",
+    )!;
+    const seen: string[] = [];
+    for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+      button.addEventListener(type, () => seen.push(type));
+    }
+    button.addEventListener("click", () => {
+      for (const box of document.querySelectorAll<HTMLInputElement>("input[type=checkbox]")) {
+        if (box.checked) {
+          box.parentElement!.querySelector(".screen-reader-only")!.textContent = "unread message";
+        }
+      }
+    });
+    // A row whose checkbox lacks spike 6's data-clg-id still gets ticked.
+    document.querySelector("li:nth-child(3) input")!.removeAttribute("data-clg-id");
+
+    const result = await markUnread(document, ["1489203317", "1471200045", "999"], fast);
+
+    expect(seen).toEqual(["pointerdown", "mousedown", "pointerup", "mouseup", "click"]);
+    expect(result).toEqual({
+      ok: true,
+      results: { "1489203317": "unread", "1471200045": "unread", "999": "not listed" },
+    });
+    expect(listInbox(document)[0]).toEqual({ conversationId: "1489203317", unread: true });
+  });
+});
+
+describe("conversation", () => {
+  it("joins the page to its order through the sidebar's #<receipt> link", () => {
+    load(conversation);
+    expect(receiptOnPage(document)).toBe(4271093384);
+    load("<main></main>");
+    expect(receiptOnPage(document)).toBeNull();
+  });
+
+  it("reads buyer messages with Etsy's ids and seller messages with stable ids of their own", () => {
+    load(conversation);
+    const messages = readThread(document, NOW)!;
+
+    expect(messages.map((m) => [m.sender, m.text.slice(0, 24)])).toEqual([
+      ["buyer", "Hi! Would the western po"],
+      ["seller", "Hi Hannah! Big ears look"],
+      ["buyer", "Just ordered the western"],
+    ]);
+    expect(messages[0]!.id).toBe("5551000001");
+    expect(messages[2]!.id).toBe("5551000002");
+    expect(messages[1]!.id).toMatch(/^seller-[0-9a-z]+$/);
+    expect(new Date(messages[0]!.at!)).toEqual(new Date(2026, 11, 1, 9, 48));
+    expect(new Date(messages[2]!.at!)).toEqual(new Date(2026, 11, 1, 14, 14));
+    expect(readThread(document, NOW)).toEqual(messages);
+    expect(messageCount(document)).toBe(3);
+  });
+
+  it("reads a sent proof, dating it from Etsy's Today header", () => {
+    load(sentProof);
+    const proof = readThread(document, NOW)!.at(-1)!;
+
+    expect(proof).toMatchObject({
+      sender: "seller",
+      text: "Hi Hannah, here is the proof for Biscuit's Western Pet Portrait Tee.",
+    });
+    expect(new Date(proof.at!)).toEqual(new Date(2026, 11, 3, 11, 5));
+    expect(proof.id).toMatch(/^seller-/);
+  });
+
+  it("dates a header from last year when this year's date is still to come", () => {
+    load(conversation.replace("Tue, Dec 1", "Wed, Dec 31"));
+    const january = new Date(2027, 0, 2, 12, 0);
+    expect(new Date(readThread(document, january)![0]!.at!)).toEqual(new Date(2026, 11, 31, 9, 48));
+  });
+
+  it("finds no thread on a page without Etsy's message list", () => {
+    load("<main><p>Loading</p></main>");
+    expect(readThread(document, NOW)).toBeNull();
+  });
+});
+
+describe("insert proof", () => {
+  const files = [
+    new File(["design"], "proof-4271093384.png", { type: "image/png" }),
+    new File(["mockup"], "mockup-4271093384.jpg", { type: "image/jpeg" }),
+  ];
+
+  /** Etsy's side of an attach: it uploads the file and shows a "Remove <name>" chip. */
+  function etsyAttach(input: HTMLInputElement, file: File) {
+    const li = document.createElement("li");
+    li.innerHTML = `<button type="button" aria-label="Remove ${file.name}">x</button>`;
+    li.querySelector("button")!.addEventListener("click", () => li.remove());
+    input.closest(".compose")!.querySelector("ul")!.append(li);
+  }
+
+  beforeEach(() => load(conversation));
+
+  it("attaches both images one at a time and fills the reply box as typing would", async () => {
+    const box = document.querySelector("textarea")!;
+    const typed: string[] = [];
+    box.addEventListener("input", () => typed.push(box.value));
+    const attached: string[] = [];
+    const attach = (input: HTMLInputElement, file: File) => {
+      attached.push(file.name);
+      etsyAttach(input, file);
+    };
+
+    const result = await insertProof(document, { files, text: "Hi Hannah" }, { ...fast, attach });
+
+    expect(result).toEqual({ ok: true });
+    expect(attached).toEqual(["proof-4271093384.png", "mockup-4271093384.jpg"]);
+    expect(typed).toEqual(["Hi Hannah"]);
+    expect(document.querySelector("button")?.textContent).not.toBe("Send");
+  });
+
+  it("refuses when the reply box already has text or an attachment", async () => {
+    document.querySelector("textarea")!.value = "draft";
+    expect(await insertProof(document, { files, text: "x" }, { ...fast, attach: etsyAttach })).toEqual({
+      ok: false,
+      error: "The reply box already has text. Clear it first.",
+    });
+
+    load(conversation);
+    etsyAttach(document.querySelector("input[type=file]")!, files[0]!);
+    expect(await insertProof(document, { files, text: "x" }, { ...fast, attach: etsyAttach })).toEqual({
+      ok: false,
+      error: "An attachment is already waiting. Remove it first.",
+    });
+  });
+
+  it("reports Etsy's upload error instead of filling the text", async () => {
+    const attach = () => {
+      document.body.insertAdjacentHTML("beforeend", "<p>Hmm. Something went wrong. Please try again.</p>");
+    };
+    const result = await insertProof(document, { files, text: "x" }, { ...fast, attach });
+    expect(result).toEqual({ ok: false, error: "Etsy refused proof-4271093384.png." });
+    expect(document.querySelector("textarea")!.value).toBe("");
+  });
+
+  it("undoes an insert: removes the attachments and clears the text", async () => {
+    await insertProof(document, { files, text: "Hi" }, { ...fast, attach: etsyAttach });
+
+    undoInsert(document, files.map((f) => f.name));
+
+    expect(document.querySelectorAll('button[aria-label^="Remove "]')).toHaveLength(0);
+    expect(document.querySelector("textarea")!.value).toBe("");
+  });
+});

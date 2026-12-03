@@ -1,0 +1,283 @@
+// Reading and writing Etsy's Messages pages. No chrome.* here, so it runs in Vitest against
+// the fixtures and can be pasted into DevTools. It never presses Etsy's Send.
+import { MESSAGE_KINDS, type CapturedMessage, type MessageKind } from "../api";
+import { LABEL, SEL, chipFor } from "./selectors";
+
+export type Mode = "assist" | "refresh" | "restore";
+export type Route =
+  | { page: "conversation"; conversationId: string; mode: Mode }
+  | { page: "inbox"; mode: Mode }
+  | { page: "order"; receipt: number; handoff?: MessageKind; mode: Mode }
+  | { page: "other"; mode: Mode };
+
+/** The hashes the service worker's hourly tab carries, so the content script knows its job. */
+export const REFRESH_HASH = "#studio-assist-refresh";
+export const RESTORE_HASH = "#studio-assist-restore";
+
+export function route(url: URL): Route {
+  const hash = url.hash;
+  let mode: Mode = "assist";
+  if (hash.startsWith(REFRESH_HASH)) mode = "refresh";
+  else if (hash.startsWith(RESTORE_HASH)) mode = "restore";
+  const conversation = /^\/messages\/(\d+)\/?$/.exec(url.pathname);
+  if (conversation?.[1]) return { page: "conversation", conversationId: conversation[1], mode };
+  if (/^\/messages\/?$/.test(url.pathname)) return { page: "inbox", mode };
+  const receipt = Number(url.searchParams.get("order_id"));
+  if (url.pathname.startsWith("/your/orders/sold") && receipt > 0) {
+    // The app's send buttons open the order with the message kind (PR 14).
+    const kind = /studio-assist=([a-z-]+)/.exec(hash)?.[1] as MessageKind | undefined;
+    const handoff = kind && MESSAGE_KINDS.includes(kind) ? { handoff: kind } : {};
+    return { page: "order", receipt, ...handoff, mode };
+  }
+  return { page: "other", mode };
+}
+
+const text = (el: Element) => ((el as HTMLElement).innerText ?? el.textContent ?? "").trim();
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export interface Timing {
+  timeoutMs?: number;
+  stepMs?: number;
+  pauseMs?: number;
+}
+
+export async function waitFor<T>(
+  probe: () => T | null | undefined | false,
+  { timeoutMs = 15000, stepMs = 250 }: Timing = {},
+): Promise<T | null> {
+  const end = Date.now() + timeoutMs;
+  for (;;) {
+    const value = probe();
+    if (value) return value;
+    if (Date.now() >= end) return null;
+    await sleep(stepMs);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Conversation
+
+/** The order, from the sidebar's "#<receipt>" link: the receipt id (spike 6). */
+export function receiptOnPage(doc: Document): number | null {
+  const link = doc.querySelector(SEL.orderLink);
+  if (!link) return null;
+  const found =
+    /#(\d{6,})/.exec(link.textContent ?? "")?.[1] ??
+    /\/your\/orders\/(\d+)/.exec(link.getAttribute("href") ?? "")?.[1];
+  return found ? Number(found) : null;
+}
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const DAY_MS = 86_400_000;
+
+/** Etsy's date header ("Tue, Dec 1", "Today", "Yesterday") as a local day. */
+function dayOf(label: string | null, now: Date): Date | null {
+  const l = label?.trim().toLowerCase();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (l === "today") return today;
+  if (l === "yesterday") return new Date(today.getTime() - DAY_MS);
+  const m = /([a-z]{3})[a-z]*\.? (\d{1,2})(?:,? (\d{4}))?/.exec(l ?? "");
+  const month = MONTHS.indexOf(m?.[1] ?? "");
+  if (!m || month < 0) return null;
+  const day = new Date(Number(m[3] ?? now.getFullYear()), month, Number(m[2]));
+  if (!m[3] && day.getTime() > now.getTime()) day.setFullYear(day.getFullYear() - 1);
+  return day;
+}
+
+function at(day: Date | null, time: string | null): Date | null {
+  const m = /(\d{1,2}):(\d{2})\s*([ap])\.?m/i.exec(time ?? "");
+  if (!day || !m) return null;
+  const hours = (Number(m[1]) % 12) + (m[3]?.toLowerCase() === "p" ? 12 : 0);
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, Number(m[2]));
+}
+
+/** FNV-1a: seller messages have no Etsy id in the page, so they get one from what they say. */
+function hash(value: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < value.length; i++) h = Math.imul(h ^ value.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+/** The messages Etsy has rendered, oldest first. Long threads load older messages only on
+ * scroll; the app deduplicates by id, so a later capture can add them. */
+export function readThread(doc: Document, now: Date): CapturedMessage[] | null {
+  const list = doc.querySelector(SEL.messageList);
+  if (!list) return null;
+  const messages: CapturedMessage[] = [];
+  const repeats = new Map<string, number>();
+  let day: Date | null = null;
+  let dayLabel: string | null = null;
+  for (const row of list.children) {
+    const labels = [...row.querySelectorAll(SEL.srOnly)];
+    const date = labels.find((l) => text(l) === LABEL.date)?.nextElementSibling;
+    if (date) {
+      dayLabel = text(date);
+      day = dayOf(dayLabel, now);
+    }
+    const time = row.querySelector(SEL.timestamp)?.textContent?.trim() ?? null;
+    for (const label of labels.filter((l) => text(l) === LABEL.message)) {
+      const bubble = label.closest(SEL.buyerBubble);
+      const sender = bubble || row.querySelector(SEL.avatar) ? "buyer" : "seller";
+      const body = label.nextElementSibling ? text(label.nextElementSibling) : "";
+      const sent = at(day, time);
+      let id = bubble?.id.replace(/\D/g, "");
+      if (!id) {
+        const key = `${day ? day.toDateString() : dayLabel}|${time}|${body}`;
+        const n = (repeats.get(key) ?? 0) + 1;
+        repeats.set(key, n);
+        id = `${sender}-${hash(key)}${n > 1 ? `-${n}` : ""}`;
+      }
+      messages.push({ id, sender, text: body, at: sent ? sent.toISOString() : null });
+    }
+  }
+  return messages;
+}
+
+export function messageCount(doc: Document): number {
+  const list = doc.querySelector(SEL.messageList);
+  if (!list) return 0;
+  return [...list.querySelectorAll(SEL.srOnly)].filter((l) => text(l) === LABEL.message).length;
+}
+
+// ---------------------------------------------------------------------------
+// Reply box
+
+export type Attach = (input: HTMLInputElement, file: File) => void;
+
+/** What worked in spike 6: Etsy's own file input, through a DataTransfer. */
+const attachThroughInput: Attach = (input, file) => {
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  input.files = transfer.files;
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+};
+
+/** Etsy's reply box is Preact: the native setter and an `input` event reach its state. */
+function fill(box: HTMLTextAreaElement, value: string) {
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(box, value);
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  box.focus();
+}
+
+const composeBox = (doc: Document) =>
+  doc.querySelector<HTMLTextAreaElement>(SEL.compose) ??
+  doc.querySelector<HTMLTextAreaElement>(SEL.composeFallback);
+
+export type InsertResult = { ok: true } | { ok: false; error: string };
+
+/** Attach the files one at a time (Etsy's input takes one), each uploaded before the next,
+ * then fill the text. The seller presses Send. */
+export async function insertProof(
+  doc: Document,
+  { files, text: message }: { files: File[]; text: string },
+  { attach = attachThroughInput, ...timing }: Timing & { attach?: Attach } = {},
+): Promise<InsertResult> {
+  const input = doc.querySelector<HTMLInputElement>(SEL.fileInput);
+  const box = composeBox(doc);
+  if (!input || !box) return { ok: false, error: "Etsy's reply box wasn't found." };
+  if (box.value.trim()) return { ok: false, error: "The reply box already has text. Clear it first." };
+  if (doc.querySelector(SEL.anyChip)) {
+    return { ok: false, error: "An attachment is already waiting. Remove it first." };
+  }
+  for (const file of files) {
+    attach(input, file);
+    const seen = await waitFor(() => {
+      if (doc.querySelector(chipFor(file.name))) return "attached";
+      return doc.body.textContent?.includes(SEL.uploadError) ? "refused" : null;
+    }, { timeoutMs: 20000, ...timing });
+    if (seen === "refused") return { ok: false, error: `Etsy refused ${file.name}.` };
+    if (!seen) return { ok: false, error: `Etsy didn't show ${file.name} as attached.` };
+  }
+  fill(box, message);
+  return { ok: true };
+}
+
+export function undoInsert(doc: Document, names: string[]) {
+  for (const name of names) {
+    const chip = doc.querySelector<HTMLElement>(chipFor(name));
+    if (chip) press(chip);
+  }
+  const box = composeBox(doc);
+  if (box) fill(box, "");
+}
+
+// ---------------------------------------------------------------------------
+// Inbox
+
+export function listInbox(doc: Document): { conversationId: string; unread: boolean }[] {
+  return [...doc.querySelectorAll(SEL.inboxRow)].map((row) => ({
+    conversationId: /\/messages\/(\d+)/.exec(row.getAttribute("href") ?? "")?.[1] ?? "",
+    unread: isUnread(row),
+  }));
+}
+
+/** The card's first label reads "read message" or "unread message"; a replied card has a
+ * second one, "You have replied to this message". */
+const isUnread = (row: Element | null) =>
+  [...(row?.querySelectorAll(SEL.srOnly) ?? [])].some((l) =>
+    text(l).toLowerCase().startsWith(LABEL.unread),
+  );
+
+/** Etsy ignores a bare element.click() on its bulk actions; a real click's events work. */
+function press(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  const init = { bubbles: true, cancelable: true, composed: true, button: 0 };
+  const point = { ...init, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
+  const Pointer = typeof PointerEvent === "function" ? PointerEvent : MouseEvent;
+  for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click"]) {
+    const Event = type.startsWith("pointer") ? Pointer : MouseEvent;
+    el.dispatchEvent(new Event(type, { ...point, pointerId: 1, pointerType: "mouse" }));
+  }
+}
+
+const rowLink = (doc: Document, id: string) =>
+  doc.querySelector(`${SEL.inboxRow}[href="/messages/${id}"]`);
+
+function checkboxFor(row: Element | null): HTMLInputElement | null {
+  let el = row?.parentElement ?? null;
+  for (let i = 0; el && i < 8; i++, el = el.parentElement) {
+    if (el.querySelectorAll(SEL.inboxRow).length > 1) return null; // past the card: the list
+    const box =
+      el.querySelector<HTMLInputElement>(SEL.rowCheckbox) ??
+      el.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    if (box) return box;
+  }
+  return null;
+}
+
+/** The inbox toolbar's "Mark Unread", or a control named so by its label or tooltip. */
+function markUnreadButton(doc: Document): HTMLElement | undefined {
+  return [...doc.querySelectorAll<HTMLElement>("button")].find((b) =>
+    [text(b), b.getAttribute("aria-label"), b.getAttribute("title")].some((name) =>
+      SEL.markUnread.test(name?.trim() ?? ""),
+    ),
+  );
+}
+
+export interface Restored {
+  ok: boolean;
+  results: Record<string, "unread" | "not listed" | "not confirmed">;
+}
+
+/** Put back the unread marks the hourly check cleared by opening conversations (seller
+ * decision 1): tick each row, then Etsy's bulk *Mark Unread*. */
+export async function markUnread(doc: Document, ids: string[], timing: Timing = {}): Promise<Restored> {
+  await waitFor(() => doc.querySelector(SEL.inboxRow), { timeoutMs: 10000, ...timing });
+  const results: Restored["results"] = {};
+  const picked = ids.filter((id) => {
+    const box = checkboxFor(rowLink(doc, id));
+    if (!box) results[id] = "not listed";
+    else if (!box.checked) box.click();
+    return Boolean(box);
+  });
+  const button = markUnreadButton(doc);
+  if (!picked.length || !button) return { ok: false, results };
+  await sleep(timing.pauseMs ?? 600); // Etsy needs a moment to register the ticks
+  press(button);
+  const done = await waitFor(() => picked.every((id) => isUnread(rowLink(doc, id))), {
+    timeoutMs: 10000,
+    ...timing,
+  });
+  for (const id of picked) results[id] = done ? "unread" : "not confirmed";
+  return { ok: Boolean(done), results };
+}
