@@ -127,13 +127,15 @@ def _line(brief: str, name: str) -> str:
     return found.group(1)
 
 
-def key_design(size: tuple[int, int] = (1856, 2304), key: str = "#ff00ff") -> bytes:
+def key_design(
+    size: tuple[int, int] = (1856, 2304), key: str = "#ff00ff", art: str = "#202020"
+) -> bytes:
     """A design as the generator returns it: artwork in the middle of a flat key colour,
     at the generator's 2K 4:5 size."""
     image = Image.new("RGB", size, key)
     width, height = size
     ImageDraw.Draw(image).ellipse(
-        (width // 4, height // 4, width * 3 // 4, height * 3 // 4), fill="#202020"
+        (width // 4, height // 4, width * 3 // 4, height * 3 // 4), fill=art
     )
     buffer = io.BytesIO()
     image.save(buffer, "PNG")
