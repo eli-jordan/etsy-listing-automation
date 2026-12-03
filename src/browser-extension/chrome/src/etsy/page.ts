@@ -161,17 +161,64 @@ function readMessage(
   return pictures.length > 0 ? { ...message, attachments: pictures } : message;
 }
 
-/** Where the panel goes: under Etsy's order card (interactions, *Etsy extension*), in the
- * page's flow, so it can't cover the reply box or Send as the box grows. Without the card it
- * floats. Called again when Etsy re-renders the sidebar and drops the panel. */
-export function placePanel(doc: Document, host: HTMLElement): "docked" | "floating" {
-  const card = doc.querySelector(SEL.orderCard);
-  if (card) {
-    if (host.previousElementSibling !== card) card.after(host);
-    return "docked";
+/** Etsy's Send, found by its text near the reply box. Only located, so the assist can sit
+ * clear of it; nothing here ever presses it. */
+function sendButton(box: HTMLElement): HTMLElement | null {
+  for (let scope = box.parentElement; scope; scope = scope.parentElement) {
+    const found = [...scope.querySelectorAll<HTMLElement>("button")].find((b) => SEL.send.test(text(b)));
+    if (found) return found;
   }
+  return null;
+}
+
+/** A row item that is only a divider: no control, no text. */
+const isDivider = (el: Element) => !el.querySelector("button, a, input") && el.tagName !== "BUTTON" && !text(el);
+
+export interface ReplyBox {
+  /** The reply box: the nearest element holding both the text field and Send. */
+  box: HTMLElement;
+  /** The toolbar row Send sits in, below the text field. */
+  row: HTMLElement;
+  /** The row item the status chip goes before: the divider after Etsy's icon buttons, else
+   * "Create custom order" or Send. */
+  before: Element;
+}
+
+/** Where the reply-box assist goes (interactions, *Etsy extension*): the status chip in the
+ * toolbar row, after Etsy's own icon buttons and before the divider, and the tray just above
+ * the box. Null when Etsy's markup doesn't match, and the panel floats instead. */
+export function replyBox(doc: Document): ReplyBox | null {
+  const field = composeBox(doc);
+  const send = field && sendButton(field);
+  if (!field || !send) return null;
+  let box = send.parentElement;
+  while (box && !box.contains(field)) box = box.parentElement;
+  let row = send.parentElement;
+  while (row && row !== box && row.querySelectorAll("button").length < 2) row = row.parentElement;
+  if (!box || !row || row.contains(field)) return null;
+  const items = [...row.children];
+  const at = items.findIndex(
+    (el) => isDivider(el) || el.contains(send) || SEL.customOrder.test(text(el)),
+  );
+  const before = items[at];
+  if (at < 1 || !before) return null; // no icon buttons ahead of it: not the row we know
+  return { box, row, before };
+}
+
+/** Puts the tray above the reply box and the chip in its toolbar row; again whenever Etsy
+ * re-renders the box and drops them. False when the reply box isn't one we know. */
+export function placeInReplyBox(doc: Document, tray: HTMLElement, chip: HTMLElement): boolean {
+  const found = replyBox(doc);
+  if (!found) return false;
+  if (found.box.previousElementSibling !== tray) found.box.before(tray);
+  if (chip.nextElementSibling !== found.before) found.before.before(chip);
+  return true;
+}
+
+/** The fallback without a reply box we know: a panel fixed at the top of the page, away from
+ * the reply box and Send. */
+export function placeFloating(doc: Document, host: HTMLElement) {
   if (!host.isConnected) doc.documentElement.append(host);
-  return "floating";
 }
 
 export function messageCount(doc: Document): number {

@@ -11,6 +11,7 @@ export type CaptureReport = Schemas["CaptureReport"];
 export type MessageKind = Schemas["PanelMessage"]["kind"];
 export type Captured = Schemas["Captured"];
 export type Sent = Schemas["Sent"];
+export type NeedsYouOrder = Schemas["NeedsYouOrder"];
 type Stale = Schemas["StaleExtension"]["detail"];
 
 type Json<R> = R extends { content: { "application/json": infer B } } ? B : never;
@@ -19,6 +20,7 @@ type Body<Op> = Op extends { requestBody: { content: { "application/json": infer
 
 type VersionOp = paths["/api/extension/version"]["get"];
 type OrderOp = paths["/api/extension/orders/{receipt}"]["get"];
+type NeedsYouOp = paths["/api/extension/needs-you"]["get"];
 type MessagesOp = paths["/api/extension/messages"]["post"];
 type SentOp = paths["/api/extension/sent"]["post"];
 type HealthOp = paths["/api/extension/health"]["post"];
@@ -61,6 +63,8 @@ export class NotCustomOrder extends Error {}
 export interface AppClient {
   version(): Promise<Ok<VersionOp>>;
   order(receipt: number, message?: OrderQuery["message"]): Promise<Ok<OrderOp>>;
+  /** The orders waiting on the seller, for the popup. */
+  needsYou(): Promise<Ok<NeedsYouOp>>;
   messages(body: Body<MessagesOp>): Promise<Ok<MessagesOp>>;
   sent(body: Body<SentOp>): Promise<Ok<SentOp>>;
   health(body: Body<HealthOp>): Promise<Ok<HealthOp>>;
@@ -108,6 +112,7 @@ export function appClient(base: string, build: string, fetcher: typeof fetch = f
         route("/api/extension/orders/{receipt}").replace("{receipt}", String(receipt)) +
           (message ? `?message=${message}` : ""),
       ),
+    needsYou: () => call(route("/api/extension/needs-you")),
     messages: (body) => post(route("/api/extension/messages"), body),
     sent: (body) => post(route("/api/extension/sent"), body),
     health: (body) => post(route("/api/extension/health"), body),

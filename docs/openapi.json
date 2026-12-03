@@ -5209,6 +5209,23 @@
         "title": "ExtensionAttachment",
         "type": "object"
       },
+      "ExtensionNeedsYou": {
+        "properties": {
+          "orders": {
+            "description": "The Custom orders page's *Needs you* group, in its order: newest first.",
+            "items": {
+              "$ref": "#/components/schemas/NeedsYouOrder"
+            },
+            "title": "Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "orders"
+        ],
+        "title": "ExtensionNeedsYou",
+        "type": "object"
+      },
       "ExtensionOrder": {
         "description": "The extension panel's order (interactions, *Etsy extension*).",
         "properties": {
@@ -5219,6 +5236,16 @@
             },
             "title": "Attachments",
             "type": "array"
+          },
+          "group": {
+            "description": "The Custom orders page's group, which colours the reply box's status chip.",
+            "enum": [
+              "needs_you",
+              "waiting",
+              "done"
+            ],
+            "title": "Group",
+            "type": "string"
           },
           "label": {
             "description": "The seller's status, as the order page shows it.",
@@ -5303,6 +5330,7 @@
           "receipt",
           "status",
           "label",
+          "group",
           "next",
           "order_url",
           "state",
@@ -7487,6 +7515,38 @@
           "renderer"
         ],
         "title": "MultipleTemplate",
+        "type": "object"
+      },
+      "NeedsYouOrder": {
+        "description": "An order waiting on the seller, for the extension popup's *Waiting on you* list.",
+        "properties": {
+          "buyer_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer First Name"
+          },
+          "label": {
+            "description": "The seller's status, as the Custom orders page shows it.",
+            "title": "Label",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "receipt",
+          "buyer_first_name",
+          "label"
+        ],
+        "title": "NeedsYouOrder",
         "type": "object"
       },
       "NextAction": {
@@ -16825,6 +16885,66 @@
           }
         },
         "summary": "Capture Messages",
+        "tags": [
+          "extension"
+        ]
+      }
+    },
+    "/api/extension/needs-you": {
+      "get": {
+        "description": "The orders waiting on the seller, newest first: the Custom orders page's *Needs you*\ngroup, for the toolbar popup's *Waiting on you* list.",
+        "operationId": "extension_needs_you_api_extension_needs_you_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Extension-Version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Extension-Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionNeedsYou"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaleExtension"
+                }
+              }
+            },
+            "description": "The request came from another build"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Extension Needs You",
         "tags": [
           "extension"
         ]

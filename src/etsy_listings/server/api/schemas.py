@@ -52,6 +52,7 @@ from etsy_listings.core.config.settings import (
 from etsy_listings.core.engine.status import ListingGesture, ListingStatus
 from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
+from etsy_listings.core.orders.presentation import Group
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 
@@ -1394,6 +1395,8 @@ class ExtensionOrder(ApiModel):
     status: OrderStatus
     label: str
     """The seller's status, as the order page shows it."""
+    group: Group
+    """The Custom orders page's group, which colours the reply box's status chip."""
     next: str
     """The Next card's title: what happens now."""
     order_url: str
@@ -1405,3 +1408,17 @@ class ExtensionOrder(ApiModel):
     """The design and its proof mockup, for a proof; empty otherwise."""
     reply: PanelReply | None
     """The buyer's latest message, as the app read it."""
+
+
+class NeedsYouOrder(ApiModel):
+    """An order waiting on the seller, for the extension popup's *Waiting on you* list."""
+
+    receipt: int
+    buyer_first_name: str | None
+    label: str
+    """The seller's status, as the Custom orders page shows it."""
+
+
+class ExtensionNeedsYou(ApiModel):
+    orders: list[NeedsYouOrder]
+    """The Custom orders page's *Needs you* group, in its order: newest first."""

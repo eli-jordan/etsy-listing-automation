@@ -4,7 +4,7 @@
   "title": "Chrome extension",
   "order": 30,
   "auto": false,
-  "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state, for the seller to pick.",
+  "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state; B (tray) won on 2026-12-03 and ships in PR 41.",
   "layout": {
     "rows": [
       [

@@ -685,9 +685,10 @@ def test_the_panel_offers_the_proof_with_its_message_and_both_images(
 
     panel = _panel(client)
 
-    assert (panel["state"], panel["label"], panel["order_url"]) == (
+    assert (panel["state"], panel["label"], panel["group"], panel["order_url"]) == (
         "proof_ready",
         "Pick a proof",
+        "needs_you",
         f"/orders/{RECEIPT}",
     )
     message = panel["message"]
@@ -759,6 +760,23 @@ def test_the_panel_shows_how_the_app_read_the_buyers_reply(
         "action": "Waiting on your answer on Etsy",
     }
     assert panel["next"] == "Answer Marco's question"
+
+
+def test_the_popup_lists_the_orders_waiting_on_the_seller(
+    client: TestClient, store: OrderStore
+) -> None:
+    """The toolbar popup's *Waiting on you*: the Custom orders page's Needs you group. An order
+    waiting on the buyer isn't in it."""
+    _picked(store)
+    _proof_sent(store, receipt=RECEIPT + 1)
+
+    shown = client.get("/api/extension/needs-you")
+
+    assert shown.json() == {
+        "orders": [{"receipt": RECEIPT, "buyer_first_name": "Marco", "label": "Pick a proof"}]
+    }
+    stale = client.get("/api/extension/needs-you", headers={"X-Extension-Version": "older"})
+    assert stale.status_code == 409
 
 
 def test_the_panel_for_an_order_the_app_doesnt_have_is_404(client: TestClient) -> None:

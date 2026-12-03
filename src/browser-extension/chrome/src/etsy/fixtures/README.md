@@ -9,7 +9,10 @@ whose first child is the "read message" / "unread message" label, `clg-profile-a
 Mark Read and Label buttons. Where the row checkboxes sit wasn't seen; spike 6 found
 `input[data-clg-id="WtCheckbox"]`, and the parser takes any checkbox in the card. The
 conversation pages follow spike 6's DOM map (`custom-design-spikes/06-chrome-extension/
-findings.md`, *DOM map and selectors*).
+findings.md`, *DOM map and selectors*). The reply box's toolbar row (three icon buttons, a
+divider, "Create custom order", then Send) follows the orchestrator's real-page look on
+2026-12-03, which recorded no markup: its tags and classes here are guesses, and the assist
+floats its panel when the real row doesn't match.
 
 | File | Page | What it holds |
 |---|---|---|

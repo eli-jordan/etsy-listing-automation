@@ -465,28 +465,42 @@ the current question list:
 
 ![Proof ready](screenshots/extension-proof-ready.png)
 
-The Studio assist panel sits on Etsy's conversation page, under the order card.
-The extension's own design is in [design.md](design.md) and
-[extension-updates.md](extension-updates.md); this section covers what the
-seller clicks.
+Studio assist lives in Etsy's reply box: a status chip in the box's toolbar row, after
+Etsy's image, discount and saved-replies icons, and a tray just above the box. The seller
+picked this layout ("Tray", direction B on the marver board `chrome-extension`) on
+2026-12-03, because the earlier panel under Etsy's order card sat at the bottom of a long
+sidebar. Where Etsy's reply box isn't one the extension knows, the same chip and tray float
+as a panel at the top of the page. The extension's own design is in [design.md](design.md)
+and [extension-updates.md](extension-updates.md); this section covers what the seller clicks.
 
-- **Proof ready.** The order, "Pick made, proof ready", the two attachments
-  (design and mockup), the message it fills, **Insert proof** and **Capture
-  thread**. **Change in app** opens the order page.
-- **Proof inserted.** The images are attached and the message is in Etsy's
-  reply box. The seller can edit it, then presses Etsy's **Send**. Nothing is
-  sent until then.
-- **Reply captured.** For Marco's reply: "Reply captured · sent to the app",
-  how the app read it ("Changes requested"), the quoted reply, "Next: revision
-  1 of 2, for you to review", and **Open order in app**. "Read it wrong?"
-  offers **Mark as approval** and **Mark as question**.
-- **Popup** (toolbar icon). The app connection, the hourly check's last run
-  and what it did, **Check now**, **Open app**, and the App URL setting with
-  **Test connection**.
-- Inbox rows open that buyer's conversation.
+- **Chip.** The order's status in words ("Pick a proof", "Review revision", "Extra revision
+  requested"), coloured by its Custom orders group, or "Not connected" / "Updating". It
+  opens and hides the tray; the tray opens on its own when there is something to insert or
+  a reply to read.
+- **Proof ready.** The tray shows the Next card's title, the two attachments (design and
+  mockup), the message it fills, **Insert proof** and **Change in app**. Capture thread and
+  Open order in app are icons in the tray's head.
+- **Proof inserted.** The images are attached and the message is in Etsy's reply box. The
+  tray is one line, "Added to your reply… Edit freely, then press Send", with **Undo**.
+  Nothing is sent until the seller presses Etsy's Send.
+- **Sent.** When the next capture finds the message, one line says it was sent and logged
+  in the app, with the Next card's title.
+- **Reply captured.** For Marco's reply: the quoted reply, how the app read it ("Changes
+  requested"), what the app did, **Open order in app**, and "Read it wrong? Change it on the
+  order page".
+- **Extra revision.** The price message, **Insert price reply**, and the three steps: send
+  the price reply, make a custom order for it in the conversation, then press Make it
+  anyway in the app once it's paid.
+- **Not connected / updating.** One line each, with **Try again** when the app can't be
+  reached.
+- **Popup** (toolbar icon). *Waiting on you* first: the orders in the Needs you group, each
+  opening the order on Etsy (`GET /api/extension/needs-you`). Then the app connection, the
+  hourly check's last run, **Check now** and **Open app**, and the App URL with **Test
+  connection**, folded unless the app can't be reached.
 
 ![Proof inserted](screenshots/extension-proof-inserted.png)
 ![Reply captured](screenshots/extension-reply-captured.png)
+![Extra revision](screenshots/extension-extra-revision.png)
 ![Popup](screenshots/extension-popup.png)
 
 ## Phone

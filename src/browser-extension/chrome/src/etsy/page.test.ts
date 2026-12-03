@@ -9,7 +9,8 @@ import {
   listInbox,
   markUnread,
   messageCount,
-  placePanel,
+  placeFloating,
+  placeInReplyBox,
   readThread,
   receiptOnPage,
   route,
@@ -185,23 +186,48 @@ describe("conversation", () => {
     expect(new Date(readThread(document, january)![0]!.at!)).toEqual(new Date(2026, 11, 31, 9, 48));
   });
 
-  it("docks the panel under Etsy's order card, clear of the reply box", () => {
+  it("puts the chip after Etsy's icon buttons and the tray above the reply box, clear of Send", () => {
     load(conversation);
-    const host = document.createElement("div");
+    const tray = document.createElement("div");
+    const chip = document.createElement("div");
 
-    expect(placePanel(document, host)).toBe("docked");
-    expect(host.previousElementSibling).toBe(document.querySelector(".buyer-info"));
-    expect(document.querySelector(".compose")!.contains(host)).toBe(false);
+    expect(placeInReplyBox(document, tray, chip)).toBe(true);
+    expect(chip.previousElementSibling).toBe(document.querySelector(".compose-tools"));
+    expect(chip.nextElementSibling).toBe(document.querySelector(".compose-divider"));
+    expect(tray.nextElementSibling).toBe(document.querySelector(".compose"));
+    expect(document.querySelector(".compose")!.contains(tray)).toBe(false);
 
-    host.remove();
-    expect(placePanel(document, host)).toBe("docked"); // Etsy re-rendered the sidebar
-    expect(host.isConnected).toBe(true);
+    tray.remove();
+    chip.remove();
+    expect(placeInReplyBox(document, tray, chip)).toBe(true); // Etsy re-rendered the box
+    expect(tray.isConnected && chip.isConnected).toBe(true);
   });
 
-  it("floats the panel when the page has no order card", () => {
+  it("puts the chip before Create custom order when the row has no divider", () => {
+    load(conversation);
+    document.querySelector(".compose-divider")!.remove();
+    const chip = document.createElement("div");
+
+    placeInReplyBox(document, document.createElement("div"), chip);
+
+    expect(chip.nextElementSibling?.textContent).toBe("Create custom order");
+  });
+
+  it.each([
+    ["Send beside the text field", "<div class='compose'><textarea placeholder='Type your reply'></textarea><button>Upload</button><button>Send</button></div>"],
+    ["no Send", "<div class='compose'><textarea placeholder='Type your reply'></textarea><div><button>Upload</button><span></span></div></div>"],
+    ["Send first in its row", "<div class='compose'><textarea placeholder='Type your reply'></textarea><div><button>Send</button><button>Upload</button></div></div>"],
+  ])("finds no reply box it knows with %s, and leaves the page alone", (_, html) => {
+    load(html);
+    const before = document.body.innerHTML;
+    expect(placeInReplyBox(document, document.createElement("div"), document.createElement("div"))).toBe(false);
+    expect(document.body.innerHTML).toBe(before);
+  });
+
+  it("floats the panel when the reply box isn't one it knows", () => {
     load("<main><div class='scrolling-message-list'></div></main>");
     const host = document.createElement("div");
-    expect(placePanel(document, host)).toBe("floating");
+    placeFloating(document, host);
     expect(host.parentElement).toBe(document.documentElement);
   });
 

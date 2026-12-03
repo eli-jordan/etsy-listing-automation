@@ -1,5 +1,6 @@
-// jsdom can't measure layout, so this pins the rules that keep the docked panel inside
-// Etsy's sidebar, which is about 220 px wide on an 800 px window (real-page check).
+// jsdom can't measure layout, so this pins the rules that keep the tray inside Etsy's reply
+// column and the chip a small control in its toolbar row (real-page check: the column is
+// about 560 px on a laptop and narrower in a small window).
 import { describe, expect, it } from "vitest";
 import css from "./panel.css?raw";
 
@@ -8,22 +9,25 @@ const rule = (selector: string) => {
   return new RegExp(`(^|\\n)\\s*${escaped} \\{([^}]*)\\}`).exec(css)?.[2] ?? "";
 };
 
-describe("the docked panel in a narrow sidebar", () => {
-  it("never grows past its column and answers to the column's width", () => {
-    expect(rule(".sa-panel--docked")).toMatch(/max-width: 100%/);
-    expect(rule(".sa-panel--docked")).toMatch(/container-type: inline-size/);
+describe("the reply-box assist's layout", () => {
+  it("never grows past the reply column and answers to its width", () => {
     expect(rule(":host")).toMatch(/max-width: 100%/);
+    expect(rule(".sa-root")).toMatch(/container-type: inline-size/);
+    expect(rule(".sa-grid")).toMatch(/minmax\(0, 1fr\)/);
   });
 
-  it("shrinks the images, and wraps the buttons and the header", () => {
-    expect(rule(".sa-attach")).toMatch(/minmax\(0, 1fr\)/);
-    expect(rule(".sa-actions")).toMatch(/flex-wrap: wrap/);
-    expect(rule(".sa-head")).toMatch(/flex-wrap: wrap/);
+  it("keeps the chip inline and short, so it can't push Etsy's Send out of its row", () => {
+    expect(rule(":host(#studio-assist-chip)")).toMatch(/display: inline-flex/);
+    expect(rule(".sa-chip")).toMatch(/white-space: nowrap/);
+    expect(rule(".sa-chip__label")).toMatch(/max-width: 22ch/);
   });
 
-  it("stacks the images and the buttons in a column narrower than 260 px", () => {
-    const narrow = /@container \(max-width: 260px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
-    expect(narrow).toMatch(/\.sa-attach \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
-    expect(narrow).toMatch(/\.sa-actions button \{[^}]*flex-basis: 100%/);
+  it("stacks the tray in a column narrower than 520 px", () => {
+    const narrow = /@container \(max-width: 520px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+    expect(narrow).toMatch(/\.sa-grid, \.sa-grid--reply \{[^}]*grid-template-columns: minmax\(0, 1fr\)/);
+  });
+
+  it("floats only at the top of the page, away from the reply box", () => {
+    expect(rule(".sa-floating")).toMatch(/position: fixed; top: 80px/);
   });
 });

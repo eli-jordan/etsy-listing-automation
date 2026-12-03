@@ -1027,6 +1027,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/extension/needs-you": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Extension Needs You
+     * @description The orders waiting on the seller, newest first: the Custom orders page's *Needs you*
+     *     group, for the toolbar popup's *Waiting on you* list.
+     */
+    get: operations["extension_needs_you_api_extension_needs_you_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/extension/orders/{receipt}": {
     parameters: {
       query?: never;
@@ -5358,6 +5379,14 @@ export interface components {
        */
       url: string;
     };
+    /** ExtensionNeedsYou */
+    ExtensionNeedsYou: {
+      /**
+       * Orders
+       * @description The Custom orders page's *Needs you* group, in its order: newest first.
+       */
+      orders: components["schemas"]["NeedsYouOrder"][];
+    };
     /**
      * ExtensionOrder
      * @description The extension panel's order (interactions, *Etsy extension*).
@@ -5368,6 +5397,12 @@ export interface components {
        * @description The design and its proof mockup, for a proof; empty otherwise.
        */
       attachments: components["schemas"]["ExtensionAttachment"][];
+      /**
+       * Group
+       * @description The Custom orders page's group, which colours the reply box's status chip.
+       * @enum {string}
+       */
+      group: "needs_you" | "waiting" | "done";
       /**
        * Label
        * @description The seller's status, as the order page shows it.
@@ -6404,6 +6439,21 @@ export interface components {
       /** Renderer */
       renderer:
         components["schemas"]["PhotoWarpRenderer"] | components["schemas"]["MarigoldRenderer"];
+    };
+    /**
+     * NeedsYouOrder
+     * @description An order waiting on the seller, for the extension popup's *Waiting on you* list.
+     */
+    NeedsYouOrder: {
+      /** Buyer First Name */
+      buyer_first_name: string | null;
+      /**
+       * Label
+       * @description The seller's status, as the Custom orders page shows it.
+       */
+      label: string;
+      /** Receipt */
+      receipt: number;
     };
     /**
      * NextAction
@@ -11320,6 +11370,46 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The request came from another build */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["StaleExtension"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  extension_needs_you_api_extension_needs_you_get: {
+    parameters: {
+      query?: never;
+      header?: {
+        "X-Extension-Version"?: string | null;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ExtensionNeedsYou"];
         };
       };
       /** @description The request came from another build */

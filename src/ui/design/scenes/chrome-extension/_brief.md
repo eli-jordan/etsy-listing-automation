@@ -1,4 +1,4 @@
-# Studio assist as a reply-box tool - three directions (A popover, B tray, C side sheet) for moving the extension out of Etsy's sidebar; seller choosing
+# Studio assist as a reply-box tool - three directions (A popover, B tray, C side sheet); the seller picked B (tray) on 2026-12-03, built in PR 41
 
 Audience: the shop owner in Chrome on etsy.com/messages, on a laptop. Mode: Operate.
 

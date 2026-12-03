@@ -19,12 +19,16 @@ export const SEL = {
   // conversation before launch (launch-checklist.md).
   attachmentImage: 'img[src^="https://i.etsystatic.com/"]:not(.convo-user-avatar-large)',
   attachmentLink: 'a[href^="https://i.etsystatic.com/"]',
-  orderCard: ".buyer-info", // the sidebar's order card: the panel docks under it
   orderLink: '.buyer-info a[href*="/your/orders/"]', // "Ordered Dec 1 #<receipt>"
 
   // Reply box
   compose: 'textarea[placeholder="Type your reply"]', // its id is random per load
   composeFallback: 'textarea[id^="message"]',
+  // The toolbar row under the text field, seen on 2026-12-03 (no buyer data): Etsy's image,
+  // discount and saved-replies icon buttons, a divider, "Create custom order", then Send.
+  // The assist's chip goes after the icons; it locates Send only to keep clear of it.
+  send: /^send$/i,
+  customOrder: /create custom order/i,
   fileInput: 'input[type="file"][accept*="image"]', // single file; Etsy uploads at once
   anyChip: 'button[aria-label^="Remove "]',
   uploadError: "Something went wrong", // Etsy's banner, e.g. for a 32x32 image

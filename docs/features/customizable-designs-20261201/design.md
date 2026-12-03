@@ -326,11 +326,11 @@ The app ships its own Chrome extension that talks to the app through its
 service worker; a content script calling `localhost` directly runs into CORS
 and Local Network Access.
 
-- **Assist mode.** On an Etsy conversation page, a side panel shows the order's
-  state, joined through the sidebar's link to the receipt id. *Insert proof*
-  sets the proof images on the reply box's file input and fills the message
-  text; the seller presses Send. The panel shows the filled message before
-  *Insert*, so the seller reads it before it lands in the reply box. Etsy uploads an attachment as soon as it is
+- **Assist mode.** On an Etsy conversation page, a chip and a tray in the reply
+  box show the order's state, joined through the sidebar's link to the receipt
+  id. *Insert proof* sets the proof images on the reply box's file input and
+  fills the message text; the seller presses Send. The tray shows the filled
+  message before *Insert*, so the seller reads it before it lands in the reply box. Etsy uploads an attachment as soon as it is
   attached, before Send. Opening the page captures the buyer's latest messages
   and posts them to the app, deduplicated by message id.
 - **Hourly refresh.** If no Etsy tab has been opened in the last hour, the
