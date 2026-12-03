@@ -1,0 +1,83 @@
+"""The key-colour cutout: a design on its flat green or magenta key becomes a transparent
+4500x5400 print file with the artwork centred near the top (technical design, *Print files
+and fulfilment*, step 2). Moved from the etsy-research-design skill's
+``generate_designs.py``, which imports it (plan PR 16).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Final
+
+import cv2
+import numpy as np
+from PIL import Image
+
+from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, key_colour
+
+CANVAS: Final = (4500, 5400)
+MAX_ART: Final = (4300, 5000)
+TOP_MARGIN: Final = 150
+SPECK_PIXELS: Final = 12
+EDGE_BLUR: Final = 1.2
+EDGE_THRESHOLD: Final = 150
+ERODE_ITERATIONS: Final = 2
+"""Pulls the edge in past any key-coloured fringe."""
+PRINT_DPI: Final = (300, 300)
+
+
+def despill(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
+    """Remove the tint the key colour leaves on the artwork."""
+    wide = pixels.astype(np.int32)
+    red, green, blue = wide[..., 0], wide[..., 1], wide[..., 2]
+    if key == GREEN:
+        green = np.minimum(green, np.maximum(red, blue))
+    else:
+        excess = np.maximum(np.minimum(red, blue) - green, 0)
+        red, blue = red - excess, blue - excess
+    return np.dstack([red, green, blue]).astype(np.uint8)
+
+
+def art_mask(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
+    """255 where a pixel is far enough from the key colour to be artwork, specks removed."""
+    distance = np.linalg.norm(pixels.astype(np.int32) - np.array(key), axis=2)
+    mask = (distance > ART_DISTANCE).astype(np.uint8) * 255
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+    for label in range(1, count):
+        if stats[label, cv2.CC_STAT_AREA] < SPECK_PIXELS:
+            mask[labels == label] = 0
+    return mask
+
+
+def cut_out(raw: Path, output: Path) -> None:
+    """Cut ``raw`` off its key colour into a hard-edged print file at ``output``. Raises
+    ``ValueError`` when the corners are no key colour or nothing is left on the key."""
+    with Image.open(raw) as image:
+        pixels = np.asarray(image.convert("RGB"))
+    key = key_colour(pixels)
+    mask = art_mask(pixels, key)
+    ys, xs = np.where(mask)
+    if not xs.size:
+        raise ValueError("no artwork on the background")
+    box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
+    art = despill(pixels, key)[box[1] : box[3], box[0] : box[2]]
+    edge = mask[box[1] : box[3], box[0] : box[2]]
+    scale = min(MAX_ART[0] / art.shape[1], MAX_ART[1] / art.shape[0])
+    size = (round(art.shape[1] * scale), round(art.shape[0] * scale))
+    big = np.asarray(Image.fromarray(art).resize(size, Image.Resampling.LANCZOS))
+    soft = cv2.GaussianBlur(
+        cv2.resize(edge, size, interpolation=cv2.INTER_CUBIC), (0, 0), EDGE_BLUR
+    )
+    alpha = cv2.erode(
+        (soft > EDGE_THRESHOLD).astype(np.uint8) * 255,
+        np.ones((3, 3), np.uint8),
+        iterations=ERODE_ITERATIONS,
+    )
+    canvas = np.zeros((CANVAS[1], CANVAS[0], 4), np.uint8)
+    left = (CANVAS[0] - size[0]) // 2
+    area = canvas[TOP_MARGIN : TOP_MARGIN + size[1], left : left + size[0]]
+    area[..., :3] = big
+    area[..., 3] = alpha
+    canvas[canvas[..., 3] == 0] = 0
+    output.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(canvas).save(output, "PNG", dpi=PRINT_DPI)

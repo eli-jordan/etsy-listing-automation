@@ -43,12 +43,13 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
-# One copy of the key colour, shared with the app's design checks (plan PR 8b).
-from etsy_listings.core.imaging.checks import ART_DISTANCE, GREEN, key_colour
+# One copy of the key colour and the cutout, shared with the app's design checks and print
+# files (plan PR 8b and PR 16).
+from etsy_listings.core.imaging.checks import GREEN, key_colour
+from etsy_listings.core.imaging.cutout import CANVAS, cut_out
 
 # The Kie helper lives with the custom-order-design skill, which runs it for buyer
 # orders; kie_designs re-exports the shared Kie transport.
@@ -57,13 +58,6 @@ import kie_designs
 from kie_designs import kie
 
 ASPECT_RATIO = "4:5"  # the closest the generator offers to the 5:6 print area
-CANVAS = (4500, 5400)
-MAX_ART = (4300, 5000)
-TOP_MARGIN = 150
-SPECK_PIXELS = 12
-EDGE_BLUR = 1.2
-EDGE_THRESHOLD = 150
-ERODE_ITERATIONS = 2  # pulls the edge in past any key-coloured fringe
 EDIT_SOURCE = (1856, 2304)  # the generator's 2K 4:5 size
 UPSCALE_SOURCE = 1600  # long side sent to Kittl, which returns about 4096
 EDGE_BAND = 13  # MinFilter size: keeps the original colours 6 px in from the edge
@@ -79,63 +73,6 @@ PER_ROW = 4
 SHIRT_HEX = re.compile(r"printed on an? [^(]*\((#[0-9a-f]{6})\)", re.IGNORECASE)
 KEY_HEX = re.compile(r"background \((#[0-9a-f]{6})\)", re.IGNORECASE)
 NEUTRAL_SHIRT = "#b4b4b4"
-
-
-# ---------------------------------------------------------------- cutting out
-
-
-def despill(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
-    """Remove the tint the key colour leaves on the artwork."""
-    wide = pixels.astype(np.int32)
-    red, green, blue = wide[..., 0], wide[..., 1], wide[..., 2]
-    if key == GREEN:
-        green = np.minimum(green, np.maximum(red, blue))
-    else:
-        excess = np.maximum(np.minimum(red, blue) - green, 0)
-        red, blue = red - excess, blue - excess
-    return np.dstack([red, green, blue]).astype(np.uint8)
-
-
-def art_mask(pixels: np.ndarray, key: tuple[int, int, int]) -> np.ndarray:
-    distance = np.linalg.norm(pixels.astype(np.int32) - np.array(key), axis=2)
-    mask = (distance > ART_DISTANCE).astype(np.uint8) * 255
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
-    for label in range(1, count):
-        if stats[label, cv2.CC_STAT_AREA] < SPECK_PIXELS:
-            mask[labels == label] = 0
-    return mask
-
-
-def cut_out(raw: Path, output: Path) -> None:
-    with Image.open(raw) as image:
-        pixels = np.asarray(image.convert("RGB"))
-    key = key_colour(pixels)
-    mask = art_mask(pixels, key)
-    ys, xs = np.where(mask)
-    if not xs.size:
-        raise ValueError("no artwork on the background")
-    box = (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)
-    art = despill(pixels, key)[box[1] : box[3], box[0] : box[2]]
-    edge = mask[box[1] : box[3], box[0] : box[2]]
-    scale = min(MAX_ART[0] / art.shape[1], MAX_ART[1] / art.shape[0])
-    size = (round(art.shape[1] * scale), round(art.shape[0] * scale))
-    big = np.asarray(Image.fromarray(art).resize(size, Image.Resampling.LANCZOS))
-    soft = cv2.GaussianBlur(
-        cv2.resize(edge, size, interpolation=cv2.INTER_CUBIC), (0, 0), EDGE_BLUR
-    )
-    alpha = cv2.erode(
-        (soft > EDGE_THRESHOLD).astype(np.uint8) * 255,
-        np.ones((3, 3), np.uint8),
-        iterations=ERODE_ITERATIONS,
-    )
-    canvas = np.zeros((CANVAS[1], CANVAS[0], 4), np.uint8)
-    left = (CANVAS[0] - size[0]) // 2
-    area = canvas[TOP_MARGIN : TOP_MARGIN + size[1], left : left + size[0]]
-    area[..., :3] = big
-    area[..., 3] = alpha
-    canvas[canvas[..., 3] == 0] = 0
-    output.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(canvas).save(output, "PNG", dpi=(300, 300))
 
 
 # ---------------------------------------------------------------- idea folders
