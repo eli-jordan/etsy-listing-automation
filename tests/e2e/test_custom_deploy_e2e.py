@@ -124,6 +124,9 @@ NO_DELETE_SCOPE = "requires scope: listings_d"
 """Etsy's 403 when the sign-in predates ``listings_d``, as CI's did on 2026-12-03: the draft
 stays, titled "safe to delete", and the run says so rather than failing."""
 CANCELLABLE = frozenset({"on-hold", "payment-not-received"})
+BEFORE_ON_HOLD = frozenset({"pending", "cost-calculation"})
+SWEEP_PAGES = 3
+"""Test orders are the shop's newest, so the first pages hold any an earlier run left."""
 
 
 def _real_order() -> bool:
@@ -399,10 +402,11 @@ def _order_json(api: httpx.Client, shop_id: int, order_id: str) -> dict[str, Any
 
 
 def cancel_test_order(api: httpx.Client, shop_id: int, order_id: str) -> str:
-    """Waits out ``pending``, cancels from ``on-hold``, and answers the status read back."""
+    """Waits out the statuses before ``on-hold`` (``pending``, then ``cost-calculation``, as the
+    real order of 2026-12-03 read), cancels from ``on-hold``, and answers the status read back."""
     deadline = time.monotonic() + ON_HOLD_SECONDS
     status = _order_json(api, shop_id, order_id)["status"]
-    while status == "pending" and time.monotonic() < deadline:
+    while status in BEFORE_ON_HOLD and time.monotonic() < deadline:
         time.sleep(POLL_SECONDS)
         status = _order_json(api, shop_id, order_id)["status"]
     if status in CANCELLABLE:
@@ -419,10 +423,14 @@ def _is_test_order(order: dict[str, Any]) -> bool:
 def sweep_test_orders(api: httpx.Client, shop_id: int) -> list[str]:
     """Cancels this test's orders an earlier run left open, and touches no other order."""
     swept: list[str] = []
-    for status in ("pending", "on-hold"):
-        response = api.get(f"/shops/{shop_id}/orders.json", params={"status": status, "limit": 10})
+    for page in range(1, SWEEP_PAGES + 1):
+        response = api.get(f"/shops/{shop_id}/orders.json", params={"page": page, "limit": 10})
         response.raise_for_status()
-        mine = [order["id"] for order in response.json().get("data", []) if _is_test_order(order)]
+        mine = [
+            order["id"]
+            for order in response.json().get("data", [])
+            if _is_test_order(order) and order.get("status") != "canceled"
+        ]
         swept.extend(f"{order}: {cancel_test_order(api, shop_id, order)}" for order in mine)
     return swept
 

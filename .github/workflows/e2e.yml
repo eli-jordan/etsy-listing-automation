@@ -134,12 +134,12 @@ jobs:
           # cancelled at once; one still open has to be cancelled by hand.
           test_buyer = ("etsy-listings", "e2e -- cancel")
           open_orders = []
-          for status in ("pending", "on-hold"):
-              listed = api.get("/shops/28877318/orders.json", params={"status": status, "limit": 10})
+          for page in (1, 2, 3):
+              listed = api.get("/shops/28877318/orders.json", params={"page": page, "limit": 10})
               for o in listed.json()["data"]:
                   to = o.get("address_to") or {}
-                  if (to.get("first_name"), to.get("last_name")) == test_buyer:
-                      open_orders.append(o["id"])
+                  if (to.get("first_name"), to.get("last_name")) == test_buyer and o.get("status") != "canceled":
+                      open_orders.append(f'{o["id"]} ({o.get("status")})')
           for order_id in open_orders:
               print(f"e2e Printify order still open, CANCEL IT: {order_id}")
           if mode == "before":
@@ -223,12 +223,12 @@ jobs:
           # cancelled at once; one still open has to be cancelled by hand.
           test_buyer = ("etsy-listings", "e2e -- cancel")
           open_orders = []
-          for status in ("pending", "on-hold"):
-              listed = api.get("/shops/28877318/orders.json", params={"status": status, "limit": 10})
+          for page in (1, 2, 3):
+              listed = api.get("/shops/28877318/orders.json", params={"page": page, "limit": 10})
               for o in listed.json()["data"]:
                   to = o.get("address_to") or {}
-                  if (to.get("first_name"), to.get("last_name")) == test_buyer:
-                      open_orders.append(o["id"])
+                  if (to.get("first_name"), to.get("last_name")) == test_buyer and o.get("status") != "canceled":
+                      open_orders.append(f'{o["id"]} ({o.get("status")})')
           for order_id in open_orders:
               print(f"e2e Printify order still open, CANCEL IT: {order_id}")
           if mode == "before":
