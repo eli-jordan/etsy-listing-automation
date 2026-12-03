@@ -1517,6 +1517,129 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/listings/{name}/buyer-messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Read Listing Messages
+     * @description The listing's seven messages and where each takes its text from, the files they may
+     *     use, the placeholders they may name, and the samples the preview fills them from.
+     */
+    get: operations["read_listing_messages_api_listings__name__buyer_messages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Create Message File
+     * @description A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then
+     *     points the message at it.
+     */
+    post: operations["create_message_file_api_listings__name__buyer_messages_files_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/files/reset": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reset Message File
+     * @description A seeded default file back to the shop's packaged text.
+     */
+    post: operations["reset_message_file_api_listings__name__buyer_messages_files_reset_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/files/save": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Save Message File
+     * @description The file's text, its front matter kept. Every listing using the file gets the new text.
+     */
+    post: operations["save_message_file_api_listings__name__buyer_messages_files_save_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/files/target": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Message Target
+     * @description ``buyer-message`` added to a description snippet's targets, so a message can use it.
+     */
+    post: operations["add_message_target_api_listings__name__buyer_messages_files_target_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/listings/{name}/buyer-messages/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview Listing Message
+     * @description ``text`` filled as one of the listing's samples would read it, by the rule drafts use:
+     *     a line whose placeholder is empty is left out.
+     */
+    post: operations["preview_listing_message_api_listings__name__buyer_messages_preview_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/listings/{name}/deleted-on-etsy": {
     parameters: {
       query?: never;
@@ -4635,7 +4758,8 @@ export interface components {
       kittl_reserve_per_day: number;
       /**
        * Messages
-       * @description Which ``common-copy/`` file each buyer message uses.
+       * @description The shop's default ``common-copy/`` file for each buyer message: what a custom listing
+       *     that names none of its own uses.
        */
       messages?: {
         [key: string]: string;
@@ -4675,6 +4799,15 @@ export interface components {
        * @default
        */
       brief: string;
+      /**
+       * Messages
+       * @description The buyer messages this listing words its own way; a kind it doesn't name uses the
+       *     shop's default (``settings.yaml`` ``custom_designs.messages``).
+       * @default {}
+       */
+      messages: {
+        [key: string]: components["schemas"]["MessageSource"];
+      };
       proof_mockup?: components["schemas"]["ProofMockup"] | null;
       /** Proofs */
       proofs?: components["schemas"]["ProofSlot"][];
@@ -5443,6 +5576,46 @@ export interface components {
       /** Path */
       path: string;
     };
+    /** FileCreate */
+    FileCreate: {
+      /** Body */
+      body: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+    };
+    /** FileRevision */
+    FileRevision: {
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
+    };
+    /** FileSave */
+    FileSave: {
+      /** Body */
+      body: string;
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
+    };
+    /** FilledSegment */
+    FilledSegment: {
+      /** Placeholder */
+      placeholder: string | null;
+      /** Text */
+      text: string;
+    };
     /** GarmentProfileSummary */
     GarmentProfileSummary: {
       /** Colors */
@@ -5592,6 +5765,18 @@ export interface components {
       reviewed: boolean;
       /** Row Id */
       row_id: string;
+    };
+    /** ListingBuyerMessages */
+    ListingBuyerMessages: {
+      /** Files */
+      files: components["schemas"]["MessageFileBody"][];
+      /** Kinds */
+      kinds: components["schemas"]["MessageKindInfo"][];
+      /** Messages */
+      messages: components["schemas"]["ListingMessage"][];
+      placeholders: components["schemas"]["PlaceholderGroups"];
+      /** Samples */
+      samples: components["schemas"]["SampleOrderInfo"][];
     };
     /** ListingDesignSummary */
     ListingDesignSummary: {
@@ -5791,6 +5976,32 @@ export interface components {
        * @enum {string}
        */
       type: "listing_failed";
+    };
+    /** ListingMessage */
+    ListingMessage: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+      /** Problem */
+      problem?: string | null;
+      /** Ref */
+      ref: string | null;
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "default" | "file" | "listing";
+      /** Text */
+      text: string | null;
     };
     /** ListingOutsideBody */
     ListingOutsideBody: {
@@ -6318,6 +6529,76 @@ export interface components {
        *     workspace-relative path, or ``./close-up.mp4`` for a listing's own.
        */
       ref: string;
+    };
+    /** MessageFileBody */
+    MessageFileBody: {
+      /** Body */
+      body: string;
+      /** Default Body */
+      default_body: string | null;
+      /** Edited */
+      edited: boolean;
+      /** Message */
+      message:
+        | (
+            | "proof"
+            | "revised-proof"
+            | "extra-revised-proof"
+            | "extra-revision-price"
+            | "photo-request"
+            | "reminder"
+            | "printing-notice"
+          )
+        | null;
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
+      /** Summary */
+      summary: string | null;
+      /** Targets */
+      targets: string[];
+      /** Title */
+      title: string;
+      /** Used By Others */
+      used_by_others: number;
+    };
+    /** MessageKindInfo */
+    MessageKindInfo: {
+      /** Default Ref */
+      default_ref: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+      /** Title */
+      title: string;
+    };
+    /** MessagePreview */
+    MessagePreview: {
+      /** Dropped */
+      dropped: number;
+      /** Lines */
+      lines: components["schemas"]["FilledSegment"][][];
+    };
+    /**
+     * MessageSource
+     * @description Where one buyer message's text comes from: a ``common-copy/`` file, or text written for
+     *     this listing alone.
+     */
+    MessageSource: {
+      /** Ref */
+      ref?: string | null;
+      /** Text */
+      text?: string | null;
     };
     /** ModelCatalogs */
     ModelCatalogs: {
@@ -6928,6 +7209,20 @@ export interface components {
       /** Width */
       width: number;
     };
+    /** PlaceholderGroups */
+    PlaceholderGroups: {
+      /** Order */
+      order: components["schemas"]["PlaceholderInfo"][];
+      /** Questions */
+      questions: components["schemas"]["PlaceholderInfo"][];
+    };
+    /** PlaceholderInfo */
+    PlaceholderInfo: {
+      /** Key */
+      key: string;
+      /** Label */
+      label: string;
+    };
     /** Placement */
     Placement: {
       /** Bounding Box */
@@ -7244,6 +7539,25 @@ export interface components {
       version_labels: {
         [key: string]: string;
       };
+    };
+    /** PreviewBody */
+    PreviewBody: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+      /** Sample */
+      sample?: string | null;
+      /** Text */
+      text: string;
     };
     /** PreviewRenderedEvent */
     PreviewRenderedEvent: {
@@ -8024,6 +8338,13 @@ export interface components {
       id: string;
       /** Proof */
       proof: string;
+    };
+    /** SampleOrderInfo */
+    SampleOrderInfo: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
     };
     /**
      * SampleRun
@@ -12346,6 +12667,302 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  read_listing_messages_api_listings__name__buyer_messages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ListingBuyerMessages"];
+        };
+      };
+      /** @description No such listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  create_message_file_api_listings__name__buyer_messages_files_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FileCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since `revision`; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  reset_message_file_api_listings__name__buyer_messages_files_reset_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FileRevision"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since `revision`; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  save_message_file_api_listings__name__buyer_messages_files_save_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FileSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since `revision`; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  add_message_target_api_listings__name__buyer_messages_files_target_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FileRevision"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessageFileBody"];
+        };
+      };
+      /** @description No such listing or file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The file changed on disk since `revision`; nothing was overwritten */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  preview_listing_message_api_listings__name__buyer_messages_preview_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        name: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PreviewBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessagePreview"];
+        };
+      };
+      /** @description No such listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A placeholder this listing doesn't have */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

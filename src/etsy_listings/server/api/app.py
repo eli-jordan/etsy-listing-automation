@@ -41,6 +41,7 @@ from etsy_listings.server.api.design_runs import router as design_runs_router
 from etsy_listings.server.api.designs import router as designs_router
 from etsy_listings.server.api.extension import VERSION_HEADER
 from etsy_listings.server.api.extension import router as extension_router
+from etsy_listings.server.api.listing_messages import router as listing_messages_router
 from etsy_listings.server.api.listing_templates import router as listing_templates_router
 from etsy_listings.server.api.listings import router as listings_router
 from etsy_listings.server.api.listings import support_router as listings_support_router
@@ -174,6 +175,7 @@ API_ROUTERS = (
     listings_router,
     listings_support_router,
     custom_listings_router,
+    listing_messages_router,
     samples_router,
     listing_templates_router,
     batches_router,

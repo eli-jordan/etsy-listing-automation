@@ -19,8 +19,8 @@ BuyerMessageKind = Literal[
     "reminder",
     "printing-notice",
 ]
-"""design.md, *Buyer messages*: one shop-wide template per kind. ``extra-revised-proof`` is the
-revised proof for the first revision past the free ones."""
+"""design.md, *Buyer messages*: each custom listing's text per kind, over the shop's defaults.
+``extra-revised-proof`` is the revised proof for the first revision past the free ones."""
 
 BUYER_MESSAGE_KINDS: Final[tuple[BuyerMessageKind, ...]] = get_args(BuyerMessageKind)
 
@@ -151,7 +151,8 @@ class CustomDesignsSettings(BaseModel):
     messages: dict[BuyerMessageKind, str] = Field(
         default_factory=lambda: dict(DEFAULT_MESSAGE_REFS)
     )
-    """Which ``common-copy/`` file each buyer message uses."""
+    """The shop's default ``common-copy/`` file for each buyer message: what a custom listing
+    that names none of its own uses."""
 
     _design_runs_absent = field_validator("design_runs", mode="before")(_absent_is_empty)
     _budget_absent = field_validator("budget", mode="before")(_absent_is_empty)

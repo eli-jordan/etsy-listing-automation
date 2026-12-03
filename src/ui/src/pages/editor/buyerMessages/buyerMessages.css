@@ -1,5 +1,5 @@
-/* A custom listing's Buyer messages tab. Tokens only. At promotion: pages/editor/
-   buyerMessages.css, with the phone block in src/phone/editor.css. */
+/* A custom listing's Buyer messages tab. Tokens only; the phone block is in
+   src/phone/editor.css. */
 
 .bm--split {
   display: grid;
@@ -393,21 +393,48 @@
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 
-@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .bm-detail {
-    padding: var(--space-3) var(--space-4);
-  }
+.bm-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 
-  .bm-split,
-  .bm-source {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.bm-save--ok {
+  color: var(--color-accent-2-700);
+}
 
-  .bm-shared {
-    flex-wrap: wrap;
-  }
+.bm-save--saving {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
 
-  .bm-item {
-    min-height: 44px;
+.bm-save--error {
+  color: var(--color-danger);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bm-spin {
+  animation: bm-spin 0.9s linear infinite;
+}
+
+@keyframes bm-spin {
+  to {
+    transform: rotate(360deg);
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bm-spin {
+    animation: none;
+  }
+}
+
+.bm-preview__error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: 12.5px;
 }

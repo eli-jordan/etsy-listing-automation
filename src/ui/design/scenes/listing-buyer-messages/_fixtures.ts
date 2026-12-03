@@ -1,14 +1,24 @@
 // The western pet-portrait custom listing (as custom-design-toggle and custom-orders show it),
 // its buyer messages, the shop's common copy, and its three samples as sample orders.
 import styleRef from "../../assets/custom-orders/ref-western-notext.webp";
-import type {
-  CopyFile,
-  MessageInfo,
-  MessageKind,
-  Placeholder,
-  SampleOrder,
-  Source,
-} from "../../screens/buyerMessages/BuyerMessagesTab";
+import type { MessageKind } from "../../../src/api/listingMessages";
+
+export type { MessageKind };
+export type MessageInfo = { kind: MessageKind; title: string; when: string };
+export type CopyFile = {
+  ref: string;
+  title: string;
+  summary: string;
+  targets: ("buyer-message" | "description")[];
+  body: string;
+  /** The shop's seeded text, for Reset to default. */
+  defaultBody?: string;
+  /** Custom listings other than this one whose messages use the file. */
+  usedBy: number;
+};
+export type Source = { kind: "file"; ref: string } | { kind: "listing"; text: string };
+export type Placeholder = { key: string; label: string };
+export type SampleOrder = { id: string; label: string; values: Record<string, string> };
 
 export const LISTING = "western-pet-portrait";
 export const STYLE_REFERENCE = styleRef;
@@ -110,7 +120,7 @@ export const FILES: CopyFile[] = [
     targets: ["buyer-message" as const],
     body: SEEDED[m.kind],
     defaultBody: SEEDED[m.kind],
-    usedBy: 6,
+    usedBy: 5,
   })),
   {
     ref: "common-copy/buyer-message-reminder-friendly.md",
@@ -122,7 +132,7 @@ export const FILES: CopyFile[] = [
 If I don't hear back, I'll print it as shown.
 
 {shop_name}`,
-    usedBy: 2,
+    usedBy: 1,
   },
   {
     ref: "common-copy/buyer-message-proof-holiday.md",

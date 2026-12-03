@@ -25,6 +25,7 @@ import { ArtworkStrip } from "./editor/ArtworkStrip";
 import { representative, type SlotTarget, type Tone } from "./editor/artwork";
 import { DesignSelect } from "./editor/DesignSelect";
 import { DEFAULT_PREVIEW, type PreviewDesign, previewArtwork } from "./editor/previewDesign";
+import { BuyerMessagesTab } from "./editor/buyerMessages/BuyerMessagesTab";
 import { CustomisationTab } from "./editor/CustomisationTab";
 import { CustomSummary, DesignSource } from "./editor/DesignSource";
 import { type PerOrder, usePerOrder } from "./editor/usePerOrder";
@@ -48,19 +49,24 @@ import {
   viewScope,
 } from "./editor/editorView";
 
-type Tab = IssueTab;
+/** The issue tabs, and Buyer messages, which no issue points at. */
+type Tab = IssueTab | "messages";
 
-const TABS: { id: Tab; desktopPrefix?: string; label: string }[] = [
+const TABS: { id: Tab; desktopPrefix?: string; label: string; phoneLabel?: string }[] = [
   { id: "variants", label: "Variants" },
   { id: "pricing", label: "Pricing" },
   { id: "images", desktopPrefix: "Listing ", label: "Images" },
   { id: "details", desktopPrefix: "Listing ", label: "Details" },
   { id: "customisation", label: "Customisation" },
+  { id: "messages", label: "Buyer messages", phoneLabel: "Messages" },
 ];
 
-/** A custom listing's tabs end with Customisation; a stock listing never shows it. */
+const CUSTOM_ONLY: ReadonlySet<Tab> = new Set(["customisation", "messages"]);
+
+/** A custom listing's tabs end with Customisation and Buyer messages; a stock listing never
+ * shows them. */
 function tabsFor(detail: ListingDetail) {
-  return detail.kind === "custom" ? TABS : TABS.filter((t) => t.id !== "customisation");
+  return detail.kind === "custom" ? TABS : TABS.filter((t) => !CUSTOM_ONLY.has(t.id));
 }
 
 function isTab(value: unknown): value is Tab {
@@ -557,6 +563,9 @@ export function ListingEditorShell(props: ShellProps) {
             )}
           />
         )}
+        {tab === "messages" && (
+          <BuyerMessagesTab detail={detail} onUpdate={update} onFlush={flush} />
+        )}
       </TabPanel>
       {perOrder.dialog}
     </div>
@@ -620,6 +629,7 @@ function TabPanel({
 }
 
 function TabLabel({ tab, phone }: { tab: (typeof TABS)[number]; phone: boolean }) {
+  if (phone && tab.phoneLabel !== undefined) return tab.phoneLabel;
   if (tab.desktopPrefix === undefined) return tab.label;
   if (!phone) return `${tab.desktopPrefix}${tab.label}`;
   return (

@@ -691,7 +691,7 @@ describe("ListingEditorPage", () => {
     expect(writeText).toHaveBeenCalledWith("listings/take-a-hike/listing.yaml");
   });
 
-  it("gives a custom listing its Customisation tab, badge and Custom tag, without the design strip", async () => {
+  it("gives a custom listing its Customisation and Buyer messages tabs, badge and Custom tag, without the design strip", async () => {
     vi.spyOn(customApi, "listProofModels").mockResolvedValue([]);
     vi.spyOn(listingsApi, "getListing").mockResolvedValue(
       detail({
@@ -700,6 +700,7 @@ describe("ListingEditorPage", () => {
         custom: {
           brief: "",
           style_reference: null,
+          messages: {},
           questions: [],
           proofs: [{ model: "gpt-image-2" }],
           proof_mockup: null,
@@ -724,6 +725,7 @@ describe("ListingEditorPage", () => {
       "Listing Images",
       "Listing Details",
       "Customisation1",
+      "Buyer messages",
     ]);
     expect(container.querySelector(".page-head .tag-accent")).toHaveTextContent("Custom");
     expect(container.querySelector(".design-strip")).toBeNull();
@@ -743,6 +745,7 @@ describe("ListingEditorPage", () => {
     const SETUP = {
       brief: "A woodcut badge of the {subject}.",
       style_reference: null,
+      messages: {},
       questions: [
         {
           id: "photo",

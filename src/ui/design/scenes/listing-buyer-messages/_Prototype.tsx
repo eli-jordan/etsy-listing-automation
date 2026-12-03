@@ -5,15 +5,10 @@ import { CustomSummary, DesignSource } from "../../../src/pages/editor/DesignSou
 import { metaFor } from "../../../src/pages/editor/saveMeta";
 import { useIsPhone } from "../../../src/phone/usePhone";
 import type { ListingDetail } from "../../../src/types";
-import { BuyerMessagesTab, type Start } from "../../screens/buyerMessages/BuyerMessagesTab";
+import { BuyerMessagesTab } from "../../../src/pages/editor/buyerMessages/BuyerMessagesTab";
 import {
-  DEFAULTS,
-  FILES,
   LISTING,
-  MESSAGES,
-  ORDER_PLACEHOLDERS,
   QUESTION_COUNT,
-  QUESTION_PLACEHOLDERS,
   SAMPLES,
   SOURCES,
   STYLE_REFERENCE,
@@ -33,20 +28,40 @@ const TABS: { id: Tab; label: string; phone?: string }[] = [
 
 const SAVED_AT = Date.now() - 2 * 60 * 1000;
 
+/** `custom.messages` as the fixtures choose: the shop default is left unnamed. */
+const NAMED = Object.fromEntries(
+  Object.entries(SOURCES).flatMap(([kind, source]) => {
+    if (source.kind === "listing") return [[kind, { text: source.text }]];
+    return source.ref === `common-copy/buyer-message-${kind}.md` ? [] : [[kind, { ref: source.ref }]];
+  }),
+);
+
 /** The custom listing's editor as ListingEditorShell lays it out (the real head and design
- * strip), with a Buyer messages tab after Customisation. Only that tab is drawn; the
- * others say so. */
-export function ListingPrototype({ start = {}, tab: startTab = "messages" }: { start?: Start; tab?: Tab }) {
+ * strip), with the app's Buyer messages tab after Customisation over a fake API
+ * (`_fakeApi.ts`). Only that tab is drawn; the others say so. */
+export function ListingPrototype({ tab: startTab = "messages" }: { tab?: Tab }) {
   const [tab, setTab] = useState<Tab>(startTab);
   const isPhone = useIsPhone();
-  const detail = {
-    name: LISTING,
-    kind: "custom",
-    status: "draft",
-    etsy_listing_id: null,
-    printify_product_id: null,
-    issues: [],
-  } as unknown as ListingDetail;
+  const [detail, setDetail] = useState(
+    () =>
+      ({
+        name: LISTING,
+        kind: "custom",
+        status: "draft",
+        etsy_listing_id: null,
+        printify_product_id: null,
+        issues: [],
+        colors: ["natural", "black", "ivory"],
+        custom: {
+          brief: "",
+          style_reference: null,
+          questions: [],
+          proofs: [],
+          proof_mockup: null,
+          messages: NAMED,
+        },
+      }) as unknown as ListingDetail,
+  );
   return (
     <div className="editor">
       <EditorHead
@@ -81,14 +96,9 @@ export function ListingPrototype({ start = {}, tab: startTab = "messages" }: { s
       <div role="tabpanel">
         {tab === "messages" ? (
           <BuyerMessagesTab
-            messages={MESSAGES}
-            defaults={DEFAULTS}
-            files={FILES}
-            sources={SOURCES}
-            orderPlaceholders={ORDER_PLACEHOLDERS}
-            questionPlaceholders={QUESTION_PLACEHOLDERS}
-            samples={SAMPLES}
-            start={start}
+            detail={detail}
+            onUpdate={(patch) => setDetail((d) => ({ ...d, ...patch }))}
+            onFlush={() => {}}
           />
         ) : (
           <div className="image-placeholder lbm-elsewhere">

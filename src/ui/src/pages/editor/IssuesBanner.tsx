@@ -11,7 +11,8 @@ import { useIsPhone } from "../../phone/usePhone";
 
 interface Props {
   issues: Issue[];
-  activeTab?: IssueTab;
+  /** The tab on screen, which may be one no issue points at. */
+  activeTab?: string;
   onJumpTo: (tab: IssueTab) => void;
   subject?: "listing" | "listing-template";
   when?: string;
@@ -117,7 +118,7 @@ function RowAction({
   onRemovePosition,
 }: {
   issue: Issue;
-  activeTab: IssueTab | undefined;
+  activeTab: string | undefined;
   onJumpTo: Props["onJumpTo"];
   onRemovePosition: Props["onRemovePosition"];
 }) {

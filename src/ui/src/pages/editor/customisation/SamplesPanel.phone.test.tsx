@@ -22,6 +22,7 @@ const NAME: CustomQuestion = {
 const CUSTOM: CustomListing = {
   brief: "A woodcut of the {subject}.",
   style_reference: null,
+  messages: {},
   questions: [NAME],
   proofs: [{ model: "nano-banana-2.1" }],
   proof_mockup: { template: "folded", position: null },
