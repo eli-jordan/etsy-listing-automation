@@ -220,8 +220,16 @@ function Classified({
   action: string | undefined;
   onRerun: (classification: Classification) => Promise<string>;
 }) {
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState<"down" | "up" | null>(null);
   const [chosen, setChosen] = useState<Classification | null>(null);
+  const [sending, setSending] = useState(false);
+  const confirm = (classification: Classification) => {
+    if (sending) return;
+    setSending(true);
+    void onRerun(classification)
+      .then(() => setChosen(null))
+      .finally(() => setSending(false));
+  };
   const others = (Object.keys(CLASSIFIED) as Classification[]).filter((c) => c !== classified);
   return (
     <div className="ox-tl__class">
@@ -235,7 +243,8 @@ function Classified({
           <button
             type="button"
             className="btn btn-primary"
-            onClick={() => void onRerun(chosen).then(() => setChosen(null))}
+            disabled={sending}
+            onClick={() => confirm(chosen)}
           >
             Confirm
           </button>
@@ -250,13 +259,20 @@ function Classified({
             type="button"
             className="ox-link"
             aria-haspopup="menu"
-            aria-expanded={menu}
-            onClick={() => setMenu(!menu)}
+            aria-expanded={menu !== null}
+            onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
           >
             Not right?
           </button>
           {menu && (
-            <span className="row-menu__panel ox-tl__menu" role="menu">
+            <span
+              className={
+                menu === "up"
+                  ? "row-menu__panel ox-tl__menu ox-tl__menu--up"
+                  : "row-menu__panel ox-tl__menu"
+              }
+              role="menu"
+            >
               {others.map((c) => (
                 <button
                   key={c}
@@ -265,7 +281,7 @@ function Classified({
                   className="row-menu__item"
                   onClick={() => {
                     setChosen(c);
-                    setMenu(false);
+                    setMenu(null);
                   }}
                 >
                   Mark as {CLASSIFIED[c].toLowerCase()}
@@ -277,6 +293,24 @@ function Classified({
       )}
     </div>
   );
+}
+
+const MENU_HEIGHT = 140;
+
+/** Up when the menu would run past the bottom of the timeline's scroll area. */
+function menuDirection(button: HTMLElement): "down" | "up" {
+  const area = button.closest(".ox-tl-scroll");
+  if (area === null) return "down";
+  const room = area.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
+  return room < MENU_HEIGHT ? "up" : "down";
+}
+
+/** Whether the first day's heading is scrolled out of view: the list's own top padding can
+ * scroll a few pixels when every entry fits. */
+function olderHidden(scroller: HTMLElement): boolean {
+  const first = scroller.querySelector(".ox-tl__date");
+  if (first === null) return false;
+  return first.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
 }
 
 /** Etsy messages and the app's steps in time order, in their own scroll area that opens at
@@ -294,7 +328,7 @@ export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderAction
     const element = scroller.current;
     if (!element) return;
     element.scrollTop = element.scrollHeight;
-    setOlder(element.scrollTop > 4);
+    setOlder(olderHidden(element));
   }, [filter, events.length]);
 
   return (
@@ -329,7 +363,7 @@ export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderAction
         className="ox-tl-scroll"
         data-testid="timeline-scroll"
         ref={scroller}
-        onScroll={(e) => setOlder(e.currentTarget.scrollTop > 4)}
+        onScroll={(e) => setOlder(olderHidden(e.currentTarget))}
       >
         {older && <span className="ox-tl-older">Scroll up for older</span>}
         <ol className="ox-tl">

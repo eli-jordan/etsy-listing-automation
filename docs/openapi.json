@@ -19121,7 +19121,7 @@
     },
     "/api/orders/{receipt}/messages/{message}/classification": {
       "post": {
-        "description": "*Not right?* on a buyer message: re-runs the transition, not the agent.",
+        "description": "*Not right?* on a buyer message: re-runs the transition, not the agent. Once the order\nhas moved past the reply, only the reading is corrected and the order stays.",
         "operationId": "reclassify_message_api_orders__receipt__messages__message__classification_post",
         "parameters": [
           {
@@ -19182,7 +19182,7 @@
                 }
               }
             },
-            "description": "Not a buyer message, or the order has moved past the reply"
+            "description": "Not a buyer message"
           },
           "422": {
             "content": {

@@ -35,7 +35,7 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
         <col style={{ width: "19%" }} />
         <col style={{ width: "17%" }} />
         <col />
-        <col style={{ width: "9%" }} />
+        <col style={{ width: "72px" }} />
       </colgroup>
       <thead>
         <tr>

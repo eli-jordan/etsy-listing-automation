@@ -1980,7 +1980,8 @@ export interface paths {
     put?: never;
     /**
      * Reclassify Message
-     * @description *Not right?* on a buyer message: re-runs the transition, not the agent.
+     * @description *Not right?* on a buyer message: re-runs the transition, not the agent. Once the order
+     *     has moved past the reply, only the reading is corrected and the order stays.
      */
     post: operations["reclassify_message_api_orders__receipt__messages__message__classification_post"];
     delete?: never;
@@ -12849,7 +12850,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description Not a buyer message, or the order has moved past the reply */
+      /** @description Not a buyer message */
       409: {
         headers: {
           [name: string]: unknown;

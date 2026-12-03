@@ -293,14 +293,15 @@ def reset_mockup(request: Request, receipt: int) -> OrderPage:
     responses=refusals(
         {
             404: "No such custom order, or no such message on it",
-            409: "Not a buyer message, or the order has moved past the reply",
+            409: "Not a buyer message",
         }
     ),
 )
 def reclassify_message(
     request: Request, receipt: int, message: str, body: ReclassifyRequest
 ) -> OrderPage:
-    """*Not right?* on a buyer message: re-runs the transition, not the agent."""
+    """*Not right?* on a buyer message: re-runs the transition, not the agent. Once the order
+    has moved past the reply, only the reading is corrected and the order stays."""
     store = OrderStore(app_state.workspace(request))
     seller_actions.reclassify(store, receipt, message, body.classification, at=_now())
     return _page(store, receipt)
