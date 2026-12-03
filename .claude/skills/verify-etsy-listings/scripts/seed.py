@@ -1,0 +1,213 @@
+"""The throwaway workspace a run drives: the test fixture, a second standard listing, and
+custom orders in every status the order page shows (tests/support/orders.py plus six more)."""
+
+from __future__ import annotations
+
+import shutil
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+import yaml
+from runs import FIXTURE, REPO
+
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from etsy_listings.core.orders import (
+    Order,
+    OrderStore,
+    Variant,
+    Version,
+    new_event,
+    transitions,
+)
+from etsy_listings.core.orders.model import Tracking
+from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support import orders
+from tests.support.builders import FIXTURE_LISTING
+from tests.support.marigold import marigold_template
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+MARIGOLD_TEMPLATE = "marigold-shirt"
+"""A one-photo template for the Marigold editor (switch its Renderer to marigold)."""
+
+PRICING_PLAN = "tee-basic"
+
+STANDARD_LISTING = "take-a-hike-classic"
+"""A copy of the fixture listing that stays a standard (one design file) listing."""
+
+RECEIPTS: dict[str, int] = {
+    "Needs a clearer photo": orders.NEEDS_PHOTO,
+    "Generating": orders.GENERATING,
+    "Pick a proof": orders.PICK,
+    "Proof sent": orders.PROOF_SENT,
+    "Review revision": orders.REVISION,
+    "Buyer asked a question": 4271093392,
+    "Extra revision requested": 4271093390,
+    "Preparing print": 4271093391,
+    "Approve in Printify": orders.PRINTIFY,
+    "In production": 4271093393,
+    "Shipped": 4271093394,
+    "Blocked": orders.BLOCKED,
+    "Cancelled": 4271093395,
+    "No reply yet": 4271093396,
+}
+"""The order page's status → the seeded receipt that shows it."""
+
+BUYERS = {
+    "Buyer asked a question": "Ada",
+    "Extra revision requested": "Ines",
+    "Preparing print": "Tomas",
+    "In production": "Ravi",
+    "Shipped": "Mei",
+    "Cancelled": "Olu",
+    "No reply yet": "Kai",
+}
+
+
+def build_workspace(dest: Path) -> Workspace:
+    shutil.copytree(FIXTURE, dest)
+    shutil.copytree(dest / "listings" / FIXTURE_LISTING, dest / "listings" / STANDARD_LISTING)
+    workspace = orders.seed_custom_orders(dest, orders.BOARD)
+    _seed_later_statuses(OrderStore(workspace), datetime.now(UTC) - timedelta(days=2))
+    _use_scripted_design_runs(dest)
+    _pricing_plan(dest)
+    marigold_template(dest, "single", name=MARIGOLD_TEMPLATE, renderer="photo-warp")
+    return Workspace.discover(root_override=dest)
+
+
+def _use_scripted_design_runs(root: Path) -> None:
+    """Design runs need a T3 project name; serve.py answers ``t3`` with a script."""
+    settings = root / "settings.yaml"
+    document = yaml.safe_load(settings.read_text(encoding="utf-8")) if settings.exists() else None
+    document = document or {}
+    document.setdefault("custom_designs", {})["design_runs"] = {"t3_project": "shop-workspace"}
+    settings.write_bytes(yaml.safe_dump(document).encode())
+
+
+def _pricing_plan(root: Path) -> None:
+    plan = {"garment_profile": "comfort-colors-1717", "prices": {"S": "249 NOK", "M": "249 NOK"}}
+    path = root / "pricing-plans" / f"{PRICING_PLAN}.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(yaml.safe_dump({**plan, "price_overrides": {}}).encode())
+
+
+def _proofed_order(store: OrderStore, status: str, at: datetime) -> int:
+    """An order whose first proof went to the buyer."""
+    receipt = RECEIPTS[status]
+    order = Order(
+        receipt=receipt,
+        listing=FIXTURE_LISTING,
+        ordered_at=at,
+        buyer_first_name=BUYERS[status],
+        variant=Variant(colour="Ivory", size="L"),
+        ship_by=at + timedelta(days=7),
+        answers={"photo": "photo/1.jpg", "name": "Pepper"},
+    )
+    transitions.intake(store, order, at=at)
+    folder = store.workspace.order_dir(receipt)
+    (folder / "photo").mkdir(parents=True, exist_ok=True)
+    (folder / "versions").mkdir(exist_ok=True)
+    (folder / "photo" / "1.jpg").write_bytes(orders.SYNTHETIC.photo(receipt))
+    (folder / "versions" / "v1.png").write_bytes(orders.SYNTHETIC.design(receipt, 1))
+    transitions.run_requested(store, receipt, job="photo-check", at=at)
+    transitions.photo_checked(store, receipt, problem=None, at=at)
+    version = Version(id="v1", model="nano-banana-2.1", made_at=at)
+    store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
+    transitions.run_finished(store, receipt, at=at, current="v1")
+    transitions.proof_sent(store, receipt, at=at, settings=orders.SETTINGS)
+    store.append(receipt, new_event("seller_message", at, text="Here is your proof."))
+    return receipt
+
+
+def _reply(store: OrderStore, receipt: int, at: datetime, text: str, kind: str) -> None:
+    store.append(receipt, new_event("buyer_message", at, text=text, classification=kind))
+    transitions.reply_classified(
+        store,
+        receipt,
+        classification=kind,  # type: ignore[arg-type]  # -- one of the Classification literals
+        at=at,
+        settings=orders.SETTINGS,
+    )
+
+
+def _question(store: OrderStore, at: datetime) -> None:
+    receipt = _proofed_order(store, "Buyer asked a question", at)
+    _reply(store, receipt, at, "Will the colours look the same on a white shirt?", "question")
+
+
+def _extra_revision(store: OrderStore, at: datetime) -> None:
+    receipt = _proofed_order(store, "Extra revision requested", at)
+    for _ in range(3):
+        transitions.reply_classified(
+            store, receipt, classification="changes", at=at, settings=orders.SETTINGS
+        )
+        transitions.run_requested(store, receipt, job="edit", at=at)
+        transitions.run_finished(store, receipt, at=at)
+        transitions.proof_sent(store, receipt, at=at, settings=orders.SETTINGS)
+    asked = "Could the collar be red after all? Sorry, last one!"
+    store.append(receipt, new_event("buyer_message", at, message_id="m4", text=asked))
+    notes = "Recolour the collar red; change nothing else."
+    store.append(
+        receipt,
+        new_event("app", at, classified=["m4"], classification="changes", change_notes=notes),
+    )
+    transitions.reply_classified(
+        store, receipt, classification="changes", at=at, settings=orders.SETTINGS
+    )
+
+
+def _approved(store: OrderStore, status: str, at: datetime) -> int:
+    receipt = _proofed_order(store, status, at)
+    _reply(store, receipt, at, "Love it, go ahead!", "approval")
+    return receipt
+
+
+def _in_printify(store: OrderStore, status: str, at: datetime) -> int:
+    receipt = _approved(store, status, at)
+    transitions.print_file_ready(store, receipt, at=at)
+    for state in ("on_hold", "in_production"):
+        transitions.printify_status(
+            store,
+            receipt,
+            status=state,  # type: ignore[arg-type]  # -- one of the PrintifyStatus literals
+            printify_order_id=f"P{receipt}",
+            at=at,
+        )
+    return receipt
+
+
+def _shipped(store: OrderStore, at: datetime) -> None:
+    receipt = _in_printify(store, "Shipped", at)
+    tracking = Tracking(number="9400111899223197428490", carrier="USPS")
+    transitions.shipment(store, receipt, tracking=tracking, at=at)
+
+
+def _silent(store: OrderStore, at: datetime) -> None:
+    """Past the stated reply time: the order falls silent and a reminder is drafted."""
+    receipt = _proofed_order(store, "No reply yet", at)
+    transitions.deadline_passed(store, receipt, deadline="reminder", now=datetime.now(UTC))
+
+
+def _cancelled(store: OrderStore, at: datetime) -> None:
+    receipt = _proofed_order(store, "Cancelled", at)
+    transitions.cancelled(store, receipt, at=at)
+
+
+def _seed_later_statuses(store: OrderStore, at: datetime) -> None:
+    seeders: list[Callable[[], object]] = [
+        lambda: _question(store, at),
+        lambda: _extra_revision(store, at),
+        lambda: _approved(store, "Preparing print", at),
+        lambda: _in_printify(store, "In production", at),
+        lambda: _shipped(store, at),
+        lambda: _cancelled(store, at),
+        lambda: _silent(store, at),
+    ]
+    for seeder in seeders:
+        seeder()

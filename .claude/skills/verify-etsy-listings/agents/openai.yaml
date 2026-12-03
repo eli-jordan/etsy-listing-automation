@@ -1,0 +1,3 @@
+interface:
+  display_name: "Verify etsy-listings"
+  short_description: "Drive the app in a throwaway workspace and capture evidence"

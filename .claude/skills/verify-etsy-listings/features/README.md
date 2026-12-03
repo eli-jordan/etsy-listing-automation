@@ -1,0 +1,125 @@
+# etsy-listings verification map
+
+This directory is the maintained source for verifying the user-facing behaviour of the etsy-listings app: the web UI, the `etsy-listings` CLI and the Studio assist Chrome extension. Read this index before driving the app, then use the matching feature file as the recipe. `verify.py` is the command [SKILL.md](../SKILL.md) defines.
+
+## Baseline preconditions
+
+- A run launched with `verify.py launch` and a healthy `verify.py doctor`. Add `--extension` for the extension.
+- The app at the URL launch printed, serving `<runs>/<run>/workspace`. Never drive an instance this run did not start.
+- The seeded workspace (`scripts/seed.py`) contains these listings:
+  - `take-a-hike`: a **custom** listing ("Designed per order"). It has two buyer questions (photo, name), the brief "A woodcut of the {subject}.", proofs nano-banana-2.1 and gpt-image-2, and proof mockup `flat-lay-01`.
+  - `take-a-hike-classic`: a **stock** copy ("One design file") with `designs/take-a-hike.png`, colours black, blue-jean, ivory and moss, inline NOK prices, empty title and tags.
+- Mockup templates: `flat-lay-01` (colour-matrix: black, blue-jean, ivory, moss), `colour-chart-01` (multiple) and `marigold-shirt` (one photo, renderer `photo-warp`).
+- `prompts/` holds the SEO, brief and market-queries prompts, so AI Mode is ready. `settings.yaml` sets `custom_designs.design_runs.t3_project: shop-workspace`.
+- `shop.yaml` has no `printify.shop_id` or `etsy.shop_id`, so deploy's Printify and Etsy stages report themselves blocked and only renders run. `pricing-plans/tee-basic.yaml` is the one pricing plan. There is no listing template, batch or `backup:` block.
+- One custom order per order-page status, all on `take-a-hike`. Deadlines, print files and Printify checks never run, so these hold for the whole run:
+
+| Status | Receipt | Buyer |
+|---|---|---|
+| Needs a clearer photo | 4270550912 | Priya |
+| Generating | 4271240006 | Sam (its design run is held and never finishes) |
+| Pick a proof | 4271093384 | Hannah (candidates v1, v2) |
+| Proof sent | 4269902218 | Lena |
+| Review revision | 4270811257 | Marco |
+| Buyer asked a question | 4271093392 | Ada |
+| Extra revision requested | 4271093390 | Ines |
+| Preparing print | 4271093391 | Tomas |
+| Approve in Printify | 4269177730 | Jo |
+| In production | 4271093393 | Ravi |
+| Shipped | 4271093394 | Mei |
+| Blocked (T3 not running) | 4271402275 | Noor |
+| Cancelled | 4271093395 | Olu |
+| No reply yet (reminder drafted) | 4271093396 | Kai |
+
+## What answers instead of the real service
+
+| Service | Double | Effect while driving |
+|---|---|---|
+| Etsy, Printify, Etsy market | `tests.support.clients.FakeClients` | Lookups answer from memory. Sync takes in nothing, because there is no shop id |
+| Codex, Claude, Grok (AI Mode, briefs) | `tests.support.ai_runs.ChainProvider` | Canned titles, tags and leads |
+| T3 Code design runs | Scripted `t3` in `scripts/serve.py` | Generate, edit and samples runs save a magenta key-colour design after about 4s |
+| Deploy plan/apply | A run context with no Printify or Etsy client | Render runs. Printify and Etsy stages show "Blocked" |
+| restic | `tests.support.restic.InMemoryRestic` | Backups live in memory for the run |
+| Marigold worker | `tests.support.marigold.PreparationRuntime` | Prepare finishes with fake predictions |
+| Model lists | `tests.support.ai_processes.ModelCli` | Admin AI shows canned model lists |
+| etsy.com pages | Chromium host rules and journey routes | Placeholder page or synthetic fixture. Nothing is sent |
+
+## Driving conventions
+
+- Start every recipe from a fresh launch unless its preconditions say otherwise. A mutation (delete, rename, deploy, status change) changes the seed for later recipes, so prefer one run per mutating recipe, or order recipes so the mutation comes last.
+- Prefer ARIA roles and accessible names over CSS selectors. Where the app offers no role, the feature file names the class `tests/browser/` uses.
+- Treat every command as literal: keep quoted names, punctuation (`…`, `→`, `—`, typographic apostrophes) and flags unchanged.
+- Single actions go through `verify.py browser`. Phone layouts, the extension and paths with five or more steps go through a journey file (`verify.py journey`). Terminal actions go through `verify.py cli NAME -- ...`.
+- Autosaving fields save about 800ms after the last edit, and the "Saved" chip can read settled before the write lands. Assert the file (`j.listing(...)`, `j.order(...)`) with `j.wait_until`, never the caption.
+- The order page holds an event stream open, so the network never goes idle. Wait for an element, never for `networkidle`.
+
+## Proof and skip reporting
+
+- Capture the user action and the resulting state, not only the final screen.
+- UI proof is an ARIA snapshot plus a screenshot with the app's sidebar or page heading visible.
+- CLI proof is the transcript `verify.py cli` writes: command, environment, stdout, stderr and exit code.
+- Mutation proof includes a read-only second view of the stored value: the file the app wrote.
+- Record the feature file and entry point with every artifact; a journey's `journey.log` does this.
+- Report an unreachable path as `verified-unreachable`, with the attempted route and the unmet prerequisite (real Etsy sign-in, real T3, a GPU, a service only the seller can approve).
+- Do not report a skipped entry point as verified through a different path.
+
+## Feature entry contract
+
+Each feature file starts with an H1 title and one paragraph describing the user-visible behaviour. It then has exactly four H2 sections in this order:
+
+1. `Sub-features` lists short IDs, one line per behaviour.
+2. `How to get to it (user POV)` lists every user entry point.
+3. `Driving it with verify.py` starts with `Preconditions:`, then labelled bullets that pair each user action with an exact command or journey step and the observable result.
+4. `Gotchas` lists traps that can waste or invalidate a run, and the boundary where a real service would take over.
+
+Keep implementation details out of the map: name only user paths, stable handles, required state, commands and observable proof.
+
+## Features
+
+Shell, listings and the listing editor:
+
+- [Shell and Dashboard](./shell-dashboard.md): sidebar nav, the needs-you badge, Dashboard stat cards and the backup banner.
+- [Listings page](./listings.md): kind and status filters, the Custom tag, the orders link, delete and deploy changes.
+- [Listing editor head](./editor-head.md): tabs, rename, the actions menu, create-mode drafts and Deploy changes.
+- [Design source](./editor-design.md): One design file / Designed per order, the design picker and the custom summary card.
+- [Variants](./editor-variants.md): garment profile, colours, per-colour designs and the preview, including the newest-sample stage.
+- [Pricing](./editor-pricing.md): pricing plan and per-size prices.
+- [Listing Images](./editor-images.md): mockup templates, files, gallery order, positions, videos, the lightbox and the per-image sample picker.
+- [Listing Details and AI Mode](./editor-details-ai.md): title, tags, description, section, AI Mode and similar listings.
+- [Customisation and Samples](./editor-customisation.md): buyer questions, style reference and brief, proofs, proof mockup, and samples (add, generate, lightbox).
+
+Deploy, batches and templates:
+
+- [Plan and deploy](./deploy.md): single-listing and batch deploy, the issues banner and the deleted-on-Etsy remedies.
+- [Batches](./batches.md): new batch, staging and the batch summary.
+- [Listing Templates](./listing-templates.md): the library, the editor, clone, delete and start batch.
+- [Mockup Templates](./mockup-templates.md): the calibrator, kind picker, labels, rename and the Marigold editor and Prepare.
+
+Admin:
+
+- [Admin: shop](./admin-shop.md): connected shops, currency and listing defaults.
+- [Admin: settings](./admin-settings.md): AI providers, template rendering limits, Custom designs settings, T3 project setup and buyer messages.
+- [Admin: backup](./admin-backup.md): set up, status and history, and restore.
+
+Custom orders:
+
+- [Custom orders page](./custom-orders.md): search, listing filter, groups and Sync.
+- [Order page statuses](./order-statuses.md): the order page in each of the 14 seeded statuses.
+- [Order tools](./order-tools.md): design editor, Adjust mockup, Not right?, timeline filters, agent sessions, blocked print-file actions and the Send proof hand-off.
+
+Other surfaces:
+
+- [Phone layouts](./phone.md): where phones differ, portrait and sideways.
+- [The CLI](./cli.md): `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `backup`, `marigold` and `design`.
+- [Studio assist extension](./extension.md): the popup, the panel on a conversation and the order-page hand-off.
+
+## Proven live
+
+Driven end to end on 2026-12-03 against `refactor/custom-designs-34-etsy-settings` at 6a2a5f22:
+
+- [order-tools](./order-tools.md): the design editor, mockup position and Send proof hand-off on Pick a proof, through `journeys/order_pick_a_proof.py`.
+- [order-statuses](./order-statuses.md) (all 14 orders) and the groups on [custom-orders](./custom-orders.md), through `journeys/order_statuses.py`.
+- [extension](./extension.md): the popup and panel, through `journeys/extension_panel.py`.
+- [cli](./cli.md): the offline commands, through `verify.py cli` transcripts.
+
+Every other recipe was written from the source and `tests/browser/` and has not yet been driven by this skill. `/maintain-verification-skill` drives every feature.

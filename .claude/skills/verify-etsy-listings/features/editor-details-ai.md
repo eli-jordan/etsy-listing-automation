@@ -1,0 +1,36 @@
+# Listing Details and AI Mode
+
+The Listing Details tab holds what Etsy shows: brief, title, tags, description (a lead plus shared body sections) and shop section. AI Mode drafts a title, tags and description lead from the design and brief. The seller accepts or rejects each suggestion, and a panel shows similar Etsy listings for reference.
+
+## Sub-features
+
+- `details-fields` edits the brief, title, tags, description lead and body sources, saving to `listing.yaml`.
+- `details-section` picks or names the Etsy shop section.
+- `details-ai-run` runs AI Mode and shows title, tag and lead suggestions without changing the listing.
+- `details-ai-accept` accepts a title, the best 13 tags or a lead, or rejects them.
+- `details-similar` shows similar Etsy listings and their phrases.
+- `details-ai-custom-gate` keeps AI Mode off on a custom listing until it has a sample or style reference.
+
+## How to get to it (user POV)
+
+- Open a listing and choose the `Listing Details` tab (`Details` on phones).
+
+## Driving it with verify.py
+
+Preconditions:
+
+- A fresh launch: prompts are seeded and the chain provider is ready. `take-a-hike-classic` has an empty title and tags and a brief.
+
+- **Fields.** Open `/listings/take-a-hike-classic`, click `--text "Listing Details" --exact`, fill `#details-title` (a journey: `j.page.locator("#details-title").fill("Take a Hike Retro Tee")`), then blur. Wait for `etsy.title` in `listing.yaml`. Type a tag in `#details-tag-draft` and press Enter; it joins `etsy.tags`.
+- **AI run.** Run `verify.py browser click --role button --name "AI Mode"`. The regions `title AI suggestions`, `tag AI suggestions` and `description lead AI suggestions` appear, and `listing.yaml` is unchanged.
+- **Accept.** In `tag AI suggestions`, choose `Accept best 13`: `etsy.tags` has 13 entries. Pick a title option: `#details-title` and `etsy.title` change. In the lead drawer, `Reject all` leaves `etsy.description.lead` as it was.
+- **Similar listings.** `complementary "Similar Etsy Listings"` lists the fake market's three listings.
+- **Custom gate.** On `take-a-hike` (no samples, no style), `.is-missing` reads `A sample or style reference` and `AI Mode` is disabled.
+- **Proof.** Snapshot the drawers, screenshot before and after accepting, and read back `etsy`.
+
+## Gotchas
+
+- The suggestions come from `ChainProvider`, a canned double. A proof shows the wiring, not suggestion quality; real providers are `verified-unreachable` here (prerequisite: a signed-in Codex, Claude or Grok CLI, which the run strips from PATH).
+- The fields have no accessible names in the tests' handles; use the ids `#details-title`, `#details-tag-draft`, `#details-description-lead`, `#details-brief`.
+- `Section` is a text input when Etsy sections are unavailable (no Etsy shop id, as seeded). The select with `Create new section…` needs `etsy.shop_id` and the fake shop client.
+- AI state mounts only once the tab has been opened. A custom listing re-checks readiness each time Details opens, so switch tabs after adding a sample.
