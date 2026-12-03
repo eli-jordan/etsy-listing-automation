@@ -92,12 +92,13 @@ def test_the_served_app_runs_custom_orders_timed_jobs(
         )
 
     with TestClient(seen["app"]):
-        wait_for(lambda: len(completed()) == 6)
+        wait_for(lambda: len(completed()) == 7)
     assert completed() == {
         "etsy_receipts",
         "printify_orders",
         "deadlines",
         "design_runs",
+        "print_files",
         "blocked_retry",
         "retention",
     }

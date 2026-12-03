@@ -968,10 +968,10 @@ so the API and the UI agree.
 lifespan after the other services and stopped right after the job gate
 (ADR-0067). `create_app` takes a `timed_jobs` factory, called with the
 workspace and the app's `ClientFactories`, and none by default, so an app built
-in a test starts no thread; `etsy-listings ui` passes custom orders' six
+in a test starts no thread; `etsy-listings ui` passes custom orders' seven
 (`core/application/custom_design_jobs.py`): receipt intake, Printify order
-status and tracking, deadlines, the design-run queue, blocked-run retry and
-retention, each a named function whose body the feature fills. Each job's last
+status and tracking, deadlines, the design-run queue, print files, blocked-run
+retry and retention, each a named function whose body the feature fills. Each job's last
 completed run persists in `.state/schedule.json`. At start a job that never
 ran, or whose interval passed while the server was down, runs once (APScheduler
 coalesces, so it is once, not once per missed interval); the rest wait out what
@@ -1051,6 +1051,25 @@ as an `interactive` run: the queue never starts or ends it and the order's
 status stays, but it takes writes like a running run until the buyer approves
 or the order is cancelled, and its `agent_run` event at the start carries the
 thread's link.
+
+**Print files**. The `print_files` job runs
+`core/application/orders/fulfilment.py` each minute on every `approved` order
+(technical design, *Print files and fulfilment*, steps 1 to 3). It upscales the
+approved version 4x with realesrgan-ncnn-vulkan (`core/imaging/realesrgan.py`,
+ADR-0068), cuts out the key colour (`core/imaging/cutout.py`, which the
+etsy-research-design skill's `generate_designs.py` imports) and checks the
+result with `checks.print_gate_problems`: the print-file checks plus a
+semi-transparency share that allows engraving hatching. A passing file becomes
+`print/print.png` and the order moves to `finishing`; a failed step blocks it
+as `print_file` with the step's sentence, and **Retry now** returns it to
+`approved` for the next tick. A `print/supplied.png` from `design print-file`
+skips the upscale and cutout. The binary is provisioned like restic (below):
+xinntao's v0.2.5.0 release pinned by SHA-256 for Windows, macOS and Linux, each
+model file checked against its own digest, installed under
+`<home>/.etsy-listings/realesrgan-ncnn-vulkan/` on first use, or named by
+`ETSY_LISTINGS_REALESRGAN_BINARY` with its `models/` beside it. It runs through
+the `CliHost` and needs a Vulkan GPU: it has no CPU path
+(`docs/features/customizable-designs-20261201/upscaler-spike.md`).
 
 **The orders API**. `server/api/orders.py` serves the Custom orders page and
 the order page: `GET /api/orders` lists each order with its presentation, the
@@ -1731,8 +1750,9 @@ then the `backup.restic_binary` setting, then restic 0.19.1 pinned by the
 SHA-256 of its Windows amd64 and Linux amd64 release files. Only `backup init`
 installs the pinned release. It downloads into a staging directory beside
 `<home>/.etsy-listings/restic/0.19.1/`, checks the digest, unpacks and renames
-the directory into place, and removes the staging directory on any failure.
-Import Linter admits only `binary.py` to `installation.py`.
+the directory into place, and removes the staging directory on any failure
+(`core/pinned_release.py`, which the upscaler's pinned binary shares). Import
+Linter admits only `binary.py` to `installation.py`.
 
 `core/backup/repository.py`'s `Repository` is the seam between the backup's
 application modules and restic. Its operations are the backup's own: `init`,
