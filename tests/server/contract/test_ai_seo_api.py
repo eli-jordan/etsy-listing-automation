@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from etsy_listings.core.ai.models import ProviderReadiness
 from etsy_listings.core.ai.providers import AiProvider, FakeAiProvider
@@ -78,6 +79,7 @@ def test_readiness_is_ready_when_one_provider_is_ready(workspace_root: Path) -> 
     assert _readiness(workspace_root, providers) == {
         "ready": True,
         "reason": None,
+        "has_design": True,
         "batch_pending": False,
         "deploying": False,
     }
@@ -100,6 +102,30 @@ def test_an_unready_listing_carries_the_rule_that_failed(workspace_root: Path) -
     assert _readiness(workspace_root) == {
         "ready": False,
         "reason": "the listing has no usable garment profile",
+        "has_design": True,
         "batch_pending": False,
         "deploying": False,
     }
+
+
+def test_a_custom_listing_needs_a_sample_or_style_reference(workspace_root: Path) -> None:
+    """A custom listing has no design file, so ``has_design`` is the server's to say, and an
+    unready answer names what to add (``test_custom_listing_ai.py`` has the rule itself)."""
+    edit_listing(workspace_root, kind="custom", design={}, custom={"brief": "A woodcut."})
+
+    body = _readiness(workspace_root)
+    assert body["ready"] is False
+    assert body["has_design"] is False
+    assert "no sample proof or style reference" in str(body["reason"])
+
+    folder = workspace_root / "listings" / LISTING
+    Image.new("RGB", (32, 32), (200, 40, 40)).save(folder / "style-reference.png")
+    edit_listing(
+        workspace_root,
+        kind="custom",
+        custom={"brief": "A woodcut.", "style_reference": "./style-reference.png"},
+    )
+
+    body = _readiness(workspace_root)
+    assert body["ready"] is True
+    assert body["has_design"] is True

@@ -6,11 +6,12 @@ two lists is refused, since Etsy accepts exactly these formats."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Final, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 MediaKind = Literal["image", "video"]
 
@@ -28,6 +29,19 @@ FEATURED_VIDEO_POSITION: Final = 2
 buyer counts the gallery."""
 
 
+_SAMPLE_PART = r"^[A-Za-z0-9_-]+$"
+"""A folder or file name under ``samples/``, never a path."""
+
+
+class SampleChoice(BaseModel):
+    """One proof of one of a custom listing's samples: ``samples/<id>/proofs/<proof>.png``."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: str = Field(pattern=_SAMPLE_PART)
+    proof: str = Field(pattern=_SAMPLE_PART)
+
+
 class TemplateMediaEntry(BaseModel):
     """Always-explicit template reference -- there is no bare-colour
     shorthand. ``colour`` is required when the referenced template is
@@ -39,11 +53,27 @@ class TemplateMediaEntry(BaseModel):
 
     template: str
     colour: str | None = None
+    sample: SampleChoice | None = Field(default=None, exclude_if=lambda sample: sample is None)
+    """What this mockup prints on a custom listing, which has no design file of its own. A
+    stock listing ignores it, so a listing switched back to one design file keeps it."""
 
 
 MediaEntry = TemplateMediaEntry | str
 """Either an explicit template reference, or a file ref (ADR-0046's two roots:
 no prefix for the workspace, ``./`` for the listing's own directory)."""
+
+
+def chosen_sample(
+    media: Sequence[MediaEntry], template: str, colour: str | None
+) -> SampleChoice | None:
+    """The sample the first ``template`` mockup in ``colour`` prints."""
+    for entry in media:
+        if isinstance(entry, TemplateMediaEntry) and (entry.template, entry.colour) == (
+            template,
+            colour,
+        ):
+            return entry.sample
+    return None
 
 
 class UnknownMediaTypeError(ValueError):

@@ -22,6 +22,8 @@ export interface AiSeoMode {
   cancel: () => void;
   failure: string | null;
   startedAt: number | null;
+  /** Ask the server again: a custom listing's samples change outside `detail`. */
+  recheck: () => void;
   run: AiRun;
   market: MarketPanelState | null;
   chooseTitle: (value: string) => void;
@@ -39,6 +41,9 @@ export const READINESS_POLL_MS = 3000;
 interface RemoteReadiness {
   ready: boolean;
   reason: string | null;
+  /** Whether the run has an image to look at: on a custom listing, a sample proof or the
+   * style reference, which only the server can see. */
+  hasDesign: boolean;
   batchPending: boolean;
   deploying: boolean;
 }
@@ -46,9 +51,30 @@ interface RemoteReadiness {
 const NOT_READY: RemoteReadiness = {
   ready: false,
   reason: null,
+  hasDesign: false,
   batchPending: false,
   deploying: false,
 };
+
+interface DesignRequirement {
+  label: string;
+  ready: boolean;
+  /** Only the server can tell, so the readiness check runs without it. */
+  fromServer: boolean;
+}
+
+/** AI Mode's design requirement. A custom listing has no design file: its run looks at the
+ * newest sample proof or the style reference, which the server finds. */
+function designRequirement(detail: ListingDetail, serverHasDesign: boolean): DesignRequirement {
+  if (detail.kind === "custom") {
+    return { label: "A sample or style reference", ready: serverHasDesign, fromServer: true };
+  }
+  return {
+    label: "Design selected",
+    ready: representative(detail.design) !== null,
+    fromServer: false,
+  };
+}
 
 export function useAiSeoMode(
   detail: ListingDetail,
@@ -78,12 +104,13 @@ export function useAiSeoMode(
   const run = useAiRun(detail, save, { onBrief, onProposal: review.onProposal });
   const market = useMarketPanel(detail.name, run);
 
-  const hasDesign = representative(detail.design) !== null;
+  const design = designRequirement(detail, remote.hasDesign);
+  const hasDesign = design.ready;
   const hasBrief = detail.brief.trim() !== "";
   const name = detail.name;
   // Checked before any network call. An empty brief is not one: the button
   // drafts it. A listing with no name or no design cannot have had a run.
-  const prerequisitesMet = name !== "" && hasDesign;
+  const prerequisitesMet = name !== "" && (design.fromServer || hasDesign);
   const saved = save === undefined || save.kind === "saved";
   const canCheck = prerequisitesMet && saved;
 
@@ -96,6 +123,7 @@ export function useAiSeoMode(
           setRemote({
             ready: response.ready,
             reason: response.reason ?? null,
+            hasDesign: response.has_design,
             batchPending: response.batch_pending,
             deploying: response.deploying,
           });
@@ -125,10 +153,11 @@ export function useAiSeoMode(
   const reason = canCheck && !ready ? (remote.reason ?? "Checking AI setup...") : null;
   const requirements = [
     { label: "Saved listing", ready: name !== "" && saved },
-    { label: "Design selected", ready: hasDesign },
+    { label: design.label, ready: hasDesign },
     { label: "SEO prompt and AI provider ready", ready },
   ];
 
+  const recheck = useCallback(() => setPoll((n) => n + 1), []);
   const startRun = run.start;
   const generate = useCallback(
     () => startRun({ draftBrief: latestDetail.current.brief.trim() === "" }),
@@ -149,6 +178,7 @@ export function useAiSeoMode(
     cancel: run.cancel,
     failure: run.phase === "failed" ? run.message : null,
     startedAt: run.startedAt,
+    recheck,
     run,
     market,
     ...review.actions,

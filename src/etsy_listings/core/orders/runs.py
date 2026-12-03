@@ -100,6 +100,8 @@ class RunRecord(BaseModel):
     ended_at: datetime | None = None
     """When the run ended, or stopped to ask (``asking``)."""
     thread_id: str | None = None
+    """Set while the run goes, once ``t3 thread list`` shows its thread, and again when it
+    ends: the end's thread wins."""
     link: str | None = None
     versions: list[str] = []
     """Versions ``add-version`` saved during the run: the app trusts these, not the output. A
@@ -125,6 +127,15 @@ class RunRecord(BaseModel):
         if self.receipt is None:
             raise RunMissingError(self.id)
         return self.receipt
+
+    def ended_thread(self, thread_id: str | None, link: str | None) -> dict[str, str | None]:
+        """The thread a run's end names wins over the one found while it went; an end that
+        names none (timed out, cancelled) keeps the one found, so its session still opens."""
+        if thread_id is None:
+            return {"thread_id": self.thread_id, "link": self.link}
+        if link is None and thread_id == self.thread_id:
+            link = self.link
+        return {"thread_id": thread_id, "link": link}
 
 
 class RunMissingError(MissingError):

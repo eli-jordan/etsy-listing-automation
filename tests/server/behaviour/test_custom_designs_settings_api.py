@@ -30,7 +30,8 @@ def test_the_section_reads_with_its_defaults_and_the_processing_time(client: Tes
 
     custom = body["custom_designs"]
     assert (custom["reply_within_hours"], custom["print_anyway_after_hours"]) == (24, 48)
-    assert custom["providers"] == ["kie", "kittl"]
+    assert custom["providers"] == ["kittl", "kie"]
+    assert custom["kittl_reserve_per_day"] == 10
     assert custom["upscaler"]["model"] == "realesrgan-x4plus"
     assert body["custom_processing"] == {"min_days": 3, "max_days": 7}
     # US dollars whatever the shop's currency (NOK here): the seller's choice.
@@ -65,15 +66,31 @@ def test_an_extra_revision_price_of_nothing_is_refused(client: TestClient) -> No
 
 def test_a_save_writes_only_the_values_it_changes(client: TestClient, workspace_root: Path) -> None:
     saved = _save(
-        client, {"custom_designs": {"reply_within_hours": 12, "providers": ["kittl", "kie"]}}
+        client, {"custom_designs": {"reply_within_hours": 12, "providers": ["kie", "kittl"]}}
     )
 
     assert saved.status_code == 200
     custom = saved.json()["custom_designs"]
-    assert (custom["reply_within_hours"], custom["providers"]) == (12, ["kittl", "kie"])
+    assert (custom["reply_within_hours"], custom["providers"]) == (12, ["kie", "kittl"])
     text = (workspace_root / "settings.yaml").read_text(encoding="utf-8")
     assert "reply_within_hours: 12" in text
     assert "print_anyway_after_hours" not in text
+
+
+def test_the_kittl_reserve_saves_and_refuses_a_negative(
+    client: TestClient, workspace_root: Path
+) -> None:
+    saved = _save(client, {"custom_designs": {"kittl_reserve_per_day": 0}})
+
+    assert saved.status_code == 200
+    assert saved.json()["custom_designs"]["kittl_reserve_per_day"] == 0
+    assert client.get("/api/admin/settings").json()["custom_designs"]["kittl_reserve_per_day"] == 0
+    assert "kittl_reserve_per_day: 0" in (workspace_root / "settings.yaml").read_text("utf-8")
+
+    refused = _save(client, {"custom_designs": {"kittl_reserve_per_day": -1}})
+
+    assert refused.status_code == 422
+    assert "custom_designs.kittl_reserve_per_day" in refused.json()["field_errors"]
 
 
 def test_printing_anyway_before_the_stated_reply_time_is_refused(

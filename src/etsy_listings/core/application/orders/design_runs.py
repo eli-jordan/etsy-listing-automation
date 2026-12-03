@@ -36,7 +36,13 @@ from etsy_listings.core.config.custom_designs import (
 from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.events import AgentRunStep, Classification, ReplyRead, Warned
+from etsy_listings.core.orders.events import (
+    AgentRunStep,
+    Changed,
+    Classification,
+    ReplyRead,
+    Warned,
+)
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
     ACTIVE,
@@ -410,6 +416,8 @@ def run_budget(
         "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
         # The order the skill tries providers in, from the Admin page's Custom designs panel.
         "providers": [*shop.providers],
+        # The Kittl credits a day the seller keeps; the skill's `order` puts Kie first below it.
+        "kittl_reserve_per_day": shop.kittl_reserve_per_day,
     }
 
 
@@ -569,7 +577,9 @@ class DesignRuns:
         def start(fresh: RunRecord) -> RunRecord:
             if fresh.state != "queued":
                 return fresh
-            return fresh.model_copy(update={"state": "running", "started_at": started})
+            # A run a restart queued again starts a new thread: the old one's is no longer it.
+            update = {"state": "running", "started_at": started, "thread_id": None, "link": None}
+            return fresh.model_copy(update=update)
 
         running = update_run(self._workspace, record.id, start)
         if running.state != "running":
@@ -629,13 +639,37 @@ class DesignRuns:
             provider=settings.provider,
             model=settings.model,
             options=settings.options,
+            title=thread_title(record),
         )
         deadline = Deadline.starting_now(
             seconds=settings.timeout_minutes * 60, clock=self._monotonic
         )
         return self._t3.start_thread(
-            start, cwd=self._workspace.root, deadline=deadline, cancel=cancel
+            start,
+            cwd=self._workspace.root,
+            deadline=deadline,
+            cancel=cancel,
+            on_thread=lambda thread, link: self._thread_found(record, thread, link),
         )
+
+    def _thread_found(self, record: RunRecord, thread_id: str, link: str | None) -> None:
+        """The running run's T3 thread showed up: saved so **Open agent session** works while
+        it goes. The order's open pages reload on a silent ``changed`` event; the samples
+        panel polls while a run works."""
+
+        def found(fresh: RunRecord) -> RunRecord:
+            if fresh.state != "running":
+                return fresh
+            return fresh.model_copy(update={"thread_id": thread_id, "link": link})
+
+        if record.receipt is None:
+            update_run(self._workspace, record.id, found)
+            return
+        with self._store.lock(record.receipt):
+            saved = update_run(self._workspace, record.id, found)
+            if saved.state == "running":
+                event = new_event(Changed(what="run", run=record.id), self._clock())
+                self._store.append(record.receipt, event)
 
     def _finish(self, record: RunRecord, result: ThreadRun) -> None:
         if record.receipt is not None:
@@ -652,6 +686,13 @@ class DesignRuns:
             spend=_output_number(result.output, "spend"),
             error=result.error,
         )
+
+
+def thread_title(record: RunRecord) -> str:
+    """The run's T3 thread title, unique to this start of it: a run a restart queued again
+    starts at another time, and its thread must not be taken for the first one's."""
+    started = (record.started_at or record.queued_at).astimezone()
+    return f"Design run {record.id} ({record.job}) {started:%Y-%m-%d %H:%M:%S}"
 
 
 UNANSWERED: Final = (
@@ -714,13 +755,13 @@ class RunNotFinishableError(ConflictError):
 
 def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
     """Record how the run ended, add its timeline step and move its order on."""
-    update = {
-        "state": _ENDED[result.outcome],
-        "ended_at": at,
-        "thread_id": result.thread_id,
-        "link": result.link,
-    }
-    ended = update_run(store.workspace, record.id, lambda r: r.model_copy(update=update))
+    update = {"state": _ENDED[result.outcome], "ended_at": at}
+
+    def end(fresh: RunRecord) -> RunRecord:
+        thread = fresh.ended_thread(result.thread_id, result.link)
+        return fresh.model_copy(update=update | thread)
+
+    ended = update_run(store.workspace, record.id, end)
     if result.outcome != "not_running":
         store.append(record.order_receipt, new_event(_agent_run(ended, result), at))
     try:
@@ -876,14 +917,15 @@ def follow_up_reply(
 
 
 def _agent_run(record: RunRecord, result: ThreadRun) -> AgentRunStep:
-    """The timeline's Design agent run: the thread to open, what the run said and the
-    versions ``add-version`` saved. Only what the run gave is written."""
+    """The timeline's Design agent run: the thread to open (the ended ``record``'s, which keeps
+    one found while it went), what the run said and the versions ``add-version`` saved. Only
+    what the run gave is written."""
     payload: dict[str, JsonValue] = {
         "run": record.id,
         "job": record.job,
         "outcome": result.outcome,
-        "thread": result.thread_id,
-        "link": result.link,
+        "thread": record.thread_id,
+        "link": record.link,
         "summary": _output_text(result.output, "summary"),
         "spend": _output_number(result.output, "spend"),
         "versions": list(record.versions),

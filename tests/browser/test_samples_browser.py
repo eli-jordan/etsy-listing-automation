@@ -24,6 +24,7 @@ from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.orders.runs import listing_runs, load_run
+from etsy_listings.core.orders.samples import list_samples
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -36,7 +37,7 @@ from tests.support.orders import (
     seed_custom_orders,
     use_folded_shirt_photos,
 )
-from tests.support.t3 import T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
+from tests.support.t3 import LINK, T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
 
 pytestmark = pytest.mark.browser
 
@@ -102,7 +103,7 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
     def timed_jobs(workspace: Workspace, _clients: ClientFactories) -> tuple[TimedJob, ...]:
         def make_samples(run: str) -> Any:
             agent_may_finish.wait(AGENT_WAIT_SECONDS)
-            for sample in samples.list_samples(workspace, FIXTURE_LISTING):
+            for sample in list_samples(workspace, FIXTURE_LISTING):
                 for model in ("nano-banana-2.1", "gpt-image-2"):
                     said = AgentVersion(model, "Likeness kept")
                     add_version(workspace, run, key_design(), said, sample=sample.id)
@@ -113,10 +114,11 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
             return t3_completed({"summary": "Nothing saved."})
 
         jobs = {"samples": make_samples, "generate": untouched, "photo-check": untouched}
+        agent = DesignAgent(jobs)
         host = ScriptedCliHost(
             installed={"t3": T3_PATH},
-            managed={("thread", "start"): DesignAgent(jobs)},
-            runs={("thread", "show"): t3_shown()},
+            managed={("thread", "start"): agent},
+            runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
         )
         runs = DesignRuns(workspace, T3Client(host))
         return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
@@ -146,12 +148,16 @@ def test_a_sample_added_then_generated_shows_its_proofs(
     strip.get_by_role("option", name="Golden, BISCUIT").get_by_text("Not run").wait_for()
     dock.get_by_role("button", name="Generate").click()
     dock.get_by_role("status").filter(has_text="1 × 2 proofs").wait_for()
+    # Once the app finds the run's T3 thread, its session opens while the run works.
+    session = dock.get_by_role("link", name="Agent session")
+    session.wait_for(timeout=20_000)
+    assert session.get_attribute("href") == LINK
     agent_may_finish.set()
 
     dock.get_by_role("button", name="Open GPT Image 2 design").wait_for(timeout=30_000)
     dock.get_by_role("button", name="Generate").wait_for()
     workspace = Workspace.discover(root_override=workspace_root)
-    [sample] = samples.list_samples(workspace, FIXTURE_LISTING)
+    [sample] = list_samples(workspace, FIXTURE_LISTING)
     assert sample.answers == {"photo": "photo.jpg", "name": "BISCUIT"}
     assert [proof.model for proof in sample.proofs] == ["nano-banana-2.1", "gpt-image-2"]
     [run] = listing_runs(workspace, FIXTURE_LISTING)
@@ -193,7 +199,7 @@ def _board_samples(workspace_root: Path) -> None:
         )
     run = samples.request_run(workspace, FIXTURE_LISTING, max_spend=None, at=at)
     for (_label, _name, _photo, pet, warning), sample in zip(
-        _BOARD_SAMPLES, samples.list_samples(workspace, FIXTURE_LISTING), strict=True
+        _BOARD_SAMPLES, list_samples(workspace, FIXTURE_LISTING), strict=True
     ):
         nb = f"design-western-nb-{pet}-v2.webp"
         designs = {

@@ -89,10 +89,11 @@ def test_status_changes_silent_changes_and_readings_are_hidden() -> None:
     events = (
         _event("status", 0, to="paid", trigger="intake"),
         _event("changed", 1, what="mockup"),
-        _event("app", 2, classified=["m1"], classification="approval", action="Approved"),
+        _event("changed", 2, what="run", run=RUN),
+        _event("app", 3, classified=["m1"], classification="approval", action="Approved"),
     )
 
-    assert [e.hidden for e in _entries(*events)] == [True, True, True]
+    assert [e.hidden for e in _entries(*events)] == [True, True, True, True]
 
 
 def test_a_finished_run_s_progress_lines_fold_into_its_summary() -> None:

@@ -13,6 +13,9 @@ export interface PerOrder {
   styleReference: string | null;
   styleUrl: string | null;
   openCustomisation: () => void;
+  /** The listing's samples while it designs per order, which its mockups print; `null`
+   * otherwise and until they load. */
+  samples: Sample[] | null;
   /** The Variants tab's `perOrder`, only while the listing designs per order. */
   variants: { perOrder?: PerOrderPreview };
   dialog: ReactNode;
@@ -76,6 +79,7 @@ export function usePerOrder({
     styleReference: ref,
     styleUrl: ref !== null && detail.name !== "" ? styleReferenceUrl(detail.name, ref) : null,
     openCustomisation,
+    samples,
     variants: custom
       ? {
           perOrder: { samples },

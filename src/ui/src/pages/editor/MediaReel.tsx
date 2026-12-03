@@ -3,12 +3,15 @@ import { ArrowRightIcon } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { MutedClip } from "../../components/MutedClip";
 import { useHoverPlay } from "../../hooks/useHoverPlay";
 import { useIsPhone } from "../../phone/usePhone";
 import { type Artwork, type MediaOwner, mediaKind, mediaLabel, pictureFor } from "../../media";
+import type { Sample } from "../../api/samples";
 import type { MediaFileSummary, MediaEntry } from "../../types";
+import type { SampleChoice } from "./gallerySamples";
+import { SamplePicker } from "./SamplePicker";
 import { MAX_IMAGES, MAX_VIDEOS, canReorder } from "./mediaEdits";
 import type { Focus } from "./focus";
 import { PositionGlyph } from "./positions/PositionControls";
@@ -34,6 +37,9 @@ interface Props {
   onView?: (index: number) => void;
   onDeselect?: () => void;
   onAdjust?: () => void;
+  /** A custom listing's samples: each mockup tile then picks the proof it prints. */
+  samples?: readonly Sample[] | null;
+  onChooseSample?: (index: number, choice: SampleChoice) => void;
 }
 
 export function MediaReel({
@@ -51,6 +57,8 @@ export function MediaReel({
   onView,
   onDeselect,
   onAdjust,
+  samples,
+  onChooseSample,
 }: Props) {
   const phone = useIsPhone();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
@@ -122,6 +130,7 @@ export function MediaReel({
                 selectedIndex === index && onDeselect !== undefined ? onDeselect() : focusFor(entry)
               }
               onRemove={() => onRemove(index)}
+              picker={tilePicker(entry, samples, (choice) => onChooseSample?.(index, choice))}
             />
           );
         })}
@@ -145,6 +154,23 @@ export function MediaReel({
         />
       )}
     </div>
+  );
+}
+
+function tilePicker(
+  entry: MediaEntry,
+  samples: readonly Sample[] | null | undefined,
+  onChoose: (choice: SampleChoice) => void,
+): ReactNode {
+  if (typeof entry === "string" || samples === undefined || samples === null) return null;
+  return (
+    <SamplePicker
+      choice={entry.sample ?? null}
+      samples={samples}
+      scene={mediaLabel(entry)}
+      className="rtile__sample"
+      onChoose={onChoose}
+    />
   );
 }
 
@@ -290,6 +316,7 @@ interface TileProps {
   onDragEnd: () => void;
   onFocus: () => void;
   onRemove: () => void;
+  picker?: ReactNode;
 }
 
 function ReelTile({
@@ -305,6 +332,7 @@ function ReelTile({
   onDragEnd,
   onFocus,
   onRemove,
+  picker,
 }: TileProps) {
   const { ref: clipRef, play, rest } = useHoverPlay();
   const isVideo = mediaKind(entry) === "video";
@@ -387,6 +415,7 @@ function ReelTile({
         )}
       </div>
       <span className="rtile__label">{label}</span>
+      {picker}
     </div>
   );
 }
