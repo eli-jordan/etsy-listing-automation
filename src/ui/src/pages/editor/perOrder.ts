@@ -38,26 +38,23 @@ export function keptSetup(custom: ListingDetail["custom"], samples: number): str
   ];
 }
 
-/** Which sample, and which model's proof of it, the Variants stage prints. View state only:
- * buyers see the listing photos, and each order prints its own design. */
-export interface SamplePick {
-  sample: string | null;
-  model: string | null;
-}
-
-export const NO_PICK: SamplePick = { sample: null, model: null };
-
-export interface PickedProof {
+/** A sample's proof the Variants stage prints. */
+export interface ShownProof {
   sample: Sample;
-  proof: SampleProof | null;
+  proof: SampleProof;
 }
 
-/** The picked sample, else the first; its proof by the picked model, else its first. */
-export function pickedProof(samples: readonly Sample[], pick: SamplePick): PickedProof | null {
-  const sample = samples.find((s) => s.id === pick.sample) ?? samples[0];
-  if (sample === undefined) return null;
-  const proof = sample.proofs.find((p) => p.model === pick.model) ?? sample.proofs[0] ?? null;
-  return { sample, proof };
+/** The newest proof across the listing's samples (the first on a tie), which the Variants
+ * stage prints; `null` before any sample has a proof. View only: buyers see the listing
+ * photos, and each order prints its own design. */
+export function newestProof(samples: readonly Sample[]): ShownProof | null {
+  let shown: ShownProof | null = null;
+  for (const sample of samples) {
+    for (const proof of sample.proofs) {
+      if (shown === null || proof.made_at > shown.proof.made_at) shown = { sample, proof };
+    }
+  }
+  return shown;
 }
 
 export const proofFile = (proof: SampleProof) => `proofs/${proof.id}.png`;

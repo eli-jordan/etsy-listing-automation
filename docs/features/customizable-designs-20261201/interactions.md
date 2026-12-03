@@ -345,13 +345,11 @@ mockups.
 - Once the listing has deployed as its kind (`kind_locked` on the listing),
   the other option is disabled and the hint says why, instead of the deploy
   refusing the switch.
-- **Variants**: under the stage, **Preview with** has a chip per sample and a
-  small switch for the proof's model. The stage mocks the picked proof up on
-  the garment profile's preview template in the colour picked on the left.
-  With no samples the stage shows the shirt with a dashed outline where each
-  order's design prints, and the row offers only **Add sample**, which opens
-  the Customisation tab's Add sample form. The pick is view state, never
-  saved.
+- **Variants**: the stage mocks the newest sample proof up on the garment
+  profile's preview template in the colour picked on the left. Until the
+  Customisation tab has made one, it shows the shirt with a dashed outline
+  where each order's design prints. There is no sample picker under the stage
+  (seller, 2026-12-03).
 - **Listing Images** mock up the listing's own `design:` file, as they do for
   any listing. A listing that designs per order keeps the file it had (switch
   to One design file to choose one; it stays when you switch back). With no

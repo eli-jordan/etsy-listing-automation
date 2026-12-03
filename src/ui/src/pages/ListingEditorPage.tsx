@@ -537,13 +537,7 @@ export function ListingEditorShell(props: ShellProps) {
             onUpdate={update}
             onFlush={flush}
             samples={(custom) => (
-              <SamplesPanel
-                listing={detail.name}
-                custom={custom}
-                colours={detail.colors}
-                addOnOpen={perOrder.addingSample}
-                onAddOpened={perOrder.sampleFormOpened}
-              />
+              <SamplesPanel listing={detail.name} custom={custom} colours={detail.colors} />
             )}
           />
         )}
