@@ -1,0 +1,305 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as customApi from "../../api/customListings";
+import type { CustomListing, CustomQuestion } from "../../api/customListings";
+import { must } from "../../test/helpers";
+import { listingDetail } from "../../test/listings";
+import type { ListingDetail } from "../../types";
+import { CustomisationTab } from "./CustomisationTab";
+
+// The picker has its own tests (MockupPicker.test.tsx); here only what the tab passes and saves.
+vi.mock("../../mockups/MockupPicker", () => ({
+  MockupPicker: (props: {
+    colours: string[];
+    design: string;
+    value: unknown;
+    onChange: (c: unknown) => void;
+  }) => (
+    <div data-testid="picker" data-colours={props.colours.join(",")} data-design={props.design}>
+      <button type="button" onClick={() => props.onChange({ template: "porch", position: null })}>
+        Use porch
+      </button>
+    </div>
+  ),
+}));
+
+const PHOTO: CustomQuestion = {
+  id: "q1",
+  type: "photo",
+  label: "Upload a clear photo of your pet's face",
+  required: true,
+  max_length: null,
+  options: [],
+  fills: "subject",
+};
+const NAME: CustomQuestion = {
+  id: "q2",
+  type: "text",
+  label: "Name on the shirt",
+  required: false,
+  max_length: 12,
+  options: [],
+  fills: "name",
+};
+
+function custom(over: Partial<CustomListing> = {}): CustomListing {
+  return {
+    brief: "A woodcut badge of the {subject}.",
+    style_reference: "./style-reference.png",
+    questions: [PHOTO, NAME],
+    proofs: [{ model: "nano-banana-2.1" }, { model: "gpt-image-2" }],
+    proof_mockup: null,
+    ...over,
+  };
+}
+
+/** The tab inside a parent that keeps the listing, as the editor's autosave does. */
+function renderTab(over: Partial<CustomListing> = {}, name = "western-pet-tee") {
+  const saves: CustomListing[] = [];
+  function Harness() {
+    const [detail, setDetail] = useState<ListingDetail>(
+      listingDetail({ name, kind: "custom", colors: ["ivory", "black"], custom: custom(over) }),
+    );
+    return (
+      <CustomisationTab
+        detail={detail}
+        onUpdate={(patch) => {
+          saves.push(patch.custom as CustomListing);
+          setDetail((d) => ({ ...d, ...patch }));
+        }}
+        onFlush={vi.fn()}
+      />
+    );
+  }
+  render(<Harness />);
+  return { last: (): CustomListing => must(saves[saves.length - 1]) };
+}
+
+beforeEach(() => {
+  vi.spyOn(customApi, "listProofModels").mockResolvedValue([
+    { id: "nano-banana-2.1", label: "Nano Banana 2.1", why: "Follows the style", cost: 0.03 },
+    { id: "gpt-image-2", label: "GPT Image 2", why: "Keeps the likeness", cost: 0.05 },
+  ]);
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+const questions = () => screen.getByRole("region", { name: "Buyer questions" });
+const proofs = () => screen.getByRole("region", { name: "Proofs per order" });
+
+describe("Buyer questions", () => {
+  it("lists each question's type, text, required, limit and variable", () => {
+    renderTab();
+    const rows = within(questions()).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Photo upload · Required · fills {subject}");
+    expect(rows[1]).toHaveTextContent("Text · up to 12 · Optional · fills {name}");
+    expect(questions()).toHaveTextContent("2 of 5 · Etsy allows one photo upload");
+  });
+
+  it("adds a text question with its limit and variable", () => {
+    const { last } = renderTab({ questions: [PHOTO] });
+    fireEvent.click(screen.getByRole("button", { name: "Add question" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Text" }));
+    fireEvent.change(screen.getByLabelText("Question the buyer sees"), {
+      target: { value: "Name on the shirt" },
+    });
+    fireEvent.change(screen.getByLabelText("Max characters"), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText("Fills"), { target: { value: "name" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save question" }));
+
+    expect(last().questions[1]).toEqual({
+      id: "q2",
+      type: "text",
+      label: "Name on the shirt",
+      required: false,
+      max_length: 12,
+      options: [],
+      fills: "name",
+    });
+  });
+
+  it("adds a choice question, dropping blank options", () => {
+    const { last } = renderTab({ questions: [PHOTO] });
+    fireEvent.click(screen.getByRole("button", { name: "Add question" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Choice" }));
+    fireEvent.change(screen.getByLabelText("Question the buyer sees"), {
+      target: { value: "Background" },
+    });
+    fireEvent.change(screen.getByLabelText("Option 1"), { target: { value: "Sunset" } });
+    fireEvent.click(screen.getByRole("button", { name: "+ Add option" }));
+    fireEvent.change(screen.getByLabelText("Option 3"), { target: { value: "Desert" } });
+    fireEvent.change(screen.getByLabelText("Fills"), { target: { value: "background" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Required" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save question" }));
+
+    expect(last().questions[1]).toMatchObject({
+      type: "choice",
+      required: true,
+      max_length: null,
+      options: ["Sunset", "Desert"],
+      fills: "background",
+    });
+  });
+
+  it("adds a photo question when the listing has none, and only one", () => {
+    const { last } = renderTab({ questions: [NAME] });
+    fireEvent.click(screen.getByRole("button", { name: "Add question" }));
+    expect(screen.getByRole("radio", { name: "Photo upload" })).toBeChecked();
+    fireEvent.change(screen.getByLabelText("Question the buyer sees"), {
+      target: { value: "Your pet's photo" },
+    });
+    fireEvent.change(screen.getByLabelText("Fills"), { target: { value: "subject" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save question" }));
+    expect(last().questions[1]).toMatchObject({ type: "photo", max_length: null, options: [] });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add question" }));
+    expect(screen.getByRole("radio", { name: "Photo upload" })).toBeDisabled();
+    expect(screen.getByRole("radio", { name: "Text" })).toBeChecked();
+  });
+
+  it("keeps Photo upload open when editing the photo question itself", () => {
+    renderTab();
+    fireEvent.click(screen.getByRole("button", { name: /Upload a clear photo/ }));
+    expect(screen.getByRole("radio", { name: "Photo upload" })).toBeEnabled();
+    expect(screen.getByLabelText("Question the buyer sees")).toHaveValue(PHOTO.label);
+  });
+
+  it("edits a row, clearing the limit a choice cannot have", () => {
+    const { last } = renderTab();
+    fireEvent.click(screen.getByRole("button", { name: /Name on the shirt/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Choice" }));
+    fireEvent.change(screen.getByLabelText("Option 1"), { target: { value: "BISCUIT" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save question" }));
+    expect(last().questions[1]).toMatchObject({ id: "q2", type: "choice", max_length: null });
+  });
+
+  it("refuses a variable another question already fills", () => {
+    renderTab();
+    fireEvent.click(screen.getByRole("button", { name: "Add question" }));
+    fireEvent.change(screen.getByLabelText("Question the buyer sees"), {
+      target: { value: "Nickname" },
+    });
+    fireEvent.change(screen.getByLabelText("Fills"), { target: { value: "name" } });
+    expect(screen.getByRole("button", { name: "Save question" })).toBeDisabled();
+    expect(screen.getByText("Another question fills {name}")).toBeInTheDocument();
+  });
+
+  it("stops at five questions", () => {
+    const five = [PHOTO, ...[2, 3, 4, 5].map((n) => ({ ...NAME, id: `q${n}`, fills: `v${n}` }))];
+    renderTab({ questions: five });
+    expect(screen.getByRole("button", { name: "Add question" })).toBeDisabled();
+    expect(questions()).toHaveTextContent("5 of 5");
+  });
+
+  it("deletes a question with its bin", () => {
+    const { last } = renderTab();
+    fireEvent.click(screen.getByRole("button", { name: "Remove question 1" }));
+    expect(last().questions).toEqual([NAME]);
+  });
+});
+
+describe("Style reference", () => {
+  it("shows the reference with Replace and Remove, and Remove clears it", () => {
+    const { last } = renderTab();
+    const img = screen.getByRole("img", { name: "Style reference" });
+    expect(img.getAttribute("src")).toContain("/api/listings/western-pet-tee/style-reference");
+    expect(screen.getByText("style-reference.png")).toBeInTheDocument();
+    expect(screen.getByText(/No lettering in the image/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Replace" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(last().style_reference).toBeNull();
+    expect(screen.getByText("Drop an image here or click to upload")).toBeInTheDocument();
+  });
+
+  it("uploads a dropped image and saves its ref", async () => {
+    const upload = vi
+      .spyOn(customApi, "uploadStyleReference")
+      .mockResolvedValue("./style-reference.jpg");
+    const { last } = renderTab({ style_reference: null });
+    const file = new File(["x"], "badge.jpg", { type: "image/jpeg" });
+    fireEvent.drop(screen.getByRole("button", { name: /Drop an image here/ }), {
+      dataTransfer: { files: [file] },
+    });
+    await waitFor(() => expect(last().style_reference).toBe("./style-reference.jpg"));
+    expect(upload).toHaveBeenCalledWith("western-pet-tee", file);
+    expect(await screen.findByText("style-reference.jpg")).toBeInTheDocument();
+  });
+
+  it("says why an upload was refused", async () => {
+    vi.spyOn(customApi, "uploadStyleReference").mockRejectedValue(
+      new customApi.CustomListingsApiError("a style reference must be a PNG or JPEG"),
+    );
+    renderTab();
+    const input = screen.getByLabelText("Upload a style reference", { selector: "input" });
+    fireEvent.change(input, { target: { files: [new File(["x"], "a.gif")] } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("must be a PNG or JPEG");
+  });
+
+  it("waits for a name before it can upload", () => {
+    renderTab({ style_reference: null }, "");
+    expect(screen.getByRole("button", { name: /Drop an image here/ })).toBeDisabled();
+    expect(screen.getByText("Name the listing to upload a reference.")).toBeInTheDocument();
+  });
+
+  it("saves the brief as it is typed", () => {
+    const { last } = renderTab();
+    fireEvent.change(screen.getByLabelText("Style brief"), { target: { value: "Bold {name}" } });
+    expect(last().brief).toBe("Bold {name}");
+  });
+});
+
+describe("Proofs per order", () => {
+  it("shows each proof's model, why and cost, and the cost per order", async () => {
+    renderTab();
+    expect(await within(proofs()).findByText("Follows the style")).toBeInTheDocument();
+    expect(within(proofs()).getByLabelText("Model for proof 2")).toHaveValue("gpt-image-2");
+    expect(proofs()).toHaveTextContent("$0.05");
+    expect(proofs()).toHaveTextContent("2 proofs to pick from · about $0.08 per order");
+  });
+
+  it("adds a proof with Add proof, up to four", async () => {
+    const { last } = renderTab({ proofs: [{ model: "gpt-image-2" }] });
+    const add = await within(proofs()).findByRole("button", { name: "Add proof" });
+    fireEvent.click(add);
+    expect(last().proofs).toEqual([{ model: "gpt-image-2" }, { model: "nano-banana-2.1" }]);
+    fireEvent.click(add);
+    fireEvent.click(add);
+    expect(last().proofs).toHaveLength(4);
+    expect(add).toBeDisabled();
+    expect(proofs()).toHaveTextContent("4 proofs to pick from");
+  });
+
+  it("deletes a proof, but never the last", async () => {
+    const { last } = renderTab();
+    await within(proofs()).findByText("Follows the style");
+    fireEvent.click(screen.getByRole("button", { name: "Remove proof 1" }));
+    expect(last().proofs).toEqual([{ model: "gpt-image-2" }]);
+    expect(screen.getByRole("button", { name: "Remove proof 1" })).toBeDisabled();
+    expect(proofs()).toHaveTextContent("1 proof to pick from · about $0.05 per order");
+  });
+
+  it("changes a proof's model", async () => {
+    const { last } = renderTab();
+    const select = await within(proofs()).findByLabelText("Model for proof 1");
+    fireEvent.change(select, { target: { value: "gpt-image-2" } });
+    expect(last().proofs).toEqual([{ model: "gpt-image-2" }, { model: "gpt-image-2" }]);
+  });
+});
+
+describe("Proof mockup", () => {
+  it("previews the listing's colours on the reference and saves proof_mockup", () => {
+    const { last } = renderTab();
+    const picker = screen.getByTestId("picker");
+    expect(picker.dataset.colours).toBe("ivory,black");
+    expect(picker.dataset.design).toBe("listings/western-pet-tee/style-reference.png");
+    fireEvent.click(screen.getByRole("button", { name: "Use porch" }));
+    expect(last().proof_mockup).toEqual({ template: "porch", position: null });
+  });
+
+  it("asks for a reference before it can preview", () => {
+    renderTab({ style_reference: null });
+    expect(screen.queryByTestId("picker")).toBeNull();
+    expect(screen.getByText(/Upload a style reference to preview/)).toBeInTheDocument();
+  });
+});

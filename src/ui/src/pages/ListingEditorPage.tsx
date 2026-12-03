@@ -1,4 +1,11 @@
-import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getListing, getListingDraft } from "../api/listings";
@@ -18,6 +25,7 @@ import { ArtworkStrip } from "./editor/ArtworkStrip";
 import { representative, type SlotTarget, type Tone } from "./editor/artwork";
 import { DesignSelect } from "./editor/DesignSelect";
 import { DEFAULT_PREVIEW, type PreviewDesign, previewArtwork } from "./editor/previewDesign";
+import { CustomisationTab } from "./editor/CustomisationTab";
 import { DetailsTab } from "./editor/DetailsTab";
 import { PricingTab } from "./editor/PricingTab";
 import { IssuesBanner } from "./editor/IssuesBanner";
@@ -29,7 +37,13 @@ import { ImagesTab } from "./editor/ImagesTab";
 import { metaFor } from "./editor/saveMeta";
 import { useListingBatch } from "./editor/useListingBatch";
 import { VariantsTab } from "./editor/VariantsTab";
-import { isNullableString, useViewScroll, useViewState, viewScope } from "./editor/editorView";
+import {
+  isNullableString,
+  useViewScroll,
+  useViewState,
+  type ViewScope,
+  viewScope,
+} from "./editor/editorView";
 
 type Tab = IssueTab;
 
@@ -38,12 +52,22 @@ const TABS: { id: Tab; desktopPrefix?: string; label: string }[] = [
   { id: "pricing", label: "Pricing" },
   { id: "images", desktopPrefix: "Listing ", label: "Images" },
   { id: "details", desktopPrefix: "Listing ", label: "Details" },
+  { id: "customisation", label: "Customisation" },
 ];
 
-const TAB_IDS = TABS.map((t) => t.id);
+/** A custom listing's tabs end with Customisation; a stock listing never shows it. */
+function tabsFor(detail: ListingDetail) {
+  return detail.kind === "custom" ? TABS : TABS.filter((t) => t.id !== "customisation");
+}
 
 function isTab(value: unknown): value is Tab {
   return TABS.some((t) => t.id === value);
+}
+
+/** The remembered tab, or Variants when this listing has no such tab. */
+function useShownTab(scope: ViewScope, tabs: typeof TABS): [Tab, (next: Tab) => void] {
+  const [remembered, setTab] = useViewState<Tab>(scope, "tab", "variants", isTab);
+  return [tabs.some((t) => t.id === remembered) ? remembered : "variants", setTab];
 }
 
 function issueCount(issues: Issue[], tab: Tab): number {
@@ -58,6 +82,8 @@ export function ListingEditorPage() {
   const { name } = useParams<{ name?: string }>();
   const navigate = useNavigate();
   const routeName = name ?? null;
+  // **+ New listing ▾ › Custom design listing** opens the draft with `kind: custom`.
+  const draftKind = useSearchParams()[0].get("kind") === "custom" ? "custom" : "stock";
 
   // The listing as the editor that just named it had it. Naming crosses from
   // `/listings/new` to `/listings/:name`, a different route pattern, which React
@@ -82,7 +108,7 @@ export function ListingEditorPage() {
   useEffect(() => {
     if (initial !== null) return;
     let current = true;
-    (routeName === null ? getListingDraft() : getListing(routeName))
+    (routeName === null ? getListingDraft(draftKind) : getListing(routeName))
       .then((loaded) => {
         if (!current) return;
         setLoadError("");
@@ -99,7 +125,7 @@ export function ListingEditorPage() {
     return () => {
       current = false;
     };
-  }, [routeName, initial]);
+  }, [routeName, initial, draftKind]);
 
   if (loadError) return <p className="app__status">{loadError}</p>;
   if (initial === null) return <p className="app__status">Loading…</p>;
@@ -269,6 +295,7 @@ export function EditorHead({
           )}
           <span className="page-head__sep">/</span>
           {title}
+          {listing && detail.kind === "custom" && <span className="tag tag-accent">Custom</span>}
           {isPhone && actions && <HeadMore title={detail.name || "Actions"}>{actions}</HeadMore>}
 
           {listing && <StatusTag status={detail.status} />}
@@ -354,7 +381,8 @@ export function ListingEditorShell(props: ShellProps) {
   const template = props.kind === "listing-template";
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const scope = viewScope(template ? "listing-template" : "listing", detail.name);
-  const [tab, setTab] = useViewState<Tab>(scope, "tab", "variants", isTab);
+  const tabs = tabsFor(detail);
+  const [tab, setTab] = useShownTab(scope, tabs);
   useViewScroll(scope);
   const [openSlot, setOpenSlot] = useState<SlotTarget | null>(null);
   const [previewed, setPreviewed] = useViewState<string | null>(
@@ -403,7 +431,7 @@ export function ListingEditorShell(props: ShellProps) {
     flush();
   }
 
-  usePager(pager, { items: TAB_IDS, current: tab, onPick: pickTab });
+  usePager(pager, { items: tabs.map((t) => t.id), current: tab, onPick: pickTab });
 
   return (
     <div className="editor">
@@ -436,7 +464,8 @@ export function ListingEditorShell(props: ShellProps) {
       {props.kind === "listing-template" ? (
         <DesignSelect preview={preview} onPreview={setPreview} />
       ) : (
-        <ArtworkStrip
+        <ListingArtwork
+          kind={detail.kind}
           design={detail.design}
           colours={detail.colors}
           garmentProfile={detail.garment_profile}
@@ -448,7 +477,7 @@ export function ListingEditorShell(props: ShellProps) {
       )}
 
       <div className="tabs seg" ref={tabStrip}>
-        {TABS.map((t) => {
+        {tabs.map((t) => {
           const count = issueCount(detail.issues, t.id);
           return (
             <div
@@ -491,9 +520,20 @@ export function ListingEditorShell(props: ShellProps) {
           ) : (
             <DetailsTab detail={detail} onUpdate={update} onFlush={flush} aiSeo={aiSeo} />
           ))}
+        {tab === "customisation" && (
+          <CustomisationTab detail={detail} onUpdate={update} onFlush={flush} />
+        )}
       </TabPanel>
     </div>
   );
+}
+
+/** A custom listing prints the buyer's design, so it has no artwork to choose. */
+function ListingArtwork({
+  kind,
+  ...strip
+}: { kind: ListingDetail["kind"] } & ComponentProps<typeof ArtworkStrip>) {
+  return kind === "custom" ? null : <ArtworkStrip {...strip} />;
 }
 
 /** A stuck strip's rect says where it is pinned, not where the content starts: work from its CSS `top`. */

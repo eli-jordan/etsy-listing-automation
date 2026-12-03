@@ -20,6 +20,7 @@ function summary(over: Partial<ListingSummary> & { name: string }): ListingSumma
     garment_profile: "comfort-colors-1717",
     design: "take-a-hike",
     colour_count: 2,
+    kind: "stock",
     status: "draft",
     issue_counts: { block: 0, warn: 0 },
     gestures: [],

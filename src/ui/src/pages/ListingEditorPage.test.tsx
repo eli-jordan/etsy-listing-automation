@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import * as calibrator from "../api/calibrator";
+import * as customApi from "../api/customListings";
 import * as listingsApi from "../api/listings";
 import * as seoApi from "../api/seo";
 import { briefEvent, type FakeAiRuns, fakeAiRuns, stepEvent } from "../test/aiRuns";
@@ -686,6 +687,62 @@ describe("ListingEditorPage", () => {
 
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(writeText).toHaveBeenCalledWith("listings/take-a-hike/listing.yaml");
+  });
+
+  it("gives a custom listing its Customisation tab, badge and Custom tag, without the design strip", async () => {
+    vi.spyOn(customApi, "listProofModels").mockResolvedValue([]);
+    vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+      detail({
+        kind: "custom",
+        design: {},
+        custom: {
+          brief: "",
+          style_reference: null,
+          questions: [],
+          proofs: [{ model: "gpt-image-2" }],
+          proof_mockup: null,
+        },
+        issues: [
+          {
+            severity: "block",
+            tab: "customisation",
+            where: "Customisation › Style reference",
+            message: "Style reference not found",
+          },
+        ],
+      }),
+    );
+    const { container } = renderAt("/listings/take-a-hike");
+    await screen.findByRole("heading", { name: "take-a-hike" });
+
+    const tabs = Array.from(container.querySelectorAll(".tabs .seg-opt"));
+    expect(tabs.map((t) => t.textContent)).toEqual([
+      "Variants",
+      "Pricing",
+      "Listing Images",
+      "Listing Details",
+      "Customisation1",
+    ]);
+    expect(container.querySelector(".page-head .tag-accent")).toHaveTextContent("Custom");
+    expect(container.querySelector(".design-strip")).toBeNull();
+    fireEvent.click(tabs[4] as HTMLElement);
+    expect(await screen.findByRole("region", { name: "Buyer questions" })).toBeInTheDocument();
+  });
+
+  it("keeps a stock listing's four tabs", async () => {
+    vi.spyOn(listingsApi, "getListing").mockResolvedValue(detail());
+    const { container } = renderAt("/listings/take-a-hike");
+    await screen.findByRole("heading", { name: "take-a-hike" });
+    expect(container.querySelectorAll(".tabs .seg-opt")).toHaveLength(4);
+    expect(container.querySelector(".page-head .tag-accent")).toBeNull();
+  });
+
+  it("opens New listing on a custom draft from ?kind=custom", async () => {
+    const draft = vi
+      .spyOn(listingsApi, "getListingDraft")
+      .mockResolvedValue(detail({ name: "", kind: "custom", design: {} }));
+    renderAt("/listings/new?kind=custom");
+    await waitFor(() => expect(draft).toHaveBeenCalledWith("custom"));
   });
 
   it("shows a badge on the tab that owns an issue", async () => {
