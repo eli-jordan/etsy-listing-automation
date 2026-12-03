@@ -11,14 +11,8 @@ from typing import Final, override
 
 from pydantic import BaseModel, ConfigDict
 
-from etsy_listings.core.clients.etsy.listings import (
-    DraftListing,
-    EtsyDeployClient,
-    ensure_processing_profile,
-    find_processing_profile,
-)
+from etsy_listings.core.clients.etsy.listings import DraftListing, EtsyDeployClient
 from etsy_listings.core.clients.etsy.models import Listing as EtsyListing
-from etsy_listings.core.clients.etsy.shopcatalog import EtsyShopCatalog, ShopCatalogError
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.listing import Listing
@@ -26,8 +20,7 @@ from etsy_listings.core.engine.change import Drift, Verdict
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
-from etsy_listings.core.engine.stages.etsy_listing import partner_name as partner_name_for
-from etsy_listings.core.engine.stages.etsy_listing import return_policy_terms
+from etsy_listings.core.engine.stages.etsy_settings import EtsySettings, WantedSettings
 from etsy_listings.core.engine.stages.etsy_target import (
     ETSY_LISTING_ID_KEY,
     check_etsy_shop,
@@ -120,8 +113,8 @@ class EtsyDraftStage(Stage[EtsyDraftDesired, AppliedEtsyDraft, EtsyListing]):
         draft = desired.draft
         if draft.readiness_state_id == UNSET_PROCESSING_PROFILE:
             ctx.emit("creating the 3 to 7 day processing profile")
-            profile = ensure_processing_profile(client, shop_id)
-            draft = replace(draft, readiness_state_id=profile.readiness_state_id)
+            readiness = EtsySettings.of(ctx).ensure_processing_profile(None)
+            draft = replace(draft, readiness_state_id=readiness)
         ctx.emit("creating the Etsy draft")
         created = client.create_draft_listing(shop_id, draft)
         _check_partner(client, created, draft, desired.partner_name)
@@ -141,25 +134,14 @@ def _first_draft(ctx: RunContext, listing: str) -> EtsyDraftDesired | Blocked:
     description, shape = copy
     profile = workspace.load_garment_profile(config.garment_profile)
     defaults = workspace.defaults.etsy.listing_defaults
-    shop_id = workspace.defaults.etsy.require_shop_id()
-    client = ctx.require_etsy()
-    catalog = EtsyShopCatalog(client, shop_id)
-    shipping_name = config.etsy.shipping_profile or defaults.shipping_profile
-    if shipping_name is None:
-        return Blocked(
-            f"{NO_SHOP_CONSEQUENCE}: no shipping_profile is configured for it.\n"
-            "Set etsy.shipping_profile, or shop.yaml's etsy.listing_defaults.shipping_profile."
-        )
-    partner_name: str | None = None
-    partner_id: int | None = None
-    try:
-        shipping = catalog.shipping_profile(shipping_name)
-        policy = catalog.return_policy(return_policy_terms(defaults.return_policy))
-        if defaults.who_made == "someone_else":
-            partner_name = partner_name_for(config, profile, defaults.production_partner)
-            partner_id = catalog.production_partner(partner_name).production_partner_id
-    except ShopCatalogError as exc:
-        return Blocked(f"{NO_SHOP_CONSEQUENCE}: {exc}")
+    settings = EtsySettings.of(ctx)
+    # A draft has no section: `etsy_listing` patches it in once the draft exists.
+    wanted = replace(WantedSettings.of(config, profile, defaults), section=None)
+    resolved = settings.resolve(wanted, consequence=NO_SHOP_CONSEQUENCE)
+    if isinstance(resolved, Blocked):
+        return resolved
+    partner = resolved.production_partner
+    readiness = settings.processing_profile(None)
     prices = [cell.price for cell in listing_cells(workspace, ctx.catalog, listing).cells]
     if not prices:
         return Blocked(f"{NO_SHOP_CONSEQUENCE}: none of its colours and sizes is made.")
@@ -171,12 +153,13 @@ def _first_draft(ctx: RunContext, listing: str) -> EtsyDraftDesired | Blocked:
         taxonomy_id=shape.taxonomy_id,
         who_made=defaults.who_made,
         when_made=defaults.when_made,
-        shipping_profile_id=shipping.shipping_profile_id,
-        readiness_state_id=_processing_profile_id(ctx, client, shop_id),
-        production_partner_id=partner_id,
-        return_policy_id=policy.return_policy_id,
+        shipping_profile_id=resolved.shipping_profile.shipping_profile_id,
+        readiness_state_id=UNSET_PROCESSING_PROFILE if readiness is None else readiness,
+        production_partner_id=None if partner is None else partner.production_partner_id,
+        return_policy_id=resolved.return_policy.return_policy_id,
         is_supply=defaults.is_supply,
     )
+    partner_name = wanted.production_partner if wanted.needs_partner else None
     return EtsyDraftDesired(draft=draft, partner_name=partner_name)
 
 
@@ -196,14 +179,6 @@ def _copy(workspace: Workspace, config: Listing) -> tuple[str, GarmentShape] | B
     if isinstance(description, Blocked):
         return description
     return description, shape
-
-
-def _processing_profile_id(ctx: RunContext, client: EtsyDeployClient, shop_id: int) -> int:
-    configured = ctx.workspace.capture_settings().custom_designs.processing_profile_id
-    if configured is not None:
-        return configured
-    found = find_processing_profile(client.processing_profiles(shop_id))
-    return found.readiness_state_id if found is not None else UNSET_PROCESSING_PROFILE
 
 
 class ProductionPartnerDroppedError(UserFacingError):

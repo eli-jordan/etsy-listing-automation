@@ -114,6 +114,15 @@ each order gets and the proof mockup. Every other listing is a stock listing.
 _Avoid_: personalised listing (Etsy's personalization is only the questions),
 template listing
 
+**Etsy settings**:
+The shop resources a listing names rather than numbers: its shipping profile,
+return policy, production partner, shop section and, for a custom listing, the
+processing profile. Deploy resolves them to the shop's ids in one place, and a
+name the shop lacks refuses the stage with the same reason whichever stage
+asked.
+_Avoid_: shop catalog (the cached lookups behind it), listing defaults (only
+the `shop.yaml` half)
+
 **Garment shape**:
 What a garment is on Etsy when a custom listing sells it: its category, its
 size and colour variation properties, its attributes, its SKU and its stock

@@ -14,7 +14,6 @@ from typing import override
 
 from pydantic import BaseModel, ConfigDict
 
-from etsy_listings.core.clients.etsy.listings import ensure_processing_profile
 from etsy_listings.core.clients.etsy.models import Inventory
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.engine.change import Change, Drift, FieldChange, PriceChange, Verdict
@@ -22,6 +21,7 @@ from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
 from etsy_listings.core.engine.stages import etsy_target
+from etsy_listings.core.engine.stages.etsy_settings import EtsySettings
 from etsy_listings.core.engine.stages.product_document import money
 from etsy_listings.core.garment_shape.cells import listing_cells
 from etsy_listings.core.garment_shape.facts import CellKey, GarmentShape
@@ -125,13 +125,7 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
         listing_id = etsy_target.require_etsy_listing_id(
             lock, to="write the custom listing's inventory"
         )
-        listing = client.get_listing(listing_id)
-        readiness = ctx.workspace.capture_settings().custom_designs.processing_profile_id
-        if readiness is None and listing is not None:
-            readiness = listing.readiness_state_id
-        if readiness is None:
-            shop_id = ctx.workspace.defaults.etsy.require_shop_id()
-            readiness = ensure_processing_profile(client, shop_id).readiness_state_id
+        readiness = EtsySettings.of(ctx).ensure_processing_profile(client.get_listing(listing_id))
         ctx.emit(f"writing {len(desired.inventory.offers)} offerings to Etsy listing {listing_id}")
         client.write_inventory(
             listing_id, inventory_write(desired.shape, desired.offers, readiness)
