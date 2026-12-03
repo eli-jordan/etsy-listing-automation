@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings, SettingsOutcome } from "../../api/workspaceSettings";
 import { SettingsPanel } from "./SettingsPanel";
+import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
 
 // ADR-0057 in the Admin page: the floor, the coupled saves and the notice.
 
@@ -27,6 +28,7 @@ const settings = (changes: Partial<WorkspaceSettings> = {}): WorkspaceSettings =
   default_weights: WEIGHTS,
   step_limit_minutes: 5,
   run_limit_minutes: 20,
+  ...CUSTOM_DESIGNS_FIELDS,
   ...changes,
 });
 const saved = (): SettingsOutcome => ({ kind: "saved", settings: settings({ revision: "s2" }) });

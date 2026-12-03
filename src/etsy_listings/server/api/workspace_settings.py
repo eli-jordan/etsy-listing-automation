@@ -24,6 +24,7 @@ from etsy_listings.server.api.schemas import (
     BuyerMessagesResponse,
     BuyerMessageTemplateBody,
     ListingOutsideBody,
+    ProcessingTime,
     SettingsSaveRefusal,
     TemplatePositionImpactRequest,
     TemplatePositionImpactResponse,
@@ -58,7 +59,9 @@ def _response(view: workspace_settings.SettingsView) -> WorkspaceSettingsRespons
         run_limit_minutes=view.settings.ai.run_limit_minutes,
         backup=view.settings.backup,
         custom_designs=view.settings.custom_designs,
-        custom_processing_days=CUSTOM_PROCESSING_DAYS,
+        custom_processing=ProcessingTime(
+            min_days=CUSTOM_PROCESSING_DAYS[0], max_days=CUSTOM_PROCESSING_DAYS[1]
+        ),
     )
 
 

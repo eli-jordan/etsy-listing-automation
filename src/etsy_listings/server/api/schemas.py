@@ -1037,6 +1037,13 @@ class ShopSaveRefusal(ApiModel):
     field_errors: dict[str, str] = Field(default_factory=dict)
 
 
+class ProcessingTime(ApiModel):
+    """In business days."""
+
+    min_days: int
+    max_days: int
+
+
 class WorkspaceSettingsResponse(ApiModel):
     revision: str
     template_positions: TemplatePositionLimits
@@ -1053,9 +1060,9 @@ class WorkspaceSettingsResponse(ApiModel):
     backup: BackupSettings | None = None
     """The ``backup:`` block; ``None`` while backups are off."""
     custom_designs: CustomDesignsSettings
-    custom_processing_days: tuple[int, int]
-    """The made-to-order processing time custom listings deploy with, in business days. Fixed
-    by the app, so the Custom designs panel shows it without editing it."""
+    custom_processing: ProcessingTime
+    """The made-to-order processing time custom listings deploy with. Fixed by the app, so the
+    Custom designs panel shows it without editing it."""
 
 
 class WorkspaceSettingsChanges(ApiModel):

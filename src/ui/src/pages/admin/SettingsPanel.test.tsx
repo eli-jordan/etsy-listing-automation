@@ -4,6 +4,7 @@ import { StrictMode } from "react";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings, SettingsOutcome } from "../../api/workspaceSettings";
 import { SettingsPanel } from "./SettingsPanel";
+import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
 
 const DEFAULTS = {
   reviews: 30,
@@ -26,6 +27,7 @@ const initial = (weights = DEFAULTS): WorkspaceSettings => ({
   default_weights: DEFAULTS,
   step_limit_minutes: 5,
   run_limit_minutes: 20,
+  ...CUSTOM_DESIGNS_FIELDS,
 });
 const saved = (changes: Partial<WorkspaceSettings> = {}): SettingsOutcome => ({
   kind: "saved",

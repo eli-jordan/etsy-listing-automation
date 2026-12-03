@@ -6743,6 +6743,16 @@ export interface components {
       y: number;
     };
     /**
+     * ProcessingTime
+     * @description In business days.
+     */
+    ProcessingTime: {
+      /** Max Days */
+      max_days: number;
+      /** Min Days */
+      min_days: number;
+    };
+    /**
      * ProductSnapshot
      * @description Domain facts for the before/after review: every variant on each
      *     side, unchanged ones included -- a ``Plan`` carries only what changed, and
@@ -8426,11 +8436,10 @@ export interface components {
       concurrency: number;
       custom_designs: components["schemas"]["CustomDesignsSettings"];
       /**
-       * Custom Processing Days
-       * @description The made-to-order processing time custom listings deploy with, in business days. Fixed
-       *     by the app, so the Custom designs panel shows it without editing it.
+       * @description The made-to-order processing time custom listings deploy with. Fixed by the app, so the
+       *     Custom designs panel shows it without editing it.
        */
-      custom_processing_days: [number, number];
+      custom_processing: components["schemas"]["ProcessingTime"];
       /** Default Weights */
       default_weights: {
         [key: string]: number;

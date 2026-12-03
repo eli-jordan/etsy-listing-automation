@@ -9122,6 +9122,25 @@
         "title": "PrintifyPlacement",
         "type": "object"
       },
+      "ProcessingTime": {
+        "description": "In business days.",
+        "properties": {
+          "max_days": {
+            "title": "Max Days",
+            "type": "integer"
+          },
+          "min_days": {
+            "title": "Min Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min_days",
+          "max_days"
+        ],
+        "title": "ProcessingTime",
+        "type": "object"
+      },
       "ProductSnapshot": {
         "description": "Domain facts for the before/after review: every variant on each\nside, unchanged ones included -- a ``Plan`` carries only what changed, and\nthe comparison needs the whole matrix to draw a price table from.",
         "properties": {
@@ -12995,20 +13014,9 @@
           "custom_designs": {
             "$ref": "#/components/schemas/CustomDesignsSettings"
           },
-          "custom_processing_days": {
-            "description": "The made-to-order processing time custom listings deploy with, in business days. Fixed\nby the app, so the Custom designs panel shows it without editing it.",
-            "maxItems": 2,
-            "minItems": 2,
-            "prefixItems": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "integer"
-              }
-            ],
-            "title": "Custom Processing Days",
-            "type": "array"
+          "custom_processing": {
+            "$ref": "#/components/schemas/ProcessingTime",
+            "description": "The made-to-order processing time custom listings deploy with. Fixed by the app, so the\nCustom designs panel shows it without editing it."
           },
           "default_weights": {
             "additionalProperties": {
@@ -13060,7 +13068,7 @@
           "step_limit_minutes",
           "run_limit_minutes",
           "custom_designs",
-          "custom_processing_days"
+          "custom_processing"
         ],
         "title": "WorkspaceSettingsResponse",
         "type": "object"

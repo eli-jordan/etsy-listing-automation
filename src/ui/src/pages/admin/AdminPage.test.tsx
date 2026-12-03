@@ -17,6 +17,7 @@ import type { BackupStatus } from "../../api/backup";
 import { BackupStatusProvider } from "../../shell/BackupStatusProvider";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
 import { AdminPage } from "./AdminPage";
+import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
 
 /* Admin plan, PR 3: the Shop tab against a mocked HTTP surface. Each save
    is revision-checked server-side; these tests prove what the page sends,
@@ -138,6 +139,7 @@ beforeEach(() => {
     default_weights: weights,
     step_limit_minutes: 5,
     run_limit_minutes: 20,
+    ...CUSTOM_DESIGNS_FIELDS,
   });
   vi.spyOn(settingsApi, "getModelCatalogs").mockResolvedValue({
     cache_seconds: 1800,

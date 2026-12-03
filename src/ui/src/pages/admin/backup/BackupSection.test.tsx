@@ -17,6 +17,7 @@ import {
   hoursFromNow,
 } from "../../../test/backup";
 import { AdminPage } from "../AdminPage";
+import { CUSTOM_DESIGNS_FIELDS } from "../../../test/customDesigns";
 
 /* Workspace-backup plan, PR 6: Admin › Settings › Backup against a mocked
    HTTP surface (interactions, *Status and history*, *Set up and Setup*,
@@ -39,6 +40,7 @@ function workspace(backup?: WorkspaceSettings["backup"]): WorkspaceSettings {
     default_weights: weights,
     step_limit_minutes: 5,
     run_limit_minutes: 20,
+    ...CUSTOM_DESIGNS_FIELDS,
     ...(backup && { backup }),
   };
 }

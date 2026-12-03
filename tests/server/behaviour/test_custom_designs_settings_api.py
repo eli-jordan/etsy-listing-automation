@@ -32,7 +32,7 @@ def test_the_section_reads_with_its_defaults_and_the_processing_time(client: Tes
     assert (custom["reply_within_hours"], custom["print_anyway_after_hours"]) == (24, 48)
     assert custom["providers"] == ["kie", "kittl"]
     assert custom["upscaler"]["model"] == "realesrgan-x4plus"
-    assert body["custom_processing_days"] == [3, 7]
+    assert body["custom_processing"] == {"min_days": 3, "max_days": 7}
 
 
 def test_a_save_writes_only_the_values_it_changes(client: TestClient, workspace_root: Path) -> None:
