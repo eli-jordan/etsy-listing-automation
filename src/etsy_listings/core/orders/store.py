@@ -18,6 +18,7 @@ from typing import BinaryIO, Final
 from pydantic import ValidationError
 
 from etsy_listings.core.errors import MissingError
+from etsy_listings.core.orders.events import StatusChanged
 from etsy_listings.core.orders.model import SCHEMA, Event, Order
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -153,7 +154,8 @@ class OrderStore:
 
 
 def _check_status_event(order: Order, event: Event) -> None:
-    if event.kind != "status" or event.payload.get("to") != order.status:
+    body = event.body
+    if not isinstance(body, StatusChanged) or body.to != order.status:
         raise StatusWriteError(
             f"order {order.receipt}: a {order.status} snapshot needs a status event to it"
         )

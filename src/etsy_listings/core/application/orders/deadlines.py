@@ -18,6 +18,7 @@ from typing import Final
 from etsy_listings.core.application.orders.messages import draft
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.events import Drafted
 from etsy_listings.core.orders.model import new_event
 from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs
 from etsy_listings.core.orders.store import OrderStore
@@ -77,5 +78,5 @@ def _pass(store: OrderStore, receipt: int, deadline: Deadline, now: datetime) ->
         if text is None:
             filled += f" The {kind} template couldn't be filled; check Settings → Buyer messages."
         store.append(
-            receipt, new_event("app", now, title=title, detail=filled, drafted=kind, text=text)
+            receipt, new_event(Drafted(title=title, detail=filled, drafted=kind, text=text), now)
         )

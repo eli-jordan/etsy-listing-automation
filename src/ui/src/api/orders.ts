@@ -11,6 +11,7 @@ export type OrderMockup = components["schemas"]["OrderMockup"];
 export type OrderStatus = OrderRow["status"];
 export type OrderTone = OrderRow["tone"];
 export type BuyerReading = components["schemas"]["BuyerReading"];
+export type TimelineEntry = components["schemas"]["TimelineEntry"];
 export type OrderVersion = components["schemas"]["Version"];
 export type NextCard = components["schemas"]["NextCard"];
 export type NextAction = components["schemas"]["NextAction"];

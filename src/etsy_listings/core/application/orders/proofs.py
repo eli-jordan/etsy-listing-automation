@@ -12,13 +12,14 @@ from __future__ import annotations
 import shutil
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field
 
-from etsy_listings.core.application.orders.replies import known_message_ids
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.custom_listing import ProofMockup
 from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.events import SellerMessage, Warned
+from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
@@ -57,44 +58,47 @@ def record_sent(workspace: Workspace, sent: SentMessage, *, at: datetime) -> Sen
     when = sent.at or at
     with store.lock(receipt):
         order = store.require(receipt)
-        if sent.message_id in known_message_ids(store, receipt):
+        if sent.message_id in OrderLog(store.events(receipt)).known_message_ids():
             return Sent(status=order.status, proof=None, duplicate=True)
-        payload: dict[str, JsonValue] = {"message_id": sent.message_id, "text": sent.text}
-        if sent.kind is not None:
-            payload["message"] = sent.kind
         try:
-            order, proof = _apply(workspace, store, order, sent, when=when, payload=payload)
+            order, proof = _apply(workspace, store, order, sent, when=when)
         except transitions.TransitionRefusedError as refused:
             # The message went out on Etsy whatever the order's status, so it is recorded;
             # refusing it would leave the extension re-reporting it on every capture.
             proof = None
-            store.append(
-                receipt, new_event("warning", when, title=_UNEXPECTED, detail=str(refused))
-            )
-        store.append(receipt, new_event("seller_message", when, **payload))
+            store.append(receipt, new_event(Warned(title=_UNEXPECTED, detail=str(refused)), when))
+        store.append(receipt, new_event(_said(sent, order, proof), when))
         return Sent(status=order.status, proof=proof, duplicate=False)
+
+
+def _said(sent: SentMessage, order: Order, proof: int | None) -> SellerMessage:
+    """The timeline's line: the template it filled, and the proof it recorded."""
+    if proof is not None:
+        version = order.proofs_sent[-1].version
+        return SellerMessage(
+            message_id=sent.message_id,
+            text=sent.text,
+            message=sent.kind,
+            proof=proof,
+            versions=[version],
+        )
+    if sent.kind is not None:
+        return SellerMessage(message_id=sent.message_id, text=sent.text, message=sent.kind)
+    return SellerMessage(message_id=sent.message_id, text=sent.text)
 
 
 _UNEXPECTED = "Sent a message the order wasn't waiting for"
 
 
-def _apply(  # noqa: PLR0913 -- the send, the order it lands on, and where it is recorded
-    workspace: Workspace,
-    store: OrderStore,
-    order: Order,
-    sent: SentMessage,
-    *,
-    when: datetime,
-    payload: dict[str, JsonValue],
+def _apply(
+    workspace: Workspace, store: OrderStore, order: Order, sent: SentMessage, *, when: datetime
 ) -> tuple[Order, int | None]:
-    """Move the order as the sent message says; ``payload`` gains the proof it recorded."""
+    """Move the order as the sent message says, with the ``n`` of the proof it recorded."""
     receipt = sent.receipt
     if sent.kind in PROOF_KINDS:
         settings = workspace.capture_settings().custom_designs
         order = transitions.proof_sent(store, receipt, at=when, settings=settings)
-        proof = _keep_proof(workspace, order, sent, when)
-        payload |= {"proof": proof, "versions": [order.proofs_sent[-1].version]}
-        return order, proof
+        return order, _keep_proof(workspace, order, sent, when)
     if sent.kind == "reminder":
         return transitions.reminder_sent(store, receipt, at=when), None
     if sent.kind is None and transitions.allows(order, "question_answered"):

@@ -1,4 +1,4 @@
-import type { NextCard, OrderEvent, OrderPage, OrderRow } from "../api/orders";
+import type { NextCard, OrderEvent, OrderPage, OrderRow, TimelineEntry } from "../api/orders";
 
 type Presentation = OrderPage["presentation"];
 type DesignTools = Presentation["tools"];
@@ -31,6 +31,27 @@ export function orderEvent(
   id = `${kind}-${at}`,
 ): OrderEvent {
   return { id, at, kind, payload };
+}
+
+/** A timeline entry as the server presents it: from the app unless `overrides` say who. */
+export function timelineEntry(
+  kind: TimelineEntry["kind"],
+  overrides: Partial<TimelineEntry> = {},
+  at = "2026-12-02T14:00:00Z",
+): TimelineEntry {
+  return {
+    id: overrides.id ?? `${kind}-${at}`,
+    at,
+    kind,
+    who: "App",
+    icon: "app",
+    at_checkout: false,
+    hidden: false,
+    versions: [],
+    photos: [],
+    reading: null,
+    ...overrides,
+  };
 }
 
 export function nextCard(overrides: Partial<NextCard> = {}): NextCard {
@@ -130,7 +151,7 @@ export function orderPage(
     presentation: presentation(),
     stages: ["Photo", "Proof", "Buyer approval", "Printing", "Shipped"],
     timeline: [],
-    readings: {},
+    entries: [],
     change_request: "",
     runs: [],
     editor: {

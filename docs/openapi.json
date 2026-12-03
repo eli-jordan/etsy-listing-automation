@@ -2594,6 +2594,7 @@
         "type": "object"
       },
       "BuyerReading": {
+        "additionalProperties": false,
         "description": "How a buyer message reads now: the seller's last *Not right?*, else the classify run's\nreading.",
         "properties": {
           "action": {
@@ -4277,6 +4278,25 @@
           "cost"
         ],
         "title": "EditorModel",
+        "type": "object"
+      },
+      "EntryPhoto": {
+        "additionalProperties": false,
+        "properties": {
+          "alt": {
+            "title": "Alt",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "alt"
+        ],
+        "title": "EntryPhoto",
         "type": "object"
       },
       "EtsyActivateStagePlanDTO": {
@@ -7996,6 +8016,13 @@
           "editor": {
             "$ref": "#/components/schemas/DesignEditorFacts"
           },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
           "listing_mockup": {
             "anyOf": [
               {
@@ -8018,13 +8045,6 @@
             },
             "title": "Questions",
             "type": "array"
-          },
-          "readings": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/BuyerReading"
-            },
-            "title": "Readings",
-            "type": "object"
           },
           "runs": {
             "items": {
@@ -8056,7 +8076,7 @@
           "presentation",
           "stages",
           "timeline",
-          "readings",
+          "entries",
           "change_request",
           "runs",
           "editor"
@@ -13412,6 +13432,138 @@
           "status"
         ],
         "title": "TemplateSummary",
+        "type": "object"
+      },
+      "TimelineEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "at_checkout": {
+            "default": false,
+            "title": "At Checkout",
+            "type": "boolean"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "hidden": {
+            "default": false,
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "icon": {
+            "enum": [
+              "buyer",
+              "seller",
+              "etsy",
+              "app",
+              "warning"
+            ],
+            "title": "Icon",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "order",
+              "buyer_message",
+              "seller_message",
+              "app",
+              "agent_run",
+              "warning",
+              "status",
+              "changed"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "photos": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/EntryPhoto"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BuyerReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Versions",
+            "type": "array"
+          },
+          "who": {
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "kind",
+          "who",
+          "icon"
+        ],
+        "title": "TimelineEntry",
         "type": "object"
       },
       "Tracking": {

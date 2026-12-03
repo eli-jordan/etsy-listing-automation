@@ -50,8 +50,8 @@ from etsy_listings.core.config.settings import (
     TemplatePositionLimits,
 )
 from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
-from etsy_listings.core.orders.transitions import Classification
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 

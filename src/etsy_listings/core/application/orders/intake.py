@@ -31,6 +31,7 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
 )
 from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.events import BuyerMessage, OrderPlaced, Warned
 from etsy_listings.core.orders.model import Event, Order, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import intake_event
@@ -252,7 +253,7 @@ class _Intake:
             return "cancelled"
         events = self.store.events(order.receipt)
         if not any(event.payload.get("title") == _TOO_LATE for event in events):
-            self.store.append(order.receipt, new_event("warning", self.at, title=_TOO_LATE))
+            self.store.append(order.receipt, new_event(Warned(title=_TOO_LATE), self.at))
         return "unchanged"
 
     def take_in(self, receipt: Receipt, items: Sequence[_Item]) -> Outcome:
@@ -308,18 +309,16 @@ class _Intake:
         events = [_placed(order, answers.photos)]
         if receipt.message_from_buyer:
             text = receipt.message_from_buyer
-            events.append(new_event("buyer_message", order.ordered_at, text=text, at_checkout=True))
+            events.append(new_event(BuyerMessage(text=text, at_checkout=True), order.ordered_at))
         if answers.unmatched:
             title = "Answers that match none of the listing's questions"
-            events.append(
-                new_event("warning", self.at, title=title, unmatched=[*answers.unmatched])
-            )
+            events.append(new_event(Warned(title=title, unmatched=[*answers.unmatched]), self.at))
         if others := items[1:]:
             title = "More custom items on this receipt than this order designs"
             extra: list[JsonValue] = [
                 {"listing": item.name, "transaction": t.transaction_id} for t, item in others
             ]
-            events.append(new_event("warning", self.at, title=title, items=extra))
+            events.append(new_event(Warned(title=title, items=extra), self.at))
         return events
 
     def _photo_count(self, receipt: int) -> int:
@@ -368,15 +367,14 @@ class _Answers:
 
 def _placed(order: Order, photos: int) -> Event:
     """interactions.md, *Timeline*: Order placed shows the variant, photo count and answers."""
-    return new_event(
-        "order",
-        order.ordered_at,
+    placed = OrderPlaced(
         title="Order placed",
         colour=order.variant.colour,
         size=order.variant.size,
         photos=photos,
         answers=dict(order.answers),
     )
+    return new_event(placed, order.ordered_at)
 
 
 def _ship_by(transaction: Transaction) -> datetime | None:

@@ -22,6 +22,8 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import BEFORE_ON_HOLD, PrintifyOrderClient
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.orders import Order, OrderStore, Tracking, new_event, transitions
+from etsy_listings.core.orders.events import AppNote, Warned
+from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -101,7 +103,7 @@ class _Follow:
             tracking = Tracking(number=shipment.number, carrier=carrier)
             order = transitions.shipment(self.store, order.receipt, tracking=tracking, at=self.at)
             note = f"Sent tracking {shipment.number} ({carrier}) to Etsy, which emailed the buyer."
-            self.store.append(order.receipt, new_event("app", self.at, note=note))
+            self.store.append(order.receipt, new_event(AppNote(note=note), self.at))
         return order
 
     def _posted(self, order: Order, number: str, carrier: str) -> bool:
@@ -118,9 +120,8 @@ class _Follow:
         return True
 
     def _warn_once(self, order: Order, title: str) -> None:
-        events = self.store.events(order.receipt)
-        if not any(e.kind == "warning" and e.payload.get("title") == title for e in events):
-            self.store.append(order.receipt, new_event("warning", self.at, title=title))
+        if not OrderLog(self.store.events(order.receipt)).warned(title):
+            self.store.append(order.receipt, new_event(Warned(title=title), self.at))
 
 
 def _refused(exc: EtsyApiError) -> bool:

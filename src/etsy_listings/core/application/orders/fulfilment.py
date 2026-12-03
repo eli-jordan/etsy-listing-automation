@@ -26,8 +26,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from pydantic import JsonValue
-
 from etsy_listings.core.application.orders.printify_orders import (
     PrintifyFulfilment,
     cancel_printify_order,
@@ -40,6 +38,7 @@ from etsy_listings.core.imaging.checks import print_file_problems, print_gate_pr
 from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.imaging.realesrgan import UpscaleError, Upscaler
 from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders.events import AppNote
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -110,7 +109,7 @@ def make_print_file(
     else:
         candidate.replace(printed)
         note = "The app upscaled and cut out the approved design; the print file passed its checks."
-    store.append(receipt, new_event("app", at, note=note))
+    store.append(receipt, new_event(AppNote(note=note), at))
     return transitions.print_file_ready(store, receipt, at=at)
 
 
@@ -168,7 +167,7 @@ def supply_print_file(workspace: Workspace, receipt: int, image: bytes, *, at: d
         version = _print_file_blocked(store.require(receipt))
         save_supplied_print_file(workspace, receipt, image, version)
         note = f"You supplied a print file for {version}."
-        store.append(receipt, new_event("app", at, note=note))
+        store.append(receipt, new_event(AppNote(note=note), at))
     return recheck_supplied(workspace, receipt, at=at)
 
 
@@ -198,8 +197,8 @@ def print_anyway(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
         moved = transitions.print_anyway(store, receipt, at=at)
         shutil.copyfile(failed, folder / layout.ORDER_PRINT_FILE)
         note = "Printed anyway: you sent the print file to Printify without passing its checks."
-        payload: dict[str, JsonValue] = {"note": note, "override": True, "problems": [*problems]}
-        store.append(receipt, new_event("app", at, **payload))
+        overridden = AppNote(note=note, override=True, problems=[*problems])
+        store.append(receipt, new_event(overridden, at))
         return moved
 
 

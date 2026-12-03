@@ -8,7 +8,7 @@ import type { OrderPage as Page, OrderRun, OrderStreamEvent } from "../api/order
 import type { EventStreamOptions } from "../api/sse";
 import * as settingsApi from "../api/workspaceSettings";
 import { createLiveRenderer } from "./editor/positions/liveRenderer";
-import { NOW, orderEvent, orderPage, presentation } from "../test/orders";
+import { NOW, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import type { TemplateSummary } from "../types";
 import { OrderPage } from "./OrderPage";
 
@@ -82,20 +82,24 @@ function revision(over: Parameters<typeof orderPage>[0] = {}, tools: Tools = {})
       ...over,
     },
     {
-      timeline: [
-        orderEvent(
+      entries: [
+        timelineEntry(
           "buyer_message",
-          { text: "Just ordered! That's Pepper." },
+          { who: "Marco", icon: "buyer", message: "Just ordered! That's Pepper." },
           "2026-12-01T11:00:00Z",
         ),
-        orderEvent(
+        timelineEntry(
           "buyer_message",
-          { text: "Can her eyes be greener like the photo?", classification: "changes" },
+          {
+            id: "ask",
+            who: "Marco",
+            icon: "buyer",
+            message: "Can her eyes be greener like the photo?",
+            reading: { classification: "changes", action: null },
+          },
           "2026-12-02T12:00:00Z",
-          "ask",
         ),
       ],
-      readings: { ask: { classification: "changes", action: null } },
       change_request: "Can her eyes be greener like the photo?",
       presentation: presentation({
         label: "Review revision",
@@ -527,15 +531,14 @@ describe("Not right?", () => {
       {},
       // The server appends the re-run naming the message; the chip shows the latest.
     );
-    rerun.timeline = [
-      ...page.timeline,
-      orderEvent(
-        "app",
-        { reclassified: "ask", classification: "question", note: "Re-run as Question." },
-        "2026-12-02T14:50:00Z",
+    rerun.entries = [
+      ...page.entries.map((e) =>
+        e.id === "ask"
+          ? { ...e, reading: { classification: "question" as const, action: null } }
+          : e,
       ),
+      timelineEntry("app", { title: "Re-run as Question." }, "2026-12-02T14:50:00Z"),
     ];
-    rerun.readings = { ask: { classification: "question", action: null } };
     const reclassify = vi
       .spyOn(ordersApi, "reclassifyMessage")
       .mockResolvedValue({ kind: "done", page: rerun });

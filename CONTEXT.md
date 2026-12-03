@@ -120,6 +120,13 @@ workspace from intake until it ships and is closed. Its status changes only
 through the app's transition table.
 _Avoid_: job, request, ticket
 
+**Order log**:
+A custom order's `events.jsonl`: everything that happened to it, oldest first,
+one typed event a line (a status change, a message either way, a design run's
+step, a reading of a reply, a warning). It is only appended to; a correction is
+a new event. The order page's timeline is the log as the seller reads it.
+_Avoid_: history, activity, events (the code's word for the lines)
+
 **Version**:
 One design image a design run added to a custom order, with the model that made
 it, the agent's verdict and any warning. A version is never changed; an edit

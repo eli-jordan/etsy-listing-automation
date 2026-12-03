@@ -9,15 +9,14 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Final
 
-from pydantic import JsonValue
-
 from etsy_listings.core.application.orders.design_runs import follow_up_reply, request_run
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.events import Changed, Classification, ReplyReclassified
+from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.model import Event, Order, OrderMockup, new_event
 from etsy_listings.core.orders.runs import RunRecord
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.orders.transitions import Classification
 
 
 class MockupLockedError(ConflictError):
@@ -48,7 +47,7 @@ def set_mockup(
         before = store.require(receipt)
         after = store.update(receipt, change)
         if after.mockup != before.mockup:
-            store.append(receipt, new_event("changed", at, what="mockup"))
+            store.append(receipt, new_event(Changed(what="mockup"), at))
         return after
 
 
@@ -83,15 +82,17 @@ def reclassify(
     not the agent (technical design, *Jobs*). The log is append-only, so the new
     classification is an ``app`` event naming the message; the timeline shows the latest."""
     with store.lock(receipt):
-        events = store.events(receipt)
-        found = next((e for e in events if e.id == message), None)
+        log = OrderLog(store.events(receipt))
+        found = log.buyer_message(message)
         if found is None:
-            raise MessageMissingError(receipt, message)
-        if found.kind != "buyer_message":
-            raise NotABuyerMessageError(found)
+            other = next((e for e in log.events if e.id == message), None)
+            if other is None:
+                raise MessageMissingError(receipt, message)
+            raise NotABuyerMessageError(other)
         settings = store.workspace.capture_settings().custom_designs
         note = f"Re-run as {_SHOWN[classification]}."
-        notes = _text(found)
+        notes = found.body.text
+        before = log.reading(found)
         try:
             order = transitions.reply_classified(
                 store, receipt, classification=classification, at=at, settings=settings
@@ -103,19 +104,21 @@ def reclassify(
             note = f"Marked as {_SHOWN[classification]}. Nothing changed: the order is {status}."
         else:
             follow_up_reply(store.workspace, order, classification, notes=notes, at=at)
-        kept: dict[str, JsonValue] = {"change_notes": notes} if classification == "changes" else {}
-        store.append(
-            receipt,
-            new_event(
-                "app",
-                at,
+        previous = before.classification if before else None
+        rerun = (
+            ReplyReclassified(
                 reclassified=message,
                 classification=classification,
-                previous=_classification(found, events),
+                previous=previous,
                 note=note,
-                **kept,
-            ),
+                change_notes=notes,
+            )
+            if classification == "changes"
+            else ReplyReclassified(
+                reclassified=message, classification=classification, previous=previous, note=note
+            )
         )
+        store.append(receipt, new_event(rerun, at))
         return store.require(receipt)
 
 
@@ -128,53 +131,5 @@ def make_extra_revision(store: OrderStore, receipt: int, *, at: datetime) -> Run
             raise transitions.TransitionRefusedError(
                 receipt, "make_it_anyway", order.status, "no extra revision is waiting"
             )
-        notes = change_notes(store.events(receipt))
+        notes = OrderLog(store.events(receipt)).change_notes()
         return request_run(store.workspace, receipt, job="edit", notes=notes, at=at)
-
-
-def change_notes(events: list[Event]) -> str:
-    """The notes the latest change request's edit works from: what its classification kept, or,
-    on an order classified before they were kept, the buyer's own words."""
-    readings = [e for e in events if e.kind == "app" and e.payload.get("classification")]
-    latest = readings[-1] if readings else None
-    if latest is None or latest.payload.get("classification") != "changes":
-        return ""
-    kept = latest.payload.get("change_notes")
-    if isinstance(kept, str):
-        return kept
-    return "\n\n".join(_text(e) for e in events if _reads(latest, e)).strip()
-
-
-def _reads(reading: Event, message: Event) -> bool:
-    if message.kind != "buyer_message":
-        return False
-    if reading.payload.get("reclassified") == message.id:
-        return True
-    etsy_id = message.payload.get("message_id")
-    return etsy_id is not None and _names(reading.payload.get("classified"), etsy_id)
-
-
-def _text(message: Event) -> str:
-    text = message.payload.get("text")
-    return text if isinstance(text, str) else ""
-
-
-def _classification(message: Event, events: list[Event]) -> JsonValue:
-    return latest_reading(message, events).get("classification")
-
-
-def latest_reading(message: Event, events: list[Event]) -> dict[str, JsonValue]:
-    """How a buyer message reads now: the seller's last re-run, else the classify run's
-    reading (an ``app`` event naming its Etsy message id), else what the message records."""
-    etsy_id = message.payload.get("message_id")
-    readings = [
-        e.payload
-        for e in events
-        if e.payload.get("reclassified") == message.id
-        or (etsy_id is not None and _names(e.payload.get("classified"), etsy_id))
-    ]
-    return readings[-1] if readings else message.payload
-
-
-def _names(classified: JsonValue, etsy_id: JsonValue) -> bool:
-    return isinstance(classified, list) and etsy_id in classified

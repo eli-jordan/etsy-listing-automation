@@ -21,6 +21,7 @@ from pydantic import JsonValue
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.errors import ConflictError
+from etsy_listings.core.orders.events import Classification, StatusChanged
 from etsy_listings.core.orders.model import (
     STATUSES,
     BlockCause,
@@ -37,8 +38,6 @@ from etsy_listings.core.orders.model import (
 from etsy_listings.core.orders.store import OrderStore
 
 RunJob = Literal["photo-check", "generate", "edit"]
-Classification = Literal["approval", "changes", "question", "note"]
-"""interactions, *Timeline*: Approval, Changes requested, Question, Note (no reply needed)."""
 Deadline = Literal["reminder", "print_anyway"]
 PrintifyStatus = Literal["on_hold", "in_production"]
 
@@ -538,6 +537,5 @@ def _move(
 def _status_event(
     at: datetime, source: Status | None, order: Order, trigger: str, detail: dict[str, JsonValue]
 ) -> Event:
-    return new_event(
-        "status", at, **{"from": source, "to": order.status, "trigger": trigger}, **detail
-    )
+    changed = {"from": source, "to": order.status, "trigger": trigger, **detail}
+    return new_event(StatusChanged.model_validate(changed), at)

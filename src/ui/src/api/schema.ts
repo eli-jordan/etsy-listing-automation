@@ -4994,6 +4994,13 @@ export interface components {
       /** Id */
       id: string;
     };
+    /** EntryPhoto */
+    EntryPhoto: {
+      /** Alt */
+      alt: string;
+      /** Path */
+      path: string;
+    };
     /**
      * EtsyActivateStagePlanDTO
      * @description Only in a run that asked to publish drafts (``publishing_pipeline``).
@@ -6624,15 +6631,13 @@ export interface components {
       /** Colour Slug */
       colour_slug: string;
       editor: components["schemas"]["DesignEditorFacts"];
+      /** Entries */
+      entries: components["schemas"]["TimelineEntry"][];
       listing_mockup: components["schemas"]["ProofMockup"] | null;
       order: components["schemas"]["Order"];
       presentation: components["schemas"]["Presentation"];
       /** Questions */
       questions: components["schemas"]["OrderQuestion"][];
-      /** Readings */
-      readings: {
-        [key: string]: components["schemas"]["BuyerReading"];
-      };
       /** Runs */
       runs: components["schemas"]["OrderRun"][];
       /** Stages */
@@ -8983,6 +8988,65 @@ export interface components {
        *     boxes are in, not the downscaled preview's; ``None`` with no photo yet.
        */
       width?: number | null;
+    };
+    /** TimelineEntry */
+    TimelineEntry: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /**
+       * At Checkout
+       * @default false
+       */
+      at_checkout: boolean;
+      /** Detail */
+      detail?: string | null;
+      /**
+       * Hidden
+       * @default false
+       */
+      hidden: boolean;
+      /**
+       * Icon
+       * @enum {string}
+       */
+      icon: "buyer" | "seller" | "etsy" | "app" | "warning";
+      /** Id */
+      id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "order"
+        | "buyer_message"
+        | "seller_message"
+        | "app"
+        | "agent_run"
+        | "warning"
+        | "status"
+        | "changed";
+      /** Link */
+      link?: string | null;
+      /** Message */
+      message?: string | null;
+      /**
+       * Photos
+       * @default []
+       */
+      photos: components["schemas"]["EntryPhoto"][];
+      reading?: components["schemas"]["BuyerReading"] | null;
+      /** Title */
+      title?: string | null;
+      /**
+       * Versions
+       * @default []
+       */
+      versions: string[];
+      /** Who */
+      who: string;
     };
     /**
      * Tracking

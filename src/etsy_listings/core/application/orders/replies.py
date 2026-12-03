@@ -13,12 +13,13 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field
 
-from etsy_listings.core.application.orders.attachments import wanted
 from etsy_listings.core.application.orders.design_runs import request_classify
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.model import Event, EventKind, new_event
+from etsy_listings.core.orders.events import BuyerMessage, SellerMessage
+from etsy_listings.core.orders.log import OrderLog
+from etsy_listings.core.orders.model import Event, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -56,14 +57,6 @@ class Captured(BaseModel):
     posts it. One a download missed is asked for again at the next capture."""
 
 
-def known_message_ids(store: OrderStore, receipt: int) -> set[str]:
-    return {
-        str(event.payload["message_id"])
-        for event in store.events(receipt)
-        if event.kind in ("buyer_message", "seller_message") and "message_id" in event.payload
-    }
-
-
 def capture_messages(
     workspace: Workspace, receipt: int, messages: list[CapturedMessage], *, at: datetime
 ) -> Captured:
@@ -72,7 +65,7 @@ def capture_messages(
     store = OrderStore(workspace)
     with store.lock(receipt):
         order = store.require(receipt)
-        known = known_message_ids(store, receipt)
+        known = OrderLog(store.events(receipt)).known_message_ids()
         firsts = {m.id: m for m in reversed(messages)}
         fresh = [m for m in messages if m.id not in known and firsts[m.id] is m]
         for message in fresh:
@@ -89,7 +82,7 @@ def capture_messages(
             ).id
         missing = [
             WantedAttachment(message_id=message_id, url=url)
-            for message_id, url in wanted(store.events(receipt))
+            for message_id, url in OrderLog(store.events(receipt)).missing_attachments()
         ]
         return Captured(
             recorded=[m.id for m in fresh],
@@ -100,10 +93,11 @@ def capture_messages(
 
 
 def _message_event(message: CapturedMessage, at: datetime) -> Event:
-    kind: EventKind = "buyer_message" if message.sender == "buyer" else "seller_message"
-    pictures: dict[str, JsonValue] = (
-        {"attachments": [*message.attachments]}
-        if message.attachments and message.sender == "buyer"
-        else {}
-    )
-    return new_event(kind, message.at or at, message_id=message.id, text=message.text, **pictures)
+    when = message.at or at
+    if message.sender == "seller":
+        return new_event(SellerMessage(message_id=message.id, text=message.text), when)
+    if message.attachments:
+        attached = [*message.attachments]
+        body = BuyerMessage(message_id=message.id, text=message.text, attachments=attached)
+        return new_event(body, when)
+    return new_event(BuyerMessage(message_id=message.id, text=message.text), when)

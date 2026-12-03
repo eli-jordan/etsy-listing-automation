@@ -267,9 +267,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
 function Context({ page }: { page: OrderPage }) {
   const { order } = page;
   const photo = buyerPhoto(order);
-  const said = page.timeline.filter(
-    (e) => e.kind === "buyer_message" && e.payload.at_checkout !== true,
-  );
+  const said = page.entries.filter((e) => e.kind === "buyer_message" && !e.at_checkout);
   const texts = page.questions.filter((q) => q.type === "text");
   return (
     <div className="ox-refs">
@@ -306,7 +304,7 @@ function Context({ page }: { page: OrderPage }) {
         {said.length > 0 ? (
           said.map((e) => (
             <p key={e.id} className="ox-tl__msg ox-tl__msg--buyer">
-              {typeof e.payload.text === "string" ? e.payload.text : ""}
+              {e.message ?? ""}
             </p>
           ))
         ) : (

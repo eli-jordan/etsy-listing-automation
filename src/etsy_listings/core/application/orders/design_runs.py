@@ -36,6 +36,7 @@ from etsy_listings.core.config.custom_designs import (
 from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.events import AgentRunStep, Classification, ReplyRead, Warned
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
     ACTIVE,
@@ -55,8 +56,8 @@ from etsy_listings.core.orders.runs import (
     update_run,
 )
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.orders.transitions import Classification, TransitionRefusedError
 from etsy_listings.core.orders.transitions import RunJob as DesignJob
+from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -294,14 +295,14 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
             raise SessionNotOpenedError(opened.error or "T3 Code didn't start the session.")
         thread = {"thread_id": opened.thread_id, "link": opened.link}
         record = update_run(workspace, record.id, lambda r: r.model_copy(update=thread))
-        payload: dict[str, JsonValue] = {
-            "run": record.id,
-            "job": job,
-            "outcome": "interactive",
-            "thread": opened.thread_id,
-            "link": opened.link,
-        }
-        store.append(receipt, new_event("agent_run", at, **payload))
+        opened_step = AgentRunStep(
+            run=record.id,
+            job=job,
+            outcome="interactive",
+            thread=opened.thread_id,
+            link=opened.link,
+        )
+        store.append(receipt, new_event(opened_step, at))
         return record
 
 
@@ -721,8 +722,7 @@ def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: dateti
     }
     ended = update_run(store.workspace, record.id, lambda r: r.model_copy(update=update))
     if result.outcome != "not_running":
-        event = new_event("agent_run", at, **_agent_run(ended, result))
-        store.append(record.order_receipt, event)
+        store.append(record.order_receipt, new_event(_agent_run(ended, result), at))
     try:
         _apply(store, ended, result, at)
     except TransitionRefusedError as refused:
@@ -796,11 +796,12 @@ def _apply_classify(store: OrderStore, record: RunRecord, result: ThreadRun, at:
         store.append(
             record.order_receipt,
             new_event(
-                "warning",
+                Warned(
+                    title="Couldn't read the buyer's message",
+                    detail=f"{detail} Read it on the timeline and act on it from the Next card.",
+                    run=record.id,
+                ),
                 at,
-                title="Couldn't read the buyer's message",
-                detail=f"{detail} Read it on the timeline and act on it from the Next card.",
-                run=record.id,
             ),
         )
 
@@ -835,16 +836,24 @@ def apply_reply(  # noqa: PLR0913 -- the reply, how it reads, and what to change
             action = f"Nothing changed: the order is {order.status.replace('_', ' ')}"
         else:
             action = follow_up_reply(workspace, order, classification, notes=notes, at=at)
-        payload: dict[str, JsonValue] = {
-            "classified": list(messages),
-            "classification": classification,
-            "summary": summary,
-            "action": action,
-        }
-        if classification == "changes":
-            payload["change_notes"] = notes
-        store.append(receipt, new_event("app", at, **payload))
+        read = ReplyRead(
+            classified=list(messages), classification=classification, summary=summary, action=action
+        )
+        store.append(receipt, new_event(_keeping_notes(read, notes), at))
         return store.require(receipt)
+
+
+def _keeping_notes(read: ReplyRead, notes: str) -> ReplyRead:
+    """A change request's reading keeps the notes its edit works from."""
+    if read.classification != "changes":
+        return read
+    return ReplyRead(
+        classified=read.classified,
+        classification=read.classification,
+        summary=read.summary,
+        action=read.action,
+        change_notes=notes,
+    )
 
 
 def follow_up_reply(
@@ -866,9 +875,9 @@ def follow_up_reply(
     }[classification]
 
 
-def _agent_run(record: RunRecord, result: ThreadRun) -> dict[str, JsonValue]:
+def _agent_run(record: RunRecord, result: ThreadRun) -> AgentRunStep:
     """The timeline's Design agent run: the thread to open, what the run said and the
-    versions ``add-version`` saved."""
+    versions ``add-version`` saved. Only what the run gave is written."""
     payload: dict[str, JsonValue] = {
         "run": record.id,
         "job": record.job,
@@ -881,7 +890,7 @@ def _agent_run(record: RunRecord, result: ThreadRun) -> dict[str, JsonValue]:
         "log": [line.text for line in record.log] or None,
         "error": result.error,
     }
-    return {key: value for key, value in payload.items() if value is not None}
+    return AgentRunStep.model_validate({k: v for k, v in payload.items() if v is not None})
 
 
 def _output_text(output: JsonValue, key: str) -> str | None:
