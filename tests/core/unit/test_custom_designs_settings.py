@@ -21,7 +21,7 @@ def test_an_absent_or_empty_section_takes_the_defaults(text: str) -> None:
 
     assert (custom.reply_within_hours, custom.print_anyway_after_hours) == (24, 48)
     assert custom.free_revisions == 2
-    assert custom.extra_revision_price is None  # the drafted message says "a small fee"
+    assert str(custom.extra_revision_price) == "5.50"  # US dollars, the seller's choice
     assert custom.processing_profile_id is None
     assert (custom.design_runs.max_concurrent, custom.design_runs.timeout_minutes) == (10, 20)
     assert custom.design_runs.t3_project is None
@@ -65,12 +65,14 @@ custom_designs:
     assert custom.messages["proof"] == "common-copy/buyer-message-proof.md"
 
 
-def test_the_extra_revision_price_is_an_amount_in_the_shop_s_currency() -> None:
+def test_the_extra_revision_price_is_written_in_us_dollars_or_cleared() -> None:
     text = "custom_designs:\n  free_revisions: 3\n  extra_revision_price: 4.5\n"
 
     custom = Settings.from_text(PATH, text).custom_designs
 
     assert (custom.free_revisions, str(custom.extra_revision_price)) == (3, "4.5")
+    cleared = Settings.from_text(PATH, "custom_designs:\n  extra_revision_price: null\n")
+    assert cleared.custom_designs.extra_revision_price is None
 
 
 def test_printing_anyway_before_the_stated_reply_time_is_refused() -> None:

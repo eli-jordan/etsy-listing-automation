@@ -49,6 +49,8 @@ const MESSAGES: BuyerMessages = {
   ],
 };
 
+const PRICE = "Extra revision price (USD, quoted to the buyer)";
+
 let save: MockInstance<typeof api.saveSettings>;
 let saveMessage: MockInstance<typeof messagesApi.saveBuyerMessage>;
 beforeEach(() => {
@@ -103,30 +105,34 @@ it("saves a changed value when the field is left, and only that value", async ()
   );
 });
 
-it("saves the extra revision price in the shop's currency", async () => {
+it("saves the extra revision price, quoted to the buyer in US dollars", async () => {
   const panel = await open();
-  const field = within(panel).getByLabelText("Extra revision price (USD)");
-  expect(field).toHaveValue(null);
+  const field = within(panel).getByLabelText(PRICE);
+  expect(field).toHaveValue(5.5);
 
-  edit(field, "4.5");
+  edit(field, "7.25");
 
   await waitFor(() =>
-    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { extra_revision_price: 4.5 } }),
+    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { extra_revision_price: 7.25 } }),
   );
 });
 
-it("clears a saved extra revision price, so the message says a small fee", async () => {
-  const panel = await open(
-    settings({ custom_designs: { ...CUSTOM_DESIGNS, extra_revision_price: "5.00" } }),
-  );
-  const field = within(panel).getByLabelText("Extra revision price (USD)");
-  expect(field).toHaveValue(5);
+it("clears the extra revision price, so the message says a small fee", async () => {
+  const panel = await open();
 
-  edit(field, "");
+  edit(within(panel).getByLabelText(PRICE), "");
 
   await waitFor(() =>
     expect(save).toHaveBeenCalledWith("s1", { custom_designs: { extra_revision_price: null } }),
   );
+});
+
+it("shows a cleared extra revision price as empty", async () => {
+  const panel = await open(
+    settings({ custom_designs: { ...CUSTOM_DESIGNS, extra_revision_price: null } }),
+  );
+
+  expect(within(panel).getByLabelText(PRICE)).toHaveValue(null);
 });
 
 it("leaving a field unchanged saves nothing", async () => {
@@ -156,8 +162,8 @@ it.each([
   ["Generations per run", "2.5", "A whole number, 1 or more."],
   ["Spend per run ($)", "-1", "An amount of 0 or more."],
   ["Semi-transparent share (%)", "0", "More than 0 and at most 100."],
-  ["Extra revision price (USD)", "0", "An amount more than 0, with at most two decimals."],
-  ["Extra revision price (USD)", "4.999", "An amount more than 0, with at most two decimals."],
+  [PRICE, "0", "An amount more than 0, with at most two decimals."],
+  [PRICE, "4.999", "An amount more than 0, with at most two decimals."],
 ])("refuses %s of %s", async (label, value, message) => {
   const panel = await open();
 

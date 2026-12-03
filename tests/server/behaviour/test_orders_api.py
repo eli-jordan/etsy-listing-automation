@@ -512,6 +512,7 @@ def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
         "classification": "changes",
         "previous": "note",
         "note": "Re-run as Changes requested.",
+        "change_notes": "Could her eyes be greener?",
     }
 
 

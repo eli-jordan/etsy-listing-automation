@@ -5,7 +5,7 @@ a template for."""
 from __future__ import annotations
 
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Final, Literal, Self, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -86,6 +86,30 @@ class PrintFileSettings(BaseModel):
     style and still refuses a glow or a feathered edge."""
 
 
+DEFAULT_EXTRA_REVISION_PRICE: Final = Decimal("5.50")
+"""The seller's choice (docs/research/extra-revision-pricing-2026-12.md)."""
+NO_EXTRA_REVISION_PRICE: Final = "a small fee"
+
+
+def quoted_extra_revision_price(price: Decimal | None) -> str:
+    """``{extra_revision_price}``: always quoted to the buyer in US dollars, "$5.50"."""
+    return NO_EXTRA_REVISION_PRICE if price is None else f"${price:.2f}"
+
+
+USD_REFERENCE_RATES: Final[dict[str, Decimal]] = {"USD": Decimal(1), "NOK": Decimal("9.842")}
+"""Shop currency per US dollar, the ECB reference rate for 2026-12-02 (the pricing research).
+Only a reminder to the seller uses it, for the custom order Etsy prices in the shop's currency;
+nothing is charged at this rate."""
+
+
+def approximate_in_shop_currency(price: Decimal, currency: str) -> Decimal | None:
+    """``price`` in ``currency`` to the nearest 5, or ``None`` without a reference rate."""
+    rate = USD_REFERENCE_RATES.get(currency)
+    if rate is None:
+        return None
+    return (price * rate / 5).quantize(Decimal(1), rounding=ROUND_HALF_UP) * 5
+
+
 DesignProvider = Literal["kie", "kittl"]
 """Where the design agent generates: Kie.ai, or Kittl for the same model (P7)."""
 
@@ -102,9 +126,11 @@ class CustomDesignsSettings(BaseModel):
     free_revisions: int = Field(2, ge=0)
     """Revised proofs included. The first change request past them is still made; later ones
     wait on the seller as extra revision requests."""
-    extra_revision_price: Decimal | None = Field(None, gt=0, decimal_places=2)
-    """What another revision past the free one costs, in the shop's currency; the extra revision
-    price message says "a small fee" while it is unset."""
+    extra_revision_price: Decimal | None = Field(
+        DEFAULT_EXTRA_REVISION_PRICE, gt=0, decimal_places=2
+    )
+    """US dollars, whatever the shop's currency: what the buyer is quoted for a revision past the
+    free extra one. ``None`` quotes "a small fee"."""
     processing_profile_id: int | None = None
     """The 3 to 7 day processing profile, created once by the app."""
     design_runs: DesignRunSettings = Field(default_factory=DesignRunSettings)

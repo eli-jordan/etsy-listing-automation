@@ -5,7 +5,6 @@ the drafts the deadlines job made. Nothing rewrites the text."""
 from __future__ import annotations
 
 import re
-from decimal import Decimal
 from typing import Final
 
 from etsy_listings.core.application.buyer_messages import (
@@ -14,8 +13,11 @@ from etsy_listings.core.application.buyer_messages import (
     draft_buyer_message,
     reply_within_text,
 )
-from etsy_listings.core.config.currencies import ISO_4217_EXPONENT
-from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
+from etsy_listings.core.config.custom_designs import (
+    BuyerMessageKind,
+    CustomDesignsSettings,
+    quoted_extra_revision_price,
+)
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.orders.model import Event, Order, Status
 from etsy_listings.core.workspace.workspace import Workspace
@@ -43,7 +45,6 @@ def message_values(
     the proof being sent: a revised proof uses one."""
     listing = _listing(workspace, order.listing)
     used = order.revisions_used + (1 if kind in _REVISED_PROOFS else 0)
-    currency = workspace.defaults.etsy.currency
     return {
         "buyer_first_name": order.buyer_first_name,
         "subject_name": _subject_name(order, listing),
@@ -54,23 +55,13 @@ def message_values(
         "reply_within": reply_within_text(settings.reply_within_hours),
         "shop_name": workspace.defaults.etsy.shop_name,
         "photo_problem": order.photo_problem,
-        "extra_revision_price": extra_revision_price_text(settings.extra_revision_price, currency),
+        "extra_revision_price": quoted_extra_revision_price(settings.extra_revision_price),
     }
 
 
 _REVISED_PROOFS: Final[frozenset[BuyerMessageKind]] = frozenset(
     {"revised-proof", "extra-revised-proof"}
 )
-NO_EXTRA_REVISION_PRICE: Final = "a small fee"
-"""``{extra_revision_price}`` while the shop has set no price."""
-
-
-def extra_revision_price_text(price: Decimal | None, currency: str) -> str:
-    """``{extra_revision_price}``: "5.00 USD", in the currency's own decimals."""
-    if price is None:
-        return NO_EXTRA_REVISION_PRICE
-    places = ISO_4217_EXPONENT.get(currency, 2)
-    return f"{price:.{places}f} {currency}"
 
 
 _DRAFT_HOLDS: Final[dict[str, frozenset[Status]]] = {

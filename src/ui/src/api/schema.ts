@@ -1994,6 +1994,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/extra-revision": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Make Extra Revision
+     * @description **Make it anyway** on an extra revision request: queues the edit on the change notes the
+     *     buyer's request was classified with, as an automatic revision would.
+     */
+    post: operations["make_extra_revision_api_orders__receipt__extra_revision_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders/{receipt}/images/{path}/file": {
     parameters: {
       query?: never;
@@ -4535,10 +4556,11 @@ export interface components {
       design_runs?: components["schemas"]["DesignRunSettings"];
       /**
        * Extra Revision Price
-       * @description What another revision past the free one costs, in the shop's currency; the extra revision
-       *     price message says "a small fee" while it is unset.
+       * @description US dollars, whatever the shop's currency: what the buyer is quoted for a revision past the
+       *     free extra one. ``None`` quotes "a small fee".
+       * @default 5.50
        */
-      extra_revision_price?: string | null;
+      extra_revision_price: string | null;
       /**
        * Free Revisions
        * @description Revised proofs included. The first change request past them is still made; later ones
@@ -9065,11 +9087,6 @@ export interface components {
        *     computes that floor from ``providers`` as the seller edits.
        */
       run_limit_minutes: number;
-      /**
-       * Shop Currency
-       * @description ``shop.yaml``'s currency: what ``custom_designs.extra_revision_price`` is in.
-       */
-      shop_currency: string;
       /** Step Limit Minutes */
       step_limit_minutes: number;
       /** @description Current limits, including defaults. */
@@ -13146,6 +13163,55 @@ export interface operations {
       };
       /** @description No such custom order */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  make_extra_revision_api_orders__receipt__extra_revision_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["OrderPage"];
+        };
+      };
+      /** @description No such custom order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No extra revision request is waiting */
+      409: {
         headers: {
           [name: string]: unknown;
         };

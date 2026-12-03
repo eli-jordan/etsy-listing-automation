@@ -53,7 +53,7 @@ def _order(status: Status, **fields: object) -> Order:
 
 
 def _show(status: Status, **fields: object) -> Presentation:
-    return present(_order(status, **fields), SETTINGS)
+    return present(_order(status, **fields), SETTINGS, shop_currency="NOK")
 
 
 # Status → (label, group, stage, stage marked as a warning). interactions, *Order statuses*;
@@ -160,7 +160,7 @@ def test_the_first_extra_revision_follows_the_free_revisions_setting() -> None:
         "proof_ready", proofs_sent=[ProofSent(at=SENT, version="a")] * 2, revisions_used=1
     )
 
-    card = present(order, CustomDesignsSettings(free_revisions=1)).next
+    card = present(order, CustomDesignsSettings(free_revisions=1), shop_currency="NOK").next
 
     assert card.primary is not None
     assert card.primary.message == "extra-revised-proof"
@@ -172,9 +172,9 @@ def test_an_extra_revision_request_offers_reply_with_price_and_make_it_anyway() 
     assert card.title == "Lena asked for an extra revision"
     assert card.body == (
         "Lena has had 3 revisions, past the 2 free ones and the extra one at no cost, and asked "
-        "for another change. Reply with the price: the message says another revision costs a "
-        "small fee and that you'll send a custom order on Etsy to pay for it. Once Lena has "
-        "paid, make it."
+        "for another change. Reply with the price, then create a custom order in the "
+        "conversation for $5.50 (Etsy prices it in the shop's currency, about NOK 55), with "
+        "free shipping. Once Lena has paid, press Make it anyway."
     )
     assert card.primary == NextAction(
         label="Reply with price", does="etsy", message="extra-revision-price"
@@ -183,12 +183,24 @@ def test_an_extra_revision_request_offers_reply_with_price_and_make_it_anyway() 
     assert card.secondary == []
 
 
-def test_an_extra_revision_request_names_the_set_price_rather_than_a_small_fee() -> None:
+@pytest.mark.parametrize(
+    ("price", "currency", "says"),
+    [
+        (Decimal("5.50"), "USD", "conversation for $5.50, with free shipping"),
+        (Decimal(8), "NOK", "for $8.00 (Etsy prices it in the shop's currency, about NOK 80)"),
+        (Decimal("5.50"), "EUR", "for $5.50 (Etsy prices it in the shop's currency), with"),
+        (None, "NOK", "for your extra revision fee (Etsy prices it in NOK), with free shipping"),
+    ],
+)
+def test_the_custom_order_reminder_follows_the_price_and_the_shop_s_currency(
+    price: Decimal | None, currency: str, says: str
+) -> None:
     order = _order("extra_revision_requested", revisions_used=3)
 
-    card = present(order, CustomDesignsSettings(extra_revision_price=Decimal(5))).next
+    settings = CustomDesignsSettings(extra_revision_price=price)
+    card = present(order, settings, shop_currency=currency).next
 
-    assert "another revision costs the extra revision price" in card.body
+    assert says in card.body
 
 
 @pytest.mark.parametrize("status", ["approved", "finishing"])
@@ -220,7 +232,7 @@ def test_proof_sent_gives_the_reminder_and_print_anyway_times_from_settings() ->
     order = _order("proof_sent", deadlines=deadlines, proofs_sent=[ProofSent(at=SENT, version="a")])
     settings = CustomDesignsSettings(reply_within_hours=12, print_anyway_after_hours=36)
 
-    card = present(order, settings).next
+    card = present(order, settings, shop_currency="NOK").next
 
     assert card.title == "Waiting for Lena to reply"
     assert card.body == (

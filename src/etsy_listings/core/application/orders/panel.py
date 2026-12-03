@@ -52,7 +52,7 @@ def panel(workspace: Workspace, receipt: int, requested: BuyerMessageKind | None
     order = store.require(receipt)
     events = store.events(receipt)
     settings = workspace.capture_settings().custom_designs
-    presentation = present(order, settings)
+    presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
     primary = presentation.next.primary
     suggested = primary.message if primary else None
     kind = requested or _drafted(order, events) or suggested

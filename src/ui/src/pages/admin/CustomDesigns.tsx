@@ -36,13 +36,11 @@ const whole =
 export function CustomDesignsSettings({
   settings,
   processing,
-  currency,
   fieldErrors,
   onSave,
 }: {
   settings: CustomDesigns;
   processing: WorkspaceSettings["custom_processing"];
-  currency: string;
   fieldErrors: Record<string, string>;
   onSave: (changes: Changes) => void;
 }) {
@@ -100,8 +98,8 @@ export function CustomDesignsSettings({
           onCommit={(value) => onSave({ free_revisions: value })}
         />
         <PriceField
-          label={`Extra revision price (${currency})`}
-          hint="What another revision costs after that. Leave it empty and the message says “a small fee”."
+          label="Extra revision price (USD, quoted to the buyer)"
+          hint="What another revision costs after that, paid through an Etsy custom order. Leave it empty and the message says “a small fee”."
           saved={
             settings.extra_revision_price == null ? null : Number(settings.extra_revision_price)
           }
@@ -210,7 +208,7 @@ function NumberField({
 
 const AMOUNT = /^\d+(\.\d{1,2})?$/;
 
-/** An amount in the shop's currency, or empty for none. */
+/** An amount in US dollars, or empty for none. */
 function PriceField({
   saved,
   ...field

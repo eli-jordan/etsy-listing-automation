@@ -8,9 +8,9 @@ import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import { useRef, useState, type ReactNode } from "react";
 import {
   finishDesignRun,
+  makeExtraRevision,
   printAnyway,
   retryOrder,
-  startDesignRun,
   startPrintFileSession,
   supplyPrintFile,
   type NextAction,
@@ -18,7 +18,6 @@ import {
 } from "../../api/orders";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
-import { changeRequest } from "./tools";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 
 type Does = NextAction["does"];
@@ -76,14 +75,11 @@ export function NextCard({
     void act(() => retryOrder(order.receipt)).finally(() => setRetrying(false));
   }
 
-  // An extra revision request: the edit runs on the buyer's own words, as the Design editor's
-  // notes start from them.
   const [making, setMaking] = useState(false);
   function makeIt() {
     if (making) return;
     setMaking(true);
-    const run = { job: "edit" as const, notes: changeRequest(page) };
-    void act(() => startDesignRun(order.receipt, run)).finally(() => setMaking(false));
+    void act(() => makeExtraRevision(order.receipt)).finally(() => setMaking(false));
   }
 
   function press({ does, message, url }: NextAction) {

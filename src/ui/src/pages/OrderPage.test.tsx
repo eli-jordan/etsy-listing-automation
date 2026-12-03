@@ -141,8 +141,7 @@ describe("the Next card", () => {
     expect(await screen.findByRole("button", { name: "Preparing print…" })).toBeDisabled();
   });
 
-  it("offers Reply with price and makes an extra revision anyway from the buyer's words", async () => {
-    const asked = "Could the collar be red after all?";
+  it("offers Reply with price and makes an extra revision anyway on the server", async () => {
     const extra = withCard(
       {
         title: "Hannah asked for an extra revision",
@@ -152,13 +151,9 @@ describe("the Next card", () => {
       },
       { status: "extra_revision_requested", revisions_used: 3 },
     );
-    extra.timeline = [
-      orderEvent("buyer_message", { message_id: "m9", text: asked }),
-      orderEvent("app", { classified: ["m9"], classification: "changes" }),
-    ];
     const back = withCard({ title: "The design agent is working", make_anyway: false });
-    const start = vi
-      .spyOn(ordersApi, "startDesignRun")
+    const make = vi
+      .spyOn(ordersApi, "makeExtraRevision")
       .mockResolvedValue({ kind: "done", page: back });
     renderOrder(extra);
 
@@ -166,7 +161,8 @@ describe("the Next card", () => {
     expect(within(card).getByRole("button", { name: "Reply with price" })).toBeEnabled();
     await userEvent.click(within(card).getByRole("button", { name: "Make it anyway" }));
 
-    expect(start).toHaveBeenCalledWith(RECEIPT, { job: "edit", notes: asked });
+    // The server starts the edit on the stored change notes, as an automatic revision does.
+    expect(make).toHaveBeenCalledWith(RECEIPT);
     expect(
       await screen.findByRole("heading", { name: "The design agent is working" }),
     ).toBeInTheDocument();

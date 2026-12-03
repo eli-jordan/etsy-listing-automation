@@ -106,6 +106,12 @@ export async function startDesignRun(receipt: number, run: StartRun): Promise<Or
   return settle(answer, "The design run was not started.");
 }
 
+/** **Make it anyway** on an extra revision request: the edit on the stored change notes. */
+export async function makeExtraRevision(receipt: number): Promise<OrderActionResult> {
+  const answer = await api.POST("/api/orders/{receipt}/extra-revision", path(receipt));
+  return settle(answer, "The revision was not started.");
+}
+
 /** **Work on this with an agent**: opens the design skill in a T3 Code thread the seller
  * works in; the page's runs carry the session and its link. */
 export async function startDesignSession(

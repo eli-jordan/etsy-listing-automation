@@ -33,8 +33,8 @@ def test_the_section_reads_with_its_defaults_and_the_processing_time(client: Tes
     assert custom["providers"] == ["kie", "kittl"]
     assert custom["upscaler"]["model"] == "realesrgan-x4plus"
     assert body["custom_processing"] == {"min_days": 3, "max_days": 7}
-    assert (custom["free_revisions"], custom["extra_revision_price"]) == (2, None)
-    assert body["shop_currency"] == "NOK"
+    # US dollars whatever the shop's currency (NOK here): the seller's choice.
+    assert (custom["free_revisions"], custom["extra_revision_price"]) == (2, "5.50")
 
 
 def test_the_extra_revision_price_saves_and_clears(

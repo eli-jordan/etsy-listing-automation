@@ -5,7 +5,7 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
   reply_within_hours: 24,
   print_anyway_after_hours: 48,
   free_revisions: 2,
-  extra_revision_price: null,
+  extra_revision_price: "5.50",
   processing_profile_id: null,
   design_runs: {
     max_concurrent: 10,
@@ -34,5 +34,4 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
 export const CUSTOM_DESIGNS_FIELDS = {
   custom_designs: CUSTOM_DESIGNS,
   custom_processing: { min_days: 3, max_days: 7 },
-  shop_currency: "USD",
 };

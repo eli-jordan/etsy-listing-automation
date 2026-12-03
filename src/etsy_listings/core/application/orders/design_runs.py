@@ -843,7 +843,8 @@ def apply_reply(  # noqa: PLR0913 -- the reply, how it reads, and what to change
     """A classified buyer reply (technical design, *Jobs*): the reply transition, then an
     ``edit`` run on the change notes when the revision limits allow it. The classification is
     an ``app`` event naming the messages, since buyer messages are never rewritten; the
-    timeline shows it under them."""
+    timeline shows it under them. A change request's event keeps the notes its edit works from,
+    so **Make it anyway** works from the same ones."""
     store = OrderStore(workspace)
     with store.lock(receipt):
         settings = workspace.capture_settings().custom_designs
@@ -862,6 +863,8 @@ def apply_reply(  # noqa: PLR0913 -- the reply, how it reads, and what to change
             "summary": summary,
             "action": action,
         }
+        if classification == "changes":
+            payload["change_notes"] = notes
         store.append(receipt, new_event("app", at, **payload))
         return store.require(receipt)
 

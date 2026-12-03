@@ -3482,7 +3482,8 @@
                 "type": "null"
               }
             ],
-            "description": "What another revision past the free one costs, in the shop's currency; the extra revision\nprice message says \"a small fee\" while it is unset.",
+            "default": "5.50",
+            "description": "US dollars, whatever the shop's currency: what the buyer is quoted for a revision past the\nfree extra one. ``None`` quotes \"a small fee\".",
             "title": "Extra Revision Price"
           },
           "free_revisions": {
@@ -13738,11 +13739,6 @@
             "title": "Run Limit Minutes",
             "type": "integer"
           },
-          "shop_currency": {
-            "description": "``shop.yaml``'s currency: what ``custom_designs.extra_revision_price`` is in.",
-            "title": "Shop Currency",
-            "type": "string"
-          },
           "step_limit_minutes": {
             "title": "Step Limit Minutes",
             "type": "integer"
@@ -13770,8 +13766,7 @@
           "step_limit_minutes",
           "run_limit_minutes",
           "custom_designs",
-          "custom_processing",
-          "shop_currency"
+          "custom_processing"
         ],
         "title": "WorkspaceSettingsResponse",
         "type": "object"
@@ -19452,6 +19447,69 @@
           }
         },
         "summary": "Stream Events",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/extra-revision": {
+      "post": {
+        "description": "**Make it anyway** on an extra revision request: queues the edit on the change notes the\nbuyer's request was classified with, as an automatic revision would.",
+        "operationId": "make_extra_revision_api_orders__receipt__extra_revision_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such custom order"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No extra revision request is waiting"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Make Extra Revision",
         "tags": [
           "orders"
         ]

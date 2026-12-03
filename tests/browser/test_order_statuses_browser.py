@@ -22,6 +22,8 @@ pytestmark = pytest.mark.browser
 EXTRA = 4271093390
 PREPARING = 4271093391
 ASKED = "Could the collar be red after all? Sorry, last one!"
+NOTES = "Recolour the collar red; change nothing else."
+"""What the classify run kept from ``ASKED``: the notes every revision works from."""
 
 
 def _order(store: OrderStore, receipt: int, buyer: str, at: datetime) -> None:
@@ -69,7 +71,10 @@ def workspace_root(workspace_root: Path) -> Path:
     for _ in range(3):
         _revise(store, EXTRA, at)
     store.append(EXTRA, new_event("buyer_message", at, message_id="m4", text=ASKED))
-    store.append(EXTRA, new_event("app", at, classified=["m4"], classification="changes"))
+    store.append(
+        EXTRA,
+        new_event("app", at, classified=["m4"], classification="changes", change_notes=NOTES),
+    )
     transitions.reply_classified(store, EXTRA, classification="changes", at=at, settings=SETTINGS)
     _order(store, PREPARING, "Tomas", at)
     transitions.reply_classified(
@@ -101,7 +106,7 @@ def test_preparing_print_waits_with_a_disabled_button(page, calibrator_server: s
     assert card.get_by_role("button", name="Preparing print…").is_disabled()
 
 
-def test_make_it_anyway_runs_the_edit_on_the_buyer_s_words(
+def test_make_it_anyway_runs_the_edit_on_the_stored_change_notes(
     page, calibrator_server: str, workspace_root: Path
 ) -> None:
     page.goto(f"{calibrator_server}/orders/{EXTRA}")
@@ -115,7 +120,7 @@ def test_make_it_anyway_runs_the_edit_on_the_buyer_s_words(
     store = _store(workspace_root)
     assert store.require(EXTRA).status == "generating"
     run = order_runs(store.workspace, EXTRA)[-1]
-    assert (run.job, run.notes) == ("edit", ASKED)
+    assert (run.job, run.notes) == ("edit", NOTES)
 
 
 def test_on_a_phone_reply_with_price_waits_for_the_computer_and_make_it_anyway_works(

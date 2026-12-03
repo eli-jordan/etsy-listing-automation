@@ -15,7 +15,12 @@ from urllib.parse import urlencode
 
 from pydantic import BaseModel, ConfigDict
 
-from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
+from etsy_listings.core.config.custom_designs import (
+    BuyerMessageKind,
+    CustomDesignsSettings,
+    approximate_in_shop_currency,
+    quoted_extra_revision_price,
+)
 from etsy_listings.core.orders.model import Order, Status
 from etsy_listings.core.orders.transitions import is_first_extra_revision
 
@@ -135,10 +140,16 @@ _ADJUST_MOCKUP = NextTool(label="Adjust mockup", tool="mockup")
 _EDIT_AGAIN = NextTool(label="Edit again", tool="design")
 
 
-def present(order: Order, settings: CustomDesignsSettings) -> Presentation:
+def present(order: Order, settings: CustomDesignsSettings, *, shop_currency: str) -> Presentation:
+    """``shop_currency`` is what Etsy prices the seller's custom orders in."""
     blocked_at = order.blocked_reason.resume if order.blocked_reason else None
     stage = _STAGE[blocked_at] if order.status == "blocked" and blocked_at else _STAGE[order.status]
-    card = _CARDS[order.status](order, order.buyer_first_name or "the buyer", settings)
+    name = order.buyer_first_name or "the buyer"
+    card = (
+        _extra_revision_card(order, name, settings, shop_currency)
+        if order.status == "extra_revision_requested"
+        else _CARDS[order.status](order, name, settings)
+    )
     return Presentation(
         label=_label(order),
         group=_group(order.status),
@@ -266,19 +277,33 @@ def _question_card(_order: Order, name: str, _settings: CustomDesignsSettings) -
     )
 
 
-def _extra_revision_card(order: Order, name: str, settings: CustomDesignsSettings) -> NextCard:
-    """Payment is manual: the seller sends a custom order on Etsy, then makes the revision."""
-    price = "the extra revision price" if settings.extra_revision_price else "a small fee"
+def _extra_revision_card(
+    order: Order, name: str, settings: CustomDesignsSettings, shop_currency: str
+) -> NextCard:
+    """Payment is an Etsy custom order each time: the seller creates it in the conversation,
+    waits for the buyer to pay, then makes the revision."""
     return NextCard(
         title=f"{name} asked for an extra revision",
         body=f"{name} has had {order.revisions_used} revisions, past the "
         f"{settings.free_revisions} free ones and the extra one at no cost, and asked for "
-        "another change. Reply with the price: the message says "
-        f"another revision costs {price} and that you'll send a custom order on Etsy to pay "
-        f"for it. Once {name} has paid, make it.",
+        f"another change. Reply with the price, then create a custom order in the conversation "
+        f"{_custom_order_price(settings, shop_currency)}, with free shipping. Once {name} has "
+        "paid, press Make it anyway.",
         primary=NextAction(label="Reply with price", does="etsy", message="extra-revision-price"),
         make_anyway=True,
     )
+
+
+def _custom_order_price(settings: CustomDesignsSettings, shop_currency: str) -> str:
+    price = settings.extra_revision_price
+    if price is None:
+        return f"for your extra revision fee (Etsy prices it in {shop_currency})"
+    quoted = quoted_extra_revision_price(price)
+    if shop_currency == "USD":
+        return f"for {quoted}"
+    local = approximate_in_shop_currency(price, shop_currency)
+    about = f", about {shop_currency} {local}" if local is not None else ""
+    return f"for {quoted} (Etsy prices it in the shop's currency{about})"
 
 
 def _preparing_print_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
@@ -400,7 +425,6 @@ _CARDS: Final[dict[Status, Callable[[Order, str, CustomDesignsSettings], NextCar
     "reminder_sent": _waiting_card,
     "question": _question_card,
     "awaiting_seller": _question_card,
-    "extra_revision_requested": _extra_revision_card,
     "approved": _preparing_print_card,
     "finishing": _preparing_print_card,
     "on_hold_in_printify": _printify_card,
@@ -410,7 +434,8 @@ _CARDS: Final[dict[Status, Callable[[Order, str, CustomDesignsSettings], NextCar
     "cancelled": _cancelled_card,
     "blocked": _blocked_card,
 }
-"""interactions, *Next card*: one card per status."""
+"""interactions, *Next card*: one card per status; Extra revision requested also needs the shop's
+currency (:func:`present`)."""
 
 
 def _possessive(name: str) -> str:

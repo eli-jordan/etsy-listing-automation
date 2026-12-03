@@ -224,8 +224,9 @@ def list_orders(request: Request) -> OrderList:
     workspace = app_state.workspace(request)
     settings = workspace.capture_settings().custom_designs
     rows: list[OrderRow] = []
+    currency = workspace.defaults.etsy.currency
     for order in OrderStore(workspace).all():
-        shown = present(order, settings)
+        shown = present(order, settings, shop_currency=currency)
         rows.append(
             OrderRow(
                 receipt=order.receipt,
@@ -369,6 +370,19 @@ def start_run(request: Request, receipt: int, body: StartRunRequest) -> OrderPag
         models=body.models,
     )
     return _page(OrderStore(workspace), receipt)
+
+
+@router.post(
+    "/{receipt}/extra-revision",
+    status_code=201,
+    responses=refusals(_MISSING | {409: "No extra revision request is waiting"}),
+)
+def make_extra_revision(request: Request, receipt: int) -> OrderPage:
+    """**Make it anyway** on an extra revision request: queues the edit on the change notes the
+    buyer's request was classified with, as an automatic revision would."""
+    store = OrderStore(app_state.workspace(request))
+    seller_actions.make_extra_revision(store, receipt, at=_now())
+    return _page(store, receipt)
 
 
 @router.post(
@@ -555,7 +569,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         ],
         listing_mockup=custom.proof_mockup if custom else None,
         colour_slug=proofs.colour_slug(workspace, order.variant.colour),
-        presentation=present(order, settings),
+        presentation=present(order, settings, shop_currency=workspace.defaults.etsy.currency),
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
         runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],

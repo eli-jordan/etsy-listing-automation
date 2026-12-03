@@ -29,7 +29,7 @@ ORDER = {
     "reply_within": "24 hours",
     "shop_name": "Naturally Inked Studio",
     "photo_problem": "half of Maple's face is in shadow",
-    "extra_revision_price": "5.00 USD",
+    "extra_revision_price": "$5.50",
 }
 
 SAYS: dict[BuyerMessageKind, tuple[str, ...]] = {
@@ -40,7 +40,11 @@ SAYS: dict[BuyerMessageKind, tuple[str, ...]] = {
         "no additional cost, but further revisions will cost extra",
         "within 24 hours",
     ),
-    "extra-revision-price": ("another revision costs 5.00 USD", "custom order here on Etsy"),
+    "extra-revision-price": (
+        "Another revision is $5.50.",
+        "I'll send you a custom order on Etsy to pay for it",
+        "as soon as it's paid",
+    ),
     "photo-request": ("half of Maple's face is in shadow",),
     "reminder": ("Western Badge Tee", "as shown"),
     "printing-notice": ("Western Badge Tee", "printing"),
@@ -106,7 +110,7 @@ def test_the_extra_revision_price_message_says_a_small_fee_without_a_price(
         workspace, "extra-revision-price", values, settings=CustomDesignsSettings()
     )
 
-    assert "another revision costs a small fee." in message
+    assert "Another revision is a small fee." in message
 
 
 def test_a_proof_without_a_buyer_name_never_reads_hi_comma(workspace: Workspace) -> None:

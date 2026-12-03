@@ -23,7 +23,7 @@ from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
 from etsy_listings.core.orders.runs import order_runs, run_dir
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -425,43 +425,116 @@ def test_the_first_change_request_past_the_free_revisions_is_still_made(
 def test_a_later_change_request_waits_on_the_seller_as_an_extra_revision(
     client: TestClient, workspace: Workspace, store: OrderStore
 ) -> None:
-    """No edit run starts: the seller replies with the price or makes it anyway."""
+    """No edit run starts: the seller replies with the price and makes it once the buyer has
+    paid. The classification keeps the change notes the edit will work from."""
     _revised(store, 3)
 
     _reply_and_classify(client, workspace, "changes")
 
     assert _shown(client) == ("extra_revision_requested", "Extra revision requested")
     assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["classify"]
-    assert "reply with the price or make it" in _classified(store)["action"]
+    classified = _classified(store)
+    assert "reply with the price or make it" in classified["action"]
+    assert classified["change_notes"] == CHANGE_NOTES
     panel = _panel(client)
     assert (panel["state"], panel["message"]["kind"]) == ("message_ready", "extra-revision-price")
-    assert "another revision costs a small fee." in panel["message"]["text"]
+    assert "Another revision is $5.50." in panel["message"]["text"]
 
 
-def test_the_price_message_names_the_extra_revision_price_in_the_shop_s_currency(
-    client: TestClient, workspace: Workspace, store: OrderStore
+@pytest.mark.parametrize(("price", "quoted"), [(4.5, "$4.50"), (None, "a small fee")])
+def test_the_price_message_quotes_the_setting_in_us_dollars(
+    client: TestClient, workspace: Workspace, store: OrderStore, price: float | None, quoted: str
 ) -> None:
-    _settings(workspace.root, extra_revision_price=45)
+    """In US dollars whatever the shop's currency (NOK here); cleared, it says a small fee."""
+    _settings(workspace.root, extra_revision_price=price)
     _revised(store, 3)
     _reply_and_classify(client, workspace, "changes")
 
-    assert "another revision costs 45.00 NOK." in _panel(client)["message"]["text"]
+    assert f"Another revision is {quoted}." in _panel(client)["message"]["text"]
 
 
-def test_sending_the_price_leaves_the_order_waiting_until_make_it_anyway(
+def _make_it_anyway(client: TestClient) -> Any:
+    return client.post(f"/api/orders/{RECEIPT}/extra-revision")
+
+
+def test_make_it_anyway_edits_from_the_stored_change_notes(
     client: TestClient, workspace: Workspace, store: OrderStore
 ) -> None:
-    """Payment is manual: the buyer pays a custom order on Etsy, then the seller makes it."""
+    """The same notes an automatic revision works from, not the buyer's message; sending the
+    price leaves the order waiting until then, since the buyer pays a custom order on Etsy."""
     _revised(store, 3)
     _reply_and_classify(client, workspace, "changes")
 
     answer = _sent(client, "extra-revision-price", "13021990010")
-    made = client.post(f"/api/orders/{RECEIPT}/runs", json={"job": "edit", "notes": REPLY})
+    made = _make_it_anyway(client)
 
     assert answer.json()["status"] == "extra_revision_requested"
     assert made.status_code == 201, made.text
     assert made.json()["order"]["status"] == "generating"
+    run = order_runs(store.workspace, RECEIPT)[-1]
+    assert (run.job, run.notes) == ("edit", CHANGE_NOTES)
+
+
+def test_make_it_anyway_on_an_order_classified_before_notes_were_kept_uses_the_buyer_s_words(
+    client: TestClient, store: OrderStore
+) -> None:
+    _revised(store, 3)
+    store.append(RECEIPT, new_event("buyer_message", NOW, message_id="m4", text=REPLY))
+    store.append(RECEIPT, new_event("app", NOW, classified=["m4"], classification="changes"))
+    transitions.reply_classified(
+        store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
+    )
+
+    assert _make_it_anyway(client).status_code == 201
     assert order_runs(store.workspace, RECEIPT)[-1].notes == REPLY
+
+
+def test_make_it_anyway_is_refused_without_an_extra_revision_request(
+    client: TestClient, store: OrderStore
+) -> None:
+    _proof_sent(store)
+
+    assert _make_it_anyway(client).status_code == 409
+    assert order_runs(store.workspace, RECEIPT) == []
+
+
+def _events_file(store: OrderStore) -> Path:
+    return store.workspace.order_dir(RECEIPT) / "events.jsonl"
+
+
+def _message_lines(store: OrderStore) -> list[bytes]:
+    return [
+        line
+        for line in _events_file(store).read_bytes().splitlines(keepends=True)
+        if json.loads(line)["kind"] in ("buyer_message", "seller_message")
+    ]
+
+
+def test_no_revision_path_changes_a_message_already_on_the_order(
+    client: TestClient, workspace: Workspace, store: OrderStore
+) -> None:
+    """Sent and captured messages are never rewritten: an automatic revision, Reply with price
+    and Make it anyway only append to the order's log."""
+    _revised(store, 2)
+    _version_files(store)
+    _sent(client, None, "13021990020", text="Here is revision 2.")
+    before = _events_file(store).read_bytes()
+    messages = _message_lines(store)
+
+    _reply_and_classify(client, workspace, "changes", message="13021991560")
+    after_revision = _events_file(store).read_bytes()
+    _sent(client, "extra-revised-proof", "13021990021")
+    _reply_and_classify(client, workspace, "changes", message="13021991561")
+    _sent(client, "extra-revision-price", "13021990022")
+    after_price = _events_file(store).read_bytes()
+    assert _make_it_anyway(client).status_code == 201
+    after_making = _events_file(store).read_bytes()
+
+    assert after_revision.startswith(before)
+    assert after_price.startswith(after_revision)
+    assert after_making.startswith(after_price)
+    assert _message_lines(store)[: len(messages)] == messages
+    assert store.require(RECEIPT).status == "generating"
 
 
 SETTINGS_REMINDER = timedelta(hours=24)
