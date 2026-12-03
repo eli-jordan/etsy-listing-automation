@@ -179,33 +179,36 @@ def context(workspace: Workspace, run: str) -> RunContext:
         "run": folder,
         "ledger": folder / LEDGER_FILE,
     }
-    if custom is not None and custom.style_reference:
-        paths["style_reference"] = workspace.root / custom.style_reference
-    return RunContext(
-        run=ContextRun.model_validate(record.model_dump(include=set(ContextRun.model_fields))),
-        order=order,
-        custom=custom,
-        brief=read_bytes_retrying(folder / BRIEF_FILE).decode("utf-8"),
-        allowed_models=_allowed(budget),
-        budget=budget,
-        paths={name: str(path) for name, path in paths.items()},
-    )
+    return _run_context(workspace, record, custom, budget, paths, order=order)
 
 
 def _samples_context(workspace: Workspace, run: str) -> RunContext:
     record = samples.load_run(workspace, run)
     custom = samples.custom_of(workspace, record.listing)
-    folder = samples.run_dir(workspace, record)
     budget = _samples_budget(workspace, record)
     paths = samples.context_paths(workspace, record)
-    if custom.style_reference:
+    found = samples.context_samples(workspace, record.listing, custom)
+    return _run_context(workspace, record, custom, budget, paths, listed=found)
+
+
+def _run_context(  # noqa: PLR0913 -- what the context gathers
+    workspace: Workspace,
+    record: RunRecord | SampleRun,
+    custom: CustomListing | None,
+    budget: dict[str, JsonValue],
+    paths: dict[str, Path],
+    *,
+    order: Order | None = None,
+    listed: list[ContextSample] | None = None,
+) -> RunContext:
+    if custom is not None and custom.style_reference:
         paths["style_reference"] = workspace.root / custom.style_reference
     return RunContext(
         run=ContextRun.model_validate(record.model_dump(include=set(ContextRun.model_fields))),
-        order=None,
-        samples=samples.context_samples(workspace, record.listing, custom),
+        order=order,
+        samples=listed or [],
         custom=custom,
-        brief=read_bytes_retrying(folder / BRIEF_FILE).decode("utf-8"),
+        brief=read_bytes_retrying(paths["run"] / BRIEF_FILE).decode("utf-8"),
         allowed_models=_allowed(budget),
         budget=budget,
         paths={name: str(path) for name, path in paths.items()},
@@ -243,14 +246,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
     with store.lock(receipt):
         record = _taking(store, run, at)
         order = store.require(receipt)
-        budget = _budget(store, record, order)
-        allowed = _allowed(budget)
-        if said.model not in allowed:
-            raise ModelNotAllowedError(said.model, allowed)
-        cap = budget.get("max_versions")
-        if isinstance(cap, int) and len(record.versions) >= cap:
-            raise VersionCapError(record, cap)
-        warning = " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
+        warning = _within_budget(record, _budget(store, record, order), said, problems)
         version = Version(
             id=f"v{len(order.versions) + 1}",
             model=said.model,
@@ -271,6 +267,23 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         return version
 
 
+def _within_budget(
+    record: RunRecord | SampleRun,
+    budget: dict[str, JsonValue],
+    said: AgentVersion,
+    problems: list[str],
+) -> str | None:
+    """Refuse a model the run may not use or a version past its cap; answer the version's
+    warning, the agent's own with the checks it fails."""
+    allowed = _allowed(budget)
+    if said.model not in allowed:
+        raise ModelNotAllowedError(said.model, allowed)
+    cap = budget.get("max_versions")
+    if isinstance(cap, int) and len(record.versions) >= cap:
+        raise VersionCapError(record, cap)
+    return " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
+
+
 def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
     workspace: Workspace,
     run: str,
@@ -285,14 +298,7 @@ def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
         raise SampleNotNamedError(run, samples_run=True)
     with samples.lock(workspace, samples.listing_of(run)):
         record = _taking_samples(workspace, run)
-        budget = _samples_budget(workspace, record)
-        allowed = _allowed(budget)
-        if said.model not in allowed:
-            raise ModelNotAllowedError(said.model, allowed)
-        cap = budget.get("max_versions")
-        if isinstance(cap, int) and len(record.versions) >= cap:
-            raise VersionCapError(record, cap)
-        warning = " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
+        warning = _within_budget(record, _samples_budget(workspace, record), said, problems)
         return samples.add_proof(
             workspace,
             record,

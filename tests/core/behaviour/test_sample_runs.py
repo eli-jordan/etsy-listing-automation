@@ -4,6 +4,7 @@ order's, and the agent saves each sample's proofs through ``add-version --sample
 
 from __future__ import annotations
 
+import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -186,3 +187,16 @@ def test_agent_session_opens_a_samples_thread_the_seller_works_in(workspace: Wor
     assert "--sample" in (samples.run_dir(workspace, record) / "brief.txt").read_text("utf-8")
     _add(workspace, record.id, "s2")
     assert samples.list_samples(workspace, LISTING)[1].proofs[0].model == NB
+
+
+def test_runs_named_for_another_listing_are_left_out(workspace: Workspace) -> None:
+    """A renamed or copied listing folder carries runs whose ids name the old listing; their
+    folders resolve there, so the queue and the panel leave them alone."""
+    run = samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+    copy = workspace.listing_dir("pet-copy")
+    copy.mkdir()
+    shutil.copytree(workspace.listing_samples_dir(LISTING), copy / "samples")
+
+    assert samples.runs_of(workspace, "pet-copy") == []
+    assert [r.id for r in samples.all_runs(workspace)] == [run.id]
+    assert len(samples.list_samples(workspace, "pet-copy")) == 2

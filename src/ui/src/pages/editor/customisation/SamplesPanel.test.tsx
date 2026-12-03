@@ -1,9 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomListing, CustomQuestion } from "../../../api/customListings";
+import * as calibrator from "../../../api/calibrator";
 import * as samplesApi from "../../../api/samples";
 import type { Sample, SamplesPage } from "../../../api/samples";
 import { must } from "../../../test/helpers";
+import type { TemplateSummary } from "../../../types";
 import { SamplesPanel } from "./SamplesPanel";
 
 const PHOTO: CustomQuestion = {
@@ -65,10 +67,31 @@ function pageOf(samples: Sample[], over: Partial<SamplesPage> = {}): SamplesPage
   return { samples, run: null, session: null, max_spend: "0.60", ...over };
 }
 
-function renderPanel(page: SamplesPage, questions?: CustomQuestion[]) {
+/** The proof mockup's template, `folded`, with a photo in each of `colours`. */
+function folded(colours: string[]): TemplateSummary {
+  return {
+    name: "folded",
+    kind: "colour-matrix",
+    colours,
+    photos: colours.map((colour) => ({ colour, file: `mockup-templates/folded/${colour}.png` })),
+    has_config: true,
+    labels: [],
+    status: "calibrated",
+    status_reason: null,
+    width: 1000,
+    height: 1000,
+    renderer: "photo-warp",
+  } as unknown as TemplateSummary;
+}
+
+function renderPanel(
+  page: SamplesPage,
+  questions?: CustomQuestion[],
+  colours: string[] = ["ivory"],
+) {
   vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
   const view = render(
-    <SamplesPanel listing="western-pet-tee" custom={custom(questions)} colours={["ivory"]} />,
+    <SamplesPanel listing="western-pet-tee" custom={custom(questions)} colours={colours} />,
   );
   return {
     ...view,
@@ -81,6 +104,7 @@ function renderPanel(page: SamplesPage, questions?: CustomQuestion[]) {
 
 beforeEach(() => {
   vi.spyOn(window, "open").mockReturnValue(null);
+  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -215,6 +239,33 @@ describe("the selected sample", () => {
     expect(within(box).getByText("Golden · Nano Banana 2.1 · design")).toBeInTheDocument();
     fireEvent.keyDown(window, { key: "ArrowRight" });
     expect(within(box).getByText("Golden · Nano Banana 2.1 · mockup on Ivory")).toBeInTheDocument();
+  });
+});
+
+describe("the mockup colour", () => {
+  it("is the first listing colour the proof mockup's template has a photo for", async () => {
+    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
+      folded(["comfort-colors-ivory", "comfort-colors-moss"]),
+    ]);
+    renderPanel(pageOf([sample("s1", "Golden")]), undefined, ["black", "blue-jean", "moss"]);
+
+    const mockup = await screen.findByRole("button", { name: "Open GPT Image 2 mockup" });
+    await waitFor(() =>
+      expect(mockup.querySelector("img")).toHaveAttribute(
+        "src",
+        expect.stringContaining("colour=moss"),
+      ),
+    );
+    fireEvent.click(mockup);
+    expect(screen.getByText("Golden · GPT Image 2 · mockup on Moss")).toBeInTheDocument();
+  });
+
+  it("falls back to the first colour when the template has none of them", async () => {
+    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([folded(["crimson"])]);
+    renderPanel(pageOf([sample("s1", "Golden")]), undefined, ["blue-jean", "moss"]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open GPT Image 2 mockup" }));
+    expect(screen.getByText("Golden · GPT Image 2 · mockup on Blue Jean")).toBeInTheDocument();
   });
 });
 

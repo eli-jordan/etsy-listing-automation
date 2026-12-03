@@ -290,14 +290,17 @@ def load_run(workspace: Workspace, run_id: str) -> SampleRun:
 
 
 def runs_of(workspace: Workspace, listing: str) -> list[SampleRun]:
-    """The listing's samples runs, oldest first."""
+    """The listing's samples runs, oldest first. A run whose id names another listing, left
+    by a rename or a copied folder, is not this listing's: its folder resolves elsewhere."""
     folder = workspace.listing_samples_dir(listing) / RUNS_DIR
     found: list[SampleRun] = []
     for path in folder.glob(f"*/{RUN_FILE}"):
         try:
-            found.append(SampleRun.model_validate_json(read_bytes_retrying(path)))
+            record = SampleRun.model_validate_json(read_bytes_retrying(path))
         except (OSError, ValidationError):
             continue
+        if record.id == f"{RUN_PREFIX}{listing}-{_number(record.id)}":
+            found.append(record)
     return sorted(found, key=lambda record: _number(record.id))
 
 
