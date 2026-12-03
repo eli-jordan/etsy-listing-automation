@@ -9,6 +9,7 @@ npm run typecheck   # against src/ui/src/api/schema.ts: a changed endpoint fails
 npm run lint
 npm test            # vitest: the Etsy page reader and the service worker's logic
 uv run python scripts/build_extension.py --out <dir>   # a build anywhere but the install
+uv run python scripts/extension_dev_server.py --receipt <id>   # the app on :8765, a throwaway order
 ```
 
 | Path | What |
