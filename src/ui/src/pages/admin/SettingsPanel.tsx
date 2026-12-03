@@ -113,16 +113,18 @@ export function SettingsPanel({
           onConfirm={state.confirmSave}
         />
       </fieldset>
-      <fieldset disabled={state.locked} className="settings-fields" hidden={section !== "custom"}>
-        <CustomDesignsSettings
-          key={`custom-${state.loadedVersion}`}
-          settings={settings.custom_designs}
-          processing={settings.custom_processing}
-          fieldErrors={state.fieldErrors}
-          onSave={(changes) => state.save({ custom_designs: changes })}
-        />
-        {section === "custom" && <BuyerMessages />}
-      </fieldset>
+      {section === "custom" && (
+        <fieldset disabled={state.locked} className="settings-fields">
+          <CustomDesignsSettings
+            key={`custom-${state.loadedVersion}`}
+            settings={settings.custom_designs}
+            processing={settings.custom_processing}
+            fieldErrors={state.fieldErrors}
+            onSave={(changes) => state.save({ custom_designs: changes })}
+          />
+          <BuyerMessages />
+        </fieldset>
+      )}
       {section === "backup" && (
         <fieldset disabled={state.locked} className="settings-fields">
           <BackupSection
