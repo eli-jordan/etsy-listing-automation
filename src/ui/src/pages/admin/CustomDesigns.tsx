@@ -47,7 +47,6 @@ export function CustomDesignsSettings({
   const runs = settings.design_runs;
   const [reply, setReply] = useState(settings.reply_within_hours);
   const [printAnyway, setPrintAnyway] = useState(settings.print_anyway_after_hours);
-  const save = (changes: Changes) => onSave(changes);
   const errors = Object.entries(fieldErrors).filter(([key]) => key.startsWith("custom_designs"));
   return (
     <section className="b-panel" aria-labelledby="settings-custom-designs">
@@ -73,7 +72,7 @@ export function CustomDesignsSettings({
           }
           onCommit={(value) => {
             setReply(value);
-            save({ reply_within_hours: value });
+            onSave({ reply_within_hours: value });
           }}
         />
         <NumberField
@@ -88,7 +87,7 @@ export function CustomDesignsSettings({
           }
           onCommit={(value) => {
             setPrintAnyway(value);
-            save({ print_anyway_after_hours: value });
+            onSave({ print_anyway_after_hours: value });
           }}
         />
         <NumberField
@@ -96,7 +95,7 @@ export function CustomDesignsSettings({
           hint="Revised proofs included before you decide on another."
           saved={settings.free_revisions}
           check={whole(0)}
-          onCommit={(value) => save({ free_revisions: value })}
+          onCommit={(value) => onSave({ free_revisions: value })}
         />
       </div>
       <h3 className="sa-subhead">Processing time</h3>
@@ -112,40 +111,40 @@ export function CustomDesignsSettings({
           label="Provider order"
           saved={(settings.providers ?? ["kie", "kittl"]).join(",")}
           options={PROVIDER_ORDERS}
-          onCommit={(value) => save({ providers: value.split(",") })}
+          onCommit={(value) => onSave({ providers: value.split(",") })}
         />
         <TextField
           label="T3 project"
           hint="The T3 Code project rooted at this workspace, where design runs start."
           saved={runs?.t3_project ?? null}
-          onCommit={(value) => save({ design_runs: { t3_project: value } })}
+          onCommit={(value) => onSave({ design_runs: { t3_project: value } })}
         />
         <NumberField
           label="Design runs at once"
           hint="Keep at 1 until parallel T3 runs are shown to work."
           saved={runs?.max_concurrent ?? 10}
           check={whole(1)}
-          onCommit={(value) => save({ design_runs: { max_concurrent: value } })}
+          onCommit={(value) => onSave({ design_runs: { max_concurrent: value } })}
         />
         <NumberField
           label="Run time limit (minutes)"
           saved={runs?.timeout_minutes ?? 20}
           check={whole(1)}
-          onCommit={(value) => save({ design_runs: { timeout_minutes: value } })}
+          onCommit={(value) => onSave({ design_runs: { timeout_minutes: value } })}
         />
         <NumberField
           label="Generations per run"
           hint="The default budget; the design editor can set another for one run."
           saved={settings.budget?.max_generations ?? 8}
           check={whole(1)}
-          onCommit={(value) => save({ budget: { max_generations: value } })}
+          onCommit={(value) => onSave({ budget: { max_generations: value } })}
         />
         <NumberField
           label="Spend per run ($)"
           saved={Number(settings.budget?.max_spend ?? "0.60")}
           step={0.01}
           check={(value) => (value >= 0 ? null : "An amount of 0 or more.")}
-          onCommit={(value) => save({ budget: { max_spend: Math.round(value * 100) / 100 } })}
+          onCommit={(value) => onSave({ budget: { max_spend: Math.round(value * 100) / 100 } })}
         />
       </div>
       <h3 className="sa-subhead">Print files</h3>
@@ -154,7 +153,7 @@ export function CustomDesignsSettings({
           label="Upscaler model"
           saved={settings.upscaler?.model ?? "realesrgan-x4plus"}
           options={UPSCALERS}
-          onCommit={(value) => save({ upscaler: { model: value } })}
+          onCommit={(value) => onSave({ upscaler: { model: value } })}
         />
         <NumberField
           label="Semi-transparent share (%)"
@@ -163,7 +162,7 @@ export function CustomDesignsSettings({
           step={0.1}
           check={(value) => (value > 0 && value <= 100 ? null : "More than 0 and at most 100.")}
           onCommit={(value) =>
-            save({ print_files: { semi_transparent_limit: Math.round(value * 100) / 10000 } })
+            onSave({ print_files: { semi_transparent_limit: Math.round(value * 100) / 10000 } })
           }
         />
       </div>
