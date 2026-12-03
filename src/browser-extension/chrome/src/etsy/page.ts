@@ -133,6 +133,19 @@ export function readThread(doc: Document, now: Date): CapturedMessage[] | null {
   return messages;
 }
 
+/** Where the panel goes: under Etsy's order card (interactions, *Etsy extension*), in the
+ * page's flow, so it can't cover the reply box or Send as the box grows. Without the card it
+ * floats. Called again when Etsy re-renders the sidebar and drops the panel. */
+export function placePanel(doc: Document, host: HTMLElement): "docked" | "floating" {
+  const card = doc.querySelector(SEL.orderCard);
+  if (card) {
+    if (host.previousElementSibling !== card) card.after(host);
+    return "docked";
+  }
+  if (!host.isConnected) doc.documentElement.append(host);
+  return "floating";
+}
+
 export function messageCount(doc: Document): number {
   const list = doc.querySelector(SEL.messageList);
   if (!list) return 0;
