@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "name": "custom-design-toggle",
+  "auto": false,
+  "order": 31,
+  "title": "Custom design toggle",
+  "description": "Three ways to turn a listing into a custom design per order: a mode switch, a toggle on the strip, or a choice made up front. Open for decision.",
+  "layout": {
+    "rows": [
+      [
+        "custom-design-toggle"
+      ]
+    ],
+    "scenes": {
+      "custom-design-toggle": {
+        "rows": [
+          [
+            "v1-1-new-listing",
+            "v1-2-custom-on",
+            "v1-3-preview-sample",
+            "v1-3b-preview-no-samples",
+            "v1-4-turn-off"
+          ],
+          [
+            "v2-1-new-listing",
+            "v2-2-custom-on",
+            "v2-3-preview-sample",
+            "v2-3b-preview-no-samples",
+            "v2-4-turn-off"
+          ],
+          [
+            "v3-1-new-listing",
+            "v3-2-custom-on",
+            "v3-3-preview-sample",
+            "v3-3b-preview-no-samples",
+            "v3-4-turn-off"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "custom-design-toggle/v1-1-new-listing"
+    },
+    {
+      "frame": "custom-design-toggle/v1-2-custom-on"
+    },
+    {
+      "frame": "custom-design-toggle/v1-3-preview-sample"
+    },
+    {
+      "frame": "custom-design-toggle/v1-3b-preview-no-samples"
+    },
+    {
+      "frame": "custom-design-toggle/v1-4-turn-off"
+    },
+    {
+      "frame": "custom-design-toggle/v2-1-new-listing"
+    },
+    {
+      "frame": "custom-design-toggle/v2-2-custom-on"
+    },
+    {
+      "frame": "custom-design-toggle/v2-3-preview-sample"
+    },
+    {
+      "frame": "custom-design-toggle/v2-3b-preview-no-samples"
+    },
+    {
+      "frame": "custom-design-toggle/v2-4-turn-off"
+    },
+    {
+      "frame": "custom-design-toggle/v3-1-new-listing"
+    },
+    {
+      "frame": "custom-design-toggle/v3-2-custom-on"
+    },
+    {
+      "frame": "custom-design-toggle/v3-3-preview-sample"
+    },
+    {
+      "frame": "custom-design-toggle/v3-3b-preview-no-samples"
+    },
+    {
+      "frame": "custom-design-toggle/v3-4-turn-off"
+    }
+  ]
+}
