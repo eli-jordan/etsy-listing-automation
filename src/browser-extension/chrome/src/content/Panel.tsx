@@ -45,6 +45,7 @@ export function Panel({ receipt }: { receipt: number }) {
       if (result.report.sent.length) setInserted(null);
     }
     await load();
+    return result.ok;
   }, [receipt, load]);
 
   // Opening the page captures the buyer's latest messages (design.md, *Assist mode*).
@@ -66,9 +67,11 @@ export function Panel({ receipt }: { receipt: number }) {
   // After an insert, a new message in the thread is the seller's Send.
   useEffect(() => {
     if (!inserted) return;
-    const before = messageCount(document);
+    let seen = messageCount(document);
     const timer = setInterval(() => {
-      if (messageCount(document) > before) void capture();
+      const count = messageCount(document);
+      if (count > seen) void capture();
+      seen = count;
     }, 2000);
     return () => clearInterval(timer);
   }, [inserted, capture]);
@@ -76,7 +79,9 @@ export function Panel({ receipt }: { receipt: number }) {
   async function insert(order: ExtensionOrder) {
     setBusy(true);
     setError(null);
-    await capture(); // so the seller messages already there count as history
+    // The seller messages already there must be on record as history first, or the sent
+    // proof would be taken for history too and never reach /sent.
+    if (!(await capture())) return setBusy(false);
     const kind = order.message?.kind ?? null;
     const text = order.message?.text ?? "";
     await ask({ type: "insertStarted" }); // holds back a reload (extension-updates.md)
@@ -90,6 +95,8 @@ export function Panel({ receipt }: { receipt: number }) {
   function undo() {
     if (inserted) undoInsert(document, inserted.names);
     setInserted(null);
+    // What the seller sends next is their own message, not the proof.
+    void ask({ type: "insertEnded", receipt, kind: null, ok: true });
   }
 
   const openApp = (path?: string) => void ask(path ? { type: "openApp", path } : { type: "openApp" });
