@@ -33,6 +33,34 @@ export function KindFilter({ value, onChange }: { value: Kind; onChange: (kind: 
   );
 }
 
+const PHONE_KIND_LABELS: Record<Kind, string> = { all: "All", stock: "Stock", custom: "Custom" };
+
+/** The phone's Kind filter: an All · Stock · Custom switch above the status chips. */
+export function PhoneKindSwitch({
+  value,
+  onChange,
+}: {
+  value: Kind;
+  onChange: (kind: Kind) => void;
+}) {
+  return (
+    <div className="seg cls-kind-switch" role="radiogroup" aria-label="Kind">
+      {KINDS.map((k) => (
+        <button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={value === k}
+          className={value === k ? "seg-opt seg-opt--on" : "seg-opt"}
+          onClick={() => onChange(k)}
+        >
+          {PHONE_KIND_LABELS[k]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** "4 orders · 2 need you", opening Custom orders on that listing. */
 export function OrdersLink({ listing, count }: { listing: string; count: OrderCount | undefined }) {
   const navigate = useNavigate();
