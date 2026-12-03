@@ -649,3 +649,16 @@ def test_the_custom_orders_list_carries_the_capture_alert_until_a_capture_reads_
 
     assert "found no messages" in alert
     assert client.get("/api/orders").json()["extension_alert"] is None
+
+
+def test_a_drafted_reminder_is_dropped_once_the_buyer_replies(
+    client: TestClient, store: OrderStore
+) -> None:
+    """Sending the reminder after the buyer asked for changes would ask them to reply again."""
+    _proof_sent(store)
+    check_deadlines(store.workspace, now=NOW + SETTINGS_REMINDER)
+    transitions.reply_classified(
+        store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
+    )
+
+    assert _panel(client)["message"] is None
