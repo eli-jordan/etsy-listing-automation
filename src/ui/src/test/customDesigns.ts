@@ -16,8 +16,6 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
     options: {},
   },
   budget: { max_generations: 8, max_spend: "0.60" },
-  upscaler: { model: "realesrgan-x4plus" },
-  print_files: { semi_transparent_limit: 0.025 },
   providers: ["kittl", "kie"],
   kittl_reserve_per_day: 10,
   messages: {

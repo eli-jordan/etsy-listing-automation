@@ -277,7 +277,7 @@ them, and the app has a single agent integration.
 Kie.ai and Kittl both run the same models (Nano Banana 2.1, GPT Image 2,
 Seedream and others), and the spike got a near-identical Nano Banana image from
 each. Each candidate slot names a model; the design skill sends it to the
-providers in the seller's order (Admin → Custom designs → Provider order),
+providers in the seller's order (Admin → Custom designs → Design agent → Order),
 moving to the next only when one is out of credits. When none can run it, the
 order shows *blocked* rather than silently swapping to a different model,
 because a different model changes the style the buyer saw on the listing. Cost
@@ -293,10 +293,12 @@ monthly pool, about 10 Nano Banana 2K images a day.
 **The seller keeps a Kittl reserve.** They also use Kittl by hand, so before a
 run's first generation the skill reads Kittl's balance and puts Kie first when
 the monthly credits left, divided by the days until the pool renews (a part day
-counts as a day), come to fewer than *Keep for using Kittl yourself (credits per
-day)*: 10 by default, 0 to turn the check off. The reserve applies only while
-Kittl comes before Kie. When the balance can't be read (an MCP error, or Kittl
-disconnected), Kie goes first. When Kie is out of credits, Kittl still runs.
+counts as a day), come to fewer than *Keep N a day for using Kittl yourself*: 10
+by default, 0 to turn the check off. The reserve applies only while Kittl comes
+before Kie. When the balance can't be read (an MCP error, or Kittl
+disconnected), Kie goes first. When Kie is out of credits, Kittl still runs. The
+app can't read Kittl itself, so each run records the balances it saw, and the
+Design agent tab shows the newest as "seen in the last run".
 
 **Buyer photos go to Kittl** (the seller's decision, 2026-12-03). With Kittl
 first, every generation uploads the buyer's photo crop through Kittl's upload

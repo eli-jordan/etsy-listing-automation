@@ -578,11 +578,21 @@ None of this is product behaviour:
 ## Open questions
 
 - **Shop settings:** processing time and the provider order left the listing for
-  Admin → Custom designs. The order is Kittl first, Kie when Kittl is out of
-  credits, by default (2026-12-03), with *Keep for using Kittl yourself (credits
-  per day)* beside it: 10 by default, 0 turns it off. While Kittl's monthly
-  credits left per day until they renew are fewer than that, design runs try Kie
-  first (design.md, *Generation providers*).
+  Admin → Settings → Custom designs, which has two tabs. **Orders**: reply within,
+  print anyway after, free revisions, extra revision price (empty says "a small
+  fee") and the processing time, read-only, beside "How an order goes", a
+  timeline and revision cards that follow the fields as they are typed.
+  **Design agent**: the T3 project (the workspace root, Ready or Needs setup with
+  what is missing, and **Set up**, which also adds the T3 Code project when there is
+  none); the image providers, Kittl first and Kie when Kittl is out of credits by
+  default (2026-12-03), with Kittl's and Kie's balances as the last design run saw
+  them and *Keep N a day for using Kittl yourself* when Kittl comes first: 10 by
+  default, 0 turns it off. While Kittl's monthly credits left per day until they
+  renew are fewer than that, design runs try Kie first (design.md, *Generation
+  providers*). Then each run's limits: runs at once, time limit, images and spend.
+  The tab shows a red icon when design runs can't start, amber when Kittl is under
+  the reserve. Print files use fixed defaults, and buyer messages are set on each
+  custom listing.
 - **Phone Next card copy:** on a phone the body still describes the Etsy
   hand-off. Phone copy should say the send happens on the computer.
 - **Phone Etsy link:** on a phone the timeline's Etsy link should open the

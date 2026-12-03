@@ -1,6 +1,6 @@
-"""The T3 project design runs start in, rooted at the workspace: what its agents need to
-find the custom-order-design skill and the etsy-listings repo, run ``etsy-listings`` and
-``t3``, and reach the running app, checked and written in place.
+"""The T3 project design runs start in, rooted at the workspace: that T3 Code has it, and
+what its agents need to find the custom-order-design skill and the etsy-listings repo, run
+``etsy-listings`` and ``t3``, and reach the running app, checked and written in place.
 
 T3 Code's Claude sessions read ``.claude/settings.json``'s ``env`` and ``CLAUDE.md``, not
 ``AGENTS.md``; Codex reads ``AGENTS.md``. So the repo note lives in ``AGENTS.md`` and
@@ -13,12 +13,13 @@ import os
 import sys
 import sysconfig
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Final
 
 import etsy_listings
 from etsy_listings.core.ai.host import CommandHost
+from etsy_listings.core.clients.t3 import T3Projects
 
 SKILL: Final = "custom-order-design"
 SKILL_LINK: Final = Path(".claude") / "skills" / SKILL
@@ -42,6 +43,12 @@ class AgentHost:
     server_url: str
     path: str
     """The app's own ``PATH``, kept after the command folders."""
+    projects: T3Projects | None = None
+    """Asks ``t3`` for the project design runs start in; ``None`` leaves it unchecked."""
+    project: str | None = None
+    """``design_runs.t3_project`` when set; otherwise the workspace root is the project."""
+    title: str = ""
+    """The title Set up gives a new project: the shop's name."""
 
 
 @dataclass(frozen=True)
@@ -61,7 +68,9 @@ class T3ProjectState:
         return not self.gaps
 
 
-def agent_host(host: CommandHost, *, server_url: str) -> AgentHost:
+def agent_host(
+    host: CommandHost, *, server_url: str, project: str | None = None, title: str = ""
+) -> AgentHost:
     return AgentHost(
         repo=_skill_checkout(Path(etsy_listings.__file__)),
         command_dirs={
@@ -70,6 +79,9 @@ def agent_host(host: CommandHost, *, server_url: str) -> AgentHost:
         },
         server_url=server_url,
         path=os.environ.get("PATH", ""),
+        projects=T3Projects(host),
+        project=project,
+        title=title,
     )
 
 
@@ -104,10 +116,16 @@ def check(root: Path, host: AgentHost) -> T3ProjectState:
 def set_up(root: Path, host: AgentHost) -> T3ProjectState:
     """Write what :func:`check` finds missing and can fix, then check again."""
     keys = {gap.key for gap in check(root, host).gaps if gap.fixable}
+    failed: dict[str, str] = {}
     for key, write in _WRITERS.items():
-        if key in keys:
-            write(root, host)
-    return check(root, host)
+        if key in keys and (error := write(root, host)):
+            failed[key] = error
+    state = check(root, host)
+    gaps = tuple(
+        replace(gap, message=f"{gap.message} {failed[gap.key]}") if gap.key in failed else gap
+        for gap in state.gaps
+    )
+    return T3ProjectState(root, gaps)
 
 
 def _host_gaps(root: Path, host: AgentHost) -> list[Gap]:
@@ -125,6 +143,28 @@ def _host_gaps(root: Path, host: AgentHost) -> list[Gap]:
         if folder is None:
             gaps.append(Gap(f"command:{command}", f"The app can't find {command}.", fixable=False))
     return gaps
+
+
+def _project_gaps(root: Path, host: AgentHost) -> list[Gap]:
+    """``t3`` itself missing is already a host gap, so the project goes unchecked then."""
+    if host.projects is None or host.command_dirs.get("t3") is None:
+        return []
+    lookup = host.projects.lookup(host.project or str(root))
+    if lookup.found == "found":
+        return []
+    if lookup.found == "unknown":
+        message = f"The app can't check the T3 Code project: {lookup.error}"
+        return [Gap("project", message, fixable=False)]
+    if host.project:
+        message = f"No T3 Code project matches {host.project}, which settings.yaml names."
+        return [Gap("project", message, fixable=False)]
+    return [Gap("project", "No T3 Code project for this workspace yet.", fixable=True)]
+
+
+def _add_project(root: Path, host: AgentHost) -> str | None:
+    assert host.projects is not None
+    error = host.projects.add(root, host.title or root.name)
+    return None if error is None else f"T3 Code didn't add it: {error}"
 
 
 def _skill_gaps(root: Path, host: AgentHost) -> list[Gap]:
@@ -252,11 +292,13 @@ def _write_env(root: Path, host: AgentHost) -> None:
 
 _PROBES: Final[tuple[Callable[[Path, AgentHost], list[Gap]], ...]] = (
     _host_gaps,
+    _project_gaps,
     _skill_gaps,
     _note_gaps,
     _env_gaps,
 )
-_WRITERS: Final[dict[str, Callable[[Path, AgentHost], None]]] = {
+_WRITERS: Final[dict[str, Callable[[Path, AgentHost], str | None]]] = {
+    "project": _add_project,
     "skill": _link_skill,
     "note": _write_note,
     "import": _write_import,

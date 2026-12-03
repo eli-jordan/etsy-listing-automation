@@ -5,7 +5,7 @@ import type { SaveStatus } from "./useSaveQueue";
 import { MarketWeights } from "./MarketWeights";
 import { AiSettingsSections } from "./AiTimeLimits";
 import { TemplatePositions } from "./TemplatePositions";
-import { BuyerMessages, CustomDesignsSettings } from "./CustomDesigns";
+import { CustomDesignsSettings } from "./CustomDesigns";
 import { type BackupPage, BackupSection } from "./backup/BackupSection";
 import type { BackupConnected } from "../../api/backup";
 import "./settings.css";
@@ -133,7 +133,6 @@ export function SettingsPanel({
             fieldErrors={state.fieldErrors}
             onSave={saveCustom}
           />
-          <BuyerMessages />
         </fieldset>
       )}
       {section === "backup" && (

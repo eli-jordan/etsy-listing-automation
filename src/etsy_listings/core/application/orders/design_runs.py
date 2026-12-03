@@ -219,14 +219,16 @@ def _budget_of(
 
 
 class SessionNotOpenedError(ConflictError):
-    """*Work on this with an agent* found no T3 project to start in, or ``t3`` did not start
-    the thread; the order stays as it was."""
+    """``t3`` did not start *Work on this with an agent*'s thread; the order stays as it
+    was."""
 
 
-_NO_PROJECT: Final = (
-    "No T3 project is set for design runs: set custom_designs.design_runs.t3_project in "
-    "settings to the T3 project rooted at the workspace."
-)
+def t3_project_of(workspace: Workspace, settings: DesignRunSettings) -> str:
+    """Where design runs start: ``design_runs.t3_project``, or the workspace root, which
+    ``t3`` resolves to the project holding it."""
+    return settings.t3_project or str(workspace.root)
+
+
 _SESSION: Final = (
     "The seller opened this thread from the order page to work on the design with you. "
     "Ask them what to change, and save each version with `etsy-listings design add-version`."
@@ -264,8 +266,6 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
     with store.lock(receipt):
         order = store.require(receipt)
         _check_session(order, job)
-        if settings.t3_project is None:
-            raise SessionNotOpenedError(_NO_PROJECT)
         allowed = _chosen_models(workspace, order, models)
         planned = run_budget(workspace, order, budget, allowed)
         record = new_run(
@@ -282,7 +282,7 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
         (folder / BRIEF_FILE).write_bytes(brief.encode("utf-8"))
         write_json_atomic(folder / BUDGET_FILE, planned)
     start = ThreadStart(
-        project=settings.t3_project,
+        project=t3_project_of(workspace, settings),
         brief=brief,
         provider=settings.provider,
         model=settings.model,
@@ -337,14 +337,12 @@ def open_samples_session(
     on the listing's samples in a T3 Code thread the seller carries on in (as
     :func:`open_session` does for an order). Its proofs reach the samples like a run's."""
     settings = workspace.capture_settings().custom_designs.design_runs
-    if settings.t3_project is None:
-        raise SessionNotOpenedError(_NO_PROJECT)
     record = samples.new_run(
         workspace, listing, state="interactive", at=at, session=_SAMPLES_SESSION
     )
     brief = read_bytes_retrying(run_dir(workspace, record) / BRIEF_FILE).decode("utf-8")
     start = ThreadStart(
-        project=settings.t3_project,
+        project=t3_project_of(workspace, settings),
         brief=brief,
         provider=settings.provider,
         model=settings.model,
@@ -624,11 +622,9 @@ class DesignRuns:
     def _run(
         self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
     ) -> ThreadRun:
-        if settings.t3_project is None:
-            return ThreadRun("failed", error=_NO_PROJECT)
         brief = read_bytes_retrying(run_dir(self._workspace, record) / BRIEF_FILE).decode("utf-8")
         start = ThreadStart(
-            project=settings.t3_project,
+            project=t3_project_of(self._workspace, settings),
             brief=brief,
             output_schema=SCHEMA_FILE,
             provider=settings.provider,

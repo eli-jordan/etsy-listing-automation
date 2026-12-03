@@ -3559,9 +3559,6 @@
             "title": "Print Anyway After Hours",
             "type": "integer"
           },
-          "print_files": {
-            "$ref": "#/components/schemas/PrintFileSettings"
-          },
           "processing_profile_id": {
             "anyOf": [
               {
@@ -3593,9 +3590,6 @@
             "minimum": 1.0,
             "title": "Reply Within Hours",
             "type": "integer"
-          },
-          "upscaler": {
-            "$ref": "#/components/schemas/UpscalerSettings"
           }
         },
         "title": "CustomDesignsSettings",
@@ -3948,7 +3942,7 @@
                 "type": "null"
               }
             ],
-            "description": "The T3 project rooted at the workspace.",
+            "description": "The T3 project design runs start in; unset, the workspace root names it (``t3``\ntakes any path inside a project).",
             "title": "T3 Project"
           },
           "timeout_minutes": {
@@ -5699,6 +5693,33 @@
         "type": "object"
       },
       "JsonValue": {},
+      "KittlBalance": {
+        "properties": {
+          "expires": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When they renew.",
+            "title": "Expires"
+          },
+          "remaining": {
+            "description": "Monthly credits left.",
+            "title": "Remaining",
+            "type": "number"
+          }
+        },
+        "required": [
+          "remaining"
+        ],
+        "title": "KittlBalance",
+        "type": "object"
+      },
       "ListChangeDTO": {
         "properties": {
           "added": {
@@ -10083,20 +10104,6 @@
         "title": "PrintFileSaved",
         "type": "object"
       },
-      "PrintFileSettings": {
-        "additionalProperties": false,
-        "properties": {
-          "semi_transparent_limit": {
-            "default": 0.025,
-            "exclusiveMinimum": 0.0,
-            "maximum": 1.0,
-            "title": "Semi Transparent Limit",
-            "type": "number"
-          }
-        },
-        "title": "PrintFileSettings",
-        "type": "object"
-      },
       "PrintifyLookupsBody": {
         "properties": {
           "available": {
@@ -10620,6 +10627,54 @@
           "reasons"
         ],
         "title": "ProposalStaleness",
+        "type": "object"
+      },
+      "ProviderBalances": {
+        "description": "The image providers as the newest design run saw them; ``seen_at`` is ``None`` before\nany run recorded them.",
+        "properties": {
+          "kie_credits": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kie Credits"
+          },
+          "kie_key_set": {
+            "description": "Whether the workspace's ``.env`` (or the app's environment) has ``KIE_API_KEY``.",
+            "title": "Kie Key Set",
+            "type": "boolean"
+          },
+          "kittl": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KittlBalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seen At"
+          }
+        },
+        "required": [
+          "kie_key_set"
+        ],
+        "title": "ProviderBalances",
         "type": "object"
       },
       "ProviderCatalog": {
@@ -13583,6 +13638,18 @@
             "title": "Gaps",
             "type": "array"
           },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``design_runs.t3_project`` when settings.yaml names one; otherwise ``root`` is the\nproject.",
+            "title": "Project"
+          },
           "ready": {
             "title": "Ready",
             "type": "boolean"
@@ -13590,10 +13657,16 @@
           "root": {
             "title": "Root",
             "type": "string"
+          },
+          "title": {
+            "description": "The shop's name, the title Set up gives a new project.",
+            "title": "Title",
+            "type": "string"
           }
         },
         "required": [
           "root",
+          "title",
           "ready",
           "gaps"
         ],
@@ -14155,22 +14228,6 @@
           "type"
         ],
         "title": "Undo",
-        "type": "object"
-      },
-      "UpscalerSettings": {
-        "additionalProperties": false,
-        "properties": {
-          "model": {
-            "default": "realesrgan-x4plus",
-            "enum": [
-              "realesrgan-x4plus",
-              "realesrgan-x4plus-anime"
-            ],
-            "title": "Model",
-            "type": "string"
-          }
-        },
-        "title": "UpscalerSettings",
         "type": "object"
       },
       "ValidationError": {
@@ -14972,9 +15029,31 @@
         ]
       }
     },
+    "/api/admin/settings/provider-balances": {
+      "get": {
+        "description": "Kittl's and Kie's balances as the newest design run recorded them; the app can't read\nKittl itself.",
+        "operationId": "read_provider_balances_api_admin_settings_provider_balances_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderBalances"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Provider Balances",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/api/admin/settings/t3-project": {
       "get": {
-        "description": "Whether the workspace's T3 project lets design runs find the skill, the repo, the\n``etsy-listings`` and ``t3`` commands and this app.",
+        "description": "Whether T3 Code has a project for the workspace, and whether it lets design runs find\nthe skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app.",
         "operationId": "t3_project_status_api_admin_settings_t3_project_get",
         "responses": {
           "200": {
@@ -14996,7 +15075,7 @@
     },
     "/api/admin/settings/t3-project/set-up": {
       "post": {
-        "description": "Write what the T3 project lacks and can be written: the skill link, the repo note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and\nserver address. Answers what is still missing.",
+        "description": "Write what the T3 project lacks and can be written: the project itself (``t3 project\nadd`` with the shop's name), the skill link, the repo note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and\nserver address. Answers what is still missing.",
         "operationId": "set_up_t3_project_api_admin_settings_t3_project_set_up_post",
         "responses": {
           "200": {

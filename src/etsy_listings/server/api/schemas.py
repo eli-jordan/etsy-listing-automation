@@ -1067,8 +1067,31 @@ class T3ProjectStatus(ApiModel):
     """What the design runs' T3 project, rooted at the workspace, still needs."""
 
     root: str
+    project: str | None = None
+    """``design_runs.t3_project`` when settings.yaml names one; otherwise ``root`` is the
+    project."""
+    title: str
+    """The shop's name, the title Set up gives a new project."""
     ready: bool
     gaps: list[T3ProjectGap]
+
+
+class KittlBalance(ApiModel):
+    remaining: float
+    """Monthly credits left."""
+    expires: datetime | None = None
+    """When they renew."""
+
+
+class ProviderBalances(ApiModel):
+    """The image providers as the newest design run saw them; ``seen_at`` is ``None`` before
+    any run recorded them."""
+
+    seen_at: datetime | None = None
+    kittl: KittlBalance | None = None
+    kie_credits: float | None = None
+    kie_key_set: bool
+    """Whether the workspace's ``.env`` (or the app's environment) has ``KIE_API_KEY``."""
 
 
 class WorkspaceSettingsResponse(ApiModel):

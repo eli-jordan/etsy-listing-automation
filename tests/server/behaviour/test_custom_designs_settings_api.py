@@ -32,7 +32,8 @@ def test_the_section_reads_with_its_defaults_and_the_processing_time(client: Tes
     assert (custom["reply_within_hours"], custom["print_anyway_after_hours"]) == (24, 48)
     assert custom["providers"] == ["kittl", "kie"]
     assert custom["kittl_reserve_per_day"] == 10
-    assert custom["upscaler"]["model"] == "realesrgan-x4plus"
+    assert "upscaler" not in custom
+    assert "print_files" not in custom
     assert body["custom_processing"] == {"min_days": 3, "max_days": 7}
     # US dollars whatever the shop's currency (NOK here): the seller's choice.
     assert (custom["free_revisions"], custom["extra_revision_price"]) == (2, "5.50")
@@ -102,6 +103,20 @@ def test_printing_anyway_before_the_stated_reply_time_is_refused(
     errors = refused.json()["field_errors"]
     assert "print_anyway_after_hours" in errors["custom_designs"]
     assert not (workspace_root / "settings.yaml").exists()
+
+
+def test_the_print_file_settings_are_no_longer_saved_but_an_older_file_still_reads(
+    client: TestClient, workspace_root: Path
+) -> None:
+    refused = _save(client, {"custom_designs": {"upscaler": {"model": "realesrgan-x4plus"}}})
+
+    assert refused.status_code == 422
+    assert "custom_designs.upscaler" in refused.json()["field_errors"]
+    older = b"custom_designs:\n  print_files:\n    semi_transparent_limit: 0.01\n"
+    (workspace_root / "settings.yaml").write_bytes(older)
+    saved = _save(client, {"custom_designs": {"free_revisions": 3}})
+    assert saved.status_code == 200
+    assert saved.json()["custom_designs"]["free_revisions"] == 3
 
 
 def test_each_buyer_message_template_reads_with_its_text_and_revision(client: TestClient) -> None:

@@ -7,3 +7,5 @@
 | **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |
 
 New data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker.
+
+**Shipped differently:** the app has no T3 project picker (`t3` has no project list): the card shows the workspace root and its Set up also adds the T3 Code project. Balances show as "seen in the last run".
