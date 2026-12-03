@@ -10,16 +10,11 @@ listing gets from its Printify product has nothing to check here."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, override
+from typing import override
 
 from pydantic import BaseModel, ConfigDict
 
-from etsy_listings.core.clients.etsy.listings import (
-    InventoryWrite,
-    ProductWrite,
-    PropertyChoice,
-    ensure_processing_profile,
-)
+from etsy_listings.core.clients.etsy.listings import ensure_processing_profile
 from etsy_listings.core.clients.etsy.models import Inventory
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.engine.change import Change, Drift, FieldChange, PriceChange, Verdict
@@ -27,28 +22,12 @@ from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
 from etsy_listings.core.engine.stages import etsy_target
-from etsy_listings.core.engine.stages.printify_product import resolve_variant_pricing
 from etsy_listings.core.engine.stages.product_document import money
+from etsy_listings.core.garment_shape.cells import listing_cells
+from etsy_listings.core.garment_shape.facts import CellKey, GarmentShape
+from etsy_listings.core.garment_shape.offerings import Offer, inventory_prices, inventory_write
 
 NO_SHOP_CONSEQUENCE = "this custom listing's sizes and colours will not be set on Etsy"
-
-SIZE_PROPERTY: Final = 513
-SIZE_NAME: Final = "Clothing sizes"
-"""Etsy's first custom property, named as on the listings Printify creates in
-this shop, so buyers see plain "S" rather than the standard size property's
-"S US letter" (listing 4626428931, read 2026-12-03). A custom property has no
-scale."""
-COLOUR_PROPERTY: Final = 514
-COLOUR_NAME: Final = "Color"
-"""Etsy's second custom property, so colour can hold the garment's own names
-("Blue Jean"), which Etsy's colour list lacks (spike 8)."""
-
-QUANTITY: Final = 999
-"""Per size and colour, as on the listings Printify creates: with no
-``quantity_on_property`` Etsy reads one shared stock of 999 for the whole
-listing (the first real custom deploy, 2026-12-03)."""
-SKU_LENGTH: Final = 32
-"""Etsy's limit on a SKU."""
 
 
 class AppliedOffer(BaseModel):
@@ -71,8 +50,8 @@ class AppliedEtsyInventory(BaseModel):
 @dataclass(frozen=True)
 class EtsyInventoryDesired:
     inventory: AppliedEtsyInventory
-    colour_slugs: dict[str, str]
-    """The listing's slug per colour name, for each product's SKU."""
+    shape: GarmentShape
+    offers: tuple[Offer, ...]
 
 
 class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inventory]):
@@ -86,23 +65,23 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
         self, ctx: RunContext, listing: str, applied: AppliedEtsyInventory | None
     ) -> EtsyInventoryDesired | Blocked:
         del applied
-        profile = etsy_target.custom_garment(ctx, listing, consequence=NO_SHOP_CONSEQUENCE)
-        if isinstance(profile, Blocked):
-            return profile
-        pricing = resolve_variant_pricing(ctx, listing)
-        offers = tuple(
-            AppliedOffer(
-                size=variant.size,
-                colour=pricing.colour_names[variant.colour_slug],
-                price=variant.price,
-            )
-            for variant in pricing.variants
-        )
+        garment = etsy_target.custom_garment(ctx, listing, consequence=NO_SHOP_CONSEQUENCE)
+        if isinstance(garment, Blocked):
+            return garment
+        currency = ctx.workspace.defaults.etsy.currency
+        cells = listing_cells(ctx.workspace, ctx.catalog, listing).cells
         return EtsyInventoryDesired(
             inventory=AppliedEtsyInventory(
-                currency=ctx.workspace.defaults.etsy.currency, offers=offers
+                currency=currency,
+                offers=tuple(
+                    AppliedOffer(size=cell.size, colour=cell.colour, price=cell.price)
+                    for cell in cells
+                ),
             ),
-            colour_slugs={name: slug for slug, name in pricing.colour_names.items()},
+            shape=garment.shape,
+            offers=tuple(
+                Offer(cell.key, cell.colour_slug, money(cell.price, currency)) for cell in cells
+            ),
         )
 
     @override
@@ -154,34 +133,15 @@ class EtsyInventoryStage(Stage[EtsyInventoryDesired, AppliedEtsyInventory, Inven
             shop_id = ctx.workspace.defaults.etsy.require_shop_id()
             readiness = ensure_processing_profile(client, shop_id).readiness_state_id
         ctx.emit(f"writing {len(desired.inventory.offers)} offerings to Etsy listing {listing_id}")
-        client.write_inventory(listing_id, _write(desired, readiness))
+        client.write_inventory(
+            listing_id, inventory_write(desired.shape, desired.offers, readiness)
+        )
         return StageApplyResult(applied=desired.inventory.model_dump(mode="json"))
 
 
-def _write(desired: EtsyInventoryDesired, readiness_state_id: int) -> InventoryWrite:
-    currency = desired.inventory.currency
-    products = tuple(
-        ProductWrite(
-            sku=f"{desired.colour_slugs[offer.colour]}-{offer.size}"[:SKU_LENGTH],
-            choices=(
-                PropertyChoice(SIZE_PROPERTY, SIZE_NAME, offer.size),
-                PropertyChoice(COLOUR_PROPERTY, COLOUR_NAME, offer.colour),
-            ),
-            price=money(offer.price, currency),
-            quantity=QUANTITY,
-            readiness_state_id=readiness_state_id,
-        )
-        for offer in desired.inventory.offers
-    )
-    both = (SIZE_PROPERTY, COLOUR_PROPERTY)
-    return InventoryWrite(
-        products=products, price_on_property=both, quantity_on_property=both, sku_on_property=both
-    )
-
-
-def _prices(inventory: AppliedEtsyInventory) -> dict[tuple[str, str], Money]:
+def _prices(inventory: AppliedEtsyInventory) -> dict[CellKey, Money]:
     return {
-        (offer.colour, offer.size): money(offer.price, inventory.currency)
+        CellKey(offer.colour, offer.size): money(offer.price, inventory.currency)
         for offer in inventory.offers
     }
 
@@ -191,30 +151,18 @@ def _changes(wanted: AppliedEtsyInventory, was: AppliedEtsyInventory) -> tuple[C
     if set(after) != set(before):
         return (FieldChange(path="offerings", before=_cells(before), after=_cells(after)),)
     return tuple(
-        PriceChange(size=size, before=before[(colour, size)], after=price, color=colour)
-        for (colour, size), price in after.items()
-        if price != before[(colour, size)]
+        PriceChange(size=cell.size, before=before[cell], after=price, color=cell.colour)
+        for cell, price in after.items()
+        if price != before[cell]
     )
 
 
-def _cells(prices: dict[tuple[str, str], Money]) -> list[str]:
+def _cells(prices: dict[CellKey, Money]) -> list[str]:
     return sorted(f"{colour} {size}" for colour, size in prices)
 
 
-def _live_prices(live: Inventory) -> dict[tuple[str, str], Money]:
-    prices: dict[tuple[str, str], Money] = {}
-    for product in live.products:
-        offering = next((o for o in product.offerings if not o.is_deleted), None)
-        if product.is_deleted or offering is None or offering.price is None:
-            continue
-        values = {value.property_id: ",".join(value.values) for value in product.property_values}
-        cell = (values.get(COLOUR_PROPERTY, ""), values.get(SIZE_PROPERTY, ""))
-        prices[cell] = offering.price.to_money()
-    return prices
-
-
 def _drift(was: AppliedEtsyInventory, live: Inventory | None) -> tuple[Drift, ...]:
-    if live is None or _live_prices(live) == _prices(was):
+    if live is None or inventory_prices(live) == _prices(was):
         return ()
     return (
         Drift(

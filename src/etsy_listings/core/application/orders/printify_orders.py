@@ -27,11 +27,11 @@ from etsy_listings.core.clients.printify import (
     PrintifyClient,
     PrintifyOrderClient,
     ShippingAddress,
-    resolve_blueprint,
-    resolve_print_provider,
 )
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.garment_shape.cells import garment_variants
+from etsy_listings.core.garment_shape.facts import CellKey
 from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
@@ -172,14 +172,7 @@ def _order_spec(workspace: Workspace, order: Order, printify: PrintifyFulfilment
     try:
         listing = workspace.load_listing(order.listing)
         profile = workspace.load_garment_profile(listing.garment_profile)
-        catalog = printify.catalog
-        blueprint = resolve_blueprint(
-            profile.blueprint.brand, profile.blueprint.model, catalog.blueprints()
-        )
-        provider = resolve_print_provider(
-            profile.print_provider, catalog.print_providers(blueprint.id)
-        )
-        variants = catalog.variants(blueprint.id, provider.id).variants
+        garment = garment_variants(profile, printify.catalog)
         address = _address(_receipt(workspace, order.receipt, printify.receipts))
         folder = workspace.order_dir(order.receipt) / layout.ORDER_PRINT_DIR
         printed = (folder / layout.ORDER_PRINT_FILE).read_bytes()
@@ -190,19 +183,18 @@ def _order_spec(workspace: Workspace, order: Order, printify: PrintifyFulfilment
         raise _RefusedError(f"{exc}.") from exc
     except (UserFacingError, OSError) as exc:
         raise _RefusedError(f"{exc}.") from exc
-    wanted = (order.variant.colour, order.variant.size)
-    variant = next((v for v in variants if (v.options.color, v.options.size) == wanted), None)
-    if variant is None:
+    variant_id = garment.variant_id(CellKey(order.variant.colour, order.variant.size))
+    if variant_id is None:
         raise _RefusedError(
-            f"{provider.title} doesn't make {profile.blueprint} in "
+            f"{garment.provider_title} doesn't make {profile.blueprint} in "
             f"{order.variant.colour} / {order.variant.size}."
         )
     if upload.preview_url is None:
         raise _RefusedError("Printify's upload gave no URL to print the file from.")
     item = OrderLineItemSpec(
-        blueprint_id=blueprint.id,
-        print_provider_id=provider.id,
-        variant_id=variant.id,
+        blueprint_id=garment.blueprint_id,
+        print_provider_id=garment.print_provider_id,
+        variant_id=variant_id,
         print_areas={profile.placeholder: upload.preview_url},
         quantity=order.quantity,
     )

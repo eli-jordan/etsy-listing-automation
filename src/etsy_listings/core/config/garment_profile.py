@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Final, Literal, Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
@@ -52,27 +52,6 @@ class EtsyAttribute(BaseModel):
         return self
 
 
-KNOWN_ETSY_ATTRIBUTES: Final[dict[tuple[str, str], tuple[EtsyAttribute, ...]]] = {
-    ("Comfort Colors", "1717"): (
-        EtsyAttribute(
-            property_id=148789511893, name="Material multi", value_ids=(102,), values=("Cotton",)
-        ),
-        EtsyAttribute(
-            property_id=325502675244,
-            name="Sleeve length",
-            value_ids=(2668,),
-            values=("Short sleeve",),
-        ),
-        EtsyAttribute(
-            property_id=325502675262, name="Neckline", value_ids=(2678,), values=("Crew",)
-        ),
-    ),
-}
-"""What Printify's sync sets on this shop's listings of each garment (listing
-4626428931, read 2026-12-03): a profile that names no ``etsy_attributes`` gets
-its garment's."""
-
-
 class GarmentProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -87,28 +66,13 @@ class GarmentProfile(BaseModel):
     """Classified by hand in ``new``: Printify's catalog gives no hex colour. Picks the light or
     dark ink design for a listing with more than one design file."""
 
-    etsy_attributes: list[EtsyAttribute] = []
-    """Set on a custom listing, which no Printify sync fills. Absent, the
+    etsy_attributes: list[EtsyAttribute] | None = None
+    """Set on a custom listing, which no Printify sync fills. ``None`` (absent) means the
     garment's known ones; ``[]`` sets none."""
 
     preview_template: str | None = None
     """A ``colour-matrix`` template the editor uses to judge colours; not a ``media:`` default.
     Hand-edited, like ``colors:``."""
-
-    @model_validator(mode="before")
-    @classmethod
-    def _known_attributes_when_unnamed(cls, raw: object) -> object:
-        if not isinstance(raw, dict) or "etsy_attributes" in raw:
-            return raw
-        blueprint = raw.get("blueprint")
-        if isinstance(blueprint, BlueprintRef):
-            key = (blueprint.brand, blueprint.model)
-        elif isinstance(blueprint, dict):
-            key = (str(blueprint.get("brand", "")), str(blueprint.get("model", "")))
-        else:
-            return raw
-        known = KNOWN_ETSY_ATTRIBUTES.get(key, ())
-        return {**raw, "etsy_attributes": [a.model_dump() for a in known]}
 
     @field_validator("preview_template", mode="before")
     @classmethod

@@ -27,7 +27,7 @@ from etsy_listings.core.clients.printify import ShippingAddress
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.models import Shop
 from etsy_listings.core.clients.printify.orders import STANDARD_SHIPPING
-from etsy_listings.core.engine.stages.etsy_inventory import COLOUR_PROPERTY, SIZE_PROPERTY
+from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.imaging.cutout import CANVAS
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.orders import Event

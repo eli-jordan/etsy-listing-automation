@@ -26,6 +26,7 @@ from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import ProbeFailure, VideoFacts
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
+from etsy_listings.core.garment_shape.facts import garment_shape
 from etsy_listings.core.render.config import AnyTemplate, BoundingBox, MultipleTemplate
 from etsy_listings.core.render.positions import Pose, decompose
 
@@ -260,19 +261,12 @@ def _check_garment_profile_exists(
 
 
 CUSTOM_T_SHIRTS_ONLY: Final = "Custom designs work on T-shirts only for now"
-_T_SHIRT: Final = re.compile(r"\bt[- ]?shirts?\b|\btees?\b", re.IGNORECASE)
-
-
-def is_t_shirt(profile: GarmentProfile) -> bool:
-    """Read from the Printify blueprint's title, the only place a garment profile names what
-    the blank is."""
-    return bool(_T_SHIRT.search(profile.blueprint.title))
 
 
 def check_custom_garment(kind: str, garment_profile: str, profile: GarmentProfile) -> list[Issue]:
-    """A custom listing is created in Etsy's T-shirts category with its letter size scale, so a
+    """A custom listing is created in its garment shape's Etsy category with its sizes, so a
     hoodie, a mug or a sticker would deploy as a T-shirt."""
-    if kind != "custom" or is_t_shirt(profile):
+    if kind != "custom" or garment_shape(profile) is not None:
         return []
     title = profile.blueprint.title
     what = f"is a {title}" if title else f"({profile.blueprint}) has no blueprint title saying"

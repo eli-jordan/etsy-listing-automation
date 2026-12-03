@@ -11,6 +11,7 @@ from etsy_listings.core.clients.printify.resolve import normalise
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.garment_profile import BlueprintRef, GarmentProfile, PrintArea
 from etsy_listings.core.config.slug import ColourExceptions, slug_map, slugify
+from etsy_listings.core.garment_shape.facts import known_attributes
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -98,6 +99,7 @@ def build_garment_profile(
         print_area=PrintArea(width=area.width, height=area.height),
         sizes=sizes,
         colors=colors or {},
+        etsy_attributes=list(known_attributes(ref)),
     )
 
 

@@ -35,23 +35,17 @@ from etsy_listings.core.engine.stages.etsy_target import (
 )
 from etsy_listings.core.engine.stages.gates import (
     check_copy_is_concrete,
-    check_custom_garment,
     check_garment_profile_chosen,
     concrete_description,
+    custom_garment_shape,
 )
-from etsy_listings.core.engine.stages.printify_product import resolve_variant_pricing
 from etsy_listings.core.engine.stages.product_document import money
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.garment_shape.cells import listing_cells
+from etsy_listings.core.garment_shape.facts import GarmentShape
 from etsy_listings.core.workspace.workspace import Workspace
 
 NO_SHOP_CONSEQUENCE = "this custom listing will not be created on Etsy"
-
-T_SHIRT_TAXONOMY_ID: Final = 482
-"""Etsy's T-shirts category, which spike 8's draft was accepted in. Printify
-picks it for a stock listing; nothing picks it for a custom one."""
-
-DRAFT_QUANTITY: Final = 999
-"""Made to order, so never sold out: spike 8's quantity, the same on every offering."""
 
 UNSET_PROCESSING_PROFILE: Final = 0
 """``desired``'s placeholder for the processing profile when the shop lacks
@@ -141,9 +135,10 @@ class EtsyDraftStage(Stage[EtsyDraftDesired, AppliedEtsyDraft, EtsyListing]):
 def _first_draft(ctx: RunContext, listing: str) -> EtsyDraftDesired | Blocked:
     workspace = ctx.workspace
     config = workspace.load_listing(listing)
-    description = _description(workspace, config)
-    if isinstance(description, Blocked):
-        return description
+    copy = _copy(workspace, config)
+    if isinstance(copy, Blocked):
+        return copy
+    description, shape = copy
     profile = workspace.load_garment_profile(config.garment_profile)
     defaults = workspace.defaults.etsy.listing_defaults
     shop_id = workspace.defaults.etsy.require_shop_id()
@@ -165,15 +160,15 @@ def _first_draft(ctx: RunContext, listing: str) -> EtsyDraftDesired | Blocked:
             partner_id = catalog.production_partner(partner_name).production_partner_id
     except ShopCatalogError as exc:
         return Blocked(f"{NO_SHOP_CONSEQUENCE}: {exc}")
-    prices = [variant.price for variant in resolve_variant_pricing(ctx, listing).variants]
+    prices = [cell.price for cell in listing_cells(workspace, ctx.catalog, listing).cells]
     if not prices:
         return Blocked(f"{NO_SHOP_CONSEQUENCE}: none of its colours and sizes is made.")
     draft = DraftListing(
         title=config.etsy.title,
         description=description,
         price=money(min(prices), workspace.defaults.etsy.currency),
-        quantity=DRAFT_QUANTITY,
-        taxonomy_id=T_SHIRT_TAXONOMY_ID,
+        quantity=shape.quantity,
+        taxonomy_id=shape.taxonomy_id,
         who_made=defaults.who_made,
         when_made=defaults.when_made,
         shipping_profile_id=shipping.shipping_profile_id,
@@ -185,17 +180,22 @@ def _first_draft(ctx: RunContext, listing: str) -> EtsyDraftDesired | Blocked:
     return EtsyDraftDesired(draft=draft, partner_name=partner_name)
 
 
-def _description(workspace: Workspace, config: Listing) -> str | Blocked:
-    """The draft's description, once the listing is one a draft can be made of."""
+def _copy(workspace: Workspace, config: Listing) -> tuple[str, GarmentShape] | Blocked:
+    """The draft's description and its garment's shape, once the listing is one a draft can be
+    made of."""
     blocked = check_garment_profile_chosen(config.garment_profile) or check_copy_is_concrete(
         title=config.etsy.title, lead=config.etsy.description.lead
     )
-    if blocked is None:
-        profile = workspace.load_garment_profile(config.garment_profile)
-        blocked = check_custom_garment(config, profile)
     if blocked is not None:
         return blocked
-    return concrete_description(config.etsy, workspace.compose_description)
+    profile = workspace.load_garment_profile(config.garment_profile)
+    shape = custom_garment_shape(config, profile)
+    if isinstance(shape, Blocked):
+        return shape
+    description = concrete_description(config.etsy, workspace.compose_description)
+    if isinstance(description, Blocked):
+        return description
+    return description, shape
 
 
 def _processing_profile_id(ctx: RunContext, client: EtsyDeployClient, shop_id: int) -> int:

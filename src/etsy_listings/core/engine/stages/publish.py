@@ -23,12 +23,15 @@ from etsy_listings.core.engine.stages.gates import (
     check_copy_is_concrete,
     check_garment_profile_chosen,
 )
-from etsy_listings.core.engine.stages.printify_product import (
-    PRODUCT_ID_KEY,
-    resolve_variant_pricing,
+from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
+from etsy_listings.core.engine.stages.product_document import (
+    AppliedVariant,
+    PricedVariant,
+    money,
+    priced_variants,
 )
-from etsy_listings.core.engine.stages.product_document import AppliedVariant, PricedVariant, money
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.garment_shape.cells import listing_cells
 
 ETSY_LISTING_HANDLE_KEY = "etsy_listing_handle"
 PUBLISH_LOCKED_KEY = "printify_publish_locked"
@@ -179,7 +182,7 @@ class PublishStage(Stage[PublishDesired, PublishApplied, PublishLive]):
             return NO_SHOP_BLOCKED
 
         config = ctx.workspace.load_listing(listing)
-        # Before `resolve_variant_pricing`, which loads the profile this names.
+        # Before `listing_cells`, which loads the profile this names.
         blocked = check_garment_profile_chosen(config.garment_profile)
         if blocked is not None:
             return blocked
@@ -187,10 +190,10 @@ class PublishStage(Stage[PublishDesired, PublishApplied, PublishLive]):
         if blocked is not None:
             return blocked
 
-        resolved = resolve_variant_pricing(ctx, listing)
+        resolved = listing_cells(ctx.workspace, ctx.catalog, listing)
         return PublishDesired(
             sync_flags=SYNC_FLAGS,
-            priced_variants=resolved.variants,
+            priced_variants=priced_variants(resolved.cells),
             missing=resolved.missing,
             currency=ctx.workspace.defaults.etsy.currency,
         )

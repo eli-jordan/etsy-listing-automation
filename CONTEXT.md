@@ -114,6 +114,21 @@ each order gets and the proof mockup. Every other listing is a stock listing.
 _Avoid_: personalised listing (Etsy's personalization is only the questions),
 template listing
 
+**Garment shape**:
+What a garment is on Etsy when a custom listing sells it: its category, its
+size and colour variation properties, its attributes, its SKU and its stock
+per cell. Only garments with a shape can be custom listings; T-shirts are the
+only one so far.
+_Avoid_: product type, garment type, garment profile (which holds the Printify half)
+
+**Listing cell**:
+One colour × size a listing sells: its Printify variant, the colour's Printify
+name, the size and the price. Etsy shows the cell under that Printify colour
+name, and a receipt reads the same name back, so the cell a buyer chose is
+found again by name.
+_Avoid_: variant (Printify's word for the blank alone), offering (Etsy's word
+for the priced row)
+
 **Custom order**:
 One Etsy receipt for a custom listing, kept as `orders/<receipt_id>/` in the
 workspace from intake until it ships and is closed. Its status changes only

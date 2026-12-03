@@ -23,9 +23,9 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.engine.context import RunContext
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import ListingOutcome, apply_listings, plan_listings
-from etsy_listings.core.engine.stages.etsy_inventory import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.engine.stages.etsy_personalization import recorded_questions
 from etsy_listings.core.engine.stages.etsy_target import etsy_listing_id
+from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING

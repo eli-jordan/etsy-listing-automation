@@ -15,6 +15,7 @@ from etsy_listings.core.config.listing_validation import Issue, TemplateInfo
 from etsy_listings.core.config.media import ProbeFailure, VideoFacts
 from etsy_listings.core.config.settings import TemplatePositionLimits
 from etsy_listings.core.engine.stage import Blocked
+from etsy_listings.core.garment_shape.facts import GarmentShape, garment_shape
 from etsy_listings.core.render.config import AnyTemplate
 from etsy_listings.core.workspace.common_copy import CommonCopyError
 
@@ -42,8 +43,14 @@ def check_design_resolution(design: Path, profile: GarmentProfile) -> Blocked | 
     return _refuse(rules.check_design_resolution(design, profile))
 
 
-def check_custom_garment(listing: Listing, profile: GarmentProfile) -> Blocked | None:
-    return _refuse(rules.check_custom_garment(listing.kind, listing.garment_profile, profile))
+def custom_garment_shape(listing: Listing, profile: GarmentProfile) -> GarmentShape | Blocked:
+    """The shape a custom stage writes the listing's garment as, or why it has none."""
+    shape = garment_shape(profile)
+    if shape is not None:
+        return shape
+    refused = _refuse(rules.check_custom_garment("custom", listing.garment_profile, profile))
+    assert refused is not None, "a garment with no shape is refused for a custom listing"
+    return refused
 
 
 def check_artwork(

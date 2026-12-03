@@ -24,12 +24,12 @@ from etsy_listings.core.clients.etsy.receipts import (
     Transaction,
     TransactionVariation,
 )
-from etsy_listings.core.engine.stages.etsy_inventory import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.engine.stages.etsy_personalization import (
     RecordedQuestion,
     recorded_questions,
 )
 from etsy_listings.core.engine.status import remote_ids
+from etsy_listings.core.garment_shape.offerings import receipt_cell
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import Event, Order, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
@@ -398,7 +398,5 @@ def _by_question(transaction: Transaction) -> dict[int | None, list[TransactionV
 
 
 def _variant(transaction: Transaction) -> Variant:
-    chosen = {value.property_id: ",".join(value.values) for value in transaction.product_data}
-    for variation in transaction.variations:
-        chosen.setdefault(variation.property_id, variation.formatted_value)
-    return Variant(colour=chosen.get(COLOUR_PROPERTY, ""), size=chosen.get(SIZE_PROPERTY, ""))
+    cell = receipt_cell(transaction)
+    return Variant(colour=cell.colour, size=cell.size)

@@ -1,5 +1,5 @@
 """The ``etsy_properties`` stage: a custom listing's attributes (material,
-sleeve length, neckline), from its garment profile, written one by one with
+sleeve length, neckline), from its garment shape, written one by one with
 ``updateListingProperty`` where Printify's sync sets them for a stock listing
 (ADR-0064). An attribute the profile stops naming is left on Etsy."""
 
@@ -56,14 +56,14 @@ class EtsyPropertiesStage(Stage[EtsyPropertiesDesired, AppliedEtsyProperties, Li
         self, ctx: RunContext, listing: str, applied: AppliedEtsyProperties | None
     ) -> EtsyPropertiesDesired | Blocked:
         del applied
-        profile = etsy_target.custom_garment(ctx, listing, consequence=NO_SHOP_CONSEQUENCE)
-        if isinstance(profile, Blocked):
-            return profile
+        garment = etsy_target.custom_garment(ctx, listing, consequence=NO_SHOP_CONSEQUENCE)
+        if isinstance(garment, Blocked):
+            return garment
         attributes = tuple(
             AppliedAttribute(
                 property_id=a.property_id, name=a.name, value_ids=a.value_ids, values=a.values
             )
-            for a in profile.etsy_attributes
+            for a in garment.shape.attributes(garment.profile)
         )
         return EtsyPropertiesDesired(
             properties=AppliedEtsyProperties(attributes=attributes),

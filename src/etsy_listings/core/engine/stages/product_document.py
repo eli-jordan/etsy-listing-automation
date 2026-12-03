@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.printify_placement import CENTRED, PrintifyPlacement
 from etsy_listings.core.engine.stage import Blocked
+from etsy_listings.core.garment_shape.cells import ListingCell
 
 __all__ = [
     "AppliedPrintArea",
@@ -20,6 +21,7 @@ __all__ = [
     "PrintifyProductDesired",
     "check_garment_unchanged",
     "money",
+    "priced_variants",
 ]
 
 
@@ -78,6 +80,13 @@ class PricedVariant:
     size: str
     price: int
     """Minor units of the sales channel's currency."""
+
+
+def priced_variants(cells: Sequence[ListingCell]) -> tuple[PricedVariant, ...]:
+    return tuple(
+        PricedVariant(id=c.variant_id, colour_slug=c.colour_slug, size=c.size, price=c.price)
+        for c in cells
+    )
 
 
 @dataclass(frozen=True)

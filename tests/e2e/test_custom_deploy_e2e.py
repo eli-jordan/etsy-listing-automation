@@ -66,13 +66,7 @@ from etsy_listings.core.config.garment_profile import GarmentProfile
 from etsy_listings.core.config.money import Money
 from etsy_listings.core.config.slug import slugify
 from etsy_listings.core.engine.lock import Lockfile
-from etsy_listings.core.engine.stages.etsy_draft import T_SHIRT_TAXONOMY_ID
-from etsy_listings.core.engine.stages.etsy_inventory import (
-    COLOUR_PROPERTY,
-    QUANTITY,
-    SIZE_NAME,
-    SIZE_PROPERTY,
-)
+from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY, T_SHIRT
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -640,8 +634,8 @@ def _assert_listing(
     assert (listing["who_made"], listing["when_made"]) == (defaults.who_made, defaults.when_made)
     assert listing["is_supply"] is defaults.is_supply
     assert listing["should_auto_renew"] is (defaults.renewal == "auto")
-    assert listing["taxonomy_id"] == T_SHIRT_TAXONOMY_ID
-    assert listing["quantity"] == QUANTITY * cells, "999 of each size and colour"
+    assert listing["taxonomy_id"] == T_SHIRT.taxonomy_id
+    assert listing["quantity"] == T_SHIRT.quantity * cells, "999 of each size and colour"
     assert listing["listing_type"] == "physical"
     assert listing["has_variations"] is True
     assert listing["is_personalizable"] is True
@@ -690,11 +684,11 @@ def _assert_product(
     values = {int(v["property_id"]): v for v in product["property_values"]}
     assert set(values) == {SIZE_PROPERTY, COLOUR_PROPERTY}
     size, colour = values[SIZE_PROPERTY], values[COLOUR_PROPERTY]
-    assert (size["property_name"], size["scale_id"]) == (SIZE_NAME, None), "as Printify's"
+    assert (size["property_name"], size["scale_id"]) == (T_SHIRT.size_name, None), "as Printify's"
     [size_value], [colour_value] = size["values"], colour["values"]
     [offering] = [o for o in product["offerings"] if not o.get("is_deleted")]
     assert _etsy_money(offering["price"]) == Money.parse(editor.prices[size_value])
-    assert (offering["quantity"], offering["is_enabled"]) == (QUANTITY, True)
+    assert (offering["quantity"], offering["is_enabled"]) == (T_SHIRT.quantity, True)
     assert offering["readiness_state_id"] == readiness
     assert product["sku"] == f"{slugify(colour_value)}-{size_value}"
     return colour_value, size_value
@@ -703,7 +697,7 @@ def _assert_product(
 def _assert_attributes(bundle: ListingBundle, garment: Garment) -> None:
     """The garment profile's attributes, as ``getListingProperties`` reads them."""
     read = {int(p["property_id"]): p for p in bundle.properties}
-    wanted = garment.profile.etsy_attributes
+    wanted = T_SHIRT.attributes(garment.profile)
     assert wanted, "the fixture profile gets Comfort Colors 1717's known attributes"
     for attribute in wanted:
         found = read.get(attribute.property_id)

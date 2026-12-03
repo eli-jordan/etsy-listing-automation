@@ -32,7 +32,7 @@ from etsy_listings.core.clients.etsy.receipts import Receipt
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.engine.lock import Lockfile
-from etsy_listings.core.engine.stages.etsy_inventory import COLOUR_PROPERTY, SIZE_PROPERTY
+from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.imaging.checks import semi_transparent_share
 from etsy_listings.core.imaging.cutout import ART_SHARE, CANVAS, TOP_SHARE
 from etsy_listings.core.orders import OrderStore

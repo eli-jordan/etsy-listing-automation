@@ -131,7 +131,7 @@ Custom listings get a second list:
 - `EtsyProperties` sets the listing attributes Printify's sync sets (Material,
   Sleeve length, Neckline) with `updateListingProperty`, one call per attribute,
   from the garment profile's `etsy_attributes`. A profile that names none gets
-  its garment's known ones (`KNOWN_ETSY_ATTRIBUTES`, Comfort Colors 1717 today:
+  its blank's known ones (the garment shape's, in `core/garment_shape/facts.py`; Comfort Colors 1717 today:
   Cotton, Short sleeve, Crew, as on listing 4626428931); `etsy_attributes: []`
   sets none. An attribute the profile stops naming stays on Etsy.
 - `EtsyPersonalization` writes the questions and records the question text per

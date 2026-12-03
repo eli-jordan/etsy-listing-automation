@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import override
 
@@ -13,11 +13,6 @@ from etsy_listings.core.clients.printify.models import (
     PrintAreaSpec,
     Product,
     ProductSpec,
-)
-from etsy_listings.core.clients.printify.resolve import (
-    resolve_blueprint,
-    resolve_print_provider,
-    resolve_variants,
 )
 from etsy_listings.core.config.artwork import DesignMap, Resolved, Tone, resolve
 from etsy_listings.core.config.garment_profile import GarmentProfile
@@ -40,12 +35,13 @@ from etsy_listings.core.engine.stages.product_diff import compare
 from etsy_listings.core.engine.stages.product_document import (
     AppliedProduct,
     ArtworkGroup,
-    PricedVariant,
     PrintifyProductDesired,
     check_garment_unchanged,
     money,
+    priced_variants,
 )
 from etsy_listings.core.engine.stages.product_placement import sent_placements
+from etsy_listings.core.garment_shape.cells import listing_cells
 from etsy_listings.core.workspace.workspace import Workspace
 
 PRODUCT_ID_KEY = "printify_product_id"
@@ -148,7 +144,8 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
             return inputs
         config, profile, paths = inputs.config, inputs.profile, inputs.paths
 
-        resolved = resolve_variant_pricing(ctx, listing)
+        resolved = listing_cells(workspace, ctx.catalog, listing)
+        variants = priced_variants(resolved.cells)
 
         blocked = check_garment_unchanged(
             applied,
@@ -162,7 +159,7 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
             config.design,
             config.printify_placement,
             profile.colors,
-            [variant.colour_slug for variant in resolved.variants],
+            [variant.colour_slug for variant in variants],
             paths,
         )
         if isinstance(groups, Blocked):
@@ -174,7 +171,7 @@ class PrintifyProductStage(Stage[PrintifyProductDesired, AppliedProduct, Product
             blueprint_id=resolved.blueprint_id,
             print_provider_id=resolved.print_provider_id,
             position=profile.placeholder,
-            variants=resolved.variants,
+            variants=variants,
             groups=groups,
             missing=resolved.missing,
             currency=workspace.defaults.etsy.currency,
@@ -269,65 +266,6 @@ def _shop_id(ctx: RunContext) -> int:
 
 def _variant_row(colour: str, size: str, minor_units: int, currency: str) -> ProductVariantSnapshot:
     return ProductVariantSnapshot(colour=colour, size=size, price=money(minor_units, currency))
-
-
-@dataclass(frozen=True)
-class ResolvedVariantPricing:
-    blueprint_id: int
-    print_provider_id: int
-    variants: tuple[PricedVariant, ...]
-    missing: tuple[tuple[str, str], ...]
-    colour_names: Mapping[str, str] = field(default_factory=dict)
-    """Printify's garment colour name per listing colour slug, which a
-    custom listing's inventory shows on Etsy (ADR-0064)."""
-
-
-def resolve_variant_pricing(ctx: RunContext, listing: str) -> ResolvedVariantPricing:
-    workspace = ctx.workspace
-    config = workspace.load_listing(listing)
-    profile = workspace.load_garment_profile(config.garment_profile)
-
-    blueprint = resolve_blueprint(
-        profile.blueprint.brand, profile.blueprint.model, ctx.catalog.blueprints()
-    )
-    provider = resolve_print_provider(
-        profile.print_provider, ctx.catalog.print_providers(blueprint.id)
-    )
-
-    resolution = resolve_variants(
-        ctx.catalog.variants(blueprint.id, provider.id),
-        config.colors,
-        profile.sizes,
-        workspace.load_exceptions(),
-    )
-
-    plan_file = config.pricing_plan
-    pricing_plan = (
-        workspace.load_pricing_plan(
-            workspace.resolve_ref(plan_file, listing_dir=workspace.listing_dir(listing))
-        )
-        if plan_file
-        else None
-    )
-    variants = tuple(
-        PricedVariant(
-            id=variant.id,
-            colour_slug=variant.colour_slug,
-            size=variant.size,
-            price=config.resolved_price(
-                variant.colour_slug, variant.size, pricing_plan=pricing_plan
-            ).minor_units,
-        )
-        for variant in resolution.variants
-    )
-
-    return ResolvedVariantPricing(
-        blueprint_id=blueprint.id,
-        print_provider_id=provider.id,
-        variants=variants,
-        missing=resolution.missing,
-        colour_names={variant.colour_slug: variant.colour for variant in resolution.variants},
-    )
 
 
 @dataclass
