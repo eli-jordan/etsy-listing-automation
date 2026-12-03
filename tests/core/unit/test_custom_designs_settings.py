@@ -27,7 +27,7 @@ def test_an_absent_or_empty_section_takes_the_defaults(text: str) -> None:
     assert (custom.design_runs.provider, custom.design_runs.model) == (None, None)
     assert custom.design_runs.options == {}
     assert (custom.budget.max_generations, str(custom.budget.max_spend)) == (8, "0.60")
-    assert custom.upscaler.model is None
+    assert custom.upscaler.model == "realesrgan-x4plus"  # the upscaler spike (plan PR 16)
     assert custom.messages == {
         "proof": "common-copy/buyer-message-proof.md",
         "revised-proof": "common-copy/buyer-message-revised-proof.md",
@@ -87,3 +87,13 @@ def test_printing_anyway_at_the_stated_reply_time_is_allowed() -> None:
 def test_a_bad_value_is_refused(line: str, key: str) -> None:
     with pytest.raises(ConfigLoadError, match=re.escape(key)):
         Settings.from_text(PATH, "custom_designs:\n  " + line + "\n")
+
+
+def test_the_upscaler_model_is_one_the_pinned_release_ships() -> None:
+    def model(name: str) -> str:
+        text = f"custom_designs:\n  upscaler:\n    model: {name}\n"
+        return Settings.from_text(PATH, text).custom_designs.upscaler.model
+
+    assert model("realesrgan-x4plus-anime") == "realesrgan-x4plus-anime"
+    with pytest.raises(ConfigLoadError, match=re.escape("custom_designs.upscaler.model")):
+        model("ultrasharp-4x")

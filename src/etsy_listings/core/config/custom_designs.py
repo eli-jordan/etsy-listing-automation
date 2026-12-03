@@ -47,11 +47,17 @@ class DesignBudgetSettings(BaseModel):
     """US dollars, as Kie and Kittl bill."""
 
 
+UpscalerModel = Literal["realesrgan-x4plus", "realesrgan-x4plus-anime"]
+"""The models the pinned realesrgan-ncnn-vulkan release ships (ADR-0068). Upscayl's
+``digital-art-4x`` is the anime model byte for byte (upscaler-spike.md)."""
+
+
 class UpscalerSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    model: str | None = None
-    """The Real-ESRGAN model; the upscaler spike (plan PR 16) picks the default."""
+    model: UpscalerModel = "realesrgan-x4plus"
+    """The Real-ESRGAN model for print files: x4plus keeps engraving hatching and stipple that
+    the anime model merges (upscaler-spike.md, plan PR 16)."""
 
 
 class CustomDesignsSettings(BaseModel):
