@@ -33,7 +33,8 @@ async function update() {
     store,
     loaded: LOADED,
     now: Date.now,
-    reload: () => chrome.runtime.reload(),
+    // After a beat, so the request that found the new build still gets its answer.
+    reload: () => setTimeout(() => chrome.runtime.reload(), 500),
     busy: () => Date.now() < insertingUntil,
   });
 }

@@ -89,6 +89,8 @@ function Popup() {
         className="sa-settings"
         onSubmit={(event) => {
           event.preventDefault();
+          // From the popup itself, so Chrome can ask for Local Network Access (spike 6).
+          void fetch(`${url.replace(/\/+$/, "")}/api/extension/version`).catch(() => {});
           void ask({ type: "setAppUrl", url }).then((s) => {
             setStatus(s);
             setUrl(s.appUrl);
