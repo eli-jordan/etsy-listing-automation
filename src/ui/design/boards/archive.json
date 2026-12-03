@@ -299,6 +299,12 @@
       },
       [
         "etsy-extension-v2"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "custom-designs-admin-v1"
       ]
     ],
     "scenes": {
@@ -1062,6 +1068,30 @@
               "space": 2
             },
             "popup"
+          ]
+        ]
+      },
+      "custom-designs-admin-v1": {
+        "rows": [
+          [
+            "v1-1-everyday",
+            "v1-2-needs-setup",
+            "v1-3-advanced-open",
+            "v1-4-edit-message",
+            "v1-5-phone"
+          ],
+          [
+            "v2-1-healthy",
+            "v2-2-needs-attention",
+            "v2-3-message-sheet",
+            "v2-4-phone"
+          ],
+          [
+            "v3-1-orders",
+            "v3-2-design-agent",
+            "v3-3-buyer-messages",
+            "v3-4-phone",
+            "v3-5-prototype"
           ]
         ]
       }
@@ -2177,6 +2207,48 @@
     },
     {
       "frame": "etsy-extension-v2/popup"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v1-1-everyday"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v1-2-needs-setup"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v1-3-advanced-open"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v1-4-edit-message"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v1-5-phone"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v2-1-healthy"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v2-2-needs-attention"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v2-3-message-sheet"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v2-4-phone"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v3-1-orders"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v3-2-design-agent"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v3-3-buyer-messages"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v3-4-phone"
+    },
+    {
+      "frame": "custom-designs-admin-v1/v3-5-prototype"
     }
   ]
 }

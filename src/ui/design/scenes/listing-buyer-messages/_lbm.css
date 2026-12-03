@@ -1,0 +1,4 @@
+/* The listing frame's own bits; the tab itself is design/screens/buyerMessages. */
+.lbm-elsewhere {
+  min-height: 240px;
+}

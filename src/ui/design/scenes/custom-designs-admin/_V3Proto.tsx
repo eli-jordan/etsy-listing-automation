@@ -1,46 +1,31 @@
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
-import { FileTextIcon } from "@phosphor-icons/react/dist/csr/FileText";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/csr/FolderSimple";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useIsPhone } from "../../../src/phone/usePhone";
 import {
-  COMMON_COPY,
-  type CopyFile,
-  DEFAULT_REFS,
   KIE_OK,
   KITTL_LOW,
-  MESSAGES,
-  type MessageKind,
-  PLACEHOLDERS,
   POLICY,
-  PRINT_FILES,
   PROVIDER_ORDERS,
   type ProviderOrder,
   RUNS,
-  SAMPLE_ORDERS,
   T3_GAPS,
   T3_PROJECTS,
-  UPSCALERS,
-  type Upscaler,
 } from "./_fixtures";
 import { AdminChrome, ReserveMeter, Row, Seg, type Tone, ToneIcon, UnitInput, usd } from "./_parts";
 
 /* Direction 3 as one clickable frame. Everything a click changes is state here: the tabs,
    the order policy (the timeline and revision prices follow it), the T3 project from none
-   to set up, the provider order and Kittl reserve, and the buyer messages with their
-   common-copy files. */
+   to set up, and the provider order and Kittl reserve. Print files keep their defaults, and
+   buyer messages moved to each custom listing (listing-buyer-messages). */
 
-type Tab = "orders" | "agent" | "print" | "messages";
+type Tab = "orders" | "agent";
 type T3Step = "none" | "gaps" | "setting-up" | "ready";
 
 /** Where the prototype starts; review shots open it part-way through. */
-export type Start = { tab?: Tab; t3?: T3Step; mode?: "preview" | "edit"; selected?: MessageKind; filePicker?: boolean };
+export type Start = { tab?: Tab; t3?: T3Step };
 
 export function V3Prototype({ start = {} }: { start?: Start }) {
   const [tab, setTab] = useState<Tab>(start.tab ?? "orders");
@@ -53,8 +38,6 @@ export function V3Prototype({ start = {} }: { start?: Start }) {
   const tabs: { id: Tab; label: string; extra?: ReactNode }[] = [
     { id: "orders", label: "Orders" },
     { id: "agent", label: "Design agent", extra: agentTone && <ToneIcon tone={agentTone} size={15} /> },
-    { id: "print", label: "Print files" },
-    { id: "messages", label: "Buyer messages", extra: <span className="cda-tab__count">{MESSAGES.length}</span> },
   ];
 
   const tabList = useRef<HTMLDivElement>(null);
@@ -69,7 +52,10 @@ export function V3Prototype({ start = {} }: { start?: Start }) {
       <div className="cda-head">
         <div>
           <h2 className="cda-head__title">Custom designs</h2>
-          <p className="cda-head__lede">How custom orders run. A change applies from the next proof.</p>
+          <p className="cda-head__lede">
+            How custom orders run. A change applies from the next proof. Buyer messages are set on each custom
+            listing.
+          </p>
         </div>
       </div>
       <div className="cda-tabs" role="tablist" aria-label="Custom designs" ref={tabList}>
@@ -92,8 +78,6 @@ export function V3Prototype({ start = {} }: { start?: Start }) {
         {tab === "agent" && (
           <AgentTab t3={t3} onT3={setT3} reserve={reserve} onReserve={setReserve} perDay={kittlPerDay} />
         )}
-        {tab === "print" && <PrintTab />}
-        {tab === "messages" && <MessagesTab start={start} />}
       </div>
     </AdminChrome>
   );
@@ -303,7 +287,7 @@ function AgentTab({
         </div>
         <div className="cda-rows">
           <Row name="Order" hint="The next is tried when one runs out of credits." stack>
-            <Seg label="Provider order" value={order} options={PROVIDER_ORDERS} onChange={setOrder} />
+            <Seg<ProviderOrder> label="Provider order" value={order} options={PROVIDER_ORDERS} onChange={setOrder} />
           </Row>
         </div>
         <div className="cda-balance">
@@ -508,443 +492,6 @@ function T3Card({ step, onStep }: { step: T3Step; onStep: (step: T3Step) => void
             onClick={() => onStep("setting-up")}
           >
             Set up
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-/* ── Print files ─────────────────────────────────────────────────────────────── */
-
-function PrintTab() {
-  const [upscaler, setUpscaler] = useState<Upscaler>(PRINT_FILES.upscaler);
-  return (
-    <div className="cda-tabpanel-grid">
-      <section className="cda-card" aria-labelledby="v3p-print">
-        <div className="cda-card__head">
-          <h3 className="cda-card__title" id="v3p-print">
-            Upscaler
-          </h3>
-        </div>
-        <div className="cda-rows" role="radiogroup" aria-label="Upscaler">
-          {UPSCALERS.map((u) => (
-            <button
-              key={u.value}
-              type="button"
-              role="radio"
-              aria-checked={u.value === upscaler}
-              className="cda-row cda-choice"
-              onClick={() => setUpscaler(u.value)}
-            >
-              <span className="cda-row__text">
-                <span className="cda-row__name">{u.label}</span>
-                <span className="cda-row__hint">{u.hint}</span>
-              </span>
-              <span className={u.value === upscaler ? "sa-radio is-on" : "sa-radio"} />
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="cda-card" aria-labelledby="v3p-semi">
-        <div className="cda-card__head">
-          <h3 className="cda-card__title" id="v3p-semi">
-            Print file check
-          </h3>
-        </div>
-        <div className="cda-rows">
-          <Row name="Semi-transparent pixels" hint="The most a print file may have. Engraving styles read 1.2 to 1.8%.">
-            <UnitInput label="Semi-transparent share, percent" value={String(PRINT_FILES.semiTransparentPercent)} prefix="up to" unit="%" width={3} />
-          </Row>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-/* ── Buyer messages ──────────────────────────────────────────────────────────── */
-
-/** A template filled from a sample order: a line whose placeholder is empty is left out,
- * as the app does (design.md, *Buyer messages*). */
-function fill(body: string, values: Record<string, string>) {
-  const lines = body.split("\n");
-  const kept: string[] = [];
-  let dropped = 0;
-  for (const line of lines) {
-    const keys = [...line.matchAll(/\{([a-z_]+)\}/g)].map((m) => m[1]);
-    if (keys.some((key) => (values[key] ?? "") === "")) {
-      dropped += 1;
-      continue;
-    }
-    if (line.trim() === "" && kept.length > 0 && kept[kept.length - 1].trim() === "") continue;
-    kept.push(line);
-  }
-  return { lines: kept, dropped };
-}
-
-function Filled({ body, values }: { body: string; values: Record<string, string> }) {
-  const { lines, dropped } = fill(body, values);
-  return (
-    <>
-      <div className="cda-bubble">
-        <p className="cda-filled">
-          {lines.join("\n").split(/(\{[a-z_]+\})/g).map((part, index) => {
-            const key = /^\{([a-z_]+)\}$/.exec(part)?.[1];
-            if (!key) return part;
-            return (
-              <mark key={index} className="cda-fill" title={`{${key}}`}>
-                {values[key] ?? part}
-              </mark>
-            );
-          })}
-        </p>
-      </div>
-      {dropped > 0 && (
-        <span className="cda-row__hint">
-          {dropped === 1 ? "1 line" : `${dropped} lines`} left out: this order has no value for it.
-        </span>
-      )}
-    </>
-  );
-}
-
-type SaveState = "idle" | "unsaved" | "saving" | "saved";
-
-function MessagesTab({ start }: { start: Start }) {
-  const isPhone = useIsPhone();
-  const [files, setFiles] = useState<Record<string, CopyFile>>(() =>
-    Object.fromEntries(COMMON_COPY.map((file) => [file.ref, file])),
-  );
-  const [refs, setRefs] = useState<Record<MessageKind, string>>(DEFAULT_REFS);
-  const [selected, setSelected] = useState<MessageKind>(start.selected ?? "proof");
-  const [mode, setMode] = useState<"preview" | "edit">(start.mode ?? "preview");
-  const [sampleId, setSampleId] = useState(SAMPLE_ORDERS[0].id);
-  const [save, setSave] = useState<SaveState>("idle");
-  const [phoneDetail, setPhoneDetail] = useState(false);
-  const textarea = useRef<HTMLTextAreaElement>(null);
-
-  const message = MESSAGES.find((m) => m.kind === selected)!;
-  const file = files[refs[selected]];
-  const sample = SAMPLE_ORDERS.find((s) => s.id === sampleId)!;
-  const sharedWith = MESSAGES.filter((m) => m.kind !== selected && refs[m.kind] === file.ref);
-  const edited = file.defaultBody !== undefined && file.body !== file.defaultBody;
-
-  useEffect(() => {
-    if (save !== "saving") return;
-    const timer = window.setTimeout(() => setSave("saved"), 500);
-    return () => window.clearTimeout(timer);
-  }, [save]);
-
-  const setBody = (body: string) => {
-    setFiles((all) => ({ ...all, [file.ref]: { ...all[file.ref], body } }));
-    setSave("unsaved");
-  };
-  const insert = (key: string) => {
-    const el = textarea.current;
-    const token = `{${key}}`;
-    const start = el?.selectionStart ?? file.body.length;
-    const end = el?.selectionEnd ?? start;
-    setBody(file.body.slice(0, start) + token + file.body.slice(end));
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(start + token.length, start + token.length);
-    });
-    setSave("saving");
-  };
-  const pick = (ref: string) => {
-    setRefs((all) => ({ ...all, [selected]: ref }));
-    setSave("saved");
-  };
-  const newFile = () => {
-    let n = 2;
-    while (files[`common-copy/buyer-message-${selected}-${n}.md`]) n += 1;
-    const ref = `common-copy/buyer-message-${selected}-${n}.md`;
-    setFiles((all) => ({
-      ...all,
-      [ref]: { ref, title: `${file.title} (copy)`, summary: "", targets: ["buyer-message"], body: file.body },
-    }));
-    setRefs((all) => ({ ...all, [selected]: ref }));
-    setMode("edit");
-    setSave("saved");
-  };
-  const choose = (kind: MessageKind) => {
-    setSelected(kind);
-    setSave("idle");
-    setPhoneDetail(true);
-  };
-
-  const list = (
-    <ol className="cda-md__list" role="listbox" aria-label="Buyer messages">
-      {MESSAGES.map((item, index) => {
-        const itemFile = files[refs[item.kind]];
-        const itemEdited = itemFile.defaultBody !== undefined && itemFile.body !== itemFile.defaultBody;
-        const custom = refs[item.kind] !== DEFAULT_REFS[item.kind];
-        return (
-          <li key={item.kind} role="option" aria-selected={!isPhone && item.kind === selected}>
-            <button type="button" className="cda-md__item cda-md__btn" aria-current={!isPhone && item.kind === selected} onClick={() => choose(item.kind)}>
-              <span className="cda-md__step">{index + 1}</span>
-              <span className="cda-md__title">
-                {item.title}
-                {itemEdited && <span className="cda-edited">Edited</span>}
-              </span>
-              <span className="cda-md__when">{custom ? `Uses ${itemFile.title}` : item.when}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
-  );
-
-  const detail = (
-    <div className="cda-md__detail cda-card" style={{ marginBottom: 0 }}>
-      {isPhone && (
-        <button type="button" className="btn btn-ghost cda-reset" style={{ justifySelf: "start" }} onClick={() => setPhoneDetail(false)}>
-          <CaretLeftIcon size={14} /> All messages
-        </button>
-      )}
-      <div className="cda-card__head">
-        <div>
-          <h3 className="cda-card__title">
-            {message.title} {edited && <span className="cda-edited">Edited</span>}
-          </h3>
-          <span className="cda-muted" style={{ fontSize: 13.5 }}>
-            Drafted when {message.when.charAt(0).toLowerCase() + message.when.slice(1)}
-          </span>
-        </div>
-        <Seg
-          label="View"
-          value={mode}
-          options={[
-            { value: "preview", label: "Preview" },
-            { value: "edit", label: "Edit" },
-          ]}
-          onChange={setMode}
-        />
-      </div>
-      <div className="cda-file-row">
-        <span className="cda-file-row__label">Text from</span>
-        <CopyFilePicker
-          files={Object.values(files)}
-          value={file.ref}
-          onPick={pick}
-          onNew={newFile}
-          startOpen={start.filePicker}
-        />
-      </div>
-      {sharedWith.length > 0 && (
-        <span className="cda-row__hint">
-          {sharedWith.map((m) => m.title).join(" and ")} {sharedWith.length === 1 ? "uses" : "use"} this file too; editing
-          it changes {sharedWith.length === 1 ? "both" : "all of them"}.
-        </span>
-      )}
-      {mode === "preview" ? (
-        <div className="cda-preview">
-          <div className="cda-preview__head">
-            <span>As {sample.label.split(" · ")[0]} would read it</span>
-            <Seg
-              label="Sample order"
-              value={sampleId}
-              options={SAMPLE_ORDERS.map((s) => ({ value: s.id, label: s.label }))}
-              onChange={setSampleId}
-            />
-          </div>
-          <Filled body={file.body} values={sample.values} />
-        </div>
-      ) : (
-        <div className="cda-md__split">
-          <div className="cda-editor">
-            <div className="cda-chips" role="group" aria-label="Insert a placeholder">
-              <span className="cda-chips__label">Insert</span>
-              {PLACEHOLDERS.map((p) => (
-                <button key={p.key} type="button" className="cda-chip" title={`{${p.key}}`} onClick={() => insert(p.key)}>
-                  {p.label}
-                </button>
-              ))}
-            </div>
-            <textarea
-              ref={textarea}
-              className="input cda-editor__text"
-              aria-label={`${file.title} text`}
-              rows={15}
-              value={file.body}
-              onChange={(event) => setBody(event.target.value)}
-              onBlur={() => save === "unsaved" && setSave("saving")}
-            />
-            <div className="cda-editor__foot">
-              <span className="cda-file">{file.ref}</span>
-              {file.defaultBody !== undefined && (
-                <button type="button" className="btn btn-ghost cda-reset" disabled={!edited} onClick={() => {
-                  setBody(file.defaultBody!);
-                  setSave("saving");
-                }}>
-                  <ArrowCounterClockwiseIcon size={14} /> Reset to default
-                </button>
-              )}
-              <SaveTag state={save} />
-            </div>
-          </div>
-          <div className="cda-preview">
-            <div className="cda-preview__head">
-              <span>Preview</span>
-              <Seg
-                label="Sample order"
-                value={sampleId}
-                options={SAMPLE_ORDERS.map((s) => ({ value: s.id, label: s.label }))}
-                onChange={setSampleId}
-              />
-            </div>
-            <Filled body={file.body} values={sample.values} />
-          </div>
-        </div>
-      )}
-    </div>
-  );
-
-  if (isPhone) return phoneDetail ? detail : list;
-  return (
-    <div className="cda-md">
-      {list}
-      {detail}
-    </div>
-  );
-}
-
-function SaveTag({ state }: { state: SaveState }) {
-  if (state === "saving")
-    return (
-      <span className="adm-save adm-save--saving" role="status">
-        <CircleNotchIcon size={14} className="adm-spin" /> Saving…
-      </span>
-    );
-  if (state === "saved")
-    return (
-      <span className="adm-save adm-save--ok" role="status">
-        <CheckCircleIcon size={14} /> Saved
-      </span>
-    );
-  if (state === "unsaved")
-    return (
-      <span className="adm-save adm-save--saving" role="status">
-        Saves when you leave the text
-      </span>
-    );
-  return <span role="status" />;
-}
-
-/** Searchable list of common-copy files, as the description source picker on a listing:
- * message files first, then description snippets, then a new file from this text. */
-function CopyFilePicker({
-  files,
-  value,
-  onPick,
-  onNew,
-  startOpen = false,
-}: {
-  files: CopyFile[];
-  value: string;
-  onPick: (ref: string) => void;
-  onNew: () => void;
-  startOpen?: boolean;
-}) {
-  const [open, setOpen] = useState(startOpen);
-  const [query, setQuery] = useState("");
-  const root = useRef<HTMLDivElement>(null);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const current = files.find((f) => f.ref === value)!;
-  const term = query.trim().toLowerCase();
-  const matches = files.filter((f) => [f.title, f.summary, f.ref].some((t) => t.toLowerCase().includes(term)));
-  const messages = matches.filter((f) => f.targets.includes("buyer-message"));
-  const others = matches.filter((f) => !f.targets.includes("buyer-message"));
-
-  useEffect(() => {
-    if (!open) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
-
-  const choose = (ref: string) => {
-    onPick(ref);
-    setOpen(false);
-    setQuery("");
-    trigger.current?.focus();
-  };
-  const option = (f: CopyFile) => (
-    <button
-      key={f.ref}
-      type="button"
-      role="option"
-      aria-selected={f.ref === value}
-      onClick={() => choose(f.ref)}
-      className="cda-copy-opt"
-    >
-      <span className="cda-copy-opt__top">
-        <strong>{f.title}</strong>
-        {f.ref === value && <CheckIcon size={14} />}
-      </span>
-      {f.summary && <span className="cda-copy-opt__summary">{f.summary}</span>}
-      <span className="description-source-picker__path">{f.ref}</span>
-    </button>
-  );
-
-  return (
-    <div className="description-source-picker cda-copy-picker" ref={root}>
-      <button
-        ref={trigger}
-        className="input description-source-picker__trigger"
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => {
-          setQuery("");
-          setOpen(!open);
-        }}
-      >
-        <FileTextIcon size={16} />
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <strong style={{ fontWeight: 600 }}>{current.title}</strong>{" "}
-          <span className="description-source-picker__path" style={{ fontSize: 12 }}>
-            {current.ref}
-          </span>
-        </span>
-        <span aria-hidden="true" className="description-source-picker__chevron" />
-      </button>
-      {open && (
-        <div className="description-source-picker__menu">
-          <input
-            className="input"
-            type="search"
-            autoFocus
-            aria-label="Search common copy"
-            placeholder="Search common copy…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                setOpen(false);
-                trigger.current?.focus();
-              }
-              if (event.key === "Enter" && matches.length === 1) {
-                event.preventDefault();
-                choose(matches[0].ref);
-              }
-            }}
-          />
-          <div role="listbox" aria-label="Common copy files">
-            {messages.length > 0 && <span className="cda-copy-group">Buyer messages</span>}
-            {messages.map(option)}
-            {others.length > 0 && <span className="cda-copy-group">Description snippets</span>}
-            {others.map(option)}
-            {matches.length === 0 && <p>No matching common copy</p>}
-          </div>
-          <button type="button" className="cda-copy-new" onClick={() => {
-            onNew();
-            setOpen(false);
-            setQuery("");
-          }}>
-            <PlusIcon size={14} /> New file from this text
           </button>
         </div>
       )}

@@ -3,17 +3,27 @@
   "name": "custom-designs-admin",
   "auto": false,
   "order": 91,
-  "title": "Custom designs settings",
-  "description": "Three redesigns of Admin → Settings → Custom designs. V3 Tabs was picked; its clickable frame leads the third row.",
+  "title": "Custom designs settings and buyer messages",
+  "description": "Admin → Custom designs (V3 tabs, clickable: Orders, Design agent) and a custom listing's Buyer messages tab (clickable). Explored variations below.",
   "layout": {
     "rows": [
       [
+        "listing-buyer-messages",
+        {
+          "space": 3
+        },
         "custom-designs-admin"
       ]
     ],
     "scenes": {
       "custom-designs-admin": {
         "rows": [
+          [
+            "v3-5-prototype"
+          ],
+          {
+            "space": 3
+          },
           [
             "v1-1-everyday",
             "v1-2-needs-setup",
@@ -28,14 +38,18 @@
             "v2-4-phone"
           ],
           [
-            "v3-5-prototype",
-            {
-              "space": 3
-            },
             "v3-1-orders",
             "v3-2-design-agent",
             "v3-3-buyer-messages",
             "v3-4-phone"
+          ]
+        ]
+      },
+      "listing-buyer-messages": {
+        "rows": [
+          [
+            "prototype",
+            "phone"
           ]
         ]
       }
@@ -83,6 +97,12 @@
     },
     {
       "frame": "custom-designs-admin/v3-5-prototype"
+    },
+    {
+      "frame": "listing-buyer-messages/prototype"
+    },
+    {
+      "frame": "listing-buyer-messages/phone"
     }
   ]
 }

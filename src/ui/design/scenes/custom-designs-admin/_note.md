@@ -1,4 +1,4 @@
-**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row. One row per variation; phone frames close each row.
+**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row, now Orders and Design agent only: print files use their defaults and buyer messages moved to [each listing](goto:listing-buyer-messages/prototype). The other frames are the first round, as explored. One row per variation; phone frames close each row.
 
 | | Layout | Health | Buyer messages |
 |---|---|---|---|
