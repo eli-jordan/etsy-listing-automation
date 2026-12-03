@@ -135,7 +135,7 @@ def test_the_chrome_extension_gate_runs_the_same_scripts_in_ci_and_poe_check() -
     assert "extension" in tasks["check"]
 
 
-# The six screenshot scenes are review artifacts, not regression tests (T11):
+# The screenshot scenes are review artifacts, not regression tests (T11):
 # they only assert that a PNG was written. They run when asked for by marker.
 CAPTURE_SCENES = {
     "test_capture_full_page_screenshot",
@@ -145,6 +145,7 @@ CAPTURE_SCENES = {
     "test_capture_workbench_screenshot",
     "test_capture_approved_marigold_states",
     "test_capture_custom_orders_screens",
+    "test_capture_order_tool_dialogs",
 }
 # The Admin journeys run once, in light; their dark pass only feeds review
 # screenshots, so the `theme` fixture puts it under `capture` too.
