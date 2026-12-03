@@ -23,8 +23,8 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
     (plan P9); raise it again only once parallel T3 runs are shown to work (spike 10
     follow-up);
   - the provider order, reply and print-anyway hours, free revisions and the extra
-    revision price are what the seller wants to state. The price ships empty, so the
-    message says "a small fee", until a research task picks a sensible default;
+    revision price (USD 5.50 by default, quoted to the buyer in US dollars) are what the
+    seller wants to state;
   - each buyer message reads right in the Buyer messages list.
 - [ ] **The design agent's T3 runtime.** The workspace's T3 project finds the
   `custom-order-design` skill, and a run can call its helper:
@@ -83,8 +83,10 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
    - On a test order, the third change request (the first past the two free revisions)
      still runs an edit, and its proof's message says it comes at no additional cost,
      but further revisions will cost extra. The fourth goes to Extra revision requested:
-     Reply with price fills the extra revision price message, and Make it anyway runs the
-     edit (design.md, *Revision limits*).
+     Reply with price fills the extra revision price message ("$5.50"). Create the custom
+     order in the conversation (about NOK 55, free shipping), pay it as the buyer, then
+     Make it anyway runs the edit on the stored change notes (design.md, *Revision
+     limits*).
 6. [ ] **Approval.** The buyer approves. The order moves to approved, then to finishing,
    both shown as Preparing print.
 7. [ ] **The print file**, made on the machine that runs the app. If it fails its checks,

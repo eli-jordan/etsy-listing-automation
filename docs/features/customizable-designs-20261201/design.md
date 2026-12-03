@@ -87,10 +87,23 @@ revisions 1 to 3 are made on their own. From the next change request on
 `extra_revision_requested`, shown as Extra revision requested in Needs you. Its
 Next card offers **Reply with price**, which drafts the *Extra revision price*
 message through the usual Etsy hand-off, and **Make it anyway**, which runs the
-edit like any other. Payment is manual: the seller sends a custom order with
-Etsy's *Create custom order* in the conversation, and presses Make it anyway
-once the buyer has paid. A buyer who approves or asks a question instead moves
-the order as from any proof.
+edit on the change notes the classify run kept for the request, the same notes an
+automatic revision works from. Only an order classified before the notes were
+kept falls back to the buyer's own words.
+
+**Price and payment** (the seller's choice, 2026-12-03). The extra revision price
+is USD 5.50 by default, set in US dollars and always quoted to the buyer in US
+dollars ("$5.50"), whatever the shop's currency; cleared, the message says "a
+small fee". The [pricing research](../../research/extra-revision-pricing-2026-12.md)
+suggested NOK 79; the seller chose a lower, dollar price that reads the same to
+every buyer. Each extra revision is paid by an Etsy custom order: the seller
+creates one in the conversation (Etsy prices it in the shop's currency, about NOK
+55, with free shipping), waits until the buyer has paid, then presses Make it
+anyway. The Next card reminds the seller of these steps. A buyer who approves or
+asks a question instead moves the order as from any proof.
+
+Sent and captured messages are never modified: every step here, like every other,
+appends to the order's log.
 
 This replaced sending a third change request to Buyer asked a question
 (`awaiting_seller`), which now holds only real questions. Making the first
@@ -339,7 +352,7 @@ messages state (free revisions, reply time) is shop-wide too.
 | Proof | The seller sends the first proof | Here is the design and how it looks on the shirt; reply "approved" or say what to change; free revisions left; please reply within the stated time |
 | Revised proof | The seller sends a revision | What changed; revisions left; please reply within the stated time |
 | Revised proof, first extra revision | The seller sends the first revision past the free ones | What changed; this one comes at no additional cost, but further revisions will cost extra; please reply within the stated time |
-| Extra revision price | A later change request reaches the seller (Reply with price) | Another revision costs the extra revision price; the seller will send a custom order on Etsy to pay for it |
+| Extra revision price | A later change request reaches the seller (Reply with price) | Another revision is $5.50; the seller will send a custom order on Etsy to pay for it and starts on the change as soon as it's paid |
 | Photo request | The photo check fails | Why the photo didn't work and what a good photo looks like |
 | Reminder | The stated reply time passes with no reply | A nudge; still time to ask for changes; the design prints as shown if there is no reply |
 | Printing notice | The print-anyway time passes and the proof goes to print | No reply came, so the design is printing as shown |
@@ -350,8 +363,8 @@ A reply to a buyer's question has no template; the seller writes it on Etsy.
 the buyer gave one), `{product}`, `{colour}`, `{size}`, `{revisions_left}`,
 `{reply_within}`, `{shop_name}`, `{photo_problem}` for the photo request (a
 sentence from the photo check, such as "half of Maple's face is in shadow"), and
-`{extra_revision_price}`: the *Extra revision price* setting in the shop's
-currency ("5.00 USD"), or "a small fee" while it is unset. A
+`{extra_revision_price}`: the *Extra revision price* setting, always in US
+dollars ("$5.50"), or "a small fee" when it is cleared. A
 line whose placeholder is empty is dropped, the same rule as `{name}` in the
 style brief, so a message never reads "Hi , here is the proof".
 

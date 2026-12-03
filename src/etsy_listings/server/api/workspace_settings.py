@@ -41,7 +41,7 @@ def model_catalogs(request: Request, *, refresh: bool = False) -> ModelCatalogs:
     return discovery.read(refresh=refresh)
 
 
-def _response(view: workspace_settings.SettingsView, currency: str) -> WorkspaceSettingsResponse:
+def _response(view: workspace_settings.SettingsView) -> WorkspaceSettingsResponse:
     """Every section the Admin page edits, defaults included."""
     return WorkspaceSettingsResponse(
         revision=view.revision,
@@ -62,17 +62,13 @@ def _response(view: workspace_settings.SettingsView, currency: str) -> Workspace
         custom_processing=ProcessingTime(
             min_days=CUSTOM_PROCESSING_DAYS[0], max_days=CUSTOM_PROCESSING_DAYS[1]
         ),
-        shop_currency=currency,
     )
 
 
 @router.get("")
 def read_settings(request: Request) -> WorkspaceSettingsResponse:
     try:
-        workspace = request.app.state.workspace
-        return _response(
-            workspace_settings.read_settings(workspace), workspace.defaults.etsy.currency
-        )
+        return _response(workspace_settings.read_settings(request.app.state.workspace))
     except ConfigLoadError as exc:
         raise HTTPException(422, detail=str(exc)) from exc
 
@@ -127,7 +123,7 @@ def edit_settings(
         )
     except InvalidSettingsEditError as exc:
         return _invalid(exc)
-    return _response(view, request.app.state.workspace.defaults.etsy.currency)
+    return _response(view)
 
 
 @router.post(

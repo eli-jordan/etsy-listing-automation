@@ -168,7 +168,7 @@ a tool.
 | Proof sent | **Send a reminder now** (same hand-off). The body gives the reminder time (the stated reply time, 24 hours by default) and the print-anyway time (48 hours) | — |
 | Review revision | **Send revision 1 for approval** (same hand-off) | Edit again, Adjust mockup |
 | Needs a clearer photo | **Ask for a new photo** (same hand-off, no images) | Generate anyway |
-| Extra revision requested | **Reply with price** (same hand-off): fills a message saying another revision costs the extra revision price ("a small fee" while none is set), and that the seller will send a custom order on Etsy to pay for it | **Make it anyway**: runs the edit on the buyer's change request, like any other |
+| Extra revision requested | **Reply with price** (same hand-off): fills a message saying another revision is $5.50 ("a small fee" when the price is cleared), and that the seller will send a custom order on Etsy to pay for it. The body lists the steps: create a custom order in the conversation (Etsy prices it in the shop's currency, about NOK 55, with free shipping), wait until the buyer has paid, then press Make it anyway | **Make it anyway**: runs the edit on the change notes kept for the request, as an automatic revision does |
 | Approve in Printify | **Approve in Printify**: opens the on-hold order in Printify | — |
 | Generating | **Generating…**, disabled | — |
 | Preparing print | **Preparing print…**, disabled. The title reads "Approved: making the print file" | — |

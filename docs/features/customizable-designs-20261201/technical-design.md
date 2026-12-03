@@ -146,7 +146,7 @@ processing profile the app creates.
 | `reply_within_hours` | 24 | Stated in proofs; the reminder fires after it |
 | `print_anyway_after_hours` | 48 | Auto-approve and print after it; must be ≥ the stated time |
 | `free_revisions` | 2 | Revised proofs included. The first change request past them is still made, at no additional cost; later ones wait on the seller |
-| `extra_revision_price` | none | What a later revision costs, in the shop's currency; the message says "a small fee" while it is unset |
+| `extra_revision_price` | 5.50 | US dollars, quoted to the buyer as "$5.50" whatever the shop's currency; cleared, the message says "a small fee". Paid by an Etsy custom order ([pricing research](../../research/extra-revision-pricing-2026-12.md)) |
 | `processing_profile_id` | none | The 3 to 7 day profile, created once by the app |
 | `design_runs.max_concurrent` | 10 | Design agent runs at once |
 | `design_runs.timeout_minutes` | 20 | Wall-clock limit the app enforces |

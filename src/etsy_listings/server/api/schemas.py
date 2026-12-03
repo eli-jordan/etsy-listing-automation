@@ -1071,8 +1071,6 @@ class WorkspaceSettingsResponse(ApiModel):
     custom_processing: ProcessingTime
     """The made-to-order processing time custom listings deploy with. Fixed by the app, so the
     Custom designs panel shows it without editing it."""
-    shop_currency: str
-    """``shop.yaml``'s currency: what ``custom_designs.extra_revision_price`` is in."""
 
 
 class WorkspaceSettingsChanges(ApiModel):

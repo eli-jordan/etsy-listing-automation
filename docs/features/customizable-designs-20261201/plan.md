@@ -850,7 +850,8 @@ Exit when:
 - **Statuses**: agreed 2026-12-03 and delivered in PR 28. The names stay; the
   print-file step is its own status, Preparing print; a change request past the
   free revisions and the free extra one goes to Extra revision requested, with
-  Reply with price and Make it anyway (design.md, *Revision limits*). Cancelled
+  Reply with price and Make it anyway; the price is USD 5.50, quoted in US dollars
+  and paid by an Etsy custom order (design.md, *Revision limits*). Cancelled
   orders keep 90 days from cancellation (design.md, *Data retention*).
 - **Raise `design_runs.max_concurrent`** only after the spike-10 follow-up
   shows parallel T3 runs work (technical design, *Open questions*).
