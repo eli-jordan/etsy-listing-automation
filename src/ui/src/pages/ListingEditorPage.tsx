@@ -26,6 +26,7 @@ import { representative, type SlotTarget, type Tone } from "./editor/artwork";
 import { DesignSelect } from "./editor/DesignSelect";
 import { DEFAULT_PREVIEW, type PreviewDesign, previewArtwork } from "./editor/previewDesign";
 import { CustomisationTab } from "./editor/CustomisationTab";
+import { SamplesPanel } from "./editor/customisation/SamplesPanel";
 import { DetailsTab } from "./editor/DetailsTab";
 import { PricingTab } from "./editor/PricingTab";
 import { IssuesBanner } from "./editor/IssuesBanner";
@@ -521,7 +522,14 @@ export function ListingEditorShell(props: ShellProps) {
             <DetailsTab detail={detail} onUpdate={update} onFlush={flush} aiSeo={aiSeo} />
           ))}
         {tab === "customisation" && (
-          <CustomisationTab detail={detail} onUpdate={update} onFlush={flush} />
+          <CustomisationTab
+            detail={detail}
+            onUpdate={update}
+            onFlush={flush}
+            samples={(custom) => (
+              <SamplesPanel listing={detail.name} custom={custom} colours={detail.colors} />
+            )}
+          />
         )}
       </TabPanel>
     </div>

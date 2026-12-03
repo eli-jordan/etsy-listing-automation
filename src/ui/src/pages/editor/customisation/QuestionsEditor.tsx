@@ -22,6 +22,11 @@ const TYPE_ICON: Record<QuestionType, ReactNode> = {
   choice: <ListBulletsIcon aria-hidden="true" />,
 };
 
+/** A question type's icon, as the question list shows it. */
+export function QuestionTypeIcon({ type }: { type: QuestionType }) {
+  return TYPE_ICON[type];
+}
+
 function freeId(questions: CustomQuestion[]): string {
   const taken = new Set(questions.map((q) => q.id));
   let n = questions.length + 1;

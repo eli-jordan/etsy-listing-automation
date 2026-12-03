@@ -1,0 +1,283 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CustomListing, CustomQuestion } from "../../../api/customListings";
+import * as samplesApi from "../../../api/samples";
+import type { Sample, SamplesPage } from "../../../api/samples";
+import { must } from "../../../test/helpers";
+import { SamplesPanel } from "./SamplesPanel";
+
+const PHOTO: CustomQuestion = {
+  id: "photo",
+  type: "photo",
+  label: "Upload a clear photo of your pet's face",
+  required: true,
+  max_length: null,
+  options: [],
+  fills: "subject",
+};
+const NAME: CustomQuestion = {
+  id: "name",
+  type: "text",
+  label: "Name on the shirt",
+  required: false,
+  max_length: 12,
+  options: [],
+  fills: "name",
+};
+const SHAPE: CustomQuestion = {
+  id: "shape",
+  type: "choice",
+  label: "Badge shape",
+  required: true,
+  max_length: null,
+  options: ["Round", "Oval"],
+  fills: "shape",
+};
+
+const custom = (questions: CustomQuestion[] = [PHOTO, NAME]): CustomListing => ({
+  brief: "A woodcut of the {subject}.",
+  style_reference: null,
+  questions,
+  proofs: [{ model: "nano-banana-2.1" }, { model: "gpt-image-2" }],
+  proof_mockup: { template: "folded", position: null },
+});
+
+const AT = "2026-12-03T09:00:00Z";
+const proof = (id: string, model: string, warning: string | null = null) => ({
+  id,
+  model,
+  made_at: AT,
+  verdict: "ok",
+  warning,
+  role: "candidate" as const,
+});
+const sample = (id: string, label: string, over: Partial<Sample> = {}): Sample => ({
+  id,
+  label,
+  answers: { photo: "photo.jpg", name: label.toUpperCase() },
+  proofs: [proof("v1", "nano-banana-2.1"), proof("v2", "gpt-image-2")],
+  run: "samples-western-pet-tee-1",
+  saved_at: AT,
+  ...over,
+});
+
+function pageOf(samples: Sample[], over: Partial<SamplesPage> = {}): SamplesPage {
+  return { samples, run: null, session: null, max_spend: "0.60", ...over };
+}
+
+function renderPanel(page: SamplesPage, questions?: CustomQuestion[]) {
+  vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
+  const view = render(
+    <SamplesPanel listing="western-pet-tee" custom={custom(questions)} colours={["Ivory"]} />,
+  );
+  return {
+    ...view,
+    rerenderWith: (next: CustomQuestion[]) =>
+      view.rerender(
+        <SamplesPanel listing="western-pet-tee" custom={custom(next)} colours={["Ivory"]} />,
+      ),
+  };
+}
+
+beforeEach(() => {
+  vi.spyOn(window, "open").mockReturnValue(null);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("the sample form", () => {
+  it("asks each current question as the buyer would answer it", async () => {
+    const { rerenderWith } = renderPanel(pageOf([]), [PHOTO, NAME]);
+    fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
+
+    const form = screen.getByRole("dialog", { name: "Add sample" });
+    expect(within(form).getByRole("button", { name: /Upload a photo/ })).toBeInTheDocument();
+    expect(within(form).getByLabelText(/Name on the shirt/)).toHaveAttribute("maxlength", "12");
+
+    rerenderWith([PHOTO, NAME, SHAPE]);
+    const shape = within(form).getByLabelText(/Badge shape/);
+    expect(
+      within(shape)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Choose…", "Round", "Oval"]);
+  });
+
+  it("keeps Save sample disabled until every required question is answered", async () => {
+    const save = vi
+      .spyOn(samplesApi, "saveSample")
+      .mockResolvedValue(pageOf([sample("s1", "Sample 1", { proofs: [] })]));
+    renderPanel(pageOf([]), [PHOTO, NAME, SHAPE]);
+    fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
+    const form = screen.getByRole("dialog", { name: "Add sample" });
+    const button = within(form).getByRole("button", { name: "Save sample" });
+
+    expect(button).toBeDisabled();
+    expect(within(form).getByText("Answer the required questions first")).toBeInTheDocument();
+    const file = new File(["x"], "pet.jpg", { type: "image/jpeg" });
+    fireEvent.change(within(form).getByLabelText(/Photo for/), { target: { files: [file] } });
+    expect(button).toBeDisabled();
+    fireEvent.change(within(form).getByLabelText(/Badge shape/), { target: { value: "Oval" } });
+    expect(button).toBeEnabled();
+
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith("western-pet-tee", {
+        id: null,
+        label: "Sample 1",
+        answers: { shape: "Oval" },
+        photo: file,
+      }),
+    );
+    expect(await screen.findByText("Not run")).toBeInTheDocument();
+  });
+
+  it("edits a sample's inputs, keeping its photo", async () => {
+    const save = vi.spyOn(samplesApi, "saveSample").mockResolvedValue(pageOf([]));
+    renderPanel(pageOf([sample("s1", "Golden")]));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit inputs" }));
+
+    const form = screen.getByRole("dialog", { name: "Edit sample" });
+    expect(within(form).getByRole("button", { name: "Save sample" })).toBeEnabled();
+    fireEvent.change(within(form).getByLabelText(/Name on the shirt/), {
+      target: { value: "WAFFLES" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save sample" }));
+
+    await waitFor(() =>
+      expect(save).toHaveBeenCalledWith("western-pet-tee", {
+        id: "s1",
+        label: "Golden",
+        answers: { name: "WAFFLES" },
+        photo: null,
+      }),
+    );
+  });
+});
+
+describe("the strip", () => {
+  it("marks a sample not yet generated and one with a failed check", async () => {
+    renderPanel(
+      pageOf([
+        sample("s1", "Frenchie", { proofs: [], run: null }),
+        sample("s2", "Calico", {
+          proofs: [proof("v1", "nano-banana-2.1", "Stray letters in the corner")],
+        }),
+        sample("s3", "Golden"),
+      ]),
+    );
+    const strip = await screen.findByRole("listbox", { name: "Samples" });
+    const options = within(strip).getAllByRole("option");
+    const frenchie = must(options[0]);
+    const calico = must(options[1]);
+    const golden = must(options[2]);
+
+    expect(within(frenchie).getByText("Not run")).toBeInTheDocument();
+    expect(within(calico).getByLabelText("A proof failed a check")).toBeInTheDocument();
+    expect(within(golden).queryByText("Not run")).not.toBeInTheDocument();
+    expect(within(golden).queryByLabelText("A proof failed a check")).not.toBeInTheDocument();
+    expect(within(strip).getByRole("button", { name: "Add sample" })).toBeInTheDocument();
+
+    fireEvent.click(calico);
+    expect(calico).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Stray letters in the corner")).toBeInTheDocument();
+  });
+});
+
+describe("the selected sample", () => {
+  it("shows its inputs first, then each proof as design beside mockup", async () => {
+    renderPanel(pageOf([sample("s1", "Golden")]));
+
+    const answer = await screen.findByText("GOLDEN");
+    const design = screen.getByRole("button", { name: "Open GPT Image 2 design" });
+    const mockup = screen.getByRole("button", { name: "Open GPT Image 2 mockup" });
+    expect(answer.compareDocumentPosition(design) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(design.compareDocumentPosition(mockup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(mockup.querySelector("img")).toHaveAttribute(
+      "src",
+      expect.stringContaining("design=listings%2Fwestern-pet-tee%2Fsamples%2Fs1%2Fproofs%2Fv2.png"),
+    );
+  });
+
+  it("opens the lightbox over every sample's proofs, design then mockup", async () => {
+    renderPanel(pageOf([sample("s1", "Frenchie, no name"), sample("s2", "Golden")]));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Open GPT Image 2 mockup" }));
+
+    const box = screen.getByRole("dialog");
+    expect(
+      within(box).getByText("Frenchie, no name · GPT Image 2 · mockup on Ivory"),
+    ).toBeVisible();
+    expect(within(box).getByText("4 / 8")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(within(box).getByText("Golden · Nano Banana 2.1 · design")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(within(box).getByText("Golden · Nano Banana 2.1 · mockup on Ivory")).toBeInTheDocument();
+  });
+});
+
+describe("the run bar", () => {
+  it("Generate starts a run with the cap and shows the proofs being made", async () => {
+    const generate = vi.spyOn(samplesApi, "generateSamples").mockResolvedValue(
+      pageOf([sample("s1", "Golden"), sample("s2", "Calico")], {
+        run: {
+          id: "samples-western-pet-tee-2",
+          listing: "western-pet-tee",
+          job: "samples",
+          notes: "",
+          state: "queued",
+          queued_at: AT,
+          started_at: null,
+          ended_at: null,
+          thread_id: null,
+          link: null,
+          versions: [],
+          log: [],
+          summary: null,
+          spend: null,
+          error: null,
+        },
+      }),
+    );
+    renderPanel(pageOf([sample("s1", "Golden"), sample("s2", "Calico")]));
+    const cap = await screen.findByLabelText("Spending cap for this run");
+    expect(cap).toHaveValue("0.60");
+    fireEvent.change(cap, { target: { value: "0.45" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+
+    await waitFor(() => expect(generate).toHaveBeenCalledWith("western-pet-tee", "0.45"));
+    expect(await screen.findByText("2 × 2 proofs")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Generating…" })).toBeDisabled();
+  });
+
+  it("Agent session links the last run's thread", async () => {
+    renderPanel(
+      pageOf([sample("s1", "Golden")], {
+        session: {
+          id: "samples-western-pet-tee-1",
+          listing: "western-pet-tee",
+          job: "samples",
+          notes: "",
+          state: "finished",
+          queued_at: AT,
+          started_at: AT,
+          ended_at: AT,
+          thread_id: "t",
+          link: "https://app.t3.codes/threads/t",
+          versions: [],
+          log: [],
+          summary: null,
+          spend: null,
+          error: null,
+        },
+      }),
+    );
+
+    const link = await screen.findByRole("link", { name: /Agent session/ });
+    expect(link).toHaveAttribute("href", "https://app.t3.codes/threads/t");
+    expect(link.getAttribute("title")).toMatch(/^Last run /);
+  });
+});
