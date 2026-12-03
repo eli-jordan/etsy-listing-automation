@@ -382,7 +382,7 @@ def test_admin_sections_are_chips_that_a_swipe_walks_through(phone_page, expect)
     content = page.locator(".adm-body > div").last
     middle = content.bounding_box()["y"] + 60
     swipe(page, (330, middle), (60, middle))
-    page.wait_for_url("**/admin?section=backup")
+    page.wait_for_url("**/admin?section=custom")
     # The new section slides in from the right; the next swipe starts where
     # it comes to rest.
     page.wait_for_timeout(300)

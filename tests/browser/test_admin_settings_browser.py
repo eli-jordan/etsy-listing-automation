@@ -271,3 +271,35 @@ def test_widening_template_limits_names_the_marigold_template_to_refit(
     expect(dialog).to_contain_text("tee needs its preparation extended")
     expect(dialog.get_by_role("button", name="Save and refit")).to_be_enabled()
     capture(page, theme, "template-rendering-refit")
+
+
+def test_the_custom_designs_panel_saves_a_setting_and_a_buyer_message(
+    page,
+    expect,
+    calibrator_server: str,
+    workspace_root: Path,
+    theme: str,
+) -> None:
+    """Plan PR 20 through the built page: a custom designs value lands in ``settings.yaml``
+    and a buyer message's text in its ``common-copy/`` file, front matter kept."""
+    path = Workspace.discover(root_override=workspace_root).settings_file()
+    open_settings(page, calibrator_server, theme)
+    page.get_by_role("link", name="Custom designs").click()
+    panel = page.get_by_role("region", name="Custom designs")
+    expect(panel).to_contain_text("3 to 7 business days, made to order")
+    capture(page, theme, "custom-designs")
+
+    with page.expect_response(is_save) as saved:
+        panel.get_by_label("Reply within (hours)").fill("12")
+        panel.get_by_label("Reply within (hours)").blur()
+    assert saved.value.ok
+    assert Settings.load(path).custom_designs.reply_within_hours == 12
+
+    messages = page.get_by_role("region", name="Buyer messages")
+    proof = messages.get_by_label("Proof", exact=True)
+    proof.fill("Hi {buyer_first_name}, here is your proof.")
+    proof.blur()
+    expect(messages.get_by_role("status")).to_have_text("Saved")
+    text = (workspace_root / "common-copy" / "buyer-message-proof.md").read_text(encoding="utf-8")
+    assert text.startswith("---\ntitle: Proof\n")
+    assert text.endswith("---\nHi {buyer_first_name}, here is your proof.\n")
