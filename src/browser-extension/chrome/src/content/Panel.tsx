@@ -25,7 +25,7 @@ function toFile({ name, dataUrl }: { name: string; dataUrl: string }): File {
 type Inserted = { names: string[]; lines: number };
 type Files = { name: string; dataUrl: string }[];
 
-export function Panel({ receipt }: { receipt: number }) {
+export function Panel({ receipt, docked }: { receipt: number; docked: boolean }) {
   const [shown, setShown] = useState<Replies["order"] | null>(null);
   const [inserted, setInserted] = useState<Inserted | null>(null);
   const [busy, setBusy] = useState(false);
@@ -87,7 +87,10 @@ export function Panel({ receipt }: { receipt: number }) {
     await ask({ type: "insertStarted" }); // holds back a reload (extension-updates.md)
     const result = await insertProof(document, { files: files.map(toFile), text });
     await ask({ type: "insertEnded", receipt, kind, ok: result.ok });
-    if (result.ok) setInserted({ names: files.map((f) => f.name), lines: text.split("\n").length });
+    if (result.ok) {
+      setInserted({ names: files.map((f) => f.name), lines: text.split("\n").length });
+      if (!docked) setSmall(true); // floating, it would sit over the grown reply box
+    }
     else setError(result.error);
     setBusy(false);
   }
@@ -110,7 +113,7 @@ export function Panel({ receipt }: { receipt: number }) {
   );
 
   return (
-    <section className="sa-panel" aria-label="Studio assist">
+    <section className={docked ? "sa-panel sa-panel--docked" : "sa-panel"} aria-label="Studio assist">
       <header className="sa-head">
         <AppMark />
         <div className="sa-head__title">Studio assist</div>
