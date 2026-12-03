@@ -756,8 +756,8 @@ Scope:
   - keep `order.json`, `events.jsonl` and the approved print file;
   - ask the backup coordinator to `restic rewrite --exclude` those paths
     before its next prune.
-- `docs/features/customizable-designs-20261201/launch-checklist.md`: one real
-  test order through the loop with the seller.
+- [`launch-checklist.md`](launch-checklist.md): one real test order through the
+  loop with the seller.
   - intake;
   - photo check;
   - a design run;

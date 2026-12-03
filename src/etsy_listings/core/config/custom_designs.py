@@ -71,6 +71,12 @@ class PrintFileSettings(BaseModel):
     style and still refuses a glow or a feathered edge."""
 
 
+DesignProvider = Literal["kie", "kittl"]
+"""Where the design agent generates: Kie.ai, or Kittl for the same model (P7)."""
+
+DEFAULT_PROVIDERS: Final[tuple[DesignProvider, ...]] = ("kie", "kittl")
+
+
 class CustomDesignsSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, use_attribute_docstrings=True)
 
@@ -85,6 +91,11 @@ class CustomDesignsSettings(BaseModel):
     budget: DesignBudgetSettings = Field(default_factory=DesignBudgetSettings)
     upscaler: UpscalerSettings = Field(default_factory=UpscalerSettings)
     print_files: PrintFileSettings = Field(default_factory=PrintFileSettings)
+    providers: list[DesignProvider] = Field(
+        default_factory=lambda: list(DEFAULT_PROVIDERS), min_length=1
+    )
+    """The order the design agent tries providers in: the next when one is out of credits
+    (interactions, *Open questions*: it left the listing for shop settings)."""
     messages: dict[BuyerMessageKind, str] = Field(
         default_factory=lambda: dict(DEFAULT_MESSAGE_REFS)
     )
@@ -114,6 +125,13 @@ class CustomDesignsSettings(BaseModel):
             if not ref.startswith("common-copy/"):
                 raise ValueError(f"{kind}: {ref!r} must be a file under common-copy/")
         return messages
+
+    @field_validator("providers")
+    @classmethod
+    def _each_once(cls, providers: list[DesignProvider]) -> list[DesignProvider]:
+        if len(set(providers)) != len(providers):
+            raise ValueError("name each provider once")
+        return providers
 
     @model_validator(mode="after")
     def _print_anyway_after_the_stated_time(self) -> Self:

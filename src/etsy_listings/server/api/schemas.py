@@ -33,7 +33,11 @@ from etsy_listings.core.application.orders.replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
-from etsy_listings.core.config.custom_designs import DesignBudgetSettings
+from etsy_listings.core.config.custom_designs import (
+    BuyerMessageKind,
+    CustomDesignsSettings,
+    DesignBudgetSettings,
+)
 from etsy_listings.core.config.custom_listing import ListingKind
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
@@ -1036,6 +1040,13 @@ class ShopSaveRefusal(ApiModel):
     field_errors: dict[str, str] = Field(default_factory=dict)
 
 
+class ProcessingTime(ApiModel):
+    """In business days."""
+
+    min_days: int
+    max_days: int
+
+
 class WorkspaceSettingsResponse(ApiModel):
     revision: str
     template_positions: TemplatePositionLimits
@@ -1051,6 +1062,10 @@ class WorkspaceSettingsResponse(ApiModel):
     computes that floor from ``providers`` as the seller edits."""
     backup: BackupSettings | None = None
     """The ``backup:`` block; ``None`` while backups are off."""
+    custom_designs: CustomDesignsSettings
+    custom_processing: ProcessingTime
+    """The made-to-order processing time custom listings deploy with. Fixed by the app, so the
+    Custom designs panel shows it without editing it."""
 
 
 class WorkspaceSettingsChanges(ApiModel):
@@ -1068,6 +1083,31 @@ class WorkspaceSettingsChanges(ApiModel):
     created, inside a folder that must exist."""
     backup_interval_hours: int | None = None
     backup_retention: dict[str, Any] | None = None
+    custom_designs: dict[str, Any] | None = None
+    """Part of the section; only the leaves it changes are written."""
+
+
+class BuyerMessageTemplateBody(ApiModel):
+    kind: BuyerMessageKind
+    ref: str
+    """The ``common-copy/`` file ``custom_designs.messages`` names for this kind."""
+    revision: str
+    """The file's revision, or ``absent`` while the shop's default stands in for it."""
+    title: str | None = None
+    summary: str | None = None
+    body: str | None = None
+    problem: str | None = None
+    """Why the file can't be edited on the Admin page; ``body`` is then empty."""
+
+
+class BuyerMessagesResponse(ApiModel):
+    placeholders: list[str]
+    templates: list[BuyerMessageTemplateBody]
+
+
+class BuyerMessageSave(ApiModel):
+    revision: str
+    body: str
 
 
 class WorkspaceSettingsPatch(ApiModel):

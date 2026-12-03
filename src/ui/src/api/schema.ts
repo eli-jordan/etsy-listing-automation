@@ -26,6 +26,43 @@ export interface paths {
     patch: operations["edit_settings_api_admin_settings_patch"];
     trace?: never;
   };
+  "/api/admin/settings/buyer-messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Read Buyer Messages */
+    get: operations["read_buyer_messages_api_admin_settings_buyer_messages_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/settings/buyer-messages/{kind}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Save Buyer Message
+     * @description The template's text, through ``common-copy/``; its front matter is kept.
+     */
+    put: operations["save_buyer_message_api_admin_settings_buyer_messages__kind__put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/settings/models": {
     parameters: {
       query?: never;
@@ -3887,6 +3924,49 @@ export interface components {
         components["schemas"]["Point"],
       ];
     };
+    /** BuyerMessageSave */
+    BuyerMessageSave: {
+      /** Body */
+      body: string;
+      /** Revision */
+      revision: string;
+    };
+    /** BuyerMessageTemplateBody */
+    BuyerMessageTemplateBody: {
+      /** Body */
+      body?: string | null;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice";
+      /**
+       * Problem
+       * @description Why the file can't be edited on the Admin page; ``body`` is then empty.
+       */
+      problem?: string | null;
+      /**
+       * Ref
+       * @description The ``common-copy/`` file ``custom_designs.messages`` names for this kind.
+       */
+      ref: string;
+      /**
+       * Revision
+       * @description The file's revision, or ``absent`` while the shop's default stands in for it.
+       */
+      revision: string;
+      /** Summary */
+      summary?: string | null;
+      /** Title */
+      title?: string | null;
+    };
+    /** BuyerMessagesResponse */
+    BuyerMessagesResponse: {
+      /** Placeholders */
+      placeholders: string[];
+      /** Templates */
+      templates: components["schemas"]["BuyerMessageTemplateBody"][];
+    };
     /**
      * CalibrationSaveRequest
      * @description A single recoverable calibration transaction.
@@ -4254,6 +4334,48 @@ export interface components {
       /** Name */
       name: string;
     };
+    /** CustomDesignsSettings */
+    CustomDesignsSettings: {
+      budget?: components["schemas"]["DesignBudgetSettings-Output"];
+      design_runs?: components["schemas"]["DesignRunSettings"];
+      /**
+       * Free Revisions
+       * @default 2
+       */
+      free_revisions: number;
+      /**
+       * Messages
+       * @description Which ``common-copy/`` file each buyer message uses.
+       */
+      messages?: {
+        [key: string]: string;
+      };
+      /**
+       * Print Anyway After Hours
+       * @description The latest proof counts as approved after it. Never shown to the buyer (P5).
+       * @default 48
+       */
+      print_anyway_after_hours: number;
+      print_files?: components["schemas"]["PrintFileSettings"];
+      /**
+       * Processing Profile Id
+       * @description The 3 to 7 day processing profile, created once by the app.
+       */
+      processing_profile_id?: number | null;
+      /**
+       * Providers
+       * @description The order the design agent tries providers in: the next when one is out of credits
+       *     (interactions, *Open questions*: it left the listing for shop settings).
+       */
+      providers?: ("kie" | "kittl")[];
+      /**
+       * Reply Within Hours
+       * @description Stated to the buyer in each proof; the reminder is drafted after it (P5).
+       * @default 24
+       */
+      reply_within_hours: number;
+      upscaler?: components["schemas"]["UpscalerSettings"];
+    };
     /** CustomListing */
     CustomListing: {
       /**
@@ -4340,7 +4462,7 @@ export interface components {
       text?: string | null;
     };
     /** DesignBudgetSettings */
-    DesignBudgetSettings: {
+    "DesignBudgetSettings-Input": {
       /**
        * Max Generations
        * @default 8
@@ -4351,6 +4473,19 @@ export interface components {
        * @default 0.60
        */
       max_spend: number | string;
+    };
+    /** DesignBudgetSettings */
+    "DesignBudgetSettings-Output": {
+      /**
+       * Max Generations
+       * @default 8
+       */
+      max_generations: number;
+      /**
+       * Max Spend
+       * @default 0.60
+       */
+      max_spend: string;
     };
     /** DesignCheck */
     DesignCheck: {
@@ -4378,6 +4513,38 @@ export interface components {
        * @description One line for the run's timeline step.
        */
       text: string;
+    };
+    /** DesignRunSettings */
+    DesignRunSettings: {
+      /**
+       * Max Concurrent
+       * @description Design agent runs at once (plan P9: the technical design's default).
+       * @default 10
+       */
+      max_concurrent: number;
+      /** Model */
+      model?: string | null;
+      /**
+       * Options
+       * @description Passed to ``t3 thread start`` as ``--option key=value``.
+       * @default {}
+       */
+      options: {
+        [key: string]: string;
+      };
+      /** Provider */
+      provider?: string | null;
+      /**
+       * T3 Project
+       * @description The T3 project rooted at the workspace.
+       */
+      t3_project?: string | null;
+      /**
+       * Timeout Minutes
+       * @description The wall-clock limit the app enforces on a run.
+       * @default 20
+       */
+      timeout_minutes: number;
     };
     /**
      * DesignSummary
@@ -5944,6 +6111,8 @@ export interface components {
         [key: string]: string;
       };
       blocked_reason?: components["schemas"]["BlockedReason"] | null;
+      /** Buyer Data Deleted At */
+      buyer_data_deleted_at?: string | null;
       /** Buyer First Name */
       buyer_first_name?: string | null;
       /** Current Version */
@@ -6721,6 +6890,14 @@ export interface components {
       /** Problems */
       problems: string[];
     };
+    /** PrintFileSettings */
+    PrintFileSettings: {
+      /**
+       * Semi Transparent Limit
+       * @default 0.025
+       */
+      semi_transparent_limit: number;
+    };
     /** PrintifyLookupsBody */
     PrintifyLookupsBody: {
       /** Available */
@@ -6749,6 +6926,16 @@ export interface components {
       x: number;
       /** Y */
       y: number;
+    };
+    /**
+     * ProcessingTime
+     * @description In business days.
+     */
+    ProcessingTime: {
+      /** Max Days */
+      max_days: number;
+      /** Min Days */
+      min_days: number;
     };
     /**
      * ProductSnapshot
@@ -8120,7 +8307,7 @@ export interface components {
      */
     StartRunRequest: {
       /** @description This run's generations and spend; the shop's ``custom_designs.budget`` when absent. */
-      budget?: components["schemas"]["DesignBudgetSettings"] | null;
+      budget?: components["schemas"]["DesignBudgetSettings-Input"] | null;
       /**
        * Job
        * @description Edit the current version, or generate new ones.
@@ -8360,6 +8547,15 @@ export interface components {
        */
       type: "undo";
     };
+    /** UpscalerSettings */
+    UpscalerSettings: {
+      /**
+       * Model
+       * @default realesrgan-x4plus
+       * @enum {string}
+       */
+      model: "realesrgan-x4plus" | "realesrgan-x4plus-anime";
+    };
     /** ValidationError */
     ValidationError: {
       /** Context */
@@ -8513,6 +8709,13 @@ export interface components {
       } | null;
       /** Concurrency */
       concurrency?: number | null;
+      /**
+       * Custom Designs
+       * @description Part of the section; only the leaves it changes are written.
+       */
+      custom_designs?: {
+        [key: string]: unknown;
+      } | null;
       /** Providers */
       providers?:
         | {
@@ -8547,6 +8750,12 @@ export interface components {
       backup?: components["schemas"]["BackupSettings"] | null;
       /** Concurrency */
       concurrency: number;
+      custom_designs: components["schemas"]["CustomDesignsSettings"];
+      /**
+       * @description The made-to-order processing time custom listings deploy with. Fixed by the app, so the
+       *     Custom designs panel shows it without editing it.
+       */
+      custom_processing: components["schemas"]["ProcessingTime"];
       /** Default Weights */
       default_weights: {
         [key: string]: number;
@@ -8654,6 +8863,70 @@ export interface operations {
         };
       };
       /** @description An edit it refuses */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SettingsSaveRefusal"];
+        };
+      };
+    };
+  };
+  read_buyer_messages_api_admin_settings_buyer_messages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BuyerMessagesResponse"];
+        };
+      };
+    };
+  };
+  save_buyer_message_api_admin_settings_buyer_messages__kind__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: "proof" | "revised-proof" | "photo-request" | "reminder" | "printing-notice";
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BuyerMessageSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["BuyerMessageTemplateBody"];
+        };
+      };
+      /** @description The file changed since `revision` */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SettingsSaveRefusal"];
+        };
+      };
+      /** @description A text it refuses */
       422: {
         headers: {
           [name: string]: unknown;

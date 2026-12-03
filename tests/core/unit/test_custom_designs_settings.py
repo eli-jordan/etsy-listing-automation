@@ -29,6 +29,7 @@ def test_an_absent_or_empty_section_takes_the_defaults(text: str) -> None:
     assert (custom.budget.max_generations, str(custom.budget.max_spend)) == (8, "0.60")
     assert custom.upscaler.model == "realesrgan-x4plus"  # the upscaler spike (plan PR 16)
     assert custom.print_files.semi_transparent_limit == 0.025  # engraving styles pass
+    assert custom.providers == ["kie", "kittl"]  # Kittl when Kie is out of credits
     assert custom.messages == {
         "proof": "common-copy/buyer-message-proof.md",
         "revised-proof": "common-copy/buyer-message-revised-proof.md",
@@ -83,6 +84,9 @@ def test_printing_anyway_at_the_stated_reply_time_is_allowed() -> None:
         ("messages: {thank-you: common-copy/thanks.md}", "custom_designs.messages.thank-you"),
         ("messages: {proof: listings/take-a-hike/listing.yaml}", "under common-copy/"),
         ("colour: red", "custom_designs.colour"),
+        ("providers: []", "custom_designs.providers"),
+        ("providers: [kie, kie]", "custom_designs.providers"),
+        ("providers: [midjourney]", "custom_designs.providers.0"),
     ],
 )
 def test_a_bad_value_is_refused(line: str, key: str) -> None:

@@ -443,6 +443,9 @@ class Workspace:
     def extension_health_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.EXTENSION_HEALTH_FILE
 
+    def backup_rewrites_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.BACKUP_REWRITES_FILE
+
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
         parent = self.cache(directory)
         if not parent.is_dir():

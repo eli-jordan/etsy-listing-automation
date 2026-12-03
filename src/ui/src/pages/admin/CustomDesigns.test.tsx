@@ -1,0 +1,271 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
+import * as messagesApi from "../../api/buyerMessages";
+import type { BuyerMessages, BuyerMessageTemplate } from "../../api/buyerMessages";
+import * as api from "../../api/workspaceSettings";
+import type { SettingsOutcome, WorkspaceSettings } from "../../api/workspaceSettings";
+import { CUSTOM_DESIGNS, CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
+import { SettingsPanel } from "./SettingsPanel";
+
+// Plan PR 20: the Admin page's Custom designs panel (technical design, *Shop-wide settings*;
+// interactions, *Open questions*: processing time and the provider order live here).
+
+const WEIGHTS = {
+  reviews: 30,
+  favourites_per_day: 30,
+  search_rank: 20,
+  views_per_day: 10,
+  shop_sales: 5,
+  shop_rating: 5,
+};
+const settings = (changes: Partial<WorkspaceSettings> = {}): WorkspaceSettings => ({
+  revision: "s1",
+  template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
+  concurrency: 1,
+  providers: [{ name: "codex", enabled: true }],
+  weights: WEIGHTS,
+  default_weights: WEIGHTS,
+  step_limit_minutes: 5,
+  run_limit_minutes: 20,
+  ...CUSTOM_DESIGNS_FIELDS,
+  ...changes,
+});
+
+const template = (over: Partial<BuyerMessageTemplate> = {}): BuyerMessageTemplate => ({
+  kind: "proof",
+  ref: "common-copy/buyer-message-proof.md",
+  revision: "r1",
+  title: "Proof",
+  summary: "Drafted when the seller sends the first proof.",
+  body: "Hi {buyer_first_name},\n\nHere is the proof.",
+  problem: null,
+  ...over,
+});
+const MESSAGES: BuyerMessages = {
+  placeholders: ["{buyer_first_name}", "{reply_within}"],
+  templates: [
+    template(),
+    template({ kind: "reminder", ref: "common-copy/buyer-message-reminder.md", title: "Reminder" }),
+  ],
+};
+
+let save: MockInstance<typeof api.saveSettings>;
+let saveMessage: MockInstance<typeof messagesApi.saveBuyerMessage>;
+beforeEach(() => {
+  vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
+  save = vi
+    .spyOn(api, "saveSettings")
+    .mockResolvedValue({ kind: "saved", settings: settings({ revision: "s2" }) });
+  vi.spyOn(messagesApi, "getBuyerMessages").mockResolvedValue(MESSAGES);
+  saveMessage = vi
+    .spyOn(messagesApi, "saveBuyerMessage")
+    .mockImplementation(async (kind, _revision, body) => ({
+      kind: "saved",
+      template: template({ kind, body, revision: "r2" }),
+    }));
+});
+afterEach(() => vi.restoreAllMocks());
+
+async function open(loaded = settings()) {
+  vi.spyOn(api, "getSettings").mockResolvedValue(loaded);
+  render(<SettingsPanel section="custom" />);
+  return screen.findByRole("region", { name: "Custom designs" });
+}
+
+function edit(field: HTMLElement, value: string) {
+  fireEvent.change(field, { target: { value } });
+  fireEvent.blur(field);
+}
+
+it("shows the saved settings, the processing time and the provider order", async () => {
+  const panel = await open();
+
+  expect(within(panel).getByLabelText("Reply within (hours)")).toHaveValue(24);
+  expect(within(panel).getByLabelText("Print anyway after (hours)")).toHaveValue(48);
+  expect(within(panel).getByLabelText("Free revisions")).toHaveValue(2);
+  expect(panel).toHaveTextContent("3 to 7 business days, made to order");
+  expect(within(panel).getByLabelText("Provider order")).toHaveValue("kie,kittl");
+  expect(within(panel).getByLabelText("Design runs at once")).toHaveValue(10);
+  expect(within(panel).getByLabelText("Run time limit (minutes)")).toHaveValue(20);
+  expect(within(panel).getByLabelText("Generations per run")).toHaveValue(8);
+  expect(within(panel).getByLabelText("Spend per run ($)")).toHaveValue(0.6);
+  expect(within(panel).getByLabelText("Upscaler model")).toHaveValue("realesrgan-x4plus");
+  expect(within(panel).getByLabelText("Semi-transparent share (%)")).toHaveValue(2.5);
+});
+
+it("saves a changed value when the field is left, and only that value", async () => {
+  const panel = await open();
+
+  edit(within(panel).getByLabelText("Reply within (hours)"), "12");
+
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { reply_within_hours: 12 } }),
+  );
+});
+
+it("leaving a field unchanged saves nothing", async () => {
+  const panel = await open();
+
+  edit(within(panel).getByLabelText("Free revisions"), "2");
+
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("refuses printing anyway before the stated reply time without saving", async () => {
+  const panel = await open();
+  const field = within(panel).getByLabelText("Print anyway after (hours)");
+
+  edit(field, "12");
+
+  expect(within(panel).getByRole("alert")).toHaveTextContent(
+    "At least the reply time (24 hours), so a design never prints before the buyer could reply.",
+  );
+  expect(field).toHaveAttribute("aria-invalid", "true");
+  expect(save).not.toHaveBeenCalled();
+});
+
+it.each([
+  ["Free revisions", "-1", "A whole number, 0 or more."],
+  ["Design runs at once", "0", "A whole number, 1 or more."],
+  ["Generations per run", "2.5", "A whole number, 1 or more."],
+  ["Spend per run ($)", "-1", "An amount of 0 or more."],
+  ["Semi-transparent share (%)", "0", "More than 0 and at most 100."],
+])("refuses %s of %s", async (label, value, message) => {
+  const panel = await open();
+
+  edit(within(panel).getByLabelText(label), value);
+
+  expect(within(panel).getByRole("alert")).toHaveTextContent(message);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("saves the nested values under their section", async () => {
+  const panel = await open();
+
+  edit(within(panel).getByLabelText("Spend per run ($)"), "0.75");
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { budget: { max_spend: 0.75 } } }),
+  );
+  edit(within(panel).getByLabelText("Semi-transparent share (%)"), "3");
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith("s2", {
+      custom_designs: { print_files: { semi_transparent_limit: 0.03 } },
+    }),
+  );
+});
+
+it("saves the provider order and the upscaler model when picked", async () => {
+  const panel = await open();
+
+  fireEvent.change(within(panel).getByLabelText("Provider order"), {
+    target: { value: "kittl,kie" },
+  });
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith("s1", { custom_designs: { providers: ["kittl", "kie"] } }),
+  );
+  fireEvent.change(within(panel).getByLabelText("Upscaler model"), {
+    target: { value: "realesrgan-x4plus-anime" },
+  });
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith("s2", {
+      custom_designs: { upscaler: { model: "realesrgan-x4plus-anime" } },
+    }),
+  );
+});
+
+it("an empty T3 project saves as none", async () => {
+  const loaded = settings({
+    custom_designs: {
+      ...CUSTOM_DESIGNS,
+      design_runs: { max_concurrent: 10, timeout_minutes: 20, options: {}, t3_project: "shop" },
+    },
+  });
+  const panel = await open(loaded);
+
+  edit(within(panel).getByLabelText("T3 project"), " ");
+
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith("s1", {
+      custom_designs: { design_runs: { t3_project: null } },
+    }),
+  );
+});
+
+it("shows a refusal from settings.yaml's validation", async () => {
+  save.mockResolvedValue({
+    kind: "refused",
+    message: "settings.yaml has 1 problem",
+    fieldErrors: { custom_designs: "Value error, print_anyway_after_hours is shorter" },
+  } satisfies SettingsOutcome);
+  const panel = await open();
+
+  edit(within(panel).getByLabelText("Reply within (hours)"), "30");
+
+  expect(await within(panel).findByRole("alert")).toHaveTextContent(
+    "print_anyway_after_hours is shorter",
+  );
+});
+
+/** Once the templates have loaded: the section shows before they arrive. */
+async function openMessages() {
+  await open();
+  const messages = await screen.findByRole("region", { name: "Buyer messages" });
+  await within(messages).findByLabelText("Proof");
+  return messages;
+}
+
+it("lists each buyer message template with its file and placeholders", async () => {
+  const messages = await openMessages();
+
+  expect(within(messages).getByLabelText("Proof")).toHaveValue(
+    "Hi {buyer_first_name},\n\nHere is the proof.",
+  );
+  expect(within(messages).getByLabelText("Reminder")).toBeInTheDocument();
+  expect(messages).toHaveTextContent("common-copy/buyer-message-proof.md");
+  expect(messages).toHaveTextContent("{buyer_first_name}");
+  expect(messages).toHaveTextContent("{reply_within}");
+});
+
+it("saves an edited template when the field is left, with the revision it read", async () => {
+  const messages = await openMessages();
+  const proof = within(messages).getByLabelText("Proof");
+
+  edit(proof, "Hi {buyer_first_name}, your proof.");
+
+  await waitFor(() =>
+    expect(saveMessage).toHaveBeenCalledWith("proof", "r1", "Hi {buyer_first_name}, your proof."),
+  );
+  expect(await within(messages).findByText("Saved")).toBeInTheDocument();
+  edit(proof, "Hi again.");
+  await waitFor(() => expect(saveMessage).toHaveBeenLastCalledWith("proof", "r2", "Hi again."));
+});
+
+it("shows why a template was refused and keeps the text", async () => {
+  saveMessage.mockResolvedValue({
+    kind: "refused",
+    message: "settings.yaml has 1 problem",
+    fieldErrors: { body: "unknown placeholder {first_name}" },
+  });
+  const messages = await openMessages();
+  const proof = within(messages).getByLabelText("Proof");
+
+  edit(proof, "Hi {first_name}");
+
+  expect(await within(messages).findByRole("alert")).toHaveTextContent(
+    "unknown placeholder {first_name}",
+  );
+  expect(proof).toHaveValue("Hi {first_name}");
+});
+
+it("a template changed on disk asks for a reload before saving again", async () => {
+  saveMessage.mockResolvedValue({ kind: "stale", message: "changed" });
+  const messages = await openMessages();
+
+  edit(within(messages).getByLabelText("Proof"), "Mine");
+
+  expect(await within(messages).findByRole("alert")).toHaveTextContent(
+    "The file changed on disk. Nothing was overwritten.",
+  );
+  fireEvent.click(within(messages).getByRole("button", { name: "Reload messages" }));
+  await waitFor(() => expect(messagesApi.getBuyerMessages).toHaveBeenCalledTimes(2));
+});

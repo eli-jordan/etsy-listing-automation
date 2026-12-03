@@ -338,7 +338,8 @@ def run_budget(
     backstops the versions a run may add and the models (*Providers and budgets*). Without the
     design editor's budget and models, the shop's ``custom_designs.budget`` and all the
     listing's models apply."""
-    budget = budget or workspace.capture_settings().custom_designs.budget
+    shop = workspace.capture_settings().custom_designs
+    budget = budget or shop.budget
     allowed = allowed_models(workspace, order.listing) if models is None else models
     return {
         "max_generations": budget.max_generations,
@@ -347,6 +348,8 @@ def run_budget(
         "allowed_models": [*allowed],
         # The skill's helper charges these, so the app is the one copy of the prices.
         "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
+        # The order the skill tries providers in, from the Admin page's Custom designs panel.
+        "providers": [*shop.providers],
     }
 
 

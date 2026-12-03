@@ -17,6 +17,11 @@ import type { BackupStatus } from "../../api/backup";
 import { BackupStatusProvider } from "../../shell/BackupStatusProvider";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
 import { AdminPage } from "./AdminPage";
+import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
+
+/** Its slowest tests take about 2.5 s alone, past vitest's 5 s default under
+ * `test:coverage` on a busy machine. */
+const SLOW_UNDER_COVERAGE = { timeout: 15_000 };
 
 /* Admin plan, PR 3: the Shop tab against a mocked HTTP surface. Each save
    is revision-checked server-side; these tests prove what the page sends,
@@ -138,6 +143,7 @@ beforeEach(() => {
     default_weights: weights,
     step_limit_minutes: 5,
     run_limit_minutes: 20,
+    ...CUSTOM_DESIGNS_FIELDS,
   });
   vi.spyOn(settingsApi, "getModelCatalogs").mockResolvedValue({
     cache_seconds: 1800,
@@ -263,7 +269,7 @@ describe("Admin sections in the address", () => {
 });
 
 describe("Backup in the Admin nav", () => {
-  it("is the third Settings item, reading off with nothing nested before set-up", async () => {
+  it("is the last Settings item, reading off with nothing nested before set-up", async () => {
     renderAdmin("?section=backup");
     const backup = await screen.findByRole("link", { name: /Backup/ });
     expect(backup).toHaveTextContent("off");
@@ -271,9 +277,10 @@ describe("Backup in the Admin nav", () => {
     expect(await screen.findByRole("heading", { name: "Backups are off" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Setup" })).not.toBeInTheDocument();
     const settings = screen.getAllByRole("link").map((link) => link.textContent?.trim());
-    expect(settings.slice(settings.indexOf("AI"), settings.indexOf("AI") + 3)).toEqual([
+    expect(settings.slice(settings.indexOf("AI"), settings.indexOf("AI") + 4)).toEqual([
       "AI",
       "Template rendering",
+      "Custom designs",
       "Backupoff",
     ]);
   });
@@ -490,7 +497,7 @@ describe("How your items are made", () => {
   });
 });
 
-describe("Listing defaults", () => {
+describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
   it("saves a selector on blur, once, and not when unchanged", async () => {
     await openDefaults();
     const renewal = screen.getByLabelText("Renewal");

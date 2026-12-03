@@ -17,6 +17,11 @@ import {
   hoursFromNow,
 } from "../../../test/backup";
 import { AdminPage } from "../AdminPage";
+import { CUSTOM_DESIGNS_FIELDS } from "../../../test/customDesigns";
+
+/** Its slowest tests take about 2.5 s alone, past vitest's 5 s default under
+ * `test:coverage` on a busy machine. */
+const SLOW_UNDER_COVERAGE = { timeout: 15_000 };
 
 /* Workspace-backup plan, PR 6: Admin › Settings › Backup against a mocked
    HTTP surface (interactions, *Status and history*, *Set up and Setup*,
@@ -39,6 +44,7 @@ function workspace(backup?: WorkspaceSettings["backup"]): WorkspaceSettings {
     default_weights: weights,
     step_limit_minutes: 5,
     run_limit_minutes: 20,
+    ...CUSTOM_DESIGNS_FIELDS,
     ...(backup && { backup }),
   };
 }
@@ -110,7 +116,7 @@ async function fillSetUp(password = PASSPHRASE) {
   await userEvent.click(screen.getByRole("checkbox"));
 }
 
-describe("Backups off and Set up", () => {
+describe("Backups off and Set up", SLOW_UNDER_COVERAGE, () => {
   it("explains backups and offers Set up; Cancel returns to Backups off", async () => {
     await openSetUp();
     await userEvent.click(button("Cancel"));

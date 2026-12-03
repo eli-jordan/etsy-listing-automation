@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 
 from etsy_listings.core.ai.discovery import ModelCatalogs, ModelDiscovery
 from etsy_listings.core.application import (
+    buyer_messages,
     settings_save,
     template_position_impact,
     workspace_settings,
@@ -11,11 +12,19 @@ from etsy_listings.core.application.refusals import (
     InvalidSettingsEditError,
     SettingsRevisionConflictError,
 )
+from etsy_listings.core.clients.etsy.listings import CUSTOM_PROCESSING_DAYS
+from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.settings import PROVIDER_NAMES, AiProviderSettings, SettingsProblem
+from etsy_listings.core.workspace.common_copy import CommonCopyError
+from etsy_listings.core.workspace.revisions import RevisionConflictError
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.schemas import (
+    BuyerMessageSave,
+    BuyerMessagesResponse,
+    BuyerMessageTemplateBody,
     ListingOutsideBody,
+    ProcessingTime,
     SettingsSaveRefusal,
     TemplatePositionImpactRequest,
     TemplatePositionImpactResponse,
@@ -33,6 +42,7 @@ def model_catalogs(request: Request, *, refresh: bool = False) -> ModelCatalogs:
 
 
 def _response(view: workspace_settings.SettingsView) -> WorkspaceSettingsResponse:
+    """Every section the Admin page edits, defaults included."""
     return WorkspaceSettingsResponse(
         revision=view.revision,
         template_positions=view.settings.template_positions,
@@ -48,6 +58,10 @@ def _response(view: workspace_settings.SettingsView) -> WorkspaceSettingsRespons
         step_limit_minutes=view.settings.ai.step_limit_minutes,
         run_limit_minutes=view.settings.ai.run_limit_minutes,
         backup=view.settings.backup,
+        custom_designs=view.settings.custom_designs,
+        custom_processing=ProcessingTime(
+            min_days=CUSTOM_PROCESSING_DAYS[0], max_days=CUSTOM_PROCESSING_DAYS[1]
+        ),
     )
 
 
@@ -85,6 +99,7 @@ def edit_settings(
         "backup_destinations": workspace_settings.BACKUP_DESTINATIONS,
         "backup_interval_hours": workspace_settings.BACKUP_INTERVAL,
         "backup_retention": workspace_settings.BACKUP_RETENTION,
+        "custom_designs": workspace_settings.CUSTOM_DESIGNS,
     }
     changes = {
         keys[key]: value for key, value in body.changes.model_dump(exclude_unset=True).items()
@@ -138,6 +153,60 @@ def template_positions_impact(
             for row in impact.outside
         ],
         templates_needing_inference=list(impact.templates_needing_inference),
+    )
+
+
+@router.get("/buyer-messages")
+def read_buyer_messages(request: Request) -> BuyerMessagesResponse:
+    workspace = request.app.state.workspace
+    try:
+        settings = workspace_settings.read_settings(workspace).settings.custom_designs
+    except ConfigLoadError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
+    return BuyerMessagesResponse(
+        placeholders=sorted(f"{{{name}}}" for name in buyer_messages.PLACEHOLDERS),
+        templates=[
+            _template(t) for t in buyer_messages.buyer_message_templates(workspace, settings)
+        ],
+    )
+
+
+@router.put(
+    "/buyer-messages/{kind}",
+    response_model=BuyerMessageTemplateBody,
+    responses={
+        412: {"model": SettingsSaveRefusal, "description": "The file changed since `revision`"},
+        422: {"model": SettingsSaveRefusal, "description": "A text it refuses"},
+    },
+)
+def save_buyer_message(
+    request: Request, kind: BuyerMessageKind, body: BuyerMessageSave
+) -> BuyerMessageTemplateBody | JSONResponse:
+    """The template's text, through ``common-copy/``; its front matter is kept."""
+    workspace = request.app.state.workspace
+    try:
+        settings = workspace_settings.read_settings(workspace).settings.custom_designs
+        saved = buyer_messages.save_buyer_message(
+            workspace, kind, body=body.body, expected_revision=body.revision, settings=settings
+        )
+    except RevisionConflictError as exc:
+        refusal = SettingsSaveRefusal(kind="stale", message=str(exc))
+        return JSONResponse(status_code=412, content=refusal.model_dump())
+    except (buyer_messages.BuyerMessageError, CommonCopyError, ConfigLoadError) as exc:
+        return _invalid(InvalidSettingsEditError({"body": str(exc)}))
+    return _template(saved)
+
+
+def _template(template: buyer_messages.BuyerMessageTemplate) -> BuyerMessageTemplateBody:
+    document = template.document
+    return BuyerMessageTemplateBody(
+        kind=template.kind,
+        ref=template.ref,
+        revision=template.revision,
+        title=None if document is None else document.title,
+        summary=None if document is None else document.summary,
+        body=None if document is None else document.body,
+        problem=template.problem,
     )
 
 

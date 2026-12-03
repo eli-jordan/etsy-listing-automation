@@ -5,6 +5,7 @@ transition table; no route sends on Etsy or touches Printify."""
 from __future__ import annotations
 
 import json
+import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -984,6 +985,32 @@ def test_an_image_the_order_does_not_have_is_404(store: OrderStore, client: Test
     _order(store)
 
     assert client.get(f"/api/orders/{RECEIPT}/images/versions/v9.png/file").status_code == 404
+
+
+def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo(
+    store: OrderStore, client: TestClient
+) -> None:
+    """Technical design, *Retention and backups*: 90 days after delivery the photo and the
+    versions are deleted. A page or a tab left open asks for them; each answer is a clean 404."""
+    _order(store)
+    _with_versions(store)
+    paths = ("photo/1.jpg", "photo/crop.png", "versions/v1.png")
+    for path in paths:
+        _picture(store, path)
+    folder = store.workspace.order_dir(RECEIPT)
+    for name in ("photo", "versions"):
+        shutil.rmtree(folder / name)
+    store.update(RECEIPT, lambda o: o.model_copy(update={"buyer_data_deleted_at": NOW}))
+
+    for path in paths:
+        for size in ("file", "thumbnail"):
+            assert client.get(f"/api/orders/{RECEIPT}/images/{path}/{size}").status_code == 404
+    design = f"orders/{RECEIPT}/versions/v1.png"
+    preview = client.get("/api/mockup-preview", params={"design": design, "template": "x"})
+    assert preview.status_code == 404
+    [row] = client.get("/api/orders").json()["orders"]
+    assert row["photo"] is None
+    assert client.get(f"/api/orders/{RECEIPT}").json()["order"]["buyer_data_deleted_at"]
 
 
 @pytest.mark.parametrize(

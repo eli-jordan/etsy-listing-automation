@@ -613,3 +613,39 @@ it("says when the order cannot be loaded", async () => {
 
   expect(await screen.findByRole("alert")).toHaveTextContent("No such custom order");
 });
+
+describe("an order cleared by retention", () => {
+  // Technical design, *Retention and backups*: 90 days after delivery the photo, the
+  // versions and the proofs are deleted, so the page asks for none of them.
+  const cleared = (status: Page["order"]["status"] = "closed") =>
+    orderPage({ status, buyer_data_deleted_at: "2027-03-10T09:00:00Z" }, { timeline: TIMELINE });
+  const pictures = () =>
+    Array.from(document.querySelectorAll("img")).map((img) => img.getAttribute("src") ?? "");
+
+  it("shows a placeholder where the design, the mockup and the photo were", async () => {
+    renderOrder(cleared());
+
+    const stage = await screen.findByRole("region", { name: "Design" });
+    expect(stage).toHaveTextContent("Removed 90 days after delivery");
+    expect(stage).toHaveTextContent("The print file is kept for reprints.");
+    expect(screen.getByRole("region", { name: "From the buyer" })).toHaveTextContent(
+      "Photo removed 90 days after delivery",
+    );
+    expect(screen.queryByRole("radiogroup", { name: "Versions" })).not.toBeInTheDocument();
+  });
+
+  it("requests no deleted picture, the timeline's run thumbnails included", async () => {
+    renderOrder(cleared());
+
+    await screen.findByRole("link", { name: "Open agent session" });
+    expect(pictures().filter((src) => src.includes(`/api/orders/${RECEIPT}/`))).toEqual([]);
+    expect(pictures().filter((src) => src.includes("/api/mockup-previews"))).toEqual([]);
+  });
+
+  it("says a cancelled order's data went 90 days after cancellation", async () => {
+    renderOrder(cleared("cancelled"));
+
+    const stage = await screen.findByRole("region", { name: "Design" });
+    expect(stage).toHaveTextContent("Removed 90 days after cancellation");
+  });
+});

@@ -12,8 +12,9 @@ from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.clients.etsy.receipts import Receipt
 from etsy_listings.core.clients.printify import OrderLineItemSpec, OrderSpec, ShippingAddress
+from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, transitions
 from etsy_listings.core.orders.runs import runs_of
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -202,6 +203,33 @@ def test_the_printify_orders_job_pushes_tracking_through_the_app_s_clients(
 
     assert store.require(1).status == "shipped"
     assert [(r, s.carrier_name) for r, s in clients.etsy_receipts.shipments_sent] == [(1, "USPS")]
+
+
+def test_the_retention_job_clears_orders_delivered_90_days_ago_through_the_app_s_clients(
+    workspace_root: Path,
+) -> None:
+    """Technical design, *Retention and backups*: the buyer's photo goes and the order's
+    Printify product is deleted."""
+    workspace = _shipping_workspace(workspace_root)
+    store = OrderStore(workspace)
+    approved_order(store, 1, key_design())
+    transitions.print_file_ready(store, 1, at=NOW)
+    products = FakePrintifyClient()
+    clients = _shipping_clients(1)
+    clients.printify = products
+    clients.printify_orders = FakePrintifyOrderClient(products=products)
+    printify_id = clients.printify_orders.create_order(PRINTIFY_SHOP_ID, _any_spec(external_id="1"))
+    transitions.printify_status(store, 1, status="on_hold", printify_order_id=printify_id, at=NOW)
+    tracking = Tracking(number="9400", carrier="USPS")
+    transitions.shipment(store, 1, tracking=tracking, at=NOW)
+    delivered = datetime.now(UTC) - timedelta(days=91)
+    transitions.closed(store, 1, at=delivered)
+    jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}
+
+    jobs["retention"].run()
+
+    assert not (workspace.order_dir(1) / layout.ORDER_VERSIONS_DIR).exists()
+    assert products.deleted == ["fake-order-product-1-1"]
 
 
 def _any_spec(*, external_id: str) -> OrderSpec:

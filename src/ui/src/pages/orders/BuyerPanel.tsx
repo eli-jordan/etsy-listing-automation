@@ -1,13 +1,14 @@
 import { Link } from "react-router-dom";
 import { orderImageUrl, type OrderPage } from "../../api/orders";
 import { useNow } from "../../hooks/useNow";
-import { buyerName, buyerPhoto, isPhotoAnswer, since } from "./orderText";
+import { buyerName, buyerPhoto, isPhotoAnswer, removedNote, since } from "./orderText";
 
 /** What the buyer gave: their photo and each answer under the listing's question. */
 export function BuyerPanel({ page }: { page: OrderPage }) {
   const { order } = page;
   const now = useNow();
   const photo = buyerPhoto(order);
+  const removed = removedNote(order);
   const asked = new Set(page.questions.map((question) => question.id));
   const unknown = Object.keys(order.answers).filter((id) => !asked.has(id));
   const texts = [
@@ -19,6 +20,7 @@ export function BuyerPanel({ page }: { page: OrderPage }) {
   const placed = since(order.ordered_at, now);
   return (
     <section className="ox-buyer" aria-label="From the buyer">
+      {removed && <p className="ox-buyer__removed co-muted">{`Photo ${removed.toLowerCase()}`}</p>}
       {photo && (
         <img
           className="ox-buyer__photo"

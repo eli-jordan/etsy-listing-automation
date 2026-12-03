@@ -363,7 +363,8 @@ def _budget(
 ) -> dict[str, JsonValue]:
     """The order budget's generations for each sample, one version per proof per sample, and
     the run's spend cap."""
-    budget = workspace.capture_settings().custom_designs.budget
+    shop = workspace.capture_settings().custom_designs
+    budget = shop.budget
     allowed = list(dict.fromkeys(proof.model for proof in custom.proofs))
     return {
         "max_generations": budget.max_generations * samples,
@@ -371,6 +372,8 @@ def _budget(
         "max_versions": len(custom.proofs) * samples,
         "allowed_models": [*allowed],
         "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
+        # As an order's run: the order the skill tries providers in.
+        "providers": [*shop.providers],
     }
 
 

@@ -123,6 +123,10 @@ class Repository(Protocol):
 
     def prune(self, *, cancel: threading.Event | None = None) -> None: ...
 
+    def rewrite(self, excludes: Sequence[str], *, cancel: threading.Event | None = None) -> None:
+        """Every snapshot without the paths ``excludes`` match, the originals forgotten."""
+        ...
+
     def check(self, *, cancel: threading.Event | None = None) -> RepositoryCheck: ...
 
     def restore(
