@@ -146,6 +146,12 @@
     position: static;
     order: -1;
   }
+  .ox-sheet .ox-refs {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ox-sheet .oxd-said {
+    grid-column: 1 / -1;
+  }
   .ox-sheet .ox-tool__foot {
     flex-direction: column;
     align-items: stretch;

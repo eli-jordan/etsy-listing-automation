@@ -70,6 +70,10 @@
     max-height: calc(100vh - var(--space-4));
     overflow: auto;
   }
+  /* The panel scrolls inside its own height: nothing in it may shrink, the strip least. */
+  .lse-dock > * {
+    flex-shrink: 0;
+  }
   .lse-dock .ls-detail__proofs {
     grid-template-columns: 1fr 1fr;
   }
