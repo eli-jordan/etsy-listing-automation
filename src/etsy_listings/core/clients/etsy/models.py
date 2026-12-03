@@ -170,6 +170,9 @@ class Inventory(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     products: tuple[InventoryProduct, ...] = ()
+    price_on_property: tuple[int, ...] = ()
+    quantity_on_property: tuple[int, ...] = ()
+    sku_on_property: tuple[int, ...] = ()
 
 
 def _unescape_copy(value: dict[str, Any]) -> dict[str, Any]:

@@ -608,7 +608,10 @@ class FakeEtsyListingClient(
                     ),
                 )
                 for product in inventory.products
-            )
+            ),
+            price_on_property=inventory.price_on_property,
+            quantity_on_property=inventory.quantity_on_property,
+            sku_on_property=inventory.sku_on_property,
         )
         read = self.get_listing_inventory(listing_id)
         check_read_back(listing_id, inventory, read)
