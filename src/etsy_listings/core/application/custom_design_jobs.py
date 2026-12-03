@@ -11,6 +11,7 @@ from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.application.orders.fulfilment import fulfil_orders
 from etsy_listings.core.application.orders.intake import take_in_receipts
 from etsy_listings.core.application.orders.printify_orders import PrintifyFulfilment
+from etsy_listings.core.application.orders.retention import clear_delivered_orders
 from etsy_listings.core.application.orders.shipping import follow_printify_orders
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
@@ -34,8 +35,9 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
 
     binaries = RealEsrganBinaries()
     printify_orders = clients.printify_orders(workspace)
+    products = clients.printify(workspace)
     printify = PrintifyFulfilment(
-        uploads=clients.printify(workspace),
+        uploads=products,
         orders=printify_orders,
         catalog=clients.catalog(workspace),
         receipts=receipts,
@@ -56,6 +58,10 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         """Reminders and print-anyway at the stated hours."""
         check_deadlines(workspace, now=datetime.now(UTC))
 
+    def retention() -> None:
+        """The 90-day sweep of delivered orders, and the rewrite of the backups it asks for."""
+        clear_delivered_orders(workspace, printify_orders, products, now=datetime.now(UTC))
+
     return (
         TimedJob(RECEIPTS_JOB, HOUR, etsy_receipts, label="Checking Etsy for custom orders"),
         TimedJob("printify_orders", HOUR, printify_status, label="Checking Printify orders"),
@@ -72,7 +78,3 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         TimedJob("blocked_retry", HOUR, runs.retry_blocked, label="Retrying blocked design runs"),
         TimedJob("retention", timedelta(days=1), retention, label="Clearing old custom orders"),
     )
-
-
-def retention() -> None:
-    """The 90-day sweep of finished orders."""

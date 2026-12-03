@@ -1,0 +1,224 @@
+"""The ``retention`` job (customizable designs technical design, *Retention and backups*;
+design.md, *Data retention*; ADR-0063; plan PR 20). 90 days after delivery, which covers the
+return and case window, a custom order loses the buyer's photo, its versions and its proofs, and
+the one-off product Printify made for its order. ``order.json``, ``events.jsonl`` and the
+approved print file stay for reprints, and the next backup rewrites the deleted folders out of
+every snapshot before it prunes."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+from etsy_listings.core.application.backup_rewrites import BackupRewrites
+from etsy_listings.core.application.backup_run import BackupRunner
+from etsy_listings.core.application.orders.retention import KEEP_FOR, clear_delivered_orders
+from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
+from etsy_listings.core.clients.printify import (
+    OrderLineItemSpec,
+    OrderSpec,
+    PrintifyApiError,
+    ShippingAddress,
+)
+from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
+from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
+from etsy_listings.core.orders import OrderStore, Tracking, transitions
+from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support.backups import configure_backups
+from tests.support.builders import edit_listing, set_shop_id
+from tests.support.print_files import AT, finishing_order, key_design
+from tests.support.restic import InMemoryRestic
+
+RECEIPT = 4271093384
+SHOP_ID = 28877318
+DELIVERED = AT + timedelta(days=9)
+DUE = DELIVERED + KEEP_FOR
+DELETED = (
+    f"orders/{RECEIPT}/{layout.ORDER_PHOTO_DIR}",
+    f"orders/{RECEIPT}/{layout.ORDER_VERSIONS_DIR}",
+    f"orders/{RECEIPT}/{layout.ORDER_PROOFS_DIR}",
+)
+
+
+@pytest.fixture(autouse=True)
+def _no_ambient_backup(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv(BACKUP_PASSWORD_VAR, raising=False)
+    monkeypatch.delenv(RESTIC_BINARY_ENV_VAR, raising=False)
+
+
+@pytest.fixture
+def workspace(workspace_root: Path, tmp_path: Path) -> Workspace:
+    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": "nano-banana-2.1"}]})
+    set_shop_id(workspace_root, SHOP_ID)
+    return configure_backups(
+        workspace_root, tmp_path / "backups", restic_binary=tmp_path / "restic"
+    )
+
+
+@pytest.fixture
+def products() -> FakePrintifyClient:
+    return FakePrintifyClient()
+
+
+@pytest.fixture
+def printify(products: FakePrintifyClient) -> FakePrintifyOrderClient:
+    """Creating an order adds its one-off product to the shop, as Printify does (spike 3)."""
+    return FakePrintifyOrderClient(products=products)
+
+
+@pytest.fixture
+def store(workspace: Workspace, printify: FakePrintifyOrderClient) -> OrderStore:
+    """An order delivered at ``DELIVERED``, with a buyer photo and a sent proof on disk."""
+    store = OrderStore(workspace)
+    finishing_order(store, RECEIPT, key_design())
+    printify_id = printify.create_order(SHOP_ID, _spec())
+    transitions.printify_status(
+        store, RECEIPT, status="on_hold", printify_order_id=printify_id, at=AT
+    )
+    transitions.printify_status(
+        store, RECEIPT, status="in_production", printify_order_id=printify_id, at=AT
+    )
+    tracking = Tracking(number="9400111", carrier="USPS")
+    transitions.shipment(store, RECEIPT, tracking=tracking, at=AT + timedelta(days=4))
+    transitions.closed(store, RECEIPT, at=DELIVERED)
+    folder = workspace.order_dir(RECEIPT)
+    for name in ("photo/buyer.jpg", "photo/crop.png", "proofs/1/design.png", "proofs/1/mockup.jpg"):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_bytes(b"buyer data")
+    return store
+
+
+def _spec() -> OrderSpec:
+    address = ShippingAddress(
+        first_name="Sam", last_name="Buyer", country="US", address1="1 Elm", city="c", zip="z"
+    )
+    item = OrderLineItemSpec(706, 29, 1021, {"front": "https://images.printify.test/x.png"})
+    return OrderSpec(external_id=str(RECEIPT), line_items=(item,), address_to=address)
+
+
+def _files(folder: Path) -> set[str]:
+    return {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    clear_delivered_orders(workspace, printify, products, now=DUE)
+
+    folder = workspace.order_dir(RECEIPT)
+    assert _files(folder) == {"order.json", "events.jsonl", "print/print.png"}
+    order = store.require(RECEIPT)
+    assert (order.status, order.buyer_data_deleted_at) == ("closed", DUE)
+    [note] = [e for e in store.events(RECEIPT) if e.at == DUE]
+    assert note.kind == "app"
+    assert "print file is kept" in str(note.payload["note"])
+
+
+def test_an_order_delivered_less_than_ninety_days_ago_keeps_everything(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    before = _files(workspace.order_dir(RECEIPT))
+
+    clear_delivered_orders(workspace, printify, products, now=DUE - timedelta(minutes=1))
+
+    assert _files(workspace.order_dir(RECEIPT)) == before
+    assert store.require(RECEIPT).buyer_data_deleted_at is None
+    assert BackupRewrites(workspace).pending() == ()
+    assert products.deleted == []
+
+
+def test_orders_not_yet_delivered_are_left_alone(
+    workspace: Workspace, printify: FakePrintifyOrderClient, products: FakePrintifyClient
+) -> None:
+    store = OrderStore(workspace)
+    finishing_order(store, 1, key_design())
+
+    clear_delivered_orders(workspace, printify, products, now=AT + timedelta(days=365))
+
+    assert (workspace.order_dir(1) / layout.ORDER_VERSIONS_DIR / "v1.png").is_file()
+    assert store.require(1).buyer_data_deleted_at is None
+
+
+def test_the_one_off_printify_product_is_deleted_once(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    [product] = list(products.products)
+
+    clear_delivered_orders(workspace, printify, products, now=DUE)
+    clear_delivered_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+
+    assert products.deleted == [product]
+    assert products.products == {}
+
+
+def test_a_product_delete_that_fails_still_deletes_the_buyer_s_data_and_retries_next_day(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    [product] = list(products.products)
+    working = products.delete_product
+
+    def unavailable(shop_id: int, product_id: str) -> None:
+        raise PrintifyApiError(503, code=None, reason="Service Unavailable")
+
+    monkeypatch.setattr(products, "delete_product", unavailable)
+    clear_delivered_orders(workspace, printify, products, now=DUE)
+
+    assert _files(workspace.order_dir(RECEIPT)) == {"order.json", "events.jsonl", "print/print.png"}
+    assert store.require(RECEIPT).buyer_data_deleted_at is None
+    monkeypatch.setattr(products, "delete_product", working)
+    clear_delivered_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+
+    assert products.deleted == [product]
+    assert store.require(RECEIPT).buyer_data_deleted_at == DUE + timedelta(days=1)
+
+
+def test_the_backup_rewrites_the_deleted_folders_before_its_next_prune(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+    tmp_path: Path,
+) -> None:
+    clear_delivered_orders(workspace, printify, products, now=DUE)
+    restic = InMemoryRestic(lambda: DUE)
+    home = tmp_path / "home"
+
+    record = BackupRunner(
+        workspace, ResticBinaries(home=home), home=home, restic=restic, now=lambda: DUE
+    ).run()
+
+    assert record.outcome == "succeeded"
+    assert restic.rewritten == [DELETED]
+    assert restic.operations.index("rewrite") < restic.operations.index("prune")
+    assert BackupRewrites(workspace).pending() == ()
+
+
+def test_a_second_sweep_asks_for_no_second_rewrite(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    clear_delivered_orders(workspace, printify, products, now=DUE)
+    BackupRewrites(workspace).done(DELETED)
+
+    clear_delivered_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+
+    assert BackupRewrites(workspace).pending() == ()

@@ -6922,6 +6922,18 @@
               }
             ]
           },
+          "buyer_data_deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Data Deleted At"
+          },
           "buyer_first_name": {
             "anyOf": [
               {

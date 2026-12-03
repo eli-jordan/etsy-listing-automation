@@ -140,6 +140,9 @@ class Order(BaseModel):
     tracking: list[Tracking] = []
     deadlines: Deadlines | None = None
     blocked_reason: BlockedReason | None = None
+    buyer_data_deleted_at: datetime | None = None
+    """When the retention job deleted the buyer's photo, the versions and the proofs, and the
+    order's Printify product, 90 days after delivery (ADR-0063)."""
 
     def version(self, version_id: str) -> Version | None:
         return next((v for v in self.versions if v.id == version_id), None)

@@ -5759,6 +5759,8 @@ export interface components {
         [key: string]: string;
       };
       blocked_reason?: components["schemas"]["BlockedReason"] | null;
+      /** Buyer Data Deleted At */
+      buyer_data_deleted_at?: string | null;
       /** Buyer First Name */
       buyer_first_name?: string | null;
       /** Current Version */
