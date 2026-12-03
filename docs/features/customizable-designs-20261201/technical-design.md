@@ -446,6 +446,12 @@ After approval (`approved` → `finishing`), app code makes the print file:
 A failed step blocks the order with its reason. A print file supplied through
 `design print-file` skips steps 1 and 2.
 
+The upscaler has no CPU mode (upscaler-spike.md): on a machine without a working
+Vulkan GPU every print file blocks with a reason that says so and names the two
+ways on, a working GPU or a supplied print file. **Launch checklist:** confirm
+the seller's machine upscales one real print file. Its RTX 3070 does, in about
+20 s per design.
+
 The `printify_orders` job follows the order to `in_production` and
 `shipped`, and pushes each distinct tracking number to Etsy with
 `createReceiptShipment`, mapping Printify carrier codes to Etsy carrier names.
