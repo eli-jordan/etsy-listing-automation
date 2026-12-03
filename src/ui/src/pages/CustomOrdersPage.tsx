@@ -262,7 +262,7 @@ export function CustomOrdersPage() {
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  aria-label="Show every listing"
+                  aria-label={`${listing}: show every listing`}
                   onClick={() => setListing("")}
                 >
                   {listing} ✕

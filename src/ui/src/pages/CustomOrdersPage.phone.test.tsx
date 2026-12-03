@@ -128,7 +128,9 @@ describe("Custom orders on a phone", () => {
     const list = await screen.findByRole("list", { name: "All orders" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("#4269902218")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Show every listing" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Metal Pet Tee: show every listing" }),
+    );
     expect(screen.getByText("#4271093384")).toBeInTheDocument();
   });
 });
