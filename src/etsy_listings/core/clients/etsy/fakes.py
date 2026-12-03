@@ -142,6 +142,9 @@ CAPITAL_RUN = re.compile(r"\b[A-Z]{3}")
 ("JPG, PNG or HEIC") refuses the instructions (spike 8)."""
 
 LABELED_UPLOAD_MIN_FILES = 2
+UPLOADS = frozenset({"labeled_upload", "unlabeled_upload"})
+"""Etsy refuses either with no ``max_allowed_files``: spike 8 for a labeled upload, the
+first real custom deploy (2026-12-03) for an unlabeled one."""
 
 
 def _personalization_problems(
@@ -154,6 +157,8 @@ def _personalization_problems(
         if len(CAPITAL_RUN.findall(question.instructions)) > 1:
             message = "more than 1 start with 3 sequential capital letters"
             problems.append((f"{at}/instructions", "all_caps", message))
+        if question.question_type in UPLOADS and question.max_allowed_files is None:
+            problems.append((f"{at}/validations", "array_too_short", "cannot be less than 2 items"))
         if question.question_type == "labeled_upload":
             problems.extend(_labeled_upload_problems(at, question))
     return problems
@@ -164,9 +169,7 @@ def _labeled_upload_problems(
 ) -> list[tuple[str, str, str]]:
     problems: list[tuple[str, str, str]] = []
     files = question.max_allowed_files
-    if files is None:
-        problems.append((f"{at}/validations", "array_too_short", "cannot be less than 2 items"))
-    elif files < LABELED_UPLOAD_MIN_FILES:
+    if files is not None and files < LABELED_UPLOAD_MIN_FILES:
         message = "MAX_FILES validation value should be greater or equal to 2"
         problems.append(
             (f"{at}/validations", "personalization_upload_validation_bad_data", message)

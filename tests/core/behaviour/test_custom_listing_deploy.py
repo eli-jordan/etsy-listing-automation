@@ -181,6 +181,7 @@ def test_the_questions_are_written_and_their_text_recorded_per_etsy_id(
         PHOTO["label"],
         True,
     )
+    assert photo.max_allowed_files == 1, "Etsy refuses an upload question with no file limit"
     assert (name.question_type, name.max_allowed_characters) == ("text_input", 12)
     generated = yaml.safe_load(
         (workspace_root / "listings" / LISTING / "generated.yaml").read_text(encoding="utf-8")
