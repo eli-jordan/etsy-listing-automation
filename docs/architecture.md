@@ -946,12 +946,15 @@ feature runs until a listing has `kind: custom`, and no setting hides it.
 `settings.yaml`'s `custom_designs:` section holds the shop-wide reply and
 print-anyway hours, revisions, design-run limits and budgets, the order the design
 agent tries Kie and Kittl in (written into each run's `budget.json`), the print-file
-settings, and which `common-copy/` file each buyer message uses. The Admin page's
-Custom designs panel edits the section through the settings save, which writes only
-the leaves a save changes. Buyer message templates are common copy with the
-`buyer-message` target; `core/application/buyer_messages.py` fills their placeholders
-and no AI rewrites them, and its `save_buyer_message` replaces a template's text from
-the panel with a revision check, keeping the front matter.
+settings, and the shop default `common-copy/` file for each buyer message. The Admin
+page's Custom designs panel edits the section through the settings save, which writes
+only the leaves a save changes. Buyer messages are common copy with the
+`buyer-message` target; a custom listing's `custom.messages` names a file or holds its
+own text per kind, over the shop defaults. `core/application/buyer_messages.py`
+resolves an order's text from its listing and fills the order's placeholders and the
+listing's question fills; no AI rewrites them. The listing editor's Buyer messages tab
+(`core/application/listing_messages.py`) edits the files with a revision check,
+keeping the front matter, and previews from the listing's samples.
 
 **The orders store**. Each custom order is a folder in the workspace,
 `orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
