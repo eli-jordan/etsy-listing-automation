@@ -352,11 +352,19 @@ cannot break capture silently.
 
 ## Buyer messages
 
-Every message the app drafts comes from a shop-wide template, edited in
-Settings → Buyer messages. There are no per-listing templates: the policy the
-messages state (free revisions, reply time) is shop-wide too.
+Each custom listing chooses the text of every message the app drafts for its
+orders, on its **Buyer messages** tab. A message takes its text from a
+`common-copy/` file, which other listings may share, or from text written for
+this listing alone. A message the listing doesn't choose uses the shop default:
+the seeded file `settings.yaml` names for it. A new custom listing chooses
+none, so it starts on the shop defaults.
 
-| Template | Drafted when | Says |
+The text belongs to the listing because a message may name what the design
+needs: the pet, or the answer to one of the listing's buyer questions. Shop-wide
+messages read too blunt for that (seller, 2026-12-03). The policy the messages
+state (free revisions, reply time, the extra revision price) stays shop-wide.
+
+| Message | Drafted when | The shop default says |
 |---|---|---|
 | Proof | The seller sends the first proof | Here is the design and how it looks on the shirt; reply "approved" or say what to change; free revisions left; please reply within the stated time |
 | Revised proof | The seller sends a revision | What changed; revisions left; please reply within the stated time |
@@ -373,9 +381,13 @@ the buyer gave one), `{product}`, `{colour}`, `{size}`, `{revisions_left}`,
 `{reply_within}`, `{shop_name}`, `{photo_problem}` for the photo request (a
 sentence from the photo check, such as "half of Maple's face is in shadow"), and
 `{extra_revision_price}`: the *Extra revision price* setting, always in US
-dollars ("$5.50"), or "a small fee" when it is cleared. A
-line whose placeholder is empty is dropped, the same rule as `{name}` in the
-style brief, so a message never reads "Hi , here is the proof".
+dollars ("$5.50"), or "a small fee" when it is cleared. The
+listing's text and choice questions are placeholders too, each named by what it
+fills (`{name}`, `{badge_colour}`) and filled from the buyer's answer; a photo
+question is not. A line whose placeholder is empty is dropped, the same rule as
+`{name}` in the style brief, so a message never reads "Hi , here is the proof".
+A placeholder the listing doesn't have is refused: the app drafts nothing
+rather than send it.
 
 **Reply time.** Two shop settings, with defaults:
 
@@ -389,12 +401,14 @@ honestly say there is still time, and a proof sent in the evening survives a
 night. Each proof or revision starts the clock again. Messages state the time
 in hours, not as a clock time, because Etsy doesn't give the buyer's time zone.
 
-**Filling and editing.** The app fills the template; no AI rewrites buyer
+**Filling and editing.** The app fills the text; no AI rewrites buyer
 messages. The extension panel shows the filled message before *Insert*, and the
 seller can still edit it in Etsy's reply box before pressing Send. The order
-page doesn't preview it. The template editor shows each template with
-clickable placeholder chips, a preview filled from a sample order, and *Reset
-to default*.
+page doesn't preview it. The listing's Buyer messages tab shows each message
+with clickable placeholder chips, a preview filled from the listing's samples
+as orders, and *Reset to default* for a seeded file. Editing a file other
+listings use says how many, with *Edit for this listing only*, which copies the
+text into the listing.
 
 ## Fulfilment
 
