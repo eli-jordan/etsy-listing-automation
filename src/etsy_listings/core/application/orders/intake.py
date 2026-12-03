@@ -116,14 +116,16 @@ def take_in_receipts(
     intake = _Intake(OrderStore(workspace), fetch_photo, started)
     failed: list[int] = []
     done: dict[Outcome, list[int]] = {"created": [], "cancelled": [], "unchanged": [], "failed": []}
-    for receipt in etsy.receipts_changed_since(shop_id, watermark.since(started)):
+    since = watermark.since(started)
+    for receipt in etsy.receipts_changed_since(shop_id, since):
         items = _custom_items(receipt, listings)
         if not items:
             continue
         outcome = intake.handle(receipt, items)
         done[outcome].append(receipt.receipt_id)
         if outcome == "failed":
-            failed.append(receipt.updated_timestamp or 0)
+            # Without Etsy's change time, hold the watermark where this run read from.
+            failed.append(receipt.updated_timestamp or since + _OVERLAP)
     watermark.advance(started, failed)
     return IntakeResult(created=tuple(done["created"]), cancelled=tuple(done["cancelled"]))
 
@@ -221,6 +223,7 @@ class _Intake:
             ordered_at=_ordered_at(receipt, self.at),
             buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
             variant=_variant(transaction),
+            quantity=max(transaction.quantity, 1),
             ship_by=_ship_by(transaction),
             answers=answers.matched,
         )

@@ -7449,6 +7449,12 @@
             "title": "Proofs Sent",
             "type": "array"
           },
+          "quantity": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
           "receipt": {
             "title": "Receipt",
             "type": "integer"

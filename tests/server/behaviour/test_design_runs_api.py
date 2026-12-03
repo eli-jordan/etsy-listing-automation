@@ -4,6 +4,7 @@ of them changes status, sends a message or touches Printify."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,7 +14,7 @@ import yaml
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.orders.design_runs import request_run
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import RunRecord, RunState, load_run, new_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -69,6 +70,12 @@ def _run(workspace: Workspace, job: Any = "photo-check", state: RunState = "runn
     started = record.model_copy(update={"state": state, "started_at": NOW})
     save_run(OrderStore(workspace), started)
     return started
+
+
+def _with_version(workspace: Workspace) -> None:
+    """A print file is made for the order's newest version."""
+    version = Version(id="v1", model=MODEL, made_at=NOW)
+    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
 
 
 @pytest.fixture
@@ -239,6 +246,7 @@ def test_print_file_saves_the_supplied_file_with_its_problems(
     workspace: Workspace, client: TestClient
 ) -> None:
     run = _run(workspace, job="generate")
+    _with_version(workspace)
 
     response = client.post(
         f"/api/design-runs/{run.id}/print-file",
@@ -249,6 +257,7 @@ def test_print_file_saves_the_supplied_file_with_its_problems(
     supplied = workspace.order_dir(RECEIPT) / "print" / "supplied.png"
     assert response.json()["path"] == str(supplied)
     assert supplied.read_bytes() == key_design()
+    assert json.loads((supplied.parent / "supplied.json").read_bytes()) == {"version": "v1"}
     assert response.json()["problems"] == [
         "The print file has no transparent background: supply a PNG with the artwork cut out."
     ]

@@ -17,7 +17,7 @@ from typer.testing import CliRunner
 from etsy_listings.cli import design
 from etsy_listings.cli.app import app
 from etsy_listings.core.application.orders.design_runs import request_run
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import load_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -98,6 +98,8 @@ def test_check_log_print_file_and_photo_crop_reach_their_endpoints(
 ) -> None:
     assert json.loads(_design("check", run, image).stdout) == {"problems": []}
     assert _design("log", run, "Cropped to her head.").exit_code == 0
+    version = Version(id="v1", model=MODEL, made_at=NOW)
+    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
     assert _design("print-file", run, image).exit_code == 0
     assert _design("photo-crop", run, image, "--problem", "Too dark").exit_code == 0
 

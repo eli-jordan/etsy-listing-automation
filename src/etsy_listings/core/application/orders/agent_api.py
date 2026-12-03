@@ -98,6 +98,11 @@ class NotAPhotoCheckError(ConflictError):
         super().__init__(f"design run {record.id} is a {record.job} run, not a photo check")
 
 
+class NoVersionToPrintError(ConflictError):
+    def __init__(self, run: str) -> None:
+        super().__init__(f"design run {run}: the order has no version for a print file to print")
+
+
 class BlankLogLineError(RefusedError):
     def __init__(self) -> None:
         super().__init__("a log line needs some text")
@@ -348,19 +353,23 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
 def print_file(
     workspace: Workspace, run: str, image: bytes, *, at: datetime | None = None
 ) -> PrintFileSaved:
-    """The override: a hand-made print file, which fulfilment uses instead of upscaling and
-    cutting out the approved version (plan PR 16)."""
+    """The override: a hand-made print file for the order's newest version, which fulfilment
+    uses instead of upscaling and cutting out that version once it is approved."""
     at = at or datetime.now(UTC)
     problems = print_file_problems(image)
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
         _taking(store, run, at)
-        path = (
-            workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR / layout.ORDER_SUPPLIED_PRINT_FILE
-        )
+        order = store.require(receipt)
+        if not order.versions:
+            raise NoVersionToPrintError(run)
+        version = order.versions[-1].id
+        folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
+        path = folder / layout.ORDER_SUPPLIED_PRINT_FILE
         _write(path, image)
-        note = "The design agent supplied the print file."
+        write_json_atomic(folder / layout.ORDER_SUPPLIED_PRINT_META, {"version": version})
+        note = f"The design agent supplied the print file for {version}."
         store.append(receipt, new_event("app", at, run=run, note=note, problems=[*problems]))
         return PrintFileSaved(path=str(path), problems=problems)
 
