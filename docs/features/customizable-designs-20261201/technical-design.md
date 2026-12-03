@@ -88,6 +88,9 @@ custom:
   proof_mockup:
     template: cc1717-folded
     position: { scale: 1.05, dx: 0, dy: -0.04, rotation: 0 }
+media:                  # the Listing Images gallery, as for any listing
+  - { template: flat-lay-01, colour: black, sample: { id: s2, proof: v1 } }
+  - ./front.jpg         # the listing's own photos print nothing
 ```
 
 - **`kind: custom` is explicit**, not inferred from the block, so a listing's
@@ -105,6 +108,15 @@ custom:
   as the Customisation tab shows. The same model may appear twice.
 - **`proof_mockup`** is the listing's default mockup template and position for
   proofs, picked with the shared mockup picker. An order can override it.
+- **A mockup's `sample`** names the sample proof it prints
+  (`samples/<id>/proofs/<proof>.png`), since a custom listing has no design file
+  (seller, 2026-12-03). The render stage, the editor's scene previews and so the
+  deploy's uploaded gallery images all print it, cut off its key colour like the
+  samples' own mockups (`core/imaging/cutout.printable`, cached under
+  `.cache/mockup-cutouts/`), at the mockup's saved position. It is optional:
+  a stock listing ignores it, and a listing switched back to one design file
+  keeps it unused. Proof ids restart with each samples run, so the editor's
+  preview URL also carries the proof's `made_at`.
 
 The editor's tab type comes from the backend `IssueTab` Literal
 (`server/api/schemas.py`, mirrored in `core/config/listing_validation.py`), so
