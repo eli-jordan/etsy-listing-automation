@@ -1,5 +1,6 @@
 """Design runs on disk, an order's and a listing's samples' alike: one ``run.json`` per
-run folder (technical design, *Orders › Where they live*, *Starting a run*).
+run folder, and the owner's one T3 thread in ``thread.json`` beside them (technical
+design, *Orders › Where they live*, *Threads and turns*).
 
 An order's run is ``orders/<receipt>/runs/<receipt>-<n>/``; a samples run is
 ``listings/<name>/samples/runs/samples-<name>-<n>/``. ``run.json`` is the run's state,
@@ -11,6 +12,7 @@ server stays the only writer (ADR-0065).
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
@@ -25,9 +27,10 @@ from etsy_listings.core.workspace import layout, locks
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
-RunJob = Literal["photo-check", "generate", "edit", "classify", "samples", "print-file"]
+RunJob = Literal["photo-check", "generate", "edit", "classify", "samples", "print-file", "session"]
 """``samples`` runs belong to a listing, not an order (``application/orders/samples.py``).
-``print-file`` is the agent session that fixes a blocked order's print file."""
+``print-file`` fixes a blocked order's print file. ``session`` is a seller session on an
+order; a listing's is a ``samples`` run in the ``interactive`` state."""
 RunState = Literal[
     "queued",
     "running",
@@ -39,13 +42,16 @@ RunState = Literal[
     "cancelled",
     "interactive",
 ]
-"""``interactive``: a session the seller opened in T3 Code from the Design editor. The queue
-never starts or ends it; it takes writes until the buyer approves."""
+"""``interactive``: a seller session the agent opened in the owner's thread with ``design
+session`` (before 2026-12-04, one the seller opened from the order page). The queue never
+sends it; it takes writes until it closes (``application/orders/design_sessions.py``)."""
 ACTIVE: Final[frozenset[RunState]] = frozenset({"queued", "running", "asking"})
 """An order with a run in one of these has its design work in hand; ``asking`` waits on the
 seller in the run's T3 thread."""
 
 RUN_FILE: Final = "run.json"
+THREAD_FILE: Final = "thread.json"
+"""The owner's T3 thread, in its runs folder."""
 BRIEF_FILE: Final = "brief.txt"
 BUDGET_FILE: Final = "budget.json"
 """What the skill's helpers read. The agent can write it, so the server reads its caps from
@@ -74,7 +80,8 @@ class RunCaps(BaseModel):
 
     max_generations: int
     max_spend: float
-    max_versions: int
+    max_versions: int | None
+    """``None`` for a seller session, which has no version cap."""
     allowed_models: list[str]
 
     @classmethod
@@ -100,9 +107,17 @@ class RunRecord(BaseModel):
     ended_at: datetime | None = None
     """When the run ended, or stopped to ask (``asking``)."""
     thread_id: str | None = None
-    """Set while the run goes, once ``t3 thread list`` shows its thread, and again when it
-    ends: the end's thread wins."""
+    """The thread the run's turn went into: its owner's (a run from before 2026-12-04 had
+    a thread of its own)."""
     link: str | None = None
+    sent_at: datetime | None = None
+    """When the app sent the run's turn into the thread; a restart watches a sent run
+    again rather than sending it twice."""
+    context_read_at: datetime | None = None
+    """When the agent last read ``design context``: a sample saved after it refuses the
+    run's proof, which would show its old inputs."""
+    written_at: datetime | None = None
+    """The run's last write; a seller session closes an hour after it."""
     versions: list[str] = []
     """Versions ``add-version`` saved during the run: the app trusts these, not the output. A
     samples run's are ``<sample>/<proof>``."""
@@ -114,9 +129,10 @@ class RunRecord(BaseModel):
     messages: list[str] = []
     """classify only: the Etsy message ids of the buyer messages the run reads."""
     resumed_at: datetime | None = None
-    """When a run that stopped to ask (exit 2) first wrote again: the seller answered in its
-    T3 thread and the agent carried on."""
+    """When a run that stopped to ask first wrote again: the seller answered in the thread
+    and the agent carried on."""
     summary: str | None = None
+    """What ``design finish`` said; while ``asking``, the question."""
     spend: float | None = None
     error: str | None = None
     caps: RunCaps | None = None
@@ -127,15 +143,6 @@ class RunRecord(BaseModel):
         if self.receipt is None:
             raise RunMissingError(self.id)
         return self.receipt
-
-    def ended_thread(self, thread_id: str | None, link: str | None) -> dict[str, str | None]:
-        """The thread a run's end names wins over the one found while it went; an end that
-        names none (timed out, cancelled) keeps the one found, so its session still opens."""
-        if thread_id is None:
-            return {"thread_id": self.thread_id, "link": self.link}
-        if link is None and thread_id == self.thread_id:
-            link = self.link
-        return {"thread_id": thread_id, "link": link}
 
 
 class RunMissingError(MissingError):
@@ -228,8 +235,87 @@ def all_listing_runs(workspace: Workspace) -> list[RunRecord]:
     ]
 
 
+class AgentThread(BaseModel):
+    """The owner's one T3 thread, which every design run of its is sent into."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    thread_id: str
+    link: str | None = None
+    started_at: datetime | None = None
+    """``None`` for a thread adopted from a run that started it before 2026-12-04."""
+
+
+def saved_thread(workspace: Workspace, run_id: str) -> AgentThread | None:
+    """The thread saved for the run's owner; ``None`` before its first job (or 2026-12-04)."""
+    return _read_thread(run_dir(workspace, run_id).parent)
+
+
+def save_thread(workspace: Workspace, run_id: str, thread: AgentThread) -> None:
+    """Under the owner's lock, which the caller holds."""
+    folder = run_dir(workspace, run_id).parent
+    write_json_atomic(folder / THREAD_FILE, thread.model_dump(mode="json"))
+
+
+def adopted_thread(records: list[RunRecord]) -> AgentThread | None:
+    """The thread an owner from before 2026-12-04 takes: its newest run's."""
+    newest = next((r for r in reversed(records) if r.thread_id), None)
+    if newest is None or newest.thread_id is None:
+        return None
+    return AgentThread(thread_id=newest.thread_id, link=newest.link)
+
+
+def order_thread(workspace: Workspace, receipt: int) -> AgentThread | None:
+    """The thread the order page links to: the saved one, else the one it will adopt."""
+    folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
+    return _read_thread(folder) or adopted_thread(order_runs(workspace, receipt))
+
+
+def listing_thread(workspace: Workspace, listing: str) -> AgentThread | None:
+    """The thread the samples panel links to: the saved one, else the one it will adopt."""
+    folder = workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR
+    return _read_thread(folder) or adopted_thread(listing_runs(workspace, listing))
+
+
+def _read_thread(folder: Path) -> AgentThread | None:
+    try:
+        return AgentThread.model_validate_json(read_bytes_retrying(folder / THREAD_FILE))
+    except (OSError, ValidationError):
+        return None
+
+
+def ledger_spend(workspace: Workspace, run_id: str) -> float:
+    """US dollars the run's ``ledger.jsonl`` holds: what the skill's helper reserved, less
+    what it refunded, as its ``spend`` command counts it."""
+    entries = _ledger_entries(run_dir(workspace, run_id) / LEDGER_FILE)
+    failed = {e.get("id") for e in entries if e.get("state") == "failed"}
+    kept = [e for e in entries if e.get("state") == "reserved" and e.get("id") not in failed]
+    return round(sum(_cost(e.get("cost")) for e in kept), 2)
+
+
+def _ledger_entries(path: Path) -> list[dict[str, object]]:
+    try:
+        lines = read_bytes_retrying(path).splitlines()
+    except OSError:
+        return []
+    entries = [_entry(line) for line in lines]
+    return [e for e in entries if e is not None]
+
+
+def _entry(line: bytes) -> dict[str, object] | None:
+    try:
+        entry = json.loads(line)
+    except ValueError:
+        return None
+    return entry if isinstance(entry, dict) else None
+
+
+def _cost(value: object) -> float:
+    return float(value) if isinstance(value, int | float) and not isinstance(value, bool) else 0.0
+
+
 def output_text(output: JsonValue, key: str) -> str | None:
-    """The text a run's output (``design-run.schema.json``) gives under ``key``, or ``None``
+    """The text a run's end (what ``design finish`` said) gives under ``key``, or ``None``
     when it gives none or only whitespace."""
     value = output.get(key) if isinstance(output, dict) else None
     return value if isinstance(value, str) and value.strip() else None

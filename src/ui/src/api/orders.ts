@@ -115,16 +115,6 @@ export async function makeExtraRevision(receipt: number): Promise<OrderActionRes
   return settle(answer, "The revision was not started.");
 }
 
-/** **Work on this with an agent**: opens the design skill in a T3 Code thread the seller
- * works in; the page's runs carry the session and its link. */
-export async function startDesignSession(
-  receipt: number,
-  run: StartRun,
-): Promise<OrderActionResult> {
-  const answer = await api.POST("/api/orders/{receipt}/sessions", { ...path(receipt), body: run });
-  return settle(answer, "The design session was not opened.");
-}
-
 /** The listing's style reference, beside the buyer's photo in the Design editor. */
 export function styleReferenceUrl(receipt: number): string {
   return `/api/orders/${encodeURIComponent(String(receipt))}/style-reference`;
@@ -147,10 +137,10 @@ export async function supplyPrintFile(receipt: number, file: File): Promise<Orde
   return settle(answer, "The print file was not taken.");
 }
 
-/** **Fix with an agent**: a T3 Code session that only makes a print file. */
-export async function startPrintFileSession(receipt: number): Promise<OrderActionResult> {
-  const answer = await api.POST("/api/orders/{receipt}/print-file-session", path(receipt));
-  return settle(answer, "The print file session was not opened.");
+/** **Fix with an agent**: a job in the order's T3 thread that only makes a print file. */
+export async function startPrintFileRun(receipt: number): Promise<OrderActionResult> {
+  const answer = await api.POST("/api/orders/{receipt}/print-file-run", path(receipt));
+  return settle(answer, "The print file job was not started.");
 }
 
 /** **Print anyway**: the file that failed its checks goes to Printify as it is. */
@@ -159,7 +149,7 @@ export async function printAnyway(receipt: number): Promise<OrderActionResult> {
   return settle(answer, "The print file was not sent.");
 }
 
-/** Finish a run that stopped to ask and carried on in its T3 thread. */
+/** Finish a run that stopped to ask and carried on in the order's T3 thread. */
 export async function finishDesignRun(receipt: number, run: string): Promise<OrderActionResult> {
   const answer = await api.POST("/api/orders/{receipt}/runs/{run}/finish", {
     params: { path: { receipt, run } },

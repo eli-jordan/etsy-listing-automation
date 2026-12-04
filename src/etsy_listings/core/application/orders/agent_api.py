@@ -4,9 +4,10 @@ ADR-0065, P7).
 
 The agent reads the order folder directly but writes only through these, so the
 server stays the only writer. Nothing here changes status, sends a message or
-touches Printify: a run's end moves the order, through the transition table.
-A run takes writes while it runs, and after it stopped to ask (exit 2), since the
-seller answers in its T3 thread and the agent carries on there. Each saved version
+touches Printify: a run's end moves the order, through the transition table, as does
+a run's first version on an order waiting on its first proof. A run takes writes while
+it runs, after it stopped to ask (the seller answers in the thread and the agent
+carries on there), and while it is an open seller session. Each saved version
 and log line is also an ``app`` event with ``run`` and ``step``, so the order's
 SSE stream shows the run's progress while it works; its ``agent_run`` event
 sums them up at the end.
@@ -22,12 +23,13 @@ from typing import Final
 
 from pydantic import BaseModel, JsonValue
 
-from etsy_listings.core.application.orders import samples
-from etsy_listings.core.application.orders.design_runs import run_budget
+from etsy_listings.core.application.orders import design_runs, design_sessions, samples
+from etsy_listings.core.application.orders.design_runs import TurnEnd
 from etsy_listings.core.application.orders.fulfilment import (
     recheck_supplied,
     save_supplied_print_file,
 )
+from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.application.orders.samples import ContextSample
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
@@ -50,6 +52,7 @@ from etsy_listings.core.orders.runs import (
     receipt_of,
     run_dir,
     save_run,
+    update_run,
 )
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
@@ -63,21 +66,19 @@ RESUMED: Final = "The design run resumed in its T3 thread."
 class RunNotRunningError(ConflictError):
     def __init__(self, record: RunRecord) -> None:
         super().__init__(
-            f"design run {record.id} is {record.state}: a run takes writes only while it runs "
-            "or after it stopped to ask"
+            f"design run {record.id} is {record.state}: a run takes writes only while it runs, "
+            "after it stopped to ask, or while it is an open seller session; for the seller's "
+            "own changes, open one with `etsy-listings design session`"
         )
 
 
 class SessionClosedError(ConflictError):
-    """A T3 session the seller opened takes no versions once its order is settled."""
+    """A seller session takes nothing once it has closed."""
 
-    def __init__(self, record: RunRecord, order: Order) -> None:
-        settled = "was cancelled" if order.status == "cancelled" else "has been approved"
-        if record.job == "print-file" and order.status != "cancelled":
-            settled = "is no longer blocked on its print file"
+    def __init__(self, record: RunRecord, why: str) -> None:
         super().__init__(
-            f"design session {record.id} is closed: order {order.receipt} {settled}, so it "
-            "takes nothing more"
+            f"seller session {record.id} is closed ({why}); open a new one with "
+            "`etsy-listings design session` if the seller wants more changes"
         )
 
 
@@ -179,7 +180,11 @@ class PhotoCheckSaved(BaseModel):
     """The sentence the photo request will quote; the run ends the check on it."""
 
 
-def context(workspace: Workspace, run: str) -> RunContext:
+def context(workspace: Workspace, run: str, *, at: datetime | None = None) -> RunContext:
+    """Also records when the agent read it: a sample saved after that refuses the run's
+    proof."""
+    read = {"context_read_at": at or datetime.now(UTC)}
+    update_run(workspace, run, lambda r: r.model_copy(update=read))
     if is_samples_run(run):
         return _samples_context(workspace, run)
     store = OrderStore(workspace)
@@ -284,6 +289,10 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         save_run(workspace, record.model_copy(update={"versions": [*record.versions, version.id]}))
         step = f"Saved version {version.id} with {version.model}."
         store.append(receipt, new_event(RunProgress(run=run, step=step, version=version.id), at))
+        if not record.versions and order.status == "generating":
+            # The run's first version is the proof the order waits on: Proof ready now, as a
+            # generate run's end did; the run carries on.
+            transitions.run_finished(store, receipt, at=at, current=version.id)
         return version
 
 
@@ -317,7 +326,7 @@ def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
     if sample is None:
         raise SampleNotNamedError(run, samples_run=True)
     with samples.lock(workspace, listing_of(run)):
-        record = _taking_samples(workspace, run)
+        record = _taking_samples(workspace, run, at)
         warning = _within_budget(record, _samples_budget(record), said, problems)
         return samples.add_proof(
             workspace,
@@ -331,11 +340,14 @@ def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
         )
 
 
-def _taking_samples(workspace: Workspace, run: str) -> RunRecord:
+def _taking_samples(workspace: Workspace, run: str, at: datetime) -> RunRecord:
+    """The samples run, when it takes writes; under the listing's lock."""
     record = load_run(workspace, run)
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
-    return record
+    if record.state == "interactive":
+        _check_session(workspace, record, None, at)
+    return _written(workspace, record, at)
 
 
 def _samples_budget(record: RunRecord) -> dict[str, JsonValue]:
@@ -352,7 +364,7 @@ def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None
     if is_samples_run(run):
         with samples.lock(workspace, listing_of(run)):
             line = RunLogLine(at=at, text=text.strip())
-            samples.add_log_line(workspace, _taking_samples(workspace, run), line)
+            samples.add_log_line(workspace, _taking_samples(workspace, run, at), line)
             return line
     store = OrderStore(workspace)
     with store.lock(receipt_of(run)):
@@ -428,24 +440,45 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
     """The run, when it takes writes; under the order's lock. A run that stopped to ask is
     recorded as resumed the first time it writes."""
     record = load_run(store.workspace, run)
+    if record.state not in _TAKING and record.job == "session":
+        raise SessionClosedError(record, record.summary or record.state)
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
     order = store.require(record.order_receipt)
-    if record.state == "interactive" and _closed(record, order):
-        raise SessionClosedError(record, order)
+    if record.state == "interactive":
+        _check_session(store.workspace, record, order, at)
     if record.state == "asking" and record.resumed_at is None:
         record = record.model_copy(update={"resumed_at": at})
-        save_run(store.workspace, record)
         store.append(record.order_receipt, new_event(AppNote(run=run, note=RESUMED), at))
-    return record
+    return _written(store.workspace, record, at)
 
 
-def _closed(record: RunRecord, order: Order) -> bool:
-    """A session takes writes until the buyer approves; a ``print-file`` session, opened after
-    that, only while the order is blocked on its print file."""
-    if record.job == "print-file":
-        return transitions.blocked_on(order) != "print_file"
-    return transitions.design_settled(order)
+def _check_session(
+    workspace: Workspace, record: RunRecord, order: Order | None, at: datetime
+) -> None:
+    """A seller session takes writes until it closes, and within its spend cap."""
+    why = design_sessions.closed_why(record, order, at)
+    if why is not None:
+        raise SessionClosedError(record, why)
+    design_sessions.require_budget(workspace, record)
+
+
+def _written(workspace: Workspace, record: RunRecord, at: datetime) -> RunRecord:
+    written = record.model_copy(update={"written_at": at})
+    save_run(workspace, written)
+    return written
+
+
+def finish(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime | None = None) -> None:
+    """``design finish``: the agent ends the app's turn (technical design, *Threads and
+    turns*)."""
+    design_runs.finish_turn(workspace, run, said, at=at or datetime.now(UTC))
+
+
+def open_session(workspace: Workspace, owner: str, *, at: datetime | None = None) -> RunRecord:
+    """``design session <receipt|listing>``: the run the seller's changes in the thread go
+    through."""
+    return design_sessions.open_session(workspace, owner, at=at or datetime.now(UTC))
 
 
 def _supplying(store: OrderStore, run: str, at: datetime) -> RunRecord:
@@ -455,7 +488,7 @@ def _supplying(store: OrderStore, run: str, at: datetime) -> RunRecord:
     return record
 
 
-_DESIGNING: Final[frozenset[RunJob]] = frozenset({"generate", "edit"})
+_DESIGNING: Final[frozenset[RunJob]] = frozenset({"generate", "edit", "session"})
 """The jobs that make designs. A classify run reads the buyer's own words and a photo check
 the buyer's photo; neither adds a version or a print file."""
 

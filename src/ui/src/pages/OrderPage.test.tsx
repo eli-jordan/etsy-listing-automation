@@ -299,7 +299,7 @@ describe("the Next card", () => {
       .spyOn(ordersApi, "supplyPrintFile")
       .mockResolvedValue({ kind: "refused", message: "still too small" });
     const session = vi
-      .spyOn(ordersApi, "startPrintFileSession")
+      .spyOn(ordersApi, "startPrintFileRun")
       .mockResolvedValue({ kind: "done", page: blocked });
     const anyway = vi
       .spyOn(ordersApi, "printAnyway")

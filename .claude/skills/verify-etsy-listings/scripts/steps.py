@@ -95,7 +95,11 @@ def _fill(page: Page, _s: RunState, target: browser.Target, args: argparse.Names
 
 
 def _select(page: Page, _s: RunState, target: browser.Target, args: argparse.Namespace) -> str:
-    target.locate(page).select_option(label=args.option)
+    # Focus first, as a seller's click would: fields that save on leaving them only save when
+    # the next step (press Tab) blurs a focused select.
+    select = target.locate(page)
+    select.focus()
+    select.select_option(label=args.option)
     return f"selected {args.option!r}"
 
 

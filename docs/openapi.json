@@ -38,6 +38,44 @@
         "title": "ActionDTO",
         "type": "object"
       },
+      "AgentThread": {
+        "additionalProperties": false,
+        "description": "The owner's one T3 thread, which every design run of its is sent into.",
+        "properties": {
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "thread_id": {
+            "title": "Thread Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "thread_id"
+        ],
+        "title": "AgentThread",
+        "type": "object"
+      },
       "AiBriefEvent": {
         "description": "The brief was drafted. ``written`` is false when the seller filled the\nfield in the meantime, so their text was kept.",
         "properties": {
@@ -3088,7 +3126,8 @@
               "edit",
               "classify",
               "samples",
-              "print-file"
+              "print-file",
+              "session"
             ],
             "title": "Job",
             "type": "string"
@@ -3737,6 +3776,90 @@
         "title": "DesignEditorFacts",
         "type": "object"
       },
+      "DesignRunFinishRequest": {
+        "description": "``etsy-listings design finish``: the turn's summary and what its job's end applies,\nor ``asking``, the question it stops to ask the seller.",
+        "properties": {
+          "asking": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asking"
+          },
+          "change_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "classify only, for changes: what to change, as the edit run's notes.",
+            "title": "Change Notes"
+          },
+          "classification": {
+            "anyOf": [
+              {
+                "enum": [
+                  "approval",
+                  "changes",
+                  "question",
+                  "note"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "classify only: what the buyer's message is.",
+            "title": "Classification"
+          },
+          "photo_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "photo-check only: the sentence the photo request quotes.",
+            "title": "Photo Problem"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "US dollars the run spent; the run's ledger when absent.",
+            "title": "Spend"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          }
+        },
+        "title": "DesignRunFinishRequest",
+        "type": "object"
+      },
       "DesignRunLogRequest": {
         "properties": {
           "text": {
@@ -3814,6 +3937,34 @@
           }
         },
         "title": "DesignRunSettings",
+        "type": "object"
+      },
+      "DesignSessionOpened": {
+        "properties": {
+          "run": {
+            "title": "Run",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "DesignSessionOpened",
+        "type": "object"
+      },
+      "DesignSessionRequest": {
+        "properties": {
+          "owner": {
+            "description": "The order's receipt, or the custom listing's name.",
+            "minLength": 1,
+            "title": "Owner",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner"
+        ],
+        "title": "DesignSessionRequest",
         "type": "object"
       },
       "DesignSummary": {
@@ -8387,6 +8538,16 @@
             "title": "Stages",
             "type": "array"
           },
+          "thread": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgentThread"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "timeline": {
             "items": {
               "$ref": "#/components/schemas/OrderEvent"
@@ -8406,6 +8567,7 @@
           "entries",
           "change_request",
           "runs",
+          "thread",
           "editor"
         ],
         "title": "OrderPage",
@@ -8602,7 +8764,8 @@
               "edit",
               "classify",
               "samples",
-              "print-file"
+              "print-file",
+              "session"
             ],
             "title": "Job",
             "type": "string"
@@ -11833,22 +11996,22 @@
             "title": "Samples",
             "type": "array"
           },
-          "session": {
+          "thread": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SampleRun"
+                "$ref": "#/components/schemas/AgentThread"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "The latest run with a T3 thread, which **Agent session** opens."
+            "description": "The listing's one T3 thread for its samples, which **Agent session** links to once it\nexists."
           }
         },
         "required": [
           "samples",
           "run",
-          "session",
+          "thread",
           "max_spend"
         ],
         "title": "SamplesPage",
@@ -16369,6 +16532,68 @@
         ]
       }
     },
+    "/api/design-runs/sessions": {
+      "post": {
+        "description": "``design session``: the owner's open seller session, or a new one.",
+        "operationId": "open_session_api_design_runs_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignSessionOpened"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order or listing"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The order is settled, or the listing isn't custom or has no samples"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Session",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
     "/api/design-runs/{run}/check": {
       "post": {
         "description": "The app's mechanical checks, so the app and the agent agree on them.",
@@ -16480,6 +16705,72 @@
           }
         },
         "summary": "Run Context",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/finish": {
+      "post": {
+        "description": "End the app's turn: the run's end, its timeline entry and the order's next step, or\nwith ``asking``, a question that waits on the seller's answer in the thread.",
+        "operationId": "finish_turn_api_design_runs__run__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignRunFinishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run has ended already, or is a seller session"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No summary (or question), or a classification on a run that isn't classify"
+          }
+        },
+        "summary": "Finish Turn",
         "tags": [
           "design-runs"
         ]
@@ -19550,69 +19841,6 @@
         ]
       }
     },
-    "/api/listings/{name}/samples/sessions": {
-      "post": {
-        "description": "**Agent session** before any run has a thread: the design skill on the samples in a T3\nCode thread the seller works in.",
-        "operationId": "open_session_api_listings__name__samples_sessions_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SamplesPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or sample"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Not a custom listing, no samples yet, no T3 project, or T3 Code didn't start the session"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Open Session",
-        "tags": [
-          "samples"
-        ]
-      }
-    },
     "/api/listings/{name}/samples/{sample}": {
       "delete": {
         "operationId": "remove_sample_api_listings__name__samples__sample__delete",
@@ -21230,10 +21458,10 @@
         ]
       }
     },
-    "/api/orders/{receipt}/print-file-session": {
+    "/api/orders/{receipt}/print-file-run": {
       "post": {
-        "description": "**Fix with an agent**: a T3 Code session that only makes a print file from the approved\ndesign; the file it supplies is checked at once.",
-        "operationId": "open_print_file_session_api_orders__receipt__print_file_session_post",
+        "description": "**Fix with an agent**: a job, sent into the order's T3 thread, that only makes a print\nfile from the approved design; the file it supplies is checked at once.",
+        "operationId": "request_print_file_run_api_orders__receipt__print_file_run_post",
         "parameters": [
           {
             "in": "path",
@@ -21274,7 +21502,7 @@
                 }
               }
             },
-            "description": "The order isn't blocked on its print file, there is no T3 project, or T3 Code didn't start the session"
+            "description": "The order isn't blocked on its print file"
           },
           "422": {
             "content": {
@@ -21287,7 +21515,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Open Print File Session",
+        "summary": "Request Print File Run",
         "tags": [
           "orders"
         ]
@@ -21496,79 +21724,6 @@
           }
         },
         "summary": "Finish Run",
-        "tags": [
-          "orders"
-        ]
-      }
-    },
-    "/api/orders/{receipt}/sessions": {
-      "post": {
-        "description": "*Work on this with an agent*: open the design skill in a T3 Code thread the seller\nworks in, without waiting on it; the order page's runs and timeline carry its link.",
-        "operationId": "open_session_api_orders__receipt__sessions_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StartRunRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such custom order"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The order's status forbids design work, there is no T3 project, or T3 Code didn't start the session"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A model the listing doesn't allow"
-          }
-        },
-        "summary": "Open Session",
         "tags": [
           "orders"
         ]

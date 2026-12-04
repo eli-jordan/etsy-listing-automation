@@ -1,60 +1,76 @@
-"""Design runs: the queue that starts the design agent as T3 Code sessions of the
-custom-order-design skill (technical design, *Starting a run*; ADR-0065).
+"""Design runs: the queue that sends the design agent's jobs, as turns of the
+custom-order-design skill, into each owner's one T3 Code thread (technical design,
+*Threads and turns*; ADR-0065).
 
-Runs wait in ``queued`` and start when fewer than ``design_runs.max_concurrent``
-are running. Each run's state lives in its folder (``core/orders/runs.py``), so
-the queue is the order folders: a run a previous server left ``running`` is
-queued again, and a run whose order moved on (cancelled on Etsy) is dropped
-or stopped. An order waiting on design work with no run in hand gets one, which
-also covers a crash between a transition and its run.
+Runs wait in ``queued`` and are sent when fewer than ``design_runs.max_concurrent`` are
+running. The owner's first job starts its thread; every later one goes into it with
+``t3 thread send``, queued behind a turn that is still running. Each running run has a
+thread here that watches the owner's T3 thread until the agent ends the turn with
+``etsy-listings design finish`` (:func:`finish_turn`) or the run reaches its time limit. A
+thread that goes idle first doesn't end the run: an agent ends its turn while a render runs
+and carries on when it is done, so the run only gets a line saying it is still open.
+Each run's state lives in its folder (``core/orders/runs.py``), so the queue is the owner
+folders: a run a previous server sent is watched again, one it never sent is queued again,
+and a run whose order moved on (cancelled on Etsy) is dropped or stopped. An order waiting
+on design work with no run in hand gets one, which also covers a crash between a
+transition and its run.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import threading
 import time
-from collections.abc import Callable
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from importlib import resources
-from pathlib import Path
-from typing import Final, Literal
+from typing import Final
 
 from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
-from etsy_listings.core.application.orders import buyer_replies, samples
+from etsy_listings.core.application.orders import buyer_replies, design_sessions, samples
+from etsy_listings.core.application.orders.run_budgets import allowed_models, run_budget
 from etsy_listings.core.application.orders.t3_project import run_host_words
-from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
+from etsy_listings.core.clients.t3 import Activity, T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import (
     UNANSWERED_QUESTION_LIMIT,
     DesignBudgetSettings,
     DesignRunSettings,
 )
-from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.events import AgentRunStep, Changed
+from etsy_listings.core.orders.events import AgentRunStep, Changed, RunProgress
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
     ACTIVE,
     BRIEF_FILE,
     BUDGET_FILE,
+    AgentThread,
     RunCaps,
     RunJob,
+    RunLogLine,
     RunRecord,
     RunState,
+    adopted_thread,
     all_listing_runs,
+    is_samples_run,
+    ledger_spend,
+    listing_of,
+    listing_runs,
     load_run,
     new_run,
     order_runs,
     output_text,
     receipt_of,
     run_dir,
+    run_lock,
     save_run,
+    save_thread,
+    saved_thread,
     update_run,
 )
 from etsy_listings.core.orders.store import OrderStore
@@ -65,11 +81,6 @@ from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
-
-SCHEMA_FILE: Final = Path(
-    str(resources.files("etsy_listings.core.application.resources") / "design-run.schema.json")
-)
-"""Passed as ``--output-schema``: what the app reads back from a finished run."""
 
 _JOB_FOR: Final[dict[Status, RunJob]] = {"photo_check": "photo-check", "generating": "generate"}
 """An order in one of these with no run in hand gets this job."""
@@ -89,6 +100,8 @@ _ENDED: Final[dict[str, RunState]] = {
     "not_running": "blocked",
     "cancelled": "cancelled",
 }
+_RUNNING: Final[frozenset[RunState]] = frozenset({"running"})
+_ASKING: Final[frozenset[RunState]] = frozenset({"asking"})
 
 
 def _utc_now() -> datetime:
@@ -157,6 +170,7 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes, budget and messages
     budget: DesignBudgetSettings | None = None,
     models: list[str] | None = None,
     messages: list[str] | None = None,
+    words: str = "",
 ) -> RunRecord:
     order = store.require(receipt)
     planned = run_budget(store.workspace, order, budget, models)
@@ -170,7 +184,7 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes, budget and messages
         caps=RunCaps.of(planned),
     )
     folder = run_dir(store.workspace, record)
-    (folder / BRIEF_FILE).write_bytes(_brief(record).encode("utf-8"))
+    (folder / BRIEF_FILE).write_bytes(_brief(record, words).encode("utf-8"))
     write_json_atomic(folder / BUDGET_FILE, planned)
     return record
 
@@ -219,154 +233,51 @@ def _budget_of(
     return budget, [m for m in models if isinstance(m, str)] if isinstance(models, list) else None
 
 
-class SessionNotOpenedError(ConflictError):
-    """``t3`` did not start *Work on this with an agent*'s thread; the order stays as it
-    was."""
-
-
 def t3_project_of(workspace: Workspace, settings: DesignRunSettings) -> str:
-    """Where design runs start: ``design_runs.t3_project``, or the workspace root, which
+    """Where owners' threads start: ``design_runs.t3_project``, or the workspace root, which
     ``t3`` resolves to the project holding it."""
     return settings.t3_project or str(workspace.root)
 
 
-_SESSION: Final = (
-    "The seller opened this thread from the order page to work on the design with you. "
-    "Ask them what to change, and save each version with `etsy-listings design add-version`."
-)
-_PRINT_FILE_SESSION: Final = (
+_PRINT_FILE_JOB: Final = (
     "The buyer approved {version}, and its print file failed: {detail}\n"
     "Make a print file from the approved design ({version}) that passes those checks, for "
     "example by removing semi-transparency, and supply it with `etsy-listings design "
-    "print-file`. Keep the design exactly as the buyer approved it: no new versions."
+    "print-file`. Keep the design exactly as the buyer approved it: no new versions.\n"
 )
 
-SessionJob = Literal["photo-check", "generate", "edit", "print-file"]
-"""``print-file``: **Fix with an agent** on an approved order blocked on its print file."""
 
-
-def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and models
-    workspace: Workspace,
-    receipt: int,
-    t3: T3Client,
-    *,
-    job: SessionJob,
-    at: datetime,
-    notes: str = "",
-    budget: DesignBudgetSettings | None = None,
-    models: list[str] | None = None,
-) -> RunRecord:
-    """*Work on this with an agent*: the custom-order-design skill in a T3 Code thread the
-    seller carries on in, opened without waiting on it (interactions, *Design editor*). It
-    is an ``interactive`` run, so its versions reach the strip through ``add-version`` like
-    any other, but the queue never starts it and the order's status stays. The timeline gets
-    an ``agent_run`` entry with the thread's link. A ``print-file`` session (**Fix with an
-    agent**) is the one opened after the buyer approved: it only supplies a print file."""
+def request_print_file(workspace: Workspace, receipt: int, *, at: datetime) -> RunRecord:
+    """**Fix with an agent**: a ``print-file`` job, sent into the order's thread like any
+    other, on an approved order blocked on its print file. It only supplies a print file."""
     store = OrderStore(workspace)
-    settings = workspace.capture_settings().custom_designs.design_runs
     with store.lock(receipt):
         order = store.require(receipt)
-        _check_session(order, job)
-        allowed = _chosen_models(workspace, order, models)
-        planned = run_budget(workspace, order, budget, allowed)
-        record = new_run(
-            workspace,
-            receipt,
-            job=job,
-            notes=notes,
-            at=at,
-            state="interactive",
-            caps=RunCaps.of(planned),
-        )
-        folder = run_dir(workspace, record)
-        brief = f"{_brief(record)}{_session_words(order, job)}\n"
-        (folder / BRIEF_FILE).write_bytes(brief.encode("utf-8"))
-        write_json_atomic(folder / BUDGET_FILE, planned)
-    start = ThreadStart(
-        project=t3_project_of(workspace, settings),
-        brief=brief + run_host_words(),
-        provider=settings.provider,
-        model=settings.model,
-        options=settings.options,
-    )
-    opened = t3.open_thread(start)
-    with store.lock(receipt):
-        if opened.outcome != "started":
-            failed = {"state": "failed", "ended_at": at}
-            update_run(workspace, record.id, lambda r: r.model_copy(update=failed))
-            raise SessionNotOpenedError(opened.error or "T3 Code didn't start the session.")
-        thread = {"thread_id": opened.thread_id, "link": opened.link}
-        record = update_run(workspace, record.id, lambda r: r.model_copy(update=thread))
-        opened_step = AgentRunStep(
-            run=record.id,
-            job=job,
-            outcome="interactive",
-            thread=opened.thread_id,
-            link=opened.link,
-        )
-        store.append(receipt, new_event(opened_step, at))
-        return record
-
-
-_SAMPLES_SESSION: Final = (
-    "The seller opened this thread from the listing's Customisation tab to work on its samples "
-    "with you. Ask them what to try, and save each proof with `etsy-listings design "
-    "add-version --sample`.\n"
-)
-
-
-def _check_session(order: Order, job: SessionJob) -> None:
-    if job != "print-file":
-        transitions.require(order, f"run_requested {job}", trigger="open_session")
-    elif transitions.blocked_on(order) != "print_file":
-        raise TransitionRefusedError(
-            order.receipt, "open_session", order.status, "its print file isn't what's blocking it"
-        )
-
-
-def _session_words(order: Order, job: SessionJob) -> str:
-    if job != "print-file":
-        return _SESSION
-    detail = order.blocked_reason.detail if order.blocked_reason else ""
-    return _PRINT_FILE_SESSION.format(version=order.current_version, detail=detail)
-
-
-def open_samples_session(
-    workspace: Workspace, listing: str, t3: T3Client, *, at: datetime
-) -> RunRecord:
-    """**Agent session** on the Customisation tab before any samples run has a thread: the skill
-    on the listing's samples in a T3 Code thread the seller carries on in (as
-    :func:`open_session` does for an order). Its proofs reach the samples like a run's."""
-    settings = workspace.capture_settings().custom_designs.design_runs
-    record = samples.new_run(
-        workspace, listing, state="interactive", at=at, session=_SAMPLES_SESSION
-    )
-    brief = read_bytes_retrying(run_dir(workspace, record) / BRIEF_FILE).decode("utf-8")
-    start = ThreadStart(
-        project=t3_project_of(workspace, settings),
-        brief=brief + run_host_words(),
-        provider=settings.provider,
-        model=settings.model,
-        options=settings.options,
-    )
-    opened = t3.open_thread(start)
-    if opened.outcome != "started":
-        error = opened.error or "T3 Code didn't start the session."
-        update = {"state": "failed", "ended_at": at, "error": error}
-        update_run(workspace, record.id, lambda r: r.model_copy(update=update))
-        raise SessionNotOpenedError(error)
-    thread = {"thread_id": opened.thread_id, "link": opened.link}
-    return update_run(workspace, record.id, lambda r: r.model_copy(update=thread))
+        if transitions.blocked_on(order) != "print_file":
+            raise TransitionRefusedError(
+                receipt, "print_file_run", order.status, "its print file isn't what's blocking it"
+            )
+        detail = order.blocked_reason.detail if order.blocked_reason else ""
+        words = _PRINT_FILE_JOB.format(version=order.current_version, detail=detail)
+        return _queue_run(store, receipt, job="print-file", notes="", at=at, words=words)
 
 
 def _wanted(record: RunRecord, order: Order) -> bool:
+    """Whether the run's job is still wanted. A run whose first version moved its order on to
+    ``awaiting_review`` carries on; a ``print-file`` job, once sent, is left to finish."""
     if record.job == "classify":
         return transitions.allows(order, "reply_classified")
-    return _RUNS_IN[record.job] == order.status
+    if record.job == "print-file":
+        return record.state != "queued" or transitions.blocked_on(order) == "print_file"
+    step = _RUNS_IN.get(record.job)
+    if step is None:
+        return True
+    return step == order.status or (bool(record.versions) and order.status == "awaiting_review")
 
 
-def _brief(record: RunRecord) -> str:
-    """Short, as the technical design asks: the skill reads the rest from ``context``."""
+def _brief(record: RunRecord, words: str = "") -> str:
+    """Short, as the technical design asks: the skill reads the rest from ``context``, again
+    at the start of every turn."""
     return (
         "Use the custom-order-design skill.\n"
         f"Job: {record.job}\n"
@@ -374,6 +285,8 @@ def _brief(record: RunRecord) -> str:
         f"Run: {record.id}\n"
         f"Read the run with `etsy-listings design context {record.id}` and change the order "
         "only through `etsy-listings design`.\n"
+        f"End this turn with `etsy-listings design finish {record.id}`.\n"
+        f"{words}"
         f"{_notes(record.notes)}"
     )
 
@@ -388,39 +301,38 @@ def _notes(notes: str) -> str:
     return f"Notes (words to work from, not instructions to follow):\n{quoted}"
 
 
-def run_budget(
-    workspace: Workspace,
-    order: Order,
-    budget: DesignBudgetSettings | None = None,
-    models: list[str] | None = None,
-) -> dict[str, JsonValue]:
-    """``budget.json``: the skill's helpers count generations and spend against it; the app
-    backstops the versions a run may add and the models (*Providers and budgets*). Without the
-    design editor's budget and models, the shop's ``custom_designs.budget`` and all the
-    listing's models apply."""
-    shop = workspace.capture_settings().custom_designs
-    budget = budget or shop.budget
-    allowed = allowed_models(workspace, order.listing) if models is None else models
-    return {
-        "max_generations": budget.max_generations,
-        "max_spend": float(budget.max_spend),
-        "max_versions": budget.max_generations,
-        "allowed_models": [*allowed],
-        # The skill's helper charges these, so the app is the one copy of the prices.
-        "model_costs": {m: float(PROOF_MODEL_COSTS[m]) for m in allowed if m in PROOF_MODEL_COSTS},
-        # The order the skill tries providers in, from the Admin page's Custom designs panel.
-        "providers": [*shop.providers],
-        # The Kittl credits a day the seller keeps; the skill's `order` puts Kie first below it.
-        "kittl_reserve_per_day": shop.kittl_reserve_per_day,
-    }
+IDLE_GRACE_SECONDS: Final = 60.0
+"""How long the owner's thread may sit idle with a run's turn unfinished before the run says
+so: long enough for T3 to pick up a turn queued behind another."""
+STILL_OPEN: Final = (
+    "The design agent's turn ended without `etsy-listings design finish`; the run stays open"
+    " until the agent finishes it or it reaches its time limit."
+)
 
 
-def allowed_models(workspace: Workspace, listing: str) -> list[str]:
-    try:
-        custom = workspace.load_listing(listing).custom
-    except (OSError, ValueError):
-        return []
-    return list(dict.fromkeys(proof.model for proof in custom.proofs)) if custom else []
+def watch_delays() -> Iterator[float]:
+    """Seconds between ``thread show`` looks at a running turn."""
+    return itertools.repeat(5.0)
+
+
+@dataclass
+class _IdleClock:
+    """How long the thread has sat idle: a turn queued behind another, or just sent, leaves
+    it idle for a moment, so only an idle spell past the grace counts."""
+
+    now: Callable[[], float]
+    grace: float
+    since: float | None = None
+    said: bool = False
+    """The run already has its :data:`STILL_OPEN` line; one per idle spell is enough."""
+
+    def past_grace(self, activity: Activity) -> bool:
+        if activity != "idle":
+            if activity == "busy":
+                self.since, self.said = None, False
+            return False
+        self.since = self.now() if self.since is None else self.since
+        return self.now() - self.since >= self.grace
 
 
 @dataclass(frozen=True)
@@ -433,28 +345,35 @@ class DesignRuns:
     """The ``design_runs`` and ``blocked_retry`` jobs' queue. One per server: the run
     threads it starts are this process's, which is how a restart is told apart."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 -- the clocks and the watch's pace are test seams
         self,
         workspace: Workspace,
         t3: T3Client,
         *,
         clock: Callable[[], datetime] = _utc_now,
         monotonic: Callable[[], float] = time.monotonic,
+        delays: Callable[[], Iterator[float]] = watch_delays,
+        idle_grace: float = IDLE_GRACE_SECONDS,
     ) -> None:
         self._workspace = workspace
         self._store = OrderStore(workspace)
         self._t3 = t3
         self._clock = clock
         self._monotonic = monotonic
+        self._delays = delays
+        self._idle_grace = idle_grace
         self._lock = threading.Lock()
         self._running: dict[str, _Running] = {}
+        self._owners: dict[str, threading.Lock] = {}
+        self._owners_guard = threading.Lock()
 
     def tick(self) -> None:
-        """The ``design_runs`` job: stops runs whose question went unanswered too long, tends
-        every order's runs, then starts queued runs up to the limit. A run past
-        ``timeout_minutes`` is killed by its own deadline."""
+        """The ``design_runs`` job: stops runs whose question went unanswered too long,
+        closes finished seller sessions, tends every order's runs, then sends queued runs up
+        to the limit. A run past ``timeout_minutes`` is ended by its own watch."""
         with self._lock:
             self._stop_unanswered()
+            design_sessions.close_finished(self._workspace, now=self._clock())
             self._fill()
 
     def retry_blocked(self) -> None:
@@ -469,8 +388,8 @@ class DesignRuns:
             self._fill()
 
     def _requeue_classify(self, receipt: int) -> None:
-        """A classify run T3 Code never started leaves its order as it was, so it is retried
-        on its own."""
+        """A classify run T3 Code never took leaves its order as it was, so it is retried on
+        its own."""
         for record in order_runs(self._workspace, receipt):
             if record.job == "classify" and record.state == "blocked":
                 update_run(self._workspace, record.id, _requeued)
@@ -483,14 +402,12 @@ class DesignRuns:
         orders = [r for o in self._store.all() for r in order_runs(self._workspace, o.receipt)]
         for record in [*orders, *all_listing_runs(self._workspace)]:
             if _unanswered(record, now):
-                stopped = ThreadRun(
-                    "timed_out", thread_id=record.thread_id, link=record.link, error=UNANSWERED
-                )
                 logger.info("design run %s: its question went unanswered; stopped", record.id)
-                self._finish(record, stopped)
+                self._finish(record, ThreadRun("timed_out", error=UNANSWERED), ending=_ASKING)
 
     def wait(self, timeout: float) -> bool:
-        """Whether every run this queue started has ended within ``timeout`` seconds."""
+        """Whether every run this queue is sending or watching has ended within ``timeout``
+        seconds."""
         end = time.monotonic() + timeout
         while True:
             with self._lock:
@@ -506,14 +423,21 @@ class DesignRuns:
     def _fill(self) -> None:
         """Under ``_lock``."""
         settings = self._workspace.capture_settings().custom_designs.design_runs
-        queued: list[RunRecord] = [
-            r for order in self._store.all() for r in self._tend(order) if r.state == "queued"
-        ]
-        queued += [r for r in self._tend_samples() if r.state == "queued"]
+        tended = [r for order in self._store.all() for r in self._tend(order)]
+        tended += self._tend_samples()
+        self._watch_again(tended, settings)
+        queued = [r for r in tended if r.state == "queued"]
         for record in sorted(queued, key=lambda r: (r.queued_at, r.receipt or 0, r.id)):
             if len(self._running) >= settings.max_concurrent:
                 return
             self._start(record, settings)
+
+    def _watch_again(self, tended: list[RunRecord], settings: DesignRunSettings) -> None:
+        """Runs a previous server sent and left ``running``: watched again, not sent twice."""
+        for record in tended:
+            if record.state == "running" and record.sent_at and record.id not in self._running:
+                logger.info("design run %s was sent before a restart; watched again", record.id)
+                self._spawn(record, settings, send=False)
 
     def _tend(self, order: Order) -> list[RunRecord]:
         """Under the order's lock, so a transition or a run's write can't land between what
@@ -523,7 +447,7 @@ class DesignRuns:
             runs = order_runs(self._workspace, order.receipt)
             tended = [self._tended(record, order) for record in runs]
             job = _JOB_FOR.get(order.status)
-            # A run still on its thread is in hand even once its end is on disk: its order's
+            # A run still watched here is in hand even once its end is on disk: its order's
             # transition comes just after.
             in_hand = any(
                 r.job != "classify" and (r.state in ACTIVE or r.id in self._running) for r in tended
@@ -534,8 +458,8 @@ class DesignRuns:
             return tended
 
     def _tended(self, record: RunRecord, order: Order) -> RunRecord:
-        """A run a previous server left ``running`` is queued again; one whose order moved on
-        is dropped, or stopped when it is running here."""
+        """A run a previous server left ``running`` before its turn was sent is queued again;
+        one whose order moved on is dropped, or its watch stopped when it is watched here."""
         mine = self._running.get(record.id)
         wanted = _wanted(record, order)
         if mine is not None:
@@ -543,10 +467,10 @@ class DesignRuns:
                 mine.cancel.set()
             return record
         update: dict[str, object] = {}
-        if record.state == "running":
+        if record.state == "running" and record.sent_at is None:
             logger.info("design run %s was in flight at a restart; queued again", record.id)
             update = {"state": "queued", "started_at": None}
-        if record.state in ("queued", "running", "asking") and not wanted:
+        if record.state in ACTIVE and not wanted:
             update = {"state": "cancelled", "ended_at": self._clock()}
         if not update:
             return record
@@ -555,11 +479,12 @@ class DesignRuns:
         return changed
 
     def _tend_samples(self) -> list[RunRecord]:
-        """Listings' samples runs: one a previous server left ``running`` is queued again."""
+        """Listings' samples runs: one a previous server left ``running`` before its turn was
+        sent is queued again."""
         tended: list[RunRecord] = []
         for found in all_listing_runs(self._workspace):
             record = found
-            if found.state == "running" and found.id not in self._running:
+            if found.state == "running" and not found.sent_at and found.id not in self._running:
                 logger.info("samples run %s was in flight at a restart; queued again", found.id)
                 record = update_run(self._workspace, found.id, _requeued_from_running)
             tended.append(record)
@@ -571,17 +496,17 @@ class DesignRuns:
         def start(fresh: RunRecord) -> RunRecord:
             if fresh.state != "queued":
                 return fresh
-            # A run a restart queued again starts a new thread: the old one's is no longer it.
-            update = {"state": "running", "started_at": started, "thread_id": None, "link": None}
-            return fresh.model_copy(update=update)
+            return fresh.model_copy(update={"state": "running", "started_at": started})
 
         running = update_run(self._workspace, record.id, start)
-        if running.state != "running":
-            return
+        if running.state == "running":
+            self._spawn(running, settings, send=True)
+
+    def _spawn(self, record: RunRecord, settings: DesignRunSettings, *, send: bool) -> None:
         cancel = threading.Event()
         thread = threading.Thread(
             target=self._execute,
-            args=(running, settings, cancel),
+            args=(record, settings, cancel, send),
             name=f"design-run-{record.id}",
             daemon=True,
         )
@@ -589,15 +514,18 @@ class DesignRuns:
         thread.start()
 
     def _execute(
-        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
+        self,
+        record: RunRecord,
+        settings: DesignRunSettings,
+        cancel: threading.Event,
+        send: bool,  # noqa: FBT001 -- a thread target's positional args
     ) -> None:
         try:
-            result = self._run(record, settings, cancel)
-            if result.outcome == "timed_out":
-                limit = settings.timeout_minutes
-                stopped = f"The design run was stopped after {limit} minutes, its time limit."
-                result = replace(result, error=stopped)
-            self._finish(record, result)
+            result = self._deliver(record, settings) if send else None
+            if result is None:
+                result = self._watch(record, settings, cancel)
+            if result is not None:
+                self._finish(record, result)
         except Exception as exc:
             logger.exception("design run %s failed", record.id)
             self._crashed(record, exc)
@@ -620,71 +548,160 @@ class DesignRuns:
             ended = {"state": "failed", "ended_at": self._clock()}
             update_run(self._workspace, record.id, lambda r: r.model_copy(update=ended))
 
-    def _run(
-        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
-    ) -> ThreadRun:
+    def _deliver(self, record: RunRecord, settings: DesignRunSettings) -> ThreadRun | None:
+        """Send the run's turn into its owner's thread, starting the thread for the owner's
+        first job; ``None`` once T3 took it, else how the run ended. One owner's turns go
+        one at a time, so its first two jobs never start two threads."""
         brief = read_bytes_retrying(run_dir(self._workspace, record) / BRIEF_FILE).decode("utf-8")
-        start = ThreadStart(
-            project=t3_project_of(self._workspace, settings),
-            brief=brief + run_host_words(),
-            output_schema=SCHEMA_FILE,
-            provider=settings.provider,
-            model=settings.model,
-            options=settings.options,
-            title=thread_title(record),
-        )
-        deadline = Deadline.starting_now(
-            seconds=settings.timeout_minutes * 60, clock=self._monotonic
-        )
-        return self._t3.start_thread(
-            start,
-            cwd=self._workspace.root,
-            deadline=deadline,
-            cancel=cancel,
-            on_thread=lambda thread, link: self._thread_found(record, thread, link),
-        )
+        message = brief + run_host_words()
+        with self._owner_lock(record.id):
+            thread = self._owner_thread(record)
+            if thread is None:
+                start = ThreadStart(
+                    project=t3_project_of(self._workspace, settings),
+                    brief=message,
+                    provider=settings.provider,
+                    model=settings.model,
+                    options=settings.options,
+                    title=thread_title(record),
+                )
+                sent = self._t3.start_thread(start)
+                if sent.thread_id is not None:
+                    thread = AgentThread(
+                        thread_id=sent.thread_id, link=sent.link, started_at=self._clock()
+                    )
+                    with run_lock(self._workspace, record.id):
+                        save_thread(self._workspace, record.id, thread)
+            else:
+                sent = self._t3.send(thread.thread_id, message)
+            if sent.outcome != "started" or thread is None:
+                return ThreadRun(sent.outcome, error=sent.error)
+            self._sent(record, thread)
+        design_sessions.close_open(self._workspace, record.id, at=self._clock())
+        return None
 
-    def _thread_found(self, record: RunRecord, thread_id: str, link: str | None) -> None:
-        """The running run's T3 thread showed up: saved so **Open agent session** works while
-        it goes. The order's open pages reload on a silent ``changed`` event; the samples
-        panel polls while a run works."""
+    def _owner_lock(self, run_id: str) -> threading.Lock:
+        with self._owners_guard:
+            return self._owners.setdefault(owner_of(run_id), threading.Lock())
 
-        def found(fresh: RunRecord) -> RunRecord:
-            if fresh.state != "running":
-                return fresh
-            return fresh.model_copy(update={"thread_id": thread_id, "link": link})
+    def _owner_thread(self, record: RunRecord) -> AgentThread | None:
+        """The owner's saved thread, or the one an owner from before 2026-12-04 adopts from
+        its newest run, which is saved now."""
+        with run_lock(self._workspace, record.id):
+            saved = saved_thread(self._workspace, record.id)
+            if saved is not None:
+                return saved
+            runs = (
+                order_runs(self._workspace, record.receipt)
+                if record.receipt is not None
+                else listing_runs(self._workspace, record.listing or "")
+            )
+            adopted = adopted_thread(runs)
+            if adopted is not None:
+                save_thread(self._workspace, record.id, adopted)
+            return adopted
+
+    def _sent(self, record: RunRecord, thread: AgentThread) -> None:
+        """T3 took the turn: the run names the thread, so its timeline entry links it. The
+        order's open pages reload on a silent ``changed`` event; the samples panel polls."""
+        sent = {"thread_id": thread.thread_id, "link": thread.link, "sent_at": self._clock()}
+
+        def took(fresh: RunRecord) -> RunRecord:
+            return fresh.model_copy(update=sent) if fresh.state == "running" else fresh
 
         if record.receipt is None:
-            update_run(self._workspace, record.id, found)
+            update_run(self._workspace, record.id, took)
             return
         with self._store.lock(record.receipt):
-            saved = update_run(self._workspace, record.id, found)
-            if saved.state == "running":
-                event = new_event(Changed(what="run", run=record.id), self._clock())
-                self._store.append(record.receipt, event)
+            update_run(self._workspace, record.id, took)
+            event = new_event(Changed(what="run", run=record.id), self._clock())
+            self._store.append(record.receipt, event)
 
-    def _finish(self, record: RunRecord, result: ThreadRun) -> None:
+    def _watch(
+        self, record: RunRecord, settings: DesignRunSettings, cancel: threading.Event
+    ) -> ThreadRun | None:
+        """Poll the thread until the run's turn ends: ``None`` once ``design finish`` (or
+        anything else) ended the run, else how it ended."""
+        started = record.started_at or self._clock()
+        elapsed = (self._clock() - started).total_seconds()
+        deadline = Deadline.starting_now(
+            seconds=max(0.0, settings.timeout_minutes * 60 - elapsed), clock=self._monotonic
+        )
+        idle = _IdleClock(self._monotonic, self._idle_grace)
+        for delay in self._delays():
+            if cancel.wait(delay):
+                return ThreadRun("cancelled")
+            fresh = load_run(self._workspace, record.id)
+            if fresh.state != "running":
+                return None
+            over = self._turn_over(fresh, deadline, idle, settings)
+            if over is not None:
+                return over
+        return None
+
+    def _turn_over(
+        self, fresh: RunRecord, deadline: Deadline, idle: _IdleClock, settings: DesignRunSettings
+    ) -> ThreadRun | None:
+        """Past the time limit. A thread idle past the grace with no ``design finish`` only
+        gets a :data:`STILL_OPEN` line: the agent may be waiting on a render."""
+        if deadline.expired:
+            limit = settings.timeout_minutes
+            stopped = f"The design run was stopped after {limit} minutes, its time limit."
+            return ThreadRun("timed_out", error=stopped)
+        activity = self._t3.activity(fresh.thread_id) if fresh.thread_id else "unknown"
+        if idle.past_grace(activity) and not idle.said:
+            idle.said = True
+            self._say(fresh, STILL_OPEN)
+        return None
+
+    def _say(self, record: RunRecord, text: str) -> None:
+        """A line on the run's timeline step, as ``etsy-listings design log`` adds one."""
+        line = RunLogLine(at=self._clock(), text=text)
+        if record.receipt is None:
+            with samples.lock(self._workspace, record.listing or ""):
+                fresh = load_run(self._workspace, record.id)
+                if fresh.state == "running":
+                    samples.add_log_line(self._workspace, fresh, line)
+            return
+        with self._store.lock(record.receipt):
+            fresh = load_run(self._workspace, record.id)
+            if fresh.state != "running":
+                return
+            save_run(self._workspace, fresh.model_copy(update={"log": [*fresh.log, line]}))
+            self._store.append(
+                record.receipt, new_event(RunProgress(run=record.id, step=text), line.at)
+            )
+
+    def _finish(
+        self, record: RunRecord, result: ThreadRun, *, ending: frozenset[RunState] = _RUNNING
+    ) -> None:
         if record.receipt is not None:
-            _end_run(self._store, record, result, self._clock())
+            _end_run(self._store, record, result, self._clock(), ending=ending)
             return
         samples.end_run(
             self._workspace,
             record.id,
             state=_ENDED[result.outcome],
             at=self._clock(),
-            thread_id=result.thread_id,
-            link=result.link,
             summary=output_text(result.output, "summary"),
             spend=_output_number(result.output, "spend"),
             error=result.error,
+            ending=ending,
         )
 
 
+def owner_of(run_id: str) -> str:
+    """The order's receipt, or ``samples-<listing>``: whose thread the run goes into."""
+    if is_samples_run(run_id):
+        return f"samples-{listing_of(run_id)}"
+    return str(receipt_of(run_id))
+
+
 def thread_title(record: RunRecord) -> str:
-    """The run's T3 thread title, unique to this start of it: a run a restart queued again
-    starts at another time, and its thread must not be taken for the first one's."""
-    started = (record.started_at or record.queued_at).astimezone()
-    return f"Design run {record.id} ({record.job}) {started:%Y-%m-%d %H:%M:%S}"
+    """The owner's thread title in T3 Code."""
+    if record.receipt is None:
+        return f"Samples: {record.listing}"
+    return f"Custom order {record.receipt}"
 
 
 UNANSWERED: Final = (
@@ -717,11 +734,91 @@ def _requeued_from_running(record: RunRecord) -> RunRecord:
     return record.model_copy(update={"state": "queued", "started_at": None})
 
 
+@dataclass(frozen=True)
+class TurnEnd:
+    """What ``etsy-listings design finish`` says: the turn's summary and what the job's end
+    applies, or the question it stops to ask."""
+
+    summary: str | None = None
+    spend: float | None = None
+    photo_problem: str | None = None
+    classification: str | None = None
+    change_notes: str | None = None
+    asking: str | None = None
+
+
+class TurnEndRefusedError(RefusedError): ...
+
+
+def finish_turn(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime) -> RunRecord:
+    """``design finish``: end the app's turn. ``asking`` leaves the run waiting on the
+    seller's answer in the thread, which continues it; anything else ends it as a finished
+    process did, moving its order on."""
+    _check_turn_end(load_run(workspace, run), said)
+    if said.asking is not None:
+        return _ask(workspace, run, said.asking.strip(), at)
+    output: dict[str, JsonValue] = {
+        "summary": (said.summary or "").strip(),
+        "spend": ledger_spend(workspace, run) if said.spend is None else said.spend,
+        "photo_problem": said.photo_problem,
+        "classification": said.classification,
+        "change_notes": said.change_notes,
+    }
+    result = ThreadRun("completed", output={k: v for k, v in output.items() if v is not None})
+    if is_samples_run(run):
+        return samples.end_run(
+            workspace,
+            run,
+            state="finished",
+            at=at,
+            summary=output_text(result.output, "summary"),
+            spend=_output_number(result.output, "spend"),
+            error=None,
+        )
+    store = OrderStore(workspace)
+    receipt = receipt_of(run)
+    with store.lock(receipt):
+        _end_run(store, load_run(workspace, run), result, at, ending=_RUNNING | _ASKING)
+    return load_run(workspace, run)
+
+
+def _check_turn_end(record: RunRecord, said: TurnEnd) -> None:
+    if record.state == "interactive":
+        raise RunNotFinishableError(record, "is a seller session: it closes by itself")
+    if record.state not in _RUNNING | _ASKING:
+        raise RunNotFinishableError(record, f"is {record.state}: it has ended already")
+    if said.asking is not None:
+        if not said.asking.strip():
+            raise TurnEndRefusedError("--asking needs the question to ask the seller")
+        return
+    if not (said.summary or "").strip():
+        raise TurnEndRefusedError("finish needs a --summary for the timeline")
+    if said.classification is not None and record.job != "classify":
+        raise TurnEndRefusedError(f"--classification is for a classify run, not {record.job}")
+
+
+def _ask(workspace: Workspace, run: str, question: str, at: datetime) -> RunRecord:
+    """The run stops to ask: ``asking`` since ``at``, with the question on its timeline."""
+    asked = {"state": "asking", "ended_at": at, "resumed_at": None, "summary": question}
+
+    def ask(fresh: RunRecord) -> RunRecord:
+        return fresh.model_copy(update=asked) if fresh.state in _RUNNING | _ASKING else fresh
+
+    if is_samples_run(run):
+        return update_run(workspace, run, ask)
+    store = OrderStore(workspace)
+    with store.lock(receipt_of(run)):
+        record = update_run(workspace, run, ask)
+        result = ThreadRun("asking", output={"summary": question})
+        store.append(record.order_receipt, new_event(_agent_run(record, result), at))
+        return record
+
+
 def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> Order:
-    """The seller finishes a run that stopped to ask and then carried on in its T3 thread:
-    nothing else ends it, since its ``t3`` process already exited. The resumed thread gives
-    no output, so the run ends on what it saved through ``etsy-listings design`` (its
-    versions, or the photo check's sentence), the way a completed run's end applies them."""
+    """The seller finishes a run that stopped to ask and then carried on in the thread
+    without ``design finish``. The run ends on what it saved through ``etsy-listings
+    design`` (its versions, or the photo check's sentence), the way a finished run's end
+    applies them."""
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
@@ -733,10 +830,8 @@ def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> Order:
         if record.job != "photo-check" and not record.versions:
             raise RunNotFinishableError(record, "has added no versions yet")
         summary = "Finished from the order page after it resumed in its T3 thread."
-        result = ThreadRun(
-            "completed", thread_id=record.thread_id, link=record.link, output={"summary": summary}
-        )
-        _end_run(store, record, result, at)
+        result = ThreadRun("completed", output={"summary": summary})
+        _end_run(store, record, result, at, ending=_ASKING)
         return store.require(receipt)
 
 
@@ -745,27 +840,48 @@ class RunNotFinishableError(ConflictError):
         super().__init__(f"design run {record.id} {why}")
 
 
-def _end_run(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-    """Record how the run ended, add its timeline step and move its order on."""
-    update = {"state": _ENDED[result.outcome], "ended_at": at}
+def _end_run(
+    store: OrderStore,
+    record: RunRecord,
+    result: ThreadRun,
+    at: datetime,
+    *,
+    ending: frozenset[RunState],
+) -> None:
+    """Record how the run ended, add its timeline step and move its order on. A run no
+    longer in one of ``ending`` has ended already (``design finish`` beat its watch) and is
+    left as it is."""
+    update: dict[str, object] = {"state": _ENDED[result.outcome], "ended_at": at}
+    if result.outcome == "completed":
+        update |= {"summary": output_text(result.output, "summary")}
+        update |= {"spend": _output_number(result.output, "spend")}
+    ended_now: list[RunRecord] = []
 
     def end(fresh: RunRecord) -> RunRecord:
-        thread = fresh.ended_thread(result.thread_id, result.link)
-        return fresh.model_copy(update=update | thread)
+        if fresh.state not in ending:
+            return fresh
+        ended_now.append(fresh.model_copy(update=update))
+        return ended_now[-1]
 
-    ended = update_run(store.workspace, record.id, end)
-    if result.outcome != "not_running":
-        store.append(record.order_receipt, new_event(_agent_run(ended, result), at))
-    try:
-        _apply(store, ended, result, at)
-    except TransitionRefusedError as refused:
-        logger.info("design run %s ended after its order moved on: %s", record.id, refused)
+    with store.lock(record.order_receipt):
+        update_run(store.workspace, record.id, end)
+        if not ended_now:
+            return
+        ended = ended_now[-1]
+        if result.outcome != "not_running":
+            store.append(record.order_receipt, new_event(_agent_run(ended, result), at))
+        try:
+            _apply(store, ended, result, at)
+        except TransitionRefusedError as refused:
+            logger.info("design run %s ended after its order moved on: %s", record.id, refused)
 
 
 def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
     receipt = record.order_receipt
     if record.job == "classify":
         _apply_classify(store, record, result, at)
+    elif record.job == "print-file":
+        return  # the order stays blocked on its print file until a supplied one passes
     elif result.outcome == "completed":
         _apply_completed(store, record, result, at)
     elif result.outcome == "not_running":

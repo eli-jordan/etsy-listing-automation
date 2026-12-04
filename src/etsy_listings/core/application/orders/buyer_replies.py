@@ -155,7 +155,7 @@ class ClassifyEnded:
     """The buyer's words it was given."""
     completed: bool
     output: JsonValue
-    """The run's output (``design-run.schema.json``): ``classification``, ``change_notes`` and
+    """What ``design finish`` said of the run: ``classification``, ``change_notes`` and
     ``summary``."""
     error: str | None
 

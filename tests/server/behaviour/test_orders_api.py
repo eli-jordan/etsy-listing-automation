@@ -25,12 +25,15 @@ from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
 from etsy_listings.core.orders.runs import (
+    AgentThread,
     RunRecord,
     RunState,
     load_run,
     new_run,
     order_runs,
+    run_dir,
     save_run,
+    save_thread,
 )
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -38,18 +41,13 @@ from etsy_listings.server.api.orders import OrderEventLog
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
 from tests.support.print_files import approved_order
 from tests.support.print_files import key_design as print_key_design
 from tests.support.t3 import (
     LINK,
-    T3_PATH,
     THREAD,
     key_design,
-    t3_opened,
-    t3_refused,
-    t3_shown,
 )
 
 RECEIPT = 4270811257
@@ -702,130 +700,29 @@ def _t3_project(root: Path) -> None:
     path.write_bytes(yaml.safe_dump(document).encode())
 
 
-def _session_client(
-    workspace: Workspace, start: Any, *, named: bool = True
-) -> tuple[TestClient, ScriptedCliHost]:
-    if named:
-        _t3_project(workspace.root)
-    host = ScriptedCliHost(
-        installed={"t3": T3_PATH},
-        runs={("thread", "start"): start, ("thread", "show"): t3_shown()},
-    )
-    app = create_app(workspace, clients=FakeClients(cli_host=host).factories())
-    return TestClient(app), host
-
-
-def test_work_on_this_with_an_agent_opens_a_t3_session_and_records_its_link(
-    workspace: Workspace, store: OrderStore
+def test_the_order_page_links_the_order_s_thread_once_it_has_one(
+    workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
-    client, host = _session_client(workspace, t3_opened())
     _order(store)
-    _with_versions(store)
-    transitions.version_picked(store, RECEIPT, version="v2", at=NOW)
+    assert client.get(f"/api/orders/{RECEIPT}").json()["thread"] is None
 
-    response = client.post(
-        f"/api/orders/{RECEIPT}/sessions", json={"job": "edit", "notes": "Greener eyes"}
-    )
+    run = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    save_run(workspace, run.model_copy(update={"thread_id": THREAD, "link": LINK}))
+    adopted = client.get(f"/api/orders/{RECEIPT}").json()["thread"]
+    assert (adopted["thread_id"], adopted["link"]) == (THREAD, LINK)
 
-    assert response.status_code == 201
-    body = response.json()
-    assert body["order"]["status"] == "proof_ready"
-    run = body["runs"][-1]
-    assert (run["job"], run["state"], run["thread_id"], run["link"]) == (
-        "edit",
-        "interactive",
-        THREAD,
-        LINK,
-    )
-    session = body["timeline"][-1]
-    assert session["kind"] == "agent_run"
-    assert (session["payload"]["outcome"], session["payload"]["link"]) == ("interactive", LINK)
-    start = host.run_calls[0]
-    assert "--wait" not in start.argv
-    assert start.input_text is not None
-    assert "Job: edit" in start.input_text
-    assert f"Run: {run['id']}" in start.input_text
-    assert "Greener eyes" in start.input_text
+    save_thread(workspace, run.id, AgentThread(thread_id="mcp:new", link="https://t3/new"))
+    saved = client.get(f"/api/orders/{RECEIPT}").json()["thread"]
+    assert (saved["thread_id"], saved["link"]) == ("mcp:new", "https://t3/new")
 
 
-def test_a_session_s_versions_join_the_strip_without_moving_the_order(
-    workspace: Workspace, store: OrderStore
-) -> None:
-    client, _ = _session_client(workspace, t3_opened())
+def test_the_page_no_longer_opens_agent_sessions(store: OrderStore, client: TestClient) -> None:
+    """The agent opens a seller session itself, from the order's thread."""
     _order(store)
-    _with_versions(store)
-    run = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"}).json()
-    session = run["runs"][-1]["id"]
-
-    agent_api.add_version(workspace, session, key_design(), agent_api.AgentVersion(MODEL, "ok"))
-
-    order = store.require(RECEIPT)
-    assert [v.id for v in order.versions] == ["v1", "v2", "v3"]
-    assert order.status == "awaiting_review"
-
-
-def test_a_session_takes_no_versions_once_the_buyer_approved(
-    workspace: Workspace, store: OrderStore
-) -> None:
-    client, _ = _session_client(workspace, t3_opened())
-    _order(store)
-    _with_versions(store)
-    session = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"}).json()
-    transitions.version_picked(store, RECEIPT, version="v1", at=NOW)
-    settings = CustomDesignsSettings()
-    transitions.proof_sent(store, RECEIPT, at=NOW, settings=settings)
-    transitions.reply_classified(
-        store, RECEIPT, classification="approval", at=NOW, settings=settings
-    )
-
-    with pytest.raises(agent_api.SessionClosedError, match="approved"):
-        agent_api.add_version(
-            workspace, session["runs"][-1]["id"], key_design(), agent_api.AgentVersion(MODEL, "")
-        )
-
-
-def test_a_session_with_t3_code_not_running_is_refused_and_the_order_stays(
-    workspace: Workspace, store: OrderStore
-) -> None:
-    client, _ = _session_client(workspace, t3_refused())
-    _order(store)
-    _with_versions(store)
 
     response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
 
-    assert response.status_code == 409
-    assert "Start T3 Code" in response.json()["detail"]
-    assert store.require(RECEIPT).status == "awaiting_review"
-    assert [r.state for r in order_runs(store.workspace, RECEIPT)] == ["failed"]
-    assert all(e.kind != "agent_run" for e in store.events(RECEIPT))
-
-
-def test_a_session_is_refused_once_the_buyer_approved(
-    workspace: Workspace, store: OrderStore
-) -> None:
-    client, host = _session_client(workspace, t3_opened())
-    _order(store)
-    _approved(store)
-
-    response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
-
-    assert response.status_code == 409
-    assert host.run_calls == []
-
-
-def test_without_a_named_t3_project_a_session_starts_in_the_workspace_s(
-    workspace: Workspace, store: OrderStore
-) -> None:
-    """``t3`` takes a path inside a project, so the workspace root names its project."""
-    client, host = _session_client(workspace, t3_opened(), named=False)
-    _order(store)
-    _with_versions(store)
-
-    response = client.post(f"/api/orders/{RECEIPT}/sessions", json={"job": "generate"})
-
-    assert response.status_code == 201
-    start = host.run_calls[0].argv
-    assert start[start.index("start") + 1] == str(workspace.root)
+    assert response.status_code in (404, 405)
 
 
 def test_retry_now_queues_again_the_run_t3_code_could_not_start(
@@ -1147,38 +1044,35 @@ def test_the_blocked_card_offers_the_three_print_file_fixes(
     assert card["print_file"] == {"problems": ["3.1% of it is semi-transparent."]}
 
 
-def test_fix_with_an_agent_opens_a_print_file_session_whose_file_is_checked_at_once(
-    workspace: Workspace, store: OrderStore
+def test_fix_with_an_agent_queues_a_print_file_job_whose_file_is_checked_at_once(
+    workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
-    client, host = _session_client(workspace, t3_opened())
     _blocked_on_its_print_file(store)
 
-    response = client.post(f"/api/orders/{RECEIPT}/print-file-session")
+    response = client.post(f"/api/orders/{RECEIPT}/print-file-run")
 
     assert response.status_code == 201
     run = response.json()["runs"][-1]
-    assert (run["job"], run["state"]) == ("print-file", "interactive")
-    brief = host.run_calls[0].input_text or ""
+    assert (run["job"], run["state"]) == ("print-file", "queued")
+    brief = (run_dir(workspace, run["id"]) / "brief.txt").read_text(encoding="utf-8")
     assert "Job: print-file" in brief
     assert "approved design (v1)" in brief
     assert "semi-transparent" in brief
+    save_run(workspace, load_run(workspace, run["id"]).model_copy(update={"state": "running"}))
     with pytest.raises(agent_api.NotADesignRunError):
         agent_api.add_version(workspace, run["id"], key_design(), agent_api.AgentVersion(MODEL, ""))
 
     agent_api.print_file(workspace, run["id"], _print_png())
 
     assert store.require(RECEIPT).status == "finishing"
-    with pytest.raises(agent_api.SessionClosedError, match="no longer blocked"):
-        agent_api.print_file(workspace, run["id"], _print_png())
 
 
-def test_a_print_file_session_needs_an_order_blocked_on_its_print_file(
-    workspace: Workspace, store: OrderStore
+def test_a_print_file_job_needs_an_order_blocked_on_its_print_file(
+    store: OrderStore, client: TestClient
 ) -> None:
-    client, _ = _session_client(workspace, t3_opened())
     _order(store)
 
-    response = client.post(f"/api/orders/{RECEIPT}/print-file-session")
+    response = client.post(f"/api/orders/{RECEIPT}/print-file-run")
 
     assert response.status_code == 409
 

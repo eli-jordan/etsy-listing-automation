@@ -11,8 +11,10 @@ What stands in for what in a fake run (a real run keeps the AI provider, model l
 backup doubles):
 - Etsy, Printify and the Etsy market: ``tests.support.clients.FakeClients`` (in memory).
 - AI Mode's providers (Codex, Claude, Grok): ``tests.support.ai_runs.ChainProvider``.
-- T3 Code: a ``ScriptedCliHost`` whose design agent saves a version a few seconds after a
-  generate, edit or samples run starts, and holds the seeded Generating order's run.
+- T3 Code: ``tests.support.t3.DesignAgent`` behind a scripted ``t3``: one thread per order
+  (or listing's samples); each turn the app sends is taken a few seconds later, saves a
+  version (or sample proofs) and ends with ``design finish``. The seeded Generating order's
+  turn never ends.
 - Deploy: a run context with no Printify or Etsy client, so only local renders run.
 - Marigold preparation: ``tests.support.marigold.PreparationRuntime`` (fake predictions).
 - Model lists: ``tests.support.ai_processes.ModelCli``'s canned answers.
@@ -71,22 +73,14 @@ from tests.support.ai_runs import (
     seed_prompts,
     seeded_market,
 )
-from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
 from tests.support.marigold import PreparationRuntime
 from tests.support.restic import InMemoryRestic
-from tests.support.t3 import (
-    T3_PATH,
-    DesignAgent,
-    key_design,
-    t3_completed,
-    t3_shown,
-)
+from tests.support.t3 import DesignAgent, Turn, key_design, turn_busy, turn_finished
 
 AGENT_SECONDS = 4.0
-"""How long a scripted design run works before it saves, so "working" states are visible."""
-HOLD_SECONDS = 6 * 3600
-"""The seeded Generating order's run never finishes while the run is live."""
+"""How long a scripted turn works before it saves, so "working" states are visible. The
+agent takes its turn inside the design-run job's ``thread show``, so this also holds that job."""
 GENERATING_RECEIPT = str(RECEIPTS["Generating"])
 
 
@@ -101,6 +95,10 @@ def main() -> None:
     listening.bind(("127.0.0.1", 0))
     port: int = listening.getsockname()[1]
     guard_port(port)
+    # Design runs' briefs name the server that started them (`--server`), as `etsy-listings ui`
+    # does; without it the agent's `etsy-listings design` would default to localhost:8000, the
+    # seller's live app.
+    os.environ["ETSY_LISTINGS_SERVER"] = f"http://127.0.0.1:{port}"
     server = uvicorn.Server(uvicorn.Config(build_app(workspace, state), log_level="info"))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [listening]})
     thread.start()
@@ -170,13 +168,7 @@ def _local_only_context(workspace: Workspace, on_event: Any = None) -> RunContex
 
 
 def _timed_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[TimedJob, ...]:
-    agent = _design_agent(workspace)
-    host = ScriptedCliHost(
-        installed={"t3": T3_PATH},
-        managed={("thread", "start"): agent},
-        runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
-    )
-    runs = DesignRuns(workspace, T3Client(host))
+    runs = DesignRuns(workspace, T3Client(_design_agent(workspace).host()))
     receipts = clients.etsy_receipts(workspace.root)
 
     def etsy_receipts() -> None:
@@ -199,31 +191,37 @@ def _allowed_model(workspace: Workspace, run: str) -> str:
 
 
 def _design_agent(workspace: Workspace) -> DesignAgent:
-    never = threading.Event()
+    """The custom-order-design skill behind a scripted ``t3``: each turn the app sends into an
+    order's (or listing's) thread is taken and ended with ``design finish``, as the skill does.
+    The seeded Generating order's turn never ends, so that order stays Generating."""
 
-    def version(run: str) -> Any:
+    def version(run: str) -> Turn:
         if run.startswith(f"{GENERATING_RECEIPT}-"):
-            never.wait(HOLD_SECONDS)
-            return t3_completed({"summary": "Held for verification."})
+            return turn_busy()
         time.sleep(AGENT_SECONDS)
         said = AgentVersion(_allowed_model(workspace, run), "Scripted")
         add_version(workspace, run, key_design(), said)
-        return t3_completed({"summary": "Scripted design agent: one version saved.", "spend": 0.03})
+        return turn_finished(
+            {"summary": "Scripted design agent: one version saved.", "spend": 0.03}
+        )
 
-    def samples(run: str) -> Any:
+    def samples(run: str) -> Turn:
         time.sleep(AGENT_SECONDS)
         listing = run.removeprefix("samples-").rsplit("-", 1)[0]
         for sample in list_samples(workspace, listing):
             for model in ("nano-banana-2.1", "gpt-image-2"):
                 said = AgentVersion(model, "Scripted")
                 add_version(workspace, run, key_design(), said, sample=sample.id)
-        return t3_completed({"summary": "Scripted design agent: sample proofs.", "spend": 0.08})
+        return turn_finished({"summary": "Scripted design agent: sample proofs.", "spend": 0.08})
 
-    def nothing(_run: str) -> Any:
-        return t3_completed({"summary": "Scripted design agent: nothing to do."})
+    def nothing(_run: str) -> Turn:
+        return turn_finished({"summary": "Scripted design agent: nothing to do."})
 
     jobs = {"generate": version, "edit": version, "samples": samples}
-    return DesignAgent({**jobs, "photo-check": nothing, "classify": nothing, "print-file": nothing})
+    return DesignAgent(
+        workspace,
+        {**jobs, "photo-check": nothing, "classify": nothing, "print-file": nothing},
+    )
 
 
 if __name__ == "__main__":

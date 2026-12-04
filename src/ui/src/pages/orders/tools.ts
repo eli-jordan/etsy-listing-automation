@@ -18,8 +18,3 @@ export function workingStep(page: OrderPage): string | null {
   if (active.state === "queued") return "Waiting to start";
   return active.log.at(-1)?.text ?? "Starting";
 }
-
-/** The session *Work on this with an agent* opened last, while the dialog is open. */
-export function latestSession(page: OrderPage): OrderRun | undefined {
-  return lastOf(page.runs, (r) => r.state === "interactive");
-}

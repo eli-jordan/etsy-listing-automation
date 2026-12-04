@@ -1,43 +1,48 @@
 # Customisation and Samples
 
-On a custom listing the Customisation tab sets up how each buyer's design is made: the questions the buyer answers, the style reference and brief the design agent follows, how many proofs each order gets and from which models, and the mockup the proof is shown on. Its Samples dock lets the seller try the setup: add a sample buyer (photo and answers), generate its proofs with the design agent, and open them in a lightbox.
+On a custom listing the Customisation tab sets up how each buyer's design is made: the questions the buyer answers, the style reference and brief the design agent follows, how many proofs each order gets and from which models, and the mockup the proof is shown on. Its Samples dock lets the seller try the setup: add a sample buyer (photo and answers), generate its proofs with the design agent in the listing's one samples thread, and open them in a lightbox.
 
 ## Sub-features
 
-- `custom-questions` adds, edits and removes buyer questions (photo upload, text, choice).
-- `custom-style` uploads, replaces or removes the style reference and edits the style brief.
+- `custom-questions` adds, edits and removes buyer questions (photo upload, text, choice), each filling a placeholder.
+- `custom-style` uploads (button or drop), replaces or removes the style reference and edits the style brief.
 - `custom-proofs` adds or removes proofs and picks each one's model (at most 4).
-- `custom-proof-mockup` picks the template the proof is shown on.
+- `custom-proof-mockup` shows the proof mockup as a summary row and changes it in the `Proof mockup` dialog.
 - `samples-add` adds a sample with a photo (upload or drop) and answers.
-- `samples-generate` generates the samples' proofs through the design agent, with a spending cap and an agent session link.
+- `samples-generate` generates the samples' proofs through the design agent, with a spending cap. Each Generate is a turn in the listing's samples thread, which `Agent session` links once it exists. A new proof replaces the same model's proof under the same id.
 - `samples-lightbox` opens a sample's design or mockup full size.
 - `samples-edit` edits or removes a sample.
 
 ## How to get to it (user POV)
 
 - Open a custom listing and choose the `Customisation` tab.
-- Choose `Edit in Customisation` on the design summary card in Variants.
+- Choose `Edit in Customisation` (`Set up in Customisation` before anything is set up) on the design summary card above the tabs.
 
 ## Driving it with verify.py
 
 Preconditions:
 
-- A fresh launch: `take-a-hike` has two questions (`Photo of your pet`, `Name on shirt`), two proofs and no samples or style reference. Generate runs through real T3 Code in a real run (minutes, real Kittl/Kie credit under the cap) and through the scripted agent in a `--fake` run (seconds).
+- A fresh launch: `take-a-hike` has two questions (`Photo of your pet`, `Name on shirt`), two proofs, proof mockup `flat-lay-01` and no style reference. A `--fake` run has no samples; a real run seeds sample `s1`, so there the counts below grow by one sample.
+- Generate runs through real T3 Code in a real run (minutes, real Kittl/Kie credit under the cap) and through the scripted agent in a `--fake` run (seconds).
+- Run the steps in this order: Generate before Add proof, since the run's status counts the proofs per order.
 
-- **Question.** Open `/listings/take-a-hike`, click `--css ".tabs .seg-opt" --text "Customisation"`, then `Add question`. Choose `Text` in radiogroup `Question type`, fill `Question the buyer sees` with `Favourite colour`, and choose `Save question`. `custom.questions` has three entries.
-- **Proof.** Choose `Add proof`. `custom.proofs` has three entries; `Model for proof 3` is a select.
-- **Style.** Upload a synthetic PNG with `verify.py browser upload --label "Upload a style reference" --file <png>`. `img "Style reference"` appears and `custom.style_reference` names a file in the listing folder. Fill `Style brief` and blur: `custom.brief` changes.
-- **Proof mockup.** Once a style reference exists, the `Proof mockup` region offers the template picker. Choosing a template sets `custom.proof_mockup.template`.
-- **Add sample.** In `complementary "Samples"`, choose `Add sample`. In dialog `Add sample`, fill `Sample name`, set the photo with `get_by_label("Photo for Photo of your pet").set_input_files(...)` (use `src/ui/design/assets/custom-orders/pet-golden-retriever.jpg`), fill the name answer and choose `Save sample`. `option "<name>"` shows `Not run`, and `listings/take-a-hike/samples/<id>/sample.json` exists.
-- **Generate.** Choose `Generate`. The status reads `1 × 2 proofs` and `Agent session` appears. About 4s later `Open GPT Image 2 design` appears, and the sample folder holds two proofs.
-- **Lightbox.** Choose `Open GPT Image 2 mockup`. The lightbox caption names the sample, model and colour; Escape closes it.
-- **Proof.** Snapshot the dock before and after Generate, and list `samples/<id>/proofs/`.
+- **Question.** Open `/listings/take-a-hike`, click `--css ".tabs .seg-opt" --text "Customisation"`, then `Add question`. Choose `Text` in radiogroup `Question type`, fill `Question the buyer sees` with `Favourite colour` and `Fills` with `colour`, and choose `Save question` (disabled until `Fills` is set). `custom.questions` has three entries.
+- **Style.** Upload a synthetic PNG with `verify.py browser upload --label "Upload a style reference" --file <png>`. In region `Style`, `img "Style reference"` appears with its thumbnail, and `custom.style_reference` names a file in the listing folder. Fill `Style brief` and blur: `custom.brief` changes.
+- **Proof mockup.** Region `Proof mockup` shows a summary row (`flat-lay-01`, `Shown on … · default position`) with `Change mockup…`. Choose it: dialog `Proof mockup` opens. Click the `marigold-shirt` row (`.loc-tmpl__head`), then `Use this mockup`. `custom.proof_mockup.template` becomes `marigold-shirt`. `Cancel` or Escape leave it unchanged.
+- **Add sample.** In `complementary "Samples"`, choose `Add sample`. In dialog `Add sample`, fill `Sample name` (for example `Golden`), set the photo with `get_by_label("Photo for Photo of your pet").set_input_files(...)` (use `src/ui/design/assets/custom-orders/pet-golden-retriever.jpg`), fill `2. Name on shirt` and choose `Save sample`. `option "<name>"` shows `Not run`, and `listings/take-a-hike/samples/<id>/sample.json` exists.
+- **Generate.** Choose `Generate`. The status reads `1 × 2 proofs` (one sample, two proofs per order). Link `Agent session` appears, pointing at the listing's samples thread, and `listings/take-a-hike/samples/runs/thread.json` holds that thread. About 4s later (`--fake`) `Open GPT Image 2 design` appears, and `samples/<id>/proofs/` holds `v1` and `v2`.
+- **Lightbox.** Choose `Open GPT Image 2 mockup`. The caption names the sample, model and colour (`Golden · GPT Image 2 · mockup on Black`); Escape closes it.
+- **Generate again.** Choose `Generate` once more. The new proofs keep the ids `v1` and `v2`, the replaced ones move to `samples/<id>/proofs/history/` (as `v1-<timestamp>.png` with its `.json`), and `thread.json` names the same thread as before.
+- **Add proof.** Choose `Add proof`. `custom.proofs` has three entries; `Model for proof 3` is a select.
+- **Proof.** Snapshot the dock before and after each Generate, and list `samples/<id>/proofs/` and its `history/`.
 
 ## Gotchas
 
-- In a `--fake` run the proofs are magenta key-colour placeholders. In a real run they are real designs from the custom-order-design skill, and the run's spend shows in doctor; design runs stop starting at $1.00.
-- The style reference cannot be uploaded until the listing is named, and the Proof mockup section shows only once a style reference exists.
+- In a `--fake` run the proofs are magenta key-colour placeholders and the scripted `t3` makes the thread link. In a real run they are real designs from the custom-order-design skill, the link opens the real thread in the run's T3 project, and the run's spend shows in doctor; design runs stop starting at $1.00.
+- `Agent session` is a plain link: it shows only once the first Generate has started the thread, and opening it starts nothing.
+- The style reference cannot be uploaded until the listing is named (`Name the listing to upload a reference.`). A failed upload or drop shows its reason as an alert under the drop zone.
+- `img "Style reference"` appears twice (on the design summary card and in the Style region), so scope it to region `Style`.
 - `Generate` is disabled with no samples or while a run works. `Edit inputs` and `Remove` are disabled while a run works too.
-- The spending cap (`Spending cap for this run`) must look like `0.60`.
+- The spending cap (`Spending cap for this run`) takes a number with at most two decimals (`1`, `0.6`, `0.60`).
 - Removing a sample that a gallery image prints opens dialog `Remove <label>?` with `Remove sample`.
 - On phones the form is a sheet, still `dialog "Add sample"`, and the proof mockup opens a `Proof mockup` screen.

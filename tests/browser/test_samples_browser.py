@@ -7,6 +7,7 @@ review screenshots at 1280x800 (`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it is opt-in
 from __future__ import annotations
 
 import io
+import itertools
 import os
 import threading
 from datetime import UTC, datetime, timedelta
@@ -28,7 +29,6 @@ from etsy_listings.core.orders.samples import list_samples
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
-from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
 from tests.support.orders import (
     BOARD,
@@ -37,7 +37,7 @@ from tests.support.orders import (
     seed_custom_orders,
     use_folded_shirt_photos,
 )
-from tests.support.t3 import LINK, T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
+from tests.support.t3 import LINK, DesignAgent, key_design, turn_finished
 
 pytestmark = pytest.mark.browser
 
@@ -107,20 +107,20 @@ def app_options(agent_may_finish: threading.Event) -> dict[str, Any]:
                 for model in ("nano-banana-2.1", "gpt-image-2"):
                     said = AgentVersion(model, "Likeness kept")
                     add_version(workspace, run, key_design(), said, sample=sample.id)
-            return t3_completed({"summary": "Proofs for the sample.", "spend": 0.08})
+            return turn_finished({"summary": "Proofs for the sample.", "spend": 0.08})
 
         def untouched(_run: str) -> Any:
             """The seeded orders' runs, which this test leaves alone."""
-            return t3_completed({"summary": "Nothing saved."})
+            return turn_finished({"summary": "Nothing saved."})
 
         jobs = {"samples": make_samples, "generate": untouched, "photo-check": untouched}
-        agent = DesignAgent(jobs)
-        host = ScriptedCliHost(
-            installed={"t3": T3_PATH},
-            managed={("thread", "start"): agent},
-            runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
+        agent = DesignAgent(workspace, jobs)
+        runs = DesignRuns(
+            workspace,
+            T3Client(agent.host()),
+            delays=lambda: itertools.repeat(0.05),
+            idle_grace=0,
         )
-        runs = DesignRuns(workspace, T3Client(host))
         return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
 
     return {"clients": FakeClients().factories(), "timed_jobs": timed_jobs}
@@ -148,7 +148,7 @@ def test_a_sample_added_then_generated_shows_its_proofs(
     strip.get_by_role("option", name="Golden, BISCUIT").get_by_text("Not run").wait_for()
     dock.get_by_role("button", name="Generate").click()
     dock.get_by_role("status").filter(has_text="1 × 2 proofs").wait_for()
-    # Once the app finds the run's T3 thread, its session opens while the run works.
+    # Once the run's turn has started the listing's T3 thread, Agent session links it.
     session = dock.get_by_role("link", name="Agent session")
     session.wait_for(timeout=20_000)
     assert session.get_attribute("href") == LINK

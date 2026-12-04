@@ -123,8 +123,10 @@ media:                  # the Listing Images gallery, as for any listing
   samples' own mockups (`core/imaging/cutout.printable`, cached under
   `.cache/mockup-cutouts/`), at the mockup's saved position. It is optional:
   a stock listing ignores it, and a listing switched back to one design file
-  keeps it unused. Proof ids restart with each samples run, so the editor's
-  preview URL also carries the proof's `made_at`.
+  keeps it unused. A sample's new proof from a model replaces its proof from the
+  same model under the same id (`s1/v1`), so a mockup that prints it follows
+  the new proof; the editor's preview URL also carries the proof's `made_at`, so
+  it loads again (*Samples' proofs*).
 
 The editor's tab type comes from the backend `IssueTab` Literal
 (`server/api/schemas.py`, mirrored in `core/config/listing_validation.py`), so
@@ -398,7 +400,7 @@ backup or restore pauses it. See
 | `etsy_receipts` | hour | Intake of new paid receipts on custom listings; cancellations |
 | `printify_orders` | hour | Printify status (approved, in production, shipped); tracking push |
 | `deadlines` | 10 min | Reminders and print-anyway at the stated hours |
-| `design_runs` | 1 min | Starts queued runs up to the concurrency limit; times out stuck ones |
+| `design_runs` | 1 min | Starts queued runs up to the concurrency limit; times out stuck ones; closes seller sessions idle for an hour or whose buyer approved |
 | `print_files` | 1 min | Steps 1 to 4 of *Print files and fulfilment* for approved and finishing orders, and cancelling the Printify orders of cancelled ones (plan PRs 16, 17) |
 | `blocked_retry` | hour | Retries runs blocked because T3 wasn't running |
 | `retention` | day | The 90-day sweep (below) |
@@ -452,68 +454,119 @@ Design work runs as T3 Code agent sessions of one skill,
 | `samples` | *Generate* on the Customisation tab | Versions for each sample on the listing |
 
 Classifying through the agent keeps every model call in one place with one
-log: each classification is a T3 thread the seller can open. The app applies
+log: each classification is a turn in the order's T3 thread, which the seller
+can open. The app applies
 the result through the transition table; a wrong classification is fixed with
 "Not right?", which re-runs the transition, not the agent.
 
-### Starting a run
+### Threads and turns
+
+Revised 2026-12-04 (seller): one T3 thread per order and one per custom listing's
+samples, in place of one thread per run.
+
+- **One thread per order** holds all its agent work: the photo check, generate,
+  edit, print-file and classify jobs. **One thread per custom listing** holds
+  all its samples work. An order or listing with no agent job has no thread.
+- The owner's thread is `thread.json` in its runs folder
+  (`orders/<receipt>/runs/thread.json`, `listings/<name>/samples/runs/thread.json`):
+  the thread id, its link and when it started, written under the owner's lock.
+  An order or listing from before this has none; the first job that needs one
+  adopts its newest run's thread and saves it. Older runs keep their own
+  `thread_id` and `link`, so their timeline entries still open the thread they
+  ran in.
+- The order page and the samples panel show **Open agent session** (samples:
+  **Agent session**) as a plain link to that thread once it exists. Neither
+  starts anything.
 
 `core/clients/t3.py` wraps the `t3` CLI through the injected `CliHost`, as
-AGENTS.md requires for external commands:
+AGENTS.md requires for external commands. The owner's first job starts its
+thread; every later job is sent into it:
 
 ```
-t3 thread start <project> - --provider <id> --model <slug> --option <k=v> \
-  --output-schema design-run.schema.json --wait --json < brief.txt
+t3 thread start <project> - --title "<owner>" --provider <id> --model <slug> \
+  --option <k=v> --json < brief.txt
+t3 thread send <thread> - --json < brief.txt
 ```
 
-The brief is short: the order (or listing) id, the job, the run id, and the
-notes the seller typed. Everything else the skill
-reads from the workspace and from `etsy-listings design context`. Exit 0
-returns output matching the schema; exit 1 is a failed run; exit 2 means the
-agent stopped to ask, which the app shows on the order with an *Open agent
-session* link. T3 not running fails within a second with exit 1 and a known
-message, which puts the order in `blocked` with "Start T3 Code"; the
-`blocked_retry` job tries again hourly.
+Neither waits: `start` prints the new `threadId`, and `send` queues the brief
+as the thread's next turn when it is busy ("nothing is interrupted"), so a
+classification can wait behind design work. `t3 thread show <thread> --json`
+gives the link and the thread's state: `thread.activeRunId` is set while a turn
+runs and `null` once the thread is idle. T3 not running fails within a second
+with exit 1 and a known message, which puts the order in `blocked` with "Start
+T3 Code"; the `blocked_retry` job tries again hourly.
 
-`core/application/orders/design_runs.py` owns a queue: runs wait in
-`queued`, start when fewer than `max_concurrent` are running, and are stopped
-after `timeout_minutes` (the host kills the process tree). The queue is
-rebuilt from the order folders at startup, so a restart re-queues runs that
-were in flight. Every rewrite of a `run.json` reads and writes it under the
-owner's lock (the order's, or the listing's for a samples run), so a version
-or log line the agent added meanwhile is never lost.
+**Runs are turns.** Each job the app sends is one turn, the app's brief and the
+agent's answer, and keeps its `RunRecord` (`core/orders/runs.py`): its caps,
+its timeline entry and its end handling. The brief is short: the order (or
+listing), the job, the run id, the notes the seller typed, and the REPO and
+server lines after it (`t3_project.run_host_words`), on every turn alike.
+Everything else the skill reads from `etsy-listings design context`, which it
+reads again at the start of every turn, the seller's included, so a brief or
+sample edited in the app needs no message to the thread.
 
-`thread start --wait` prints the thread only when the run ends, so each run
-starts with a `--title` unique to that start ("Design run <id> (<job>) <start
-time>") and the T3 client looks it up in `t3 thread list --project <project>
---json` (an array, newest first, of `threadId`, `title`, `link` and more) every
-3 seconds for the first minute, then every 15, until it shows or the run ends.
-The run's `thread_id` and `link` are saved as soon as it shows, with a silent
-`changed` event so open order pages reload, and the order's Next card and the
-samples panel offer **Open agent session** while the run works. The thread the
-run ends with wins; a run that ends without one (timed out, cancelled) keeps
-the one found.
+The agent ends each app turn with `etsy-listings design finish <run>
+--summary …`, which carries what the run's output used to: `--spend`, and
+`--photo-problem` for the photo check, `--classification` and
+`--change-notes` for classify. The server ends the run there, under the
+owner's lock: it records the end, appends the timeline entry and moves the
+order on, as a finished process did before. While the run is `running`, the
+queue's thread for it polls `thread show`. A thread idle for a short grace
+period (a minute) with the run still `running` does not end the run: an agent
+ends its turn while a render runs and comes back to it when the render is done
+(a real run did exactly this on 2026-12-04), so the run only gets one line
+saying it is still open. Past `timeout_minutes` it ends `timed_out`, which is
+also what ends a turn whose agent never comes back; `t3` still cannot stop a
+thread, so the turn is left to finish in T3 Code.
 
-A run that stopped to ask (exit 2) and has had no answer for 4 hours (no write
-from its T3 thread since) is ended `timed_out` by the `design_runs` job: its
-order is blocked with cause `run_failed` and the timeline says "Stopped: the
-design agent's question went unanswered for 4 hours"; a classify run warns
-instead, as a failed one does. `t3 thread` has no stop or interrupt command
-(T3 Code 0.1.12-nightly: `list`, `start`, `send`, `show`), so its thread is
-left for the seller.
+**Asking.** When the agent needs the seller, it ends the turn with
+`etsy-listings design finish <run> --asking "<question>"`. The run goes to
+`asking` and the order's timeline shows the question. The seller answers in the
+thread, and the agent carries on in the same run, with the same budget and
+version cap, until it calls `finish` again (or `--asking` again with the next
+question). A question with no answer for 4 hours (no write since) is ended
+`timed_out` by the `design_runs` job: the order is blocked with cause
+`run_failed` and the timeline says "Stopped: the design agent's question went
+unanswered for 4 hours"; a classify run warns instead, as a failed one does.
+The order page's **Finish** on a resumed run stays, for a run the agent never
+finished.
 
-A restart or a timeout still leaves the T3 agent running, so a run queued again
-can have two agents on one order. Adopting the old thread instead needs a way
-to read its result: `thread start` without `--wait` returns the thread id, but
-`thread show --json` gives the thread's `status` and its messages' text, not
-the `--output-schema` output, and has no `--wait`. This stays open until `t3`
-can stop a thread or hand back a finished run's output.
+**Seller sessions.** When the seller writes in the thread directly and the
+agent needs to change something (add a version, a log line, a print file) with
+no run open for it, the agent opens a session with `etsy-listings design session
+<receipt|listing>`, which prints the new run's id. A session is a run in the
+`interactive` state, job `session` (`samples` for a listing's), spanning as
+many turns as it needs:
+
+- It closes when the app sends its next job into that thread, when the buyer
+  approves (orders), or after 1 hour with no writes; the `design_runs` job
+  closes the last two. Each session gets one timeline entry when it closes,
+  with the versions it added and its total cost (its `ledger.jsonl`).
+- Its budget is the shop's per-run spend cap, `custom_designs.budget`. Once its
+  ledger is past it, the server refuses its writes; the agent tells the
+  seller, and opens a fresh session if they say to carry on. A session has no
+  version cap (`max_versions` is unset); app turns keep theirs.
+- `session` answers an open session's id when the owner already has one.
+
+**First proof.** Any run's first version, a session's included, moves an order
+waiting in `generating` to `awaiting_review` (Proof ready) at once, through
+`run_finished`, with that version current, as a generate run's end did. The run
+carries on; its own end then leaves the status as it is.
+
+`core/application/orders/design_runs.py` owns the queue: runs wait in
+`queued`, start when fewer than `max_concurrent` are running, and each running
+run has a thread here that sends its turn and watches it. The queue is rebuilt
+from the owner folders at startup: a run left `running` whose turn was sent
+(`sent_at`) is watched again, not sent twice; one whose turn was never sent is
+queued again. Every rewrite of a `run.json` reads and writes it under the
+owner's lock (the order's, or the listing's for a samples run), so a version or
+log line the agent added meanwhile is never lost.
 
 Order runs and samples runs share one record, `RunRecord` in
 `core/orders/runs.py`. The caps the server enforces (`max_versions`,
-`allowed_models`, and the budget a retry reuses) live in its `run.json`;
-`budget.json` is the skill's copy, which the agent could write, and the server
-never reads its caps from it.
+`allowed_models`, `max_spend` for sessions, and the budget a retry reuses) live
+in its `run.json`; `budget.json` is the skill's copy, which the agent could
+write, and the server never reads its caps from it.
 
 ### What the agent can call
 
@@ -527,9 +580,28 @@ running server, so the server stays the only writer (locks are per process):
 | `etsy-listings design add-version <run> <image> --model … --verdict … [--warning …]` | Saves a version, re-runs the checks server-side, refuses past the version cap or a model the listing doesn't allow |
 | `etsy-listings design log <run> <text>` | Adds a line to the run's timeline step |
 | `etsy-listings design print-file <run> <image>` | Override: supplies a hand-made print file instead of the app's |
+| `etsy-listings design finish <run> --summary … [--spend …] [--photo-problem …] [--classification … --change-notes …]` | Ends the app's turn: the run's end, its timeline entry and the order's next step |
+| `etsy-listings design finish <run> --asking "<question>"` | Ends the turn to ask the seller; the run waits in `asking` and the seller's answer continues it |
+| `etsy-listings design session <receipt\|listing>` | Opens a seller session (or answers the open one) and prints its run id |
 
-They map to `/api/design-runs/{run}/…` endpoints. There is no command to
-change status, send a message or touch Printify.
+They map to `/api/design-runs/{run}/…` endpoints, and `session` to
+`POST /api/design-runs/sessions`. There is no command to change status, send a
+message or touch Printify.
+
+### Samples' proofs
+
+A sample keeps one proof per model, `samples/<id>/proofs/<proof>.png` with its
+entry in `sample.json`. A new proof for a sample replaces that sample's proof
+from the same model and keeps its id (`s1/v1`), so a listing mockup that prints
+`samples/<id>/proofs/<proof>.png` follows it with no change. A proof from a
+model the sample has none from gets the next id. The replaced image and its
+entry move to `samples/<id>/proofs/history/<proof>-<when>.png` and `.json`,
+with when it was replaced and by which run; nothing in the UI shows the
+history. **Generate** also moves the proofs of models no longer on the
+listing's proof rows to the history. A proof is refused when its sample was
+saved after the run last read `design context`, since it would show the old
+inputs. **Edit inputs** moves the sample's proofs to the history too, and the
+sample shows Not run until its next proof. Order versions keep adding (`v1`, `v2`, …) and are never replaced.
 
 ### Providers and budgets
 
@@ -630,7 +702,7 @@ blocked order keeps the failed checks (`BlockedReason.problems`) and offers:
 | Action | Route | Does |
 |---|---|---|
 | Supply a print file | `POST /api/orders/{receipt}/print-file` | Saves the PNG for the approved version and runs step 3 at once; step 4 follows when it passes |
-| Fix with an agent | `POST /api/orders/{receipt}/print-file-session` | A `print-file` T3 session, allowed after the design is settled for this cause only. It can supply a print file and nothing else, and its file is checked at once; it closes once the order leaves Blocked |
+| Fix with an agent | `POST /api/orders/{receipt}/print-file-run` | Queues a `print-file` job into the order's thread, allowed after the design is settled for this cause only. It can supply a print file and nothing else, and its file is checked at once |
 | Print anyway | `POST /api/orders/{receipt}/print-anyway` | Sends the failing file to step 4 as it is; the timeline records the override with the checks it failed |
 
 The upscaler has no CPU mode (upscaler-spike.md): on a machine without a working
@@ -712,7 +784,7 @@ leaves the backups within one retention cycle. See
 | `server/api/orders.py`, `design_runs.py`, `extension.py` | Routers |
 | `cli/design.py` | The agent's `etsy-listings design` commands |
 | `src/browser-extension/chrome/` | The extension |
-| `.claude/skills/custom-order-design/` | The design skill, its Kie helper and the output schema |
+| `.claude/skills/custom-order-design/` | The design skill and its Kie helper |
 
 ## ADRs
 

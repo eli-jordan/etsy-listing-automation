@@ -17,17 +17,39 @@ from etsy_listings.core.application.orders.agent_api import (
     PrintFileSaved,
     RunContext,
 )
+from etsy_listings.core.application.orders.design_runs import TurnEnd
 from etsy_listings.core.orders.model import Version
 from etsy_listings.core.orders.runs import RunLogLine
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
-from etsy_listings.server.api.schemas import DesignRunLogRequest
+from etsy_listings.server.api.schemas import (
+    DesignRunFinishRequest,
+    DesignRunLogRequest,
+    DesignSessionOpened,
+    DesignSessionRequest,
+)
 
 router = APIRouter(prefix="/api/design-runs", tags=["design-runs"])
 
 _MISSING = {404: "No such design run"}
 _UNREADABLE = {422: "The file is not an image the app can read"}
 _ENDED = {409: "The run has ended: it is neither running nor stopped to ask"}
+
+
+@router.post(
+    "/sessions",
+    status_code=201,
+    responses=refusals(
+        {
+            404: "No such order or listing",
+            409: "The order is settled, or the listing isn't custom or has no samples",
+        }
+    ),
+)
+def open_session(request: Request, body: DesignSessionRequest) -> DesignSessionOpened:
+    """``design session``: the owner's open seller session, or a new one."""
+    record = agent_api.open_session(app_state.workspace(request), body.owner.strip())
+    return DesignSessionOpened(run=record.id)
 
 
 @router.get("/{run}/context", responses=refusals(_MISSING))
@@ -106,3 +128,21 @@ def save_photo_check(
     applies them."""
     data = None if image is None else image.file.read()
     return agent_api.photo_crop(app_state.workspace(request), run, data, problem)
+
+
+@router.post(
+    "/{run}/finish",
+    status_code=204,
+    responses=refusals(
+        _MISSING
+        | {
+            409: "The run has ended already, or is a seller session",
+            422: "No summary (or question), or a classification on a run that isn't classify",
+        }
+    ),
+)
+def finish_turn(request: Request, run: str, body: DesignRunFinishRequest) -> None:
+    """End the app's turn: the run's end, its timeline entry and the order's next step, or
+    with ``asking``, a question that waits on the seller's answer in the thread."""
+    said = TurnEnd(**body.model_dump())
+    agent_api.finish(app_state.workspace(request), run, said)

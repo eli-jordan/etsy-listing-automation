@@ -70,7 +70,15 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str]) -> int:
     # The cygwin pty's stdout is cp1252: echoed app output (Typer's box drawing) would not encode.
     sys.stdout.reconfigure(errors="replace")  # type: ignore[union-attr]  # -- a TextIOWrapper at runtime
+    child: list[str] | None = None
+    if argv[:1] == ["cli"] and "--" in argv:
+        # Everything after `--` is etsy-listings' own; before it, verify.py's options (`--run`,
+        # `--stdin`) wherever they sit, which a REMAINDER right after NAME would swallow.
+        cut = argv.index("--")
+        argv, child = argv[:cut], argv[cut + 1 :]
     args = parser().parse_args(argv)
+    if child is not None:
+        args.args = child
     try:
         return commands.dispatch(args)
     except RefusedError as refused:

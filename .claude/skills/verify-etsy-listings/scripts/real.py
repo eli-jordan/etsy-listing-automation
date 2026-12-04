@@ -22,7 +22,6 @@ import re
 import shutil
 import subprocess
 import sys
-import threading
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -71,9 +70,10 @@ DRAFT_STATES = frozenset({"draft", "edit"})
 T3_TITLE = "verify-etsy-listings {run} (safe to remove)"
 PRINT_DESIGN = "verify-print-size"
 HELD_RECEIPT = RECEIPTS["Generating"]
-HOLD_SECONDS = 6 * 3600
 PRINT_DESIGN_SIZE = (4200, 4800)
 SAMPLE = "s1"
+SAMPLE_PHOTO = REPO / "src/ui/design/assets/custom-orders/pet-french-bulldog.jpg"
+"""The seeded sample's pet photo: the design board's, a photo the design agent can draw."""
 """Sample ids are `s<number>`; the app skips any other folder."""
 SAMPLE_PROOF_SIZE = (1856, 2304)
 CUSTOM_TITLE = "verify-etsy-listings custom test draft - safe to delete"
@@ -122,9 +122,17 @@ def prepare_custom_listing(root: Path, listing: str) -> None:
     mockup prints (a custom listing's mockups show a sample, not a design file)."""
     from tests.support.builders import write_sample  # noqa: PLC0415 -- real runs only
 
-    write_sample(root, SAMPLE, proofs={"v1": ("2026-12-03T09:00:00Z", (0, 0, 0))}, listing=listing)
-    proof = root / "listings" / listing / "samples" / SAMPLE / "proofs" / "v1.png"
-    _print_size_art(SAMPLE_PROOF_SIZE, background=(0, 255, 0, 255)).save(proof)
+    folder = write_sample(
+        root, SAMPLE, proofs={"v1": ("2026-12-03T09:00:00Z", (0, 0, 0))}, listing=listing
+    )
+    _print_size_art(SAMPLE_PROOF_SIZE, background=(0, 255, 0, 255)).save(
+        folder / "proofs" / "v1.png"
+    )
+    # Answered as a seller's sample is, so a real Generate has a subject to draw.
+    shutil.copyfile(SAMPLE_PHOTO, folder / SAMPLE_PHOTO.name)
+    record = json.loads((folder / "sample.json").read_bytes())
+    record.update(label="Biscuit", answers={"photo": SAMPLE_PHOTO.name, "name": "BISCUIT"})
+    (folder / "sample.json").write_bytes(json.dumps(record).encode())
     path = root / "listings" / listing / "listing.yaml"
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
     document["prices"] = dict.fromkeys(_profile_sizes(root, document), TEST_PRICE)
@@ -318,25 +326,43 @@ class ReceiptGuard(_Passthrough):
 
 
 class SpendCappedHost(LocalCliHost):
-    """The real ``t3``, refusing to start a design run once the run's spend reaches the cap,
-    and never starting the seeded Generating order's run: only a run someone asks for spends."""
+    """The real ``t3``, refusing to start or send a design-run turn once the run's spend
+    reaches the cap, and never giving T3 the seeded Generating order's turn: only a run someone
+    asks for spends. Every order (and listing's samples) has one thread; ``thread start``
+    opens it with the first turn and ``thread send`` adds each later one."""
 
     def __init__(self, root: Path) -> None:
         self._root = root
 
-    def run_managed(self, argv: Any, **kwargs: Any) -> Any:
-        if list(argv[1:3]) == ["thread", "start"]:
-            self._refuse_unasked(str(kwargs.get("input_text", "")))
+    def run(self, argv: Any, **kwargs: Any) -> Any:
+        verb = list(argv[1:3])
+        if verb in (["thread", "start"], ["thread", "send"]):
+            brief = str(kwargs.get("input_text") or "")
+            if _held(brief):
+                # T3 never sees it: the order's "thread" stays busy, so the order stays
+                # Generating until the run's own time limit ends it.
+                return _completed(argv, {"threadId": HELD_THREAD, "runId": "held"})
             if spend(self._root) >= SPEND_CAP:
                 spent = spend(self._root)
-                raise refuse(f"a design run: this run has spent ${spent} of ${SPEND_CAP}")
-        return super().run_managed(argv, **kwargs)
+                message = f"{refuse(f'a design run: this run has spent ${spent} of ${SPEND_CAP}')}"
+                return subprocess.CompletedProcess(list(argv), 1, "", message)
+        if verb == ["thread", "show"] and HELD_THREAD in argv:
+            held = {"threadId": HELD_THREAD, "status": "running", "activeRunId": "held"}
+            return _completed(argv, {"thread": held, "messages": [], "error": None})
+        return super().run(argv, **kwargs)
 
-    def _refuse_unasked(self, brief: str) -> None:
-        run = re.search(r"^Run: (\S+)$", brief, re.MULTILINE)
-        if run and run.group(1).startswith(f"{HELD_RECEIPT}-"):
-            threading.Event().wait(HOLD_SECONDS)
-            raise refuse("the seeded Generating order's run, held so the status stays shown")
+
+HELD_THREAD = "verify-etsy-listings-held"
+"""The thread id the seeded Generating order's turn is given instead of a real one."""
+
+
+def _held(brief: str) -> bool:
+    run = re.search(r"^Run: (\S+)$", brief, re.MULTILINE)
+    return bool(run and run.group(1).startswith(f"{HELD_RECEIPT}-"))
+
+
+def _completed(argv: Any, payload: dict[str, Any]) -> subprocess.CompletedProcess[str]:
+    return subprocess.CompletedProcess(list(argv), 0, json.dumps(payload), "")
 
 
 def spend(root: Path) -> Decimal:

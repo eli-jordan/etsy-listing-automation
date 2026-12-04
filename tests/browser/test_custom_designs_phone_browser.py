@@ -6,6 +6,7 @@ screenshots (`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it is opt-in: `uv run pytest -m
 
 from __future__ import annotations
 
+import itertools
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -28,7 +29,6 @@ from tests.browser.conftest import DEFAULT_TIMEOUT_MS
 from tests.browser.test_samples_browser import _board_samples
 from tests.support import orders
 from tests.support.builders import FIXTURE_LISTING, edit_listing
-from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
 from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT, assert_mobile_page_fits
 from tests.support.orders import (
@@ -38,7 +38,7 @@ from tests.support.orders import (
     seed_custom_orders,
     use_folded_shirt_photos,
 )
-from tests.support.t3 import T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
+from tests.support.t3 import DesignAgent, key_design, turn_finished
 
 pytestmark = pytest.mark.browser
 
@@ -101,18 +101,20 @@ def app_options() -> dict[str, Any]:
     def timed_jobs(workspace: Workspace, _clients: ClientFactories) -> tuple[TimedJob, ...]:
         def edit(run: str) -> Any:
             add_version(workspace, run, key_design(), AgentVersion("nano-banana-2.1", "Greener"))
-            return t3_completed({"summary": "Eyes greener; the rest kept.", "spend": 0.03})
+            return turn_finished({"summary": "Eyes greener; the rest kept.", "spend": 0.03})
 
         def untouched(_run: str) -> Any:
-            return t3_completed({"summary": "Nothing saved."})
+            return turn_finished({"summary": "Nothing saved."})
 
-        agent = DesignAgent({"edit": edit, "generate": untouched, "photo-check": untouched})
-        host = ScriptedCliHost(
-            installed={"t3": T3_PATH},
-            managed={("thread", "start"): agent},
-            runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
+        agent = DesignAgent(
+            workspace, {"edit": edit, "generate": untouched, "photo-check": untouched}
         )
-        runs = DesignRuns(workspace, T3Client(host))
+        runs = DesignRuns(
+            workspace,
+            T3Client(agent.host()),
+            delays=lambda: itertools.repeat(0.05),
+            idle_grace=0,
+        )
         return (TimedJob("design_runs", timedelta(seconds=0.5), runs.tick, label="Design runs"),)
 
     return {"clients": FakeClients().factories(), "timed_jobs": timed_jobs}
