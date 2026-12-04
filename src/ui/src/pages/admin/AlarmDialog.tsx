@@ -2,7 +2,7 @@ import { WarningOctagonIcon } from "@phosphor-icons/react/dist/csr/WarningOctago
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { type ReactNode, useRef } from "react";
 import { SheetGrabber } from "../../phone/SheetGrabber";
-import { useModalKeys } from "./useModalKeys";
+import { useModalKeys } from "../../components/useModalKeys";
 
 /** The caller moves focus in. */
 export function AlarmDialog({

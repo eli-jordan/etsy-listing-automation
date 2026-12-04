@@ -4,7 +4,7 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
 import { listingDesign, mockupPreviewUrl } from "../../../api/mockupPreviews";
 import {
@@ -45,12 +45,16 @@ export function SamplesPanel({
   custom,
   colours,
   media = [],
+  onSamples,
 }: {
   listing: string;
   custom: CustomListing;
   colours: string[];
   /** The listing's gallery, whose mockups each print a sample's proof. */
   media?: readonly MediaEntry[];
+  /** The samples as each load, save, removal or run's poll leaves them: the tab's proof
+   * mockup previews the first proof. */
+  onSamples?: (samples: readonly Sample[]) => void;
 }) {
   const [page, setPage] = useState<SamplesPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +93,15 @@ export function SamplesPanel({
   }, [listing]);
 
   const colour = useProofColour(custom.proof_mockup?.template, colours);
+
+  const report = useRef(onSamples);
+  useEffect(() => {
+    report.current = onSamples;
+  }, [onSamples]);
+  const loadedSamples = page?.samples;
+  useEffect(() => {
+    if (loadedSamples !== undefined) report.current?.(loadedSamples);
+  }, [loadedSamples]);
 
   // The run's proofs land while it works, and nothing pushes them: look again meanwhile,
   // leaving any error on show.

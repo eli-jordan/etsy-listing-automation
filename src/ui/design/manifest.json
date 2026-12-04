@@ -72,7 +72,7 @@
     {
       "name": "chrome-extension",
       "title": "Chrome extension",
-      "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state, for the seller to pick."
+      "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state; B (tray) won on 2026-12-03 and ships in PR 41."
     },
     {
       "name": "custom-designs",
@@ -128,6 +128,11 @@
       "name": "deploy-open-etsy",
       "title": "Open on Etsy after deploy",
       "description": "Three directions for opening a just-deployed listing on Etsy; A (footer Open on Etsy button) won and is built in ApplyFooter."
+    },
+    {
+      "name": "proof-mockup",
+      "title": "Proof mockup picker",
+      "description": "Three directions for a custom listing's proof mockup row; A (summary row + dialog, with the real MockupPicker inside) won and is built."
     },
     {
       "name": "workspace-backup",
@@ -246,7 +251,7 @@
       "name": "chrome-extension",
       "frames": 27,
       "brief": "design/scenes/chrome-extension/_brief.md",
-      "description": "Studio assist as a reply-box tool - three directions (A popover, B tray, C side sheet) for moving the extension out of Etsy's sidebar; seller choosing",
+      "description": "Studio assist as a reply-box tool - three directions (A popover, B tray, C side sheet); the seller picked B (tray) on 2026-12-03, built in PR 41",
       "note": "**Studio assist in Etsy's reply box: three directions**\n\nWhy: docked under Etsy's order card, the panel sits at the bottom of a long sidebar on the real page. Here it becomes a tool in the reply box.\n\n- **A · Popover** (`a-popover`): an icon with a status dot opens a compact card over the thread, like Etsy's quick replies. Closes on Insert; small callouts carry inserted and sent. Smallest footprint; covers the thread while open.\n- **B · Tray** (`b-tray`): a chip that names the status in words (\"Proof ready\") opens a wide tray inside the reply box, right above the text it fills, and shrinks to a one-line strip after Insert. Cause and effect in one place; costs thread height and lives inside Etsy's reply-box markup, the most fragile place to inject.\n- **C · Side sheet** (`c-sheet`): an \"Assist\" button slides a full-height sheet over Etsy's right sidebar, with stage, next step and a thread log. Never covers the thread or reply box, so it can stay pinned; hides Etsy's order card while open.\n\nStates per direction: ready → inserted → sent (play: Insert, then Send), reply (Marco), extra (Lena, price reply), offline, outdated, closed, popup."
     },
     {
@@ -263,7 +268,7 @@
       "brief": "design/scenes/custom-designs-admin/_brief.md",
       "title": "Custom designs settings",
       "description": "Custom designs settings - three redesigns of Admin → Settings → Custom designs; V3 Tabs picked and clickable (v3-5-prototype), now Orders and Design agent only",
-      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row, now Orders and Design agent only: print files use their defaults and buyer messages moved to [each listing](goto:listing-buyer-messages/prototype). The other frames are the first round, as explored. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
+      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row, now Orders and Design agent only: print files use their defaults and buyer messages moved to [each listing](goto:listing-buyer-messages/prototype). The other frames are the first round, as explored. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker.\n\n**Shipped differently:** the app has no T3 project picker (`t3` has no project list): the card shows the workspace root and its Set up also adds the T3 Code project. Balances show as \"seen in the last run\"."
     },
     {
       "name": "custom-designs-admin-v1",
@@ -578,6 +583,13 @@
       "brief": "design/scenes/multi-artwork-v2/_brief.md",
       "title": "Multi-artwork listings · v2",
       "description": "Multi-artwork listings v2 - Recent designs panel for base slots, plus five mode-switch options (A switch, B link, C in the picker, D linked pair, E dropdown); D won"
+    },
+    {
+      "name": "proof-mockup",
+      "frames": 4,
+      "brief": "design/scenes/proof-mockup/_brief.md",
+      "description": "Three directions for a custom listing's proof mockup row. A won (2026-12-04) and is built, but the dialog holds the real MockupPicker (the Listing Images locator), not this grid.",
+      "note": "**Proof mockup: three directions.** On the left, [today's tab](goto:proof-mockup/current) (a screenshot of `foo`). Every frame is clickable, and every pick updates the sample proofs in the dock.\n\n| | Where you pick | Page height | Trade-off |\n|---|---|---|---|\n| [A · Dialog](goto:proof-mockup/a-dialog) | **Change mockup…** opens a large dialog: a grid of proofs on every template, with preview, colours and size | Shortest: one row like the others | One more click; the order page's Mockup tool already uses a dialog like this, so both match |\n| [B · Strip](goto:proof-mockup/b-strip) | Inline: a scrolling strip of proof thumbnails, and a click picks one | About 330px; position opens inline only when asked | Always visible, but only about 7 templates show at once |\n| [C · Samples](goto:proof-mockup/c-samples) | In the Samples dock: **Proofs shown on ▾** opens a grid showing the sample's own proof | Setup row shrinks to a pointer | You pick where the result shows, but setup lives in two places |\n\nThumbnails print a real proof, not the style reference, because the reference has a solid background."
     },
     {
       "name": "template-cards",
@@ -5336,6 +5348,51 @@
       "title": "Artwork — back to one design",
       "viewport": "laptop",
       "description": "Pressing Link on an unlinked pair asks which design every shirt should print; nothing changes until one is picked."
+    },
+    {
+      "id": "proof-mockup/a-dialog",
+      "file": "design/scenes/proof-mockup/a-dialog.tsx",
+      "kind": "tsx",
+      "scene": "proof-mockup",
+      "note": "**A · Summary row + dialog.** The row matches the others: thumbnail, name, colour coverage, position. **Change mockup…** opens the dialog. Templates are a 4-across grid of real proofs instead of a list of names. Clicking one previews it on the right (colour chips, print size, drag to move), and nothing saves until **Use this mockup**.",
+      "title": "A · Summary row + picker dialog",
+      "viewport": "monitor",
+      "description": "Chosen. Summary row; Change opens a wide dialog. As built, the dialog holds the real MockupPicker rather than this grid.",
+      "variantGroup": "proof-mockup",
+      "variant": "a"
+    },
+    {
+      "id": "proof-mockup/b-strip",
+      "file": "design/scenes/proof-mockup/b-strip.tsx",
+      "kind": "tsx",
+      "scene": "proof-mockup",
+      "note": "**B · Inline strip.** Label pills filter one horizontal strip of proof thumbnails, and a click saves straight away, like a radio button. Templates missing some colours say so (*5 of 8 colours*). Positioning stays hidden behind **Adjust position** under the strip, so the row stays short.",
+      "title": "B · Inline template strip",
+      "viewport": "monitor",
+      "description": "Every template as a proof thumbnail in one scrolling strip; a click picks it. Position opens inline under the strip only when asked.",
+      "variantGroup": "proof-mockup",
+      "variant": "b"
+    },
+    {
+      "id": "proof-mockup/c-samples",
+      "file": "design/scenes/proof-mockup/c-samples.tsx",
+      "kind": "tsx",
+      "scene": "proof-mockup",
+      "note": "**C · Chosen from the samples.** The picker moves to the top of the Samples dock as **Proofs shown on ▾**. The grid shows Pug's actual proof on each template, and every sample re-renders when you pick. **Adjust position** works on that same proof. The setup sheet keeps a one-line pointer, so Outputs still lists it.",
+      "title": "C · Chosen from the samples",
+      "viewport": "monitor",
+      "description": "The proof mockup moves into the Samples dock: a 'Proofs shown on' picker whose grid previews the sample's own proof; the setup keeps a one-line pointer.",
+      "variantGroup": "proof-mockup",
+      "variant": "c"
+    },
+    {
+      "id": "proof-mockup/current",
+      "file": "design/scenes/proof-mockup/current.tsx",
+      "kind": "tsx",
+      "scene": "proof-mockup",
+      "title": "Today · Customisation tab",
+      "viewport": "monitor",
+      "description": "Screenshot of the live Customisation tab (listing foo, 2026-12-04): the full template locator makes the page 3,500px tall."
     },
     {
       "id": "template-cards/card",

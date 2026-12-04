@@ -190,6 +190,29 @@ describe("the picker in listing mode", () => {
     expect(onChange).toHaveBeenLastCalledWith({ template: "porch", position: null });
   });
 
+  it("picks a template on click, with no Use button, when it selects on click", async () => {
+    const onChange = vi.fn();
+    render(
+      <MockupPicker
+        mode="listing"
+        selectOnClick
+        colours={LISTING_COLOURS}
+        design={DESIGN}
+        value={{ template: "folded" }}
+        onChange={onChange}
+      />,
+    );
+    const porch = await openRow("porch");
+
+    expect(onChange).toHaveBeenLastCalledWith({ template: "porch", position: null });
+    expect(within(porch).queryByRole("button", { name: "Use as proof mockup" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Use as proof mockup" })).toBeNull();
+
+    onChange.mockClear();
+    await openRow("fence");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("says when a template has no photo in any colour the listing sells", async () => {
     listing({ template: "folded" });
     const fence = await openRow("fence");

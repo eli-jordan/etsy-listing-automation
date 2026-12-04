@@ -418,15 +418,27 @@ The same model can appear twice.
 
 #### Proof mockup
 
-The template and position every order's proof starts from, using
-`MockupPicker`:
+The template and position every order's proof starts from. The row is a
+summary like the rows above it: the template printing the first sample's first
+proof (the first sample that has one), or the style reference until a sample
+has a proof, in the colour samples are shown in. Beside it are the template's
+name, "Shown on Pug's proof, in the colour each buyer ordered · default
+position" (or "the style reference", "position adjusted") and **Change
+mockup…**. With no proof mockup yet it says so and offers **Choose a mockup…**;
+with neither a sample proof nor a style reference it asks for one first.
+
+**Change mockup…** opens `MockupPicker` in a wide dialog over the page, the
+same dialog the order page's Mockup tool uses, previewing the same design as
+the row. Clicking a template picks it (the dialog shows no **Use as proof
+mockup**), and **Adjust position** moves it. Only **Use this mockup** saves;
+**Cancel**, the close button, Escape or the backdrop leave the proof mockup as
+it was. In the picker:
 
 - **Template list:** the app's label search, "N of M templates" and the
   template list. A template's colour chips preview it in that colour. A colour
   with no photo is struck through, and its note says that orders in that
   colour fall back to the next template that has one.
-- **Choosing:** **Use as proof mockup** picks another template, and the chosen
-  one carries **Proof default**.
+- **Choosing:** the picked template carries **Proof default**.
 - **Preview:** the preview with **Adjust position** and **Reset to template**.
 
 ### Samples
@@ -563,8 +575,8 @@ explains that the Etsy extension sends it from Chrome on the computer.
 Approve in Printify, Track, Retry now and Make it anyway work as on desktop.
 
 **Customisation upright** follows the desktop order: Inputs, Outputs, then
-Samples. Proof mockup is a summary whose **Change template or position** opens
-the picker in a sheet. Each sample's proofs stack one per row, and Add sample
+Samples. Proof mockup is the same summary, and **Change mockup…** opens the
+picker in a full-screen sheet instead of the dialog. Each sample's proofs stack one per row, and Add sample
 is a full-screen sheet.
 
 ![Customisation on a phone](screenshots/phone-customisation.png)
