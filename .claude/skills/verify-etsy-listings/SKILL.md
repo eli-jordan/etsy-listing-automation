@@ -61,7 +61,7 @@ It goes through these steps in order:
 
 1. It rebuilds `src/ui/dist` when it is missing or older than `src/ui`, and stamps the build.
 2. It copies `tests/fixtures/workspace` to `<runs>/<run>/workspace` and seeds it (`scripts/seed.py`). [features/README.md](features/README.md) lists the seed.
-3. A real run takes the run lock, copies the live config and sign-in, gives `take-a-hike-classic` a print-size synthetic design and `take-a-hike` a print-size sample (`s1`) so both can deploy as drafts, and adds a T3 project titled `verify-etsy-listings <run> (safe to remove)`.
+3. A real run takes the run lock, copies the live config and sign-in, gives `take-a-hike-classic` a print-size synthetic design and `take-a-hike` a print-size sample (`s1`, "Biscuit", answered with a pet photo and a name) so both can deploy as drafts and a real Generate has a subject, and adds a T3 project titled `verify-etsy-listings <run> (safe to remove)`.
 4. With `--extension`, it builds Studio assist into `<runs>/<run>/extension` and points the build at the run's app.
 5. It starts the server detached and waits until `/api/health` names the throwaway workspace and `/api/listings` lists both seeded listings, then starts headless Chromium with a DevTools port. A real run leaves its T3 project for Admin's Set up: run `journeys/real_t3_setup.py` before any journey that starts a design run (the others call it when needed).
 

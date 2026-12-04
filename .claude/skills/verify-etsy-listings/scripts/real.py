@@ -72,6 +72,8 @@ PRINT_DESIGN = "verify-print-size"
 HELD_RECEIPT = RECEIPTS["Generating"]
 PRINT_DESIGN_SIZE = (4200, 4800)
 SAMPLE = "s1"
+SAMPLE_PHOTO = REPO / "src/ui/design/assets/custom-orders/pet-french-bulldog.jpg"
+"""The seeded sample's pet photo: the design board's, a photo the design agent can draw."""
 """Sample ids are `s<number>`; the app skips any other folder."""
 SAMPLE_PROOF_SIZE = (1856, 2304)
 CUSTOM_TITLE = "verify-etsy-listings custom test draft - safe to delete"
@@ -120,9 +122,17 @@ def prepare_custom_listing(root: Path, listing: str) -> None:
     mockup prints (a custom listing's mockups show a sample, not a design file)."""
     from tests.support.builders import write_sample  # noqa: PLC0415 -- real runs only
 
-    write_sample(root, SAMPLE, proofs={"v1": ("2026-12-03T09:00:00Z", (0, 0, 0))}, listing=listing)
-    proof = root / "listings" / listing / "samples" / SAMPLE / "proofs" / "v1.png"
-    _print_size_art(SAMPLE_PROOF_SIZE, background=(0, 255, 0, 255)).save(proof)
+    folder = write_sample(
+        root, SAMPLE, proofs={"v1": ("2026-12-03T09:00:00Z", (0, 0, 0))}, listing=listing
+    )
+    _print_size_art(SAMPLE_PROOF_SIZE, background=(0, 255, 0, 255)).save(
+        folder / "proofs" / "v1.png"
+    )
+    # Answered as a seller's sample is, so a real Generate has a subject to draw.
+    shutil.copyfile(SAMPLE_PHOTO, folder / SAMPLE_PHOTO.name)
+    record = json.loads((folder / "sample.json").read_bytes())
+    record.update(label="Biscuit", answers={"photo": SAMPLE_PHOTO.name, "name": "BISCUIT"})
+    (folder / "sample.json").write_bytes(json.dumps(record).encode())
     path = root / "listings" / listing / "listing.yaml"
     document = yaml.safe_load(path.read_text(encoding="utf-8"))
     document["prices"] = dict.fromkeys(_profile_sizes(root, document), TEST_PRICE)
