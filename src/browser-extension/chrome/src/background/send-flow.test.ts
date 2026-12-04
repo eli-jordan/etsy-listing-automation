@@ -64,6 +64,18 @@ describe("capturing a conversation", () => {
     expect(calls.map(([name]) => name)).toEqual(["health", "messages"]);
   });
 
+  it("reports the first message of a conversation that had none as the inserted proof", async () => {
+    const { flow, calls, clock } = setup();
+    clock.t = Date.parse(minute(1)) + 20_000;
+    await flow.insertStarted(RECEIPT, []);
+    await flow.insertEnded(RECEIPT, "proof", true);
+
+    const proof = { ...seller("s9", "Here is the proof"), at: minute(1) };
+    await flow.captured(RECEIPT, [proof]);
+
+    expect(sends(calls)).toMatchObject([{ message_id: "s9", kind: "proof" }]);
+  });
+
   it("keeps a send it couldn't report, to report it next time", async () => {
     const store = memoryStore();
     await sendFlow({ app: fakeApp().app, store }).captured(RECEIPT, [s1]);

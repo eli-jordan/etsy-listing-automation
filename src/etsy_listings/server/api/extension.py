@@ -144,7 +144,9 @@ def _attachments(workspace: Workspace, shown: Panel) -> list[ExtensionAttachment
     order = shown.order
     path = f"versions/{version}.png"
     found = [
-        ExtensionAttachment(role="design", url=f"/api/orders/{order.receipt}/images/{path}/file")
+        ExtensionAttachment(
+            role="design", url=f"/api/orders/{order.receipt}/proof-design/{version}"
+        )
     ]
     mockup = proof_mockup(workspace, order)
     if mockup is not None:

@@ -251,6 +251,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/app-config": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * App Config
+     * @description What the web UI needs to know about the server it runs on.
+     */
+    get: operations["app_config_api_app_config_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/backup": {
     parameters: {
       query?: never;
@@ -799,6 +819,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/design-runs/{run}/edit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Queue Edit
+     * @description ``design edit``: a seller session queues an edit run on the current version; with no
+     *     notes on an extra revision request, it is *Make it anyway*.
+     */
+    post: operations["queue_edit_api_design_runs__run__edit_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/design-runs/{run}/finish": {
     parameters: {
       query?: never;
@@ -814,6 +855,26 @@ export interface paths {
      *     with ``asking``, a question that waits on the seller's answer in the thread.
      */
     post: operations["finish_turn_api_design_runs__run__finish_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/generate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Queue Generate
+     * @description ``design generate``: a seller session queues a generate run, as *Generate anyway* does.
+     */
+    post: operations["queue_generate_api_design_runs__run__generate_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -848,10 +909,31 @@ export interface paths {
     put?: never;
     /**
      * Save Photo Check
-     * @description The photo check's crop, or the sentence the photo request will quote; the run's end
-     *     applies them.
+     * @description The photo check's crop, or the sentence the photo request will quote; a photo check's
+     *     end applies them. From a seller session on an order that needs a photo, a crop accepts the
+     *     photo and queues the generate run, and a problem rewrites the photo request.
      */
     post: operations["save_photo_check_api_design_runs__run__photo_crop_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/pick": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pick
+     * @description ``design pick``: a seller session picks the version the next proof sends.
+     */
+    post: operations["pick_api_design_runs__run__pick_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -872,6 +954,26 @@ export interface paths {
      * @description Override: a hand-made print file instead of the app's upscale and cutout.
      */
     post: operations["supply_print_file_api_design_runs__run__print_file_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/reclassify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reclassify
+     * @description ``design reclassify``: a seller session's *Not right?* on a misread buyer message.
+     */
+    post: operations["reclassify_api_design_runs__run__reclassify_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2315,6 +2417,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/proof-design/{version}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Proof Design Image
+     * @description A version as a proof sends it: its key colour cut out to transparency.
+     */
+    get: operations["proof_design_image_api_orders__receipt__proof_design__version__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders/{receipt}/retry": {
     parameters: {
       query?: never;
@@ -2598,6 +2720,148 @@ export interface paths {
     put?: never;
     /** Mark Seen */
     post: operations["mark_seen_api_runs__run_id__seen_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Overview
+     * @description The fake buyers' conversations, newest first, with their orders' statuses.
+     */
+    get: operations["overview_api_simulator_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator/conversations/mark": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mark
+     * @description Etsy's *Mark Read* and *Mark Unread*, for the inbox's selected rows.
+     */
+    post: operations["mark_api_simulator_conversations_mark_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator/conversations/{receipt}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Conversation
+     * @description One conversation, oldest message first, with its order.
+     */
+    get: operations["conversation_api_simulator_conversations__receipt__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator/conversations/{receipt}/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send Message
+     * @description Either side sends in the conversation. A buyer's message marks it unread, for the
+     *     extension to capture as it would on Etsy.
+     */
+    post: operations["send_message_api_simulator_conversations__receipt__messages_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator/conversations/{receipt}/skip-deadline": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Skip Deadline
+     * @description Moves the order's next reply deadline to now and runs the deadlines job.
+     */
+    post: operations["skip_deadline_api_simulator_conversations__receipt__skip_deadline_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator/listings": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Listings
+     * @description The deployed custom listings a fake buyer can buy.
+     */
+    get: operations["listings_api_simulator_listings_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator/purchases": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Purchase
+     * @description A fake buyer checks out: a paid receipt in the fake Etsy, then intake at once, which
+     *     starts the order's photo check.
+     */
+    post: operations["purchase_api_simulator_purchases_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3340,6 +3604,13 @@ export interface components {
        * @enum {string}
        */
       type: "step";
+    };
+    /** AppConfig */
+    AppConfig: {
+      /** Etsy Url */
+      etsy_url: string;
+      /** Simulator */
+      simulator: boolean;
     };
     /** ApplyRunDetail */
     ApplyRunDetail: {
@@ -4218,6 +4489,40 @@ export interface components {
       /** Photo */
       photo?: string | null;
     };
+    /** Body_purchase_api_simulator_purchases_post */
+    Body_purchase_api_simulator_purchases_post: {
+      /**
+       * Answers
+       * @description JSON object: question id → answer
+       * @default {}
+       */
+      answers: string;
+      /** Buyer */
+      buyer: string;
+      /** Colour */
+      colour: string;
+      /**
+       * Country
+       * @enum {string}
+       */
+      country: "GB" | "US";
+      /** Listing */
+      listing: string;
+      /**
+       * Note
+       * @default
+       */
+      note: string;
+      /** Photo */
+      photo?: string | null;
+      /**
+       * Photo Question
+       * @default
+       */
+      photo_question: string;
+      /** Size */
+      size: string;
+    };
     /** Body_save_attachment_api_extension_attachments_post */
     Body_save_attachment_api_extension_attachments_post: {
       /** Image */
@@ -4235,6 +4540,21 @@ export interface components {
       image?: string | null;
       /** Problem */
       problem?: string | null;
+    };
+    /** Body_send_message_api_simulator_conversations__receipt__messages_post */
+    Body_send_message_api_simulator_conversations__receipt__messages_post: {
+      /** Files */
+      files?: string[] | null;
+      /**
+       * Sender
+       * @enum {string}
+       */
+      sender: "buyer" | "seller";
+      /**
+       * Text
+       * @default
+       */
+      text: string;
     };
     /** Body_supply_print_file_api_design_runs__run__print_file_post */
     Body_supply_print_file_api_design_runs__run__print_file_post: {
@@ -4516,6 +4836,23 @@ export interface components {
       state: "connected" | "not_connected" | "lookup_failed";
     };
     /**
+     * ContextBuyerMessage
+     * @description What the buyer said: the note they left at checkout, then their Etsy messages.
+     */
+    ContextBuyerMessage: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** At Checkout */
+      at_checkout: boolean;
+      /** Id */
+      id: string;
+      /** Text */
+      text: string;
+    };
+    /**
      * ContextRun
      * @description The run as ``design context`` shows it (named apart from the backup's ``RunRecord`` in
      *     the OpenAPI contract).
@@ -4562,6 +4899,48 @@ export interface components {
       id: string;
       /** Label */
       label: string;
+    };
+    /** ConversationDetail */
+    ConversationDetail: {
+      /** Buyer */
+      buyer: string;
+      /** Checkout Note */
+      checkout_note: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Messages */
+      messages: components["schemas"]["SimMessageOut"][];
+      order: components["schemas"]["OrderState"] | null;
+      /** Place */
+      place: string;
+      /** Receipt */
+      receipt: number;
+      /** Unread */
+      unread: boolean;
+    };
+    /** ConversationSummary */
+    ConversationSummary: {
+      /** Buyer */
+      buyer: string;
+      /**
+       * Last At
+       * Format: date-time
+       */
+      last_at: string;
+      /** Last Message */
+      last_message: string | null;
+      /** Last Sender */
+      last_sender: ("buyer" | "seller") | null;
+      order: components["schemas"]["OrderState"] | null;
+      /** Place */
+      place: string;
+      /** Receipt */
+      receipt: number;
+      /** Unread */
+      unread: boolean;
     };
     /** CopyRecord */
     CopyRecord: {
@@ -4770,6 +5149,16 @@ export interface components {
        */
       type: "photo" | "text" | "choice";
     };
+    /** DeadlineSkipped */
+    DeadlineSkipped: {
+      /**
+       * Deadline
+       * @enum {string}
+       */
+      deadline: "reminder" | "print_anyway";
+      /** Ran */
+      ran: boolean;
+    };
     /**
      * Deadlines
      * @description The reply clock a sent proof starts (P5): the reminder is drafted at ``reminder`` and
@@ -4848,6 +5237,31 @@ export interface components {
       /** Style Reference */
       style_reference: boolean;
     };
+    /** DesignOrderState */
+    DesignOrderState: {
+      /** Current Version */
+      current_version: string | null;
+      /** Status */
+      status: string;
+    };
+    /** DesignPickRequest */
+    DesignPickRequest: {
+      /** Version */
+      version: string;
+    };
+    /** DesignReclassifyRequest */
+    DesignReclassifyRequest: {
+      /**
+       * Classification
+       * @enum {string}
+       */
+      classification: "approval" | "changes" | "question" | "note";
+      /**
+       * Message
+       * @description The buyer message's event id, as the timeline names it.
+       */
+      message: string;
+    };
     /**
      * DesignRunFinishRequest
      * @description ``etsy-listings design finish``: the turn's summary and what its job's end applies,
@@ -4886,6 +5300,23 @@ export interface components {
        * @description One line for the run's timeline step.
        */
       text: string;
+    };
+    /** DesignRunQueued */
+    DesignRunQueued: {
+      /**
+       * Run
+       * @description The queued run, which starts as the order's next turn.
+       */
+      run: string;
+    };
+    /** DesignRunRequest */
+    DesignRunRequest: {
+      /**
+       * Notes
+       * @description What the seller asked for, which the run's brief carries.
+       * @default
+       */
+      notes: string;
     };
     /** DesignRunSettings */
     DesignRunSettings: {
@@ -6413,6 +6844,13 @@ export interface components {
       /** Update Available */
       update_available: boolean;
     };
+    /** MarkConversations */
+    MarkConversations: {
+      /** Receipts */
+      receipts: number[];
+      /** Unread */
+      unread: boolean;
+    };
     /**
      * MarketSnapshot
      * @description One listing's latest market research, as the top listings panel reads it back.
@@ -7080,6 +7518,15 @@ export interface components {
        * @default []
        */
       versions: string[];
+    };
+    /** OrderState */
+    OrderState: {
+      /** Print Anyway */
+      print_anyway: string | null;
+      /** Reminder */
+      reminder: string | null;
+      /** Status */
+      status: string;
     };
     /** PanelMessage */
     PanelMessage: {
@@ -7914,6 +8361,13 @@ export interface components {
        */
       stage: "publish";
     };
+    /** Purchased */
+    Purchased: {
+      /** Receipt */
+      receipt: number;
+      /** Taken In */
+      taken_in: boolean;
+    };
     /** ReclassifyRequest */
     ReclassifyRequest: {
       /**
@@ -8201,6 +8655,11 @@ export interface components {
       budget: {
         [key: string]: components["schemas"]["JsonValue"];
       };
+      /**
+       * Buyer Messages
+       * @default []
+       */
+      buyer_messages: components["schemas"]["ContextBuyerMessage"][];
       custom: components["schemas"]["CustomListing"] | null;
       order: components["schemas"]["Order"] | null;
       /** Paths */
@@ -8792,6 +9251,79 @@ export interface components {
        * @description Etsy Payments' currencies, in the order the page offers them.
        */
       supported_currencies: components["schemas"]["CurrencyOption"][];
+    };
+    /** SimFile */
+    SimFile: {
+      /** Name */
+      name: string;
+      /** Url */
+      url: string;
+    };
+    /** SimListing */
+    SimListing: {
+      /** Name */
+      name: string;
+      /** Questions */
+      questions: components["schemas"]["SimQuestion"][];
+      /** Title */
+      title: string;
+      /** Variants */
+      variants: components["schemas"]["SimVariant"][];
+    };
+    /** SimMessageOut */
+    SimMessageOut: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Files */
+      files: components["schemas"]["SimFile"][];
+      /** Id */
+      id: string;
+      /**
+       * Sender
+       * @enum {string}
+       */
+      sender: "buyer" | "seller";
+      /** Text */
+      text: string;
+    };
+    /** SimQuestion */
+    SimQuestion: {
+      /** Id */
+      id: string;
+      /** Label */
+      label: string;
+      /** Max Length */
+      max_length: number | null;
+      /** Options */
+      options: string[];
+      /** Required */
+      required: boolean;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "photo" | "text" | "choice";
+    };
+    /** SimVariant */
+    SimVariant: {
+      /** Colour */
+      colour: string;
+      /** Size */
+      size: string;
+    };
+    /** SimulatorOverview */
+    SimulatorOverview: {
+      /** Conversations */
+      conversations: components["schemas"]["ConversationSummary"][];
+      /** Copied At */
+      copied_at: string | null;
+      /** Copied From */
+      copied_from: string | null;
+      /** Workspace */
+      workspace: string;
     };
     /** SinglePreviewRequest */
     SinglePreviewRequest: {
@@ -10207,6 +10739,26 @@ export interface operations {
       };
     };
   };
+  app_config_api_app_config_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AppConfig"];
+        };
+      };
+    };
+  };
   backup_status_api_backup_get: {
     parameters: {
       query?: never;
@@ -11145,6 +11697,59 @@ export interface operations {
       };
     };
   };
+  queue_edit_api_design_runs__run__edit_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignRunQueued"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run isn't an open seller session, or the order's status forbids the action */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   finish_turn_api_design_runs__run__finish_post: {
     parameters: {
       query?: never;
@@ -11192,6 +11797,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  queue_generate_api_design_runs__run__generate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignRunQueued"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run isn't an open seller session, or the order's status forbids the action */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -11282,7 +11940,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description The run has ended, or isn't a photo check */
+      /** @description The run has ended, or is neither a photo check nor a seller session on an order that needs a photo */
       409: {
         headers: {
           [name: string]: unknown;
@@ -11298,6 +11956,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  pick_api_design_runs__run__pick_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignPickRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignOrderState"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run isn't an open seller session, or the order's status forbids the action */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -11351,6 +12062,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  reclassify_api_design_runs__run__reclassify_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignReclassifyRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignOrderState"];
+        };
+      };
+      /** @description No such design run, or no such buyer message */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run isn't an open seller session, or the order's status forbids the action */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -14482,6 +15246,56 @@ export interface operations {
       };
     };
   };
+  proof_design_image_api_orders__receipt__proof_design__version__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        version: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Not a picture in the order's photo/ or versions/ folder */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No such picture */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   retry_order_api_orders__receipt__retry_post: {
     parameters: {
       query?: never;
@@ -15143,6 +15957,272 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  overview_api_simulator_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SimulatorOverview"];
+        };
+      };
+      /** @description Not a simulator, or no such conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  mark_api_simulator_conversations_mark_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MarkConversations"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Not a simulator, or no such conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  conversation_api_simulator_conversations__receipt__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ConversationDetail"];
+        };
+      };
+      /** @description Not a simulator, or no such conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  send_message_api_simulator_conversations__receipt__messages_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_send_message_api_simulator_conversations__receipt__messages_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SimMessageOut"];
+        };
+      };
+      /** @description Not a simulator, or no such conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A message needs words or a file */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  skip_deadline_api_simulator_conversations__receipt__skip_deadline_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DeadlineSkipped"];
+        };
+      };
+      /** @description Not a simulator, or no such conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No reply deadline is running */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  listings_api_simulator_listings_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SimListing"][];
+        };
+      };
+      /** @description Not a simulator, or no such conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  purchase_api_simulator_purchases_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_purchase_api_simulator_purchases_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Purchased"];
+        };
+      };
+      /** @description Not a simulator, or no such conversation */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Not a purchase */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

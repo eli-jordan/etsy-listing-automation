@@ -1,7 +1,10 @@
+import { createPortal } from "react-dom";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
+import { Lightbox, type LightboxItem } from "../../components/Lightbox";
+import { ZoomImage } from "../../components/ZoomImage";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
 import { buyerPhoto, modelName, removedNote } from "./orderText";
 import { workingStep } from "./tools";
@@ -13,35 +16,62 @@ function versionFile(order: Order, version: OrderVersion, size: "file" | "thumbn
   return orderImageUrl(order.receipt, `versions/${version.id}.png`, size);
 }
 
-function Mockup({
-  page,
-  version,
-  label,
-}: {
-  page: OrderPage;
-  version: OrderVersion;
-  label: string;
-}) {
+/** The version on the order's proof mockup in the ordered colour, at full size; none until
+ * the order or its listing has a mockup. */
+function mockupOf(page: OrderPage, version: OrderVersion): string | null {
   const { order } = page;
   const choice = order.mockup ?? page.listing_mockup;
-  const [failed, setFailed] = useState<string | null>(null);
-  const src =
-    choice &&
-    mockupPreviewUrl(
-      orderDesign(order.receipt, `versions/${version.id}.png`),
-      choice.template,
-      page.colour_slug,
-      choice.position ?? null,
-    );
-  if (!src) return <p className="ox-stage__none">The listing has no proof mockup yet.</p>;
-  if (failed === src)
-    return <p className="ox-stage__none">{`No mockup photo in ${order.variant.colour}.`}</p>;
+  return choice
+    ? mockupPreviewUrl(
+        orderDesign(order.receipt, `versions/${version.id}.png`),
+        choice.template,
+        page.colour_slug,
+        choice.position ?? null,
+      )
+    : null;
+}
+
+/** An image that opens full size in the Lightbox. */
+function Zoom({
+  label,
+  onOpen,
+  children,
+}: {
+  label: string;
+  onOpen: () => void;
+  children: ReactNode;
+}) {
   return (
-    <img
-      src={src}
-      alt={`${label} on the ${order.variant.colour} mockup`}
-      onError={() => setFailed(src)}
-    />
+    <button
+      type="button"
+      className="ox-zoom"
+      aria-label={`View ${label} full size`}
+      onClick={onOpen}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Mockup({
+  src,
+  colour,
+  label,
+  onOpen,
+}: {
+  src: string | null;
+  colour: string;
+  label: string;
+  onOpen: () => void;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (!src) return <p className="ox-stage__none">The listing has no proof mockup yet.</p>;
+  if (failed === src) return <p className="ox-stage__none">{`No mockup photo in ${colour}.`}</p>;
+  const alt = `${label} on the ${colour} mockup`;
+  return (
+    <Zoom label={alt} onOpen={onOpen}>
+      <img src={src} alt={alt} onError={() => setFailed(src)} />
+    </Zoom>
   );
 }
 
@@ -101,7 +131,11 @@ function NoDesign({ order }: { order: Order }) {
     <section className="ox-stage" aria-label="Buyer's photo">
       <figure className="ox-stage__fig">
         <div className="ox-photo">
-          {photo && <img src={orderImageUrl(order.receipt, photo)} alt="The buyer's photo" />}
+          {photo && (
+            <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo" fill>
+              <img src={orderImageUrl(order.receipt, photo)} alt="The buyer's photo" />
+            </ZoomImage>
+          )}
         </div>
         <figcaption>
           {order.status !== "generating" && (
@@ -136,8 +170,8 @@ function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /** The current design beside its mockup on the ordered colour, and every version under it.
- * With `onTool`, Edit pills on the design and the mockup open their dialogs; the Design
- * editor shows it `compact`, without them. */
+ * Either image opens full size in the Lightbox. With `onTool`, Edit pills on the design and
+ * the mockup open their dialogs; the Design editor shows it `compact`, without them. */
 export function DesignStage({
   page,
   act,
@@ -150,6 +184,8 @@ export function DesignStage({
   compact?: boolean;
 }) {
   const { order } = page;
+  const [open, setOpen] = useState<number | null>(null);
+  const [actualSize, setActualSize] = useState(false);
   const removed = removedNote(order);
   if (removed) return <Removed note={removed} />;
   const current = order.versions.find((version) => version.id === order.current_version);
@@ -158,17 +194,26 @@ export function DesignStage({
   const label = labels[current.id] ?? current.id;
   const pills = onTool !== undefined && page.presentation.tools.edit_pills ? onTool : null;
   const working = workingStep(page) !== null;
+  const mockup = mockupOf(page, current);
+  const items: LightboxItem[] = [
+    { id: "design", label: `${label} · design`, url: versionFile(order, current) },
+    ...(mockup
+      ? [{ id: "mockup", label: `${label} · ${order.variant.colour} mockup`, url: mockup }]
+      : []),
+  ];
   return (
     <section className={compact ? "ox-stage ox-stage--compact" : "ox-stage"} aria-label="Design">
       <div className="ox-stage__pair">
         <figure className="ox-stage__fig">
           <div className="ox-stage__art">
             {pills && <EditPill label="Edit design" onClick={() => pills("design")} />}
-            <img
-              src={versionFile(order, current)}
-              alt={label}
-              className={working ? "ox-stage__img--busy" : undefined}
-            />
+            <Zoom label={label} onOpen={() => setOpen(0)}>
+              <img
+                src={versionFile(order, current)}
+                alt={label}
+                className={working ? "ox-stage__img--busy" : undefined}
+              />
+            </Zoom>
             {working && (
               <span className="co-state co-state--busy ox-stage__busy">
                 <span className="co-state__dot" aria-hidden="true" />
@@ -184,7 +229,13 @@ export function DesignStage({
         <figure className="ox-stage__fig">
           <div className="ox-stage__mock">
             {pills && <EditPill label="Edit mockup" onClick={() => pills("mockup")} />}
-            <Mockup key={current.id} page={page} version={current} label={label} />
+            <Mockup
+              key={current.id}
+              src={mockup}
+              colour={order.variant.colour}
+              label={label}
+              onOpen={() => setOpen(1)}
+            />
           </div>
           <figcaption>
             {`${order.variant.colour} · ${order.variant.size} · ${order.mockup ? "adjusted for this order" : "listing's mockup"}`}
@@ -198,6 +249,19 @@ export function DesignStage({
         </p>
       )}
       {order.versions.length > 1 && <VersionStrip page={page} act={act} labels={labels} />}
+      {open !== null &&
+        items[open] &&
+        createPortal(
+          <Lightbox
+            items={items}
+            index={open}
+            actualSize={actualSize}
+            onActualSizeChange={setActualSize}
+            onIndexChange={setOpen}
+            onClose={() => setOpen(null)}
+          />,
+          document.body,
+        )}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { ImageSquareIcon } from "@phosphor-icons/react/dist/csr/ImageSquare";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useRef, useState } from "react";
 import { styleReferenceUrl, uploadStyleReference } from "../../../api/customListings";
+import { ZoomImage } from "../../../components/ZoomImage";
 
 const IMAGE_TYPES = ["image/png", "image/jpeg"];
 
@@ -93,7 +94,9 @@ export function StyleReference({
       />
       {value !== null && named ? (
         <div className="le-ref__filled">
-          <img src={styleReferenceUrl(listing, value, version)} alt="Style reference" />
+          <ZoomImage full={styleReferenceUrl(listing, value, version)} label="the style reference">
+            <img src={styleReferenceUrl(listing, value, version)} alt="Style reference" />
+          </ZoomImage>
           <div className="le-ref__side">
             <span className="le-ref__file">{value.split("/").pop()}</span>
             <span className="le-help">

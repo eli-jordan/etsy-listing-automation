@@ -255,6 +255,44 @@ def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
     assert store.require(RECEIPT).status == "proof_sent"
 
 
+def test_a_capture_that_brings_the_proof_and_the_reply_together_moves_the_order_on(
+    client: TestClient, store: OrderStore
+) -> None:
+    """The app may first hear of a proof's send from a capture, with the buyer's answer in
+    the same batch: the seller message that is the proof message is its send, and the reply
+    after it is read as the answer to it."""
+    _picked(store)
+    drafted = client.get(f"/api/extension/orders/{RECEIPT}?message=proof").json()["message"]
+    touched_up = drafted["text"].replace("Hi Marco,", "Hi Marco!") + " P.S. Thanks again."
+    proof = {"id": "seller-abc", "sender": "seller", "text": touched_up, "at": NOW.isoformat()}
+    reply = {"id": "13021991552", "sender": "buyer", "text": "Perfect, please print it!"}
+
+    captured = _capture(client, proof, reply).json()
+
+    order = store.require(RECEIPT)
+    assert order.status == "proof_sent"
+    assert [p.version for p in order.proofs_sent] == ["v1"]
+    said = [e.payload for e in store.events(RECEIPT) if e.kind == "seller_message"]
+    assert [(m["message_id"], m.get("message"), m.get("proof")) for m in said] == [
+        ("seller-abc", "proof", 1)
+    ]
+    (run,) = order_runs(store.workspace, RECEIPT)
+    assert (run.id, run.job) == (captured["classify_run"], "classify")
+    assert run.messages == ["13021991552"]
+    assert _capture(client, proof, reply).json()["duplicates"] == ["seller-abc", "13021991552"]
+
+
+def test_a_seller_message_unlike_the_proof_is_only_a_message(
+    client: TestClient, store: OrderStore
+) -> None:
+    _picked(store)
+    note = {"id": "seller-own", "sender": "seller", "text": "Working on it, nearly there!"}
+
+    _capture(client, note)
+
+    assert store.require(RECEIPT).status == "proof_ready"
+
+
 def test_the_sellers_own_messages_are_recorded_and_classify_nothing(
     client: TestClient, store: OrderStore
 ) -> None:

@@ -168,6 +168,26 @@ describe("conversation", () => {
     });
   });
 
+  it("reads a photo the buyer simulator marks as an attachment", () => {
+    load(`<main><div class="scrolling-message-list">
+      <div><span class="screen-reader-only">Date:</span><span>Today</span></div>
+      <div>
+        <img class="convo-user-avatar-large" src="data:image/svg+xml,a" alt="" />
+        <div id="emoji-reaction-bubble-7">
+          <img data-studio-assist-attachment src="http://localhost:8100/simulator/uploads/00001.jpg" alt="" />
+        </div>
+        <p class="timestamp-color">9:00 AM</p>
+      </div>
+    </div></main>`);
+    expect(readThread(document, NOW)).toEqual([
+      expect.objectContaining({
+        id: "7",
+        sender: "buyer",
+        attachments: ["http://localhost:8100/simulator/uploads/00001.jpg"],
+      }),
+    ]);
+  });
+
   it("reads a sent proof, dating it from Etsy's Today header", () => {
     load(sentProof);
     const proof = readThread(document, NOW)!.at(-1)!;

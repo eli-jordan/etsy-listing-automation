@@ -75,14 +75,7 @@ def cut_out(raw: Path, output: Path, canvas: tuple[int, int] = CANVAS) -> None:
     scale = min(max_art[0] / art.shape[1], max_art[1] / art.shape[0])
     size = (round(art.shape[1] * scale), round(art.shape[0] * scale))
     big = np.asarray(Image.fromarray(art).resize(size, Image.Resampling.LANCZOS))
-    soft = cv2.GaussianBlur(
-        cv2.resize(edge, size, interpolation=cv2.INTER_CUBIC), (0, 0), EDGE_BLUR
-    )
-    alpha = cv2.erode(
-        (soft > EDGE_THRESHOLD).astype(np.uint8) * 255,
-        np.ones((3, 3), np.uint8),
-        iterations=ERODE_ITERATIONS,
-    )
+    alpha = _hard_edge(cv2.resize(edge, size, interpolation=cv2.INTER_CUBIC))
     printed = np.zeros((canvas[1], canvas[0], 4), np.uint8)
     left = (canvas[0] - size[0]) // 2
     area = printed[top : top + size[1], left : left + size[0]]
@@ -91,6 +84,34 @@ def cut_out(raw: Path, output: Path, canvas: tuple[int, int] = CANVAS) -> None:
     printed[printed[..., 3] == 0] = 0
     output.parent.mkdir(parents=True, exist_ok=True)
     Image.fromarray(printed).save(output, "PNG", dpi=PRINT_DPI)
+
+
+def _hard_edge(mask: np.ndarray) -> np.ndarray:
+    """The art mask as a hard alpha: smoothed, thresholded, then pulled in past the fringe."""
+    soft = cv2.GaussianBlur(mask, (0, 0), EDGE_BLUR)
+    return np.asarray(
+        cv2.erode(
+            (soft > EDGE_THRESHOLD).astype(np.uint8) * 255,
+            np.ones((3, 3), np.uint8),
+            iterations=ERODE_ITERATIONS,
+        ),
+        dtype=np.uint8,
+    )
+
+
+def see_through(raw: Path, output: Path) -> None:
+    """``raw`` with its key colour made transparent, at its own size and place: the design as
+    a proof shows it to the buyer. Raises ``ValueError`` as :func:`cut_out` does."""
+    with Image.open(raw) as image:
+        pixels = np.asarray(image.convert("RGB"))
+    key = key_colour(pixels)
+    mask = art_mask(pixels, key)
+    if not mask.any():
+        raise ValueError("no artwork on the background")
+    shown = np.dstack([despill(pixels, key), _hard_edge(mask)])
+    shown[shown[..., 3] == 0] = 0
+    output.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(shown).save(output, "PNG")
 
 
 def made_once(path: Path, make: Callable[[Path], None]) -> Path:
@@ -109,6 +130,27 @@ def made_once(path: Path, make: Callable[[Path], None]) -> Path:
             raise
         partial.unlink(missing_ok=True)
     return path
+
+
+def _cached(path: Path, cache_dir: Path, kind: str) -> Path:
+    stat = path.stat()
+    key = hashlib.sha256(f"{kind}|{path}|{stat.st_mtime_ns}|{stat.st_size}".encode()).hexdigest()
+    return cache_dir / f"{key[:32]}.png"
+
+
+def proof_design(path: Path, cache_dir: Path) -> Path:
+    """``path`` when it has transparency of its own, else :func:`see_through` of it, kept in
+    ``cache_dir`` per file version. A design with no key colour to cut, or that isn't an
+    image this can read, is sent as it is."""
+    try:
+        with Image.open(path) as image:
+            if image.mode == "RGBA":
+                return path
+        return made_once(
+            _cached(path, cache_dir, "proof"), lambda partial: see_through(path, partial)
+        )
+    except (ValueError, OSError):
+        return path
 
 
 def printable(path: Path, cache_dir: Path) -> Path:

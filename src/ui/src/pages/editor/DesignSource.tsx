@@ -3,6 +3,7 @@ import { ImageIcon } from "@phosphor-icons/react/dist/csr/Image";
 import { UserFocusIcon } from "@phosphor-icons/react/dist/csr/UserFocus";
 import type { ReactNode } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { ZoomImage } from "../../components/ZoomImage";
 import type { ListingDetail } from "../../types";
 import { questionCount, sampleCount, type SetupCounts } from "./perOrder";
 import "./designSource.css";
@@ -107,7 +108,9 @@ export function CustomSummary({
         {styleUrl === null ? (
           <UserFocusIcon size={26} aria-hidden="true" />
         ) : (
-          <img src={styleUrl} alt="Style reference" />
+          <ZoomImage full={styleUrl} label="the style reference" fill>
+            <img src={styleUrl} alt="Style reference" />
+          </ZoomImage>
         )}
       </span>
       <div className="design-source__text">

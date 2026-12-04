@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { orderImageUrl, type OrderPage } from "../../api/orders";
+import { ZoomImage } from "../../components/ZoomImage";
 import { useNow } from "../../hooks/useNow";
 import { buyerName, buyerPhoto, isPhotoAnswer, removedNote, since } from "./orderText";
 
@@ -22,11 +23,13 @@ export function BuyerPanel({ page }: { page: OrderPage }) {
     <section className="ox-buyer" aria-label="From the buyer">
       {removed && <p className="ox-buyer__removed co-muted">{`Photo ${removed.toLowerCase()}`}</p>}
       {photo && (
-        <img
-          className="ox-buyer__photo"
-          src={orderImageUrl(order.receipt, photo, "thumbnail")}
-          alt="The buyer's photo, small"
-        />
+        <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo">
+          <img
+            className="ox-buyer__photo"
+            src={orderImageUrl(order.receipt, photo, "thumbnail")}
+            alt="The buyer's photo, small"
+          />
+        </ZoomImage>
       )}
       <dl className="ox-facts">
         <dt>Buyer</dt>

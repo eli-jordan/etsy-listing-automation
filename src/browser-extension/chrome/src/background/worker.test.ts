@@ -218,6 +218,24 @@ describe("the hourly check", () => {
     expect(deps.tabs.close).toHaveBeenCalledWith(7);
   });
 
+  it("checks a buyer simulator's inbox instead of Etsy's when given one", async () => {
+    const SIM = "http://localhost:8100/messages";
+    const { deps, visits } = fakeEtsy({
+      [`${SIM}#studio-assist-refresh`]: { kind: "inbox", rows: [{ conversationId: "9000000001", unread: true }] },
+      [`${SIM}/9000000001#studio-assist-refresh`]: { kind: "thread", receipt: 9000000001, messages: [buyer("1")] },
+      [`${SIM}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+    });
+
+    const result = await runHourly({ ...deps, inboxUrl: SIM }, { force: true });
+
+    expect(visits).toEqual([
+      `${SIM}#studio-assist-refresh`,
+      `${SIM}/9000000001#studio-assist-refresh`,
+      `${SIM}#studio-assist-restore`,
+    ]);
+    expect(result.restored).toBe(true);
+  });
+
   it("marks the conversations unread again when a capture fails, and carries on", async () => {
     const { deps, visits } = fakeEtsy({
       [`${INBOX}#studio-assist-refresh`]: {

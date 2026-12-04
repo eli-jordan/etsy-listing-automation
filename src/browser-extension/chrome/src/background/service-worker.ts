@@ -5,12 +5,22 @@ import type { Replies, Request, Status } from "../messages";
 import { runHourly, type TabResults } from "./hourly";
 import { sendFlow } from "./send-flow";
 import { chromeStore as store } from "./store";
+import { simulatorApp } from "../simulator";
 import { checkForUpdate } from "./updates";
 
 const LOADED = chrome.runtime.getManifest().version_name ?? "dev";
 const VERSION_ALARM = "check-version"; // extension-updates.md: every five minutes
 const HOURLY_ALARM = "hourly-check";
-const ETSY_TABS = ["https://www.etsy.com/messages*", "https://www.etsy.com/your/orders/sold*"];
+const ETSY_TABS = [
+  "https://www.etsy.com/messages*",
+  "https://www.etsy.com/your/orders/sold*",
+  "http://localhost:*/messages*",
+  "http://localhost:*/your/orders/sold*",
+  "http://127.0.0.1:*/messages*",
+  "http://127.0.0.1:*/your/orders/sold*",
+  "http://localhost:*/simulator*",
+  "http://127.0.0.1:*/simulator*",
+];
 // Under Chrome's 30-second idle stop: a pending timer doesn't keep the worker alive, so a
 // longer wait could die with the worker and leave the hourly tab open.
 const TAB_STEP_MS = 25_000;
@@ -19,11 +29,15 @@ const TAB_STEP_MS = 25_000;
 const hourlyTab = async () => (await store.get<number | null>("hourlyTab")) ?? null;
 
 const appUrl = async () => (await store.get<string>("appUrl")) ?? DEFAULT_APP_URL;
-const app = async () => appClient(await appUrl(), LOADED);
-const flow = async () => sendFlow({ app: await app(), store });
+type Sender = chrome.runtime.MessageSender | undefined;
+/** The seller's app, except for a tab on a buyer simulator's page: that simulator's app. */
+const appFor = async (sender?: Sender) => simulatorApp(sender?.tab?.url) ?? (await appUrl());
+const app = async (sender?: Sender) => appClient(await appFor(sender), LOADED);
+const flow = async (sender?: Sender) => sendFlow({ app: await app(sender), store });
 
-async function update() {
-  const client = await app();
+/** ``sender``: a simulator page's tab checks the build its own app serves. */
+async function update(sender?: Sender) {
+  const client = await app(sender);
   return checkForUpdate({
     app: client,
     store,
@@ -74,8 +88,9 @@ function next<K extends keyof TabResults>(tab: number, kind: K): Promise<TabResu
   });
 }
 
-async function hourly(force: boolean) {
-  const client = await app();
+/** ``simulator``: run against a buyer simulator's inbox and app instead of Etsy's. */
+async function hourly(force: boolean, simulator: string | null = null) {
+  const client = simulator ? appClient(simulator, LOADED) : await app();
   const sends = sendFlow({ app: client, store });
   return runHourly(
     {
@@ -100,6 +115,7 @@ async function hourly(force: boolean) {
       capture: (receipt, messages) => sends.captured(receipt, messages),
       health: (report) => client.health(report),
       ready: () => client.version(),
+      ...(simulator ? { inboxUrl: `${simulator}/messages` } : {}),
     },
     { force },
   );
@@ -135,21 +151,21 @@ const done = (step: Promise<void>) => step.then(() => OK);
 type Handlers = { [K in Request["type"]]: (request: Extract<Request, { type: K }>, sender: chrome.runtime.MessageSender) => Promise<Replies[K]> };
 
 const handlers: Handlers = {
-  async order({ receipt }) {
-    await update();
-    const url = await appUrl();
+  async order({ receipt }, sender) {
+    await update(sender);
+    const url = await appFor(sender);
     try {
-      const order = await (await app()).order(receipt, await (await flow()).kindFor(receipt));
+      const order = await (await app(sender)).order(receipt, await (await flow(sender)).kindFor(receipt));
       const updatedAt = (await store.get<number>("updatedAt")) ?? 0;
       return { ok: true, order, appUrl: url, updated: Date.now() - updatedAt < 2 * 60_000 };
     } catch (error) {
       return { ok: false, error: describe(error), notCustom: error instanceof NotCustomOrder, appUrl: url };
     }
   },
-  async attachments({ receipt }) {
+  async attachments({ receipt }, sender) {
     try {
-      const client = await app();
-      const order = await client.order(receipt, await (await flow()).kindFor(receipt));
+      const client = await app(sender);
+      const order = await client.order(receipt, await (await flow(sender)).kindFor(receipt));
       const files = await Promise.all(
         order.attachments.map(async ({ role, url }) => {
           const blob = await client.image(url);
@@ -163,38 +179,38 @@ const handlers: Handlers = {
       return { ok: false, error: describe(error) };
     }
   },
-  async captured({ receipt, messages }) {
+  async captured({ receipt, messages }, sender) {
     try {
-      await update();
-      return { ok: true, report: await (await flow()).captured(receipt, messages) };
+      await update(sender);
+      return { ok: true, report: await (await flow(sender)).captured(receipt, messages) };
     } catch (error) {
       return { ok: false, error: describe(error) };
     }
   },
-  handoff: async ({ receipt, kind }) => done((await flow()).handedOff(receipt, kind)),
-  async insertStarted({ receipt, messages }) {
+  handoff: async ({ receipt, kind }, sender) => done((await flow(sender)).handedOff(receipt, kind)),
+  async insertStarted({ receipt, messages }, sender) {
     try {
-      return { ok: true, report: await (await flow()).insertStarted(receipt, messages) };
+      return { ok: true, report: await (await flow(sender)).insertStarted(receipt, messages) };
     } catch (error) {
       return { ok: false, error: describe(error) };
     }
   },
-  async insertEnded({ receipt, kind, ok }) {
-    await (await flow()).insertEnded(receipt, kind, ok);
-    void update(); // a reload the insert held back
+  async insertEnded({ receipt, kind, ok }, sender) {
+    await (await flow(sender)).insertEnded(receipt, kind, ok);
+    void update(sender); // a reload the insert held back
     return OK;
   },
-  undone: async ({ receipt }) => done((await flow()).undone(receipt)),
+  undone: async ({ receipt }, sender) => done((await flow(sender)).undone(receipt)),
   status,
-  checkNow: () => hourly(true),
+  checkNow: (_request, sender) => hourly(true, simulatorApp(sender.tab?.url)),
   async setAppUrl({ url }) {
     const typed = url.trim().replace(/\/+$/, "");
     const withScheme = typed && !/^https?:\/\//i.test(typed) ? `http://${typed}` : typed;
     await store.set("appUrl", withScheme || DEFAULT_APP_URL);
     return status();
   },
-  async openApp({ path }) {
-    await chrome.tabs.create({ url: (await appUrl()) + (path ?? "/orders") });
+  async openApp({ path }, sender) {
+    await chrome.tabs.create({ url: (await appFor(sender)) + (path ?? "/orders") });
     return OK;
   },
   async refreshResult(request, sender) {

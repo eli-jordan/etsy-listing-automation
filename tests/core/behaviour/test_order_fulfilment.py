@@ -24,6 +24,7 @@ from etsy_listings.core.application.orders.fulfilment import (
 from etsy_listings.core.imaging.checks import NOT_TRANSPARENT, print_gate_problems
 from etsy_listings.core.imaging.realesrgan import UpscaleError
 from etsy_listings.core.orders import OrderStore, transitions
+from etsy_listings.core.orders.events import AppNote
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -82,6 +83,34 @@ def test_an_approved_design_becomes_a_transparent_print_file_that_passes_the_gat
         assert (image.size, image.mode) == ((4500, 5400), "RGBA")
         assert image.getpixel((0, 0)) == (0, 0, 0, 0)
     assert print_gate_problems(printed.read_bytes(), semi_limit=0.025, required=(4050, 4860)) == []
+
+
+def _shown_images(store: OrderStore, receipt: int) -> list[tuple[str, str]]:
+    notes = [AppNote.model_validate(e.payload) for e in store.events(receipt) if e.kind == "app"]
+    [shown] = [note.images for note in notes if note.images]
+    return [(image.path, image.alt) for image in shown]
+
+
+def test_the_timeline_shows_the_upscaled_design_and_the_print_file(store: OrderStore) -> None:
+    make_print_file(store.workspace, RECEIPT, FakeUpscaler(), at=AT)
+
+    assert _shown_images(store, RECEIPT) == [
+        ("print/upscaled.png", "The upscaled design"),
+        ("print/print.png", "The print file"),
+    ]
+    assert store.workspace.order_image(RECEIPT, "print/upscaled.png").is_file()
+
+
+def test_the_timeline_shows_the_print_file_that_failed_its_checks(workspace: Workspace) -> None:
+    store = OrderStore(workspace)
+    approved_order(store, OTHER, key_design(hatched=True))
+
+    make_print_file(workspace, OTHER, FakeUpscaler(), at=AT)
+
+    assert _shown_images(store, OTHER) == [
+        ("print/upscaled.png", "The upscaled design"),
+        ("print/cut.png", "The print file"),
+    ]
 
 
 @pytest.mark.parametrize(

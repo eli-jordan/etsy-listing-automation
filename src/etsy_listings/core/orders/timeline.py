@@ -210,7 +210,9 @@ def _rerun(body: EventBody) -> _Draft:
 
 def _note(body: EventBody) -> _Draft:
     assert isinstance(body, AppNote)
-    return {"title": _text(body.title) or _text(body.note), "detail": _text(body.detail)}
+    photos = [EntryPhoto(path=image.path, alt=image.alt) for image in body.images or []]
+    title = _text(body.title) or _text(body.note)
+    return {"title": title, "detail": _text(body.detail), "photos": photos}
 
 
 def _app(body: EventBody) -> _Draft:

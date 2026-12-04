@@ -70,7 +70,7 @@ def _open_order_session(workspace: Workspace, receipt: int, at: datetime) -> Run
     store = OrderStore(workspace)
     with store.lock(receipt):
         order = store.require(receipt)
-        if transitions.design_settled(order):
+        if _settled_for_session(order):
             raise SessionRefusedError(
                 f"order {receipt} is settled (approved or cancelled), so it takes no more design "
                 "work"
@@ -159,7 +159,12 @@ def closed_why(record: RunRecord, order: Order | None, now: datetime) -> str | N
 def _settled(record: RunRecord, order: Order) -> bool:
     if record.job == "print-file":
         return transitions.blocked_on(order) != "print_file"
-    return transitions.design_settled(order)
+    return _settled_for_session(order)
+
+
+def _settled_for_session(order: Order) -> bool:
+    """Settled, unless a failed print file waits on the seller: a session supplies one."""
+    return transitions.design_settled(order) and transitions.blocked_on(order) != "print_file"
 
 
 class SessionSpentError(ConflictError):

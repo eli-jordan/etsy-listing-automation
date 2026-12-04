@@ -1,0 +1,375 @@
+"""The buyer simulator's endpoints and pages (``etsy-listings simulator``). Every endpoint
+answers 404 on a server that isn't a simulator. The pages sit at Etsy's own paths
+(``/messages``, ``/your/orders/sold``), so the extension reads them with the routes and
+selectors it uses on Etsy."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, FastAPI, Form, HTTPException, Request, UploadFile
+from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
+from starlette.responses import FileResponse, Response
+
+from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
+from etsy_listings.core.application.simulator import conversations, purchases, shop
+from etsy_listings.core.application.simulator.clients import UPLOADS_PATH
+from etsy_listings.core.application.simulator.state import SimMessage, SimulatorState
+from etsy_listings.core.application.simulator.workspace_copy import read_record
+from etsy_listings.core.orders.transitions import Deadline
+from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import refusals
+
+DEADLINES_JOB = "deadlines"
+PAGE_PATHS = (
+    "/messages",
+    "/messages/{rest:path}",
+    "/your/orders/sold",
+    "/simulator",
+    "/simulator/purchase",
+)
+"""Etsy's paths the extension acts on, and the simulator's own purchase page."""
+
+
+@dataclass(frozen=True)
+class SimulatorMode:
+    base_url: str
+    """What the tester opens, such as ``http://localhost:8100``."""
+    page: Path
+    """The built simulator page, ``simulator.html`` beside the SPA's ``index.html``."""
+
+
+def _mode(request: Request) -> SimulatorMode:
+    mode = app_state.simulator(request)
+    if mode is None:
+        raise HTTPException(status_code=404, detail="This server isn't a buyer simulator.")
+    return mode
+
+
+Mode = Annotated[SimulatorMode, Depends(_mode)]
+router = APIRouter(prefix="/api/simulator", tags=["simulator"])
+config_router = APIRouter(tags=["app"])
+ETSY_URL = "https://www.etsy.com"
+_NOT_SIMULATOR = {404: "Not a simulator, or no such conversation"}
+
+
+class AppConfig(BaseModel):
+    etsy_url: str
+    """Where the app's Etsy links point: Etsy, or a simulator's own pages."""
+    simulator: bool
+
+
+@config_router.get("/api/app-config")
+def app_config(request: Request) -> AppConfig:
+    """What the web UI needs to know about the server it runs on."""
+    mode = app_state.simulator(request)
+    return AppConfig(etsy_url=mode.base_url if mode else ETSY_URL, simulator=mode is not None)
+
+
+class OrderState(BaseModel):
+    status: str
+    reminder: datetime | None
+    print_anyway: datetime | None
+
+
+class ConversationSummary(BaseModel):
+    receipt: int
+    buyer: str
+    place: str
+    unread: bool
+    last_message: str | None
+    last_sender: Literal["buyer", "seller"] | None
+    last_at: datetime
+    order: OrderState | None
+
+
+class SimulatorOverview(BaseModel):
+    workspace: str
+    copied_from: str | None
+    copied_at: datetime | None
+    conversations: list[ConversationSummary]
+
+
+class SimFile(BaseModel):
+    name: str
+    url: str
+
+
+class SimMessageOut(BaseModel):
+    id: str
+    sender: Literal["buyer", "seller"]
+    text: str
+    at: datetime
+    files: list[SimFile]
+
+
+class ConversationDetail(BaseModel):
+    receipt: int
+    buyer: str
+    place: str
+    unread: bool
+    checkout_note: str | None
+    created_at: datetime
+    messages: list[SimMessageOut]
+    order: OrderState | None
+
+
+class SimVariant(BaseModel):
+    colour: str
+    size: str
+
+
+class SimQuestion(BaseModel):
+    id: str
+    type: Literal["photo", "text", "choice"]
+    label: str
+    required: bool
+    options: list[str]
+    max_length: int | None
+
+
+class SimListing(BaseModel):
+    name: str
+    title: str
+    variants: list[SimVariant]
+    questions: list[SimQuestion]
+
+
+class Purchased(BaseModel):
+    receipt: int
+    taken_in: bool
+    """False when intake didn't finish; the hourly run takes the order in later."""
+
+
+class MarkConversations(BaseModel):
+    receipts: list[int]
+    unread: bool
+
+
+class DeadlineSkipped(BaseModel):
+    deadline: Deadline
+    ran: bool
+
+
+def _state(request: Request) -> SimulatorState:
+    return SimulatorState(app_state.workspace(request).root)
+
+
+def _order(view: conversations.OrderView | None) -> OrderState | None:
+    if view is None:
+        return None
+    return OrderState(status=view.status, reminder=view.reminder, print_anyway=view.print_anyway)
+
+
+@router.get("", responses=refusals(_NOT_SIMULATOR))
+def overview(request: Request, _mode: Mode) -> SimulatorOverview:
+    """The fake buyers' conversations, newest first, with their orders' statuses."""
+    workspace = app_state.workspace(request)
+    record = read_record(workspace.root)
+    rows = []
+    for view in conversations.conversations(workspace, _state(request)):
+        c = view.conversation
+        last = c.messages[-1] if c.messages else None
+        rows.append(
+            ConversationSummary(
+                receipt=c.receipt,
+                buyer=c.buyer,
+                place=c.place,
+                unread=c.unread,
+                last_message=last.text if last else c.checkout_note,
+                last_sender=last.sender if last else None,
+                last_at=last.at if last else c.created_at,
+                order=_order(view.order),
+            )
+        )
+    return SimulatorOverview(
+        workspace=str(workspace.root),
+        copied_from=record.copied_from if record else None,
+        copied_at=record.copied_at if record else None,
+        conversations=rows,
+    )
+
+
+@router.get("/listings", responses=refusals(_NOT_SIMULATOR))
+def listings(request: Request, _mode: Mode) -> list[SimListing]:
+    """The deployed custom listings a fake buyer can buy."""
+    return [
+        SimListing(
+            name=listing.name,
+            title=listing.title,
+            variants=[SimVariant(colour=v.colour, size=v.size) for v in listing.variants],
+            questions=[
+                SimQuestion(
+                    id=q.id,
+                    type=q.type,
+                    label=q.label,
+                    required=q.required,
+                    options=list(q.options),
+                    max_length=q.max_length,
+                )
+                for q in listing.questions
+            ],
+        )
+        for listing in shop.custom_listings(app_state.workspace(request))
+    ]
+
+
+@router.post("/purchases", responses=refusals({**_NOT_SIMULATOR, 422: "Not a purchase"}))
+async def purchase(  # noqa: PLR0913 -- the checkout form's fields
+    request: Request,
+    *,
+    mode: Mode,
+    listing: Annotated[str, Form()],
+    buyer: Annotated[str, Form()],
+    country: Annotated[Literal["GB", "US"], Form()],
+    colour: Annotated[str, Form()],
+    size: Annotated[str, Form()],
+    answers: Annotated[str, Form(description="JSON object: question id → answer")] = "{}",
+    note: Annotated[str, Form()] = "",
+    photo_question: Annotated[str, Form()] = "",
+    photo: UploadFile | None = None,
+) -> Purchased:
+    """A fake buyer checks out: a paid receipt in the fake Etsy, then intake at once, which
+    starts the order's photo check."""
+    try:
+        answered = {str(k): str(v) for k, v in json.loads(answers).items()}
+    except (ValueError, AttributeError) as exc:
+        raise HTTPException(status_code=422, detail="answers is not a JSON object") from exc
+    photos = {photo_question: await photo.read()} if photo is not None and photo_question else {}
+    bought = purchases.Purchase(
+        listing=listing,
+        buyer=buyer,
+        country=country,
+        colour=colour,
+        size=size,
+        answers=answered,
+        photos=photos,
+        note=note.strip() or None,
+    )
+    workspace = app_state.workspace(request)
+    receipt = await run_in_threadpool(
+        purchases.place,
+        workspace,
+        _state(request),
+        bought,
+        base_url=mode.base_url,
+        now=datetime.now(UTC),
+    )
+    taken_in = await run_in_threadpool(_run, request, RECEIPTS_JOB)
+    return Purchased(receipt=receipt, taken_in=taken_in)
+
+
+@router.get("/conversations/{receipt}", responses=refusals(_NOT_SIMULATOR))
+def conversation(request: Request, receipt: int, _mode: Mode) -> ConversationDetail:
+    """One conversation, oldest message first, with its order."""
+    workspace = app_state.workspace(request)
+    found = next(
+        (
+            view
+            for view in conversations.conversations(workspace, _state(request))
+            if view.conversation.receipt == receipt
+        ),
+        None,
+    )
+    if found is None:
+        raise conversations.NoConversationError(receipt)
+    c = found.conversation
+    return ConversationDetail(
+        receipt=c.receipt,
+        buyer=c.buyer,
+        place=c.place,
+        unread=c.unread,
+        checkout_note=c.checkout_note,
+        created_at=c.created_at,
+        messages=[_message(m) for m in c.messages],
+        order=_order(found.order),
+    )
+
+
+def _message(message: SimMessage) -> SimMessageOut:
+    return SimMessageOut(
+        id=message.id,
+        sender=message.sender,
+        text=message.text,
+        at=message.at,
+        files=[SimFile(name=name, url=f"{UPLOADS_PATH}{name}") for name in message.files],
+    )
+
+
+@router.post(
+    "/conversations/{receipt}/messages",
+    responses=refusals({**_NOT_SIMULATOR, 422: "A message needs words or a file"}),
+)
+async def send_message(
+    request: Request,
+    *,
+    receipt: int,
+    _mode: Mode,
+    sender: Annotated[Literal["buyer", "seller"], Form()],
+    text: Annotated[str, Form()] = "",
+    files: list[UploadFile] | None = None,
+) -> SimMessageOut:
+    """Either side sends in the conversation. A buyer's message marks it unread, for the
+    extension to capture as it would on Etsy."""
+    uploaded = [
+        (await f.read(), Path(f.filename or "").suffix.lower() or ".png") for f in files or []
+    ]
+    message = await run_in_threadpool(
+        conversations.send,
+        _state(request),
+        receipt,
+        sender=sender,
+        text=text,
+        files=uploaded,
+        now=datetime.now(UTC),
+    )
+    return _message(message)
+
+
+@router.post("/conversations/mark", responses=refusals(_NOT_SIMULATOR))
+def mark(request: Request, body: MarkConversations, _mode: Mode) -> Response:
+    """Etsy's *Mark Read* and *Mark Unread*, for the inbox's selected rows."""
+    conversations.mark(_state(request), body.receipts, unread=body.unread)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/conversations/{receipt}/skip-deadline",
+    responses=refusals({**_NOT_SIMULATOR, 422: "No reply deadline is running"}),
+)
+def skip_deadline(request: Request, receipt: int, _mode: Mode) -> DeadlineSkipped:
+    """Moves the order's next reply deadline to now and runs the deadlines job."""
+    deadline = conversations.skip_to_next_deadline(
+        app_state.workspace(request), receipt, now=datetime.now(UTC)
+    )
+    return DeadlineSkipped(deadline=deadline, ran=_run(request, DEADLINES_JOB))
+
+
+def _run(request: Request, job: str) -> bool:
+    scheduler = app_state.scheduler(request)
+    return job in scheduler.job_names and scheduler.run_now(job)
+
+
+def add_pages(app: FastAPI, mode: SimulatorMode) -> None:
+    """Before the SPA's fallback, which would otherwise answer these paths."""
+
+    def page() -> Response:
+        if not mode.page.is_file():
+            return Response("The simulator page isn't built: run npm run build in src/ui.", 503)
+        return FileResponse(mode.page)
+
+    for path in PAGE_PATHS:
+        app.add_api_route(path, page, methods=["GET"], include_in_schema=False)
+
+    def upload(request: Request, name: str) -> Response:
+        found = SimulatorState(app_state.workspace(request).root).upload_path(name)
+        if found is None:
+            raise HTTPException(status_code=404, detail="no such upload")
+        return FileResponse(found)
+
+    app.add_api_route(f"{UPLOADS_PATH}{{name}}", upload, methods=["GET"], include_in_schema=False)

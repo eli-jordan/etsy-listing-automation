@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "name": "buyer-simulator",
+  "title": "Buyer simulator",
+  "order": 31,
+  "auto": false,
+  "description": "Buyer simulator: one clickable hi-fi prototype (first) plus the lo-fi wireframes it grew from (2026-12-04).",
+  "layout": {
+    "rows": [
+      [
+        "buyer-simulator"
+      ]
+    ],
+    "scenes": {
+      "buyer-simulator": {
+        "rows": [
+          [
+            "prototype",
+            "inbox",
+            "inbox-empty",
+            "buy",
+            "seller",
+            "buyer",
+            "orders-handoff"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "buyer-simulator/prototype"
+    },
+    {
+      "frame": "buyer-simulator/inbox"
+    },
+    {
+      "frame": "buyer-simulator/inbox-empty"
+    },
+    {
+      "frame": "buyer-simulator/buy"
+    },
+    {
+      "frame": "buyer-simulator/seller"
+    },
+    {
+      "frame": "buyer-simulator/buyer"
+    },
+    {
+      "frame": "buyer-simulator/orders-handoff"
+    }
+  ]
+}

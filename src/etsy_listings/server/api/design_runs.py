@@ -23,8 +23,13 @@ from etsy_listings.core.orders.runs import RunLogLine
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
+    DesignOrderState,
+    DesignPickRequest,
+    DesignReclassifyRequest,
     DesignRunFinishRequest,
     DesignRunLogRequest,
+    DesignRunQueued,
+    DesignRunRequest,
     DesignSessionOpened,
     DesignSessionRequest,
 )
@@ -50,6 +55,45 @@ def open_session(request: Request, body: DesignSessionRequest) -> DesignSessionO
     """``design session``: the owner's open seller session, or a new one."""
     record = agent_api.open_session(app_state.workspace(request), body.owner.strip())
     return DesignSessionOpened(run=record.id)
+
+
+_SESSION_ACTION = {
+    409: "The run isn't an open seller session, or the order's status forbids the action"
+}
+
+
+@router.post("/{run}/generate", status_code=201, responses=refusals(_MISSING | _SESSION_ACTION))
+def queue_generate(request: Request, run: str, body: DesignRunRequest) -> DesignRunQueued:
+    """``design generate``: a seller session queues a generate run, as *Generate anyway* does."""
+    record = agent_api.request_generate(app_state.workspace(request), run, body.notes)
+    return DesignRunQueued(run=record.id)
+
+
+@router.post("/{run}/edit", status_code=201, responses=refusals(_MISSING | _SESSION_ACTION))
+def queue_edit(request: Request, run: str, body: DesignRunRequest) -> DesignRunQueued:
+    """``design edit``: a seller session queues an edit run on the current version; with no
+    notes on an extra revision request, it is *Make it anyway*."""
+    record = agent_api.request_edit(app_state.workspace(request), run, body.notes)
+    return DesignRunQueued(run=record.id)
+
+
+@router.post("/{run}/pick", responses=refusals(_MISSING | _SESSION_ACTION))
+def pick(request: Request, run: str, body: DesignPickRequest) -> DesignOrderState:
+    """``design pick``: a seller session picks the version the next proof sends."""
+    order = agent_api.pick_version(app_state.workspace(request), run, body.version)
+    return DesignOrderState(status=order.status, current_version=order.current_version)
+
+
+@router.post(
+    "/{run}/reclassify",
+    responses=refusals({404: "No such design run, or no such buyer message"} | _SESSION_ACTION),
+)
+def reclassify(request: Request, run: str, body: DesignReclassifyRequest) -> DesignOrderState:
+    """``design reclassify``: a seller session's *Not right?* on a misread buyer message."""
+    order = agent_api.reclassify(
+        app_state.workspace(request), run, body.message, body.classification
+    )
+    return DesignOrderState(status=order.status, current_version=order.current_version)
 
 
 @router.get("/{run}/context", responses=refusals(_MISSING))
@@ -113,7 +157,8 @@ def supply_print_file(request: Request, run: str, image: UploadFile) -> PrintFil
     responses=refusals(
         _MISSING
         | {
-            409: "The run has ended, or isn't a photo check",
+            409: "The run has ended, or is neither a photo check nor a seller session on an "
+            "order that needs a photo",
             422: "Neither a crop nor a problem was sent, or the crop isn't an image",
         }
     ),
@@ -124,8 +169,9 @@ def save_photo_check(
     image: UploadFile | None = None,
     problem: Annotated[str | None, Form()] = None,
 ) -> PhotoCheckSaved:
-    """The photo check's crop, or the sentence the photo request will quote; the run's end
-    applies them."""
+    """The photo check's crop, or the sentence the photo request will quote; a photo check's
+    end applies them. From a seller session on an order that needs a photo, a crop accepts the
+    photo and queues the generate run, and a problem rewrites the photo request."""
     data = None if image is None else image.file.read()
     return agent_api.photo_crop(app_state.workspace(request), run, data, problem)
 

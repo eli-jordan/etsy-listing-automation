@@ -382,6 +382,27 @@ describe("design and versions", () => {
     expect(screen.getByText("Ivory · L · listing's mockup")).toBeInTheDocument();
   });
 
+  it("opens the design and its mockup full size in the lightbox", async () => {
+    renderOrder();
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "View Candidate A full size" }),
+    );
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Candidate A · design")).toBeInTheDocument();
+    expect(within(dialog).getAllByRole("img")[0]?.getAttribute("src")).toBe(
+      "/api/orders/4271093384/images/versions/v1.png/file",
+    );
+    await userEvent.keyboard("{ArrowRight}");
+    expect(within(dialog).getByText("Candidate A · Ivory mockup")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "View Candidate A on the Ivory mockup full size" }),
+    ).toBeInTheDocument();
+  });
+
   it("makes a picked version current while picking a proof", async () => {
     const picked = orderPage({ current_version: "v2" });
     const pick = vi
@@ -592,6 +613,33 @@ describe("the timeline", () => {
     expect(sent.getAttribute("src")).toContain("photo/message-1.jpg");
     expect(screen.getByRole("img", { name: "The photo it replaced" })).toBeInTheDocument();
     expect(screen.queryByText("mockup")).toBeNull();
+  });
+
+  it("opens a timeline picture full size in the lightbox", async () => {
+    const entries = [
+      timelineEntry(
+        "app",
+        {
+          title:
+            "The app upscaled and cut out the approved design; the print file passed its checks.",
+          photos: [
+            { path: "print/upscaled.png", alt: "The upscaled design" },
+            { path: "print/print.png", alt: "The print file" },
+          ],
+        },
+        "2026-12-02T15:00:00Z",
+      ),
+    ];
+    renderOrder(orderPage({}, { entries }));
+
+    await userEvent.click(
+      await screen.findByRole("button", { name: "View The upscaled design full size" }),
+    );
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("The upscaled design")).toBeInTheDocument();
+    const shown = within(dialog).getAllByRole("img")[0];
+    expect(shown?.getAttribute("src")).toContain("print/upscaled.png/file");
   });
 
   it("shows messages and the app's steps by day", async () => {

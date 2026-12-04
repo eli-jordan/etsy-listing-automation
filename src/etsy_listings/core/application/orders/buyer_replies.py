@@ -13,10 +13,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from difflib import SequenceMatcher
 from typing import Final, Literal, Protocol, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
+from etsy_listings.core.application.orders.messages import draft
+from etsy_listings.core.application.orders.proofs import PROOF_KINDS, SentMessage, record_sent
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.orders import transitions
@@ -87,19 +90,29 @@ def capture(
     *,
     at: datetime,
 ) -> Captured:
-    """Record the messages the order lacks; new buyer messages on an order waiting on the
-    buyer queue one classify run that reads them together."""
+    """Record the messages the order lacks, in the thread's order; new buyer messages on an
+    order waiting on the buyer queue one classify run that reads them together.
+
+    A new seller message that is the order's proof message, sent while the order could send a
+    proof, is recorded as that proof's send, as ``/sent`` would have recorded it: a capture
+    can be the first the app hears of a send, together with the buyer's reply to it."""
     store = OrderStore(workspace)
     with store.lock(receipt):
-        order = store.require(receipt)
+        store.require(receipt)
         known = OrderLog(store.events(receipt)).known_message_ids()
         fresh = _fresh(messages, known)
+        replies: list[CapturedMessage] = []
         for message in fresh:
+            if message.sender == "buyer":
+                replies.append(message)
+            elif _record_as_proof(workspace, store.require(receipt), message, at=at):
+                replies = []
+                continue
             store.append(receipt, _message_event(message, at))
-        from_buyer = [m for m in fresh if m.sender == "buyer"]
+        order = store.require(receipt)
         run = None
-        if from_buyer and transitions.allows(order, "reply_classified"):
-            run = _classify(receipt, from_buyer, runs, at=at)
+        if replies and transitions.allows(order, "reply_classified"):
+            run = _classify(receipt, replies, runs, at=at)
         missing = OrderLog(store.events(receipt)).missing_attachments()
         return Captured(
             recorded=[m.id for m in fresh],
@@ -107,6 +120,38 @@ def capture(
             classify_run=run,
             attachments=[WantedAttachment(message_id=m, url=url) for m, url in missing],
         )
+
+
+PROOF_LIKENESS: Final = 0.85
+"""How close a seller message must be to the drafted proof message, words and spacing
+normalised, to be taken for it: the seller may touch the text up before sending."""
+
+
+def _record_as_proof(
+    workspace: Workspace, order: Order, message: CapturedMessage, *, at: datetime
+) -> bool:
+    """Whether ``message`` was the proof's send, now recorded through ``/sent``'s path."""
+    if not transitions.allows(order, "proof_sent"):
+        return False
+    settings = workspace.capture_settings().custom_designs
+    said = _normalised(message.text)
+    for kind in sorted(PROOF_KINDS):
+        drafted = draft(workspace, order, kind, settings)
+        if drafted and SequenceMatcher(None, said, _normalised(drafted)).ratio() >= PROOF_LIKENESS:
+            sent = SentMessage(
+                receipt=order.receipt,
+                message_id=message.id,
+                kind=kind,
+                text=message.text,
+                at=message.at,
+            )
+            record_sent(workspace, sent, at=at)
+            return True
+    return False
+
+
+def _normalised(text: str) -> str:
+    return " ".join(text.split()).casefold()
 
 
 def _fresh(messages: list[CapturedMessage], known: set[str]) -> list[CapturedMessage]:

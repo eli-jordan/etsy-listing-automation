@@ -623,6 +623,24 @@
         "title": "AiStepEvent",
         "type": "object"
       },
+      "AppConfig": {
+        "properties": {
+          "etsy_url": {
+            "title": "Etsy Url",
+            "type": "string"
+          },
+          "simulator": {
+            "title": "Simulator",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "etsy_url",
+          "simulator"
+        ],
+        "title": "AppConfig",
+        "type": "object"
+      },
       "ApplyRunDetail": {
         "properties": {
           "batch_id": {
@@ -2352,6 +2370,71 @@
         "title": "Body_edit_sample_api_listings__name__samples__sample__put",
         "type": "object"
       },
+      "Body_purchase_api_simulator_purchases_post": {
+        "properties": {
+          "answers": {
+            "default": "{}",
+            "description": "JSON object: question id \u2192 answer",
+            "title": "Answers",
+            "type": "string"
+          },
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "country": {
+            "enum": [
+              "GB",
+              "US"
+            ],
+            "title": "Country",
+            "type": "string"
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "photo_question": {
+            "default": "",
+            "title": "Photo Question",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listing",
+          "buyer",
+          "country",
+          "colour",
+          "size"
+        ],
+        "title": "Body_purchase_api_simulator_purchases_post",
+        "type": "object"
+      },
       "Body_save_attachment_api_extension_attachments_post": {
         "properties": {
           "image": {
@@ -2408,6 +2491,43 @@
           }
         },
         "title": "Body_save_photo_check_api_design_runs__run__photo_crop_post",
+        "type": "object"
+      },
+      "Body_send_message_api_simulator_conversations__receipt__messages_post": {
+        "properties": {
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
+          "sender": {
+            "enum": [
+              "buyer",
+              "seller"
+            ],
+            "title": "Sender",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sender"
+        ],
+        "title": "Body_send_message_api_simulator_conversations__receipt__messages_post",
         "type": "object"
       },
       "Body_supply_print_file_api_design_runs__run__print_file_post": {
@@ -3112,6 +3232,36 @@
         "title": "ConnectionRowBody",
         "type": "object"
       },
+      "ContextBuyerMessage": {
+        "description": "What the buyer said: the note they left at checkout, then their Etsy messages.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "at_checkout": {
+            "title": "At Checkout",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "at",
+          "at_checkout"
+        ],
+        "title": "ContextBuyerMessage",
+        "type": "object"
+      },
       "ContextRun": {
         "description": "The run as ``design context`` shows it (named apart from the backup's ``RunRecord`` in\nthe OpenAPI contract).",
         "properties": {
@@ -3202,6 +3352,144 @@
           "answers"
         ],
         "title": "ContextSample",
+        "type": "object"
+      },
+      "ConversationDetail": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "checkout_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Note"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SimMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt",
+          "buyer",
+          "place",
+          "unread",
+          "checkout_note",
+          "created_at",
+          "messages",
+          "order"
+        ],
+        "title": "ConversationDetail",
+        "type": "object"
+      },
+      "ConversationSummary": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "last_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message"
+          },
+          "last_sender": {
+            "anyOf": [
+              {
+                "enum": [
+                  "buyer",
+                  "seller"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sender"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt",
+          "buyer",
+          "place",
+          "unread",
+          "last_message",
+          "last_sender",
+          "last_at",
+          "order"
+        ],
+        "title": "ConversationSummary",
         "type": "object"
       },
       "CopyRecord": {
@@ -3625,6 +3913,28 @@
         "title": "CustomQuestion",
         "type": "object"
       },
+      "DeadlineSkipped": {
+        "properties": {
+          "deadline": {
+            "enum": [
+              "reminder",
+              "print_anyway"
+            ],
+            "title": "Deadline",
+            "type": "string"
+          },
+          "ran": {
+            "title": "Ran",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deadline",
+          "ran"
+        ],
+        "title": "DeadlineSkipped",
+        "type": "object"
+      },
       "Deadlines": {
         "additionalProperties": false,
         "description": "The reply clock a sent proof starts (P5): the reminder is drafted at ``reminder`` and\nthe latest proof counts as approved at ``print_anyway``.",
@@ -3776,6 +4086,71 @@
         "title": "DesignEditorFacts",
         "type": "object"
       },
+      "DesignOrderState": {
+        "properties": {
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "current_version"
+        ],
+        "title": "DesignOrderState",
+        "type": "object"
+      },
+      "DesignPickRequest": {
+        "properties": {
+          "version": {
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "DesignPickRequest",
+        "type": "object"
+      },
+      "DesignReclassifyRequest": {
+        "properties": {
+          "classification": {
+            "enum": [
+              "approval",
+              "changes",
+              "question",
+              "note"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "message": {
+            "description": "The buyer message's event id, as the timeline names it.",
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "classification"
+        ],
+        "title": "DesignReclassifyRequest",
+        "type": "object"
+      },
       "DesignRunFinishRequest": {
         "description": "``etsy-listings design finish``: the turn's summary and what its job's end applies,\nor ``asking``, the question it stops to ask the seller.",
         "properties": {
@@ -3873,6 +4248,32 @@
           "text"
         ],
         "title": "DesignRunLogRequest",
+        "type": "object"
+      },
+      "DesignRunQueued": {
+        "properties": {
+          "run": {
+            "description": "The queued run, which starts as the order's next turn.",
+            "title": "Run",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "DesignRunQueued",
+        "type": "object"
+      },
+      "DesignRunRequest": {
+        "properties": {
+          "notes": {
+            "default": "",
+            "description": "What the seller asked for, which the run's brief carries.",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "title": "DesignRunRequest",
         "type": "object"
       },
       "DesignRunSettings": {
@@ -7326,6 +7727,27 @@
         "title": "MarigoldRuntimeResponse",
         "type": "object"
       },
+      "MarkConversations": {
+        "properties": {
+          "receipts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Receipts",
+            "type": "array"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipts",
+          "unread"
+        ],
+        "title": "MarkConversations",
+        "type": "object"
+      },
       "MarketSnapshot": {
         "description": "One listing's latest market research, as the top listings panel reads it back.",
         "properties": {
@@ -8889,6 +9311,45 @@
           "queued_at"
         ],
         "title": "OrderRun",
+        "type": "object"
+      },
+      "OrderState": {
+        "properties": {
+          "print_anyway": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Anyway"
+          },
+          "reminder": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reminder",
+          "print_anyway"
+        ],
+        "title": "OrderState",
         "type": "object"
       },
       "PanelMessage": {
@@ -10853,6 +11314,24 @@
         "title": "PublishStagePlanDTO",
         "type": "object"
       },
+      "Purchased": {
+        "properties": {
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "taken_in": {
+            "title": "Taken In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt",
+          "taken_in"
+        ],
+        "title": "Purchased",
+        "type": "object"
+      },
       "ReclassifyRequest": {
         "properties": {
           "classification": {
@@ -11460,6 +11939,14 @@
             },
             "title": "Budget",
             "type": "object"
+          },
+          "buyer_messages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ContextBuyerMessage"
+            },
+            "title": "Buyer Messages",
+            "type": "array"
           },
           "custom": {
             "anyOf": [
@@ -12827,6 +13314,216 @@
           "preferred_print_provider"
         ],
         "title": "ShopSettingsResponse",
+        "type": "object"
+      },
+      "SimFile": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "SimFile",
+        "type": "object"
+      },
+      "SimListing": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SimQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/SimVariant"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "variants",
+          "questions"
+        ],
+        "title": "SimListing",
+        "type": "object"
+      },
+      "SimMessageOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SimFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "sender": {
+            "enum": [
+              "buyer",
+              "seller"
+            ],
+            "title": "Sender",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender",
+          "text",
+          "at",
+          "files"
+        ],
+        "title": "SimMessageOut",
+        "type": "object"
+      },
+      "SimQuestion": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Length"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "photo",
+              "text",
+              "choice"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "label",
+          "required",
+          "options",
+          "max_length"
+        ],
+        "title": "SimQuestion",
+        "type": "object"
+      },
+      "SimVariant": {
+        "properties": {
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "colour",
+          "size"
+        ],
+        "title": "SimVariant",
+        "type": "object"
+      },
+      "SimulatorOverview": {
+        "properties": {
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationSummary"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
+          "copied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied At"
+          },
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
+          "workspace": {
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "copied_from",
+          "copied_at",
+          "conversations"
+        ],
+        "title": "SimulatorOverview",
         "type": "object"
       },
       "SinglePreviewRequest": {
@@ -15494,6 +16191,28 @@
         ]
       }
     },
+    "/api/app-config": {
+      "get": {
+        "description": "What the web UI needs to know about the server it runs on.",
+        "operationId": "app_config_api_app_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "App Config",
+        "tags": [
+          "app"
+        ]
+      }
+    },
     "/api/backup": {
       "get": {
         "operationId": "backup_status_api_backup_get",
@@ -16710,6 +17429,79 @@
         ]
       }
     },
+    "/api/design-runs/{run}/edit": {
+      "post": {
+        "description": "``design edit``: a seller session queues an edit run on the current version; with no\nnotes on an extra revision request, it is *Make it anyway*.",
+        "operationId": "queue_edit_api_design_runs__run__edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRunQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run isn't an open seller session, or the order's status forbids the action"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue Edit",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
     "/api/design-runs/{run}/finish": {
       "post": {
         "description": "End the app's turn: the run's end, its timeline entry and the order's next step, or\nwith ``asking``, a question that waits on the seller's answer in the thread.",
@@ -16771,6 +17563,79 @@
           }
         },
         "summary": "Finish Turn",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/generate": {
+      "post": {
+        "description": "``design generate``: a seller session queues a generate run, as *Generate anyway* does.",
+        "operationId": "queue_generate_api_design_runs__run__generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRunQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run isn't an open seller session, or the order's status forbids the action"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue Generate",
         "tags": [
           "design-runs"
         ]
@@ -16850,7 +17715,7 @@
     },
     "/api/design-runs/{run}/photo-crop": {
       "post": {
-        "description": "The photo check's crop, or the sentence the photo request will quote; the run's end\napplies them.",
+        "description": "The photo check's crop, or the sentence the photo request will quote; a photo check's\nend applies them. From a seller session on an order that needs a photo, a crop accepts the\nphoto and queues the generate run, and a problem rewrites the photo request.",
         "operationId": "save_photo_check_api_design_runs__run__photo_crop_post",
         "parameters": [
           {
@@ -16901,7 +17766,7 @@
                 }
               }
             },
-            "description": "The run has ended, or isn't a photo check"
+            "description": "The run has ended, or is neither a photo check nor a seller session on an order that needs a photo"
           },
           "422": {
             "content": {
@@ -16915,6 +17780,79 @@
           }
         },
         "summary": "Save Photo Check",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/pick": {
+      "post": {
+        "description": "``design pick``: a seller session picks the version the next proof sends.",
+        "operationId": "pick_api_design_runs__run__pick_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignPickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOrderState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run isn't an open seller session, or the order's status forbids the action"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pick",
         "tags": [
           "design-runs"
         ]
@@ -16988,6 +17926,79 @@
           }
         },
         "summary": "Supply Print File",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/reclassify": {
+      "post": {
+        "description": "``design reclassify``: a seller session's *Not right?* on a misread buyer message.",
+        "operationId": "reclassify_api_design_runs__run__reclassify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignReclassifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOrderState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run, or no such buyer message"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run isn't an open seller session, or the order's status forbids the action"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reclassify",
         "tags": [
           "design-runs"
         ]
@@ -21521,6 +22532,76 @@
         ]
       }
     },
+    "/api/orders/{receipt}/proof-design/{version}": {
+      "get": {
+        "description": "A version as a proof sends it: its key colour cut out to transparency.",
+        "operationId": "proof_design_image_api_orders__receipt__proof_design__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a picture in the order's photo/ or versions/ folder"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such picture"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proof Design Image",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/orders/{receipt}/retry": {
       "post": {
         "description": "**Retry now** on a blocked order: back to its step, its run queued again for the\n``design_runs`` job, which starts it within a minute.",
@@ -22567,6 +23648,345 @@
         "summary": "Mark Seen",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/simulator": {
+      "get": {
+        "description": "The fake buyers' conversations, newest first, with their orders' statuses.",
+        "operationId": "overview_api_simulator_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulatorOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/mark": {
+      "post": {
+        "description": "Etsy's *Mark Read* and *Mark Unread*, for the inbox's selected rows.",
+        "operationId": "mark_api_simulator_conversations_mark_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkConversations"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/{receipt}": {
+      "get": {
+        "description": "One conversation, oldest message first, with its order.",
+        "operationId": "conversation_api_simulator_conversations__receipt__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Conversation",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/{receipt}/messages": {
+      "post": {
+        "description": "Either side sends in the conversation. A buyer's message marks it unread, for the\nextension to capture as it would on Etsy.",
+        "operationId": "send_message_api_simulator_conversations__receipt__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_message_api_simulator_conversations__receipt__messages_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A message needs words or a file"
+          }
+        },
+        "summary": "Send Message",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/{receipt}/skip-deadline": {
+      "post": {
+        "description": "Moves the order's next reply deadline to now and runs the deadlines job.",
+        "operationId": "skip_deadline_api_simulator_conversations__receipt__skip_deadline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadlineSkipped"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No reply deadline is running"
+          }
+        },
+        "summary": "Skip Deadline",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/listings": {
+      "get": {
+        "description": "The deployed custom listings a fake buyer can buy.",
+        "operationId": "listings_api_simulator_listings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SimListing"
+                  },
+                  "title": "Response Listings Api Simulator Listings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          }
+        },
+        "summary": "Listings",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/purchases": {
+      "post": {
+        "description": "A fake buyer checks out: a paid receipt in the fake Etsy, then intake at once, which\nstarts the order's photo check.",
+        "operationId": "purchase_api_simulator_purchases_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_purchase_api_simulator_purchases_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Purchased"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a purchase"
+          }
+        },
+        "summary": "Purchase",
+        "tags": [
+          "simulator"
         ]
       }
     },

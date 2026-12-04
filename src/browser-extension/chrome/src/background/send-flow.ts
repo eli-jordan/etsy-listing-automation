@@ -102,6 +102,13 @@ function newSends(messages: CapturedMessage[], seen: string[], bar: Newest | nul
   });
 }
 
+/** The bar for a thread captured with no dated message yet, as a new conversation opened from
+ * the order is: anything the seller sends from this minute on is a send. Etsy shows times to
+ * the minute, so a message sent in the minute of the capture reads as that minute's start. */
+function emptyThreadBar(now: number): Newest {
+  return { at: Math.floor(now / 60_000) * 60_000 - 1, sellers: 0 };
+}
+
 export type SendFlow = ReturnType<typeof sendFlow>;
 
 export function sendFlow({ app, store, now = Date.now, download = fetchImage }: SendFlowDeps) {
@@ -131,7 +138,7 @@ export function sendFlow({ app, store, now = Date.now, download = fetchImage }: 
     }
     const sellers = messages.filter((m) => m.sender === "seller").map((m) => m.id);
     await store.set(KEY.seen(receipt), [...new Set([...(seen ?? []), ...sellers])]);
-    await store.set(KEY.newest(receipt), later(bar, newestOf(messages)));
+    await store.set(KEY.newest(receipt), later(bar, newestOf(messages)) ?? emptyThreadBar(now()));
     return report;
   }
 

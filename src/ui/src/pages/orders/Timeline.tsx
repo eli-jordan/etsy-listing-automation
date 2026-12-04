@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { ShoppingBagIcon } from "@phosphor-icons/react/dist/csr/ShoppingBag";
@@ -11,6 +12,7 @@ import {
   reclassifyMessage,
   type TimelineEntry,
 } from "../../api/orders";
+import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { etsyOrderUrl } from "./links";
 import { dayHeading, timeOfDay } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
@@ -61,6 +63,18 @@ function TimelineItem({
   const { receipt } = page.order;
   const versions = entry.versions ?? [];
   const photos = entry.photos ?? [];
+  const [open, setOpen] = useState<number | null>(null);
+  const [actualSize, setActualSize] = useState(false);
+  const pictures: (LightboxItem & { thumbnail: string; alt: string })[] = [
+    ...versions.map((id) => ({ path: `versions/${id}.png`, alt: id })),
+    ...photos,
+  ].map(({ path, alt }) => ({
+    id: path,
+    label: alt,
+    alt,
+    url: orderImageUrl(receipt, path),
+    thumbnail: orderImageUrl(receipt, path, "thumbnail"),
+  }));
   return (
     <li className={`ox-tl__item ox-tl__item--${entry.kind}`}>
       <span className="ox-tl__icon">
@@ -80,24 +94,38 @@ function TimelineItem({
             <ArrowSquareOutIcon aria-hidden="true" /> Open agent session
           </a>
         )}
-        {versions.length > 0 && (
+        {pictures.length > 0 && (
           <div className="ox-tl__imgs">
-            {versions.map((id) => (
-              <img
-                key={id}
-                src={orderImageUrl(receipt, `versions/${id}.png`, "thumbnail")}
-                alt=""
-              />
+            {pictures.map((picture, index) => (
+              <button
+                key={picture.id}
+                type="button"
+                className="ox-tl__img"
+                title={`View ${picture.alt} full size`}
+                aria-label={`View ${picture.alt} full size`}
+                onClick={() => setOpen(index)}
+              >
+                <img src={picture.thumbnail} alt={picture.alt} />
+                {photos.some((photo) => photo.path === picture.id) && entry.kind === "app" && (
+                  <span className="ox-tl__img-label">{picture.alt}</span>
+                )}
+              </button>
             ))}
           </div>
         )}
-        {photos.length > 0 && (
-          <div className="ox-tl__imgs">
-            {photos.map(({ path, alt }) => (
-              <img key={path} src={orderImageUrl(receipt, path, "thumbnail")} alt={alt} />
-            ))}
-          </div>
-        )}
+        {open !== null &&
+          pictures[open] &&
+          createPortal(
+            <Lightbox
+              items={pictures}
+              index={open}
+              actualSize={actualSize}
+              onActualSizeChange={setActualSize}
+              onIndexChange={setOpen}
+              onClose={() => setOpen(null)}
+            />,
+            document.body,
+          )}
         {entry.reading && (
           <Classified
             classified={entry.reading.classification}

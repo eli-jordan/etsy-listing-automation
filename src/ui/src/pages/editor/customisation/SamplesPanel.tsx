@@ -20,6 +20,7 @@ import {
   saveSample,
 } from "../../../api/samples";
 import { Lightbox, type LightboxItem } from "../../../components/Lightbox";
+import { ZoomImage } from "../../../components/ZoomImage";
 import { useProofColour } from "../../../mockups/useProofColour";
 import { PhoneScreen } from "../../../phone/PhoneScreen";
 import { useIsPhone } from "../../../phone/usePhone";
@@ -345,10 +346,15 @@ function Answer({
     return <span className="le-help">{question.type === "photo" ? "No photo" : "Left blank"}</span>;
   if (question.type !== "photo") return <strong>{value}</strong>;
   return (
-    <img
-      src={sampleFileUrl(listing, sample.id, value, sample.saved_at, "thumbnail")}
-      alt="Sample photo"
-    />
+    <ZoomImage
+      full={sampleFileUrl(listing, sample.id, value, sample.saved_at)}
+      label={`${sample.label}'s photo`}
+    >
+      <img
+        src={sampleFileUrl(listing, sample.id, value, sample.saved_at, "thumbnail")}
+        alt="Sample photo"
+      />
+    </ZoomImage>
   );
 }
 

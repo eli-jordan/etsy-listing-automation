@@ -7,6 +7,7 @@ import {
   RouterProvider,
 } from "react-router-dom";
 import { CalibratorPage } from "./App";
+import { loadAppConfig } from "./api/appConfig";
 import "./index.css";
 import { AppShell } from "./shell/AppShell";
 import { AdminPage } from "./pages/admin/AdminPage";
@@ -24,6 +25,8 @@ import { NewBatchPage } from "./pages/NewBatchPage";
 import { OrderPage } from "./pages/OrderPage";
 import { StagingPage } from "./pages/StagingPage";
 import "./phone/index.css";
+
+void loadAppConfig();
 
 const container = document.getElementById("root");
 if (!container) {

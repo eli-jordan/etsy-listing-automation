@@ -11,6 +11,7 @@ shipment a UPS Mail Innovations parcel as the shop's real orders carry."""
 
 from __future__ import annotations
 
+import io
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -18,6 +19,7 @@ from typing import Any
 
 import pytest
 import yaml
+from PIL import Image
 
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version, photo_crop
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
@@ -396,7 +398,12 @@ def _proofs(loop: Loop, refined: str) -> str:
     order = loop.store.require(RECEIPT)
     assert [p.version for p in order.proofs_sent] == [refined]
     proof = loop.workspace.order_dir(RECEIPT) / "proofs" / "1"
-    assert (proof / "design.png").read_bytes() == loop.version_file(refined)
+    with (
+        Image.open(proof / "design.png") as kept,
+        Image.open(io.BytesIO(loop.version_file(refined))) as raw,
+    ):
+        assert (kept.mode, kept.size) == ("RGBA", raw.size)
+        assert kept.getpixel((0, 0))[3] == 0
 
     loop.reply("13021991552", CHANGES)
     loop.design_runs()

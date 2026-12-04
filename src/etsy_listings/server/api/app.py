@@ -54,6 +54,9 @@ from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
 from etsy_listings.server.api.seo import router as seo_router
 from etsy_listings.server.api.shop import router as shop_router
+from etsy_listings.server.api.simulator import SimulatorMode, add_pages
+from etsy_listings.server.api.simulator import config_router as app_config_router
+from etsy_listings.server.api.simulator import router as simulator_router
 from etsy_listings.server.api.templates import router as templates_router
 from etsy_listings.server.api.workspace_settings import router as workspace_settings_router
 
@@ -67,6 +70,7 @@ def _frontend_dist() -> Path:
 
 
 FRONTEND_DIST = _frontend_dist()
+SIMULATOR_PAGE = FRONTEND_DIST / "simulator.html"
 
 
 def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test seam with a default
@@ -80,6 +84,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     model_discovery: ModelDiscovery | None = None,
     timed_jobs: TimedJobFactory | None = None,
     extension_dir: Path | None = None,
+    simulator: SimulatorMode | None = None,
 ) -> FastAPI:
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
@@ -144,6 +149,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         scene_warmer=scene_warmer,
         scheduler=scheduler,
         extension_dir=install_dir() if extension_dir is None else extension_dir,
+        simulator=simulator,
     )
 
     register_refusals(app)
@@ -162,6 +168,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     def health() -> dict[str, str]:
         return {"status": "ok", "workspace": str(workspace.root)}
 
+    if simulator is not None:
+        add_pages(app, simulator)
     if FRONTEND_DIST.is_dir():
         _serve_frontend(app, FRONTEND_DIST)
 
@@ -190,6 +198,8 @@ API_ROUTERS = (
     design_runs_router,
     orders_router,
     extension_router,
+    simulator_router,
+    app_config_router,
 )
 
 

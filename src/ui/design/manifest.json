@@ -80,6 +80,11 @@
       "description": "Customizable designs as clickable prototypes: desktop, phone upright, phone on its side, and the Etsy extension, plus the order status proposal."
     },
     {
+      "name": "buyer-simulator",
+      "title": "Buyer simulator",
+      "description": "Buyer simulator: one clickable hi-fi prototype (first) plus the lo-fi wireframes it grew from (2026-12-04)."
+    },
+    {
       "name": "custom-design-toggle",
       "title": "Custom design toggle",
       "description": "Three ways to turn a listing into a custom design per order: a mode switch, a toggle on the strip, or a choice made up front. V1 was chosen and is built in the editor."
@@ -246,6 +251,14 @@
       "brief": "design/scenes/batches-index-lofi/_brief.md",
       "description": "Batches page wireframes: three directions (table, grouped by template, list/detail) for a top-level Batches section, plus Add designs staging.",
       "note": "**Approved: [D · Table, app style](goto:batches-index-lofi/d-table-styled)** (2026-12-01). Direction A in the app's own styles, without the progress column; unconfirmed staging stays in the table.\n\n| | Structure | Add designs from |\n|---|---|---|\n| **A** Table | one row per batch, filter chips, meters for briefs / reviewed / live | a button on each row |\n| **B** By template | cards under each listing template, a drop zone per template starts a batch | a button on each card, or drop PNGs on the card |\n| **C** List and detail | batches on the left grouped by *Needs you / In progress / Complete*, summary on the right | the detail header, or its drop zone |\n\nA, B and C are the wireframes D was chosen from. All lead to [Add designs](goto:batches-index-lofi/add-designs): the usual staging page, appending to the batch with its frozen template copy, at most 25 designs per upload. Spec: `docs/features/batches-section-20261201/`."
+    },
+    {
+      "name": "buyer-simulator",
+      "frames": 7,
+      "brief": "design/scenes/buyer-simulator/_brief.md",
+      "title": "Buyer simulator",
+      "description": "Buyer simulator - a fake Etsy inbox for driving a custom order by hand, as seller or buyer (wireframe, 2026-12-04)",
+      "note": "**Buyer simulator, wireframe.** Solid boxes are the fake Etsy page, built with Etsy's markup so the real extension runs on it. Dashed boxes are simulator-only controls the extension never reads.\n\n```mermaid\nflowchart LR\n  E[Empty inbox] --> B[Buyer purchases]\n  I[Inbox] --> B\n  B -->|fake receipt, intake now| S[Conversation as seller]\n  S -->|switch| U[Conversation as buyer]\n  U -->|switch| S\n  A[Test app Send button] --> O[Orders page hand-off] --> S\n```\n\nPress P and walk it: Inbox → Maya → Send → Send as Maya."
     },
     {
       "name": "chrome-extension",
@@ -1663,6 +1676,70 @@
       "description": "The approved Batches page on a phone: status chips, one stacked row per batch, + for New batch, Batches in a six-slot tab bar.",
       "variantGroup": "batches-index-lofi",
       "variant": "e"
+    },
+    {
+      "id": "buyer-simulator/buy",
+      "file": "design/scenes/buyer-simulator/buy.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Buyer purchases",
+      "viewport": "laptop",
+      "description": "Wireframe. The fake checkout: listing, variant, the listing's own questions, note and photo make a fake receipt; intake runs at once."
+    },
+    {
+      "id": "buyer-simulator/buyer",
+      "file": "design/scenes/buyer-simulator/buyer.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Conversation · as buyer",
+      "viewport": "laptop",
+      "description": "Wireframe. Sending as buyer: a plain composer with text and photos; the new message lands as an unread buyer bubble for the extension to capture."
+    },
+    {
+      "id": "buyer-simulator/inbox",
+      "file": "design/scenes/buyer-simulator/inbox.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Inbox",
+      "viewport": "laptop",
+      "description": "Wireframe. The fake Etsy inbox: one row per fake buyer, unread when the buyer sent last, plus simulator controls in the dashed bar."
+    },
+    {
+      "id": "buyer-simulator/inbox-empty",
+      "file": "design/scenes/buyer-simulator/inbox-empty.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Inbox · empty",
+      "viewport": "laptop",
+      "description": "Wireframe. First launch or just after --reset: no fake buyers yet, so the only way in is a purchase."
+    },
+    {
+      "id": "buyer-simulator/orders-handoff",
+      "file": "design/scenes/buyer-simulator/orders-handoff.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Orders page hand-off",
+      "viewport": "laptop",
+      "description": "Wireframe. Where the test app's Send buttons land in simulator mode; like Etsy's sold-orders page, the extension hands off to the conversation."
+    },
+    {
+      "id": "buyer-simulator/prototype",
+      "file": "design/scenes/buyer-simulator/prototype.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "note": "**Clickable prototype.** It runs on local state; the test app's work (photo check, generation, classify, deadlines) is faked with short timers.\n\nWalk it:\n1. **New buyer purchase** → **Place fake order**. Watch the tray go from checking photo to generating.\n2. In the sidebar, **Pick a proof in the test app**. That goes through the orders-page hand-off and lands with the proof inserted. Press **Send**.\n3. Switch to **Buyer**. Pick a suggestion: one ending in \"?\" reads as a question, \"print it\" as approval, anything else as a change request.\n4. While a proof is out, **Skip to next deadline** drafts a reminder; skipping again prints anyway.\n\nRemove the photo at checkout to try the needs-a-photo path: reply as the buyer with **Add photo**.",
+      "title": "Buyer simulator · prototype",
+      "viewport": "laptop",
+      "description": "Clickable hi-fi prototype: buy as a fake buyer, then play seller and buyer in one Etsy-shaped conversation with the extension's tray."
+    },
+    {
+      "id": "buyer-simulator/seller",
+      "file": "design/scenes/buyer-simulator/seller.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Conversation · as seller",
+      "viewport": "laptop",
+      "description": "Wireframe. Sending as seller: Etsy's reply box, with the extension's tray and chip in it. You press Send; the extension notices it."
     },
     {
       "id": "chrome-extension/closed/a-popover",

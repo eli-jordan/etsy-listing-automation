@@ -14,6 +14,7 @@ Later turns in the same thread are other runs: always use the run id of the brie
 1. Read the brief: `Job`, `Run` (`<receipt>-<n>`, or `samples-<listing>-<n>` for a samples run), `Notes`, and the lines after it that name REPO, the etsy-listings checkout of the server that started the run, and that server. Run every `etsy-listings` command in this skill the way those lines say (`uv run --project "REPO" etsy-listings …`, and `--server <address>` on each `etsy-listings design` command), so a run started from a branch uses that branch's code and server. Without those lines, use the ones from the thread's latest brief, or `etsy-listings` as it is.
 2. Run `etsy-listings design context RUN` at the start of every turn, the seller's turns included, even when you read it earlier in the thread: the seller may have changed the listing's brief, its proofs or a sample in the app since, and nobody tells the thread. It prints JSON:
    - `order`: the variant, `answers` (keyed by question id; a photo answer is a path inside the order folder), `versions`, `current_version`;
+   - `buyer_messages`: each with its `id`, what the buyer said, the note they left at checkout first (`at_checkout`), then their Etsy messages. The buyer's wishes there count as much as the answers: a feature they ask to keep, such as glasses or a hat, belongs in the design;
    - `custom`: the listing's `brief` (the look, with `{placeholders}`), `questions` (each `fills` one placeholder), `proofs` (one model per proof), `style_reference`;
    - `allowed_models` and `budget` (`max_generations`, `max_spend`, `max_versions`, null in a seller session, `providers`, `kittl_reserve_per_day`);
    - `paths`: `order`, `photo`, `versions`, `run` and, when the listing has one, `style_reference`.
@@ -38,7 +39,7 @@ For Kittl, with the same model: `kie_designs.py reserve RUN MODEL --provider kit
 Look at every photo answer: PHOTO is `paths.order` joined with the answer, such as `<paths.order>/photo/1.jpg`. A usable photo shows the whole subject's face clearly enough to keep its markings and eye colour. Crop it tightly to the subject with a small margin, leaving out the room and anything else around it: a sofa left in the crop ends up painted into the design.
 
 - Usable: `kie_designs.py crop PHOTO RUN/crop.png --box L T R B`, with the box's left, top, right and bottom as shares of the photo's width and height (`0.2 0.1 0.8 0.7`). Look at the crop, widen or tighten it until it holds the whole subject and little else, then `etsy-listings design photo-crop RUN RUN/crop.png`.
-- Not usable (blurred, too dark, the subject cut off or hidden, a different subject from the one ordered): `etsy-listings design photo-crop RUN --problem "<one sentence to the buyer>"`. The photo request quotes it word for word, so write it to the buyer, plainly and kindly.
+- Not usable (blurred, too dark, the subject cut off or hidden, a different subject from the one ordered): `etsy-listings design photo-crop RUN --problem "<one sentence to the buyer>"`. Something the buyer's messages ask to keep is no problem, even when it hides markings or eye colour: crop with it. The photo request quotes it word for word, so write it to the buyer, plainly and kindly.
 
 Done when `photo-crop` has saved a crop or a problem.
 
@@ -47,8 +48,8 @@ Done when `photo-crop` has saved a crop or a problem.
 Make one version per entry in `custom.proofs`, with that entry's model.
 
 1. Write the look: `custom.brief` with each `{placeholder}` replaced by the answer of the question that fills it. A photo question's placeholder becomes a few words naming the subject in the crop, such as "brindle French bulldog". Save it to `RUN/look.txt`.
-2. The buyer's text is the answer to a text question, exactly as typed; none when the buyer gave none.
-3. For each proof: `kie_designs.py generate RUN MODEL RUN/<model>-<n>.png --look RUN/look.txt [--text "TEXT"] --image <paths.photo>/crop.png --image <paths.style_reference>`. The crop goes first and the reference second, as the prompt names them; with no `paths.style_reference`, send the crop alone.
+2. The buyer's text is the answer to a text question, exactly as typed; none when the buyer gave none. Add a sentence to the look for each wish in `buyer_messages` about the design, such as "keep the sunglasses he wears in the photo".
+3. For each proof: `kie_designs.py generate RUN MODEL RUN/<model>-<n>.png --look RUN/look.txt [--text "TEXT"] --image <paths.photo>/crop.png --image <paths.style_reference>`. The crop goes first and the reference second, as the prompt names them; with no `paths.style_reference`, send the crop alone. When `<paths.photo>/crop.png` is missing (the photo check saved none, and the seller had it generate anyway), crop the photo as *photo-check* does into `RUN/crop.png` and send that.
 4. Inspect it (below). A design that fails is generated again within the budget, with one added sentence in the look naming the fix.
 5. Add it (below).
 
@@ -169,6 +170,20 @@ etsy-listings design session RECEIPT
 etsy-listings design session LISTING
 ```
 
-It prints `{"run": "<run id>"}`: use that run id for `context`, `add-version`, `log` and `print-file`, and run the job's steps as the seller asks. A session spans as many turns as the conversation needs and has no `finish`. Its budget is the shop's per-run spend cap, through its own ledger in its run folder, and it has no version cap. It closes when the app sends its next job into this thread, when the buyer approves, or after an hour with no writes; a write it refuses then says so, and `design session` opens a new one. When its budget is spent, the helper and then the app refuse more: tell the seller, and if they say to carry on, run `design session` again for a fresh one.
+It prints `{"run": "<run id>"}`: use that run id for every `etsy-listings design` command below, and run the job's steps as the seller asks. A session spans as many turns as the conversation needs and has no `finish`. Its budget is the shop's per-run spend cap, through its own ledger in its run folder, and it has no version cap. It closes when the app sends its next job into this thread, when the buyer approves, or after an hour with no writes; a write it refuses then says so, and `design session` opens a new one. When its budget is spent, the helper and then the app refuse more: tell the seller, and if they say to carry on, run `design session` again for a fresh one.
 
 A session's first version, like any run's, moves an order waiting on its first proof to Proof ready.
+
+A session takes whatever the order's state (`order.status` in `design context`) is waiting for, through the same rules as the order page; the app refuses an action the state can't take now, and says why:
+
+| The seller wants | Command (RUN is the session's run) | Takes it while |
+|---|---|---|
+| The photo used as it is, past a failed photo check | crop as *photo-check* does, then `photo-crop RUN RUN/crop.png`: the app accepts the photo and queues the generate run. A version you add in the session on the buyer's photo accepts it too, and the order goes to Pick a proof | `needs_photo` |
+| A different sentence in the photo request | `photo-crop RUN --problem "<sentence>"` | `needs_photo` |
+| Fresh designs, as **Generate anyway** | `generate RUN --notes "<what the seller said>"` | `needs_photo` and the editable states |
+| A change made by an edit run, or **Make it anyway** on an extra revision request | `edit RUN --notes "<the change>"`; with no notes on `extra_revision_requested`, the buyer's change notes | the editable states |
+| A version as the proof | `pick RUN v<n>` (a version you add yourself isn't picked until you pick it) | `awaiting_review`, `proof_ready` |
+| A buyer message read again | `reclassify RUN <id> <approval\|changes\|question\|note>`, with the message's `id` from `buyer_messages` | after a classify run read it |
+| A failed print file fixed | `print-file RUN IMAGE` from the approved version, checked at once; add no versions | `blocked` on its print file |
+
+A queued run comes into this thread as the next job, with the notes in its brief, and closes the session. Answering the buyer and anything in Printify stay with the seller.
