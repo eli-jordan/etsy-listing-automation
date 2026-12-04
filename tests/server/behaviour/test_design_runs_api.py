@@ -14,8 +14,10 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.application.orders.agent_api import open_session
 from etsy_listings.core.application.orders.design_runs import request_run
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
+from etsy_listings.core.orders.events import BuyerMessage
 from etsy_listings.core.orders.runs import (
     RunCaps,
     RunRecord,
@@ -477,3 +479,53 @@ def test_session_opens_a_seller_session_and_answers_its_run(
         "run": run
     }
     assert client.post("/api/design-runs/sessions", json={"owner": "999"}).status_code == 404
+
+
+def test_context_carries_the_buyers_messages_checkout_note_first(
+    workspace: Workspace, client: TestClient
+) -> None:
+    store = OrderStore(workspace)
+    later = datetime(2026, 12, 2, 13, 0, tzinfo=UTC)
+    store.append(RECEIPT, new_event(BuyerMessage(message_id="1", text="Any news?"), later))
+    store.append(RECEIPT, new_event(BuyerMessage(text="Keep the glasses", at_checkout=True), NOW))
+    run = _run(workspace)
+
+    said = client.get(f"/api/design-runs/{run.id}/context").json()["buyer_messages"]
+
+    assert [(m["text"], m["at_checkout"]) for m in said] == [
+        ("Keep the glasses", True),
+        ("Any news?", False),
+    ]
+
+
+def _needs_photo(workspace: Workspace) -> None:
+    store = OrderStore(workspace)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    transitions.photo_checked(store, RECEIPT, problem="The glasses hide the eyes.", at=NOW)
+
+
+def test_a_seller_session_generates_anyway_past_a_failed_photo_check(
+    workspace: Workspace, client: TestClient
+) -> None:
+    _needs_photo(workspace)
+    session = open_session(workspace, str(RECEIPT))
+
+    queued = client.post(
+        f"/api/design-runs/{session.id}/generate", json={"notes": "The buyer wants the glasses."}
+    )
+
+    assert queued.status_code == 201, queued.text
+    run = load_run(workspace, queued.json()["run"])
+    assert (run.job, run.state, run.notes) == ("generate", "queued", "The buyer wants the glasses.")
+    assert OrderStore(workspace).require(RECEIPT).status == "generating"
+
+
+def test_only_a_seller_session_queues_a_generate_run(
+    workspace: Workspace, client: TestClient
+) -> None:
+    run = _run(workspace)
+
+    refused = client.post(f"/api/design-runs/{run.id}/generate", json={"notes": ""})
+
+    assert refused.status_code == 409
+    assert "only a seller session" in refused.json()["detail"]

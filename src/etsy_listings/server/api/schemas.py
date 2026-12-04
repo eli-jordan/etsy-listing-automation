@@ -1352,6 +1352,16 @@ class DesignSessionOpened(ApiModel):
     run: str
 
 
+class DesignGenerateRequest(ApiModel):
+    notes: str = ""
+    """What the seller asked for, which the generate run's brief carries."""
+
+
+class DesignGenerateQueued(ApiModel):
+    run: str
+    """The generate run, which starts as the order's next turn."""
+
+
 class PickVersionRequest(ApiModel):
     version: str = Field(min_length=1)
     """The version the order page shows and the next proof uses."""

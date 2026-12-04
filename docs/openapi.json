@@ -3232,6 +3232,31 @@
         "title": "ConnectionRowBody",
         "type": "object"
       },
+      "ContextBuyerMessage": {
+        "description": "What the buyer said: the note they left at checkout, then their Etsy messages.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "at_checkout": {
+            "title": "At Checkout",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "at",
+          "at_checkout"
+        ],
+        "title": "ContextBuyerMessage",
+        "type": "object"
+      },
       "ContextRun": {
         "description": "The run as ``design context`` shows it (named apart from the backup's ``RunRecord`` in\nthe OpenAPI contract).",
         "properties": {
@@ -4054,6 +4079,32 @@
           "style_reference"
         ],
         "title": "DesignEditorFacts",
+        "type": "object"
+      },
+      "DesignGenerateQueued": {
+        "properties": {
+          "run": {
+            "description": "The generate run, which starts as the order's next turn.",
+            "title": "Run",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "DesignGenerateQueued",
+        "type": "object"
+      },
+      "DesignGenerateRequest": {
+        "properties": {
+          "notes": {
+            "default": "",
+            "description": "What the seller asked for, which the generate run's brief carries.",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "title": "DesignGenerateRequest",
         "type": "object"
       },
       "DesignRunFinishRequest": {
@@ -11819,6 +11870,14 @@
             "title": "Budget",
             "type": "object"
           },
+          "buyer_messages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ContextBuyerMessage"
+            },
+            "title": "Buyer Messages",
+            "type": "array"
+          },
           "custom": {
             "anyOf": [
               {
@@ -17361,6 +17420,79 @@
           }
         },
         "summary": "Finish Turn",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/generate": {
+      "post": {
+        "description": "``design generate``: a seller session queues a generate run, as *Generate anyway* does.",
+        "operationId": "queue_generate_api_design_runs__run__generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignGenerateQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run isn't an open seller session, or the order can't take a generate run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue Generate",
         "tags": [
           "design-runs"
         ]

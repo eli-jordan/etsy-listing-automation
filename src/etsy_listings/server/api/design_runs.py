@@ -23,6 +23,8 @@ from etsy_listings.core.orders.runs import RunLogLine
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
+    DesignGenerateQueued,
+    DesignGenerateRequest,
     DesignRunFinishRequest,
     DesignRunLogRequest,
     DesignSessionOpened,
@@ -50,6 +52,20 @@ def open_session(request: Request, body: DesignSessionRequest) -> DesignSessionO
     """``design session``: the owner's open seller session, or a new one."""
     record = agent_api.open_session(app_state.workspace(request), body.owner.strip())
     return DesignSessionOpened(run=record.id)
+
+
+@router.post(
+    "/{run}/generate",
+    status_code=201,
+    responses=refusals(
+        _MISSING
+        | {409: "The run isn't an open seller session, or the order can't take a generate run"}
+    ),
+)
+def queue_generate(request: Request, run: str, body: DesignGenerateRequest) -> DesignGenerateQueued:
+    """``design generate``: a seller session queues a generate run, as *Generate anyway* does."""
+    record = agent_api.request_generate(app_state.workspace(request), run, body.notes)
+    return DesignGenerateQueued(run=record.id)
 
 
 @router.get("/{run}/context", responses=refusals(_MISSING))

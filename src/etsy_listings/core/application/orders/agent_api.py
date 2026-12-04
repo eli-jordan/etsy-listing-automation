@@ -150,12 +150,21 @@ class ContextRun(BaseModel):
     log: list[RunLogLine]
 
 
+class ContextBuyerMessage(BaseModel):
+    """What the buyer said: the note they left at checkout, then their Etsy messages."""
+
+    text: str
+    at: datetime
+    at_checkout: bool
+
+
 class RunContext(BaseModel):
     """``design context``: what the run works from. Paths are absolute, for the agent to read.
     A ``samples`` run has no order: it works on the listing's ``samples`` instead."""
 
     run: ContextRun
     order: Order | None
+    buyer_messages: list[ContextBuyerMessage] = []
     samples: list[ContextSample] = []
     custom: CustomListing | None
     brief: str
@@ -204,7 +213,21 @@ def context(workspace: Workspace, run: str, *, at: datetime | None = None) -> Ru
         "run": folder,
         "ledger": folder / LEDGER_FILE,
     }
-    return _run_context(workspace, record, custom, budget, paths, order=order)
+    context = _run_context(workspace, record, custom, budget, paths, order=order)
+    return context.model_copy(update={"buyer_messages": _buyer_messages(store, order.receipt)})
+
+
+def _buyer_messages(store: OrderStore, receipt: int) -> list[ContextBuyerMessage]:
+    said = [
+        ContextBuyerMessage(
+            text=str(event.payload.get("text") or ""),
+            at=event.at,
+            at_checkout=bool(event.payload.get("at_checkout")),
+        )
+        for event in store.events(receipt)
+        if event.kind == "buyer_message"
+    ]
+    return sorted(said, key=lambda m: (not m.at_checkout, m.at))
 
 
 def _samples_context(workspace: Workspace, run: str) -> RunContext:
@@ -473,6 +496,31 @@ def finish(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime | None
     """``design finish``: the agent ends the app's turn (technical design, *Threads and
     turns*)."""
     design_runs.finish_turn(workspace, run, said, at=at or datetime.now(UTC))
+
+
+class NotASessionError(ConflictError):
+    def __init__(self, record: RunRecord) -> None:
+        super().__init__(
+            f"run {record.id} is a {record.job} run: only a seller session starts a generate "
+            "run; open one with `etsy-listings design session`"
+        )
+
+
+def request_generate(
+    workspace: Workspace, run: str, notes: str, *, at: datetime | None = None
+) -> RunRecord:
+    """``design generate``: from a seller session, queue a generate run as the order page's
+    *Generate anyway* does, such as when the seller overrides a failed photo check. The
+    transition table decides whether the order can take it."""
+    at = at or datetime.now(UTC)
+    store = OrderStore(workspace)
+    with store.lock(receipt_of(run)):
+        record = _taking(store, run, at)
+        if record.job != "session":
+            raise NotASessionError(record)
+        return design_runs.request_run(
+            workspace, record.order_receipt, job="generate", notes=notes.strip(), at=at
+        )
 
 
 def open_session(workspace: Workspace, owner: str, *, at: datetime | None = None) -> RunRecord:

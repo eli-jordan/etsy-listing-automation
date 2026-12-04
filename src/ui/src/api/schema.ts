@@ -840,6 +840,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/design-runs/{run}/generate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Queue Generate
+     * @description ``design generate``: a seller session queues a generate run, as *Generate anyway* does.
+     */
+    post: operations["queue_generate_api_design_runs__run__generate_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/design-runs/{run}/log": {
     parameters: {
       query?: never;
@@ -4754,6 +4774,21 @@ export interface components {
       state: "connected" | "not_connected" | "lookup_failed";
     };
     /**
+     * ContextBuyerMessage
+     * @description What the buyer said: the note they left at checkout, then their Etsy messages.
+     */
+    ContextBuyerMessage: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** At Checkout */
+      at_checkout: boolean;
+      /** Text */
+      text: string;
+    };
+    /**
      * ContextRun
      * @description The run as ``design context`` shows it (named apart from the backup's ``RunRecord`` in
      *     the OpenAPI contract).
@@ -5137,6 +5172,23 @@ export interface components {
       models: components["schemas"]["EditorModel"][];
       /** Style Reference */
       style_reference: boolean;
+    };
+    /** DesignGenerateQueued */
+    DesignGenerateQueued: {
+      /**
+       * Run
+       * @description The generate run, which starts as the order's next turn.
+       */
+      run: string;
+    };
+    /** DesignGenerateRequest */
+    DesignGenerateRequest: {
+      /**
+       * Notes
+       * @description What the seller asked for, which the generate run's brief carries.
+       * @default
+       */
+      notes: string;
     };
     /**
      * DesignRunFinishRequest
@@ -8514,6 +8566,11 @@ export interface components {
       budget: {
         [key: string]: components["schemas"]["JsonValue"];
       };
+      /**
+       * Buyer Messages
+       * @default []
+       */
+      buyer_messages: components["schemas"]["ContextBuyerMessage"][];
       custom: components["schemas"]["CustomListing"] | null;
       order: components["schemas"]["Order"] | null;
       /** Paths */
@@ -11598,6 +11655,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  queue_generate_api_design_runs__run__generate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignGenerateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignGenerateQueued"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run isn't an open seller session, or the order can't take a generate run */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

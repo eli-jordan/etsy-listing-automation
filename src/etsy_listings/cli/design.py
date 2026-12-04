@@ -169,6 +169,21 @@ def finish(  # noqa: PLR0913 -- what the turn's end carries
 
 
 @app.command()
+def generate(
+    run: Run,
+    *,
+    notes: Annotated[
+        str, typer.Option("--notes", help="What the seller asked for: the run's brief carries it.")
+    ] = "",
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """From a seller session, queue a generate run as the order page's Generate anyway does:
+    for one, when the seller overrides a failed photo check. It starts as the order's next
+    turn in this thread."""
+    _call(server, "POST", run, "generate", json={"notes": notes})
+
+
+@app.command()
 def session(
     owner: Annotated[
         str,
