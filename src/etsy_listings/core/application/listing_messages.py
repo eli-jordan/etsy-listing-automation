@@ -80,11 +80,14 @@ class MessageFile:
 
 
 def message_files(workspace: Workspace, *, listing: str) -> list[MessageFile]:
-    """Every common-copy file that parses, buyer messages and description snippets alike, and
-    each shop default the workspace lacks, with how many listings other than ``listing``
-    use it."""
+    """Every buyer message file in common copy that parses, and each shop default the
+    workspace lacks, with how many listings other than ``listing`` use it."""
     usage = file_usage(workspace, excluding=listing)
-    files = {ref: file for ref in _refs(workspace) if (file := _read_file(workspace, ref))}
+    files = {
+        ref: file
+        for ref in _refs(workspace)
+        if (file := _read_file(workspace, ref)) and file.document.kinds
+    }
     return [
         MessageFile(f.ref, f.revision, f.document, f.default_body, usage[f.ref])
         for f in sorted(files.values(), key=lambda f: f.ref)
@@ -206,28 +209,8 @@ def save_message_file(
         text = _current_text(ref, source)
         document = parse_common_copy(ref, text)
         if BUYER_MESSAGE_TARGET not in document.targets:
-            raise BuyerMessageError(f"{ref} is not a buyer message; use it as one first")
+            raise BuyerMessageError(f"{ref} is not a buyer message")
         return with_body(text, body).encode()
-
-    return _replace(workspace, ref, expected_revision, change)
-
-
-def add_message_target(workspace: Workspace, ref: str, *, expected_revision: str) -> MessageFile:
-    """``buyer-message`` added to the file's targets, so a description snippet can be a buyer
-    message too."""
-
-    def change(source: bytes) -> bytes:
-        text = _current_text(ref, source)
-        parse_common_copy(ref, text)
-        lines = text.splitlines()
-        end = lines.index(FRONT_MATTER_DELIMITER, 1)
-        header = yaml.safe_load("\n".join(lines[1:end])) or {}
-        targets = [str(t) for t in header.get("targets") or []]
-        if BUYER_MESSAGE_TARGET in targets:
-            return source
-        header["targets"] = [*targets, BUYER_MESSAGE_TARGET]
-        body = "\n".join(lines[end + 1 :])
-        return f"{_front_matter(header)}{body}\n".encode()
 
     return _replace(workspace, ref, expected_revision, change)
 
@@ -259,8 +242,7 @@ def create_message_file(
             continue
         header = {
             "title": f"{MESSAGE_TITLES[kind]} {n - 1}",
-            "targets": [BUYER_MESSAGE_TARGET],
-            "message": kind,
+            "targets": [BUYER_MESSAGE_TARGET, kind],
         }
         try:
             return _replace(

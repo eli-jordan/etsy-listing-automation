@@ -11,7 +11,9 @@ FRONT_MATTER_DELIMITER = "---"
 CommonCopyTarget = Literal["description", "buyer-message"]
 """What a file can be used as: a listing's description body, or a buyer
 message template (customizable designs technical design, *Buyer message
-templates*). A file is usable only as the targets it names."""
+templates*). A file is usable only as the targets it names. A buyer message
+file also names the message kinds it serves, such as ``proof``, among its
+targets."""
 DESCRIPTION_TARGET: Final = "description"
 BUYER_MESSAGE_TARGET: Final = "buyer-message"
 TARGETS: Final[tuple[CommonCopyTarget, ...]] = get_args(CommonCopyTarget)
@@ -26,9 +28,8 @@ class CommonCopyDocument:
     targets: tuple[str, ...]
     summary: str | None
     body: str
-    message: BuyerMessageKind | None = None
-    """The buyer message a ``buyer-message`` file was written for. Informational: any buyer
-    message file can serve any kind."""
+    kinds: tuple[BuyerMessageKind, ...] = ()
+    """The buyer messages a ``buyer-message`` file serves, from its targets."""
 
 
 def _front_matter(ref: str, lines: list[str]) -> tuple[dict[str, Any], int]:
@@ -62,18 +63,19 @@ def _targets(ref: str, raw_targets: object) -> tuple[str, ...]:
     return targets
 
 
-def _message(ref: str, targets: tuple[str, ...], raw: object) -> BuyerMessageKind | None:
-    if raw is None:
-        return None
-    if BUYER_MESSAGE_TARGET not in targets:
+def _kinds(ref: str, targets: tuple[str, ...]) -> tuple[BuyerMessageKind, ...]:
+    kinds = tuple(kind for kind in BUYER_MESSAGE_KINDS if kind in targets)
+    is_message = BUYER_MESSAGE_TARGET in targets
+    if kinds and not is_message:
         raise CommonCopyError(
-            f"{ref!r}: front matter has a message kind but does not target {BUYER_MESSAGE_TARGET!r}"
+            f"{ref!r}: targets a buyer message kind but not {BUYER_MESSAGE_TARGET!r}"
         )
-    for kind in BUYER_MESSAGE_KINDS:
-        if raw == kind:
-            return kind
-    kinds = ", ".join(BUYER_MESSAGE_KINDS)
-    raise CommonCopyError(f"{ref!r}: message {raw!r} is not one of {kinds}")
+    if is_message and not kinds:
+        raise CommonCopyError(
+            f"{ref!r}: a buyer message names the messages it serves among its targets, "
+            f"one or more of {', '.join(BUYER_MESSAGE_KINDS)}"
+        )
+    return kinds
 
 
 def require_target(ref: str, document: CommonCopyDocument, target: CommonCopyTarget) -> None:
@@ -97,8 +99,6 @@ def parse_common_copy(ref: str, raw: str) -> CommonCopyDocument:
     if summary is not None and not isinstance(summary, str):
         raise CommonCopyError(f"{ref!r}: front matter summary must be text")
 
-    message = _message(ref, targets, header.get("message"))
+    kinds = _kinds(ref, targets)
     body = "\n".join(lines[end + 1 :]).strip("\n")
-    return CommonCopyDocument(
-        title=title, targets=targets, summary=summary, body=body, message=message
-    )
+    return CommonCopyDocument(title=title, targets=targets, summary=summary, body=body, kinds=kinds)

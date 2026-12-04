@@ -1,7 +1,6 @@
 ---
 title: Revised proof, first extra revision
-targets: [buyer-message]
-message: extra-revised-proof
+targets: [buyer-message, extra-revised-proof]
 summary: Drafted for the first revision past the free ones, which is still made.
 ---
 Hi {buyer_first_name},

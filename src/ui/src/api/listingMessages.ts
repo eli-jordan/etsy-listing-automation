@@ -77,16 +77,6 @@ export function createMessageFile(listing: string, kind: MessageKind, body: stri
   );
 }
 
-export function addMessageTarget(listing: string, file: MessageFile) {
-  return written(
-    api.POST("/api/listings/{name}/buyer-messages/files/target", {
-      ...path(listing),
-      body: { ref: file.ref, revision: file.revision },
-    }),
-    `Could not use ${file.ref} as a message`,
-  );
-}
-
 export function resetMessageFile(listing: string, file: MessageFile) {
   return written(
     api.POST("/api/listings/{name}/buyer-messages/files/reset", {

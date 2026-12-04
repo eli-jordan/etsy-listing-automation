@@ -112,7 +112,7 @@ media:                  # the Listing Images gallery, as for any listing
 - **`proof_mockup`** is the listing's default mockup template and position for
   proofs, picked with the shared mockup picker. An order can override it.
 - **`messages`** chooses each buyer message's text: `{ref}` names a
-  `common-copy/` file with the `buyer-message` target, `{text}` is written for
+  `common-copy/` file with the `buyer-message` target and the kind, `{text}` is written for
   this listing. Exactly one of the two. A kind it doesn't name uses the shop's
   default, `common-copy/buyer_messages/default-<kind>.md`, so a new custom
   listing names none and follows the shop's defaults (*Buyer message templates*).
@@ -214,21 +214,22 @@ shows it as "seen in the last run", or "not seen yet" before any run.
 
 ### Buyer message templates
 
-Message text lives in `common-copy/` like description snippets. Common copy
-gains a second target, `buyer-message`, and an optional `message` field in the
-front matter naming the kind a file was written for:
+Message text lives in `common-copy/buyer_messages/`. Common copy gains a second
+target, `buyer-message`. A buyer message file also names, among its targets, the
+message kinds it serves, one or more of proof, revised-proof, extra-revised-proof,
+extra-revision-price, photo-request, reminder and printing-notice:
 
 ```markdown
 ---
 title: Proof
-targets: [buyer-message]
-message: proof          # optional; proof | revised-proof | extra-revised-proof | extra-revision-price | photo-request | reminder | printing-notice
+targets: [buyer-message, proof]
 ---
 Hi {buyer_first_name}, here is the proof for {product} ({colour}, size {size}). ...
 ```
 
-`message` is informational: any `buyer-message` file can serve any kind, so a
-listing may use the friendly reminder as its printing notice. `setup` copies one
+A `buyer-message` file without a kind, or a kind without `buyer-message`, is
+refused. The Buyer messages tab offers a message only the files whose targets
+name its kind. `setup` copies one
 file per kind, `common-copy/buyer_messages/default-<kind>.md`, from the package's
 defaults (`resources/buyer_messages/`). These are the shop defaults; the paths
 are fixed, not settings.
@@ -251,8 +252,8 @@ other custom listings use it, the placeholders with labels, and the samples;
 fill a preview server-side from a sample, with the lines it left out; and edit
 files through the revision-checked writer: save a file's text (front matter
 kept; a stale revision overwrites nothing), create
-`common-copy/buyer_messages/<kind>-<n>.md` from the current text, add the
-`buyer-message` target to a description snippet, and reset a default file to the
+`common-copy/buyer_messages/<kind>-<n>.md` (targets `buyer-message` and the
+kind) from the current text, and reset a default file to the
 packaged text. Which source a message uses is part of the `custom:` block and
 saves with the listing's autosave, so the Customisation and Buyer messages tabs
 never race each other over it.

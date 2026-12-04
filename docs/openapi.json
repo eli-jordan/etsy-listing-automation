@@ -7449,25 +7449,21 @@
             "title": "Edited",
             "type": "boolean"
           },
-          "message": {
-            "anyOf": [
-              {
-                "enum": [
-                  "proof",
-                  "revised-proof",
-                  "extra-revised-proof",
-                  "extra-revision-price",
-                  "photo-request",
-                  "reminder",
-                  "printing-notice"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
+          "kinds": {
+            "items": {
+              "enum": [
+                "proof",
+                "revised-proof",
+                "extra-revised-proof",
+                "extra-revision-price",
+                "photo-request",
+                "reminder",
+                "printing-notice"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
           },
           "ref": {
             "title": "Ref",
@@ -7509,7 +7505,7 @@
           "title",
           "summary",
           "targets",
-          "message",
+          "kinds",
           "body",
           "revision",
           "default_body",
@@ -18973,79 +18969,6 @@
           }
         },
         "summary": "Save Message File",
-        "tags": [
-          "listing-messages"
-        ]
-      }
-    },
-    "/api/listings/{name}/buyer-messages/files/target": {
-      "post": {
-        "description": "``buyer-message`` added to a description snippet's targets, so a message can use it.",
-        "operationId": "add_message_target_api_listings__name__buyer_messages_files_target_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FileRevision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageFileBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The file changed on disk since `revision`; nothing was overwritten"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
-          }
-        },
-        "summary": "Add Message Target",
         "tags": [
           "listing-messages"
         ]

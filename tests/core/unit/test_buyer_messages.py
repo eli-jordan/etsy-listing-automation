@@ -125,7 +125,7 @@ def test_a_proof_without_a_buyer_name_never_reads_hi_comma(workspace: Workspace)
 def test_the_sellers_edited_template_is_used(workspace: Workspace) -> None:
     path = workspace.root / "common-copy" / "buyer_messages" / "default-reminder.md"
     path.write_text(
-        "---\ntitle: Reminder\ntargets: [buyer-message]\nmessage: reminder\n---\n"
+        "---\ntitle: Reminder\ntargets: [buyer-message, reminder]\n---\n"
         "Hey {buyer_first_name}, any thoughts?",
         encoding="utf-8",
     )

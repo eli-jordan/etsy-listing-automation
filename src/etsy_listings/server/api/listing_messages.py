@@ -56,8 +56,8 @@ class MessageFileBody(BaseModel):
     title: str
     summary: str | None
     targets: list[str]
-    message: BuyerMessageKind | None
-    """The kind the file was written for; any buyer-message file serves any kind."""
+    kinds: list[BuyerMessageKind]
+    """The messages the file serves, from its targets: the picker offers it for these."""
     body: str
     revision: str
     """What the next save must name; ``absent`` while a seeded default isn't written yet."""
@@ -89,7 +89,7 @@ class ListingBuyerMessages(BaseModel):
     kinds: list[MessageKindInfo]
     messages: list[ListingMessage]
     files: list[MessageFileBody]
-    """Every common-copy file usable as a source: buyer messages and description snippets."""
+    """Every buyer message file in common copy, and each shop default not yet written."""
     placeholders: PlaceholderGroups
     samples: list[SampleOrderInfo]
     """The listing's samples, which the preview fills as orders. Empty: the preview names
@@ -151,7 +151,7 @@ def _file_body(file: MessageFile) -> MessageFileBody:
         title=document.title,
         summary=document.summary,
         targets=list(document.targets),
-        message=document.message,
+        kinds=list(document.kinds),
         body=document.body,
         revision=file.revision,
         default_body=file.default_body,
@@ -280,21 +280,6 @@ def create_message_file(
         target.workspace, body.kind, body=body.body, known=placeholders_for(_custom(target))
     )
     return _file_body(created)
-
-
-@router.post(
-    "/api/listings/{name}/buyer-messages/files/target",
-    response_model=MessageFileBody,
-    responses=_FILE_REFUSALS,
-)
-def add_message_target(
-    target: Annotated[Target, Depends(target)], body: FileRevision
-) -> MessageFileBody:
-    """``buyer-message`` added to a description snippet's targets, so a message can use it."""
-    saved = listing_messages.add_message_target(
-        target.workspace, body.ref, expected_revision=body.revision
-    )
-    return _with_usage(target, saved)
 
 
 @router.post(

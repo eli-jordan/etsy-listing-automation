@@ -24,7 +24,7 @@ function file(over: Partial<MessageFile> & { ref: string; title: string }): Mess
   return {
     summary: null,
     targets: ["buyer-message"],
-    message: null,
+    kinds: [],
     body: "",
     revision: "r1",
     default_body: null,
@@ -38,6 +38,8 @@ const SEEDED = KINDS.map(([kind, title]) =>
   file({
     ref: ref(kind),
     title,
+    targets: ["buyer-message", kind],
+    kinds: [kind],
     body: `Hi {buyer_first_name}, the ${title.toLowerCase()}.`,
     default_body: `Hi {buyer_first_name}, the ${title.toLowerCase()}.`,
     used_by_others: 5,
@@ -46,21 +48,19 @@ const SEEDED = KINDS.map(([kind, title]) =>
 const FILES = [
   ...SEEDED,
   file({
-    ref: "common-copy/buyer-message-reminder-friendly.md",
+    ref: "common-copy/buyer_messages/reminder-friendly.md",
     title: "Reminder, friendly",
+    targets: ["buyer-message", "reminder"],
+    kinds: ["reminder"],
     body: "Nudge",
   }),
   file({
-    ref: "common-copy/buyer-message-proof-holiday.md",
+    ref: "common-copy/buyer_messages/proof-holiday.md",
     title: "Proof, holiday rush",
+    targets: ["buyer-message", "proof"],
+    kinds: ["proof"],
     summary: "The proof, with the Christmas cut-off date.",
     body: "Approved by 14 December, it arrives before Christmas.",
-  }),
-  file({
-    ref: "common-copy/care.md",
-    title: "Care instructions",
-    targets: ["description"],
-    body: "Wash cold.",
   }),
 ];
 const OWN_PROOF = "Hi {buyer_first_name}\nThe banner reads {name}.\nThanks";
@@ -114,7 +114,7 @@ function fakePreview(_listing: string, _kind: MessageKind, text: string, sample:
 function renderTab(
   messages: CustomListing["messages"] = {
     proof: { text: OWN_PROOF },
-    reminder: { ref: "common-copy/buyer-message-reminder-friendly.md" },
+    reminder: { ref: "common-copy/buyer_messages/reminder-friendly.md" },
   },
 ) {
   const saves: CustomListing[] = [];
@@ -239,30 +239,21 @@ describe("Buyer messages tab", () => {
     expect(options).toHaveLength(2);
     fireEvent.click(screen.getByRole("option", { name: "Proof, holiday rush" }));
 
-    expect(last().messages?.proof).toEqual({ ref: "common-copy/buyer-message-proof-holiday.md" });
+    expect(last().messages?.proof).toEqual({ ref: "common-copy/buyer_messages/proof-holiday.md" });
     expect(await screen.findByText(/arrives before Christmas/)).toBeInTheDocument();
   });
 
-  it("makes a description snippet a buyer message when it is picked", async () => {
-    const target = vi.spyOn(api, "addMessageTarget").mockImplementation(async (_l, f) => ({
-      ...f,
-      targets: ["description", "buyer-message"],
-      revision: "r2",
-    }));
-    const { last } = renderTab();
+  it("offers only the files written for the message being edited", async () => {
+    renderTab();
     await screen.findByRole("button", { name: /Written for this listing/ });
     openSource();
 
-    expect(screen.getByRole("option", { name: "Care instructions" })).toHaveTextContent(
-      "Not a message yet",
-    );
-    fireEvent.click(screen.getByRole("option", { name: "Care instructions" }));
-
-    await waitFor(() => expect(last().messages?.proof).toEqual({ ref: "common-copy/care.md" }));
-    expect(target).toHaveBeenCalledWith(
-      "western-pet-portrait",
-      expect.objectContaining({ ref: "common-copy/care.md" }),
-    );
+    const options = within(screen.getByRole("listbox", { name: "Message text sources" }))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options.some((o) => o?.includes("Proof, holiday rush"))).toBe(true);
+    expect(options.some((o) => o?.includes("Reminder"))).toBe(false);
+    expect(options.some((o) => o?.includes("Revised proof"))).toBe(false);
   });
 
   it("goes back to the shop default from text written for this listing", async () => {

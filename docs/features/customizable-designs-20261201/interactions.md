@@ -477,9 +477,9 @@ The right column shows the chosen message:
   previews with each placeholder's name and says so. A placeholder the listing
   doesn't have shows the refusal instead.
 - **Text from** is the common-copy picker the Description tab uses: *Written
-  for this listing* (starting from the current text), then buyer-message files,
-  then description snippets, searchable, each with how many custom listings use
-  it. Picking a snippet adds the `buyer-message` target to it. **New common-copy
+  for this listing* (starting from the current text), then the buyer message
+  files whose targets name this message's kind, searchable, each with how many
+  custom listings use it. **New common-copy
   file from this text** makes `buyer_messages/<kind>-<n>.md` and points the
   message at it.
 - **Edit** puts placeholder chips above the text, in two groups: the order's

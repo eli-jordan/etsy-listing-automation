@@ -48,7 +48,7 @@ export function MessageDetail({
   const sharedWith = file ? messages.usage(file) : 0;
 
   const forThisListing = () => {
-    void messages.pick(kind, null);
+    messages.pick(kind, null);
     setMode("edit");
   };
   const preview = (label: string) => (
@@ -84,11 +84,17 @@ export function MessageDetail({
         <span className="bm-source__label">Text from</span>
         <CommonCopyPicker
           value={source.kind === "file" ? source.ref : null}
-          items={pickerItems(Object.values(messages.files), info.default_ref, messages.usage)}
+          items={pickerItems(
+            Object.values(messages.files),
+            kind,
+            source.kind === "file" ? source.ref : null,
+            info.default_ref,
+            messages.usage,
+          )}
           own={OWN_TEXT}
           onSelect={(ref) => {
             if (ref === null) forThisListing();
-            else void messages.pick(kind, ref);
+            else messages.pick(kind, ref);
           }}
           searchLabel="Search common copy"
           listLabel="Message text sources"

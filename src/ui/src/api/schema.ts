@@ -1605,26 +1605,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/listings/{name}/buyer-messages/files/target": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Add Message Target
-     * @description ``buyer-message`` added to a description snippet's targets, so a message can use it.
-     */
-    post: operations["add_message_target_api_listings__name__buyer_messages_files_target_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/listings/{name}/buyer-messages/preview": {
     parameters: {
       query?: never;
@@ -6512,18 +6492,16 @@ export interface components {
       default_body: string | null;
       /** Edited */
       edited: boolean;
-      /** Message */
-      message:
-        | (
-            | "proof"
-            | "revised-proof"
-            | "extra-revised-proof"
-            | "extra-revision-price"
-            | "photo-request"
-            | "reminder"
-            | "printing-notice"
-          )
-        | null;
+      /** Kinds */
+      kinds: (
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice"
+      )[];
       /** Ref */
       ref: string;
       /** Revision */
@@ -12818,59 +12796,6 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["FileSave"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MessageFileBody"];
-        };
-      };
-      /** @description No such listing or file */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description The file changed on disk since `revision`; nothing was overwritten */
-      412: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
-  add_message_target_api_listings__name__buyer_messages_files_target_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["FileRevision"];
       };
     };
     responses: {

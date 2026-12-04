@@ -1,7 +1,6 @@
 ---
 title: Printing notice
-targets: [buyer-message]
-message: printing-notice
+targets: [buyer-message, printing-notice]
 summary: Drafted when the print-anyway time passes and the proof goes to print.
 ---
 Hi {buyer_first_name},

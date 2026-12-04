@@ -116,20 +116,8 @@ def test_creates_a_file(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json()["ref"] == "common-copy/buyer_messages/reminder-2.md"
-    assert response.json()["targets"] == ["buyer-message"]
-
-
-def test_adds_the_target_to_a_snippet(client: TestClient, workspace_root: Path) -> None:
-    (workspace_root / "common-copy" / "care.md").write_bytes(
-        b"---\ntitle: Care\ntargets: [description]\n---\nWash cold.\n"
-    )
-    revision = _file(client, "common-copy/care.md")["revision"]
-
-    response = client.post(
-        f"{BASE}/files/target", json={"ref": "common-copy/care.md", "revision": revision}
-    )
-
-    assert response.json()["targets"] == ["description", "buyer-message"]
+    assert response.json()["targets"] == ["buyer-message", "reminder"]
+    assert response.json()["kinds"] == ["reminder"]
 
 
 def test_resets_a_default_file(client: TestClient, workspace_root: Path) -> None:

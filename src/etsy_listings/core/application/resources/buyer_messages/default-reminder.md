@@ -1,7 +1,6 @@
 ---
 title: Reminder
-targets: [buyer-message]
-message: reminder
+targets: [buyer-message, reminder]
 summary: Drafted when the stated reply time passes with no reply.
 ---
 Hi {buyer_first_name},
