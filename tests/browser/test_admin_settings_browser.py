@@ -354,13 +354,13 @@ def test_the_custom_designs_panel_sets_up_the_t3_project(
     theme: str,
 ) -> None:
     """On the Design agent tab: what the design runs' T3 project lacks, then Set up writes the
-    skill link, the repo note and ``.claude/settings.json``'s env. The fake host has no ``t3``,
-    which Set up can't fix, so that one gap stays."""
+    skill link, the note on how runs find the repo and ``.claude/settings.json``'s env. The fake
+    host has no ``t3``, which Set up can't fix, so that one gap stays."""
     open_settings(page, calibrator_server, theme)
     page.get_by_role("link", name="Custom designs").click()
     page.get_by_role("tab", name="Design agent").click()
     setup = page.get_by_role("region", name="T3 project")
-    expect(setup).to_contain_text("AGENTS.md doesn't name the etsy-listings repo.")
+    expect(setup).to_contain_text("AGENTS.md doesn't explain how design runs find the repo.")
     capture(page, theme, "t3-project-missing")
 
     setup.get_by_role("button", name="Set up").click()
@@ -368,7 +368,11 @@ def test_the_custom_designs_panel_sets_up_the_t3_project(
     expect(setup.get_by_role("button", name="Set up")).to_have_count(0)
     expect(setup.get_by_role("listitem")).to_have_text(["The app can't find t3."])
     assert (workspace_root / ".claude" / "skills" / "custom-order-design" / "SKILL.md").is_file()
-    assert "etsy-listings repo" in (workspace_root / "AGENTS.md").read_text(encoding="utf-8")
-    env = json.loads((workspace_root / ".claude" / "settings.json").read_bytes())["env"]
-    assert env["ETSY_LISTINGS_SERVER"] == calibrator_server.replace("localhost", "127.0.0.1")
+    assert "Each run's brief names REPO" in (workspace_root / "AGENTS.md").read_text(
+        encoding="utf-8"
+    )
+    # settings.json is only written when the host has a command folder to put on PATH.
+    settings = workspace_root / ".claude" / "settings.json"
+    env = json.loads(settings.read_bytes())["env"] if settings.is_file() else {}
+    assert "ETSY_LISTINGS_SERVER" not in env
     capture(page, theme, "t3-project-set-up")
