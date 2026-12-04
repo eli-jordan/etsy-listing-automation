@@ -245,6 +245,33 @@ describe("Style reference", () => {
     expect(await screen.findByText("style-reference.jpg")).toBeInTheDocument();
   });
 
+  it("replaces the reference with an image dropped on it", async () => {
+    const upload = vi
+      .spyOn(customApi, "uploadStyleReference")
+      .mockResolvedValue("./style-reference.png");
+    renderTab();
+    const file = new File(["x"], "new.png", { type: "image/png" });
+    fireEvent.drop(screen.getByRole("img", { name: "Style reference" }), {
+      dataTransfer: { files: [file], types: ["Files"] },
+    });
+    await waitFor(() => expect(upload).toHaveBeenCalledWith("western-pet-tee", file));
+  });
+
+  it("says why a drop didn't upload", () => {
+    const upload = vi.spyOn(customApi, "uploadStyleReference");
+    renderTab({ style_reference: null });
+    const zone = screen.getByRole("button", { name: /Drop an image here/ });
+
+    fireEvent.drop(zone, { dataTransfer: { files: [], types: ["text/uri-list"] } });
+    expect(screen.getByRole("alert")).toHaveTextContent("That drop had no image file");
+
+    fireEvent.drop(zone, {
+      dataTransfer: { files: [new File(["x"], "a.gif", { type: "image/gif" })], types: ["Files"] },
+    });
+    expect(screen.getByRole("alert")).toHaveTextContent("a.gif isn't a PNG or JPG.");
+    expect(upload).not.toHaveBeenCalled();
+  });
+
   it("says why an upload was refused", async () => {
     vi.spyOn(customApi, "uploadStyleReference").mockRejectedValue(
       new customApi.CustomListingsApiError("a style reference must be a PNG or JPEG"),

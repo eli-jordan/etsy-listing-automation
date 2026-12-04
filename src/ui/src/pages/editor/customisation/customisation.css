@@ -147,6 +147,7 @@
 }
 
 .le-drop--over,
+.le-ref--over,
 .ls-form__photo--over {
   outline: 2px dashed var(--color-accent);
   outline-offset: 2px;

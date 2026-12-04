@@ -3,8 +3,11 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useRef, useState } from "react";
 import { styleReferenceUrl, uploadStyleReference } from "../../../api/customListings";
 
-/** The style reference: the image with **Replace** and **Remove**, or a drop zone. The upload
- * stores the file; `onChange` saves the ref into `custom.style_reference`. */
+const IMAGE_TYPES = ["image/png", "image/jpeg"];
+
+/** The style reference: the image with **Replace** and **Remove**, or a drop zone. An image
+ * dropped anywhere on it uploads, in either state. The upload stores the file; `onChange` saves
+ * the ref into `custom.style_reference`. */
 export function StyleReference({
   listing,
   value,
@@ -19,7 +22,10 @@ export function StyleReference({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
+  const [over, setOver] = useState(false);
+  const depth = useRef(0);
   const named = listing !== "";
+  const accepting = named && !busy;
 
   async function upload(file: File | undefined) {
     if (file === undefined || !named) return;
@@ -35,18 +41,49 @@ export function StyleReference({
     }
   }
 
-  function drop(event: DragEvent) {
-    event.preventDefault();
-    void upload(event.dataTransfer.files[0]);
-  }
+  // The wrapper takes the drop, not the button inside it: a drop target must cancel both
+  // dragenter and dragover, and dragenter/dragleave fire for every child the pointer crosses.
+  const dropTarget = {
+    onDragEnter(event: DragEvent) {
+      if (!accepting) return;
+      event.preventDefault();
+      depth.current += 1;
+      setOver(true);
+    },
+    onDragOver(event: DragEvent) {
+      if (!accepting) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+    },
+    onDragLeave() {
+      depth.current = Math.max(0, depth.current - 1);
+      if (depth.current === 0) setOver(false);
+    },
+    onDrop(event: DragEvent) {
+      event.preventDefault();
+      depth.current = 0;
+      setOver(false);
+      if (!accepting) return;
+      const file = event.dataTransfer.files[0];
+      if (file === undefined) {
+        setError(
+          "That drop had no image file. Save the image to your computer, then drop it here.",
+        );
+      } else if (!IMAGE_TYPES.includes(file.type)) {
+        setError(`${file.name} isn't a PNG or JPG.`);
+      } else {
+        void upload(file);
+      }
+    },
+  };
 
   return (
-    <div className="le-ref le-ref--sm">
+    <div className={over ? "le-ref le-ref--sm le-ref--over" : "le-ref le-ref--sm"} {...dropTarget}>
       <span className="le-label">Style reference</span>
       <input
         ref={input}
         type="file"
-        accept="image/png,image/jpeg"
+        accept={IMAGE_TYPES.join(",")}
         hidden
         aria-label="Upload a style reference"
         onChange={(e) => {
@@ -83,8 +120,6 @@ export function StyleReference({
           className="le-drop"
           disabled={!named || busy}
           onClick={() => input.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={drop}
         >
           <ImageSquareIcon aria-hidden="true" />
           <strong>{busy ? "Uploading…" : "Drop an image here or click to upload"}</strong>
