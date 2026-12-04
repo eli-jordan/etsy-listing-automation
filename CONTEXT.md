@@ -164,11 +164,20 @@ models, each order starts with.
 _Avoid_: preview, mockup (only half of a proof)
 
 **Design run**:
-One T3 Code session of the design skill working on one order or listing:
-checking the photo, generating, editing, classifying a reply or making samples.
-It adds versions and log lines through the app and never changes an order's
-status.
-_Avoid_: generation (one model call within a run), job (a timed job)
+One piece of design-skill work on one order or listing, in that owner's agent
+thread: checking the photo, generating, editing, classifying a reply, making
+samples or a print file (one turn the app sends, which the agent ends with
+`design finish`), or a seller session the agent opens when the seller asks for
+changes in the thread. It adds versions and log lines through the app and never
+changes an order's status.
+_Avoid_: generation (one model call within a run), job (a timed job), session
+(only the seller-opened kind)
+
+**Agent thread**:
+The one T3 Code thread an order, or a custom listing's samples, has for all its
+design runs: started by its first job, which every later job is sent into. The
+order page and the samples panel link to it.
+_Avoid_: session (a run), conversation (the buyer's Etsy messages)
 
 **Reading**:
 How a buyer's reply reads: approval, changes requested, question, or a note

@@ -66,7 +66,7 @@ approved → blocked (print file) → approved (a supplied or agent-made file) o
 The new photo is captured by the Chrome extension from the buyer's messages: an order in
 `needs_photo` takes it as its photo (the old one stays on its timeline) and checks it again.
 A photo sent on any other order is only recorded on the timeline. A design run that stops to
-ask and gets no answer in its T3 thread for 4 hours is stopped, and the order is blocked with
+ask and gets no answer in the order's T3 thread for 4 hours is stopped, and the order is blocked with
 Retry; `t3` has no command to stop the thread itself. An approved order whose print file fails
 its checks offers three ways on: supply a print file, have an agent make one from the approved
 design, or print the failing file anyway after a confirm that names the failed checks. The
@@ -207,28 +207,37 @@ pets, an unusual request, a crop that needs judgement). It also catches by
 looking the failures fixed checks missed: Nano Banana pasting a faded strip of
 the reference along the bottom, and edits that stretch the image.
 
-**Started through T3 Code.** The server starts each run with the `t3` CLI that
-ships with T3 Code (spike 10):
+**Started through T3 Code.** Each order has one T3 thread for all its agent
+work (photo check, generate, edit, print file, reading replies), and each
+custom listing one for its samples (revised 2026-12-04; spike 10 started a
+thread per run). The first job starts the thread with the `t3` CLI that ships
+with T3 Code; every later job is sent into it as its next turn:
 
 ```
-t3 thread start <project> - --provider <id> --model <slug> --option <id=value> \
-  --output-schema design-run.schema.json --wait --json < brief.txt
+t3 thread start <project> - --title <owner> --provider <id> --model <slug> \
+  --option <id=value> --json < brief.txt
+t3 thread send <thread> - --json < brief.txt
 ```
 
-`--wait` blocks until the run ends. Exit 0 returns `output` matching the
-schema, exit 1 is a failed run, and exit 2 means the agent stopped to ask
-something. The server runs as the same Windows user as T3, so it needs no
-extra auth. The run's provider and model come from workspace settings, so a
-different model is a settings change. The brief is short: the order id and the
-job (`generate`, `edit with notes`, `generate new`). The rest comes from the
-`custom-order-design` skill and the order's folder.
+A busy thread queues the job; nothing is interrupted. Each job is one turn,
+which the agent ends with `etsy-listings design finish <run>`, carrying the
+summary, the spend and, for the photo check and a reply, what the app applies.
+It may instead finish with a question for the seller (`--asking`), and the
+seller's answer in the thread continues the same run. A turn that goes idle
+without `finish` fails the run. The server runs as the same Windows user as T3,
+so it needs no extra auth. The run's provider and model come from workspace
+settings, so a different model is a settings change. The brief is short: the
+order id and the job (`generate`, `edit with notes`, `generate new`). The rest
+comes from the `custom-order-design` skill and the order's folder, which the
+skill reads again at the start of every turn.
 
 **One skill, two modes.** The app runs the `custom-order-design` skill headless
-for every order. The seller can run the same skill interactively, and every
-headless run is a T3 thread they can open and continue with `t3 thread send` or
-in T3 itself. The order timeline links each run's thread. That is the "work on
-this with an agent" route for anything the UI doesn't cover; it needs no
-separate feature.
+for every job. The seller opens the order's thread from the order page and
+talks to the same agent there: when they ask for a change, the agent opens a
+seller session (`etsy-listings design session`), a run that lasts until the
+app's next job, the buyer's approval or an hour without changes, with the shop's
+per-run spend cap. That is the "work on this with an agent" route for anything
+the UI doesn't cover; it needs no separate feature.
 
 **What the agent can do.** It works only through the app's own commands, the
 same ones the order page uses:
@@ -252,9 +261,10 @@ likeness to the photo (markings, eye colour), a reference strip pasted into the
 canvas, and stretching. A failure is regenerated within the budget. If it still
 fails, the version is saved with a warning.
 
-**Output.** The run returns `{versions: [{id, model, verdict, warning?}],
-summary}` through `--output-schema`. The app trusts the versions the add-version
-command saved, not the chat, and logs the summary to the timeline.
+**Output.** The run ends with `design finish` and its summary. The app trusts
+the versions the add-version command saved, not the chat, and logs the summary
+to the timeline. A sample's new proof replaces its proof from the same model
+under the same id; an order's versions keep adding.
 
 **When T3 isn't available.** If T3 isn't running, `t3` fails within a second
 with exit 1. The order goes to *blocked* with "Start T3 Code" and retries on
