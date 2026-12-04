@@ -26,7 +26,6 @@ from etsy_listings.core.application.orders import (
 from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.browser_extension import capture_alert
-from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.custom_listing import (
     PROOF_MODEL_COSTS,
@@ -47,12 +46,14 @@ from etsy_listings.core.orders.events import BuyerMessage
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, Tone, present
 from etsy_listings.core.orders.runs import (
+    AgentThread,
     RunJob,
     RunLogLine,
     RunMissingError,
     RunRecord,
     RunState,
     order_runs,
+    order_thread,
     receipt_of,
 )
 from etsy_listings.core.orders.timeline import TimelineEntry, timeline
@@ -193,6 +194,8 @@ class OrderPage(BaseModel):
     change_request: str
     """The buyer's latest change request, which the Design editor's notes start from."""
     runs: list[OrderRun]
+    thread: AgentThread | None
+    """The order's one T3 thread, which **Open agent session** links to once it exists."""
     editor: DesignEditorFacts
 
 
@@ -403,35 +406,6 @@ def make_extra_revision(request: Request, receipt: int) -> OrderPage:
     return _page(store, receipt)
 
 
-@router.post(
-    "/{receipt}/sessions",
-    status_code=201,
-    responses=refusals(
-        _MISSING
-        | {
-            409: "The order's status forbids design work, there is no T3 project, or T3 Code "
-            "didn't start the session",
-            422: "A model the listing doesn't allow",
-        }
-    ),
-)
-def open_session(request: Request, receipt: int, body: StartRunRequest) -> OrderPage:
-    """*Work on this with an agent*: open the design skill in a T3 Code thread the seller
-    works in, without waiting on it; the order page's runs and timeline carry its link."""
-    workspace = app_state.workspace(request)
-    design_runs.open_session(
-        workspace,
-        receipt,
-        T3Client(app_state.clients(request).cli_host),
-        job=body.job,
-        at=_now(),
-        notes=body.notes,
-        budget=body.budget,
-        models=body.models,
-    )
-    return _page(OrderStore(workspace), receipt)
-
-
 _PRINT_FILE_BLOCKED = {409: "The order isn't blocked on its print file"}
 
 
@@ -449,27 +423,15 @@ async def supply_print_file(request: Request, receipt: int, image: UploadFile) -
 
 
 @router.post(
-    "/{receipt}/print-file-session",
+    "/{receipt}/print-file-run",
     status_code=201,
-    responses=refusals(
-        _MISSING
-        | {
-            409: "The order isn't blocked on its print file, there is no T3 project, or T3 "
-            "Code didn't start the session"
-        }
-    ),
+    responses=refusals(_MISSING | _PRINT_FILE_BLOCKED),
 )
-def open_print_file_session(request: Request, receipt: int) -> OrderPage:
-    """**Fix with an agent**: a T3 Code session that only makes a print file from the approved
-    design; the file it supplies is checked at once."""
+def request_print_file_run(request: Request, receipt: int) -> OrderPage:
+    """**Fix with an agent**: a job, sent into the order's T3 thread, that only makes a print
+    file from the approved design; the file it supplies is checked at once."""
     workspace = app_state.workspace(request)
-    design_runs.open_session(
-        workspace,
-        receipt,
-        T3Client(app_state.clients(request).cli_host),
-        job="print-file",
-        at=_now(),
-    )
+    design_runs.request_print_file(workspace, receipt, at=_now())
     return _page(OrderStore(workspace), receipt)
 
 
@@ -594,6 +556,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         entries=timeline(order, log),
         change_request=_change_request(log),
         runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
+        thread=order_thread(workspace, receipt),
         editor=_editor(workspace, order, custom, settings),
     )
 

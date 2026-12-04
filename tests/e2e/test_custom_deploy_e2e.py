@@ -78,7 +78,6 @@ from tests.support.builders import (
     set_shop_id,
     write_design,
 )
-from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
 from tests.support.custom_journey import (
     BUYER_TEXT,
@@ -97,7 +96,7 @@ from tests.support.listing_audit import (
     read_bundle,
     write_comparison,
 )
-from tests.support.t3 import T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
+from tests.support.t3 import DesignAgent, key_design, turn_finished
 
 pytestmark = pytest.mark.e2e
 
@@ -533,21 +532,22 @@ def _agent(workspace: Workspace) -> DesignAgent:
     def photo_check(run: str) -> Any:
         """The skill crops the buyer's photo to the dog: an order with no crop is blocked."""
         photo_crop(workspace, run, jpeg(), None)
-        return t3_completed({"summary": "One dog, sharp."})
+        return turn_finished({"summary": "One dog, sharp."})
 
     def generate(run: str) -> Any:
         art = "#{:02x}{:02x}{:02x}".format(*ART)
         add_version(workspace, run, key_design(art=art), AgentVersion(MODEL, "Likeness ok"))
-        return t3_completed({"summary": "One version."})
+        return turn_finished({"summary": "One version."})
 
     return DesignAgent(
+        workspace,
         {
             "photo-check": photo_check,
             "generate": generate,
-            "classify": lambda _run: t3_completed(
+            "classify": lambda _run: turn_finished(
                 {"summary": "The buyer approves.", "classification": "approval"}
             ),
-        }
+        },
     )
 
 
@@ -566,11 +566,7 @@ def shops(
         printify=printify,
         printify_orders=orders,
         catalog=HttpCatalogClient(PrintifyTransport(printify_token)),
-        cli_host=ScriptedCliHost(
-            installed={"t3": T3_PATH},
-            managed={("thread", "start"): _agent(workspace), (): upscaler},
-            runs={("thread", "show"): t3_shown()},
-        ),
+        cli_host=_agent(workspace).host(managed={(): upscaler}),
     )
     if _real_order():
         clients.real_printify_orders = HttpPrintifyOrderClient(PrintifyTransport(printify_token))

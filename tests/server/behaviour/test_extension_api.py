@@ -7,6 +7,7 @@ The built extension's folder is a temp dir: tests never read the seller's instal
 from __future__ import annotations
 
 import io
+import itertools
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -17,7 +18,6 @@ import yaml
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
 from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.application.orders.design_runs import DesignRuns
@@ -30,9 +30,8 @@ from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
-from tests.support.t3 import T3_PATH, DesignAgent, key_design, t3_completed, t3_shown
+from tests.support.t3 import DesignAgent, Turn, key_design, turn_finished
 
 RECEIPT = 4270811257
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
@@ -295,23 +294,24 @@ def _agent(workspace: Workspace, classification: str, briefs: list[str]) -> Desi
     """The custom-order-design skill as a scripted ``t3``: classify answers ``classification``
     with the skill's output shape; an edit saves one version."""
 
-    def classify(_run: str) -> ProcessResult:
+    def classify(_run: str) -> Turn:
         output = {"summary": "The buyer read the proof.", "classification": classification}
         if classification == "changes":
             output["change_notes"] = CHANGE_NOTES
-        return t3_completed({**output, "spend": 0})
+        return turn_finished({**output, "spend": 0})
 
-    def edit(run: str) -> ProcessResult:
+    def edit(run: str) -> Turn:
         add_version(workspace, run, key_design(), AgentVersion(MODEL, "Collar now red"))
-        return t3_completed({"summary": "Collar recoloured."})
+        return turn_finished({"summary": "Collar recoloured."})
 
-    agent = DesignAgent({"classify": classify, "edit": edit}, briefs)
-    host = ScriptedCliHost(
-        installed={"t3": T3_PATH},
-        managed={("thread", "start"): agent},
-        runs={("thread", "show"): t3_shown()},
+    agent = DesignAgent(workspace, {"classify": classify, "edit": edit}, briefs)
+    return DesignRuns(
+        workspace,
+        T3Client(agent.host()),
+        clock=lambda: NOW,
+        delays=lambda: itertools.repeat(0.01),
+        idle_grace=0,
     )
-    return DesignRuns(workspace, T3Client(host), clock=lambda: NOW)
 
 
 def _run_agent(queue: DesignRuns) -> None:

@@ -1,5 +1,6 @@
 """A custom listing's samples on the Customisation tab (interactions, *Samples*; plan PR 19):
-save a sample's answers, remove it, and **Generate** or **Agent session** over all of them.
+save a sample's answers, remove it, **Generate** over all of them, and **Agent session**, the
+link to the listing's T3 thread.
 The pictures are served as the listing's own files (``/media-files/samples/…``)."""
 
 from __future__ import annotations
@@ -9,16 +10,21 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Form, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, UploadFile
 from pydantic import Field
 
-from etsy_listings.core.application.orders import design_runs, samples
+from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.samples import SampleRefusedError
-from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.orders import samples as sample_records
-from etsy_listings.core.orders.runs import RunLogLine, RunRecord, RunState, listing_runs
+from etsy_listings.core.orders.runs import (
+    AgentThread,
+    RunLogLine,
+    RunRecord,
+    RunState,
+    listing_runs,
+    listing_thread,
+)
 from etsy_listings.core.orders.samples import Sample
-from etsy_listings.server.api import app_state
 from etsy_listings.server.api.listings import Target, target
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import ApiModel
@@ -65,8 +71,9 @@ class SamplesPage(ApiModel):
     samples: list[Sample]
     run: SampleRun | None
     """The latest samples run: while it is queued or running the panel shows Generating."""
-    session: SampleRun | None
-    """The latest run with a T3 thread, which **Agent session** opens."""
+    thread: AgentThread | None
+    """The listing's one T3 thread for its samples, which **Agent session** links to once it
+    exists."""
     max_spend: Decimal
     """**max $**'s starting value: the shop's ``custom_designs.budget.max_spend``."""
 
@@ -79,11 +86,10 @@ class StartSamplesRunRequest(ApiModel):
 def _page(target: Target) -> SamplesPage:
     workspace, name = target.workspace, target.name
     runs = [SampleRun.of(record) for record in listing_runs(workspace, name)]
-    linked = [run for run in runs if run.link]
     return SamplesPage(
         samples=sample_records.list_samples(workspace, name),
         run=runs[-1] if runs else None,
-        session=linked[-1] if linked else None,
+        thread=listing_thread(workspace, name),
         max_spend=workspace.capture_settings().custom_designs.budget.max_spend,
     )
 
@@ -171,23 +177,4 @@ def generate(
     """**Generate**: one ``samples`` design run over every sample, which the ``design_runs`` job
     starts within a minute."""
     samples.request_run(target.workspace, target.name, max_spend=body.max_spend, at=_now())
-    return _page(target)
-
-
-@router.post(
-    "/sessions",
-    status_code=201,
-    responses=refusals(
-        _MISSING
-        | {
-            409: "Not a custom listing, no samples yet, no T3 project, or T3 Code didn't start "
-            "the session"
-        }
-    ),
-)
-def open_session(target: Annotated[Target, Depends(target)], request: Request) -> SamplesPage:
-    """**Agent session** before any run has a thread: the design skill on the samples in a T3
-    Code thread the seller works in."""
-    t3 = T3Client(app_state.clients(request).cli_host)
-    design_runs.open_samples_session(target.workspace, target.name, t3, at=_now())
     return _page(target)

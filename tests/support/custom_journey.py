@@ -8,6 +8,7 @@ answer), pointed at the deployed draft's listing, questions and variant."""
 from __future__ import annotations
 
 import io
+import itertools
 import json
 import time
 from collections.abc import Iterator
@@ -196,7 +197,12 @@ class CustomOrderApp:
         )
         self.api = TestClient(self.app, headers={"X-Extension-Version": BUILD})
         self.jobs = {job.name: job for job in custom_design_jobs(workspace, factories)}
-        self.runs = DesignRuns(workspace, T3Client(clients.cli_host))
+        self.runs = DesignRuns(
+            workspace,
+            T3Client(clients.cli_host),
+            delays=lambda: itertools.repeat(0.01),
+            idle_grace=0,
+        )
 
     def _deploy_context(self, workspace: Workspace, on_event: EventSink | None) -> RunContext:
         """What the Deploy button's runs talk to: the same clients as the order loop."""

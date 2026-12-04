@@ -1,6 +1,7 @@
 """The design agent's API, ``/api/design-runs/{run}/…`` (technical design, *What the agent
-can call*; ADR-0065; plan PR 8b, P4 and P7): the agent writes only through these, and none
-of them changes status, sends a message or touches Printify."""
+can call*; ADR-0065; plan PR 8b, P4 and P7): the agent writes only through these. None sends
+a message or touches Printify, and only ``finish`` and a run's first version move the order,
+through the transition table."""
 
 from __future__ import annotations
 
@@ -356,8 +357,11 @@ def test_photo_crop_is_only_for_a_photo_check(workspace: Workspace, client: Test
     assert response.status_code == 409
 
 
-def test_no_route_changes_status(workspace: Workspace, client: TestClient) -> None:
+def test_no_write_but_a_run_s_first_version_changes_status(
+    workspace: Workspace, client: TestClient
+) -> None:
     run = _run(workspace, job="generate")
+    save_run(workspace, run.model_copy(update={"versions": ["v0"]}))
     store = OrderStore(workspace)
     check = new_run(store.workspace, RECEIPT, job="photo-check", notes="", at=NOW, state="running")
     before = (
@@ -406,3 +410,70 @@ def test_each_version_and_log_line_is_a_step_on_the_order_s_timeline(
         {"run": run.id, "step": f"Saved version v1 with {MODEL}.", "version": "v1"},
         {"run": run.id, "step": "Regenerating for stray text"},
     ]
+
+
+def test_a_run_s_first_version_moves_the_order_to_proof_ready(
+    workspace: Workspace, client: TestClient
+) -> None:
+    run = _run(workspace, job="generate")
+
+    assert _add(client, run.id, key_design()).status_code == 201
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert (order.status, order.current_version) == ("awaiting_review", "v1")
+    assert load_run(workspace, run.id).state == "running", "the run carries on"
+
+
+def test_finish_ends_the_turn_and_moves_the_order_on(
+    workspace: Workspace, client: TestClient
+) -> None:
+    run = _run(workspace)
+    base = f"/api/design-runs/{run.id}"
+    client.post(f"{base}/photo-crop", data={"problem": "Too dark."})
+
+    response = client.post(f"{base}/finish", json={"summary": "Too dark to use.", "spend": 0})
+
+    assert response.status_code == 204
+    assert OrderStore(workspace).require(RECEIPT).status == "needs_photo"
+    ended = load_run(workspace, run.id)
+    assert (ended.state, ended.summary) == ("finished", "Too dark to use.")
+    again = client.post(f"{base}/finish", json={"summary": "Again."})
+    assert again.status_code == 409
+
+
+def test_finish_asking_waits_on_the_seller(workspace: Workspace, client: TestClient) -> None:
+    run = _run(workspace)
+
+    response = client.post(
+        f"/api/design-runs/{run.id}/finish", json={"asking": "Which dog is Maple?"}
+    )
+
+    assert response.status_code == 204
+    asked = load_run(workspace, run.id)
+    assert (asked.state, asked.summary) == ("asking", "Which dog is Maple?")
+
+
+def test_finish_needs_a_summary_and_a_known_classification(
+    workspace: Workspace, client: TestClient
+) -> None:
+    run = _run(workspace)
+    base = f"/api/design-runs/{run.id}/finish"
+
+    assert client.post(base, json={}).status_code == 422
+    assert client.post(base, json={"summary": "x", "classification": "maybe"}).status_code == 422
+    assert client.post(base, json={"summary": "x", "classification": "note"}).status_code == 422
+
+
+def test_session_opens_a_seller_session_and_answers_its_run(
+    workspace: Workspace, client: TestClient
+) -> None:
+    response = client.post("/api/design-runs/sessions", json={"owner": str(RECEIPT)})
+
+    assert response.status_code == 201
+    run = response.json()["run"]
+    record = load_run(workspace, run)
+    assert (record.job, record.state) == ("session", "interactive")
+    assert client.post("/api/design-runs/sessions", json={"owner": str(RECEIPT)}).json() == {
+        "run": run
+    }
+    assert client.post("/api/design-runs/sessions", json={"owner": "999"}).status_code == 404

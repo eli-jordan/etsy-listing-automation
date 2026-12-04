@@ -3,10 +3,12 @@
 (technical design, *Jobs*).
 
 Each sample is ``listings/<name>/samples/<id>/``: ``sample.json`` with the answers keyed by
-question id (a photo answer names its file in the folder) and the proofs of the latest run
-that made any, under ``proofs/``. A run is ``samples/runs/<run_id>/`` with the ``run.json``,
-``brief.txt`` and ``budget.json`` an order's run has, so the design-run queue starts it like
-any other. Everything here is written under the listing's lock.
+question id (a photo answer names its file in the folder) and one proof per model under
+``proofs/``. A new proof from a model replaces the sample's proof from that model under the
+same id, and the replaced one moves to ``proofs/history/`` (technical design, *Samples'
+proofs*). A run is ``samples/runs/<run_id>/`` with the ``run.json``, ``brief.txt`` and
+``budget.json`` an order's run has, so the design-run queue sends it into the listing's
+thread like any other. Everything here is written under the listing's lock.
 """
 
 from __future__ import annotations
@@ -54,7 +56,13 @@ from etsy_listings.core.workspace.workspace import Workspace
 _PHOTO_SUFFIXES: Final = {"PNG": ".png", "JPEG": ".jpg", "WEBP": ".webp"}
 _IN_HAND: Final[frozenset[RunState]] = frozenset({"queued", "running"})
 """A run in one of these holds Generate back. One that stopped to ask doesn't: nothing ends it
-but the seller, who answers in its T3 thread."""
+but the seller, who answers in the listing's thread."""
+HISTORY_DIR: Final = "history"
+"""Under a sample's ``proofs/``: the proofs newer ones replaced, each with its entry."""
+_SESSION: Final = (
+    "The seller is working on the samples with you in this thread: save each proof they ask "
+    "for with `etsy-listings design add-version --sample`.\n"
+)
 
 
 class ContextSample(BaseModel):
@@ -83,9 +91,9 @@ class SampleEditedError(ConflictError):
 
     def __init__(self, record: RunRecord, sample: Sample) -> None:
         super().__init__(
-            f"sample {sample.id} was saved again after samples run {record.id} started, so a "
-            "proof from this run would show its old inputs; it shows Not run until the next "
-            "Generate"
+            f"sample {sample.id} was saved again after samples run {record.id} last read it, "
+            f"so a proof would show its old inputs; read `etsy-listings design context "
+            f"{record.id}` again first"
         )
 
 
@@ -134,7 +142,8 @@ def save_sample(  # noqa: PLR0913 -- the form's fields
 ) -> Sample:
     """**Save sample**, from Add sample (``sample`` is ``None``) or Edit inputs. Every required
     question needs its answer, and an edit keeps the photo it isn't sent. A saved sample shows
-    Not run until the next Generate, so an edit drops its proofs (interactions, *Samples*)."""
+    Not run until its next proof, so an edit moves its proofs to the history (interactions,
+    *Samples*)."""
     custom = custom_of(workspace, listing)
     with lock(workspace, listing):
         existing = None if sample is None else require_sample(workspace, listing, sample)
@@ -149,7 +158,7 @@ def save_sample(  # noqa: PLR0913 -- the form's fields
         _replace_photo(folder, photo_file, photo)
         if photo_question is not None and photo_file is not None:
             checked[photo_question] = photo_file
-        shutil.rmtree(folder / PROOFS_DIR, ignore_errors=True)
+        _retire_edited(folder, existing, at)
         record = Sample(
             id=f"s{number}",
             label=label.strip() or f"Sample {number}",
@@ -158,6 +167,11 @@ def save_sample(  # noqa: PLR0913 -- the form's fields
         )
         write_json_atomic(folder / layout.SAMPLE_FILE, record.model_dump(mode="json"))
         return record
+
+
+def _retire_edited(folder: Path, existing: Sample | None, at: datetime) -> None:
+    if existing is not None:
+        _retire(folder, existing.proofs, at=at, run=None)
 
 
 def _replace_photo(folder: Path, name: str | None, photo: bytes | None) -> None:
@@ -242,24 +256,48 @@ def request_run(
     workspace: Workspace, listing: str, *, max_spend: Decimal | None, at: datetime
 ) -> RunRecord:
     """**Generate**: queue one run over every sample with the current proofs per order, capped
-    at **max $** (the shop's ``custom_designs.budget.max_spend`` when absent). The
-    ``design_runs`` job starts it."""
+    at **max $** (the shop's ``custom_designs.budget.max_spend`` when absent). Proofs from
+    models no longer on the listing's proof rows move to the history. The ``design_runs`` job
+    sends it into the listing's thread."""
+    custom = custom_of(workspace, listing)
     with lock(workspace, listing):
         if held := [r for r in listing_runs(workspace, listing) if r.state in _IN_HAND]:
             raise SamplesRunInHandError(held[-1])
-        return new_run(workspace, listing, state="queued", max_spend=max_spend, at=at)
+        record = new_run(workspace, listing, state="queued", max_spend=max_spend, at=at)
+        _retire_dropped_models(workspace, listing, custom, record, at)
+        return record
 
 
-def new_run(  # noqa: PLR0913 -- the run's first state, its cap and the session's words
+def _retire_dropped_models(
+    workspace: Workspace, listing: str, custom: CustomListing, record: RunRecord, at: datetime
+) -> None:
+    models = {proof.model for proof in custom.proofs}
+    for sample in list_samples(workspace, listing):
+        folder = workspace.listing_samples_dir(listing) / sample.id
+        _keep_models(folder, sample, models, at=at, run=record.id)
+
+
+def _keep_models(folder: Path, sample: Sample, models: set[str], *, at: datetime, run: str) -> None:
+    dropped = [p for p in sample.proofs if p.model not in models]
+    if dropped:
+        _retire(folder, dropped, at=at, run=run)
+        kept = [p for p in sample.proofs if p.model in models]
+        _write_sample(folder, sample.model_copy(update={"proofs": kept}))
+
+
+def new_run(  # noqa: PLR0913 -- the run's first state, its cap, and whether it's a session
     workspace: Workspace,
     listing: str,
     *,
     state: RunState,
     max_spend: Decimal | None = None,
     at: datetime,
-    session: str = "",
+    session: bool = False,
+    thread: tuple[str | None, str | None] = (None, None),
 ) -> RunRecord:
-    """A run's folder: ``run.json``, the brief and the budget for every sample."""
+    """A run's folder: ``run.json``, the brief and the budget for every sample. A seller
+    session (``interactive``) has the shop's spend cap and no version cap, and starts in the
+    listing's ``thread``."""
     custom = custom_of(workspace, listing)
     with lock(workspace, listing):
         count = len(list_samples(workspace, listing))
@@ -267,17 +305,24 @@ def new_run(  # noqa: PLR0913 -- the run's first state, its cap and the session'
             raise NoSamplesError
         folder = workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR
         budget = _budget(workspace, custom, count, max_spend)
+        if session:
+            budget["max_versions"] = None
+        thread_id, link = thread
         record = RunRecord(
             id=next_run_id(folder, f"{SAMPLES_PREFIX}{listing}-"),
             job="samples",
             listing=listing,
             queued_at=at,
+            started_at=at if session else None,
             state=state,
             caps=RunCaps.of(budget),
+            thread_id=thread_id,
+            link=link,
         )
         save_run(workspace, record)
         folder = run_dir(workspace, record)
-        (folder / BRIEF_FILE).write_bytes(f"{brief(record)}{session}".encode())
+        words = _SESSION if session else ""
+        (folder / BRIEF_FILE).write_bytes(f"{brief(record)}{words}".encode())
         write_json_atomic(folder / BUDGET_FILE, budget)
         return record
 
@@ -290,6 +335,7 @@ def brief(record: RunRecord) -> str:
         f"Run: {record.id}\n"
         f"Read the run with `etsy-listings design context {record.id}` and save each sample's "
         "proofs only through `etsy-listings design add-version --sample`.\n"
+        f"End this turn with `etsy-listings design finish {record.id}`.\n"
         "Notes: none\n"
     )
 
@@ -320,17 +366,17 @@ def end_run(  # noqa: PLR0913 -- how the run ended
     *,
     state: RunState,
     at: datetime,
-    thread_id: str | None,
-    link: str | None,
     summary: str | None,
     spend: float | None,
     error: str | None,
+    ending: frozenset[RunState] = frozenset({"running", "asking"}),
 ) -> RunRecord:
-    """A samples run's end changes no status: the panel shows its proofs, summary and error."""
+    """A samples run's end changes no status: the panel shows its proofs, summary and error.
+    A run no longer in one of ``ending`` has ended already and is left as it is."""
     ended = {"state": state, "ended_at": at, "summary": summary, "spend": spend, "error": error}
 
     def end(record: RunRecord) -> RunRecord:
-        return record.model_copy(update=ended | record.ended_thread(thread_id, link))
+        return record.model_copy(update=ended) if record.state in ending else record
 
     return update_run(workspace, run_id, end)
 
@@ -346,26 +392,53 @@ def add_proof(  # noqa: PLR0913 -- the proof's fields
     warning: str | None,
     at: datetime,
 ) -> Version:
-    """Save a proof for ``sample``; the first a run saves replaces the sample's older proofs.
-    The caller holds the listing's lock and has checked the run's budget."""
+    """Save a proof for ``sample``: it replaces the sample's proof from the same model under
+    the same id, which moves to the history, or takes the next id. The caller holds the
+    listing's lock and has checked the run's budget."""
     listing = record.listing or ""
     found = require_sample(workspace, listing, sample)
-    if found.saved_at > (record.started_at or record.queued_at):
+    if found.saved_at > (record.context_read_at or record.started_at or record.queued_at):
         raise SampleEditedError(record, found)
-    folder = workspace.listing_samples_dir(listing) / found.id / PROOFS_DIR
-    kept = found.proofs if found.run == record.id else []
-    if not kept:
-        shutil.rmtree(folder, ignore_errors=True)
-    proof = Version(
-        id=f"v{len(kept) + 1}", model=model, made_at=at, verdict=verdict, warning=warning
-    )
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{proof.id}.png").write_bytes(image)
-    updated = found.model_copy(update={"proofs": [*kept, proof], "run": record.id})
-    write_json_atomic(folder.parent / layout.SAMPLE_FILE, updated.model_dump(mode="json"))
+    folder = workspace.listing_samples_dir(listing) / found.id
+    replaced = [p for p in found.proofs if p.model == model]
+    _retire(folder, replaced, at=at, run=record.id)
+    proof_id = replaced[0].id if replaced else _next_proof_id(folder, found)
+    proof = Version(id=proof_id, model=model, made_at=at, verdict=verdict, warning=warning)
+    (folder / PROOFS_DIR).mkdir(parents=True, exist_ok=True)
+    (folder / PROOFS_DIR / f"{proof.id}.png").write_bytes(image)
+    proofs = [p for p in found.proofs if p.model != model] + [proof]
+    proofs.sort(key=lambda p: sample_number(p.id))
+    _write_sample(folder, found.model_copy(update={"proofs": proofs, "run": record.id}))
     versions = [*record.versions, f"{found.id}/{proof.id}"]
-    save_run(workspace, record.model_copy(update={"versions": versions}))
+    save_run(workspace, record.model_copy(update={"versions": versions, "written_at": at}))
     return proof
+
+
+def _next_proof_id(folder: Path, sample: Sample) -> str:
+    """After every id the sample's proofs and their history used, so a mockup that named a
+    retired proof never prints another model's."""
+    history = folder / PROOFS_DIR / HISTORY_DIR
+    used = [sample_number(p.id) for p in sample.proofs]
+    used += [sample_number(path.stem.partition("-")[0]) for path in history.glob("v*.json")]
+    return f"v{max(used, default=0) + 1}"
+
+
+def _retire(folder: Path, proofs: list[Version], *, at: datetime, run: str | None) -> None:
+    """Move each proof's image and entry from the sample ``folder``'s ``proofs/`` to its
+    history, saying when and which run replaced it (``None``: its inputs were edited)."""
+    history = folder / PROOFS_DIR / HISTORY_DIR
+    for proof in proofs:
+        history.mkdir(parents=True, exist_ok=True)
+        name = f"{proof.id}-{at:%Y%m%dT%H%M%S%f}"
+        image = folder / PROOFS_DIR / f"{proof.id}.png"
+        if image.is_file():
+            image.replace(history / f"{name}.png")
+        replaced = {"replaced_at": at.isoformat(), "replaced_by": run}
+        write_json_atomic(history / f"{name}.json", proof.model_dump(mode="json") | replaced)
+
+
+def _write_sample(folder: Path, sample: Sample) -> None:
+    write_json_atomic(folder / layout.SAMPLE_FILE, sample.model_dump(mode="json"))
 
 
 def add_log_line(workspace: Workspace, record: RunRecord, line: RunLogLine) -> None:

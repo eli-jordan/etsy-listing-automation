@@ -1327,6 +1327,31 @@ class DesignRunLogRequest(ApiModel):
     """One line for the run's timeline step."""
 
 
+class DesignRunFinishRequest(ApiModel):
+    """``etsy-listings design finish``: the turn's summary and what its job's end applies,
+    or ``asking``, the question it stops to ask the seller."""
+
+    summary: str | None = None
+    spend: float | None = Field(default=None, ge=0)
+    """US dollars the run spent; the run's ledger when absent."""
+    photo_problem: str | None = None
+    """photo-check only: the sentence the photo request quotes."""
+    classification: Literal["approval", "changes", "question", "note"] | None = None
+    """classify only: what the buyer's message is."""
+    change_notes: str | None = None
+    """classify only, for changes: what to change, as the edit run's notes."""
+    asking: str | None = None
+
+
+class DesignSessionRequest(ApiModel):
+    owner: str = Field(min_length=1)
+    """The order's receipt, or the custom listing's name."""
+
+
+class DesignSessionOpened(ApiModel):
+    run: str
+
+
 class PickVersionRequest(ApiModel):
     version: str = Field(min_length=1)
     """The version the order page shows and the next proof uses."""

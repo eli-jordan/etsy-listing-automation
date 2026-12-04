@@ -144,13 +144,17 @@ def test_a_text_answer_past_the_limit_etsy_gets_is_refused_when_the_question_set
     assert "256" in response.json()["detail"]
 
 
-def test_editing_a_sample_keeps_its_photo_and_clears_its_proofs_until_the_next_generate(
+def test_editing_a_sample_keeps_its_photo_and_moves_its_proofs_to_the_history(
     client: TestClient, workspace: Workspace
 ) -> None:
     _save(client, {"name": "BISCUIT"}, photo=_jpeg())
-    proofs = workspace.listing_dir(LISTING) / "samples" / "s1" / "proofs"
+    folder = workspace.listing_dir(LISTING) / "samples" / "s1"
+    proofs = folder / "proofs"
     proofs.mkdir()
     (proofs / "v1.png").write_bytes(b"old")
+    saved = json.loads((folder / "sample.json").read_bytes())
+    proof = {"id": "v1", "model": "nano-banana-2.1", "made_at": "2026-12-03T09:00:00Z"}
+    (folder / "sample.json").write_bytes(json.dumps(saved | {"proofs": [proof]}).encode())
 
     response = _save(client, {"name": "WAFFLES"}, label="Golden, WAFFLES", sample="s1")
 
@@ -158,7 +162,9 @@ def test_editing_a_sample_keeps_its_photo_and_clears_its_proofs_until_the_next_g
     [sample] = response.json()["samples"]
     assert sample["answers"] == {"photo": "photo.jpg", "name": "WAFFLES"}
     assert sample["proofs"] == []
-    assert not proofs.exists()
+    assert not (proofs / "v1.png").exists()
+    [kept] = (proofs / "history").glob("v1-*.png")
+    assert kept.read_bytes() == b"old"
 
 
 def test_removing_a_sample_deletes_its_folder(client: TestClient, workspace: Workspace) -> None:

@@ -169,6 +169,8 @@ _OUTCOME_TITLES: Final = {
 def _run_title(run: AgentRunStep) -> str:
     if run.outcome in _OUTCOME_TITLES:
         return _OUTCOME_TITLES[run.outcome]
+    if run.job == "session":
+        return f"Design session in T3 Code · {_plural(len(run.versions), 'version')}"
     if run.job == "classify":
         if run.outcome == "completed":
             return "Design agent read the buyer's message"
