@@ -1,8 +1,10 @@
+import { createPortal } from "react-dom";
 import { PencilSimpleIcon } from "@phosphor-icons/react/dist/csr/PencilSimple";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useState, type ReactNode } from "react";
 import { mockupPreviewUrl, orderDesign } from "../../api/mockupPreviews";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
+import { ZoomImage } from "../../components/ZoomImage";
 import { orderImageUrl, pickVersion, type OrderPage, type OrderVersion } from "../../api/orders";
 import { buyerPhoto, modelName, removedNote } from "./orderText";
 import { workingStep } from "./tools";
@@ -129,7 +131,11 @@ function NoDesign({ order }: { order: Order }) {
     <section className="ox-stage" aria-label="Buyer's photo">
       <figure className="ox-stage__fig">
         <div className="ox-photo">
-          {photo && <img src={orderImageUrl(order.receipt, photo)} alt="The buyer's photo" />}
+          {photo && (
+            <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo" fill>
+              <img src={orderImageUrl(order.receipt, photo)} alt="The buyer's photo" />
+            </ZoomImage>
+          )}
         </div>
         <figcaption>
           {order.status !== "generating" && (
@@ -243,16 +249,19 @@ export function DesignStage({
         </p>
       )}
       {order.versions.length > 1 && <VersionStrip page={page} act={act} labels={labels} />}
-      {open !== null && items[open] && (
-        <Lightbox
-          items={items}
-          index={open}
-          actualSize={actualSize}
-          onActualSizeChange={setActualSize}
-          onIndexChange={setOpen}
-          onClose={() => setOpen(null)}
-        />
-      )}
+      {open !== null &&
+        items[open] &&
+        createPortal(
+          <Lightbox
+            items={items}
+            index={open}
+            actualSize={actualSize}
+            onActualSizeChange={setActualSize}
+            onIndexChange={setOpen}
+            onClose={() => setOpen(null)}
+          />,
+          document.body,
+        )}
     </section>
   );
 }

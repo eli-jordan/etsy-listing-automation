@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { ShoppingBagIcon } from "@phosphor-icons/react/dist/csr/ShoppingBag";
@@ -112,16 +113,19 @@ function TimelineItem({
             ))}
           </div>
         )}
-        {open !== null && pictures[open] && (
-          <Lightbox
-            items={pictures}
-            index={open}
-            actualSize={actualSize}
-            onActualSizeChange={setActualSize}
-            onIndexChange={setOpen}
-            onClose={() => setOpen(null)}
-          />
-        )}
+        {open !== null &&
+          pictures[open] &&
+          createPortal(
+            <Lightbox
+              items={pictures}
+              index={open}
+              actualSize={actualSize}
+              onActualSizeChange={setActualSize}
+              onIndexChange={setOpen}
+              onClose={() => setOpen(null)}
+            />,
+            document.body,
+          )}
         {entry.reading && (
           <Classified
             classified={entry.reading.classification}

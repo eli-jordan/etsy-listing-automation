@@ -2,6 +2,7 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { ZoomImage } from "../../components/ZoomImage";
 import {
   orderImageUrl,
   type OrderPage,
@@ -245,7 +246,9 @@ function Context({ page }: { page: OrderPage }) {
     <div className="ox-refs">
       <figure>
         {photo ? (
-          <img src={orderImageUrl(order.receipt, photo)} alt="The buyer's photo" />
+          <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo">
+            <img src={orderImageUrl(order.receipt, photo)} alt="The buyer's photo" />
+          </ZoomImage>
         ) : (
           <span className="ox-refs__none">No photo</span>
         )}
@@ -253,11 +256,13 @@ function Context({ page }: { page: OrderPage }) {
       </figure>
       <figure>
         {page.editor.style_reference ? (
-          <img
-            src={styleReferenceUrl(order.receipt)}
-            alt="The listing's style reference"
-            className="ox-refs__ref"
-          />
+          <ZoomImage full={styleReferenceUrl(order.receipt)} label="the listing's style reference">
+            <img
+              src={styleReferenceUrl(order.receipt)}
+              alt="The listing's style reference"
+              className="ox-refs__ref"
+            />
+          </ZoomImage>
         ) : (
           <span className="ox-refs__none">No style reference yet</span>
         )}
