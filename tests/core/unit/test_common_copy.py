@@ -90,34 +90,31 @@ class TestParseCommonCopy:
 
 class TestBuyerMessageTarget:
     """Customizable designs technical design, *Buyer message templates*: a
-    second target, ``buyer-message``, with a ``message`` kind."""
+    second target, ``buyer-message``, beside the message kinds the file serves."""
 
     def test_parses_a_buyer_message_and_its_kind(self) -> None:
         doc = parse_common_copy(
-            "common-copy/buyer-message-proof.md",
-            _doc("title: Proof\ntargets: [buyer-message]\nmessage: proof", body="Hi {shop_name}"),
+            "common-copy/buyer_messages/default-proof.md",
+            _doc("title: Proof\ntargets: [buyer-message, proof]", body="Hi {shop_name}"),
         )
-        assert doc.targets == ("buyer-message",)
-        assert doc.message == "proof"
+        assert doc.targets == ("buyer-message", "proof")
+        assert doc.kinds == ("proof",)
         assert doc.body == "Hi {shop_name}"
+
+    def test_a_buyer_message_may_serve_several_kinds(self) -> None:
+        doc = parse_common_copy(
+            REF, _doc("title: Proofs\ntargets: [buyer-message, proof, revised-proof]")
+        )
+        assert doc.kinds == ("proof", "revised-proof")
 
     def test_a_description_has_no_message_kind(self) -> None:
         doc = parse_common_copy(REF, _doc("title: Comfort Colors\ntargets: [description]"))
-        assert doc.message is None
+        assert doc.kinds == ()
 
-    def test_a_buyer_message_needs_no_kind(self) -> None:
-        """Any buyer-message file serves any message; the kind is what it was written for."""
-        doc = parse_common_copy(REF, _doc("title: Proof\ntargets: [buyer-message]"))
-        assert doc.message is None
+    def test_a_buyer_message_must_name_its_kind(self) -> None:
+        with pytest.raises(CommonCopyError, match="names the messages it serves"):
+            parse_common_copy(REF, _doc("title: Proof\ntargets: [buyer-message]"))
 
-    def test_an_unknown_message_kind_is_an_error(self) -> None:
-        with pytest.raises(CommonCopyError, match="thank-you"):
-            parse_common_copy(
-                REF, _doc("title: Thanks\ntargets: [buyer-message]\nmessage: thank-you")
-            )
-
-    def test_a_message_kind_on_a_description_is_an_error(self) -> None:
+    def test_a_message_kind_without_the_buyer_message_target_is_an_error(self) -> None:
         with pytest.raises(CommonCopyError, match="buyer-message"):
-            parse_common_copy(
-                REF, _doc("title: Comfort Colors\ntargets: [description]\nmessage: proof")
-            )
+            parse_common_copy(REF, _doc("title: Comfort Colors\ntargets: [description, proof]"))

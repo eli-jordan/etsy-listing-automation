@@ -630,6 +630,12 @@ class Workspace:
             return []
         return sorted(p for p in shared.glob("*.md") if p.is_file())
 
+    def buyer_message_files(self) -> list[Path]:
+        folder = self.root / layout.BUYER_MESSAGES_DIR
+        if not folder.is_dir():
+            return []
+        return sorted(p for p in folder.glob("*.md") if p.is_file())
+
     def load_common_copy(
         self, ref: str, *, target: CommonCopyTarget = DESCRIPTION_TARGET
     ) -> CommonCopyDocument:

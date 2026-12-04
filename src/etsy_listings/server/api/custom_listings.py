@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from etsy_listings.core.application.style_references import (
+    reference_file,
     save_style_reference,
     style_reference_file,
 )
@@ -58,13 +59,20 @@ async def upload_style_reference(
     "/api/listings/{name}/style-reference",
     responses=refusals({404: "No such listing, or it has no style reference"}),
 )
-def get_style_reference(target: Annotated[Target, Depends(target)]) -> FileResponse:
-    """The image ``custom.style_reference`` names, wherever in the workspace it is."""
-    try:
-        custom = target.workspace.load_listing(target.name).custom
-    except (OSError, ValueError):
-        custom = None
-    found = style_reference_file(target.workspace, target.name, custom)
+def get_style_reference(
+    target: Annotated[Target, Depends(target)], ref: str | None = None
+) -> FileResponse:
+    """The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the
+    workspace it is. The editor passes the ref an upload answered, since it shows the image
+    before its autosave writes that ref into ``listing.yaml``."""
+    if ref is not None:
+        found = reference_file(target.workspace, target.name, ref)
+    else:
+        try:
+            custom = target.workspace.load_listing(target.name).custom
+        except (OSError, ValueError):
+            custom = None
+        found = style_reference_file(target.workspace, target.name, custom)
     if found is None:
         raise HTTPException(status_code=404, detail=f"{target.name} has no style reference")
     return serve_file(found)

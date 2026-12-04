@@ -41,7 +41,6 @@ def draft(
             workspace,
             kind,
             message_values(workspace, order, kind, settings),
-            settings=settings,
             custom=listing.custom if listing else None,
         )
     except BuyerMessageError:

@@ -28,7 +28,7 @@ type File = {
   title: string;
   summary: string | null;
   targets: string[];
-  message: null;
+  kinds: string[];
   body: string;
   revision: string;
   default_body: string | null;
@@ -44,7 +44,7 @@ const files = new Map<string, File>(
       title: f.title,
       summary: f.summary || null,
       targets: [...f.targets],
-      message: null,
+      kinds: [...f.kinds],
       body: f.body,
       revision: "r1",
       default_body: f.defaultBody ?? null,
@@ -97,14 +97,14 @@ function saved(ref: string, change: (file: File) => Partial<File>) {
 
 function created({ kind, body }: { kind: string; body: string }) {
   let n = 2;
-  while (files.has(`common-copy/buyer-message-${kind}-${n}.md`)) n += 1;
+  while (files.has(`common-copy/buyer_messages/${kind}-${n}.md`)) n += 1;
   const title = MESSAGES.find((m) => m.kind === kind)?.title ?? kind;
   const file: File = {
-    ref: `common-copy/buyer-message-${kind}-${n}.md`,
+    ref: `common-copy/buyer_messages/${kind}-${n}.md`,
     title: `${title} ${n}`,
     summary: null,
-    targets: ["buyer-message"],
-    message: null,
+    targets: ["buyer-message", kind],
+    kinds: [kind],
     body,
     revision: "r1",
     default_body: null,
@@ -121,9 +121,6 @@ const writes: Record<string, (body: Body) => unknown> = {
   [`${base}/preview`]: preview,
   [`${base}/files`]: created,
   [`${base}/files/save`]: (b) => saved(b.ref, () => ({ body: b.body })),
-  [`${base}/files/target`]: (b) =>
-    saved(b.ref, (f) => ({ targets: [...f.targets, "buyer-message"] })),
-  [`${base}/files/reset`]: (b) => saved(b.ref, (f) => ({ body: f.default_body ?? f.body })),
 };
 
 function answer(path: string, method: string, body: string | null): unknown {
@@ -154,6 +151,6 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 export const fakeListingMessages = {
   read: () => structuredClone(messages()),
   preview: (text: string, sample: string | null) => preview({ text, sample }),
-  write: (path: "files" | "files/save" | "files/target" | "files/reset", body: Partial<Body>) =>
+  write: (path: "files" | "files/save", body: Partial<Body>) =>
     structuredClone(writes[`${base}/${path}`]?.(body as Body)) as File,
 };

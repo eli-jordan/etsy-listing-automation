@@ -9,14 +9,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.application.buyer_messages import seed_buyer_messages
+from etsy_listings.core.application.buyer_messages import copy_default_buyer_messages
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 
 BASE = f"/api/listings/{FIXTURE_LISTING}/buyer-messages"
-PROOF = "common-copy/buyer-message-proof.md"
+PROOF = "common-copy/buyer_messages/default-proof.md"
 QUESTIONS = [
     {"id": "photo", "type": "photo", "label": "Photo of your pet", "fills": "subject"},
     {"id": "name", "type": "text", "label": "Name on the shirt", "fills": "name"},
@@ -30,7 +30,7 @@ def client(workspace_root: Path) -> TestClient:
         kind="custom",
         custom={"questions": QUESTIONS, "messages": {"proof": {"text": "Hi {name}"}}},
     )
-    seed_buyer_messages(workspace_root)
+    copy_default_buyer_messages(workspace_root)
     return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
 
 
@@ -52,7 +52,7 @@ def test_reads_the_messages_their_sources_files_and_placeholders(client: TestCli
         "problem": None,
     }
     assert messages["reminder"]["source"] == "default"
-    assert messages["reminder"]["ref"] == "common-copy/buyer-message-reminder.md"
+    assert messages["reminder"]["ref"] == "common-copy/buyer_messages/default-reminder.md"
     assert body["placeholders"]["questions"] == [{"key": "name", "label": "Name on the shirt"}]
     assert {"key": "shop_name", "label": "Shop name"} in body["placeholders"]["order"]
     proof = next(f for f in body["files"] if f["ref"] == PROOF)
@@ -96,17 +96,18 @@ def test_a_preview_refuses_an_unknown_placeholder(client: TestClient) -> None:
 
 
 def test_saves_a_file_and_refuses_a_stale_revision(client: TestClient) -> None:
-    revision = _file(client, PROOF)["revision"]
+    created = client.post(f"{BASE}/files", json={"kind": "proof", "body": "Hi"}).json()
+    ref, revision = created["ref"], created["revision"]
 
     saved = client.post(
-        f"{BASE}/files/save", json={"ref": PROOF, "revision": revision, "body": "Hi {name}"}
+        f"{BASE}/files/save", json={"ref": ref, "revision": revision, "body": "Hi {name}"}
     )
     stale = client.post(
-        f"{BASE}/files/save", json={"ref": PROOF, "revision": revision, "body": "Again"}
+        f"{BASE}/files/save", json={"ref": ref, "revision": revision, "body": "Again"}
     )
 
     assert saved.status_code == 200
-    assert (saved.json()["body"], saved.json()["edited"]) == ("Hi {name}", True)
+    assert saved.json()["body"] == "Hi {name}"
     assert stale.status_code == 412
     assert "nothing overwritten" in stale.json()["detail"]
 
@@ -115,35 +116,21 @@ def test_creates_a_file(client: TestClient) -> None:
     response = client.post(f"{BASE}/files", json={"kind": "reminder", "body": "Nudge {name}"})
 
     assert response.status_code == 200
-    assert response.json()["ref"] == "common-copy/buyer-message-reminder-2.md"
-    assert response.json()["targets"] == ["buyer-message"]
+    assert response.json()["ref"] == "common-copy/buyer_messages/reminder-2.md"
+    assert response.json()["targets"] == ["buyer-message", "reminder"]
+    assert response.json()["kinds"] == ["reminder"]
 
 
-def test_adds_the_target_to_a_snippet(client: TestClient, workspace_root: Path) -> None:
-    (workspace_root / "common-copy" / "care.md").write_bytes(
-        b"---\ntitle: Care\ntargets: [description]\n---\nWash cold.\n"
-    )
-    revision = _file(client, "common-copy/care.md")["revision"]
+def test_refuses_to_save_a_shop_default(client: TestClient, workspace_root: Path) -> None:
+    packaged = (workspace_root / PROOF).read_bytes()
 
     response = client.post(
-        f"{BASE}/files/target", json={"ref": "common-copy/care.md", "revision": revision}
-    )
-
-    assert response.json()["targets"] == ["description", "buyer-message"]
-
-
-def test_resets_a_seeded_file(client: TestClient, workspace_root: Path) -> None:
-    packaged = (workspace_root / PROOF).read_bytes()
-    saved = client.post(
         f"{BASE}/files/save",
         json={"ref": PROOF, "revision": _file(client, PROOF)["revision"], "body": "Mine"},
-    ).json()
-
-    response = client.post(
-        f"{BASE}/files/reset", json={"ref": PROOF, "revision": saved["revision"]}
     )
 
-    assert response.json()["edited"] is False
+    assert response.status_code == 422
+    assert "shop default" in response.json()["detail"]
     assert (workspace_root / PROOF).read_bytes() == packaged
 
 
@@ -153,15 +140,13 @@ def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Pa
     source = workspace_root / "listings" / FIXTURE_LISTING / "listing.yaml"
     (other / "listing.yaml").write_bytes(source.read_bytes())
 
-    reminder = "common-copy/buyer-message-reminder.md"
+    reminder = "common-copy/buyer_messages/default-reminder.md"
 
-    response = client.post(
-        f"{BASE}/files/reset",
-        json={"ref": reminder, "revision": _file(client, reminder)["revision"]},
-    )
+    response = client.post(f"{BASE}/files", json={"kind": "reminder", "body": "Nudge"})
 
-    # The copy writes its own proof, so only its shop-default reminder counts.
-    assert response.json()["used_by_others"] == 1
+    # The copy writes its own proof and uses the shop-default reminder, not the new file.
+    assert response.json()["used_by_others"] == 0
+    assert _file(client, reminder)["used_by_others"] == 1
     assert _file(client, PROOF)["used_by_others"] == 0
 
 

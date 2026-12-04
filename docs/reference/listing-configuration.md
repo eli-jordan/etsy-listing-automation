@@ -92,7 +92,8 @@ photo question, a `{placeholder}` in the brief that no question `fills`, a
 style reference or proof mockup template that does not exist, fewer than one
 or more than four proof rows, and a model the design skill cannot run. The
 reply and print-anyway hours are shop-wide in `settings.yaml`'s `custom_designs:`
-section, as is the default `common-copy/` file for each buyer message.
+section. Each buyer message's shop default is
+`common-copy/buyer_messages/default-<kind>.md`, which `setup` copies in.
 `custom.messages.<kind>` overrides one for this listing: `{ref: common-copy/...}`
 names another `buyer-message` file, `{text: ...}` is text written for the listing,
 which may use its text and choice questions' `fills` as placeholders. See

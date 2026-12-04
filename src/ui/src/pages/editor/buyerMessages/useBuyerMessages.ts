@@ -1,27 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CustomListing } from "../../../api/customListings";
 import {
-  addMessageTarget,
   createMessageFile,
   getListingMessages,
   type ListingBuyerMessages,
   type MessageFile,
   MessageFileError,
   type MessageKind,
-  resetMessageFile,
   saveMessageFile,
 } from "../../../api/listingMessages";
 import type { ListingDetail } from "../../../types";
 import { EMPTY_CUSTOM } from "../perOrder";
-import {
-  isMessageFile,
-  type Named,
-  type Source,
-  sourceOf,
-  usedBy,
-  withSource,
-  without,
-} from "./model";
+import { type Named, type Source, sourceOf, usedBy, withSource, without } from "./model";
 
 export type SaveState =
   | { kind: "idle" }
@@ -146,20 +136,12 @@ export function useBuyerMessages({
     const file = files[s.ref];
     if (file && text !== file.body) void write(saveMessageFile(listing, file, text));
   };
-  const pick = async (kind: MessageKind, ref: string | null) => {
-    if (ref === null) return setSource(kind, { kind: "listing", text: textOf(kind) });
-    const file = files[ref];
-    if (file && !isMessageFile(file) && !(await write(addMessageTarget(listing, file)))) return;
-    setSource(kind, { kind: "file", ref });
-  };
+  const pick = (kind: MessageKind, ref: string | null) =>
+    setSource(kind, ref === null ? { kind: "listing", text: textOf(kind) } : { kind: "file", ref });
   const newFile = async (kind: MessageKind) => {
     const file = await write(createMessageFile(listing, kind, textOf(kind)));
     if (file) setSource(kind, { kind: "file", ref: file.ref });
     return file !== null;
-  };
-  const reset = (ref: string) => {
-    const file = files[ref];
-    if (file) void write(resetMessageFile(listing, file));
   };
   const useDefault = (kind: MessageKind) =>
     setSource(kind, { kind: "file", ref: defaults[kind] ?? "" });
@@ -178,7 +160,6 @@ export function useBuyerMessages({
     finishText,
     pick,
     newFile,
-    reset,
     useDefault,
   };
 }

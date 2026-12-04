@@ -1,7 +1,6 @@
 ---
 title: Photo request
-targets: [buyer-message]
-message: photo-request
+targets: [buyer-message, photo-request]
 summary: Drafted when the photo check fails.
 ---
 Hi {buyer_first_name},

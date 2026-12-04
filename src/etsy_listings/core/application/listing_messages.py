@@ -19,12 +19,12 @@ from etsy_listings.core.application.buyer_messages import (
     ORDER_PLACEHOLDERS,
     BuyerMessageError,
     Filled,
+    default_kind,
     default_template_text,
     fill_segments,
     placeholders_for,
     question_placeholders,
     refuse_unknown_placeholders,
-    seeded_kind,
     with_body,
 )
 from etsy_listings.core.application.orders.messages import sample_values
@@ -71,22 +71,24 @@ class MessageFile:
 
     ref: str
     revision: str
-    """What the file's next save must name; ``absent`` while a seeded default isn't written."""
+    """What the file's next save must name; ``absent`` while a shop default isn't written."""
     document: CommonCopyDocument
     default_body: str | None
-    """The packaged text of a seeded default file, for *Reset to default*; else ``None``."""
+    """The packaged text of a shop default file, to mark one edited in the workspace; else
+    ``None``."""
     used_by_others: int = 0
     """Other custom listings whose messages use this file, explicitly or as the shop default."""
 
 
-def message_files(
-    workspace: Workspace, settings: CustomDesignsSettings, *, listing: str
-) -> list[MessageFile]:
-    """Every common-copy file that parses, buyer messages and description snippets alike, and
-    each seeded default the workspace lacks, with how many listings other than ``listing``
-    use it."""
-    usage = file_usage(workspace, settings, excluding=listing)
-    files = {ref: file for ref in _refs(workspace) if (file := _read_file(workspace, ref))}
+def message_files(workspace: Workspace, *, listing: str) -> list[MessageFile]:
+    """Every buyer message file in common copy that parses, and each shop default the
+    workspace lacks, with how many listings other than ``listing`` use it."""
+    usage = file_usage(workspace, excluding=listing)
+    files = {
+        ref: file
+        for ref in _refs(workspace)
+        if (file := _read_file(workspace, ref)) and file.document.kinds
+    }
     return [
         MessageFile(f.ref, f.revision, f.document, f.default_body, usage[f.ref])
         for f in sorted(files.values(), key=lambda f: f.ref)
@@ -94,8 +96,11 @@ def message_files(
 
 
 def _refs(workspace: Workspace) -> list[str]:
-    written = [f"{layout.COMMON_COPY_DIR}/{path.name}" for path in workspace.common_copy_files()]
-    return sorted(set(written) | set(DEFAULT_MESSAGE_REFS.values()))
+    snippets = [f"{layout.COMMON_COPY_DIR}/{path.name}" for path in workspace.common_copy_files()]
+    messages = [
+        f"{layout.BUYER_MESSAGES_DIR}/{path.name}" for path in workspace.buyer_message_files()
+    ]
+    return sorted(set(snippets) | set(messages) | set(DEFAULT_MESSAGE_REFS.values()))
 
 
 def _read_file(workspace: Workspace, ref: str) -> MessageFile | None:
@@ -104,14 +109,12 @@ def _read_file(workspace: Workspace, ref: str) -> MessageFile | None:
         document = parse_common_copy(ref, _current_text(ref, source))
     except (MessageFileMissingError, CommonCopyError, UnicodeDecodeError):
         return None
-    kind = seeded_kind(ref)
+    kind = default_kind(ref)
     default = parse_common_copy(ref, default_template_text(kind)).body if kind else None
     return MessageFile(ref, revision, document, default)
 
 
-def file_usage(
-    workspace: Workspace, settings: CustomDesignsSettings, *, excluding: str | None = None
-) -> Counter[str]:
+def file_usage(workspace: Workspace, *, excluding: str | None = None) -> Counter[str]:
     """For each ref, how many custom listings' messages use it."""
     usage: Counter[str] = Counter()
     for name in workspace.listing_names():
@@ -119,16 +122,16 @@ def file_usage(
             continue
         custom = _custom_block(workspace, name)
         if custom is not None:
-            usage.update(used_refs(custom, settings))
+            usage.update(used_refs(custom))
     return usage
 
 
-def used_refs(custom: CustomListing, settings: CustomDesignsSettings) -> set[str]:
+def used_refs(custom: CustomListing) -> set[str]:
     refs: set[str] = set()
     for kind in BUYER_MESSAGE_KINDS:
         named = custom.messages.get(kind)
         if named is None:
-            refs.add(settings.messages[kind])
+            refs.add(DEFAULT_MESSAGE_REFS[kind])
         elif named.ref is not None:
             refs.add(named.ref)
     return refs
@@ -198,47 +201,24 @@ def _named(listing: Listing) -> dict[str, str | int | None]:
 def save_message_file(
     workspace: Workspace, ref: str, *, body: str, expected_revision: str, known: frozenset[str]
 ) -> MessageFile:
-    """The file's text replaced and its front matter kept. A seeded default the workspace lacks
-    is written whole. Refused on a placeholder outside ``known``, a file that is no buyer
+    """The file's text replaced and its front matter kept. Refused on a shop default (the seller
+    edits those in the workspace), a placeholder outside ``known``, a file that is no buyer
     message, or a revision another save replaced."""
+    if default_kind(ref) is not None:
+        raise BuyerMessageError(
+            f"{ref} is the shop default and is edited in the workspace; "
+            "write the text for this listing instead"
+        )
     refuse_unknown_placeholders(body, known)
 
     def change(source: bytes) -> bytes:
         text = _current_text(ref, source)
         document = parse_common_copy(ref, text)
         if BUYER_MESSAGE_TARGET not in document.targets:
-            raise BuyerMessageError(f"{ref} is not a buyer message; use it as one first")
+            raise BuyerMessageError(f"{ref} is not a buyer message")
         return with_body(text, body).encode()
 
     return _replace(workspace, ref, expected_revision, change)
-
-
-def add_message_target(workspace: Workspace, ref: str, *, expected_revision: str) -> MessageFile:
-    """``buyer-message`` added to the file's targets, so a description snippet can be a buyer
-    message too."""
-
-    def change(source: bytes) -> bytes:
-        text = _current_text(ref, source)
-        parse_common_copy(ref, text)
-        lines = text.splitlines()
-        end = lines.index(FRONT_MATTER_DELIMITER, 1)
-        header = yaml.safe_load("\n".join(lines[1:end])) or {}
-        targets = [str(t) for t in header.get("targets") or []]
-        if BUYER_MESSAGE_TARGET in targets:
-            return source
-        header["targets"] = [*targets, BUYER_MESSAGE_TARGET]
-        body = "\n".join(lines[end + 1 :])
-        return f"{_front_matter(header)}{body}\n".encode()
-
-    return _replace(workspace, ref, expected_revision, change)
-
-
-def reset_message_file(workspace: Workspace, ref: str, *, expected_revision: str) -> MessageFile:
-    """A seeded default file back to the shop's packaged text, front matter included."""
-    kind = seeded_kind(ref)
-    if kind is None:
-        raise BuyerMessageError(f"{ref} is not one of the shop's seeded messages")
-    return _replace(workspace, ref, expected_revision, _always(default_template_text(kind)))
 
 
 def _always(text: str) -> Callable[[bytes], bytes]:
@@ -249,19 +229,18 @@ def _always(text: str) -> Callable[[bytes], bytes]:
 def create_message_file(
     workspace: Workspace, kind: BuyerMessageKind, *, body: str, known: frozenset[str]
 ) -> MessageFile:
-    """``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``, at the first free ``n``
+    """``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``, at the first free ``n``
     from 2, titled after the message."""
     refuse_unknown_placeholders(body, known)
     n = 2
     while True:
-        ref = f"{layout.COMMON_COPY_DIR}/buyer-message-{kind}-{n}.md"
+        ref = f"{layout.BUYER_MESSAGES_DIR}/{kind}-{n}.md"
         n += 1
         if workspace.common_copy_file(ref).exists():
             continue
         header = {
             "title": f"{MESSAGE_TITLES[kind]} {n - 1}",
-            "targets": [BUYER_MESSAGE_TARGET],
-            "message": kind,
+            "targets": [BUYER_MESSAGE_TARGET, kind],
         }
         try:
             return _replace(
@@ -279,7 +258,7 @@ def _front_matter(header: Mapping[str, object]) -> str:
 def _current_text(ref: str, source: bytes) -> str:
     if source:
         return source.decode("utf-8-sig")
-    kind = seeded_kind(ref)
+    kind = default_kind(ref)
     if kind is None:
         raise MessageFileMissingError(ref)
     return default_template_text(kind)

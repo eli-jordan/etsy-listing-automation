@@ -13,14 +13,14 @@ from etsy_listings.core.application.buyer_messages import (
     PLACEHOLDERS,
     BuyerMessageError,
     Segment,
+    copy_default_buyer_messages,
     draft_buyer_message,
     fill_buyer_message,
     fill_segments,
     placeholders_for,
     reply_within_text,
-    seed_buyer_messages,
 )
-from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
+from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.custom_listing import CustomListing, CustomQuestion, MessageSource
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -89,7 +89,7 @@ def test_refuses_an_unknown_placeholder() -> None:
 
 @pytest.fixture
 def workspace(workspace_root: Path) -> Workspace:
-    seed_buyer_messages(workspace_root)
+    copy_default_buyer_messages(workspace_root)
     return Workspace.discover(root_override=workspace_root)
 
 
@@ -97,7 +97,7 @@ def workspace(workspace_root: Path) -> Workspace:
 def test_fills_each_message_kind_from_the_shipped_templates(
     workspace: Workspace, kind: BuyerMessageKind
 ) -> None:
-    message = draft_buyer_message(workspace, kind, ORDER, settings=CustomDesignsSettings())
+    message = draft_buyer_message(workspace, kind, ORDER)
 
     assert message.startswith("Hi Sam,")
     assert message.endswith("Naturally Inked Studio")
@@ -111,40 +111,36 @@ def test_the_extra_revision_price_message_says_a_small_fee_without_a_price(
 ) -> None:
     values = {**ORDER, "extra_revision_price": "a small fee"}
 
-    message = draft_buyer_message(
-        workspace, "extra-revision-price", values, settings=CustomDesignsSettings()
-    )
+    message = draft_buyer_message(workspace, "extra-revision-price", values)
 
     assert "Another revision is a small fee." in message
 
 
 def test_a_proof_without_a_buyer_name_never_reads_hi_comma(workspace: Workspace) -> None:
-    message = draft_buyer_message(
-        workspace, "proof", {**ORDER, "buyer_first_name": None}, settings=CustomDesignsSettings()
-    )
+    message = draft_buyer_message(workspace, "proof", {**ORDER, "buyer_first_name": None})
 
     assert "Hi" not in message.splitlines()[0]
 
 
 def test_the_sellers_edited_template_is_used(workspace: Workspace) -> None:
-    path = workspace.root / "common-copy" / "buyer-message-reminder.md"
+    path = workspace.root / "common-copy" / "buyer_messages" / "default-reminder.md"
     path.write_text(
-        "---\ntitle: Reminder\ntargets: [buyer-message]\nmessage: reminder\n---\n"
+        "---\ntitle: Reminder\ntargets: [buyer-message, reminder]\n---\n"
         "Hey {buyer_first_name}, any thoughts?",
         encoding="utf-8",
     )
 
-    message = draft_buyer_message(workspace, "reminder", ORDER, settings=CustomDesignsSettings())
+    message = draft_buyer_message(workspace, "reminder", ORDER)
 
     assert message == "Hey Sam, any thoughts?"
 
 
 def test_a_file_written_for_another_kind_serves_this_one(workspace: Workspace) -> None:
-    settings = CustomDesignsSettings(
-        messages={"reminder": "common-copy/buyer-message-printing-notice.md"}
+    custom = _custom(
+        reminder=MessageSource(ref="common-copy/buyer_messages/default-printing-notice.md")
     )
 
-    message = draft_buyer_message(workspace, "reminder", ORDER, settings=settings)
+    message = draft_buyer_message(workspace, "reminder", ORDER, custom=custom)
 
     assert "printing" in message
 
@@ -163,9 +159,7 @@ def _custom(**messages: MessageSource) -> CustomListing:
 
 
 def test_a_listing_without_its_own_messages_drafts_the_shop_default(workspace: Workspace) -> None:
-    message = draft_buyer_message(
-        workspace, "proof", ORDER, settings=CustomDesignsSettings(), custom=_custom()
-    )
+    message = draft_buyer_message(workspace, "proof", ORDER, custom=_custom())
 
     assert "Western Badge Tee (Black, size L)" in message
 
@@ -174,9 +168,7 @@ def test_a_listings_own_text_fills_its_question_placeholders(workspace: Workspac
     custom = _custom(proof=MessageSource(text="Hi {buyer_first_name}\nThe banner reads {name}."))
     values = {**ORDER, "name": "BISCUIT"}
 
-    message = draft_buyer_message(
-        workspace, "proof", values, settings=CustomDesignsSettings(), custom=custom
-    )
+    message = draft_buyer_message(workspace, "proof", values, custom=custom)
 
     assert message == "Hi Sam\nThe banner reads BISCUIT."
 
@@ -184,19 +176,17 @@ def test_a_listings_own_text_fills_its_question_placeholders(workspace: Workspac
 def test_a_question_placeholder_without_an_answer_drops_its_line(workspace: Workspace) -> None:
     custom = _custom(proof=MessageSource(text="Hi {buyer_first_name}\nThe banner reads {name}."))
 
-    message = draft_buyer_message(
-        workspace, "proof", ORDER, settings=CustomDesignsSettings(), custom=custom
-    )
+    message = draft_buyer_message(workspace, "proof", ORDER, custom=custom)
 
     assert message == "Hi Sam"
 
 
 def test_a_listing_can_name_any_buyer_message_file(workspace: Workspace) -> None:
-    custom = _custom(reminder=MessageSource(ref="common-copy/buyer-message-printing-notice.md"))
-
-    message = draft_buyer_message(
-        workspace, "reminder", ORDER, settings=CustomDesignsSettings(), custom=custom
+    custom = _custom(
+        reminder=MessageSource(ref="common-copy/buyer_messages/default-printing-notice.md")
     )
+
+    message = draft_buyer_message(workspace, "reminder", ORDER, custom=custom)
 
     assert "printing" in message
 
@@ -205,9 +195,7 @@ def test_a_placeholder_this_listing_lacks_is_refused(workspace: Workspace) -> No
     custom = _custom(proof=MessageSource(text="Your {pet_colour} badge"))
 
     with pytest.raises(BuyerMessageError, match="pet_colour"):
-        draft_buyer_message(
-            workspace, "proof", ORDER, settings=CustomDesignsSettings(), custom=custom
-        )
+        draft_buyer_message(workspace, "proof", ORDER, custom=custom)
 
 
 def test_a_photo_question_is_no_placeholder() -> None:
@@ -230,17 +218,17 @@ def test_fill_segments_count_the_lines_left_out() -> None:
     assert filled.dropped == 1
 
 
-def test_seeding_keeps_a_template_the_seller_edited(workspace_root: Path) -> None:
-    path = workspace_root / "common-copy" / "buyer-message-proof.md"
+def test_copying_the_defaults_keeps_a_template_the_seller_edited(workspace_root: Path) -> None:
+    path = workspace_root / "common-copy" / "buyer_messages" / "default-proof.md"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"mine")
 
-    seeded = seed_buyer_messages(workspace_root)
+    copied = copy_default_buyer_messages(workspace_root)
 
     assert path.read_bytes() == b"mine"
-    assert "common-copy/buyer-message-proof.md" not in seeded
-    assert len(seeded) == 6
-    assert seed_buyer_messages(workspace_root) == ()
+    assert "common-copy/buyer_messages/default-proof.md" not in copied
+    assert len(copied) == 6
+    assert copy_default_buyer_messages(workspace_root) == ()
 
 
 def test_a_workspace_without_the_templates_drafts_from_the_shipped_ones(
@@ -250,7 +238,7 @@ def test_a_workspace_without_the_templates_drafts_from_the_shipped_ones(
     until `setup` runs again; the shop's defaults still apply."""
     workspace = Workspace.discover(root_override=workspace_root)
 
-    message = draft_buyer_message(workspace, "proof", ORDER, settings=CustomDesignsSettings())
+    message = draft_buyer_message(workspace, "proof", ORDER)
 
     assert message.startswith("Hi Sam,")
 

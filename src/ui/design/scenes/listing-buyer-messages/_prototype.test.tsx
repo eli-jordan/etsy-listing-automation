@@ -32,12 +32,6 @@ beforeEach(() => {
   vi.spyOn(api, "createMessageFile").mockImplementation(async (_l, kind, body) =>
     fake.write("files", { kind, body }),
   );
-  vi.spyOn(api, "addMessageTarget").mockImplementation(async (_l, f) =>
-    fake.write("files/target", { ref: f.ref }),
-  );
-  vi.spyOn(api, "resetMessageFile").mockImplementation(async (_l, f) =>
-    fake.write("files/reset", { ref: f.ref }),
-  );
 });
 
 describe("Listing buyer messages, clickable", () => {
@@ -65,19 +59,19 @@ describe("Listing buyer messages, clickable", () => {
 
   it("warns that a shared file changes other listings, and copies it to this listing", async () => {
     await show();
-    message(/Revised proof You send a revision/);
+    message(/Reminder/);
     view("Edit");
 
-    expect(screen.getByRole("note")).toHaveTextContent("6 custom listings use Revised proof.");
+    expect(screen.getByRole("note")).toHaveTextContent("2 custom listings use Reminder, friendly.");
     fireEvent.click(screen.getByRole("button", { name: "Edit for this listing only" }));
 
     expect(screen.queryByRole("note")).toBeNull();
     expect(screen.getByRole("button", { name: /Written for this listing/ })).toBeInTheDocument();
-    expect((screen.getByLabelText("Revised proof text") as HTMLTextAreaElement).value).toContain(
-      "Here is the revised design",
+    expect((screen.getByLabelText("Reminder text") as HTMLTextAreaElement).value).toContain(
+      "friendly nudge",
     );
     const item = within(screen.getByRole("list", { name: "Buyer messages" })).getByRole("button", {
-      name: /Revised proof You send a revision/,
+      name: /Reminder/,
     });
     expect(within(item).getByText("This listing")).toBeInTheDocument();
   });
@@ -100,8 +94,10 @@ describe("Listing buyer messages, clickable", () => {
     view("Edit");
     fireEvent.click(screen.getByRole("button", { name: "Use the shop default" }));
 
-    expect(screen.getByRole("button", { name: /common-copy\/buyer-message-proof\.md/ })).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent("6 custom listings use Proof.");
+    expect(
+      screen.getByRole("button", { name: /common-copy\/buyer_messages\/default-proof\.md/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("Proof is the shop default");
   });
 
   it("makes a new common-copy file from the current text", async () => {
@@ -110,22 +106,17 @@ describe("Listing buyer messages, clickable", () => {
     fireEvent.click(screen.getByRole("button", { name: "New common-copy file from this text" }));
 
     expect(
-      await screen.findByRole("button", { name: /buyer-message-proof-2\.md · Only this listing/ }),
+      await screen.findByRole("button", { name: /buyer_messages\/proof-2\.md/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "Edit" })).toHaveAttribute("aria-checked", "true");
   });
 
-  it("resets an edited shop file to its default", async () => {
+  it("keeps a shop default read-only", async () => {
     await show();
     message(/Printing notice/);
     view("Edit");
 
-    const text = screen.getByLabelText("Printing notice text");
-    fireEvent.change(text, { target: { value: "Printing now, {buyer_first_name}!" } });
-    expect(screen.getAllByText("Edited")).toHaveLength(2);
-    fireEvent.blur(text);
-    await screen.findByText("Saved");
-    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
-    await waitFor(() => expect(screen.queryAllByText("Edited")).toHaveLength(0));
+    expect((screen.getByLabelText("Printing notice text") as HTMLTextAreaElement).readOnly).toBe(true);
+    expect(screen.getByRole("note")).toHaveTextContent("Printing notice is the shop default");
   });
 });

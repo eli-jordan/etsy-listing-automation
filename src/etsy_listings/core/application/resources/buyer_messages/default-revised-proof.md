@@ -1,7 +1,6 @@
 ---
 title: Revised proof
-targets: [buyer-message]
-message: revised-proof
+targets: [buyer-message, revised-proof]
 summary: Drafted when the seller sends a revision.
 ---
 Hi {buyer_first_name},

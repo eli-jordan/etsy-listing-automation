@@ -3412,25 +3412,6 @@
             "title": "Kittl Reserve Per Day",
             "type": "integer"
           },
-          "messages": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The shop's default ``common-copy/`` file for each buyer message: what a custom listing\nthat names none of its own uses.",
-            "propertyNames": {
-              "enum": [
-                "proof",
-                "revised-proof",
-                "extra-revised-proof",
-                "extra-revision-price",
-                "photo-request",
-                "reminder",
-                "printing-notice"
-              ]
-            },
-            "title": "Messages",
-            "type": "object"
-          },
           "print_anyway_after_hours": {
             "default": 48,
             "description": "The latest proof counts as approved after it. Never shown to the buyer (P5).",
@@ -3488,7 +3469,7 @@
               "$ref": "#/components/schemas/MessageSource"
             },
             "default": {},
-            "description": "The buyer messages this listing words its own way; a kind it doesn't name uses the\nshop's default (``settings.yaml`` ``custom_designs.messages``).",
+            "description": "The buyer messages this listing words its own way; a kind it doesn't name uses the\nshop's default (``common-copy/buyer_messages/default-<kind>.md``).",
             "propertyNames": {
               "enum": [
                 "proof",
@@ -5307,24 +5288,6 @@
           "body"
         ],
         "title": "FileCreate",
-        "type": "object"
-      },
-      "FileRevision": {
-        "properties": {
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "revision"
-        ],
-        "title": "FileRevision",
         "type": "object"
       },
       "FileSave": {
@@ -7468,25 +7431,21 @@
             "title": "Edited",
             "type": "boolean"
           },
-          "message": {
-            "anyOf": [
-              {
-                "enum": [
-                  "proof",
-                  "revised-proof",
-                  "extra-revised-proof",
-                  "extra-revision-price",
-                  "photo-request",
-                  "reminder",
-                  "printing-notice"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
+          "kinds": {
+            "items": {
+              "enum": [
+                "proof",
+                "revised-proof",
+                "extra-revised-proof",
+                "extra-revision-price",
+                "photo-request",
+                "reminder",
+                "printing-notice"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
           },
           "ref": {
             "title": "Ref",
@@ -7528,7 +7487,7 @@
           "title",
           "summary",
           "targets",
-          "message",
+          "kinds",
           "body",
           "revision",
           "default_body",
@@ -14899,7 +14858,7 @@
     },
     "/api/admin/settings/t3-project": {
       "get": {
-        "description": "Whether T3 Code has a project for the workspace, and whether it lets design runs find\nthe skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app.",
+        "description": "Whether T3 Code has a project for the workspace, and whether it lets design runs find\nthe skill and the ``t3`` command. Each run's brief names the repo and this app.",
         "operationId": "t3_project_status_api_admin_settings_t3_project_get",
         "responses": {
           "200": {
@@ -14921,7 +14880,7 @@
     },
     "/api/admin/settings/t3-project/set-up": {
       "post": {
-        "description": "Write what the T3 project lacks and can be written: the project itself (``t3 project\nadd`` with the shop's name), the skill link, the repo note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and\nserver address. Answers what is still missing.",
+        "description": "Write what the T3 project lacks and can be written: the project itself (``t3 project\nadd`` with the shop's name), the skill link, the design runs note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH``, with\nno checkout's ``etsy-listings`` or server address pinned. Answers what is still missing.",
         "operationId": "set_up_t3_project_api_admin_settings_t3_project_set_up_post",
         "responses": {
           "200": {
@@ -18780,7 +18739,7 @@
     },
     "/api/listings/{name}/buyer-messages/files": {
       "post": {
-        "description": "A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then\npoints the message at it.",
+        "description": "A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then\npoints the message at it.",
         "operationId": "create_message_file_api_listings__name__buyer_messages_files_post",
         "parameters": [
           {
@@ -18846,79 +18805,6 @@
           }
         },
         "summary": "Create Message File",
-        "tags": [
-          "listing-messages"
-        ]
-      }
-    },
-    "/api/listings/{name}/buyer-messages/files/reset": {
-      "post": {
-        "description": "A seeded default file back to the shop's packaged text.",
-        "operationId": "reset_message_file_api_listings__name__buyer_messages_files_reset_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FileRevision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageFileBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The file changed on disk since `revision`; nothing was overwritten"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
-          }
-        },
-        "summary": "Reset Message File",
         "tags": [
           "listing-messages"
         ]
@@ -18992,79 +18878,6 @@
           }
         },
         "summary": "Save Message File",
-        "tags": [
-          "listing-messages"
-        ]
-      }
-    },
-    "/api/listings/{name}/buyer-messages/files/target": {
-      "post": {
-        "description": "``buyer-message`` added to a description snippet's targets, so a message can use it.",
-        "operationId": "add_message_target_api_listings__name__buyer_messages_files_target_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FileRevision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageFileBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The file changed on disk since `revision`; nothing was overwritten"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
-          }
-        },
-        "summary": "Add Message Target",
         "tags": [
           "listing-messages"
         ]
@@ -20239,7 +20052,7 @@
     },
     "/api/listings/{name}/style-reference": {
       "get": {
-        "description": "The image ``custom.style_reference`` names, wherever in the workspace it is.",
+        "description": "The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the\nworkspace it is. The editor passes the ref an upload answered, since it shows the image\nbefore its autosave writes that ref into ``listing.yaml``.",
         "operationId": "get_style_reference_api_listings__name__style_reference_get",
         "parameters": [
           {
@@ -20249,6 +20062,22 @@
             "schema": {
               "title": "Name",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
             }
           }
         ],

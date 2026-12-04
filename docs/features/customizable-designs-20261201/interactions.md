@@ -467,7 +467,7 @@ A custom listing gets a **Buyer messages** tab after Customisation ("Messages"
 on a phone). The left column lists the seven messages in the order a buyer
 meets them, numbered, each with when it is drafted and where its text comes
 from: *Shop default*, *This listing*, or the title of another common-copy file.
-A seeded file whose text differs from the packaged one shows *Edited*.
+A default file whose text differs from the packaged one shows *Edited*.
 
 The right column shows the chosen message:
 
@@ -477,18 +477,20 @@ The right column shows the chosen message:
   previews with each placeholder's name and says so. A placeholder the listing
   doesn't have shows the refusal instead.
 - **Text from** is the common-copy picker the Description tab uses: *Written
-  for this listing* (starting from the current text), then buyer-message files,
-  then description snippets, searchable, each with how many custom listings use
-  it. Picking a snippet adds the `buyer-message` target to it. **New common-copy
-  file from this text** makes `buyer-message-<kind>-<n>.md` and points the
+  for this listing* (starting from the current text), then the buyer message
+  files whose targets name this message's kind, searchable, each with how many
+  custom listings use it. **New common-copy
+  file from this text** makes `buyer_messages/<kind>-<n>.md` and points the
   message at it.
 - **Edit** puts placeholder chips above the text, in two groups: the order's
   and this listing's questions (labelled by the question); a chip inserts at
-  the caret. Editing a file other listings use warns how many, with **Edit for
-  this listing only**. A file saves when the text loses focus; a file changed
-  on disk since it was read says nothing was overwritten and reloads. Text
-  written for the listing saves with the listing. **Reset to default** restores
-  a seeded file; **Use the shop default** drops the listing's own text.
+  the caret. A shop default is read-only, with no chips: a note says advanced
+  users edit its file in the workspace, with **Edit for this listing only**.
+  Editing another file other listings use warns how many, with the same **Edit
+  for this listing only**. A file saves when the text loses focus; a file
+  changed on disk since it was read says nothing was overwritten and reloads.
+  Text written for the listing saves with the listing. **Use the shop default**
+  drops the listing's own text.
 
 On a phone the tab shows the list first; a message opens its detail, with **All
 messages** to go back.

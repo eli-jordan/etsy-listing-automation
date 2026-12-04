@@ -135,7 +135,7 @@ class TestCommonCopyTargets:
         _write_common_copy(
             workspace_root,
             "buyer-message-proof.md",
-            front_matter="title: Proof\ntargets: [buyer-message]\nmessage: proof\n",
+            front_matter="title: Proof\ntargets: [buyer-message, proof]\n",
             body="Hi {buyer_first_name}",
         )
         ws = Workspace.discover(root_override=workspace_root)
@@ -147,11 +147,11 @@ class TestCommonCopyTargets:
         _write_common_copy(
             workspace_root,
             "buyer-message-proof.md",
-            front_matter="title: Proof\ntargets: [buyer-message]\nmessage: proof\n",
+            front_matter="title: Proof\ntargets: [buyer-message, proof]\n",
             body="Hi {buyer_first_name}",
         )
         ws = Workspace.discover(root_override=workspace_root)
 
         doc = ws.load_common_copy("common-copy/buyer-message-proof.md", target="buyer-message")
 
-        assert doc.message == "proof"
+        assert doc.kinds == ("proof",)

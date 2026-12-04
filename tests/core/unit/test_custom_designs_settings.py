@@ -30,15 +30,6 @@ def test_an_absent_or_empty_section_takes_the_defaults(text: str) -> None:
     assert (custom.budget.max_generations, str(custom.budget.max_spend)) == (8, "0.60")
     assert custom.providers == ["kittl", "kie"]  # Kie when Kittl is out of credits
     assert custom.kittl_reserve_per_day == 10  # credits a day kept for using Kittl by hand
-    assert custom.messages == {
-        "proof": "common-copy/buyer-message-proof.md",
-        "revised-proof": "common-copy/buyer-message-revised-proof.md",
-        "extra-revised-proof": "common-copy/buyer-message-extra-revised-proof.md",
-        "extra-revision-price": "common-copy/buyer-message-extra-revision-price.md",
-        "photo-request": "common-copy/buyer-message-photo-request.md",
-        "reminder": "common-copy/buyer-message-reminder.md",
-        "printing-notice": "common-copy/buyer-message-printing-notice.md",
-    }
 
 
 def test_a_written_section_overrides_the_defaults() -> None:
@@ -52,16 +43,12 @@ custom_designs:
     provider: claudeAgent
     model: claude-opus-5-5
     options: {effort: medium}
-  messages:
-    reminder: common-copy/my-reminder.md
 """
     custom = Settings.from_text(PATH, text).custom_designs
 
     assert (custom.reply_within_hours, custom.print_anyway_after_hours) == (12, 36)
     assert custom.design_runs.max_concurrent == 3
     assert custom.design_runs.options == {"effort": "medium"}
-    assert custom.messages["reminder"] == "common-copy/my-reminder.md"
-    assert custom.messages["proof"] == "common-copy/buyer-message-proof.md"
 
 
 def test_the_extra_revision_price_is_written_in_us_dollars_or_cleared() -> None:
@@ -95,8 +82,6 @@ def test_printing_anyway_at_the_stated_reply_time_is_allowed() -> None:
         ("extra_revision_price: 0", "custom_designs.extra_revision_price"),
         ("extra_revision_price: 4.995", "custom_designs.extra_revision_price"),
         ("design_runs: {max_concurrent: 0}", "custom_designs.design_runs.max_concurrent"),
-        ("messages: {thank-you: common-copy/thanks.md}", "custom_designs.messages.thank-you"),
-        ("messages: {proof: listings/take-a-hike/listing.yaml}", "under common-copy/"),
         ("colour: red", "custom_designs.colour"),
         ("providers: []", "custom_designs.providers"),
         ("providers: [kie, kie]", "custom_designs.providers"),
@@ -124,3 +109,16 @@ def test_an_older_file_with_the_print_file_keys_still_loads_without_them() -> No
     assert custom.free_revisions == 3
     assert "upscaler" not in custom.model_dump()
     assert "print_files" not in custom.model_dump()
+
+
+def test_an_older_file_with_messages_still_loads_without_them() -> None:
+    """The shop's default buyer messages are fixed files in common-copy/buyer_messages/ now."""
+    text = """custom_designs:
+  free_revisions: 3
+  messages:
+    reminder: common-copy/my-reminder.md
+"""
+    custom = Settings.from_text(PATH, text).custom_designs
+
+    assert custom.free_revisions == 3
+    assert "messages" not in custom.model_dump()

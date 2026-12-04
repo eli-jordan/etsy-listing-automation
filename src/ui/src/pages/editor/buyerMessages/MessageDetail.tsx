@@ -2,6 +2,7 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowC
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
+import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { type RefObject, useRef, useState } from "react";
 import type {
@@ -11,7 +12,7 @@ import type {
   Placeholder,
 } from "../../../api/listingMessages";
 import { CommonCopyPicker } from "../CommonCopyPicker";
-import { isEdited, pickerItems, WHEN } from "./model";
+import { isEdited, isShopDefault, pickerItems, WHEN } from "./model";
 import { MessagePreview } from "./MessagePreview";
 import type { BuyerMessages, SaveState } from "./useBuyerMessages";
 
@@ -46,9 +47,10 @@ export function MessageDetail({
   const text = messages.textOf(kind);
   const edited = isEdited(file, text);
   const sharedWith = file ? messages.usage(file) : 0;
+  const locked = isShopDefault(file);
 
   const forThisListing = () => {
-    void messages.pick(kind, null);
+    messages.pick(kind, null);
     setMode("edit");
   };
   const preview = (label: string) => (
@@ -84,11 +86,16 @@ export function MessageDetail({
         <span className="bm-source__label">Text from</span>
         <CommonCopyPicker
           value={source.kind === "file" ? source.ref : null}
-          items={pickerItems(Object.values(messages.files), info.default_ref, messages.usage)}
+          items={pickerItems(
+            Object.values(messages.files),
+            kind,
+            source.kind === "file" ? source.ref : null,
+            info.default_ref,
+          )}
           own={OWN_TEXT}
           onSelect={(ref) => {
             if (ref === null) forThisListing();
-            else void messages.pick(kind, ref);
+            else messages.pick(kind, ref);
           }}
           searchLabel="Search common copy"
           listLabel="Message text sources"
@@ -109,7 +116,17 @@ export function MessageDetail({
         </p>
       )}
 
-      {mode === "edit" && file && sharedWith > 1 && (
+      {mode === "edit" && file && locked && (
+        <div className="bm-shared" role="note">
+          <LockSimpleIcon size={18} />
+          <span>{`${file.title} is the shop default, so it can't be edited here. Advanced users can edit ${file.ref} in the workspace.`}</span>
+          <button type="button" className="btn btn-secondary" onClick={forThisListing}>
+            Edit for this listing only
+          </button>
+        </div>
+      )}
+
+      {mode === "edit" && file && !locked && sharedWith > 1 && (
         <div className="bm-shared" role="note">
           <UsersThreeIcon size={18} />
           <span>{`${sharedWith} custom listings use ${file.title}. Editing it changes their messages too.`}</span>
@@ -124,30 +141,33 @@ export function MessageDetail({
       ) : (
         <div className="bm-split">
           <div className="bm-editor">
-            <PlaceholderChips
-              order={data.placeholders.order}
-              questions={data.placeholders.questions}
-              onInsert={(key) =>
-                insertAtCaret(textarea, text, `{${key}}`, (next) => {
-                  messages.editText(kind, next);
-                  messages.finishText(kind, next);
-                })
-              }
-            />
+            {!locked && (
+              <PlaceholderChips
+                order={data.placeholders.order}
+                questions={data.placeholders.questions}
+                onInsert={(key) =>
+                  insertAtCaret(textarea, text, `{${key}}`, (next) => {
+                    messages.editText(kind, next);
+                    messages.finishText(kind, next);
+                  })
+                }
+              />
+            )}
             <textarea
               ref={textarea}
               className="input bm-editor__text"
               aria-label={`${info.title} text`}
               rows={15}
               value={text}
+              readOnly={locked}
               onChange={(event) => messages.editText(kind, event.target.value)}
-              onBlur={() => messages.finishText(kind)}
+              onBlur={() => {
+                if (!locked) messages.finishText(kind);
+              }}
             />
             <EditorFoot
               file={file}
-              edited={edited}
               save={messages.save}
-              onReset={(ref) => messages.reset(ref)}
               onUseDefault={() => messages.useDefault(kind)}
             />
           </div>
@@ -231,33 +251,17 @@ function PlaceholderChips({
 
 function EditorFoot({
   file,
-  edited,
   save,
-  onReset,
   onUseDefault,
 }: {
   file: MessageFile | undefined;
-  edited: boolean;
   save: SaveState;
-  onReset: (ref: string) => void;
   onUseDefault: () => void;
 }) {
   return (
     <div className="bm-editor__foot">
       {file ? (
-        <>
-          <span className="bm-file">{file.ref}</span>
-          {file.default_body != null && (
-            <button
-              type="button"
-              className="btn btn-ghost bm-link"
-              disabled={!edited}
-              onClick={() => onReset(file.ref)}
-            >
-              <ArrowCounterClockwiseIcon size={14} /> Reset to default
-            </button>
-          )}
-        </>
+        <span className="bm-file">{file.ref}</span>
       ) : (
         <>
           <span className="bm-file bm-file--plain">Saved with this listing</span>

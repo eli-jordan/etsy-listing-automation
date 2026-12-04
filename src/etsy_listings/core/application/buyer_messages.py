@@ -3,8 +3,8 @@ defaults (customizable designs design.md, *Buyer messages*; technical design, *B
 message templates*).
 
 A listing's ``custom.messages.<kind>`` names a ``common-copy/`` file with the
-``buyer-message`` target or holds its own text; a kind it doesn't name uses the file
-``settings.yaml``'s ``custom_designs.messages`` names. The app fills the placeholders and
+``buyer-message`` target or holds its own text; a kind it doesn't name uses the shop's default,
+``common-copy/buyer_messages/default-<kind>.md``. The app fills the placeholders and
 nothing rewrites the text: the seller can still edit it in Etsy's reply box before sending.
 """
 
@@ -21,7 +21,6 @@ from etsy_listings.core.config.custom_designs import (
     BUYER_MESSAGE_KINDS,
     DEFAULT_MESSAGE_REFS,
     BuyerMessageKind,
-    CustomDesignsSettings,
 )
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import RefusedError
@@ -195,7 +194,6 @@ def message_text(
     workspace: Workspace,
     kind: BuyerMessageKind,
     *,
-    settings: CustomDesignsSettings,
     custom: CustomListing | None,
 ) -> MessageText:
     named = custom.messages.get(kind) if custom else None
@@ -203,7 +201,7 @@ def message_text(
         return MessageText(kind, "listing", None, named.text)
     if named is not None and named.ref is not None:
         return MessageText(kind, "file", named.ref, _template(workspace, named.ref).body)
-    ref = settings.messages[kind]
+    ref = DEFAULT_MESSAGE_REFS[kind]
     return MessageText(kind, "default", ref, _template(workspace, ref).body)
 
 
@@ -212,17 +210,16 @@ def draft_buyer_message(
     kind: BuyerMessageKind,
     values: Mapping[str, Value],
     *,
-    settings: CustomDesignsSettings,
     custom: CustomListing | None = None,
 ) -> str:
     """The ``kind`` message filled from ``values``, from the text the listing's ``custom``
     block chooses for it, else the shop's default."""
-    text = message_text(workspace, kind, settings=settings, custom=custom)
+    text = message_text(workspace, kind, custom=custom)
     return fill_buyer_message(text.body, values, known=placeholders_for(custom))
 
 
-def seeded_kind(ref: str) -> BuyerMessageKind | None:
-    """The kind whose packaged default ``ref`` is, if it is one."""
+def default_kind(ref: str) -> BuyerMessageKind | None:
+    """The kind whose shop default ``ref`` is, if it is one."""
     for kind, default in DEFAULT_MESSAGE_REFS.items():
         if default == ref:
             return kind
@@ -234,8 +231,8 @@ def _template(workspace: Workspace, ref: str) -> CommonCopyDocument:
         return workspace.load_common_copy(ref, target=BUYER_MESSAGE_TARGET)
     except CommonCopyError as exc:
         # A workspace set up before custom designs has no templates yet; the
-        # shop's default stands in until `setup` seeds it.
-        kind = seeded_kind(ref)
+        # packaged default stands in until `setup` copies it.
+        kind = default_kind(ref)
         if kind is None or workspace.common_copy_file(ref).exists():
             raise BuyerMessageError(str(exc)) from exc
         return parse_common_copy(ref, default_template_text(kind))
@@ -245,7 +242,7 @@ def default_template_text(kind: BuyerMessageKind) -> str:
     """The shop's default ``kind`` template, front matter included."""
     return (
         resources.files("etsy_listings.core.application.resources")
-        .joinpath(Path(DEFAULT_MESSAGE_REFS[kind]).name)
+        .joinpath("buyer_messages", Path(DEFAULT_MESSAGE_REFS[kind]).name)
         .read_text(encoding="utf-8")
     )
 
@@ -259,11 +256,11 @@ def with_body(text: str, body: str) -> str:
     return f"{front}\n{message}\n"
 
 
-def seed_buyer_messages(root: Path) -> tuple[str, ...]:
+def copy_default_buyer_messages(root: Path) -> tuple[str, ...]:
     """Write each default template the workspace at ``root`` lacks, and name
     the ones written. A template already there is the seller's and is never
     touched."""
-    seeded: list[str] = []
+    copied: list[str] = []
     for kind in BUYER_MESSAGE_KINDS:
         ref = DEFAULT_MESSAGE_REFS[kind]
         path = root / ref
@@ -273,5 +270,5 @@ def seed_buyer_messages(root: Path) -> tuple[str, ...]:
                 file.write(default_template_text(kind).encode("utf-8"))
         except FileExistsError:
             continue
-        seeded.append(ref)
-    return tuple(seeded)
+        copied.append(ref)
+    return tuple(copied)

@@ -1,7 +1,6 @@
 ---
 title: Proof
-targets: [buyer-message]
-message: proof
+targets: [buyer-message, proof]
 summary: Drafted when the seller sends the first proof.
 ---
 Hi {buyer_first_name},

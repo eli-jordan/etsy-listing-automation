@@ -74,7 +74,7 @@ export interface paths {
     /**
      * T3 Project Status
      * @description Whether T3 Code has a project for the workspace, and whether it lets design runs find
-     *     the skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app.
+     *     the skill and the ``t3`` command. Each run's brief names the repo and this app.
      */
     get: operations["t3_project_status_api_admin_settings_t3_project_get"];
     put?: never;
@@ -97,9 +97,9 @@ export interface paths {
     /**
      * Set Up T3 Project
      * @description Write what the T3 project lacks and can be written: the project itself (``t3 project
-     *     add`` with the shop's name), the skill link, the repo note in
-     *     ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and
-     *     server address. Answers what is still missing.
+     *     add`` with the shop's name), the skill link, the design runs note in
+     *     ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH``, with
+     *     no checkout's ``etsy-listings`` or server address pinned. Answers what is still missing.
      */
     post: operations["set_up_t3_project_api_admin_settings_t3_project_set_up_post"];
     delete?: never;
@@ -1555,30 +1555,10 @@ export interface paths {
     put?: never;
     /**
      * Create Message File
-     * @description A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then
+     * @description A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then
      *     points the message at it.
      */
     post: operations["create_message_file_api_listings__name__buyer_messages_files_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/listings/{name}/buyer-messages/files/reset": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Reset Message File
-     * @description A seeded default file back to the shop's packaged text.
-     */
-    post: operations["reset_message_file_api_listings__name__buyer_messages_files_reset_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1599,26 +1579,6 @@ export interface paths {
      * @description The file's text, its front matter kept. Every listing using the file gets the new text.
      */
     post: operations["save_message_file_api_listings__name__buyer_messages_files_save_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/listings/{name}/buyer-messages/files/target": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Add Message Target
-     * @description ``buyer-message`` added to a description snippet's targets, so a message can use it.
-     */
-    post: operations["add_message_target_api_listings__name__buyer_messages_files_target_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1973,7 +1933,9 @@ export interface paths {
     };
     /**
      * Get Style Reference
-     * @description The image ``custom.style_reference`` names, wherever in the workspace it is.
+     * @description The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the
+     *     workspace it is. The editor passes the ref an upload answered, since it shows the image
+     *     before its autosave writes that ref into ``listing.yaml``.
      */
     get: operations["get_style_reference_api_listings__name__style_reference_get"];
     /**
@@ -4713,14 +4675,6 @@ export interface components {
        */
       kittl_reserve_per_day: number;
       /**
-       * Messages
-       * @description The shop's default ``common-copy/`` file for each buyer message: what a custom listing
-       *     that names none of its own uses.
-       */
-      messages?: {
-        [key: string]: string;
-      };
-      /**
        * Print Anyway After Hours
        * @description The latest proof counts as approved after it. Never shown to the buyer (P5).
        * @default 48
@@ -4756,7 +4710,7 @@ export interface components {
       /**
        * Messages
        * @description The buyer messages this listing words its own way; a kind it doesn't name uses the
-       *     shop's default (``settings.yaml`` ``custom_designs.messages``).
+       *     shop's default (``common-copy/buyer_messages/default-<kind>.md``).
        * @default {}
        */
       messages: {
@@ -5561,13 +5515,6 @@ export interface components {
         | "photo-request"
         | "reminder"
         | "printing-notice";
-    };
-    /** FileRevision */
-    FileRevision: {
-      /** Ref */
-      ref: string;
-      /** Revision */
-      revision: string;
     };
     /** FileSave */
     FileSave: {
@@ -6520,18 +6467,16 @@ export interface components {
       default_body: string | null;
       /** Edited */
       edited: boolean;
-      /** Message */
-      message:
-        | (
-            | "proof"
-            | "revised-proof"
-            | "extra-revised-proof"
-            | "extra-revision-price"
-            | "photo-request"
-            | "reminder"
-            | "printing-notice"
-          )
-        | null;
+      /** Kinds */
+      kinds: (
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice"
+      )[];
       /** Ref */
       ref: string;
       /** Revision */
@@ -12761,59 +12706,6 @@ export interface operations {
       };
     };
   };
-  reset_message_file_api_listings__name__buyer_messages_files_reset_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["FileRevision"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MessageFileBody"];
-        };
-      };
-      /** @description No such listing or file */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description The file changed on disk since `revision`; nothing was overwritten */
-      412: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
   save_message_file_api_listings__name__buyer_messages_files_save_post: {
     parameters: {
       query?: never;
@@ -12826,59 +12718,6 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["FileSave"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MessageFileBody"];
-        };
-      };
-      /** @description No such listing or file */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description The file changed on disk since `revision`; nothing was overwritten */
-      412: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
-  add_message_target_api_listings__name__buyer_messages_files_target_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["FileRevision"];
       };
     };
     responses: {
@@ -13654,7 +13493,9 @@ export interface operations {
   };
   get_style_reference_api_listings__name__style_reference_get: {
     parameters: {
-      query?: never;
+      query?: {
+        ref?: string | null;
+      };
       header?: never;
       path: {
         name: string;

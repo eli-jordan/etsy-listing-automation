@@ -112,10 +112,10 @@ media:                  # the Listing Images gallery, as for any listing
 - **`proof_mockup`** is the listing's default mockup template and position for
   proofs, picked with the shared mockup picker. An order can override it.
 - **`messages`** chooses each buyer message's text: `{ref}` names a
-  `common-copy/` file with the `buyer-message` target, `{text}` is written for
-  this listing. Exactly one of the two. A kind it doesn't name uses
-  `settings.yaml`'s `custom_designs.messages.<kind>`, so a new custom listing
-  names none and follows the shop's defaults (*Buyer message templates*).
+  `common-copy/` file with the `buyer-message` target and the kind, `{text}` is written for
+  this listing. Exactly one of the two. A kind it doesn't name uses the shop's
+  default, `common-copy/buyer_messages/default-<kind>.md`, so a new custom
+  listing names none and follows the shop's defaults (*Buyer message templates*).
 - **A mockup's `sample`** names the sample proof it prints
   (`samples/<id>/proofs/<proof>.png`), since a custom listing has no design file
   (seller, 2026-12-03). The render stage, the editor's scene previews and so the
@@ -191,9 +191,8 @@ designs (tabs **Orders** and **Design agent**):
 | (constant) `SEMI_TRANSPARENT_LIMIT` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8%; was `print_files.semi_transparent_limit` |
 | `providers` | `[kittl, kie]` | The order the design skill tries providers in, the next when one is out of credits |
 | `kittl_reserve_per_day` | 10 | Kittl credits a day the seller keeps for using Kittl by hand. While Kittl comes before Kie and its monthly credits left per day until they renew are fewer, the skill tries Kie first; 0 turns it off |
-| `messages.<kind>` | the seeded files | The shop default for each message: the common-copy file a custom listing uses when its `custom.messages` doesn't name the kind |
 
-A `settings.yaml` that still has `upscaler:` or `print_files:` loads, and the keys are
+A `settings.yaml` that still has `upscaler:`, `print_files:` or `messages:` loads, and the keys are
 dropped; a save that names them is refused.
 
 `KIE_API_KEY` stays out of the app: the skill reads it from the workspace
@@ -202,8 +201,8 @@ dropped; a save that names them is refused.
 **The T3 project on the page.** `t3` has no `project list`, so the card shows the workspace
 root and the shop's name, and asks `t3 thread list --project <root> --json`, which exits 1
 with "No T3 Code project matches" when no project holds the root. That is a gap **Set up**
-fixes with `t3 project add <root> --title <shop name>`, beside the skill link, the repo note
-and `.claude/settings.json`'s env (`GET /api/admin/settings/t3-project`, `POST …/set-up`).
+fixes with `t3 project add <root> --title <shop name>`, beside the skill link, the design
+runs note and `.claude/settings.json`'s env (`GET /api/admin/settings/t3-project`, `POST …/set-up`).
 A `design_runs.t3_project` that `t3` doesn't know is a gap for the seller.
 
 **Provider balances.** The app can't read Kittl. `kie_designs.py order` records what it saw
@@ -215,28 +214,29 @@ shows it as "seen in the last run", or "not seen yet" before any run.
 
 ### Buyer message templates
 
-Message text lives in `common-copy/` like description snippets. Common copy
-gains a second target, `buyer-message`, and an optional `message` field in the
-front matter naming the kind a file was written for:
+Message text lives in `common-copy/buyer_messages/`. Common copy gains a second
+target, `buyer-message`. A buyer message file also names, among its targets, the
+message kinds it serves, one or more of proof, revised-proof, extra-revised-proof,
+extra-revision-price, photo-request, reminder and printing-notice:
 
 ```markdown
 ---
 title: Proof
-targets: [buyer-message]
-message: proof          # optional; proof | revised-proof | extra-revised-proof | extra-revision-price | photo-request | reminder | printing-notice
+targets: [buyer-message, proof]
 ---
 Hi {buyer_first_name}, here is the proof for {product} ({colour}, size {size}). ...
 ```
 
-`message` is informational: any `buyer-message` file can serve any kind, so a
-listing may use the friendly reminder as its printing notice. `setup` seeds one
-file per kind, `common-copy/buyer-message-<kind>.md`, from the package's
-defaults, and `settings.yaml`'s `custom_designs.messages` names them as the shop
-defaults.
+A `buyer-message` file without a kind, or a kind without `buyer-message`, is
+refused. The Buyer messages tab offers a message only the files whose targets
+name its kind. `setup` copies one
+file per kind, `common-copy/buyer_messages/default-<kind>.md`, from the package's
+defaults (`resources/buyer_messages/`). These are the shop defaults; the paths
+are fixed, not settings.
 
 `core/application/buyer_messages.py` resolves a kind's text for a listing (its
 `custom.messages` entry, else the shop default, else the packaged text while a
-workspace lacks the seeded file) and fills it with design.md's rule: a line
+workspace lacks the default file) and fills it with design.md's rule: a line
 whose placeholder is empty is dropped. The placeholders are the order's plus the
 listing's text and choice questions' `fills`, filled from `order.answers` by
 question id; anything else is refused. `core/application/orders/messages.py`
@@ -251,10 +251,10 @@ listing's messages, every common-copy file usable as a source with how many
 other custom listings use it, the placeholders with labels, and the samples;
 fill a preview server-side from a sample, with the lines it left out; and edit
 files through the revision-checked writer: save a file's text (front matter
-kept; a stale revision overwrites nothing), create
-`common-copy/buyer-message-<kind>-<n>.md` from the current text, add the
-`buyer-message` target to a description snippet, and reset a seeded file to the
-packaged text. Which source a message uses is part of the `custom:` block and
+kept; a stale revision overwrites nothing; a shop default is refused, since the
+seller edits those in the workspace), and create
+`common-copy/buyer_messages/<kind>-<n>.md` (targets `buyer-message` and the
+kind) from the current text. Which source a message uses is part of the `custom:` block and
 saves with the listing's autosave, so the Customisation and Buyer messages tabs
 never race each other over it.
 
@@ -283,19 +283,35 @@ read the order folder directly; it writes only through the app.
 ### The T3 project's setup
 
 A run in the workspace's T3 project needs four things the workspace doesn't
-have by itself (the local real-T3 run, PR #304): the skill, a note naming the
-etsy-listings repo (the skill's helper runs `uv run --project REPO`), `PATH`
-holding `etsy-listings` and `t3`, and the app's address for the design CLI,
-which otherwise calls `localhost:8000`. Admin → Custom designs shows beside the
+have by itself (the local real-T3 run, PR #304): the skill, the etsy-listings
+checkout (the skill's helper runs `uv run --project REPO`), `etsy-listings` and
+`t3`, and the app's address for the design CLI, which otherwise calls
+`localhost:8000`.
+
+The checkout and the address belong to the run, not the workspace: a seller
+working on a branch runs that branch's server, often on another port, against
+the same workspace. So each run's thread gets, after its brief, the checkout of
+the server that started it as REPO, `uv run --project "REPO" etsy-listings` as
+the way to run the CLI, and `--server <that server>` for each `etsy-listings
+design` command (`run_host_words`). `etsy-listings ui` sets
+`ETSY_LISTINGS_SERVER` in its own process to its own address for this. A run
+the main server starts uses the main checkout; one a worktree's server starts
+uses the worktree's code.
+
+The rest is the same from any checkout. Admin → Custom designs shows beside the
 T3 project field whether the project is ready, lists what is missing, and
 **Set up** writes it (`core/application/orders/t3_project.py`):
 
 | What | Where |
 |---|---|
-| The skill | `.claude/skills/custom-order-design`, a directory junction to the repo's skill |
-| The repo note | A marked block in the workspace's `AGENTS.md`, rewritten in place when the repo moves; `CLAUDE.md` gets an `@AGENTS.md` import |
-| `PATH` | `.claude/settings.json` `env.PATH`: the folders holding `etsy-listings` and `t3`, then the app's own `PATH` |
-| The app's address | `.claude/settings.json` `env.ETSY_LISTINGS_SERVER`, `http://127.0.0.1:<the app's port>` |
+| The skill | `.claude/skills/custom-order-design`, a directory junction to the repo's skill. Sessions read the skill from the workspace, whichever server started them |
+| The design runs note | A marked block in the workspace's `AGENTS.md`, saying the brief names REPO and the server; `CLAUDE.md` gets an `@AGENTS.md` import |
+| `PATH` | `.claude/settings.json` `env.PATH`: the folder holding `t3`, then the app's own `PATH` without its checkout's folders or any folder holding `etsy-listings` |
+
+A `settings.json` that still pins one checkout's `etsy-listings` on `PATH`, or
+`ETSY_LISTINGS_SERVER`, is a gap Set up removes. A session the seller opens
+without a brief uses the checkout the skill link points to, and the CLI's
+default address.
 
 The note lives in `AGENTS.md`, which Codex reads, and `CLAUDE.md` only imports
 it, because T3's Claude sessions read `CLAUDE.md` and never `AGENTS.md`.

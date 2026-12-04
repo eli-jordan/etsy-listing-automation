@@ -135,6 +135,23 @@ def test_the_reference_the_saved_listing_names_stays_until_the_new_ref_is_saved(
     assert (folder / "style-reference.jpg").exists()
 
 
+def test_a_fresh_upload_is_served_before_the_listing_saves_its_ref(
+    workspace_root: Path, fake_clients: FakeClients
+) -> None:
+    copy_listing(
+        workspace_root, "pet-badge", kind="custom", custom={**CUSTOM, "style_reference": None}
+    )
+    client = _client(workspace_root, fake_clients)
+    url = "/api/listings/pet-badge/style-reference"
+
+    ref = client.put(url, files={"file": ("badge.png", _png(), "image/png")}).json()["ref"]
+
+    response = client.get(url, params={"ref": ref})
+    assert response.status_code == 200
+    assert response.content == _png()
+    assert client.get(url, params={"ref": "../../shop.yaml"}).status_code == 404
+
+
 def test_a_style_reference_that_is_not_a_png_or_jpeg_is_refused(
     workspace_root: Path, fake_clients: FakeClients
 ) -> None:

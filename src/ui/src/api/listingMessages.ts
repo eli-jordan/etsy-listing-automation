@@ -76,23 +76,3 @@ export function createMessageFile(listing: string, kind: MessageKind, body: stri
     "Could not create the file",
   );
 }
-
-export function addMessageTarget(listing: string, file: MessageFile) {
-  return written(
-    api.POST("/api/listings/{name}/buyer-messages/files/target", {
-      ...path(listing),
-      body: { ref: file.ref, revision: file.revision },
-    }),
-    `Could not use ${file.ref} as a message`,
-  );
-}
-
-export function resetMessageFile(listing: string, file: MessageFile) {
-  return written(
-    api.POST("/api/listings/{name}/buyer-messages/files/reset", {
-      ...path(listing),
-      body: { ref: file.ref, revision: file.revision },
-    }),
-    `Could not reset ${file.ref}`,
-  );
-}

@@ -9,9 +9,11 @@ export type CopyFile = {
   ref: string;
   title: string;
   summary: string;
-  targets: ("buyer-message" | "description")[];
+  targets: string[];
+  /** The messages the file serves, from its targets. */
+  kinds: MessageKind[];
   body: string;
-  /** The shop's seeded text, for Reset to default. */
+  /** The shop default's packaged text; a shop default is read-only in the tab. */
   defaultBody?: string;
   /** Custom listings other than this one whose messages use the file. */
   usedBy: number;
@@ -37,7 +39,7 @@ export const MESSAGES: MessageInfo[] = [
   { kind: "printing-notice", title: "Printing notice", when: "48 hours pass and the proof prints" },
 ];
 
-const ref = (kind: MessageKind) => `common-copy/buyer-message-${kind}.md`;
+const ref = (kind: MessageKind) => `common-copy/buyer_messages/default-${kind}.md`;
 
 export const DEFAULTS = Object.fromEntries(MESSAGES.map((m) => [m.kind, ref(m.kind)])) as Record<
   MessageKind,
@@ -117,16 +119,18 @@ export const FILES: CopyFile[] = [
     ref: ref(m.kind),
     title: m.title,
     summary: `The shop's ${m.title.toLowerCase()}.`,
-    targets: ["buyer-message" as const],
+    targets: ["buyer-message", m.kind],
+    kinds: [m.kind],
     body: SEEDED[m.kind],
     defaultBody: SEEDED[m.kind],
     usedBy: 5,
   })),
   {
-    ref: "common-copy/buyer-message-reminder-friendly.md",
+    ref: "common-copy/buyer_messages/reminder-friendly.md",
     title: "Reminder, friendly",
     summary: "A warmer nudge that names the pet.",
-    targets: ["buyer-message"],
+    targets: ["buyer-message", "reminder"],
+    kinds: ["reminder"],
     body: `Hi {buyer_first_name}! Just a friendly nudge about {subject_name}'s design. Happy with it? Reply "approved", or tell me what to change.
 
 If I don't hear back, I'll print it as shown.
@@ -135,10 +139,11 @@ If I don't hear back, I'll print it as shown.
     usedBy: 1,
   },
   {
-    ref: "common-copy/buyer-message-proof-holiday.md",
+    ref: "common-copy/buyer_messages/proof-holiday.md",
     title: "Proof, holiday rush",
     summary: "The proof, with the Christmas cut-off date.",
-    targets: ["buyer-message"],
+    targets: ["buyer-message", "proof"],
+    kinds: ["proof"],
     body: `Hi {buyer_first_name},
 
 Here is the proof for your {product} ({colour}, size {size}). I hope {subject_name} likes it!
@@ -149,22 +154,6 @@ Please reply within {reply_within}: approved by 14 December, it arrives before C
 
 Thanks,
 {shop_name}`,
-    usedBy: 0,
-  },
-  {
-    ref: "common-copy/care-instructions.md",
-    title: "Care instructions",
-    summary: "Wash cold, inside out; tumble dry low.",
-    targets: ["description"],
-    body: "Wash cold, inside out. Tumble dry low or hang to dry. Don't iron over the print.",
-    usedBy: 0,
-  },
-  {
-    ref: "common-copy/shipping-times.md",
-    title: "Shipping times",
-    summary: "Made to order, ships in 3 to 7 business days.",
-    targets: ["description"],
-    body: "Every shirt is made to order and ships in 3 to 7 business days.",
     usedBy: 0,
   },
 ];
@@ -189,7 +178,7 @@ export const SOURCES: Record<MessageKind, Source> = {
     Source
   >),
   proof: { kind: "listing", text: PROOF_FOR_THIS_LISTING },
-  reminder: { kind: "file", ref: "common-copy/buyer-message-reminder-friendly.md" },
+  reminder: { kind: "file", ref: "common-copy/buyer_messages/reminder-friendly.md" },
 };
 
 export const ORDER_PLACEHOLDERS: Placeholder[] = [

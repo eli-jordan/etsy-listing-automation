@@ -52,8 +52,8 @@ export async function uploadStyleReference(listing: string, file: File): Promise
   return data.ref;
 }
 
-/** The listing's style reference image. `ref` and `version` only change the address, so
- * a replaced file loads again. */
+/** The image `ref` names, the listing's style reference. The server reads `ref` itself, so a
+ * fresh upload shows before the listing saves it; `version` makes a replaced file load again. */
 export function styleReferenceUrl(listing: string, ref: string, version = 0): string {
   const query = new URLSearchParams({ ref });
   if (version > 0) query.set("v", String(version));

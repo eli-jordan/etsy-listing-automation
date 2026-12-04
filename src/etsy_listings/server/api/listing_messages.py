@@ -19,6 +19,7 @@ from etsy_listings.core.application.buyer_messages import (
 from etsy_listings.core.application.listing_messages import MessageFile, PreviewRequest
 from etsy_listings.core.config.custom_designs import (
     BUYER_MESSAGE_KINDS,
+    DEFAULT_MESSAGE_REFS,
     BuyerMessageKind,
     CustomDesignsSettings,
 )
@@ -37,7 +38,7 @@ class MessageKindInfo(BaseModel):
     kind: BuyerMessageKind
     title: str
     default_ref: str
-    """The shop default file (``settings.yaml`` ``custom_designs.messages``)."""
+    """The shop default file, ``common-copy/buyer_messages/default-<kind>.md``."""
 
 
 class ListingMessage(BaseModel):
@@ -55,15 +56,15 @@ class MessageFileBody(BaseModel):
     title: str
     summary: str | None
     targets: list[str]
-    message: BuyerMessageKind | None
-    """The kind the file was written for; any buyer-message file serves any kind."""
+    kinds: list[BuyerMessageKind]
+    """The messages the file serves, from its targets: the picker offers it for these."""
     body: str
     revision: str
-    """What the next save must name; ``absent`` while a seeded default isn't written yet."""
+    """What the next save must name; ``absent`` while a shop default isn't written yet."""
     default_body: str | None
-    """A seeded default's packaged text, for *Reset to default*."""
+    """A shop default's packaged text; the tab can't edit a shop default."""
     edited: bool
-    """A seeded default whose text differs from the packaged one."""
+    """A shop default whose text in the workspace differs from the packaged one."""
     used_by_others: int
     """Other custom listings whose messages use the file, explicitly or as the shop default."""
 
@@ -88,7 +89,7 @@ class ListingBuyerMessages(BaseModel):
     kinds: list[MessageKindInfo]
     messages: list[ListingMessage]
     files: list[MessageFileBody]
-    """Every common-copy file usable as a source: buyer messages and description snippets."""
+    """Every buyer message file in common copy, and each shop default not yet written."""
     placeholders: PlaceholderGroups
     samples: list[SampleOrderInfo]
     """The listing's samples, which the preview fills as orders. Empty: the preview names
@@ -150,7 +151,7 @@ def _file_body(file: MessageFile) -> MessageFileBody:
         title=document.title,
         summary=document.summary,
         targets=list(document.targets),
-        message=document.message,
+        kinds=list(document.kinds),
         body=document.body,
         revision=file.revision,
         default_body=file.default_body,
@@ -162,15 +163,14 @@ def _file_body(file: MessageFile) -> MessageFileBody:
 def _message(
     target: Target,
     kind: BuyerMessageKind,
-    settings: CustomDesignsSettings,
     custom: CustomListing | None,
 ) -> ListingMessage:
     named = custom.messages.get(kind) if custom else None
     try:
-        text = message_text(target.workspace, kind, settings=settings, custom=custom)
+        text = message_text(target.workspace, kind, custom=custom)
     except UserFacingError as exc:
         source: MessageSourceKind = "default" if named is None else "file"
-        ref = settings.messages[kind] if named is None else named.ref
+        ref = DEFAULT_MESSAGE_REFS[kind] if named is None else named.ref
         return ListingMessage(kind=kind, source=source, ref=ref, text=None, problem=str(exc))
     return ListingMessage(kind=kind, source=text.source, ref=text.ref, text=text.body)
 
@@ -183,16 +183,15 @@ def _message(
 def read_listing_messages(target: Annotated[Target, Depends(target)]) -> ListingBuyerMessages:
     """The listing's seven messages and where each takes its text from, the files they may
     use, the placeholders they may name, and the samples the preview fills them from."""
-    settings = _settings(target)
     custom = _custom(target)
     labels = listing_messages.listing_placeholders(custom)
-    files = listing_messages.message_files(target.workspace, settings, listing=target.name)
+    files = listing_messages.message_files(target.workspace, listing=target.name)
     return ListingBuyerMessages(
         kinds=[
-            MessageKindInfo(kind=k, title=MESSAGE_TITLES[k], default_ref=settings.messages[k])
+            MessageKindInfo(kind=k, title=MESSAGE_TITLES[k], default_ref=DEFAULT_MESSAGE_REFS[k])
             for k in MESSAGE_TITLES
         ],
-        messages=[_message(target, k, settings, custom) for k in BUYER_MESSAGE_KINDS],
+        messages=[_message(target, k, custom) for k in BUYER_MESSAGE_KINDS],
         files=[_file_body(f) for f in files],
         placeholders=PlaceholderGroups(
             order=[PlaceholderInfo(key=k, label=v) for k, v in labels.order.items()],
@@ -244,7 +243,7 @@ _FILE_REFUSALS = refusals(
 
 
 def _with_usage(target: Target, file: MessageFile) -> MessageFileBody:
-    usage = listing_messages.file_usage(target.workspace, _settings(target), excluding=target.name)
+    usage = listing_messages.file_usage(target.workspace, excluding=target.name)
     return _file_body(file).model_copy(update={"used_by_others": usage[file.ref]})
 
 
@@ -275,39 +274,9 @@ def save_message_file(
 def create_message_file(
     target: Annotated[Target, Depends(target)], body: FileCreate
 ) -> MessageFileBody:
-    """A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then
+    """A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then
     points the message at it."""
     created = listing_messages.create_message_file(
         target.workspace, body.kind, body=body.body, known=placeholders_for(_custom(target))
     )
     return _file_body(created)
-
-
-@router.post(
-    "/api/listings/{name}/buyer-messages/files/target",
-    response_model=MessageFileBody,
-    responses=_FILE_REFUSALS,
-)
-def add_message_target(
-    target: Annotated[Target, Depends(target)], body: FileRevision
-) -> MessageFileBody:
-    """``buyer-message`` added to a description snippet's targets, so a message can use it."""
-    saved = listing_messages.add_message_target(
-        target.workspace, body.ref, expected_revision=body.revision
-    )
-    return _with_usage(target, saved)
-
-
-@router.post(
-    "/api/listings/{name}/buyer-messages/files/reset",
-    response_model=MessageFileBody,
-    responses=_FILE_REFUSALS,
-)
-def reset_message_file(
-    target: Annotated[Target, Depends(target)], body: FileRevision
-) -> MessageFileBody:
-    """A seeded default file back to the shop's packaged text."""
-    saved = listing_messages.reset_message_file(
-        target.workspace, body.ref, expected_revision=body.revision
-    )
-    return _with_usage(target, saved)
