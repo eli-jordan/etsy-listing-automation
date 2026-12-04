@@ -72,12 +72,17 @@
     {
       "name": "chrome-extension",
       "title": "Chrome extension",
-      "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state, for the seller to pick."
+      "description": "Studio assist as a tool in Etsy's reply box: three directions (popover, tray, side sheet) across every state; B (tray) won on 2026-12-03 and ships in PR 41."
     },
     {
       "name": "custom-designs",
       "title": "Customizable Designs",
       "description": "Customizable designs as clickable prototypes: desktop, phone upright, phone on its side, and the Etsy extension, plus the order status proposal."
+    },
+    {
+      "name": "buyer-simulator",
+      "title": "Buyer simulator",
+      "description": "Buyer simulator: one clickable hi-fi prototype (first) plus the lo-fi wireframes it grew from (2026-12-04)."
     },
     {
       "name": "custom-design-toggle",
@@ -243,10 +248,18 @@
       "note": "**Approved: [D · Table, app style](goto:batches-index-lofi/d-table-styled)** (2026-12-01). Direction A in the app's own styles, without the progress column; unconfirmed staging stays in the table.\n\n| | Structure | Add designs from |\n|---|---|---|\n| **A** Table | one row per batch, filter chips, meters for briefs / reviewed / live | a button on each row |\n| **B** By template | cards under each listing template, a drop zone per template starts a batch | a button on each card, or drop PNGs on the card |\n| **C** List and detail | batches on the left grouped by *Needs you / In progress / Complete*, summary on the right | the detail header, or its drop zone |\n\nA, B and C are the wireframes D was chosen from. All lead to [Add designs](goto:batches-index-lofi/add-designs): the usual staging page, appending to the batch with its frozen template copy, at most 25 designs per upload. Spec: `docs/features/batches-section-20261201/`."
     },
     {
+      "name": "buyer-simulator",
+      "frames": 7,
+      "brief": "design/scenes/buyer-simulator/_brief.md",
+      "title": "Buyer simulator",
+      "description": "Buyer simulator - a fake Etsy inbox for driving a custom order by hand, as seller or buyer (wireframe, 2026-12-04)",
+      "note": "**Buyer simulator, wireframe.** Solid boxes are the fake Etsy page, built with Etsy's markup so the real extension runs on it. Dashed boxes are simulator-only controls the extension never reads.\n\n```mermaid\nflowchart LR\n  E[Empty inbox] --> B[Buyer purchases]\n  I[Inbox] --> B\n  B -->|fake receipt, intake now| S[Conversation as seller]\n  S -->|switch| U[Conversation as buyer]\n  U -->|switch| S\n  A[Test app Send button] --> O[Orders page hand-off] --> S\n```\n\nPress P and walk it: Inbox → Maya → Send → Send as Maya."
+    },
+    {
       "name": "chrome-extension",
       "frames": 27,
       "brief": "design/scenes/chrome-extension/_brief.md",
-      "description": "Studio assist as a reply-box tool - three directions (A popover, B tray, C side sheet) for moving the extension out of Etsy's sidebar; seller choosing",
+      "description": "Studio assist as a reply-box tool - three directions (A popover, B tray, C side sheet); the seller picked B (tray) on 2026-12-03, built in PR 41",
       "note": "**Studio assist in Etsy's reply box: three directions**\n\nWhy: docked under Etsy's order card, the panel sits at the bottom of a long sidebar on the real page. Here it becomes a tool in the reply box.\n\n- **A · Popover** (`a-popover`): an icon with a status dot opens a compact card over the thread, like Etsy's quick replies. Closes on Insert; small callouts carry inserted and sent. Smallest footprint; covers the thread while open.\n- **B · Tray** (`b-tray`): a chip that names the status in words (\"Proof ready\") opens a wide tray inside the reply box, right above the text it fills, and shrinks to a one-line strip after Insert. Cause and effect in one place; costs thread height and lives inside Etsy's reply-box markup, the most fragile place to inject.\n- **C · Side sheet** (`c-sheet`): an \"Assist\" button slides a full-height sheet over Etsy's right sidebar, with stage, next step and a thread log. Never covers the thread or reply box, so it can stay pinned; hides Etsy's order card while open.\n\nStates per direction: ready → inserted → sent (play: Insert, then Send), reply (Marco), extra (Lena, price reply), offline, outdated, closed, popup."
     },
     {
@@ -263,7 +276,7 @@
       "brief": "design/scenes/custom-designs-admin/_brief.md",
       "title": "Custom designs settings",
       "description": "Custom designs settings - three redesigns of Admin → Settings → Custom designs; V3 Tabs picked and clickable (v3-5-prototype), now Orders and Design agent only",
-      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row, now Orders and Design agent only: print files use their defaults and buyer messages moved to [each listing](goto:listing-buyer-messages/prototype). The other frames are the first round, as explored. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker."
+      "note": "**Three redesigns of Admin → Custom designs. V3 was picked:** [the clickable frame](goto:custom-designs-admin/v3-5-prototype) leads its row, now Orders and Design agent only: print files use their defaults and buyer messages moved to [each listing](goto:listing-buyer-messages/prototype). The other frames are the first round, as explored. One row per variation; phone frames close each row.\n\n| | Layout | Health | Buyer messages |\n|---|---|---|---|\n| **V1 Everyday first** | One column. Orders on top; design agent and print files fold to one line | Facts with icons on the folded line; a red notice with *Fix it* when runs can't start | Rows with a filled one-line gist; *Edit* opens text and preview in place |\n| **V2 Health first** | Strip, then two columns: buyer-facing left, machinery right | A strip of four: T3, Kittl, Kie, print files | Rows open a side sheet: text beside preview, Previous and Next |\n| **V3 Tabs** | Orders · Design agent · Print files · Buyer messages; each fits a screen | A warning icon on the tab that needs you | Numbered steps list left, Preview / Edit right |\n\nNew data every variation needs: Kittl credits left and renewal date, Kie credits, and `t3 project list` for the picker.\n\n**Shipped differently:** the app has no T3 project picker (`t3` has no project list): the card shows the workspace root and its Set up also adds the T3 Code project. Balances show as \"seen in the last run\"."
     },
     {
       "name": "custom-designs-admin-v1",
@@ -1651,6 +1664,70 @@
       "description": "The approved Batches page on a phone: status chips, one stacked row per batch, + for New batch, Batches in a six-slot tab bar.",
       "variantGroup": "batches-index-lofi",
       "variant": "e"
+    },
+    {
+      "id": "buyer-simulator/buy",
+      "file": "design/scenes/buyer-simulator/buy.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Buyer purchases",
+      "viewport": "laptop",
+      "description": "Wireframe. The fake checkout: listing, variant, the listing's own questions, note and photo make a fake receipt; intake runs at once."
+    },
+    {
+      "id": "buyer-simulator/buyer",
+      "file": "design/scenes/buyer-simulator/buyer.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Conversation · as buyer",
+      "viewport": "laptop",
+      "description": "Wireframe. Sending as buyer: a plain composer with text and photos; the new message lands as an unread buyer bubble for the extension to capture."
+    },
+    {
+      "id": "buyer-simulator/inbox",
+      "file": "design/scenes/buyer-simulator/inbox.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Inbox",
+      "viewport": "laptop",
+      "description": "Wireframe. The fake Etsy inbox: one row per fake buyer, unread when the buyer sent last, plus simulator controls in the dashed bar."
+    },
+    {
+      "id": "buyer-simulator/inbox-empty",
+      "file": "design/scenes/buyer-simulator/inbox-empty.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Inbox · empty",
+      "viewport": "laptop",
+      "description": "Wireframe. First launch or just after --reset: no fake buyers yet, so the only way in is a purchase."
+    },
+    {
+      "id": "buyer-simulator/orders-handoff",
+      "file": "design/scenes/buyer-simulator/orders-handoff.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Orders page hand-off",
+      "viewport": "laptop",
+      "description": "Wireframe. Where the test app's Send buttons land in simulator mode; like Etsy's sold-orders page, the extension hands off to the conversation."
+    },
+    {
+      "id": "buyer-simulator/prototype",
+      "file": "design/scenes/buyer-simulator/prototype.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "note": "**Clickable prototype.** It runs on local state; the test app's work (photo check, generation, classify, deadlines) is faked with short timers.\n\nWalk it:\n1. **New buyer purchase** → **Place fake order**. Watch the tray go from checking photo to generating.\n2. In the sidebar, **Pick a proof in the test app**. That goes through the orders-page hand-off and lands with the proof inserted. Press **Send**.\n3. Switch to **Buyer**. Pick a suggestion: one ending in \"?\" reads as a question, \"print it\" as approval, anything else as a change request.\n4. While a proof is out, **Skip to next deadline** drafts a reminder; skipping again prints anyway.\n\nRemove the photo at checkout to try the needs-a-photo path: reply as the buyer with **Add photo**.",
+      "title": "Buyer simulator · prototype",
+      "viewport": "laptop",
+      "description": "Clickable hi-fi prototype: buy as a fake buyer, then play seller and buyer in one Etsy-shaped conversation with the extension's tray."
+    },
+    {
+      "id": "buyer-simulator/seller",
+      "file": "design/scenes/buyer-simulator/seller.tsx",
+      "kind": "tsx",
+      "scene": "buyer-simulator",
+      "title": "Conversation · as seller",
+      "viewport": "laptop",
+      "description": "Wireframe. Sending as seller: Etsy's reply box, with the extension's tray and chip in it. You press Send; the extension notices it."
     },
     {
       "id": "chrome-extension/closed/a-popover",

@@ -12,8 +12,12 @@ import uvicorn
 
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.orders.t3_project import SERVER_VAR
+from etsy_listings.core.application.simulator.clients import local_only_context, simulator_clients
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
+from etsy_listings.server.api.app import SIMULATOR_PAGE, create_app
+from etsy_listings.server.api.simulator import SimulatorMode
+
+SIMULATOR_HOST = "127.0.0.1"
 
 
 def serve(
@@ -25,3 +29,18 @@ def serve(
     # Design runs' briefs name this server, so a run reaches the server that started it.
     os.environ[SERVER_VAR] = f"http://127.0.0.1:{port}"
     uvicorn.run(create_app(workspace, timed_jobs=custom_design_jobs), host=host, port=port)
+
+
+def serve_simulator(workspace: Workspace, *, port: int) -> None:
+    """The buyer simulator: this machine only, fake Etsy and Printify kept in ``workspace``,
+    the real timed jobs, and deploys that never reach the shop."""
+    base_url = f"http://localhost:{port}"
+    os.environ[SERVER_VAR] = f"http://{SIMULATOR_HOST}:{port}"
+    app = create_app(
+        workspace,
+        clients=simulator_clients(workspace.root, base_url),
+        context_factory=local_only_context,
+        timed_jobs=custom_design_jobs,
+        simulator=SimulatorMode(base_url=base_url, page=SIMULATOR_PAGE),
+    )
+    uvicorn.run(app, host=SIMULATOR_HOST, port=port)

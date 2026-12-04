@@ -1,13 +1,14 @@
+import { currentEtsyUrl } from "../../api/appConfig";
 import type { NextAction, OrderPage } from "../../api/orders";
 
 type Tracking = OrderPage["order"]["tracking"][number];
 
 type MessageKind = NonNullable<NextAction["message"]>;
 
-/** The receipt on Etsy, where the seller messages the buyer. A send names the message in the
- * fragment, which Etsy never sees, for the extension's panel to fill. */
+/** The receipt on Etsy (or a buyer simulator's stand-in), where the seller messages the buyer.
+ * A send names the message in the fragment, which Etsy never sees, for the extension to fill. */
 export function etsyOrderUrl(receipt: number, message?: MessageKind | null): string {
-  const url = `https://www.etsy.com/your/orders/sold?order_id=${receipt}`;
+  const url = `${currentEtsyUrl()}/your/orders/sold?order_id=${receipt}`;
   return message ? `${url}#studio-assist=${message}` : url;
 }
 

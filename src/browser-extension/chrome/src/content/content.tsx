@@ -19,8 +19,10 @@ import {
   waitFor,
   type Route,
 } from "../etsy/page";
+import type { HourlyResult } from "../background/hourly";
 import { ask } from "../messages";
 import css from "../panel.css?inline";
+import { CHECKED_EVENT, CHECK_NOW_EVENT, isSimulatorPage, simulatorApp } from "../simulator";
 import { Assist } from "./Assist";
 
 const HOST_ID = "studio-assist";
@@ -93,7 +95,7 @@ async function show(r: Route) {
 }
 
 let shownFor = "";
-const timer = setInterval(follow, 1000);
+let timer: ReturnType<typeof setInterval> | undefined;
 
 function follow() {
   // After a reload this copy is cut off from the extension; the new one takes over.
@@ -105,4 +107,27 @@ function follow() {
   void show(route(new URL(location.href)));
 }
 
-follow();
+function hourlySummary(result: HourlyResult): string {
+  if (result.error) return `The hourly check failed: ${result.error}`;
+  if (result.skipped) return `The hourly check was skipped: ${result.skipped}.`;
+  const restored = result.restored ? ", and their unread marks are back" : "";
+  return `Hourly check: ${result.unread ?? 0} unread, ${result.replies ?? 0} new buyer messages captured${restored}.`;
+}
+
+/** The simulator's "Run hourly check now": the check runs against this simulator's inbox. */
+function listenForCheckNow() {
+  window.addEventListener(CHECK_NOW_EVENT, () => {
+    if (!chrome.runtime?.id) return;
+    void ask({ type: "checkNow" }).then((result) => {
+      const detail = { text: hourlySummary(result), error: Boolean(result.error) };
+      window.dispatchEvent(new CustomEvent(CHECKED_EVENT, { detail }));
+    });
+  });
+}
+
+// A localhost page is the extension's only when it is a buyer simulator's.
+if (!simulatorApp(location.href) || isSimulatorPage(document)) {
+  if (simulatorApp(location.href)) listenForCheckNow();
+  timer = setInterval(follow, 1000);
+  follow();
+}

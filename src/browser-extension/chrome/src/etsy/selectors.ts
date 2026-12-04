@@ -16,8 +16,10 @@ export const SEL = {
   timestamp: ".timestamp-color", // local time, "1:02 PM"
   // NOT SEEN ON A REAL PAGE (synthetic fixtures only): a photo the buyer attached, as an Etsy
   // image inside their message, maybe wrapped in a link to the full-size file. Check on a real
-  // conversation before launch (launch-checklist.md).
-  attachmentImage: 'img[src^="https://i.etsystatic.com/"]:not(.convo-user-avatar-large)',
+  // conversation before launch (launch-checklist.md). The buyer simulator marks its own
+  // attachments, which it serves from the test app rather than Etsy's image host.
+  attachmentImage:
+    'img[src^="https://i.etsystatic.com/"]:not(.convo-user-avatar-large), img[data-studio-assist-attachment]',
   attachmentLink: 'a[href^="https://i.etsystatic.com/"]',
   orderLink: '.buyer-info a[href*="/your/orders/"]', // "Ordered Dec 1 #<receipt>"
 

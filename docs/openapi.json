@@ -585,6 +585,24 @@
         "title": "AiStepEvent",
         "type": "object"
       },
+      "AppConfig": {
+        "properties": {
+          "etsy_url": {
+            "title": "Etsy Url",
+            "type": "string"
+          },
+          "simulator": {
+            "title": "Simulator",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "etsy_url",
+          "simulator"
+        ],
+        "title": "AppConfig",
+        "type": "object"
+      },
       "ApplyRunDetail": {
         "properties": {
           "batch_id": {
@@ -2314,6 +2332,71 @@
         "title": "Body_edit_sample_api_listings__name__samples__sample__put",
         "type": "object"
       },
+      "Body_purchase_api_simulator_purchases_post": {
+        "properties": {
+          "answers": {
+            "default": "{}",
+            "description": "JSON object: question id \u2192 answer",
+            "title": "Answers",
+            "type": "string"
+          },
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "country": {
+            "enum": [
+              "GB",
+              "US"
+            ],
+            "title": "Country",
+            "type": "string"
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo"
+          },
+          "photo_question": {
+            "default": "",
+            "title": "Photo Question",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "listing",
+          "buyer",
+          "country",
+          "colour",
+          "size"
+        ],
+        "title": "Body_purchase_api_simulator_purchases_post",
+        "type": "object"
+      },
       "Body_save_attachment_api_extension_attachments_post": {
         "properties": {
           "image": {
@@ -2370,6 +2453,43 @@
           }
         },
         "title": "Body_save_photo_check_api_design_runs__run__photo_crop_post",
+        "type": "object"
+      },
+      "Body_send_message_api_simulator_conversations__receipt__messages_post": {
+        "properties": {
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "contentMediaType": "application/octet-stream",
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Files"
+          },
+          "sender": {
+            "enum": [
+              "buyer",
+              "seller"
+            ],
+            "title": "Sender",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sender"
+        ],
+        "title": "Body_send_message_api_simulator_conversations__receipt__messages_post",
         "type": "object"
       },
       "Body_supply_print_file_api_design_runs__run__print_file_post": {
@@ -3165,6 +3285,144 @@
         "title": "ContextSample",
         "type": "object"
       },
+      "ConversationDetail": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "checkout_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkout Note"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SimMessageOut"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt",
+          "buyer",
+          "place",
+          "unread",
+          "checkout_note",
+          "created_at",
+          "messages",
+          "order"
+        ],
+        "title": "ConversationDetail",
+        "type": "object"
+      },
+      "ConversationSummary": {
+        "properties": {
+          "buyer": {
+            "title": "Buyer",
+            "type": "string"
+          },
+          "last_at": {
+            "format": "date-time",
+            "title": "Last At",
+            "type": "string"
+          },
+          "last_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Message"
+          },
+          "last_sender": {
+            "anyOf": [
+              {
+                "enum": [
+                  "buyer",
+                  "seller"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Sender"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place": {
+            "title": "Place",
+            "type": "string"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt",
+          "buyer",
+          "place",
+          "unread",
+          "last_message",
+          "last_sender",
+          "last_at",
+          "order"
+        ],
+        "title": "ConversationSummary",
+        "type": "object"
+      },
       "CopyRecord": {
         "properties": {
           "destination": {
@@ -3584,6 +3842,28 @@
           "fills"
         ],
         "title": "CustomQuestion",
+        "type": "object"
+      },
+      "DeadlineSkipped": {
+        "properties": {
+          "deadline": {
+            "enum": [
+              "reminder",
+              "print_anyway"
+            ],
+            "title": "Deadline",
+            "type": "string"
+          },
+          "ran": {
+            "title": "Ran",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deadline",
+          "ran"
+        ],
+        "title": "DeadlineSkipped",
         "type": "object"
       },
       "Deadlines": {
@@ -7175,6 +7455,27 @@
         "title": "MarigoldRuntimeResponse",
         "type": "object"
       },
+      "MarkConversations": {
+        "properties": {
+          "receipts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Receipts",
+            "type": "array"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipts",
+          "unread"
+        ],
+        "title": "MarkConversations",
+        "type": "object"
+      },
       "MarketSnapshot": {
         "description": "One listing's latest market research, as the top listings panel reads it back.",
         "properties": {
@@ -8726,6 +9027,45 @@
           "queued_at"
         ],
         "title": "OrderRun",
+        "type": "object"
+      },
+      "OrderState": {
+        "properties": {
+          "print_anyway": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Print Anyway"
+          },
+          "reminder": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reminder"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "reminder",
+          "print_anyway"
+        ],
+        "title": "OrderState",
         "type": "object"
       },
       "PanelMessage": {
@@ -10688,6 +11028,24 @@
           "outcome"
         ],
         "title": "PublishStagePlanDTO",
+        "type": "object"
+      },
+      "Purchased": {
+        "properties": {
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "taken_in": {
+            "title": "Taken In",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "receipt",
+          "taken_in"
+        ],
+        "title": "Purchased",
         "type": "object"
       },
       "ReclassifyRequest": {
@@ -12664,6 +13022,216 @@
           "preferred_print_provider"
         ],
         "title": "ShopSettingsResponse",
+        "type": "object"
+      },
+      "SimFile": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "SimFile",
+        "type": "object"
+      },
+      "SimListing": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SimQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/SimVariant"
+            },
+            "title": "Variants",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "variants",
+          "questions"
+        ],
+        "title": "SimListing",
+        "type": "object"
+      },
+      "SimMessageOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SimFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "sender": {
+            "enum": [
+              "buyer",
+              "seller"
+            ],
+            "title": "Sender",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sender",
+          "text",
+          "at",
+          "files"
+        ],
+        "title": "SimMessageOut",
+        "type": "object"
+      },
+      "SimQuestion": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "max_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Length"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "type": {
+            "enum": [
+              "photo",
+              "text",
+              "choice"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "label",
+          "required",
+          "options",
+          "max_length"
+        ],
+        "title": "SimQuestion",
+        "type": "object"
+      },
+      "SimVariant": {
+        "properties": {
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "string"
+          }
+        },
+        "required": [
+          "colour",
+          "size"
+        ],
+        "title": "SimVariant",
+        "type": "object"
+      },
+      "SimulatorOverview": {
+        "properties": {
+          "conversations": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationSummary"
+            },
+            "title": "Conversations",
+            "type": "array"
+          },
+          "copied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied At"
+          },
+          "copied_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copied From"
+          },
+          "workspace": {
+            "title": "Workspace",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace",
+          "copied_from",
+          "copied_at",
+          "conversations"
+        ],
+        "title": "SimulatorOverview",
         "type": "object"
       },
       "SinglePreviewRequest": {
@@ -15328,6 +15896,28 @@
         "summary": "Stream Ai Run Events",
         "tags": [
           "ai-runs"
+        ]
+      }
+    },
+    "/api/app-config": {
+      "get": {
+        "description": "What the web UI needs to know about the server it runs on.",
+        "operationId": "app_config_api_app_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppConfig"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "App Config",
+        "tags": [
+          "app"
         ]
       }
     },
@@ -22412,6 +23002,345 @@
         "summary": "Mark Seen",
         "tags": [
           "runs"
+        ]
+      }
+    },
+    "/api/simulator": {
+      "get": {
+        "description": "The fake buyers' conversations, newest first, with their orders' statuses.",
+        "operationId": "overview_api_simulator_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulatorOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          }
+        },
+        "summary": "Overview",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/mark": {
+      "post": {
+        "description": "Etsy's *Mark Read* and *Mark Unread*, for the inbox's selected rows.",
+        "operationId": "mark_api_simulator_conversations_mark_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkConversations"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/{receipt}": {
+      "get": {
+        "description": "One conversation, oldest message first, with its order.",
+        "operationId": "conversation_api_simulator_conversations__receipt__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Conversation",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/{receipt}/messages": {
+      "post": {
+        "description": "Either side sends in the conversation. A buyer's message marks it unread, for the\nextension to capture as it would on Etsy.",
+        "operationId": "send_message_api_simulator_conversations__receipt__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_send_message_api_simulator_conversations__receipt__messages_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A message needs words or a file"
+          }
+        },
+        "summary": "Send Message",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/conversations/{receipt}/skip-deadline": {
+      "post": {
+        "description": "Moves the order's next reply deadline to now and runs the deadlines job.",
+        "operationId": "skip_deadline_api_simulator_conversations__receipt__skip_deadline_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadlineSkipped"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No reply deadline is running"
+          }
+        },
+        "summary": "Skip Deadline",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/listings": {
+      "get": {
+        "description": "The deployed custom listings a fake buyer can buy.",
+        "operationId": "listings_api_simulator_listings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SimListing"
+                  },
+                  "title": "Response Listings Api Simulator Listings Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          }
+        },
+        "summary": "Listings",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/purchases": {
+      "post": {
+        "description": "A fake buyer checks out: a paid receipt in the fake Etsy, then intake at once, which\nstarts the order's photo check.",
+        "operationId": "purchase_api_simulator_purchases_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_purchase_api_simulator_purchases_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Purchased"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such conversation"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a purchase"
+          }
+        },
+        "summary": "Purchase",
+        "tags": [
+          "simulator"
         ]
       }
     },

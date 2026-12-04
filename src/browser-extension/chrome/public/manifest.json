@@ -17,6 +17,8 @@
   ],
   "host_permissions": [
     "http://localhost:8000/*",
+    "http://localhost:*/*",
+    "http://127.0.0.1:*/*",
     "https://www.etsy.com/*",
     "https://i.etsystatic.com/*"
   ],
@@ -24,7 +26,13 @@
     {
       "matches": [
         "https://www.etsy.com/messages*",
-        "https://www.etsy.com/your/orders/sold*"
+        "https://www.etsy.com/your/orders/sold*",
+        "http://localhost:*/messages*",
+        "http://localhost:*/your/orders/sold*",
+        "http://127.0.0.1:*/messages*",
+        "http://127.0.0.1:*/your/orders/sold*",
+        "http://localhost:*/simulator*",
+        "http://127.0.0.1:*/simulator*"
       ],
       "js": [
         "content.js"

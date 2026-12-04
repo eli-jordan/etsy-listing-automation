@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import BackgroundTasks, Request
 
@@ -19,6 +20,9 @@ from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.batches import BatchStore, StagingStore
 from etsy_listings.core.render.positions import PositionLimits
 from etsy_listings.core.workspace.workspace import Workspace
+
+if TYPE_CHECKING:
+    from etsy_listings.server.api.simulator import SimulatorMode
 
 
 def workspace(request: Request) -> Workspace:
@@ -48,6 +52,12 @@ def job_gate(request: Request) -> JobGate:
 
 def scheduler(request: Request) -> Scheduler:
     value: Scheduler = request.app.state.scheduler
+    return value
+
+
+def simulator(request: Request) -> SimulatorMode | None:
+    """Set only on a server ``etsy-listings simulator`` started."""
+    value: SimulatorMode | None = request.app.state.simulator
     return value
 
 

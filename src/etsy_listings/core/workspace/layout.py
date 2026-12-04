@@ -83,6 +83,15 @@ ORDER_PRINT_FILE = "print.png"
 the one Printify gets (plan PR 17) and the one kept for reprints."""
 ORDER_RUNS_DIR = "runs"
 
+SIMULATOR_DIR = "simulator"
+"""A buyer-simulator workspace's own records: the fake buyers' conversations, the fake Etsy
+receipts and Printify orders, and the photos and files sent in those conversations. Only
+a workspace that ``etsy-listings simulator`` copied has it."""
+SIMULATOR_MARKER_FILE = "workspace.json"
+"""Inside :data:`SIMULATOR_DIR`: which live workspace this copy came from, and when."""
+SIMULATOR_STATE_FILE = "state.json"
+SIMULATOR_UPLOADS_DIR = "uploads"
+
 STATE_DIR = ".state"
 """The server's own records about the workspace that must outlive a restart
 but are not the seller's content."""

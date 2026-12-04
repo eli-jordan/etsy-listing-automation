@@ -21,7 +21,7 @@ from etsy_listings.cli.new import run_new
 from etsy_listings.cli.options import RootOption, open_workspace
 from etsy_listings.cli.render import format_blocked, format_plan
 from etsy_listings.cli.setup import run_setup
-from etsy_listings.cli.ui import ui
+from etsy_listings.cli.ui import simulator, ui
 from etsy_listings.core import connections
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR
 from etsy_listings.core.clients.printify import (
@@ -407,6 +407,7 @@ def new(
 
 
 app.command(epilog=EPILOG)(ui)
+app.command(epilog=EPILOG)(simulator)
 
 
 def main() -> None:

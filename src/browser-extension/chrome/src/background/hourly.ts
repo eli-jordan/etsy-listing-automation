@@ -38,6 +38,8 @@ export interface HourlyDeps {
   health(report: CaptureReport): Promise<unknown>;
   /** Throws when the app can't take a capture (down, or a build without these routes). */
   ready(): Promise<unknown>;
+  /** Etsy's inbox, or a buyer simulator's stand-in for it. */
+  inboxUrl?: string;
 }
 
 export interface HourlyResult {
@@ -68,7 +70,7 @@ export async function runHourly(deps: HourlyDeps, { force }: { force: boolean })
   await store.set("hourlyRunning", at);
   let tab: number | null = null;
   try {
-    tab = await tabs.open(INBOX_URL + REFRESH_HASH);
+    tab = await tabs.open((deps.inboxUrl ?? INBOX_URL) + REFRESH_HASH);
     return await finish(store, await check(deps, tab, at));
   } catch (error) {
     return finish(store, { at, error: describe(error) });
@@ -89,7 +91,7 @@ async function check(deps: HourlyDeps, tab: number, at: number): Promise<HourlyR
   let restored = true;
   try {
     for (const row of unread) {
-      const thread = await visit(deps, tab, `${INBOX_URL}/${row.conversationId}${REFRESH_HASH}`, "thread");
+      const thread = await visit(deps, tab, `${deps.inboxUrl ?? INBOX_URL}/${row.conversationId}${REFRESH_HASH}`, "thread");
       opened.push(row.conversationId);
       if (!thread) continue;
       try {
@@ -110,7 +112,7 @@ async function check(deps: HourlyDeps, tab: number, at: number): Promise<HourlyR
 
 async function restore(deps: HourlyDeps, tab: number, opened: string[]): Promise<boolean> {
   await deps.store.set(RESTORE_IDS, opened);
-  return Boolean((await visit(deps, tab, INBOX_URL + RESTORE_HASH, "restore"))?.ok);
+  return Boolean((await visit(deps, tab, (deps.inboxUrl ?? INBOX_URL) + RESTORE_HASH, "restore"))?.ok);
 }
 
 function describe(error: unknown): string {

@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -16,5 +17,12 @@ export default defineConfig({
   },
   build: {
     outDir: "dist",
+    // The buyer simulator's pages are a page of their own, served only by a simulator.
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("index.html", import.meta.url)),
+        simulator: fileURLToPath(new URL("simulator.html", import.meta.url)),
+      },
+    },
   },
 });
