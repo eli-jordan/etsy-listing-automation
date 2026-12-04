@@ -21,7 +21,7 @@ export type { MockupChoice };
  * design, *Proof mockup*; interactions, *Mockup* and *Proof mockup*). Callers
  * keep the choice and save it; the picker only previews and edits it.
  *
- * - The Customisation tab mounts it in `listing` mode for the listing's
+ * - The Customisation tab's proof mockup dialog mounts it in `listing` mode for the listing's
  *   `custom.proof_mockup`, with the colours the listing sells.
  * - The order page's Mockup dialog mounts it in `order` mode with the order's
  *   own `mockup`, the one ordered colour and the listing's `proof_mockup` as

@@ -1,0 +1,78 @@
+/* A tool over most of the screen, the page dimmed behind (WideDialog). */
+.wide-dialog-root {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+}
+.wide-dialog-root .modal-backdrop {
+  position: absolute;
+  inset: 0;
+}
+.wide-dialog {
+  position: relative;
+  z-index: 1;
+  width: calc(100% - 48px);
+  max-width: 1320px;
+  height: calc(100% - 48px);
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: wide-dialog-in 160ms ease-out;
+}
+@keyframes wide-dialog-in {
+  from {
+    transform: scale(0.985);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wide-dialog {
+    animation: none;
+  }
+}
+.wide-dialog__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+}
+.wide-dialog__head h2 {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--font-heading-weight);
+  font-size: 20px;
+}
+.wide-dialog__meta {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  font-size: 12.5px;
+}
+.wide-dialog__close {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 4px;
+  color: inherit;
+  line-height: 1;
+}
+.wide-dialog__body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--space-4);
+}
+.wide-dialog__foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--color-divider);
+}

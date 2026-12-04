@@ -1,10 +1,9 @@
-import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { WideDialog } from "../../components/WideDialog";
 import { orderDesign } from "../../api/mockupPreviews";
 import { type OrderMockup, type OrderPage, setOrderMockup } from "../../api/orders";
 import { MockupPicker } from "../../mockups/MockupPicker";
 import { PhoneScreen } from "../../phone/PhoneScreen";
-import { useModalKeys } from "../admin/useModalKeys";
 import { DesignEditor } from "./DesignEditor";
 import type { Tool } from "./tools";
 import type { OrderActions } from "./useOrderPage";
@@ -40,60 +39,15 @@ export function ToolDialog({
         {body}
       </PhoneScreen>
     );
-  return <ToolModal tool={tool} page={page} onClose={onClose} body={body} />;
+  return (
+    <WideDialog title={TITLE[tool]} meta={facts(page)} onClose={onClose}>
+      {body}
+    </WideDialog>
+  );
 }
 
 function facts({ order }: OrderPage): string {
   return `#${order.receipt} · ${order.buyer_first_name ?? "Buyer"} · ${order.variant.colour} · ${order.variant.size}`;
-}
-
-function ToolModal({
-  tool,
-  page,
-  onClose,
-  body,
-}: {
-  tool: Tool;
-  page: OrderPage;
-  onClose: () => void;
-  body: ReactNode;
-}) {
-  const dialog = useRef<HTMLDivElement>(null);
-  const close = useRef<HTMLButtonElement>(null);
-  useModalKeys(dialog, onClose);
-  useEffect(() => close.current?.focus(), []);
-  return (
-    <div className="oxd-modal-root">
-      <div className="modal-backdrop" onClick={onClose} />
-      <div
-        className="oxd-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label={TITLE[tool]}
-        ref={dialog}
-      >
-        <div className="oxd-modal__head">
-          <h2>{TITLE[tool]}</h2>
-          <span className="co-muted co-small">{facts(page)}</span>
-          <button
-            type="button"
-            className="oxd-close"
-            aria-label="Close"
-            onClick={onClose}
-            ref={close}
-          >
-            <XIcon aria-hidden="true" />
-          </button>
-        </div>
-        <div className="oxd-modal__body">{body}</div>
-        <div className="oxd-modal__foot">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Done
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 /** interactions, *Mockup*: the shared picker in order mode; changes stay on this order.

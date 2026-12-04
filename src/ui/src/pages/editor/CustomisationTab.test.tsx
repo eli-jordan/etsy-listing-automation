@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { type ReactNode, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as calibrator from "../../api/calibrator";
 import * as customApi from "../../api/customListings";
 import type { CustomListing, CustomQuestion } from "../../api/customListings";
 import { must } from "../../test/helpers";
@@ -83,6 +84,7 @@ function renderTab(
 }
 
 beforeEach(() => {
+  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
   vi.spyOn(customApi, "listProofModels").mockResolvedValue([
     { id: "nano-banana-2.1", label: "Nano Banana 2.1", why: "Follows the style", cost: 0.03 },
     { id: "gpt-image-2", label: "GPT Image 2", why: "Keeps the likeness", cost: 0.05 },
@@ -340,18 +342,63 @@ it("says when the proof models couldn't be loaded", async () => {
 });
 
 describe("Proof mockup", () => {
-  it("previews the listing's colours on the reference and saves proof_mockup", () => {
-    const { last } = renderTab();
-    const picker = screen.getByTestId("picker");
+  const mockup = () => screen.getByRole("region", { name: "Proof mockup" });
+
+  it("is one row: the template on the reference and its position, the picker closed", () => {
+    renderTab({ proof_mockup: { template: "folded", position: null } });
+    expect(within(mockup()).getByText("folded")).toBeInTheDocument();
+    expect(within(mockup()).getByRole("img", { name: "folded mockup" })).toHaveAttribute(
+      "src",
+      "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fstyle-reference.png&template=folded&colour=ivory",
+    );
+    expect(mockup()).toHaveTextContent("default position");
+    expect(screen.queryByTestId("picker")).toBeNull();
+  });
+
+  it("opens the picker in a wide dialog on the listing's colours, and saves proof_mockup", () => {
+    const { last } = renderTab({ proof_mockup: { template: "folded", position: null } });
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Change mockup…" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Proof mockup" });
+    expect(dialog).toHaveClass("wide-dialog");
+    const picker = within(dialog).getByTestId("picker");
     expect(picker.dataset.colours).toBe("ivory,black");
     expect(picker.dataset.design).toBe("listings/western-pet-tee/style-reference.png");
-    fireEvent.click(screen.getByRole("button", { name: "Use porch" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Use porch" }));
     expect(last().proof_mockup).toEqual({ template: "porch", position: null });
+    expect(within(mockup()).getByText("porch")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says when the position was adjusted", () => {
+    renderTab({
+      proof_mockup: {
+        template: "folded",
+        position: {
+          bounding_box: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 1, y: 1 },
+            { x: 0, y: 1 },
+          ],
+        },
+      },
+    });
+    expect(mockup()).toHaveTextContent("position adjusted");
+  });
+
+  it("asks for a mockup when the listing has none yet", () => {
+    renderTab();
+    expect(within(mockup()).getByText("No proof mockup yet.")).toBeInTheDocument();
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Choose a mockup…" }));
+    expect(screen.getByRole("dialog", { name: "Proof mockup" })).toBeInTheDocument();
   });
 
   it("asks for a reference before it can preview", () => {
     renderTab({ style_reference: null });
-    expect(screen.queryByTestId("picker")).toBeNull();
+    expect(within(mockup()).queryByRole("button")).toBeNull();
     expect(screen.getByText(/Upload a style reference to preview/)).toBeInTheDocument();
   });
 });

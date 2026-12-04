@@ -5,7 +5,7 @@ import { covered } from "./templateColours";
 
 /** The colour a listing's proofs are mocked up in: the first of `colours` that `template` has
  * a photo for, as the picker previews it, else the first colour. The samples panel and the
- * phone's proof mockup summary show it. */
+ * proof mockup summary show it. */
 export function useProofColour(template: string | undefined, colours: string[]): string | null {
   const templates = useTemplates();
   const summary = templates.find((t) => t.name === template);

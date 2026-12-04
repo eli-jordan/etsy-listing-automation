@@ -3,6 +3,7 @@ import type { CustomListing } from "../../api/customListings";
 import { listingDesign, type MockupChoice, mockupPreviewUrl } from "../../api/mockupPreviews";
 import { MockupPicker } from "../../mockups/MockupPicker";
 import { useProofColour } from "../../mockups/useProofColour";
+import { WideDialog } from "../../components/WideDialog";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { useIsPhone } from "../../phone/usePhone";
 import type { ListingDetail } from "../../types";
@@ -60,19 +61,6 @@ export function CustomisationTab({
     />
   );
 
-  // A phone shows a summary, the picker a sheet away (interactions, *Phone*).
-  const proofMockup = (on: string) =>
-    phone ? (
-      <ProofMockupSummary
-        design={on}
-        colours={detail.colors}
-        value={custom.proof_mockup ?? null}
-        onChange={() => setPicking(true)}
-      />
-    ) : (
-      picker(on)
-    );
-
   return (
     <div className="lse">
       <div className="lse-sheet">
@@ -99,28 +87,37 @@ export function CustomisationTab({
         <Row title="Proofs per order" help="The proofs you pick from, and which model makes each.">
           <ProofsPerOrder proofs={custom.proofs ?? []} onChange={(proofs) => commit({ proofs })} />
         </Row>
-        <Row
-          title="Proof mockup"
-          help="The shirt photo the proof is shown on, in the colour each buyer ordered."
-          stack
-        >
+        <Row title="Proof mockup" help="The shirt photo each proof is shown on.">
           {design === null ? (
             <p className="le-help">Upload a style reference to preview the proof mockup on it.</p>
           ) : (
-            proofMockup(design)
+            <ProofMockupSummary
+              design={design}
+              colours={detail.colors}
+              value={custom.proof_mockup ?? null}
+              onChange={() => setPicking(true)}
+            />
           )}
         </Row>
       </div>
 
-      {phone && picking && design !== null && (
-        <PhoneScreen
-          title="Proof mockup"
-          onClose={() => setPicking(false)}
-          className="lse-sheet-screen"
-        >
-          {picker(design)}
-        </PhoneScreen>
-      )}
+      {/* The picker a sheet away on a phone, a wide dialog otherwise (interactions, *Proof
+          mockup*). */}
+      {picking &&
+        design !== null &&
+        (phone ? (
+          <PhoneScreen
+            title="Proof mockup"
+            onClose={() => setPicking(false)}
+            className="lse-sheet-screen"
+          >
+            {picker(design)}
+          </PhoneScreen>
+        ) : (
+          <WideDialog title="Proof mockup" onClose={() => setPicking(false)}>
+            {picker(design)}
+          </WideDialog>
+        ))}
 
       {/* Stays in view beside the sheet (interactions, *Samples*). */}
       <aside className="lse-dock" aria-label="Samples">
@@ -130,8 +127,8 @@ export function CustomisationTab({
   );
 }
 
-/** A phone's proof mockup: the template on the reference, in the colour samples are shown
- * in, its picker a sheet away. */
+/** The proof mockup as one row: the template on the reference, in the colour samples are
+ * shown in, its picker a dialog (or on a phone a sheet) away. */
 function ProofMockupSummary({
   design,
   colours,
@@ -150,7 +147,7 @@ function ProofMockupSummary({
         <span className="lse-mock-sum__text">
           <span className="le-help">No proof mockup yet.</span>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onChange}>
-            Choose a template
+            Choose a mockup…
           </button>
         </span>
       </div>
@@ -163,10 +160,12 @@ function ProofMockupSummary({
         alt={`${value.template} mockup`}
       />
       <span className="lse-mock-sum__text">
-        <strong>{value.template}</strong>
-        <span className="le-help">Shown in the colour each buyer ordered.</span>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onChange}>
-          Change template or position
+        <strong className="lse-mock-sum__name">{value.template}</strong>
+        <span className="le-help">
+          {`Shown in the colour each buyer ordered · ${value.position == null ? "default position" : "position adjusted"}`}
+        </span>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onChange}>
+          Change mockup…
         </button>
       </span>
     </div>
@@ -182,19 +181,9 @@ function Group({ title, help }: { title: string; help: string }) {
   );
 }
 
-function Row({
-  title,
-  help,
-  stack = false,
-  children,
-}: {
-  title: string;
-  help: string;
-  stack?: boolean;
-  children: ReactNode;
-}) {
+function Row({ title, help, children }: { title: string; help: string; children: ReactNode }) {
   return (
-    <section className={stack ? "lse-row lse-row--stack" : "lse-row"} aria-label={title}>
+    <section className="lse-row" aria-label={title}>
       <div className="lse-row__label">
         <span className="lse-row__title">{title}</span>
         <span className="le-help">{help}</span>

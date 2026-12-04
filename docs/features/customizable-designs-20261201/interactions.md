@@ -416,8 +416,16 @@ The same model can appear twice.
 
 #### Proof mockup
 
-The template and position every order's proof starts from, using
-`MockupPicker`:
+The template and position every order's proof starts from. The row is a
+summary like the rows above it: the template on the style reference, in the
+colour samples are shown in, with its name, "Shown in the colour each buyer
+ordered · default position" (or "position adjusted") and **Change mockup…**.
+With no proof mockup yet it says so and offers **Choose a mockup…**; with no
+style reference it asks for one first.
+
+**Change mockup…** opens `MockupPicker` in a wide dialog over the page, the
+same dialog the order page's Mockup tool uses. Choices save as they are made,
+and **Done**, the close button, Escape or the backdrop close it. In the picker:
 
 - **Template list:** the app's label search, "N of M templates" and the
   template list. A template's colour chips preview it in that colour. A colour
@@ -557,8 +565,8 @@ explains that the Etsy extension sends it from Chrome on the computer.
 Approve in Printify, Track, Retry now and Make it anyway work as on desktop.
 
 **Customisation upright** follows the desktop order: Inputs, Outputs, then
-Samples. Proof mockup is a summary whose **Change template or position** opens
-the picker in a sheet. Each sample's proofs stack one per row, and Add sample
+Samples. Proof mockup is the same summary, and **Change mockup…** opens the
+picker in a full-screen sheet instead of the dialog. Each sample's proofs stack one per row, and Add sample
 is a full-screen sheet.
 
 ![Customisation on a phone](screenshots/phone-customisation.png)
