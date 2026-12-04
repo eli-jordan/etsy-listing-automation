@@ -26,7 +26,7 @@ Preconditions:
 - **Rendering.** Run `verify.py browser goto "/admin?section=rendering"`. In region `Template positions`, move slider `Largest`, then choose `Review and save…`. Confirm in dialog `Save new limits?` (or `Refit 1 Marigold template?` with `Save and refit`). `settings.yaml` gets only the changed leaf, for example `template_positions.scale.max`.
 - **Custom designs.** Run `verify.py browser goto "/admin?section=custom"`. In region `Custom designs`, fill `Free revisions` and blur. `custom_designs` changes in `settings.yaml`.
 - **T3 setup.** In group `T3 project setup`, choose `Set up`. It writes the skill and settings files into the workspace, and lists what it cannot fix, such as `The app can't find t3.`
-- **Buyer messages.** In region `Buyer messages`, edit the textarea labelled `Proof` (exact) and blur. Status `Saved` appears, and `common-copy/buyer_messages/default-proof.md` changes with its front matter kept.
+- **Buyer messages.** In region `Buyer messages`, open `Proof` on its shop default and choose `Edit`. The textarea labelled `Proof text` is read-only and a note names `common-copy/buyer_messages/default-proof.md`; `Edit for this listing only` makes it editable and writes the text into `listing.yaml`, and the default file doesn't change.
 - **Proof.** Screenshot each section, and read back `settings.yaml` and the message file.
 
 ## Gotchas

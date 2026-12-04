@@ -180,58 +180,63 @@ class TestEdits:
     def test_saving_a_file_keeps_its_front_matter(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root)
         workspace = _workspace(workspace_root)
-        file = _file(workspace, PROOF)
+        file = _own_file(workspace)
 
         saved = listing_messages.save_message_file(
             workspace,
-            PROOF,
+            file.ref,
             body="Hi {buyer_first_name}, {name} is ready.",
             expected_revision=file.revision,
             known=_known(workspace),
         )
 
-        text = (workspace_root / PROOF).read_text(encoding="utf-8")
-        assert text.startswith("---\ntitle: Proof\n")
+        text = (workspace_root / file.ref).read_text(encoding="utf-8")
+        assert text.startswith("---\ntitle: Proof 2\n")
         assert saved.document.body == "Hi {buyer_first_name}, {name} is ready."
 
     def test_a_stale_save_overwrites_nothing(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root)
         workspace = _workspace(workspace_root)
-        before = (workspace_root / PROOF).read_bytes()
+        ref = _own_file(workspace).ref
+        before = (workspace_root / ref).read_bytes()
 
         with pytest.raises(MessageFileStaleError, match="nothing overwritten"):
             listing_messages.save_message_file(
-                workspace, PROOF, body="Hi", expected_revision="old", known=_known(workspace)
+                workspace, ref, body="Hi", expected_revision="old", known=_known(workspace)
             )
 
-        assert (workspace_root / PROOF).read_bytes() == before
+        assert (workspace_root / ref).read_bytes() == before
 
     def test_an_unknown_placeholder_is_refused(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root)
         workspace = _workspace(workspace_root)
 
+        file = _own_file(workspace)
+
         with pytest.raises(BuyerMessageError, match="pet_colour"):
             listing_messages.save_message_file(
                 workspace,
-                PROOF,
+                file.ref,
                 body="{pet_colour}",
+                expected_revision=file.revision,
+                known=_known(workspace),
+            )
+
+    def test_a_shop_default_is_never_saved(self, workspace_root: Path) -> None:
+        _custom_listing(workspace_root)
+        workspace = _workspace(workspace_root)
+        before = (workspace_root / PROOF).read_bytes()
+
+        with pytest.raises(BuyerMessageError, match="shop default"):
+            listing_messages.save_message_file(
+                workspace,
+                PROOF,
+                body="Hello",
                 expected_revision=_file(workspace, PROOF).revision,
                 known=_known(workspace),
             )
 
-    def test_an_absent_default_is_written_whole(self, workspace_root: Path) -> None:
-        _custom_listing(workspace_root)
-        workspace = Workspace.discover(root_override=workspace_root)
-
-        listing_messages.save_message_file(
-            workspace,
-            PROOF,
-            body="Hello",
-            expected_revision=ABSENT_REVISION,
-            known=_known(workspace),
-        )
-
-        assert (workspace_root / PROOF).read_text(encoding="utf-8").endswith("---\nHello\n")
+        assert (workspace_root / PROOF).read_bytes() == before
 
     def test_a_description_is_never_edited_as_a_message(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root)
@@ -265,31 +270,6 @@ class TestEdits:
         assert first.document.targets == ("buyer-message", "proof")
         assert first.document.body == "Hi {name}"
         assert second.ref == "common-copy/buyer_messages/proof-3.md"
-
-    def test_reset_restores_the_packaged_text(self, workspace_root: Path) -> None:
-        _custom_listing(workspace_root)
-        workspace = _workspace(workspace_root)
-        packaged = (workspace_root / PROOF).read_bytes()
-        edited = listing_messages.save_message_file(
-            workspace,
-            PROOF,
-            body="Mine",
-            expected_revision=_file(workspace, PROOF).revision,
-            known=_known(workspace),
-        )
-
-        listing_messages.reset_message_file(workspace, PROOF, expected_revision=edited.revision)
-
-        assert (workspace_root / PROOF).read_bytes() == packaged
-
-    def test_only_a_default_file_resets(self, workspace_root: Path) -> None:
-        workspace = _workspace(workspace_root)
-        _snippet(workspace_root)
-
-        with pytest.raises(BuyerMessageError, match="default messages"):
-            listing_messages.reset_message_file(
-                workspace, "common-copy/care.md", expected_revision="x"
-            )
 
     def test_a_ref_outside_common_copy_is_refused(self, workspace_root: Path) -> None:
         workspace = _workspace(workspace_root)
@@ -355,6 +335,12 @@ class TestPreview:
 def _file(workspace: Workspace, ref: str) -> listing_messages.MessageFile:
     files = listing_messages.message_files(workspace, listing=FIXTURE_LISTING)
     return next(f for f in files if f.ref == ref)
+
+
+def _own_file(workspace: Workspace) -> listing_messages.MessageFile:
+    return listing_messages.create_message_file(
+        workspace, "proof", body="Hi", known=_known(workspace)
+    )
 
 
 def _known(workspace: Workspace) -> frozenset[str]:

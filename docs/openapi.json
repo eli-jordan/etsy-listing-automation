@@ -5290,24 +5290,6 @@
         "title": "FileCreate",
         "type": "object"
       },
-      "FileRevision": {
-        "properties": {
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "revision"
-        ],
-        "title": "FileRevision",
-        "type": "object"
-      },
       "FileSave": {
         "properties": {
           "body": {
@@ -18823,79 +18805,6 @@
           }
         },
         "summary": "Create Message File",
-        "tags": [
-          "listing-messages"
-        ]
-      }
-    },
-    "/api/listings/{name}/buyer-messages/files/reset": {
-      "post": {
-        "description": "A seeded default file back to the shop's packaged text.",
-        "operationId": "reset_message_file_api_listings__name__buyer_messages_files_reset_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "name",
-            "required": true,
-            "schema": {
-              "title": "Name",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FileRevision"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageFileBody"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "No such listing or file"
-          },
-          "412": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The file changed on disk since `revision`; nothing was overwritten"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "A placeholder this listing doesn't have, or a file that is no buyer message"
-          }
-        },
-        "summary": "Reset Message File",
         "tags": [
           "listing-messages"
         ]

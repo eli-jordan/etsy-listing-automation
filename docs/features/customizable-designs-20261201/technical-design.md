@@ -251,10 +251,10 @@ listing's messages, every common-copy file usable as a source with how many
 other custom listings use it, the placeholders with labels, and the samples;
 fill a preview server-side from a sample, with the lines it left out; and edit
 files through the revision-checked writer: save a file's text (front matter
-kept; a stale revision overwrites nothing), create
+kept; a stale revision overwrites nothing; a shop default is refused, since the
+seller edits those in the workspace), and create
 `common-copy/buyer_messages/<kind>-<n>.md` (targets `buyer-message` and the
-kind) from the current text, and reset a default file to the
-packaged text. Which source a message uses is part of the `custom:` block and
+kind) from the current text. Which source a message uses is part of the `custom:` block and
 saves with the listing's autosave, so the Customisation and Buyer messages tabs
 never race each other over it.
 

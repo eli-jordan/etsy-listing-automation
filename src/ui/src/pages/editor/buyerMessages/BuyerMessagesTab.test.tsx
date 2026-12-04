@@ -52,6 +52,7 @@ const FILES = [
     title: "Reminder, friendly",
     targets: ["buyer-message", "reminder"],
     kinds: ["reminder"],
+    used_by_others: 2,
     body: "Nudge",
   }),
   file({
@@ -210,20 +211,16 @@ describe("Buyer messages tab", () => {
   it("warns that a shared file changes other listings, and copies it to this listing", async () => {
     const { last } = renderTab();
     await screen.findByRole("button", { name: /Written for this listing/ });
-    message(/Revised proof You send a revision/);
+    message(/Reminder/);
     view("Edit");
 
-    expect(screen.getByRole("note")).toHaveTextContent("6 custom listings use Revised proof.");
+    expect(screen.getByRole("note")).toHaveTextContent("3 custom listings use Reminder, friendly.");
     fireEvent.click(screen.getByRole("button", { name: "Edit for this listing only" }));
 
     expect(screen.queryByRole("note")).toBeNull();
-    expect(last().messages?.["revised-proof"]).toEqual({
-      text: "Hi {buyer_first_name}, the revised proof.",
-    });
+    expect(last().messages?.reminder).toEqual({ text: "Nudge" });
     expect(
-      within(within(list()).getByRole("button", { name: /Revised proof You send/ })).getByText(
-        "This listing",
-      ),
+      within(within(list()).getByRole("button", { name: /Reminder/ })).getByText("This listing"),
     ).toBeInTheDocument();
   });
 
@@ -266,7 +263,7 @@ describe("Buyer messages tab", () => {
     expect(
       screen.getByRole("button", { name: /common-copy\/buyer_messages\/default-proof\.md/ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("note")).toHaveTextContent("6 custom listings use Proof.");
+    expect(screen.getByRole("note")).toHaveTextContent("Proof is the shop default");
   });
 
   it("makes a new common-copy file from the current text", async () => {
@@ -291,56 +288,66 @@ describe("Buyer messages tab", () => {
     expect(screen.getByRole("radio", { name: "Edit" })).toHaveAttribute("aria-checked", "true");
   });
 
-  it("saves an edited file when the text is left, then resets it to the default", async () => {
+  it("saves an edited file when the text is left", async () => {
     const save = vi
       .spyOn(api, "saveMessageFile")
-      .mockImplementation(async (_l, f, body) => ({ ...f, body, revision: "r2", edited: true }));
-    const reset = vi
-      .spyOn(api, "resetMessageFile")
-      .mockImplementation(async (_l, f) => ({ ...f, body: must(f.default_body), revision: "r3" }));
+      .mockImplementation(async (_l, f, body) => ({ ...f, body, revision: "r2" }));
     renderTab();
     await screen.findByRole("button", { name: /Written for this listing/ });
-    message(/Printing notice/);
+    message(/Reminder/);
     view("Edit");
 
-    const text = screen.getByLabelText("Printing notice text");
-    fireEvent.change(text, { target: { value: "Printing now, {buyer_first_name}!" } });
-    expect(screen.getAllByText("Edited")).toHaveLength(2);
+    const text = screen.getByLabelText("Reminder text");
+    fireEvent.change(text, { target: { value: "Any thoughts, {buyer_first_name}?" } });
     expect(screen.getByRole("status")).toHaveTextContent("Saves when you leave the text");
     fireEvent.blur(text);
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved"));
     expect(save).toHaveBeenCalledWith(
       "western-pet-portrait",
-      expect.objectContaining({ ref: ref("printing-notice") }),
-      "Printing now, {buyer_first_name}!",
+      expect.objectContaining({ ref: "common-copy/buyer_messages/reminder-friendly.md" }),
+      "Any thoughts, {buyer_first_name}?",
     );
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
-    await waitFor(() => expect(screen.queryAllByText("Edited")).toHaveLength(0));
-    expect(reset).toHaveBeenCalled();
+  it("keeps a shop default read-only and offers to write the text for this listing", async () => {
+    const save = vi.spyOn(api, "saveMessageFile");
+    const { last } = renderTab();
+    await screen.findByRole("button", { name: /Written for this listing/ });
+    message(/Printing notice/);
+    view("Edit");
+
+    const text = screen.getByLabelText<HTMLTextAreaElement>("Printing notice text");
+    expect(text.readOnly).toBe(true);
+    expect(screen.queryByRole("group", { name: "Insert a placeholder" })).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      `Printing notice is the shop default, so it can't be edited here. Advanced users can edit ${ref("printing-notice")} in the workspace.`,
+    );
+    fireEvent.blur(text);
+    expect(save).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit for this listing only" }));
+    expect(last().messages?.["printing-notice"]).toEqual({
+      text: "Hi {buyer_first_name}, the printing notice.",
+    });
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Printing notice text").readOnly).toBe(false);
   });
 
   it("says a stale file write overwrote nothing, and reloads", async () => {
     vi.spyOn(api, "saveMessageFile").mockRejectedValue(
-      new api.MessageFileError(
-        "default-printing-notice.md changed on disk, nothing overwritten",
-        true,
-      ),
+      new api.MessageFileError("reminder-friendly.md changed on disk, nothing overwritten", true),
     );
     renderTab();
     await screen.findByRole("button", { name: /Written for this listing/ });
-    message(/Printing notice/);
+    message(/Reminder/);
     view("Edit");
-    const text = screen.getByLabelText("Printing notice text");
+    const text = screen.getByLabelText("Reminder text");
     fireEvent.change(text, { target: { value: "Mine" } });
     fireEvent.blur(text);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("nothing overwritten");
     await waitFor(() => expect(api.getListingMessages).toHaveBeenCalledTimes(2));
     await waitFor(() =>
-      expect(screen.getByLabelText<HTMLTextAreaElement>("Printing notice text").value).toBe(
-        "Hi {buyer_first_name}, the printing notice.",
-      ),
+      expect(screen.getByLabelText<HTMLTextAreaElement>("Reminder text").value).toBe("Nudge"),
     );
   });
 

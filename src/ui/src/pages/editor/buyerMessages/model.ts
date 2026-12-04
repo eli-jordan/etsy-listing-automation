@@ -37,6 +37,11 @@ export function withSource(
   return { ...rest, [kind]: { ref: source.ref } };
 }
 
+/** A shop default file: read-only here, since the seller edits it in the workspace. */
+export function isShopDefault(file: MessageFile | undefined): boolean {
+  return file?.default_body != null;
+}
+
 export function isEdited(file: MessageFile | undefined, body: string): boolean {
   return file?.default_body != null && body !== file.default_body;
 }

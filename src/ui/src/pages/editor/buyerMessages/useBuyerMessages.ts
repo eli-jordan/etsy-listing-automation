@@ -7,7 +7,6 @@ import {
   type MessageFile,
   MessageFileError,
   type MessageKind,
-  resetMessageFile,
   saveMessageFile,
 } from "../../../api/listingMessages";
 import type { ListingDetail } from "../../../types";
@@ -144,10 +143,6 @@ export function useBuyerMessages({
     if (file) setSource(kind, { kind: "file", ref: file.ref });
     return file !== null;
   };
-  const reset = (ref: string) => {
-    const file = files[ref];
-    if (file) void write(resetMessageFile(listing, file));
-  };
   const useDefault = (kind: MessageKind) =>
     setSource(kind, { kind: "file", ref: defaults[kind] ?? "" });
 
@@ -165,7 +160,6 @@ export function useBuyerMessages({
     finishText,
     pick,
     newFile,
-    reset,
     useDefault,
   };
 }

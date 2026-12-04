@@ -60,11 +60,11 @@ class MessageFileBody(BaseModel):
     """The messages the file serves, from its targets: the picker offers it for these."""
     body: str
     revision: str
-    """What the next save must name; ``absent`` while a seeded default isn't written yet."""
+    """What the next save must name; ``absent`` while a shop default isn't written yet."""
     default_body: str | None
-    """A seeded default's packaged text, for *Reset to default*."""
+    """A shop default's packaged text; the tab can't edit a shop default."""
     edited: bool
-    """A seeded default whose text differs from the packaged one."""
+    """A shop default whose text in the workspace differs from the packaged one."""
     used_by_others: int
     """Other custom listings whose messages use the file, explicitly or as the shop default."""
 
@@ -280,18 +280,3 @@ def create_message_file(
         target.workspace, body.kind, body=body.body, known=placeholders_for(_custom(target))
     )
     return _file_body(created)
-
-
-@router.post(
-    "/api/listings/{name}/buyer-messages/files/reset",
-    response_model=MessageFileBody,
-    responses=_FILE_REFUSALS,
-)
-def reset_message_file(
-    target: Annotated[Target, Depends(target)], body: FileRevision
-) -> MessageFileBody:
-    """A seeded default file back to the shop's packaged text."""
-    saved = listing_messages.reset_message_file(
-        target.workspace, body.ref, expected_revision=body.revision
-    )
-    return _with_usage(target, saved)

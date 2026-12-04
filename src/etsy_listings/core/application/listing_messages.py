@@ -74,7 +74,8 @@ class MessageFile:
     """What the file's next save must name; ``absent`` while a shop default isn't written."""
     document: CommonCopyDocument
     default_body: str | None
-    """The packaged text of a shop default file, for *Reset to default*; else ``None``."""
+    """The packaged text of a shop default file, to mark one edited in the workspace; else
+    ``None``."""
     used_by_others: int = 0
     """Other custom listings whose messages use this file, explicitly or as the shop default."""
 
@@ -200,9 +201,14 @@ def _named(listing: Listing) -> dict[str, str | int | None]:
 def save_message_file(
     workspace: Workspace, ref: str, *, body: str, expected_revision: str, known: frozenset[str]
 ) -> MessageFile:
-    """The file's text replaced and its front matter kept. A shop default the workspace lacks
-    is written whole. Refused on a placeholder outside ``known``, a file that is no buyer
+    """The file's text replaced and its front matter kept. Refused on a shop default (the seller
+    edits those in the workspace), a placeholder outside ``known``, a file that is no buyer
     message, or a revision another save replaced."""
+    if default_kind(ref) is not None:
+        raise BuyerMessageError(
+            f"{ref} is the shop default and is edited in the workspace; "
+            "write the text for this listing instead"
+        )
     refuse_unknown_placeholders(body, known)
 
     def change(source: bytes) -> bytes:
@@ -213,14 +219,6 @@ def save_message_file(
         return with_body(text, body).encode()
 
     return _replace(workspace, ref, expected_revision, change)
-
-
-def reset_message_file(workspace: Workspace, ref: str, *, expected_revision: str) -> MessageFile:
-    """A shop default file back to its packaged text, front matter included."""
-    kind = default_kind(ref)
-    if kind is None:
-        raise BuyerMessageError(f"{ref} is not one of the shop's default messages")
-    return _replace(workspace, ref, expected_revision, _always(default_template_text(kind)))
 
 
 def _always(text: str) -> Callable[[bytes], bytes]:

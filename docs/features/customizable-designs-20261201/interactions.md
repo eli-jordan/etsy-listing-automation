@@ -484,11 +484,13 @@ The right column shows the chosen message:
   message at it.
 - **Edit** puts placeholder chips above the text, in two groups: the order's
   and this listing's questions (labelled by the question); a chip inserts at
-  the caret. Editing a file other listings use warns how many, with **Edit for
-  this listing only**. A file saves when the text loses focus; a file changed
-  on disk since it was read says nothing was overwritten and reloads. Text
-  written for the listing saves with the listing. **Reset to default** restores
-  a default file; **Use the shop default** drops the listing's own text.
+  the caret. A shop default is read-only, with no chips: a note says advanced
+  users edit its file in the workspace, with **Edit for this listing only**.
+  Editing another file other listings use warns how many, with the same **Edit
+  for this listing only**. A file saves when the text loses focus; a file
+  changed on disk since it was read says nothing was overwritten and reloads.
+  Text written for the listing saves with the listing. **Use the shop default**
+  drops the listing's own text.
 
 On a phone the tab shows the list first; a message opens its detail, with **All
 messages** to go back.

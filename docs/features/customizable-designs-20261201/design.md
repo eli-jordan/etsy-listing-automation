@@ -408,9 +408,10 @@ messages. The extension panel shows the filled message before *Insert*, and the
 seller can still edit it in Etsy's reply box before pressing Send. The order
 page doesn't preview it. The listing's Buyer messages tab shows each message
 with clickable placeholder chips, a preview filled from the listing's samples
-as orders, and *Reset to default* for a default file. Editing a file other
-listings use says how many, with *Edit for this listing only*, which copies the
-text into the listing.
+as orders. The shop defaults are read-only there: advanced sellers edit them in
+the workspace, and *Edit for this listing only* copies a default's text into the
+listing. Editing another file other listings use says how many, with the same
+*Edit for this listing only*.
 
 ## Fulfilment
 

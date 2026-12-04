@@ -1565,26 +1565,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/listings/{name}/buyer-messages/files/reset": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Reset Message File
-     * @description A seeded default file back to the shop's packaged text.
-     */
-    post: operations["reset_message_file_api_listings__name__buyer_messages_files_reset_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/listings/{name}/buyer-messages/files/save": {
     parameters: {
       query?: never;
@@ -5533,13 +5513,6 @@ export interface components {
         | "photo-request"
         | "reminder"
         | "printing-notice";
-    };
-    /** FileRevision */
-    FileRevision: {
-      /** Ref */
-      ref: string;
-      /** Revision */
-      revision: string;
     };
     /** FileSave */
     FileSave: {
@@ -12690,59 +12663,6 @@ export interface operations {
     requestBody: {
       content: {
         "application/json": components["schemas"]["FileCreate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["MessageFileBody"];
-        };
-      };
-      /** @description No such listing or file */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description The file changed on disk since `revision`; nothing was overwritten */
-      412: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description A placeholder this listing doesn't have, or a file that is no buyer message */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-    };
-  };
-  reset_message_file_api_listings__name__buyer_messages_files_reset_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["FileRevision"];
       };
     };
     responses: {

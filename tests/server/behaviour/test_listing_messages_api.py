@@ -96,17 +96,18 @@ def test_a_preview_refuses_an_unknown_placeholder(client: TestClient) -> None:
 
 
 def test_saves_a_file_and_refuses_a_stale_revision(client: TestClient) -> None:
-    revision = _file(client, PROOF)["revision"]
+    created = client.post(f"{BASE}/files", json={"kind": "proof", "body": "Hi"}).json()
+    ref, revision = created["ref"], created["revision"]
 
     saved = client.post(
-        f"{BASE}/files/save", json={"ref": PROOF, "revision": revision, "body": "Hi {name}"}
+        f"{BASE}/files/save", json={"ref": ref, "revision": revision, "body": "Hi {name}"}
     )
     stale = client.post(
-        f"{BASE}/files/save", json={"ref": PROOF, "revision": revision, "body": "Again"}
+        f"{BASE}/files/save", json={"ref": ref, "revision": revision, "body": "Again"}
     )
 
     assert saved.status_code == 200
-    assert (saved.json()["body"], saved.json()["edited"]) == ("Hi {name}", True)
+    assert saved.json()["body"] == "Hi {name}"
     assert stale.status_code == 412
     assert "nothing overwritten" in stale.json()["detail"]
 
@@ -120,18 +121,16 @@ def test_creates_a_file(client: TestClient) -> None:
     assert response.json()["kinds"] == ["reminder"]
 
 
-def test_resets_a_default_file(client: TestClient, workspace_root: Path) -> None:
+def test_refuses_to_save_a_shop_default(client: TestClient, workspace_root: Path) -> None:
     packaged = (workspace_root / PROOF).read_bytes()
-    saved = client.post(
-        f"{BASE}/files/save",
-        json={"ref": PROOF, "revision": _file(client, PROOF)["revision"], "body": "Mine"},
-    ).json()
 
     response = client.post(
-        f"{BASE}/files/reset", json={"ref": PROOF, "revision": saved["revision"]}
+        f"{BASE}/files/save",
+        json={"ref": PROOF, "revision": _file(client, PROOF)["revision"], "body": "Mine"},
     )
 
-    assert response.json()["edited"] is False
+    assert response.status_code == 422
+    assert "shop default" in response.json()["detail"]
     assert (workspace_root / PROOF).read_bytes() == packaged
 
 
@@ -143,13 +142,11 @@ def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Pa
 
     reminder = "common-copy/buyer_messages/default-reminder.md"
 
-    response = client.post(
-        f"{BASE}/files/reset",
-        json={"ref": reminder, "revision": _file(client, reminder)["revision"]},
-    )
+    response = client.post(f"{BASE}/files", json={"kind": "reminder", "body": "Nudge"})
 
-    # The copy writes its own proof, so only its shop-default reminder counts.
-    assert response.json()["used_by_others"] == 1
+    # The copy writes its own proof and uses the shop-default reminder, not the new file.
+    assert response.json()["used_by_others"] == 0
+    assert _file(client, reminder)["used_by_others"] == 1
     assert _file(client, PROOF)["used_by_others"] == 0
 
 
