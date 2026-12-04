@@ -136,7 +136,8 @@ export function CustomisationTab({
             colours={detail.colors}
             saved={custom.proof_mockup ?? null}
             onUse={(proof_mockup) => {
-              commit({ proof_mockup });
+              if (JSON.stringify(proof_mockup) !== JSON.stringify(custom.proof_mockup ?? null))
+                commit({ proof_mockup });
               setPicking(false);
             }}
             onClose={() => setPicking(false)}
@@ -152,7 +153,8 @@ export function CustomisationTab({
 }
 
 /** The picker in a wide dialog: clicking a template picks it and drags adjust it, and only
- * Use this mockup saves; Cancel, Escape and the backdrop leave the proof mockup as it was. */
+ * Use this mockup saves (and only a change); Cancel, Escape and the backdrop leave the proof
+ * mockup as it was. */
 function ProofMockupDialog({
   design,
   colours,
@@ -167,7 +169,6 @@ function ProofMockupDialog({
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<MockupChoice | null>(saved);
-  const unchanged = draft === null || JSON.stringify(draft) === JSON.stringify(saved);
   return (
     <WideDialog
       title="Proof mockup"
@@ -180,7 +181,7 @@ function ProofMockupDialog({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={unchanged}
+            disabled={draft === null}
             onClick={() => draft !== null && onUse(draft)}
           >
             Use this mockup

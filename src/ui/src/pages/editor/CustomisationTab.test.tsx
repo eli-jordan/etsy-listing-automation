@@ -369,7 +369,6 @@ describe("Proof mockup", () => {
     expect(picker.dataset.colours).toBe("ivory,black");
     expect(picker.dataset.design).toBe("listings/western-pet-tee/style-reference.png");
     const use = within(dialog).getByRole("button", { name: "Use this mockup" });
-    expect(use).toBeDisabled();
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Use porch" }));
     expect(saves()).toBe(0);
@@ -378,6 +377,23 @@ describe("Proof mockup", () => {
     expect(last().proof_mockup).toEqual({ template: "porch", position: null });
     expect(within(mockup()).getByText("porch")).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes without saving when Use this mockup changes nothing", () => {
+    const { saves } = renderTab({ proof_mockup: { template: "folded", position: null } });
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Change mockup…" }));
+    const use = screen.getByRole("button", { name: "Use this mockup" });
+    expect(use).toBeEnabled();
+    fireEvent.click(use);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(saves()).toBe(0);
+  });
+
+  it("can't use a mockup before one is picked", () => {
+    renderTab();
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Choose a mockup…" }));
+    expect(screen.getByRole("button", { name: "Use this mockup" })).toBeDisabled();
   });
 
   it("leaves the proof mockup as it was on Cancel", () => {
