@@ -63,10 +63,13 @@ def style_reference_file(
     """The PNG or JPEG ``custom.style_reference`` names, or ``None`` when there is none."""
     if custom is None or custom.style_reference is None:
         return None
+    return reference_file(workspace, listing, custom.style_reference)
+
+
+def reference_file(workspace: Workspace, listing: str, ref: str) -> Path | None:
+    """The PNG or JPEG ``ref`` names, resolved as ``custom.style_reference`` is, or ``None``."""
     try:
-        found = workspace.resolve_ref(
-            custom.style_reference, listing_dir=workspace.listing_dir(listing)
-        )
+        found = workspace.resolve_ref(ref, listing_dir=workspace.listing_dir(listing))
     except ValueError:
         return None
     return found if found.is_file() and found.suffix.lower() in REFERENCE_TYPES else None

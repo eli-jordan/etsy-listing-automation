@@ -20052,7 +20052,7 @@
     },
     "/api/listings/{name}/style-reference": {
       "get": {
-        "description": "The image ``custom.style_reference`` names, wherever in the workspace it is.",
+        "description": "The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the\nworkspace it is. The editor passes the ref an upload answered, since it shows the image\nbefore its autosave writes that ref into ``listing.yaml``.",
         "operationId": "get_style_reference_api_listings__name__style_reference_get",
         "parameters": [
           {
@@ -20062,6 +20062,22 @@
             "schema": {
               "title": "Name",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ref",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ref"
             }
           }
         ],

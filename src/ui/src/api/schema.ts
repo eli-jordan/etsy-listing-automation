@@ -1933,7 +1933,9 @@ export interface paths {
     };
     /**
      * Get Style Reference
-     * @description The image ``custom.style_reference`` names, wherever in the workspace it is.
+     * @description The image ``ref`` names, else the one ``custom.style_reference`` names, wherever in the
+     *     workspace it is. The editor passes the ref an upload answered, since it shows the image
+     *     before its autosave writes that ref into ``listing.yaml``.
      */
     get: operations["get_style_reference_api_listings__name__style_reference_get"];
     /**
@@ -13491,7 +13493,9 @@ export interface operations {
   };
   get_style_reference_api_listings__name__style_reference_get: {
     parameters: {
-      query?: never;
+      query?: {
+        ref?: string | null;
+      };
       header?: never;
       path: {
         name: string;
