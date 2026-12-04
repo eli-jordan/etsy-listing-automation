@@ -14,6 +14,7 @@ import { useBackupStatus } from "./backupStatus";
 import { BackupStatusProvider } from "./BackupStatusProvider";
 import { pageTitle } from "./pageTitle";
 import { ShellSidebar } from "./ShellSidebar";
+import { SimulatorBanner } from "./SimulatorBanner";
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
@@ -136,6 +137,7 @@ function Shell() {
       </ShellSidebar>
 
       <main className="shell__main">
+        <SimulatorBanner />
         {warning && !pathname.startsWith("/admin") && (
           <div className="adm-warn bk-global" role="alert">
             <WarningIcon size={18} weight="fill" />
