@@ -1,9 +1,14 @@
 """The T3 project design runs start in, rooted at the workspace: that T3 Code has it, and
-what its agents need to find the custom-order-design skill and the etsy-listings repo, run
-``etsy-listings`` and ``t3``, and reach the running app, checked and written in place.
+what its agents need to find the custom-order-design skill and run ``t3``, checked and
+written in place.
+
+Nothing here names a checkout or a port, so Set up from any checkout writes the same files.
+Each run's brief names the checkout and the server that started it instead
+(:func:`run_host_words`): a run a worktree's server starts uses that worktree's
+``etsy-listings``, and one the main server starts uses the main checkout's.
 
 T3 Code's Claude sessions read ``.claude/settings.json``'s ``env`` and ``CLAUDE.md``, not
-``AGENTS.md``; Codex reads ``AGENTS.md``. So the repo note lives in ``AGENTS.md`` and
+``AGENTS.md``; Codex reads ``AGENTS.md``. So the note lives in ``AGENTS.md`` and
 ``CLAUDE.md`` imports it."""
 
 from __future__ import annotations
@@ -11,7 +16,6 @@ from __future__ import annotations
 import json
 import os
 import sys
-import sysconfig
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -25,11 +29,14 @@ SKILL: Final = "custom-order-design"
 SKILL_LINK: Final = Path(".claude") / "skills" / SKILL
 SETTINGS: Final = Path(".claude") / "settings.json"
 SERVER_VAR: Final = "ETSY_LISTINGS_SERVER"
-"""What ``etsy-listings design`` calls, ``http://localhost:8000`` when unset."""
+"""What ``etsy-listings design`` calls, ``http://localhost:8000`` when unset. ``serve`` sets it
+in its own process to its own address, which :func:`run_host_words` reads; the workspace's
+settings no longer pin it."""
 NOTE_START: Final = "<!-- etsy-listings: design runs -->"
 NOTE_END: Final = "<!-- /etsy-listings: design runs -->"
 CLAUDE_IMPORT: Final = "@AGENTS.md"
-COMMANDS: Final = ("etsy-listings", "t3")
+COMMANDS: Final = ("t3",)
+_OWN_COMMAND: Final = "etsy-listings"
 
 
 @dataclass(frozen=True)
@@ -40,7 +47,6 @@ class AgentHost:
     """The checkout holding the skill; ``None`` when the app runs from an installed wheel."""
     command_dirs: dict[str, Path | None]
     """Where each of :data:`COMMANDS` is, ``None`` when the app can't find it."""
-    server_url: str
     path: str
     """The app's own ``PATH``, kept after the command folders."""
     projects: T3Projects | None = None
@@ -68,16 +74,10 @@ class T3ProjectState:
         return not self.gaps
 
 
-def agent_host(
-    host: CommandHost, *, server_url: str, project: str | None = None, title: str = ""
-) -> AgentHost:
+def agent_host(host: CommandHost, *, project: str | None = None, title: str = "") -> AgentHost:
     return AgentHost(
-        repo=_skill_checkout(Path(etsy_listings.__file__)),
-        command_dirs={
-            "etsy-listings": _own_scripts() or _found(host, "etsy-listings"),
-            "t3": _found(host, "t3"),
-        },
-        server_url=server_url,
+        repo=own_checkout(),
+        command_dirs={"t3": _found(host, "t3")},
         path=os.environ.get("PATH", ""),
         projects=T3Projects(host),
         project=project,
@@ -85,20 +85,28 @@ def agent_host(
     )
 
 
-def _skill_checkout(package: Path) -> Path | None:
-    for folder in package.parents:
+def own_checkout() -> Path | None:
+    """The etsy-listings checkout this app runs from; ``None`` from an installed wheel."""
+    for folder in Path(etsy_listings.__file__).parents:
         if (folder / ".claude" / "skills" / SKILL / "SKILL.md").is_file():
             return folder
     return None
 
 
-def _own_scripts() -> Path | None:
-    """The interpreter's scripts folder, where this install put ``etsy-listings``."""
-    scripts = Path(sysconfig.get_path("scripts"))
-    names = (
-        ("etsy-listings.exe", "etsy-listings") if sys.platform == "win32" else ("etsy-listings",)
-    )
-    return scripts if any((scripts / name).is_file() for name in names) else None
+def run_host_words(repo: Path | None = None) -> str:
+    """The lines a design run's thread gets after its brief: the checkout and the server that
+    started it, so the run uses this app's ``etsy-listings``, whichever checkout that is."""
+    repo = own_checkout() if repo is None else repo
+    server = os.environ.get(SERVER_VAR)
+    lines = []
+    if repo is not None:
+        lines.append(
+            f"REPO: `{repo}`, the etsy-listings checkout of the server that started this run."
+        )
+        lines.append(f'Run etsy-listings as `uv run --project "{repo}" etsy-listings`.')
+    if server:
+        lines.append(f"Give each `etsy-listings design` command `--server {server}`.")
+    return "".join(f"{line}\n" for line in lines)
 
 
 def _found(host: CommandHost, command: str) -> Path | None:
@@ -190,14 +198,15 @@ def _link_skill(root: Path, host: AgentHost) -> None:
         link.symlink_to(target, target_is_directory=True)
 
 
-def note_text(repo: Path) -> str:
-    return (
-        f"{NOTE_START}\n"
-        "## Design runs\n\n"
-        "The app starts this workspace's design runs in T3 Code. The etsy-listings repo, "
-        f"REPO for the {SKILL} skill's helper, is `{repo}`.\n"
-        f"{NOTE_END}\n"
-    )
+NOTE_TEXT: Final = (
+    f"{NOTE_START}\n"
+    "## Design runs\n\n"
+    "The app starts this workspace's design runs in T3 Code. Each run's brief names REPO, the "
+    "etsy-listings checkout of the server that started it, how to run `etsy-listings`, and "
+    "that server's address. Use those, so a run started from a branch uses that branch's "
+    f"code. A session without them uses the checkout `{SKILL_LINK.as_posix()}` links to.\n"
+    f"{NOTE_END}\n"
+)
 
 
 def _read(path: Path) -> str:
@@ -205,22 +214,23 @@ def _read(path: Path) -> str:
 
 
 def _note_gaps(root: Path, host: AgentHost) -> list[Gap]:
-    if host.repo is None:
-        return []
+    del host
     gaps = []
-    if note_text(host.repo) not in _read(root / "AGENTS.md"):
-        gaps.append(Gap("note", "AGENTS.md doesn't name the etsy-listings repo.", fixable=True))
+    if NOTE_TEXT not in _read(root / "AGENTS.md"):
+        gaps.append(
+            Gap("note", "AGENTS.md doesn't explain how design runs find the repo.", fixable=True)
+        )
     if CLAUDE_IMPORT not in _read(root / "CLAUDE.md").splitlines():
         gaps.append(Gap("import", "CLAUDE.md doesn't import AGENTS.md.", fixable=True))
     return gaps
 
 
 def _write_note(root: Path, host: AgentHost) -> None:
-    assert host.repo is not None
+    del host
     path = root / "AGENTS.md"
     text = _read(path).replace("\r\n", "\n")
     start, end = text.find(NOTE_START), text.find(NOTE_END)
-    note = note_text(host.repo)
+    note = NOTE_TEXT
     if 0 <= start < end:
         text = text[:start] + note + text[end + len(NOTE_END) :].lstrip("\n")
     else:
@@ -252,6 +262,16 @@ def _settings(root: Path) -> dict[str, Any]:
     return settings
 
 
+def _inside(folder: Path, repo: Path | None) -> bool:
+    """A folder in the app's own checkout, such as its ``.venv``: true of one checkout only."""
+    if repo is None:
+        return False
+    try:
+        return folder.resolve().is_relative_to(repo.resolve())
+    except OSError:
+        return False
+
+
 def _same_folder(a: str, b: Path) -> bool:
     return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(str(b)))
 
@@ -263,15 +283,28 @@ def _env_gaps(root: Path, host: AgentHost) -> list[Gap]:
         message = f"{SETTINGS.as_posix()} can't be read ({exc}): fix or remove it, then Set up."
         return [Gap("settings", message, fixable=False)]
     gaps = []
-    entries = str(env.get("PATH", "")).split(os.pathsep)
+    entries = [e for e in str(env.get("PATH", "")).split(os.pathsep) if e]
     for command, folder in host.command_dirs.items():
         if folder is not None and not any(_same_folder(entry, folder) for entry in entries):
             message = f"{SETTINGS.as_posix()} doesn't put {command} on PATH."
             gaps.append(Gap("path", message, fixable=True))
-    if env.get(SERVER_VAR) != host.server_url:
-        message = f"{SETTINGS.as_posix()} doesn't point {SERVER_VAR} at {host.server_url}."
+    if any(_holds_own_command(Path(entry)) for entry in entries):
+        message = f"{SETTINGS.as_posix()} pins one checkout's etsy-listings on PATH."
+        gaps.append(Gap("path", message, fixable=True))
+    if SERVER_VAR in env:
+        message = f"{SETTINGS.as_posix()} pins {SERVER_VAR} to one server."
         gaps.append(Gap("server", message, fixable=True))
     return gaps
+
+
+def _holds_own_command(folder: Path) -> bool:
+    """A folder an etsy-listings install put its command in, such as a checkout's
+    ``.venv/Scripts``: the brief says which checkout's to run instead."""
+    names = (f"{_OWN_COMMAND}.exe", _OWN_COMMAND) if sys.platform == "win32" else (_OWN_COMMAND,)
+    try:
+        return any((folder / name).is_file() for name in names)
+    except OSError:
+        return False
 
 
 def _write_env(root: Path, host: AgentHost) -> None:
@@ -281,10 +314,13 @@ def _write_env(root: Path, host: AgentHost) -> None:
     kept = [
         e
         for e in host.path.split(os.pathsep)
-        if e and not any(_same_folder(e, Path(f)) for f in folders)
+        if e
+        and not any(_same_folder(e, Path(f)) for f in folders)
+        and not _inside(Path(e), host.repo)
+        and not _holds_own_command(Path(e))
     ]
     env["PATH"] = os.pathsep.join([*folders, *kept])
-    env[SERVER_VAR] = host.server_url
+    env.pop(SERVER_VAR, None)
     path = root / SETTINGS
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes((json.dumps({**settings, "env": env}, indent=2) + "\n").encode("utf-8"))

@@ -22,8 +22,8 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
     "Delayed orders: Manual".
 - [ ] **Custom designs settings** on the Admin page (Settings → Custom designs):
   - T3 project names the workspace's T3 project, and **T3 project setup** beside it reads
-    Ready. If it lists what's missing, **Set up** writes the skill link, the repo note
-    and the project's `.claude/settings.json` env (technical design, *The T3 project's
+    Ready. If it lists what's missing, **Set up** writes the skill link, the design runs
+    note and the project's `.claude/settings.json` env (technical design, *The T3 project's
     setup*); anything it can't fix stays listed;
   - Design runs at once is **set to 1**. It ships at 10, the technical design's default
     (plan P9); raise it again only once parallel T3 runs are shown to work (spike 10
@@ -51,6 +51,10 @@ from the plan's *Follow-ups*, and from what PRs 9 and 15 left unchecked.
     `AGENTS.md` (imported by `CLAUDE.md`, which is what Claude sessions read), and
     `PATH` and `ETSY_LISTINGS_SERVER` in `.claude/settings.json`. The skill reads REPO
     from that note. The real-T3 e2e builds its project with the same writer.
+  - 2026-12-04: REPO and the server now come from each run's brief, naming the checkout
+    and server that started the run, so a branch's server uses the branch's code. Set up
+    no longer writes a checkout path into `AGENTS.md`, nor `etsy-listings` or
+    `ETSY_LISTINGS_SERVER` into `.claude/settings.json`.
 - [ ] **Kittl from the design agent.** On the real test order, the T3 agent session can
   reach Kittl's MCP tools: the run's log shows the provider order with Kittl's credits a
   day (from `kittl-list-teams` and `kittl-get-token-balance`), not "Kittl's balance

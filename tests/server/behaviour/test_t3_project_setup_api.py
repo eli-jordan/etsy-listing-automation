@@ -1,6 +1,6 @@
 """Admin → Custom designs' T3 project setup over HTTP: the check reads the workspace and asks
-``t3`` for its project, Set up adds the project and writes what design runs lack, both with
-the server's own address."""
+``t3`` for its project, Set up adds the project and writes what design runs lack, naming no
+checkout or server."""
 
 import json
 from pathlib import Path
@@ -38,7 +38,7 @@ def test_the_check_lists_what_is_missing_and_writes_nothing(
     assert body["ready"] is False
     assert (body["root"], body["project"]) == (str(workspace_root), None)
     keys = {g["key"] for g in body["gaps"]}
-    assert keys == {"project", "skill", "note", "import", "path", "server"}
+    assert keys == {"project", "skill", "note", "import", "path"}
     assert not (workspace_root / "AGENTS.md").exists()
 
 
@@ -50,7 +50,7 @@ def test_set_up_writes_the_project_and_answers_ready(
     assert (body["ready"], body["gaps"]) == (True, [])
     assert projects.added == [(str(workspace_root), body["title"])]
     env = json.loads((workspace_root / ".claude" / "settings.json").read_bytes())["env"]
-    assert env["ETSY_LISTINGS_SERVER"] == "http://127.0.0.1:80", "the test server's own port"
+    assert "ETSY_LISTINGS_SERVER" not in env
     assert str(tmp_path) in env["PATH"]
     assert client.get(STATUS).json()["ready"] is True
 

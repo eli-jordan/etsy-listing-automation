@@ -11,7 +11,7 @@ The same skill runs headless, started by the app, and interactively when the sel
 
 ## Start
 
-1. Read the brief: `Job`, `Run` (`<receipt>-<n>`, or `samples-<listing>-<n>` for a samples run), `Notes`.
+1. Read the brief: `Job`, `Run` (`<receipt>-<n>`, or `samples-<listing>-<n>` for a samples run), `Notes`, and the lines after it that name REPO, the etsy-listings checkout of the server that started the run, and that server. Run every `etsy-listings` command in this skill the way those lines say (`uv run --project "REPO" etsy-listings …`, and `--server <address>` on each `etsy-listings design` command), so a run started from a branch uses that branch's code and server. Without those lines, use `etsy-listings` as it is.
 2. Run `etsy-listings design context RUN`. It prints JSON:
    - `order`: the variant, `answers` (keyed by question id; a photo answer is a path inside the order folder), `versions`, `current_version`;
    - `custom`: the listing's `brief` (the look, with `{placeholders}`), `questions` (each `fills` one placeholder), `proofs` (one model per proof), `style_reference`;
@@ -23,7 +23,7 @@ Done when you know the job, the answers and every path you need.
 
 ## The helper and the budget
 
-`kie_designs.py` is `uv run --project REPO python REPO/.claude/skills/custom-order-design/kie_designs.py`, where REPO is the etsy-listings repo. In a workspace's T3 project, the workspace's `AGENTS.md` names it (Admin → Custom designs → Set up writes that note), and the project's `.claude/skills` only links to the repo's skill, so the workspace itself is never REPO. In the repo, REPO is the folder that holds this skill's `.claude` folder. Its `--help` lists the commands. RUN below is `paths.run`.
+`kie_designs.py` is `uv run --project REPO python REPO/.claude/skills/custom-order-design/kie_designs.py`, where REPO is the etsy-listings checkout the brief names. A session without such a brief in a workspace's T3 project uses the checkout the workspace's `.claude/skills/custom-order-design` links to; the workspace itself is never REPO. In the repo, REPO is the folder that holds this skill's `.claude` folder. Its `--help` lists the commands. RUN below is `paths.run`.
 
 Every generation goes through it, because it keeps the run's ledger (`ledger.jsonl` in RUN): it reserves each generation first and refuses one that would pass `max_generations` or `max_spend` or use a model outside `allowed_models`. It charges each generation the price the app wrote in the budget's `model_costs`. A refusal means the budget is spent: stop generating and finish with what you have. There is no other stop signal; the app's timeout is the backstop.
 

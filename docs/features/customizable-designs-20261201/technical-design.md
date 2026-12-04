@@ -202,8 +202,8 @@ dropped; a save that names them is refused.
 **The T3 project on the page.** `t3` has no `project list`, so the card shows the workspace
 root and the shop's name, and asks `t3 thread list --project <root> --json`, which exits 1
 with "No T3 Code project matches" when no project holds the root. That is a gap **Set up**
-fixes with `t3 project add <root> --title <shop name>`, beside the skill link, the repo note
-and `.claude/settings.json`'s env (`GET /api/admin/settings/t3-project`, `POST …/set-up`).
+fixes with `t3 project add <root> --title <shop name>`, beside the skill link, the design
+runs note and `.claude/settings.json`'s env (`GET /api/admin/settings/t3-project`, `POST …/set-up`).
 A `design_runs.t3_project` that `t3` doesn't know is a gap for the seller.
 
 **Provider balances.** The app can't read Kittl. `kie_designs.py order` records what it saw
@@ -283,19 +283,35 @@ read the order folder directly; it writes only through the app.
 ### The T3 project's setup
 
 A run in the workspace's T3 project needs four things the workspace doesn't
-have by itself (the local real-T3 run, PR #304): the skill, a note naming the
-etsy-listings repo (the skill's helper runs `uv run --project REPO`), `PATH`
-holding `etsy-listings` and `t3`, and the app's address for the design CLI,
-which otherwise calls `localhost:8000`. Admin → Custom designs shows beside the
+have by itself (the local real-T3 run, PR #304): the skill, the etsy-listings
+checkout (the skill's helper runs `uv run --project REPO`), `etsy-listings` and
+`t3`, and the app's address for the design CLI, which otherwise calls
+`localhost:8000`.
+
+The checkout and the address belong to the run, not the workspace: a seller
+working on a branch runs that branch's server, often on another port, against
+the same workspace. So each run's thread gets, after its brief, the checkout of
+the server that started it as REPO, `uv run --project "REPO" etsy-listings` as
+the way to run the CLI, and `--server <that server>` for each `etsy-listings
+design` command (`run_host_words`). `etsy-listings ui` sets
+`ETSY_LISTINGS_SERVER` in its own process to its own address for this. A run
+the main server starts uses the main checkout; one a worktree's server starts
+uses the worktree's code.
+
+The rest is the same from any checkout. Admin → Custom designs shows beside the
 T3 project field whether the project is ready, lists what is missing, and
 **Set up** writes it (`core/application/orders/t3_project.py`):
 
 | What | Where |
 |---|---|
-| The skill | `.claude/skills/custom-order-design`, a directory junction to the repo's skill |
-| The repo note | A marked block in the workspace's `AGENTS.md`, rewritten in place when the repo moves; `CLAUDE.md` gets an `@AGENTS.md` import |
-| `PATH` | `.claude/settings.json` `env.PATH`: the folders holding `etsy-listings` and `t3`, then the app's own `PATH` |
-| The app's address | `.claude/settings.json` `env.ETSY_LISTINGS_SERVER`, `http://127.0.0.1:<the app's port>` |
+| The skill | `.claude/skills/custom-order-design`, a directory junction to the repo's skill. Sessions read the skill from the workspace, whichever server started them |
+| The design runs note | A marked block in the workspace's `AGENTS.md`, saying the brief names REPO and the server; `CLAUDE.md` gets an `@AGENTS.md` import |
+| `PATH` | `.claude/settings.json` `env.PATH`: the folder holding `t3`, then the app's own `PATH` without its checkout's folders or any folder holding `etsy-listings` |
+
+A `settings.json` that still pins one checkout's `etsy-listings` on `PATH`, or
+`ETSY_LISTINGS_SERVER`, is a gap Set up removes. A session the seller opens
+without a brief uses the checkout the skill link points to, and the CLI's
+default address.
 
 The note lives in `AGENTS.md`, which Codex reads, and `CLAUDE.md` only imports
 it, because T3's Claude sessions read `CLAUDE.md` and never `AGENTS.md`.

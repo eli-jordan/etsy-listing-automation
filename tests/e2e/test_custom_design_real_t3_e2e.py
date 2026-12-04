@@ -30,7 +30,7 @@ import pytest
 import yaml
 
 from etsy_listings.core.ai.host import LocalCliHost
-from etsy_listings.core.application.orders.t3_project import AgentHost, set_up
+from etsy_listings.core.application.orders.t3_project import SERVER_VAR, AgentHost, set_up
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import ProductionPartner, ReturnPolicy, ShippingProfile
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
@@ -102,17 +102,12 @@ def _t3(*args: str) -> str:
     return done.stdout
 
 
-def _project_settings(root: Path, server: str, kie: str) -> None:
-    """The project as Admin's Set up writes it (the skill link, the repo note, ``PATH`` with
-    the repo's ``etsy-listings`` and ``t3``, the server), plus the test's fake Kie, a fake
-    key and this workspace."""
+def _project_settings(root: Path, kie: str) -> None:
+    """The project as Admin's Set up writes it (the skill link, the design runs note, ``PATH``
+    with ``t3``), plus the test's fake Kie, a fake key and this workspace. The briefs name
+    this checkout and the served app."""
     (root / "AGENTS.md").write_bytes(PROJECT_NOTE)
-    host = AgentHost(
-        repo=REPO,
-        command_dirs={"etsy-listings": REPO / ".venv" / "Scripts", "t3": T3_BIN},
-        server_url=server,
-        path=os.environ["PATH"],
-    )
+    host = AgentHost(repo=REPO, command_dirs={"t3": T3_BIN}, path=os.environ["PATH"])
     state = set_up(root, host)
     assert state.ready, state.gaps
     path = root / ".claude" / "settings.json"
@@ -203,7 +198,9 @@ def real_t3(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[RealT3]
                 workspace, clients, etsy, receipt=RECEIPT, extension_dir=extension_folder(tmp_path)
             )
             with serve(app.app, name="real-T3 app") as server:
-                _project_settings(root, server, kie_url)
+                # As `etsy-listings ui` does: the briefs name the server that starts the runs.
+                monkeypatch.setenv(SERVER_VAR, server)
+                _project_settings(root, kie_url)
                 yield RealT3(app, record, {})
         finally:
             _t3("project", "remove", project.group(1), "--force")

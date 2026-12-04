@@ -9,10 +9,12 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.orders.t3_project import (
+    NOTE_TEXT,
+    SERVER_VAR,
     AgentHost,
     agent_host,
     check,
-    note_text,
+    run_host_words,
     set_up,
 )
 from etsy_listings.core.clients.t3 import T3Projects
@@ -42,8 +44,7 @@ def root(tmp_path: Path) -> Path:
 def _host(repo: Path | None, tmp_path: Path, **changes: object) -> AgentHost:
     fields: dict[str, object] = {
         "repo": repo,
-        "command_dirs": {"etsy-listings": tmp_path / "venv" / "Scripts", "t3": tmp_path / "t3"},
-        "server_url": SERVER,
+        "command_dirs": {"t3": tmp_path / "t3"},
         "path": os.pathsep.join([str(tmp_path / "system"), str(tmp_path / "t3")]),
     }
     fields.update(changes)
@@ -60,19 +61,12 @@ def test_a_new_workspace_lacks_everything_and_check_writes_nothing(
     state = check(root, _host(repo, tmp_path))
 
     assert not state.ready
-    assert sorted(g.key for g in state.gaps) == [
-        "import",
-        "note",
-        "path",
-        "path",
-        "server",
-        "skill",
-    ]
+    assert sorted(g.key for g in state.gaps) == ["import", "note", "path", "skill"]
     assert all(g.fixable for g in state.gaps)
     assert sorted(p.name for p in root.iterdir()) == ["shop.yaml"]
 
 
-def test_set_up_links_the_skill_names_the_repo_and_sets_path_and_the_server(
+def test_set_up_links_the_skill_writes_the_note_and_puts_t3_on_path(
     root: Path, repo: Path, tmp_path: Path
 ) -> None:
     host = _host(repo, tmp_path)
@@ -82,17 +76,76 @@ def test_set_up_links_the_skill_names_the_repo_and_sets_path_and_the_server(
     assert state.ready, state.gaps
     assert (root / ".claude" / "skills" / "custom-order-design" / "SKILL.md").is_file()
     agents = (root / "AGENTS.md").read_bytes().decode()
-    assert agents == note_text(repo)
-    assert f"`{repo}`" in agents
+    assert agents == NOTE_TEXT
+    assert str(repo) not in agents, "the brief names the checkout, not the workspace"
     assert (root / "CLAUDE.md").read_bytes() == b"@AGENTS.md\n"
     env = _env(root)
-    assert env["ETSY_LISTINGS_SERVER"] == SERVER
-    path = env["PATH"].split(os.pathsep)
-    assert path == [
-        str(tmp_path / "venv" / "Scripts"),
-        str(tmp_path / "t3"),
-        str(tmp_path / "system"),
-    ]
+    assert SERVER_VAR not in env
+    assert env["PATH"].split(os.pathsep) == [str(tmp_path / "t3"), str(tmp_path / "system")]
+
+
+def test_set_up_from_another_checkout_writes_the_same_files(
+    root: Path, repo: Path, tmp_path: Path
+) -> None:
+    set_up(root, _host(repo, tmp_path))
+    written = {
+        n: (root / n).read_bytes() for n in ("AGENTS.md", "CLAUDE.md", ".claude/settings.json")
+    }
+    worktree = tmp_path / "worktree"
+    (worktree / ".claude" / "skills").mkdir(parents=True)
+    (worktree / ".venv" / "Scripts").mkdir(parents=True)
+    (worktree / ".venv" / "Scripts" / "etsy-listings.exe").write_bytes(b"")
+    path = os.pathsep.join([str(worktree / ".venv" / "Scripts"), str(tmp_path / "system")])
+
+    state = set_up(root, _host(worktree, tmp_path, path=path))
+
+    assert state.ready, state.gaps
+    assert {n: (root / n).read_bytes() for n in written} == written
+
+
+def test_a_pinned_checkout_and_server_are_gaps_set_up_removes(
+    root: Path, repo: Path, tmp_path: Path
+) -> None:
+    scripts = tmp_path / "old-checkout" / ".venv" / "Scripts"
+    scripts.mkdir(parents=True)
+    (scripts / "etsy-listings").write_bytes(b"")
+    (scripts / "etsy-listings.exe").write_bytes(b"")
+    (root / ".claude").mkdir()
+    pinned = {SERVER_VAR: SERVER, "PATH": os.pathsep.join([str(scripts), str(tmp_path / "t3")])}
+    (root / ".claude" / "settings.json").write_bytes(json.dumps({"env": pinned}).encode())
+    host = _host(repo, tmp_path, path=os.pathsep.join([str(scripts), str(tmp_path / "system")]))
+
+    gaps = {g.message for g in check(root, host).gaps if g.key in {"path", "server"}}
+    assert gaps == {
+        ".claude/settings.json pins one checkout's etsy-listings on PATH.",
+        f".claude/settings.json pins {SERVER_VAR} to one server.",
+    }
+
+    set_up(root, host)
+
+    env = _env(root)
+    assert SERVER_VAR not in env
+    assert str(scripts) not in env["PATH"].split(os.pathsep)
+
+
+def test_the_brief_names_the_checkout_and_the_server_that_started_the_run(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(SERVER_VAR, "http://127.0.0.1:8123")
+
+    words = run_host_words(repo)
+
+    assert f"REPO: `{repo}`" in words
+    assert f'`uv run --project "{repo}" etsy-listings`' in words
+    assert "`--server http://127.0.0.1:8123`" in words
+
+
+def test_without_its_own_address_the_brief_leaves_the_server_to_the_default(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv(SERVER_VAR, raising=False)
+
+    assert "--server" not in run_host_words(repo)
 
 
 def test_set_up_keeps_what_the_files_already_hold(root: Path, repo: Path, tmp_path: Path) -> None:
@@ -121,24 +174,21 @@ def test_files_are_written_with_lf_line_endings(root: Path, repo: Path, tmp_path
         assert b"\r" not in (root / name).read_bytes(), name
 
 
-def test_a_moved_repo_rewrites_the_note_in_place(root: Path, repo: Path, tmp_path: Path) -> None:
-    old = tmp_path / "old-repo"
-    (root / "AGENTS.md").write_bytes(f"# Notes\n\n{note_text(old)}\nAfter.\n".encode())
+def test_a_note_naming_one_checkout_is_rewritten_in_place(
+    root: Path, repo: Path, tmp_path: Path
+) -> None:
+    old = (
+        "<!-- etsy-listings: design runs -->\n## Design runs\n\nThe etsy-listings repo, REPO for "
+        f"the custom-order-design skill's helper, is `{tmp_path / 'old-repo'}`.\n"
+        "<!-- /etsy-listings: design runs -->\n"
+    )
+    (root / "AGENTS.md").write_bytes(f"# Notes\n\n{old}\nAfter.\n".encode())
 
     state = set_up(root, _host(repo, tmp_path))
 
     agents = (root / "AGENTS.md").read_bytes().decode()
     assert state.ready
-    assert str(old) not in agents
-    assert agents == f"# Notes\n\n{note_text(repo)}After.\n"
-
-
-def test_another_port_is_the_only_gap_after_set_up(root: Path, repo: Path, tmp_path: Path) -> None:
-    set_up(root, _host(repo, tmp_path))
-
-    moved = check(root, _host(repo, tmp_path, server_url="http://127.0.0.1:8123"))
-
-    assert [g.key for g in moved.gaps] == ["server"]
+    assert agents == f"# Notes\n\n{NOTE_TEXT}After.\n"
 
 
 def test_an_unreadable_settings_file_is_left_for_the_seller(
@@ -155,14 +205,14 @@ def test_an_unreadable_settings_file_is_left_for_the_seller(
 
 
 def test_what_the_app_cant_find_is_not_fixable(root: Path, tmp_path: Path) -> None:
-    host = _host(None, tmp_path, command_dirs={"etsy-listings": tmp_path, "t3": None})
+    host = _host(None, tmp_path, command_dirs={"t3": None})
 
     state = set_up(root, host)
 
     unfixable = {g.key: g.message for g in state.gaps if not g.fixable}
     assert set(unfixable) == {"repo", "command:t3"}
     assert unfixable["command:t3"] == "The app can't find t3."
-    assert not (root / "AGENTS.md").exists(), "no repo to name"
+    assert not (root / ".claude" / "skills").exists(), "no checkout to link"
 
 
 def test_a_skill_folder_without_its_skill_is_not_overwritten(
@@ -176,16 +226,14 @@ def test_a_skill_folder_without_its_skill_is_not_overwritten(
     assert (gap.key, gap.fixable) == ("skill", False)
 
 
-def test_the_running_app_finds_its_checkout_its_commands_and_t3(tmp_path: Path) -> None:
+def test_the_running_app_finds_its_checkout_and_t3(tmp_path: Path) -> None:
     t3 = tmp_path / "t3bin" / "t3.cmd"
 
-    host = agent_host(ScriptedCliHost(installed={"t3": str(t3)}), server_url=SERVER)
+    host = agent_host(ScriptedCliHost(installed={"t3": str(t3)}))
 
     assert host.repo is not None
     assert (host.repo / ".claude" / "skills" / "custom-order-design" / "SKILL.md").is_file()
-    assert host.command_dirs["t3"] == t3.parent
-    assert host.command_dirs["etsy-listings"] is not None
-    assert host.server_url == SERVER
+    assert host.command_dirs == {"t3": t3.parent}
 
 
 def _with_projects(

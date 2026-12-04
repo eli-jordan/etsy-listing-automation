@@ -14899,7 +14899,7 @@
     },
     "/api/admin/settings/t3-project": {
       "get": {
-        "description": "Whether T3 Code has a project for the workspace, and whether it lets design runs find\nthe skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app.",
+        "description": "Whether T3 Code has a project for the workspace, and whether it lets design runs find\nthe skill and the ``t3`` command. Each run's brief names the repo and this app.",
         "operationId": "t3_project_status_api_admin_settings_t3_project_get",
         "responses": {
           "200": {
@@ -14921,7 +14921,7 @@
     },
     "/api/admin/settings/t3-project/set-up": {
       "post": {
-        "description": "Write what the T3 project lacks and can be written: the project itself (``t3 project\nadd`` with the shop's name), the skill link, the repo note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and\nserver address. Answers what is still missing.",
+        "description": "Write what the T3 project lacks and can be written: the project itself (``t3 project\nadd`` with the shop's name), the skill link, the design runs note in\n``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH``, with\nno checkout's ``etsy-listings`` or server address pinned. Answers what is still missing.",
         "operationId": "set_up_t3_project_api_admin_settings_t3_project_set_up_post",
         "responses": {
           "200": {
