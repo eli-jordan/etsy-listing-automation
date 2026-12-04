@@ -95,8 +95,8 @@ def test_the_design_editor_runs_an_edit_and_its_version_becomes_current(
     editor.get_by_role("button", name="Run design agent").click()
 
     editor.get_by_role("status", name="Design agent working").wait_for()
-    # The Next card behind the editor offers the running run's session once the app finds its
-    # thread; the open dialog leaves the page inert, so it's found by CSS, not by role.
+    # The Next card behind the editor links the order's thread once the run's turn is in it;
+    # the open dialog leaves the page inert, so it's found by CSS, not by role.
     session = page.locator(".ox-next a", has_text="Open agent session")
     session.wait_for(state="attached", timeout=20_000)
     assert session.get_attribute("href") == LINK

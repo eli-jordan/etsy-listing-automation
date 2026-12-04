@@ -11,7 +11,7 @@ import {
   makeExtraRevision,
   printAnyway,
   retryOrder,
-  startPrintFileSession,
+  startPrintFileRun,
   supplyPrintFile,
   type NextAction,
   type OrderPage,
@@ -146,7 +146,7 @@ export function NextCard({
           <CheckIcon weight="bold" aria-hidden="true" /> {note}
         </p>
       )}
-      <RunningSessions page={page} />
+      <AgentSession page={page} />
       <ResumedRuns page={page} act={act} />
       {page.presentation.next.print_file && (
         <PrintFileFixes
@@ -164,26 +164,23 @@ export function NextCard({
   );
 }
 
-/** A design run still working whose T3 thread the app has found: the seller can open its
- * session before it ends. Its timeline entry, with the same link, comes once it ends. */
-function RunningSessions({ page }: { page: OrderPage }) {
-  const running = page.runs.filter((run) => run.state === "running" && run.link);
-  if (running.length === 0) return null;
+/** The order's one T3 thread, once its first agent job started it: every job goes into it,
+ * and the seller asks the agent there for anything else. */
+function AgentSession({ page }: { page: OrderPage }) {
+  const link = page.thread?.link;
+  if (!link) return null;
   return (
-    <div className="ox-next__actions" aria-label="Running design agent">
-      {running.map((run) => (
-        <a
-          key={run.id}
-          className="btn btn-secondary"
-          href={run.link ?? undefined}
-          target="_blank"
-          rel="noreferrer"
-          title={`Opens design run ${run.id}'s T3 thread while it works`}
-        >
-          <ArrowSquareOutIcon aria-hidden="true" />
-          {running.length > 1 ? `Open agent session (${run.job})` : "Open agent session"}
-        </a>
-      ))}
+    <div className="ox-next__actions" aria-label="Design agent">
+      <a
+        className="btn btn-secondary"
+        href={link}
+        target="_blank"
+        rel="noreferrer"
+        title="Opens this order's T3 thread, where its design agent works"
+      >
+        <ArrowSquareOutIcon aria-hidden="true" />
+        Open agent session
+      </a>
     </div>
   );
 }
@@ -239,9 +236,9 @@ function PrintFileFixes({
   const supply = (file: File | undefined) => {
     if (file) run(() => supplyPrintFile(receipt, file));
   };
-  const session = page.runs
-    .filter((r) => r.job === "print-file" && r.state === "interactive")
-    .at(-1);
+  const fixing = page.runs.some(
+    (r) => r.job === "print-file" && ["queued", "running", "asking"].includes(r.state),
+  );
   return (
     <div className="ox-next__actions" aria-label="Fix the print file">
       <input
@@ -263,20 +260,15 @@ function PrintFileFixes({
       >
         Supply a print file
       </button>
-      {session?.link ? (
-        <a className="btn btn-secondary" href={session.link} target="_blank" rel="noreferrer">
-          Open agent session
-        </a>
-      ) : (
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={busy}
-          onClick={() => run(() => startPrintFileSession(receipt))}
-        >
-          Fix with an agent
-        </button>
-      )}
+      <button
+        type="button"
+        className="btn btn-secondary"
+        disabled={busy || fixing}
+        onClick={() => run(() => startPrintFileRun(receipt))}
+        title="Sends a job into the order's T3 thread to make a print file that passes"
+      >
+        {fixing ? "Agent fixing the print file…" : "Fix with an agent"}
+      </button>
       {problems.length > 0 && (
         <button
           type="button"

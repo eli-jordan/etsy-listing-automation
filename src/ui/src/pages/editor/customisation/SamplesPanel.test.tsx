@@ -65,7 +65,7 @@ const sample = (id: string, label: string, over: Partial<Sample> = {}): Sample =
 });
 
 function pageOf(samples: Sample[], over: Partial<SamplesPage> = {}): SamplesPage {
-  return { samples, run: null, session: null, max_spend: "0.60", ...over };
+  return { samples, run: null, thread: null, max_spend: "0.60", ...over };
 }
 
 /** The proof mockup's template, `folded`, with a photo in each of `colours`. */
@@ -321,37 +321,28 @@ describe("the run bar", () => {
     expect(screen.getByRole("button", { name: "Generating…" })).toBeDisabled();
   });
 
-  it("Agent session links the last run's thread", async () => {
+  it("Agent session is a plain link to the listing's thread once it exists", async () => {
     renderPanel(
       pageOf([sample("s1", "Golden")], {
-        session: {
-          id: "samples-western-pet-tee-1",
-          listing: "western-pet-tee",
-          job: "samples",
-          notes: "",
-          state: "finished",
-          queued_at: AT,
-          started_at: AT,
-          ended_at: AT,
-          thread_id: "t",
-          link: "https://app.t3.codes/threads/t",
-          versions: [],
-          log: [],
-          summary: null,
-          spend: null,
-          error: null,
-        },
+        thread: { thread_id: "t", link: "https://app.t3.codes/threads/t", started_at: AT },
       }),
     );
 
     const link = await screen.findByRole("link", { name: /Agent session/ });
     expect(link).toHaveAttribute("href", "https://app.t3.codes/threads/t");
-    expect(link.getAttribute("title")).toMatch(/^Last run /);
   });
 
-  it("Agent session links the working run's thread once the app has found it", async () => {
+  it("Agent session isn't offered before the listing has a thread", async () => {
+    renderPanel(pageOf([sample("s1", "Golden")]));
+
+    expect(await screen.findByRole("button", { name: "Generate" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Agent session/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Agent session/ })).not.toBeInTheDocument();
+  });
+
+  it("Agent session shows once the working run's turn has started the thread", async () => {
     const working = {
-      id: "samples-western-pet-tee-2",
+      id: "samples-western-pet-tee-1",
       listing: "western-pet-tee",
       job: "samples" as const,
       notes: "",
@@ -367,17 +358,11 @@ describe("the run bar", () => {
       spend: null,
       error: null,
     };
-    const older = { ...working, id: "samples-western-pet-tee-1", state: "finished" as const };
-    const session = { ...older, thread_id: "old", link: "https://app.t3.codes/threads/old" };
+    const thread = { thread_id: "t2", link: "https://app.t3.codes/threads/t2", started_at: AT };
     const list = vi
       .spyOn(samplesApi, "listSamples")
-      .mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working, session }))
-      .mockResolvedValue(
-        pageOf([sample("s1", "Golden")], {
-          run: { ...working, thread_id: "t2", link: "https://app.t3.codes/threads/t2" },
-          session,
-        }),
-      );
+      .mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working }))
+      .mockResolvedValue(pageOf([sample("s1", "Golden")], { run: working, thread }));
     render(<SamplesPanel listing="western-pet-tee" custom={custom()} colours={["ivory"]} />);
 
     expect(await screen.findByText("1 × 2 proofs")).toBeInTheDocument();

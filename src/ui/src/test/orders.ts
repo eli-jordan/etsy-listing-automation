@@ -154,6 +154,7 @@ export function orderPage(
     entries: [],
     change_request: "",
     runs: [],
+    thread: null,
     editor: {
       models: [
         { id: "nano-banana-2.1", cost: "0.03" },

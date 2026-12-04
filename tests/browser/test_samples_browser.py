@@ -148,7 +148,7 @@ def test_a_sample_added_then_generated_shows_its_proofs(
     strip.get_by_role("option", name="Golden, BISCUIT").get_by_text("Not run").wait_for()
     dock.get_by_role("button", name="Generate").click()
     dock.get_by_role("status").filter(has_text="1 × 2 proofs").wait_for()
-    # Once the app finds the run's T3 thread, its session opens while the run works.
+    # Once the run's turn has started the listing's T3 thread, Agent session links it.
     session = dock.get_by_role("link", name="Agent session")
     session.wait_for(timeout=20_000)
     assert session.get_attribute("href") == LINK

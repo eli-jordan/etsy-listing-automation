@@ -75,14 +75,6 @@ export async function generateSamples(listing: string, maxSpend: string): Promis
   );
 }
 
-/** **Agent session** before any run has a thread: opens one in T3 Code. */
-export async function openSamplesSession(listing: string): Promise<SamplesPage> {
-  return page(
-    await api.POST("/api/listings/{name}/samples/sessions", path(listing)),
-    "Could not open an agent session",
-  );
-}
-
 /** Whether a run holds Generate back: the panel shows it working. */
 export function isWorking(run: SampleRun | null): boolean {
   return run?.state === "queued" || run?.state === "running";

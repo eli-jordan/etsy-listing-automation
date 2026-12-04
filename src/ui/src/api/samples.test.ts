@@ -12,7 +12,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const PAGE: SamplesPage = { samples: [], run: null, session: null, max_spend: "0.60" };
+const PAGE: SamplesPage = { samples: [], run: null, thread: null, max_spend: "0.60" };
 const ok = (data: unknown) =>
   ({ data, error: undefined, response: new Response(null, { status: 200 }) }) as never;
 

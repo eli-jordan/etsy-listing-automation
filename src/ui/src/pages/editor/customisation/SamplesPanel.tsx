@@ -15,7 +15,6 @@ import {
   generateSamples,
   isWorking,
   listSamples,
-  openSamplesSession,
   removeSample,
   sampleFileUrl,
   saveSample,
@@ -121,13 +120,6 @@ export function SamplesPanel({
           onMaxSpend={setMaxSpend}
           starting={starting}
           onGenerate={() => generate(maxSpend ?? page.max_spend)}
-          onSession={() =>
-            void act(async () => {
-              const opened = await openSamplesSession(listing);
-              if (opened.session?.link) window.open(opened.session.link, "_blank", "noopener");
-              return opened;
-            })
-          }
         />
       )}
     </div>
@@ -273,7 +265,6 @@ function RunBar({
   onMaxSpend,
   starting,
   onGenerate,
-  onSession,
 }: {
   page: SamplesPage;
   proofs: number;
@@ -281,7 +272,6 @@ function RunBar({
   onMaxSpend: (value: string) => void;
   starting: boolean;
   onGenerate: () => void;
-  onSession: () => void;
 }) {
   const working = isWorking(page.run);
   const count = page.samples.length;
@@ -297,26 +287,22 @@ function RunBar({
         <PlayIcon weight="fill" aria-hidden="true" />
         {working ? "Generating…" : "Generate"}
       </button>
-      {working ? (
-        <>
-          <span className="ls-busy" role="status">
-            <span className="ls-busy__dot" aria-hidden="true" />
-            {count} × {proofs} proofs
-          </span>
-          {page.run?.link && (
-            <a
-              className="le-link"
-              href={page.run.link}
-              target="_blank"
-              rel="noreferrer"
-              title="Opens this run's T3 thread while it works"
-            >
-              Agent session <ArrowSquareOutIcon aria-hidden="true" />
-            </a>
-          )}
-        </>
-      ) : (
-        <SessionLink session={page.session} disabled={count === 0} onOpen={onSession} />
+      {working && (
+        <span className="ls-busy" role="status">
+          <span className="ls-busy__dot" aria-hidden="true" />
+          {count} × {proofs} proofs
+        </span>
+      )}
+      {page.thread?.link && (
+        <a
+          className="le-link"
+          href={page.thread.link}
+          target="_blank"
+          rel="noreferrer"
+          title="Opens the listing's T3 thread, which every Generate goes into"
+        >
+          Agent session <ArrowSquareOutIcon aria-hidden="true" />
+        </a>
       )}
       <label className="le-budget" title="The run stops here, retries for failed checks included">
         max $
@@ -329,41 +315,6 @@ function RunBar({
         />
       </label>
     </div>
-  );
-}
-
-/** The last run's T3 thread; before any run has one, a button that opens a session. */
-function SessionLink({
-  session,
-  disabled,
-  onOpen,
-}: {
-  session: SamplesPage["session"];
-  disabled: boolean;
-  onOpen: () => void;
-}) {
-  if (session?.link)
-    return (
-      <a
-        className="le-link"
-        href={session.link}
-        target="_blank"
-        rel="noreferrer"
-        title={`Last run ${ranAt(session.ended_at ?? session.queued_at)}. Opens its T3 thread`}
-      >
-        Agent session <ArrowSquareOutIcon aria-hidden="true" />
-      </a>
-    );
-  return (
-    <button
-      type="button"
-      className="le-link"
-      disabled={disabled}
-      onClick={onOpen}
-      title="Opens the design skill on these samples in T3 Code"
-    >
-      Agent session <ArrowSquareOutIcon aria-hidden="true" />
-    </button>
   );
 }
 
@@ -615,10 +566,6 @@ function photoOf(s: Sample, custom: CustomListing): string | undefined {
 function textAnswers(s: Sample, custom: CustomListing): Record<string, string> {
   const photos = new Set(custom.questions.filter((q) => q.type === "photo").map((q) => q.id));
   return Object.fromEntries(Object.entries(s.answers).filter(([id]) => !photos.has(id)));
-}
-
-function ranAt(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** Removing a sample a gallery image prints leaves that image without one: the deploy then
