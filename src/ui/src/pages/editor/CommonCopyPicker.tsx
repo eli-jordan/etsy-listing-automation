@@ -14,8 +14,6 @@ export interface CopyItem {
   group?: string;
   /** A short tag after the title, such as "Shop default". */
   tag?: string;
-  /** What uses it, such as "3 listings". */
-  note?: string;
 }
 
 /** The choice that is no file: text kept with the listing itself. */
@@ -53,7 +51,8 @@ export function CommonCopyPicker({
   searchLabel: string;
   listLabel: string;
   showSummaries?: boolean;
-  /** The trigger shows an icon and the file's path and note, not only its title. */
+  /** The trigger shows an icon and the file's path, not only its title, and the menu checks
+   * the chosen item. */
   detailedTrigger?: boolean;
   /** A last action under the list, such as making a new file from the current text. */
   create?: { label: string; onCreate: () => void };
@@ -150,6 +149,7 @@ export function CommonCopyPicker({
                 item={item}
                 heading={item.group !== undefined && item.group !== matches[index - 1]?.group}
                 selected={value === item.ref}
+                checked={detailedTrigger && value === item.ref}
                 showSummary={showSummaries}
                 onChoose={() => choose(item.ref)}
               />
@@ -198,8 +198,7 @@ function TriggerLabel({
 }) {
   if (!detailed) return <span>{value === null ? own.title : (selected?.title ?? value)}</span>;
   const title = value === null ? own.title : (selected?.title ?? value);
-  const meta =
-    value === null ? own.meta : [value, selected?.note].filter((part) => part).join(" · ");
+  const meta = value === null ? own.meta : value;
   return (
     <>
       {value === null ? <PencilSimpleLineIcon size={16} /> : <FileTextIcon size={16} />}
@@ -214,12 +213,14 @@ function Option({
   item,
   heading,
   selected,
+  checked,
   showSummary,
   onChoose,
 }: {
   item: CopyItem;
   heading: boolean;
   selected: boolean;
+  checked: boolean;
   showSummary: boolean;
   onChoose: () => void;
 }) {
@@ -239,8 +240,7 @@ function Option({
         <span className="bm-opt__top">
           <strong>{item.title}</strong>
           {item.tag && <span className="tag tag-neutral">{item.tag}</span>}
-          {item.note && <span className="bm-opt__used">{item.note}</span>}
-          {selected && item.note !== undefined && <CheckIcon size={14} />}
+          {checked && <CheckIcon size={14} />}
         </span>
         {showSummary && item.summary && <span className="bm-opt__summary">{item.summary}</span>}
         <span id={pathId} className="description-source-picker__path">

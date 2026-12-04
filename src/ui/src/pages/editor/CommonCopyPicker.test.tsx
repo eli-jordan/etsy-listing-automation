@@ -46,12 +46,11 @@ describe("CommonCopyPicker's groups and actions", () => {
       title: "Proof",
       group: "Messages",
       tag: "Shop default",
-      note: "6 listings",
     },
     { ref: "common-copy/care.md", title: "Care", summary: "Wash cold", group: "Snippets" },
   ];
 
-  it("heads each group once and shows a file's tag, note and summary", () => {
+  it("heads each group once and shows a file's tag and summary", () => {
     render(
       <CommonCopyPicker
         value="common-copy/proof.md"
@@ -64,15 +63,12 @@ describe("CommonCopyPicker's groups and actions", () => {
         onSelect={() => undefined}
       />,
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: /Proof common-copy\/proof\.md · 6 listings/ }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Proof common-copy\/proof\.md/ }));
 
     expect(screen.getByText("Messages")).toBeInTheDocument();
     expect(screen.getByText("Snippets")).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Proof" })).toHaveTextContent(
-      "Shop default6 listings",
-    );
+    expect(screen.getByRole("option", { name: "Proof" })).toHaveTextContent("Shop default");
+    expect(screen.getByRole("option", { name: "Proof" })).not.toHaveTextContent("listing");
     expect(screen.getByText("Wash cold")).toBeInTheDocument();
   });
 

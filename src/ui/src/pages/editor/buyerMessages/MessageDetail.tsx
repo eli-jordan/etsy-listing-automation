@@ -91,7 +91,6 @@ export function MessageDetail({
             kind,
             source.kind === "file" ? source.ref : null,
             info.default_ref,
-            messages.usage,
           )}
           own={OWN_TEXT}
           onSelect={(ref) => {

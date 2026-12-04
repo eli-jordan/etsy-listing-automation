@@ -51,11 +51,6 @@ export function usedBy(file: MessageFile, usedHere: boolean): number {
   return file.used_by_others + (usedHere ? 1 : 0);
 }
 
-export function usedByText(count: number): string {
-  if (count === 0) return "Not used yet";
-  return count === 1 ? "Only this listing" : `${count} listings`;
-}
-
 /** The picker's options: the files written for `kind` (their targets name it), and the
  * file the message uses now if it isn't one of them. */
 export function pickerItems(
@@ -63,7 +58,6 @@ export function pickerItems(
   kind: MessageKind,
   current: string | null,
   defaultRef: string,
-  usage: (file: MessageFile) => number,
 ): CopyItem[] {
   return files
     .filter((file) => file.kinds.includes(kind) || file.ref === current)
@@ -72,7 +66,6 @@ export function pickerItems(
       title: file.title,
       summary: file.summary,
       group: "Common copy: buyer messages",
-      note: usedByText(usage(file)),
       ...(file.ref === defaultRef ? { tag: "Shop default" } : {}),
     }));
 }

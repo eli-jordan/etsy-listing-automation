@@ -280,7 +280,7 @@ describe("Buyer messages tab", () => {
 
     expect(
       await screen.findByRole("button", {
-        name: /buyer_messages\/proof-2\.md · Only this listing/,
+        name: /buyer_messages\/proof-2\.md/,
       }),
     ).toBeInTheDocument();
     expect(create).toHaveBeenCalledWith("western-pet-portrait", "proof", OWN_PROOF);
