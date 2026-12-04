@@ -1,0 +1,1 @@
+**A · Summary row + dialog.** The row matches the others: thumbnail, name, colour coverage, position. **Change mockup…** opens the dialog. Templates are a 4-across grid of real proofs instead of a list of names. Clicking one previews it on the right (colour chips, print size, drag to move), and nothing saves until **Use this mockup**.

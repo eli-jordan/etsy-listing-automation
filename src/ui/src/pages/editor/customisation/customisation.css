@@ -381,10 +381,6 @@
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--color-divider);
 }
-.lse-row--stack {
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-2);
-}
 .lse-row__label {
   display: flex;
   flex-direction: column;
@@ -424,17 +420,29 @@
   font-weight: var(--font-heading-weight);
   font-size: 18px;
 }
-/* The shared mockup picker sits inside a section here, so keep its preview modest. */
-/* The Images tab holds its stage at the largest picture it can show; here it fits the shirt. */
-.lse .mockup-picker .preview-stage--large {
-  height: auto;
-  min-height: 0;
+/* The proof mockup row: the template on the reference, its name and Change mockup. */
+.lse-mock-sum {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
 }
-.lse .mockup-picker .preview-stage--large img {
-  max-height: 380px;
+.lse-mock-sum__img {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  background: var(--color-neutral-200);
 }
-.lse .mockup-picker {
-  grid-template-columns: 260px minmax(0, 1fr);
+.lse-mock-sum__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.lse-mock-sum__name {
+  overflow-wrap: anywhere;
 }
 /* A narrow window, and a phone held upright: one column, the samples under the setup. */
 @media (max-width: 900px) {

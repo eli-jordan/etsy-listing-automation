@@ -114,7 +114,7 @@ describe.each([
   it("opens the picker in a full-screen sheet, and saves the template picked there", () => {
     const { last } = renderTab();
 
-    fireEvent.click(within(mockup()).getByRole("button", { name: "Change template or position" }));
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Change mockup…" }));
     const sheet = screen.getByRole("dialog", { name: "Proof mockup" });
     expect(sheet).toHaveClass("phone-screen");
     fireEvent.click(within(sheet).getByRole("button", { name: "Use porch" }));
@@ -129,7 +129,7 @@ describe.each([
     renderTab({ proof_mockup: null });
 
     expect(within(mockup()).getByText("No proof mockup yet.")).toBeInTheDocument();
-    fireEvent.click(within(mockup()).getByRole("button", { name: "Choose a template" }));
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Choose a mockup…" }));
     expect(screen.getByRole("dialog", { name: "Proof mockup" })).toBeInTheDocument();
   });
 

@@ -1,0 +1,1 @@
+**B · Inline strip.** Label pills filter one horizontal strip of proof thumbnails, and a click saves straight away, like a radio button. Templates missing some colours say so (*5 of 8 colours*). Positioning stays hidden behind **Adjust position** under the strip, so the row stays short.

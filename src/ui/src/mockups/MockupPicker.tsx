@@ -21,7 +21,7 @@ export type { MockupChoice };
  * design, *Proof mockup*; interactions, *Mockup* and *Proof mockup*). Callers
  * keep the choice and save it; the picker only previews and edits it.
  *
- * - The Customisation tab mounts it in `listing` mode for the listing's
+ * - The Customisation tab's proof mockup dialog mounts it in `listing` mode for the listing's
  *   `custom.proof_mockup`, with the colours the listing sells.
  * - The order page's Mockup dialog mounts it in `order` mode with the order's
  *   own `mockup`, the one ordered colour and the listing's `proof_mockup` as
@@ -45,6 +45,9 @@ interface Props {
   /** Why nothing may change, shown above a read-only picker: the order page passes it once
    * the buyer approved, the order was cancelled or it is blocked, as the order API refuses. */
   locked?: string | null;
+  /** Clicking a template picks it, with no Use button: the Customisation tab's dialog, whose
+   * own Use this mockup saves what was picked. */
+  selectOnClick?: boolean;
 }
 
 interface Shown {
@@ -60,6 +63,7 @@ export function MockupPicker({
   onChange: change,
   listingDefault,
   locked = null,
+  selectOnClick = false,
 }: Props) {
   const onChange = (choice: MockupChoice | null) => {
     if (locked === null) change(choice);
@@ -109,6 +113,7 @@ export function MockupPicker({
                   onToggleOpen={() => {
                     setOpen(open === t.name ? null : t.name);
                     setShown({ template: t.name, colour: shownColour(t, colours, colour) });
+                    if (selectOnClick && usable(t, colours) && chosen?.template !== t.name) use(t);
                   }}
                   badge={badges(t.name)}
                   dimmed={covered(t, colours).length === 0}
@@ -118,7 +123,7 @@ export function MockupPicker({
                     colours={colours}
                     mode={mode}
                     shown={showing?.template === t.name ? colour : null}
-                    chosen={chosen?.template === t.name}
+                    chosen={chosen?.template === t.name || selectOnClick}
                     onPreview={(c) => setShown({ template: t.name, colour: c })}
                     onUse={() => use(t)}
                   />
@@ -134,7 +139,7 @@ export function MockupPicker({
               choice={chosen?.template === summary?.name ? chosen : null}
               onChange={onChange}
               use={
-                summary === undefined || covered(summary, colours).length === 0
+                selectOnClick || summary === undefined || covered(summary, colours).length === 0
                   ? null
                   : () => use(summary)
               }
@@ -148,6 +153,12 @@ export function MockupPicker({
       </div>
     </>
   );
+}
+
+/** A template a buyer's colour can be shown on: not one photo of several colours, and with a
+ * photo in at least one of `colours`. */
+function usable(t: TemplateSummary, colours: readonly string[]): boolean {
+  return t.kind !== "multiple" && covered(t, colours).length > 0;
 }
 
 function same(a: MockupChoice, b: MockupChoice | null): boolean {
