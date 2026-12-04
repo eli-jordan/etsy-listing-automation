@@ -347,7 +347,10 @@ def test_a_classify_turn_that_never_finishes_warns_at_its_time_limit_and_leaves_
     request_classify(workspace, RECEIPT, messages=["1"], notes="Looks great!", at=NOW)
     queue.tick()
     _until_sent(workspace)
-    clock.now += 20 * 60
+    for _ in range(100):  # a minute at a time, so the watch's deadline is running when it passes
+        clock.now += 60
+        if queue.wait(timeout=0.05):
+            break
     assert queue.wait(timeout=10)
 
     assert _status(workspace) == "proof_sent"
