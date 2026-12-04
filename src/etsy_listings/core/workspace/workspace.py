@@ -404,11 +404,13 @@ class Workspace:
         return self.order_dir(receipt) / layout.ORDER_EVENTS_FILE
 
     def order_image(self, receipt: int, path: str) -> Path:
-        """A picture the order page shows: the buyer's photo and its crop under ``photo/``, or
-        a version under ``versions/``. Nothing else in the order folder, and nothing outside
-        it, is one; a missing file is the caller's 404."""
+        """A picture the order page shows: the buyer's photo and its crop under ``photo/``, a
+        version under ``versions/``, or the upscaled design and print file under ``print/``.
+        Nothing else in the order folder, and nothing outside it, is one; a missing file is
+        the caller's 404."""
         directory = self.order_dir(receipt)
-        if path.split("/", 1)[0] not in (layout.ORDER_PHOTO_DIR, layout.ORDER_VERSIONS_DIR):
+        shown = (layout.ORDER_PHOTO_DIR, layout.ORDER_VERSIONS_DIR, layout.ORDER_PRINT_DIR)
+        if path.split("/", 1)[0] not in shown:
             raise NotAMediaFileError(path, directory)
         return self._media_file_in(directory, path)
 

@@ -38,7 +38,7 @@ from etsy_listings.core.imaging.checks import print_file_problems, print_gate_pr
 from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.imaging.realesrgan import UpscaleError, Upscaler
 from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
-from etsy_listings.core.orders.events import AppNote
+from etsy_listings.core.orders.events import AppNote, NoteImage
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -97,6 +97,9 @@ def make_print_file(
         return transitions.blocked(store, receipt, cause="print_file", detail=str(failed), at=at)
     if problems:
         detail = f"The print file failed its checks: {' '.join(problems)}"
+        made = _made_images(folder, candidate, supplied)
+        note = "The print file that failed its checks."
+        store.append(receipt, new_event(AppNote(note=note, images=made), at))
         return transitions.blocked(
             store, receipt, cause="print_file", detail=detail, problems=problems, at=at
         )
@@ -107,8 +110,24 @@ def make_print_file(
     else:
         candidate.replace(printed)
         note = "The app upscaled and cut out the approved design; the print file passed its checks."
-    store.append(receipt, new_event(AppNote(note=note), at))
+    made = _made_images(folder, printed, supplied)
+    store.append(receipt, new_event(AppNote(note=note, images=made), at))
     return transitions.print_file_ready(store, receipt, at=at)
+
+
+def _made_images(folder: Path, printed: Path, supplied: Path) -> list[NoteImage]:
+    """The upscaled design (unless the print file was supplied) and the print file, for the
+    timeline to show."""
+    made = []
+    upscaled = folder / layout.ORDER_UPSCALED_FILE
+    if printed != supplied and upscaled.is_file():
+        made.append(NoteImage(path=_in_order(upscaled), alt="The upscaled design"))
+    made.append(NoteImage(path=_in_order(printed), alt="The print file"))
+    return made
+
+
+def _in_order(path: Path) -> str:
+    return f"{layout.ORDER_PRINT_DIR}/{path.name}"
 
 
 @dataclass(frozen=True)

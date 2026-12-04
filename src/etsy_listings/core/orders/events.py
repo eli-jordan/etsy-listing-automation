@@ -186,6 +186,14 @@ class AttachmentSaved(EventBody):
     replaced: str | None = None
 
 
+class NoteImage(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    path: str
+    """In the order folder, as the order's images route serves it."""
+    alt: str
+
+
 class AppNote(EventBody):
     """Anything else the app did: a note, or a titled step with its detail."""
 
@@ -197,6 +205,8 @@ class AppNote(EventBody):
     problems: list[str] | None = None
     override: bool = False
     """**Print anyway**: the print file went to Printify without passing its checks."""
+    images: list[NoteImage] | None = None
+    """What the step made, such as the upscaled design and the print file, to look at."""
 
 
 class Unreadable(EventBody):

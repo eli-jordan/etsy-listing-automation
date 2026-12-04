@@ -979,7 +979,8 @@ def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo
     [
         "order.json",
         "events.jsonl",
-        "print%2Fsupplied.png",
+        "print%2F..%2Forder.json",
+        "proofs%2F1%2Fdesign.png",
         "runs%2F4270811257-1%2Fbrief.txt",
         "photo%2F..%2Forder.json",
         "versions%2F..%2F..%2F..%2Fshop.yaml",
@@ -989,12 +990,12 @@ def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo
     ],
 )
 @pytest.mark.parametrize("endpoint", ["file", "thumbnail"])
-def test_only_pictures_in_the_photo_and_versions_folders_are_served(
+def test_only_pictures_in_the_photo_versions_and_print_folders_are_served(
     store: OrderStore, client: TestClient, path: str, endpoint: str
 ) -> None:
     """Every other file of the order folder, and every spelling of a way out of it."""
     _order(store)
-    _picture(store, "print/supplied.png")
+    _picture(store, "proofs/1/design.png")
 
     response = client.get(f"/api/orders/{RECEIPT}/images/{path}/{endpoint}")
 

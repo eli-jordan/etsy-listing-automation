@@ -701,6 +701,41 @@
   background: var(--color-neutral-200);
   display: block;
 }
+.ox-tl__img {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-700);
+  font: 600 11.5px var(--font-body);
+  text-align: left;
+  cursor: zoom-in;
+}
+.ox-tl__img:hover img {
+  outline: 2px solid var(--color-accent);
+}
+.ox-tl__img:hover .ox-tl__img-label {
+  text-decoration: underline;
+}
+.ox-tl__img-label {
+  max-width: 76px;
+}
+.ox-zoom {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.ox-zoom:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
 .ox-tl__session {
   display: inline-flex;
   margin-top: 4px;
