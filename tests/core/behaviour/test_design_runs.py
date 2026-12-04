@@ -29,6 +29,11 @@ from etsy_listings.core.application.orders.design_runs import (
     request_run,
     thread_title,
 )
+from etsy_listings.core.application.orders.t3_project import (
+    SERVER_VAR,
+    own_checkout,
+    run_host_words,
+)
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
@@ -631,8 +636,9 @@ def test_the_queue_rewrites_a_run_only_under_its_order_s_lock(
 
 
 def test_each_run_writes_its_brief_and_budget(
-    workspace: Workspace, started: list[DesignRuns]
+    workspace: Workspace, started: list[DesignRuns], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setenv(SERVER_VAR, "http://127.0.0.1:8123")
     agent = DesignAgent({"photo-check": lambda _run: t3_asking()})
     queue = _queue(workspace, agent)
     started.append(queue)
@@ -642,7 +648,10 @@ def test_each_run_writes_its_brief_and_budget(
 
     folder = workspace.order_dir(RECEIPT) / "runs" / record.id
     brief = (folder / "brief.txt").read_text(encoding="utf-8")
-    assert agent.briefs == [brief]
+    [thread_brief] = agent.briefs
+    assert thread_brief == brief + run_host_words(), "the brief, then this server's checkout"
+    assert f"REPO: `{own_checkout()}`" in thread_brief
+    assert "`--server http://127.0.0.1:8123`" in thread_brief
     assert f"Run: {record.id}" in brief
     assert "\n> Crop to Bella\n" in brief
     budget = yaml.safe_load((folder / "budget.json").read_text(encoding="utf-8"))

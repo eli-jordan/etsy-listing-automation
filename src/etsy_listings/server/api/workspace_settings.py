@@ -154,13 +154,6 @@ def template_positions_impact(
     )
 
 
-def _own_address(request: Request) -> str:
-    """Where agents on this machine reach the app: its own port, on loopback."""
-    server = request.scope.get("server")
-    port = server[1] if server else request.url.port
-    return f"http://127.0.0.1:{port}"
-
-
 def _status(request: Request, *, write: bool) -> T3ProjectStatus:
     workspace = app_state.workspace(request)
     root = workspace.root
@@ -170,7 +163,6 @@ def _status(request: Request, *, write: bool) -> T3ProjectStatus:
         project = None
     host = t3_project.agent_host(
         app_state.clients(request).cli_host,
-        server_url=_own_address(request),
         project=project,
         title=workspace.defaults.etsy.shop_name or root.name,
     )
@@ -187,16 +179,16 @@ def _status(request: Request, *, write: bool) -> T3ProjectStatus:
 @router.get("/t3-project")
 def t3_project_status(request: Request) -> T3ProjectStatus:
     """Whether T3 Code has a project for the workspace, and whether it lets design runs find
-    the skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app."""
+    the skill and the ``t3`` command. Each run's brief names the repo and this app."""
     return _status(request, write=False)
 
 
 @router.post("/t3-project/set-up")
 def set_up_t3_project(request: Request) -> T3ProjectStatus:
     """Write what the T3 project lacks and can be written: the project itself (``t3 project
-    add`` with the shop's name), the skill link, the repo note in
-    ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and
-    server address. Answers what is still missing."""
+    add`` with the shop's name), the skill link, the design runs note in
+    ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH``, with
+    no checkout's ``etsy-listings`` or server address pinned. Answers what is still missing."""
     return _status(request, write=True)
 
 

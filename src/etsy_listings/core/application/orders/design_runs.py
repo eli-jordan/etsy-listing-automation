@@ -27,6 +27,7 @@ from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
 from etsy_listings.core.application.orders import buyer_replies, samples
+from etsy_listings.core.application.orders.t3_project import run_host_words
 from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import (
     UNANSWERED_QUESTION_LIMIT,
@@ -283,7 +284,7 @@ def open_session(  # noqa: PLR0913 -- the session's job, notes, budget and model
         write_json_atomic(folder / BUDGET_FILE, planned)
     start = ThreadStart(
         project=t3_project_of(workspace, settings),
-        brief=brief,
+        brief=brief + run_host_words(),
         provider=settings.provider,
         model=settings.model,
         options=settings.options,
@@ -343,7 +344,7 @@ def open_samples_session(
     brief = read_bytes_retrying(run_dir(workspace, record) / BRIEF_FILE).decode("utf-8")
     start = ThreadStart(
         project=t3_project_of(workspace, settings),
-        brief=brief,
+        brief=brief + run_host_words(),
         provider=settings.provider,
         model=settings.model,
         options=settings.options,
@@ -625,7 +626,7 @@ class DesignRuns:
         brief = read_bytes_retrying(run_dir(self._workspace, record) / BRIEF_FILE).decode("utf-8")
         start = ThreadStart(
             project=t3_project_of(self._workspace, settings),
-            brief=brief,
+            brief=brief + run_host_words(),
             output_schema=SCHEMA_FILE,
             provider=settings.provider,
             model=settings.model,

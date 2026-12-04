@@ -74,7 +74,7 @@ export interface paths {
     /**
      * T3 Project Status
      * @description Whether T3 Code has a project for the workspace, and whether it lets design runs find
-     *     the skill, the repo, the ``etsy-listings`` and ``t3`` commands and this app.
+     *     the skill and the ``t3`` command. Each run's brief names the repo and this app.
      */
     get: operations["t3_project_status_api_admin_settings_t3_project_get"];
     put?: never;
@@ -97,9 +97,9 @@ export interface paths {
     /**
      * Set Up T3 Project
      * @description Write what the T3 project lacks and can be written: the project itself (``t3 project
-     *     add`` with the shop's name), the skill link, the repo note in
-     *     ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH`` and
-     *     server address. Answers what is still missing.
+     *     add`` with the shop's name), the skill link, the design runs note in
+     *     ``AGENTS.md`` (imported by ``CLAUDE.md``), and ``.claude/settings.json``'s ``PATH``, with
+     *     no checkout's ``etsy-listings`` or server address pinned. Answers what is still missing.
      */
     post: operations["set_up_t3_project_api_admin_settings_t3_project_set_up_post"];
     delete?: never;
