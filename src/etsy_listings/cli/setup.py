@@ -235,8 +235,8 @@ def run_setup(
     credentials.announce_gitignore(root)
 
     _sync_prompts(root, replace=replace_prompts)
-    for seeded in buyer_messages.seed_buyer_messages(root):
-        typer.echo(f"  seeded {seeded} with the default buyer message")
+    for copied in buyer_messages.copy_default_buyer_messages(root):
+        typer.echo(f"  copied the default buyer message to {copied}")
 
     token, shops = _verified_token(root, factory)
     shop = _pick_shop(shops)

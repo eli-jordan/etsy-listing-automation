@@ -18,7 +18,7 @@ const KINDS: [MessageKind, string][] = [
   ["reminder", "Reminder"],
   ["printing-notice", "Printing notice"],
 ];
-const ref = (kind: string) => `common-copy/buyer-message-${kind}.md`;
+const ref = (kind: string) => `common-copy/buyer_messages/default-${kind}.md`;
 
 function file(over: Partial<MessageFile> & { ref: string; title: string }): MessageFile {
   return {
@@ -273,14 +273,14 @@ describe("Buyer messages tab", () => {
 
     expect(last().messages?.proof).toBeUndefined();
     expect(
-      screen.getByRole("button", { name: /common-copy\/buyer-message-proof\.md/ }),
+      screen.getByRole("button", { name: /common-copy\/buyer_messages\/default-proof\.md/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole("note")).toHaveTextContent("6 custom listings use Proof.");
   });
 
   it("makes a new common-copy file from the current text", async () => {
     const created = file({
-      ref: "common-copy/buyer-message-proof-2.md",
+      ref: "common-copy/buyer_messages/proof-2.md",
       title: "Proof 2",
       body: OWN_PROOF,
     });
@@ -291,10 +291,12 @@ describe("Buyer messages tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "New common-copy file from this text" }));
 
     expect(
-      await screen.findByRole("button", { name: /buyer-message-proof-2\.md · Only this listing/ }),
+      await screen.findByRole("button", {
+        name: /buyer_messages\/proof-2\.md · Only this listing/,
+      }),
     ).toBeInTheDocument();
     expect(create).toHaveBeenCalledWith("western-pet-portrait", "proof", OWN_PROOF);
-    expect(last().messages?.proof).toEqual({ ref: "common-copy/buyer-message-proof-2.md" });
+    expect(last().messages?.proof).toEqual({ ref: "common-copy/buyer_messages/proof-2.md" });
     expect(screen.getByRole("radio", { name: "Edit" })).toHaveAttribute("aria-checked", "true");
   });
 
@@ -330,7 +332,7 @@ describe("Buyer messages tab", () => {
   it("says a stale file write overwrote nothing, and reloads", async () => {
     vi.spyOn(api, "saveMessageFile").mockRejectedValue(
       new api.MessageFileError(
-        "buyer-message-printing-notice.md changed on disk, nothing overwritten",
+        "default-printing-notice.md changed on disk, nothing overwritten",
         true,
       ),
     );

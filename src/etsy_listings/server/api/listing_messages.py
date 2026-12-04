@@ -19,6 +19,7 @@ from etsy_listings.core.application.buyer_messages import (
 from etsy_listings.core.application.listing_messages import MessageFile, PreviewRequest
 from etsy_listings.core.config.custom_designs import (
     BUYER_MESSAGE_KINDS,
+    DEFAULT_MESSAGE_REFS,
     BuyerMessageKind,
     CustomDesignsSettings,
 )
@@ -37,7 +38,7 @@ class MessageKindInfo(BaseModel):
     kind: BuyerMessageKind
     title: str
     default_ref: str
-    """The shop default file (``settings.yaml`` ``custom_designs.messages``)."""
+    """The shop default file, ``common-copy/buyer_messages/default-<kind>.md``."""
 
 
 class ListingMessage(BaseModel):
@@ -162,15 +163,14 @@ def _file_body(file: MessageFile) -> MessageFileBody:
 def _message(
     target: Target,
     kind: BuyerMessageKind,
-    settings: CustomDesignsSettings,
     custom: CustomListing | None,
 ) -> ListingMessage:
     named = custom.messages.get(kind) if custom else None
     try:
-        text = message_text(target.workspace, kind, settings=settings, custom=custom)
+        text = message_text(target.workspace, kind, custom=custom)
     except UserFacingError as exc:
         source: MessageSourceKind = "default" if named is None else "file"
-        ref = settings.messages[kind] if named is None else named.ref
+        ref = DEFAULT_MESSAGE_REFS[kind] if named is None else named.ref
         return ListingMessage(kind=kind, source=source, ref=ref, text=None, problem=str(exc))
     return ListingMessage(kind=kind, source=text.source, ref=text.ref, text=text.body)
 
@@ -183,16 +183,15 @@ def _message(
 def read_listing_messages(target: Annotated[Target, Depends(target)]) -> ListingBuyerMessages:
     """The listing's seven messages and where each takes its text from, the files they may
     use, the placeholders they may name, and the samples the preview fills them from."""
-    settings = _settings(target)
     custom = _custom(target)
     labels = listing_messages.listing_placeholders(custom)
-    files = listing_messages.message_files(target.workspace, settings, listing=target.name)
+    files = listing_messages.message_files(target.workspace, listing=target.name)
     return ListingBuyerMessages(
         kinds=[
-            MessageKindInfo(kind=k, title=MESSAGE_TITLES[k], default_ref=settings.messages[k])
+            MessageKindInfo(kind=k, title=MESSAGE_TITLES[k], default_ref=DEFAULT_MESSAGE_REFS[k])
             for k in MESSAGE_TITLES
         ],
-        messages=[_message(target, k, settings, custom) for k in BUYER_MESSAGE_KINDS],
+        messages=[_message(target, k, custom) for k in BUYER_MESSAGE_KINDS],
         files=[_file_body(f) for f in files],
         placeholders=PlaceholderGroups(
             order=[PlaceholderInfo(key=k, label=v) for k, v in labels.order.items()],
@@ -244,7 +243,7 @@ _FILE_REFUSALS = refusals(
 
 
 def _with_usage(target: Target, file: MessageFile) -> MessageFileBody:
-    usage = listing_messages.file_usage(target.workspace, _settings(target), excluding=target.name)
+    usage = listing_messages.file_usage(target.workspace, excluding=target.name)
     return _file_body(file).model_copy(update={"used_by_others": usage[file.ref]})
 
 
@@ -275,7 +274,7 @@ def save_message_file(
 def create_message_file(
     target: Annotated[Target, Depends(target)], body: FileCreate
 ) -> MessageFileBody:
-    """A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then
+    """A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then
     points the message at it."""
     created = listing_messages.create_message_file(
         target.workspace, body.kind, body=body.body, known=placeholders_for(_custom(target))

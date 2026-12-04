@@ -3412,25 +3412,6 @@
             "title": "Kittl Reserve Per Day",
             "type": "integer"
           },
-          "messages": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The shop's default ``common-copy/`` file for each buyer message: what a custom listing\nthat names none of its own uses.",
-            "propertyNames": {
-              "enum": [
-                "proof",
-                "revised-proof",
-                "extra-revised-proof",
-                "extra-revision-price",
-                "photo-request",
-                "reminder",
-                "printing-notice"
-              ]
-            },
-            "title": "Messages",
-            "type": "object"
-          },
           "print_anyway_after_hours": {
             "default": 48,
             "description": "The latest proof counts as approved after it. Never shown to the buyer (P5).",
@@ -3488,7 +3469,7 @@
               "$ref": "#/components/schemas/MessageSource"
             },
             "default": {},
-            "description": "The buyer messages this listing words its own way; a kind it doesn't name uses the\nshop's default (``settings.yaml`` ``custom_designs.messages``).",
+            "description": "The buyer messages this listing words its own way; a kind it doesn't name uses the\nshop's default (``common-copy/buyer_messages/default-<kind>.md``).",
             "propertyNames": {
               "enum": [
                 "proof",
@@ -18780,7 +18761,7 @@
     },
     "/api/listings/{name}/buyer-messages/files": {
       "post": {
-        "description": "A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then\npoints the message at it.",
+        "description": "A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then\npoints the message at it.",
         "operationId": "create_message_file_api_listings__name__buyer_messages_files_post",
         "parameters": [
           {

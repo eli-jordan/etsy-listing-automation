@@ -18,15 +18,6 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
   budget: { max_generations: 8, max_spend: "0.60" },
   providers: ["kittl", "kie"],
   kittl_reserve_per_day: 10,
-  messages: {
-    proof: "common-copy/buyer-message-proof.md",
-    "revised-proof": "common-copy/buyer-message-revised-proof.md",
-    "extra-revised-proof": "common-copy/buyer-message-extra-revised-proof.md",
-    "extra-revision-price": "common-copy/buyer-message-extra-revision-price.md",
-    "photo-request": "common-copy/buyer-message-photo-request.md",
-    reminder: "common-copy/buyer-message-reminder.md",
-    "printing-notice": "common-copy/buyer-message-printing-notice.md",
-  },
 };
 
 /** The settings response's custom designs fields, for a fixture that doesn't look at them. */

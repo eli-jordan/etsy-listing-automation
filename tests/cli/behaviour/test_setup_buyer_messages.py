@@ -43,12 +43,12 @@ def test_a_fresh_workspace_gets_every_buyer_message_template(tmp_path: Path, scr
     _setup(tmp_path, scripted)
 
     for kind in BUYER_MESSAGE_KINDS:
-        path = tmp_path / "common-copy" / f"buyer-message-{kind}.md"
+        path = tmp_path / "common-copy" / "buyer_messages" / f"default-{kind}.md"
         assert path.read_bytes() == default_template_text(kind).encode("utf-8")
 
 
 def test_a_re_run_keeps_an_edited_template(tmp_path: Path, scripted) -> None:
-    edited = tmp_path / "common-copy" / "buyer-message-proof.md"
+    edited = tmp_path / "common-copy" / "buyer_messages" / "default-proof.md"
     edited.parent.mkdir(parents=True)
     edited.write_bytes(b"the seller's own words")
 

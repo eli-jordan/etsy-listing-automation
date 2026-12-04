@@ -1555,7 +1555,7 @@ export interface paths {
     put?: never;
     /**
      * Create Message File
-     * @description A new ``common-copy/buyer-message-<kind>-<n>.md`` holding ``body``. The editor then
+     * @description A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then
      *     points the message at it.
      */
     post: operations["create_message_file_api_listings__name__buyer_messages_files_post"];
@@ -4713,14 +4713,6 @@ export interface components {
        */
       kittl_reserve_per_day: number;
       /**
-       * Messages
-       * @description The shop's default ``common-copy/`` file for each buyer message: what a custom listing
-       *     that names none of its own uses.
-       */
-      messages?: {
-        [key: string]: string;
-      };
-      /**
        * Print Anyway After Hours
        * @description The latest proof counts as approved after it. Never shown to the buyer (P5).
        * @default 48
@@ -4756,7 +4748,7 @@ export interface components {
       /**
        * Messages
        * @description The buyer messages this listing words its own way; a kind it doesn't name uses the
-       *     shop's default (``settings.yaml`` ``custom_designs.messages``).
+       *     shop's default (``common-copy/buyer_messages/default-<kind>.md``).
        * @default {}
        */
       messages: {

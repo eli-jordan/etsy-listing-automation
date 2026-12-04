@@ -1,6 +1,6 @@
 """``settings.yaml``'s ``custom_designs:`` section (customizable designs
-technical design, *Shop-wide settings*), and the buyer message kinds it names
-a template for."""
+technical design, *Shop-wide settings*), and the buyer message kinds with the
+shop's default template for each."""
 
 from __future__ import annotations
 
@@ -25,9 +25,10 @@ BuyerMessageKind = Literal[
 BUYER_MESSAGE_KINDS: Final[tuple[BuyerMessageKind, ...]] = get_args(BuyerMessageKind)
 
 DEFAULT_MESSAGE_REFS: Final[dict[BuyerMessageKind, str]] = {
-    kind: f"common-copy/buyer-message-{kind}.md" for kind in BUYER_MESSAGE_KINDS
+    kind: f"common-copy/buyer_messages/default-{kind}.md" for kind in BUYER_MESSAGE_KINDS
 }
-"""The shop's default templates, which `setup` seeds into ``common-copy/``."""
+"""The shop's default templates, which `setup` copies into ``common-copy/buyer_messages/``: what
+a custom listing that names none of its own uses."""
 
 
 def _absent_is_empty(value: object) -> object:
@@ -79,7 +80,7 @@ engraving design, which reads 1.2-1.8% from its fine hatching rather than a soft
 (spike 7, finding 6; upscaler-spike.md). 2.5% lets engraving styles through for every
 style and still refuses a glow or a feathered edge."""
 
-RETIRED_KEYS: Final = ("upscaler", "print_files")
+RETIRED_KEYS: Final = ("upscaler", "print_files", "messages")
 """Keys ``custom_designs:`` once held. A file that still has them loads, and they are
 dropped; the Admin page can no longer write them."""
 
@@ -144,11 +145,6 @@ class CustomDesignsSettings(BaseModel):
     """Kittl credits a day the seller keeps for using Kittl by hand. When Kittl comes before Kie
     and its monthly credits left, shared over the days until they renew, fall below this, the
     skill tries Kie first. 0 turns the check off."""
-    messages: dict[BuyerMessageKind, str] = Field(
-        default_factory=lambda: dict(DEFAULT_MESSAGE_REFS)
-    )
-    """The shop's default ``common-copy/`` file for each buyer message: what a custom listing
-    that names none of its own uses."""
 
     _design_runs_absent = field_validator("design_runs", mode="before")(_absent_is_empty)
     _budget_absent = field_validator("budget", mode="before")(_absent_is_empty)
@@ -159,26 +155,6 @@ class CustomDesignsSettings(BaseModel):
         if isinstance(value, dict) and any(key in value for key in RETIRED_KEYS):
             return {key: item for key, item in value.items() if key not in RETIRED_KEYS}
         return value
-
-    @field_validator("messages", mode="before")
-    @classmethod
-    def _over_the_defaults(cls, value: object) -> object:
-        """A written ``messages:`` names only the templates it changes."""
-        if value is None:
-            return dict(DEFAULT_MESSAGE_REFS)
-        if isinstance(value, dict):
-            return {**DEFAULT_MESSAGE_REFS, **value}
-        return value
-
-    @field_validator("messages")
-    @classmethod
-    def _common_copy_refs(
-        cls, messages: dict[BuyerMessageKind, str]
-    ) -> dict[BuyerMessageKind, str]:
-        for kind, ref in messages.items():
-            if not ref.startswith("common-copy/"):
-                raise ValueError(f"{kind}: {ref!r} must be a file under common-copy/")
-        return messages
 
     @field_validator("providers")
     @classmethod

@@ -358,7 +358,7 @@ Each custom listing chooses the text of every message the app drafts for its
 orders, on its **Buyer messages** tab. A message takes its text from a
 `common-copy/` file, which other listings may share, or from text written for
 this listing alone. A message the listing doesn't choose uses the shop default:
-the seeded file `settings.yaml` names for it. A new custom listing chooses
+`common-copy/buyer_messages/default-<kind>.md`. A new custom listing chooses
 none, so it starts on the shop defaults.
 
 The text belongs to the listing because a message may name what the design
@@ -408,7 +408,7 @@ messages. The extension panel shows the filled message before *Insert*, and the
 seller can still edit it in Etsy's reply box before pressing Send. The order
 page doesn't preview it. The listing's Buyer messages tab shows each message
 with clickable placeholder chips, a preview filled from the listing's samples
-as orders, and *Reset to default* for a seeded file. Editing a file other
+as orders, and *Reset to default* for a default file. Editing a file other
 listings use says how many, with *Edit for this listing only*, which copies the
 text into the listing.
 

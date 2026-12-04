@@ -8,14 +8,14 @@ from typing import Any
 
 import pytest
 
-from etsy_listings.core.application.buyer_messages import seed_buyer_messages
+from etsy_listings.core.application.buyer_messages import copy_default_buyer_messages
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
 
-PROOF = "common-copy/buyer-message-proof.md"
+PROOF = "common-copy/buyer_messages/default-proof.md"
 QUESTIONS = [
     {"id": "photo", "type": "photo", "label": "Photo of your pet", "fills": "subject"},
     {"id": "name", "type": "text", "label": "Name on the shirt", "fills": "name"},
@@ -25,7 +25,7 @@ QUESTIONS = [
 @pytest.fixture
 def custom_root(workspace_root: Path) -> Path:
     edit_listing(workspace_root, kind="custom", design={}, custom={"questions": QUESTIONS})
-    seed_buyer_messages(workspace_root)
+    copy_default_buyer_messages(workspace_root)
     return workspace_root
 
 

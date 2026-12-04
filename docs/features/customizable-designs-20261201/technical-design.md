@@ -113,9 +113,9 @@ media:                  # the Listing Images gallery, as for any listing
   proofs, picked with the shared mockup picker. An order can override it.
 - **`messages`** chooses each buyer message's text: `{ref}` names a
   `common-copy/` file with the `buyer-message` target, `{text}` is written for
-  this listing. Exactly one of the two. A kind it doesn't name uses
-  `settings.yaml`'s `custom_designs.messages.<kind>`, so a new custom listing
-  names none and follows the shop's defaults (*Buyer message templates*).
+  this listing. Exactly one of the two. A kind it doesn't name uses the shop's
+  default, `common-copy/buyer_messages/default-<kind>.md`, so a new custom
+  listing names none and follows the shop's defaults (*Buyer message templates*).
 - **A mockup's `sample`** names the sample proof it prints
   (`samples/<id>/proofs/<proof>.png`), since a custom listing has no design file
   (seller, 2026-12-03). The render stage, the editor's scene previews and so the
@@ -191,9 +191,8 @@ designs (tabs **Orders** and **Design agent**):
 | (constant) `SEMI_TRANSPARENT_LIMIT` | 0.025 | Semi-transparency share a print file may have; engraving hatching reads 1.2–1.8%; was `print_files.semi_transparent_limit` |
 | `providers` | `[kittl, kie]` | The order the design skill tries providers in, the next when one is out of credits |
 | `kittl_reserve_per_day` | 10 | Kittl credits a day the seller keeps for using Kittl by hand. While Kittl comes before Kie and its monthly credits left per day until they renew are fewer, the skill tries Kie first; 0 turns it off |
-| `messages.<kind>` | the seeded files | The shop default for each message: the common-copy file a custom listing uses when its `custom.messages` doesn't name the kind |
 
-A `settings.yaml` that still has `upscaler:` or `print_files:` loads, and the keys are
+A `settings.yaml` that still has `upscaler:`, `print_files:` or `messages:` loads, and the keys are
 dropped; a save that names them is refused.
 
 `KIE_API_KEY` stays out of the app: the skill reads it from the workspace
@@ -229,14 +228,14 @@ Hi {buyer_first_name}, here is the proof for {product} ({colour}, size {size}). 
 ```
 
 `message` is informational: any `buyer-message` file can serve any kind, so a
-listing may use the friendly reminder as its printing notice. `setup` seeds one
-file per kind, `common-copy/buyer-message-<kind>.md`, from the package's
-defaults, and `settings.yaml`'s `custom_designs.messages` names them as the shop
-defaults.
+listing may use the friendly reminder as its printing notice. `setup` copies one
+file per kind, `common-copy/buyer_messages/default-<kind>.md`, from the package's
+defaults (`resources/buyer_messages/`). These are the shop defaults; the paths
+are fixed, not settings.
 
 `core/application/buyer_messages.py` resolves a kind's text for a listing (its
 `custom.messages` entry, else the shop default, else the packaged text while a
-workspace lacks the seeded file) and fills it with design.md's rule: a line
+workspace lacks the default file) and fills it with design.md's rule: a line
 whose placeholder is empty is dropped. The placeholders are the order's plus the
 listing's text and choice questions' `fills`, filled from `order.answers` by
 question id; anything else is refused. `core/application/orders/messages.py`
@@ -252,8 +251,8 @@ other custom listings use it, the placeholders with labels, and the samples;
 fill a preview server-side from a sample, with the lines it left out; and edit
 files through the revision-checked writer: save a file's text (front matter
 kept; a stale revision overwrites nothing), create
-`common-copy/buyer-message-<kind>-<n>.md` from the current text, add the
-`buyer-message` target to a description snippet, and reset a seeded file to the
+`common-copy/buyer_messages/<kind>-<n>.md` from the current text, add the
+`buyer-message` target to a description snippet, and reset a default file to the
 packaged text. Which source a message uses is part of the `custom:` block and
 saves with the listing's autosave, so the Customisation and Buyer messages tabs
 never race each other over it.

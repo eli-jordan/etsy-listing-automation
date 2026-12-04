@@ -145,7 +145,7 @@ class CustomListing(BaseModel):
     proof_mockup: ProofMockup | None = None
     messages: dict[BuyerMessageKind, MessageSource] = {}
     """The buyer messages this listing words its own way; a kind it doesn't name uses the
-    shop's default (``settings.yaml`` ``custom_designs.messages``)."""
+    shop's default (``common-copy/buyer_messages/default-<kind>.md``)."""
 
     @field_validator("questions")
     @classmethod

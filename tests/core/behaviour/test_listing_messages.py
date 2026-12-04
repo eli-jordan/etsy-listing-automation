@@ -13,8 +13,8 @@ import pytest
 from etsy_listings.core.application import listing_messages
 from etsy_listings.core.application.buyer_messages import (
     BuyerMessageError,
+    copy_default_buyer_messages,
     placeholders_for,
-    seed_buyer_messages,
 )
 from etsy_listings.core.application.listing_messages import (
     MessageFileStaleError,
@@ -29,7 +29,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 
 SETTINGS = CustomDesignsSettings()
-PROOF = "common-copy/buyer-message-proof.md"
+PROOF = "common-copy/buyer_messages/default-proof.md"
 QUESTIONS = [
     {"id": "photo", "type": "photo", "label": "Photo of your pet", "fills": "subject"},
     {"id": "name", "type": "text", "label": "Name on the shirt", "fills": "name"},
@@ -58,7 +58,7 @@ def _custom_listing(root: Path, name: str = FIXTURE_LISTING, **messages: object)
 
 
 def _workspace(root: Path) -> Workspace:
-    seed_buyer_messages(root)
+    copy_default_buyer_messages(root)
     return Workspace.discover(root_override=root)
 
 
@@ -115,7 +115,9 @@ class TestDraftingFromTheOrdersListing:
         assert "checking in about the proof" in text
 
     def test_a_listing_names_a_file_for_a_message(self, workspace_root: Path) -> None:
-        _custom_listing(workspace_root, reminder={"ref": "common-copy/buyer-message-proof.md"})
+        _custom_listing(
+            workspace_root, reminder={"ref": "common-copy/buyer_messages/default-proof.md"}
+        )
         workspace = _workspace(workspace_root)
 
         text = draft(workspace, _order(name="Maple"), "reminder", SETTINGS)
@@ -149,8 +151,7 @@ class TestFiles:
         snippet.write_bytes(b"---\ntitle: Care\ntargets: [description]\n---\nWash cold.\n")
 
         files = {
-            f.ref: f
-            for f in listing_messages.message_files(workspace, SETTINGS, listing=FIXTURE_LISTING)
+            f.ref: f for f in listing_messages.message_files(workspace, listing=FIXTURE_LISTING)
         }
 
         assert files["common-copy/care.md"].document.targets == ("description",)
@@ -164,16 +165,16 @@ class TestFiles:
         _custom_listing(workspace_root, "third", proof={"text": "Hi"})
         workspace = _workspace(workspace_root)
 
-        usage = listing_messages.file_usage(workspace, SETTINGS, excluding=FIXTURE_LISTING)
+        usage = listing_messages.file_usage(workspace, excluding=FIXTURE_LISTING)
 
         assert usage[PROOF] == 1
-        assert usage["common-copy/buyer-message-reminder.md"] == 1
-        assert usage["common-copy/buyer-message-printing-notice.md"] == 2
+        assert usage["common-copy/buyer_messages/default-reminder.md"] == 1
+        assert usage["common-copy/buyer_messages/default-printing-notice.md"] == 2
 
     def test_a_stock_listing_uses_no_message(self, workspace_root: Path) -> None:
         workspace = _workspace(workspace_root)
 
-        assert listing_messages.file_usage(workspace, SETTINGS) == {}
+        assert listing_messages.file_usage(workspace) == {}
 
 
 class TestEdits:
@@ -274,11 +275,11 @@ class TestEdits:
             workspace, "proof", body="Hello", known=_known(workspace)
         )
 
-        assert first.ref == "common-copy/buyer-message-proof-2.md"
+        assert first.ref == "common-copy/buyer_messages/proof-2.md"
         assert first.document.title == "Proof 2"
         assert first.document.message == "proof"
         assert first.document.body == "Hi {name}"
-        assert second.ref == "common-copy/buyer-message-proof-3.md"
+        assert second.ref == "common-copy/buyer_messages/proof-3.md"
 
     def test_reset_restores_the_packaged_text(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root)
@@ -296,11 +297,11 @@ class TestEdits:
 
         assert (workspace_root / PROOF).read_bytes() == packaged
 
-    def test_only_a_seeded_file_resets(self, workspace_root: Path) -> None:
+    def test_only_a_default_file_resets(self, workspace_root: Path) -> None:
         workspace = _workspace(workspace_root)
         _snippet(workspace_root)
 
-        with pytest.raises(BuyerMessageError, match="seeded"):
+        with pytest.raises(BuyerMessageError, match="default messages"):
             listing_messages.reset_message_file(
                 workspace, "common-copy/care.md", expected_revision="x"
             )
@@ -363,7 +364,7 @@ class TestPreview:
 
 
 def _file(workspace: Workspace, ref: str) -> listing_messages.MessageFile:
-    files = listing_messages.message_files(workspace, SETTINGS, listing=FIXTURE_LISTING)
+    files = listing_messages.message_files(workspace, listing=FIXTURE_LISTING)
     return next(f for f in files if f.ref == ref)
 
 

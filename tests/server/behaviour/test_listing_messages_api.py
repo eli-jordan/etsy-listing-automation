@@ -9,14 +9,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.application.buyer_messages import seed_buyer_messages
+from etsy_listings.core.application.buyer_messages import copy_default_buyer_messages
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 
 BASE = f"/api/listings/{FIXTURE_LISTING}/buyer-messages"
-PROOF = "common-copy/buyer-message-proof.md"
+PROOF = "common-copy/buyer_messages/default-proof.md"
 QUESTIONS = [
     {"id": "photo", "type": "photo", "label": "Photo of your pet", "fills": "subject"},
     {"id": "name", "type": "text", "label": "Name on the shirt", "fills": "name"},
@@ -30,7 +30,7 @@ def client(workspace_root: Path) -> TestClient:
         kind="custom",
         custom={"questions": QUESTIONS, "messages": {"proof": {"text": "Hi {name}"}}},
     )
-    seed_buyer_messages(workspace_root)
+    copy_default_buyer_messages(workspace_root)
     return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
 
 
@@ -52,7 +52,7 @@ def test_reads_the_messages_their_sources_files_and_placeholders(client: TestCli
         "problem": None,
     }
     assert messages["reminder"]["source"] == "default"
-    assert messages["reminder"]["ref"] == "common-copy/buyer-message-reminder.md"
+    assert messages["reminder"]["ref"] == "common-copy/buyer_messages/default-reminder.md"
     assert body["placeholders"]["questions"] == [{"key": "name", "label": "Name on the shirt"}]
     assert {"key": "shop_name", "label": "Shop name"} in body["placeholders"]["order"]
     proof = next(f for f in body["files"] if f["ref"] == PROOF)
@@ -115,7 +115,7 @@ def test_creates_a_file(client: TestClient) -> None:
     response = client.post(f"{BASE}/files", json={"kind": "reminder", "body": "Nudge {name}"})
 
     assert response.status_code == 200
-    assert response.json()["ref"] == "common-copy/buyer-message-reminder-2.md"
+    assert response.json()["ref"] == "common-copy/buyer_messages/reminder-2.md"
     assert response.json()["targets"] == ["buyer-message"]
 
 
@@ -132,7 +132,7 @@ def test_adds_the_target_to_a_snippet(client: TestClient, workspace_root: Path) 
     assert response.json()["targets"] == ["description", "buyer-message"]
 
 
-def test_resets_a_seeded_file(client: TestClient, workspace_root: Path) -> None:
+def test_resets_a_default_file(client: TestClient, workspace_root: Path) -> None:
     packaged = (workspace_root / PROOF).read_bytes()
     saved = client.post(
         f"{BASE}/files/save",
@@ -153,7 +153,7 @@ def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Pa
     source = workspace_root / "listings" / FIXTURE_LISTING / "listing.yaml"
     (other / "listing.yaml").write_bytes(source.read_bytes())
 
-    reminder = "common-copy/buyer-message-reminder.md"
+    reminder = "common-copy/buyer_messages/default-reminder.md"
 
     response = client.post(
         f"{BASE}/files/reset",
