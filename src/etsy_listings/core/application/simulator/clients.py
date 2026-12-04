@@ -17,11 +17,11 @@ from etsy_listings.core.clients.etsy.fakes import (
     RECEIPT_NOT_FOUND,
     FakeEtsyListingClient,
     FakeEtsyShopClient,
+    shipped_receipt,
 )
 from etsy_listings.core.clients.etsy.receipts import (
     EtsyReceiptClient,
     Receipt,
-    ReceiptShipment,
     ShipmentRequest,
 )
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
@@ -71,20 +71,7 @@ class StoredReceiptClient(EtsyReceiptClient):
             found = _find(records, receipt_id)
             if found is None:
                 raise EtsyApiError(404, error=RECEIPT_NOT_FOUND)
-            receipt = Receipt.model_validate(found)
-            shipped = ReceiptShipment(
-                carrier_name=shipment.carrier_name,
-                tracking_code=shipment.tracking_code,
-                shipment_notification_timestamp=now,
-            )
-            receipt = receipt.model_copy(
-                update={
-                    "status": "Completed",
-                    "is_shipped": True,
-                    "updated_timestamp": now,
-                    "shipments": (*receipt.shipments, shipped),
-                }
-            )
+            receipt = shipped_receipt(Receipt.model_validate(found), shipment, at=now)
             found.clear()
             found.update(receipt.model_dump(mode="json"))
             return receipt

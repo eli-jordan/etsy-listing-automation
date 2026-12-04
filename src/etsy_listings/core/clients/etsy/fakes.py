@@ -685,6 +685,27 @@ class FakeEtsyListingClient(
 RECEIPT_NOT_FOUND = "Could not find a Shop Receipt"
 
 
+def shipped_receipt(
+    receipt: Receipt, shipment: ShipmentRequest, *, at: int, shipping_id: int | None = None
+) -> Receipt:
+    """``receipt`` once tracking is posted, as Etsy answered spike 2's order: Completed and
+    shipped, with the shipment recorded."""
+    shipped = ReceiptShipment(
+        receipt_shipping_id=shipping_id,
+        carrier_name=shipment.carrier_name,
+        tracking_code=shipment.tracking_code,
+        shipment_notification_timestamp=at,
+    )
+    return receipt.model_copy(
+        update={
+            "status": "Completed",
+            "is_shipped": True,
+            "updated_timestamp": at,
+            "shipments": (*receipt.shipments, shipped),
+        }
+    )
+
+
 class FakeEtsyReceiptClient(EtsyReceiptClient):
     """A shop's receipts, seeded by a test. Posting tracking does what it did
     to spike 2's order: the receipt is Completed and shipped, with the
@@ -723,22 +744,12 @@ class FakeEtsyReceiptClient(EtsyReceiptClient):
     def create_receipt_shipment(
         self, shop_id: int, receipt_id: int, shipment: ShipmentRequest
     ) -> Receipt:
-        receipt = self.get_receipt(shop_id, receipt_id)
-        now = int(self._clock())
         self._next_shipment_id += 1
-        shipped = ReceiptShipment(
-            receipt_shipping_id=self._next_shipment_id,
-            carrier_name=shipment.carrier_name,
-            tracking_code=shipment.tracking_code,
-            shipment_notification_timestamp=now,
-        )
-        receipt = receipt.model_copy(
-            update={
-                "status": "Completed",
-                "is_shipped": True,
-                "updated_timestamp": now,
-                "shipments": (*receipt.shipments, shipped),
-            }
+        receipt = shipped_receipt(
+            self.get_receipt(shop_id, receipt_id),
+            shipment,
+            at=int(self._clock()),
+            shipping_id=self._next_shipment_id,
         )
         self._receipts[(shop_id, receipt_id)] = receipt
         self.shipments_sent.append((receipt_id, shipment))
