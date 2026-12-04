@@ -146,11 +146,11 @@ def test_capture_customisation_tab_and_listings(
 
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
     page.locator(".tabs .seg-opt", has_text="Customisation").click()
-    page.get_by_role("img", name="Style reference").wait_for()
+    page.get_by_label("Style", exact=True).get_by_role("img", name="Style reference").wait_for()
     page.wait_for_function("[...document.images].every((image) => image.complete)")
     page.screenshot(path=str(destination / "customisation-tab.png"))
-    # Outputs sit below the fold at 1280x800: proofs per order and the proof mockup.
-    page.locator(".preview-stage").first.wait_for()
+    # Outputs sit below the fold at 1280x800: proofs per order and the proof mockup's row.
+    page.locator(".lse-mock-sum__img").wait_for()
     page.wait_for_function("[...document.images].every((image) => image.complete)")
     page.screenshot(path=str(destination / "customisation-tab-full.png"), full_page=True)
     context.close()
