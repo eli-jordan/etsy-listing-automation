@@ -135,6 +135,11 @@
       "description": "Three directions for opening a just-deployed listing on Etsy; A (footer Open on Etsy button) won and is built in ApplyFooter."
     },
     {
+      "name": "proof-mockup",
+      "title": "Proof mockup picker",
+      "description": "Three directions for a custom listing's proof mockup row; A (summary row + dialog, with the real MockupPicker inside) won and is built."
+    },
+    {
       "name": "workspace-backup",
       "title": "Admin · Workspace backup",
       "description": "Clickable Backup prototype: Backup as its own Admin section, storage diagram, failures warned on every page, and restore with progress."
@@ -591,6 +596,13 @@
       "brief": "design/scenes/multi-artwork-v2/_brief.md",
       "title": "Multi-artwork listings · v2",
       "description": "Multi-artwork listings v2 - Recent designs panel for base slots, plus five mode-switch options (A switch, B link, C in the picker, D linked pair, E dropdown); D won"
+    },
+    {
+      "name": "proof-mockup",
+      "frames": 4,
+      "brief": "design/scenes/proof-mockup/_brief.md",
+      "description": "Three directions for a custom listing's proof mockup row. A won (2026-12-04) and is built, but the dialog holds the real MockupPicker (the Listing Images locator), not this grid.",
+      "note": "**Proof mockup: three directions.** On the left, [today's tab](goto:proof-mockup/current) (a screenshot of `foo`). Every frame is clickable, and every pick updates the sample proofs in the dock.\n\n| | Where you pick | Page height | Trade-off |\n|---|---|---|---|\n| [A · Dialog](goto:proof-mockup/a-dialog) | **Change mockup…** opens a large dialog: a grid of proofs on every template, with preview, colours and size | Shortest: one row like the others | One more click; the order page's Mockup tool already uses a dialog like this, so both match |\n| [B · Strip](goto:proof-mockup/b-strip) | Inline: a scrolling strip of proof thumbnails, and a click picks one | About 330px; position opens inline only when asked | Always visible, but only about 7 templates show at once |\n| [C · Samples](goto:proof-mockup/c-samples) | In the Samples dock: **Proofs shown on ▾** opens a grid showing the sample's own proof | Setup row shrinks to a pointer | You pick where the result shows, but setup lives in two places |\n\nThumbnails print a real proof, not the style reference, because the reference has a solid background."
     },
     {
       "name": "template-cards",
@@ -5413,6 +5425,51 @@
       "title": "Artwork — back to one design",
       "viewport": "laptop",
       "description": "Pressing Link on an unlinked pair asks which design every shirt should print; nothing changes until one is picked."
+    },
+    {
+      "id": "proof-mockup/a-dialog",
+      "file": "design/scenes/proof-mockup/a-dialog.tsx",
+      "kind": "tsx",
+      "scene": "proof-mockup",
+      "note": "**A · Summary row + dialog.** The row matches the others: thumbnail, name, colour coverage, position. **Change mockup…** opens the dialog. Templates are a 4-across grid of real proofs instead of a list of names. Clicking one previews it on the right (colour chips, print size, drag to move), and nothing saves until **Use this mockup**.",
+      "title": "A · Summary row + picker dialog",
+      "viewport": "monitor",
+      "description": "Chosen. Summary row; Change opens a wide dialog. As built, the dialog holds the real MockupPicker rather than this grid.",
+      "variantGroup": "proof-mockup",
+      "variant": "a"
+    },
+    {
+      "id": "proof-mockup/b-strip",
+      "file": "design/scenes/proof-mockup/b-strip.tsx",
+      "kind": "tsx",
+      "scene": "proof-mockup",
+      "note": "**B · Inline strip.** Label pills filter one horizontal strip of proof thumbnails, and a click saves straight away, like a radio button. Templates missing some colours say so (*5 of 8 colours*). Positioning stays hidden behind **Adjust position** under the strip, so the row stays short.",
+      "title": "B · Inline template strip",
+      "viewport": "monitor",
+      "description": "Every template as a proof thumbnail in one scrolling strip; a click picks it. Position opens inline under the strip only when asked.",
+      "variantGroup": "proof-mockup",
+      "variant": "b"
+    },
+    {
+      "id": "proof-mockup/c-samples",
+      "file": "design/scenes/proof-mockup/c-samples.tsx",
+      "kind": "tsx",
+      "scene": "proof-mockup",
+      "note": "**C · Chosen from the samples.** The picker moves to the top of the Samples dock as **Proofs shown on ▾**. The grid shows Pug's actual proof on each template, and every sample re-renders when you pick. **Adjust position** works on that same proof. The setup sheet keeps a one-line pointer, so Outputs still lists it.",
+      "title": "C · Chosen from the samples",
+      "viewport": "monitor",
+      "description": "The proof mockup moves into the Samples dock: a 'Proofs shown on' picker whose grid previews the sample's own proof; the setup keeps a one-line pointer.",
+      "variantGroup": "proof-mockup",
+      "variant": "c"
+    },
+    {
+      "id": "proof-mockup/current",
+      "file": "design/scenes/proof-mockup/current.tsx",
+      "kind": "tsx",
+      "scene": "proof-mockup",
+      "title": "Today · Customisation tab",
+      "viewport": "monitor",
+      "description": "Screenshot of the live Customisation tab (listing foo, 2026-12-04): the full template locator makes the page 3,500px tall."
     },
     {
       "id": "template-cards/card",

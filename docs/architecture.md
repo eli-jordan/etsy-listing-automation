@@ -1028,46 +1028,54 @@ receipt cancels its order through the transition table, which records
 `printify_cancel_needed` when Printify may hold it; one already in production
 is flagged to the seller instead.
 
-**Design runs**. Generation, photo checks, edits and reply classification run
-as T3 Code sessions of one skill, `custom-order-design` (ADR-0065).
-`core/clients/t3.py` runs `t3 thread start <project> - --output-schema … --wait
---json` through the injected `CliHost` with the brief on stdin, and reads spike
-10's answers: exit 0 with the schema output, 1 a failed run, 2 an agent that
-stopped to ask, and "No running T3 Code server" for T3 not running. The answer
-carries `threadId` but no link, so the client reads it from `t3 thread show <id>
---json`; `t3` has no command to stop a thread, so a stopped run leaves its
-thread running in T3 Code.
+**Design runs**. Generation, photo checks, edits, print-file fixes and reply
+classification run as turns of the `custom-order-design` skill in T3 Code
+(ADR-0065), in one thread per order and one per custom listing's samples. The
+owner's thread is `thread.json` in its runs folder; one from before keeps its
+newest run's thread, adopted the first time a job needs it. `core/clients/t3.py`
+runs, through the injected `CliHost`, `t3 thread start <project> - --json` for
+the owner's first job and `t3 thread send <thread> - --json` for every later
+one (a busy thread queues it as its next turn), both with the brief on stdin and
+neither waiting, and `t3 thread show <thread> --json` for the link and whether
+a turn is running (`activeRunId`); "No running T3 Code server" means T3 isn't
+running. `t3` has no command to stop a thread, so a stopped run leaves its turn
+running in T3 Code.
 `core/application/orders/design_runs.py` is the queue. Each run is a folder,
 `runs/<receipt>-<n>/` with `run.json` (its state), `brief.txt` and
 `budget.json` (generations, spend, the version cap and the listing's models),
 so the queue is the order folders and nothing is held only in memory. The
 `design_runs` job tends every order each minute: a run a previous server left
-`running` is queued again, a run whose order moved on (cancelled on Etsy) is
-dropped or its process stopped, an order in `photo_check` or `generating` with
-no run in hand gets one, and queued runs start on their own threads while fewer
-than `design_runs.max_concurrent` run. A run's deadline is
-`timeout_minutes`; past it the host kills the process tree. A finished run
-appends an `agent_run` event (thread, link, summary, spend and the versions
-`add-version` saved) and moves the order on through the transition table; exit
-2 leaves it waiting with the thread to open; T3 not running blocks it
-(`t3_not_running`, retried by the hourly `blocked_retry` job); a failed or
-timed-out run blocks it as `run_failed`, which waits for the seller's retry.
+`running` is watched again once its turn was sent and queued again otherwise, a
+run whose order moved on (cancelled on Etsy) is dropped or its watch stopped,
+an order in `photo_check` or `generating` with no run in hand gets one, and
+queued runs are sent on their own threads while fewer than
+`design_runs.max_concurrent` run. Each of those threads polls `thread show`
+until the run ends: the agent ends its turn with `etsy-listings design finish`,
+and only `timeout_minutes` ends a run whose turn never finishes: a thread idle for
+a minute with the run still `running` just notes that the run stays open, since the
+agent may be waiting on a render. A finished run appends an `agent_run` event (thread, link,
+summary, spend and the versions `add-version` saved) and moves the order on
+through the transition table; `finish --asking` leaves it waiting in `asking`
+for the seller's answer in the thread, which continues the same run; T3 not
+running blocks it (`t3_not_running`, retried by the hourly `blocked_retry`
+job); a failed or timed-out run blocks it as `run_failed`, which waits for the
+seller's retry.
 A custom listing's samples (pretend orders on the Customisation tab) live in
 `listings/<name>/samples/<id>/` (`sample.json` with the answers and the latest
 run's proofs, the photo, `proofs/`), kept out of the listing's media files.
 **Generate** queues one `samples` run, `samples/runs/samples-<listing>-<n>/`,
-which the same queue starts beside order runs
+which the same queue sends into the listing's thread beside order runs
 (`core/application/orders/samples.py`); the agent saves each proof with
-`add-version --sample`, and the run's end changes no status.
+`add-version --sample`, which replaces the sample's proof from the same model
+under the same id and moves the old one to `proofs/history/`, and the run's end
+changes no status.
 Model providers (Kie, Kittl) live in the skill, not the app
 (`.claude/skills/custom-order-design/`): its `kie_designs.py` reserves each
 generation in the run's `ledger.jsonl` and refuses one past `budget.json`'s
-generations, spend or models, and the run reports the ledger's spend in its
-output. The output schema the app passes,
-`core/application/resources/design-run.schema.json`, is the only copy; the
-skill's examples are tested against it. The agent changes
+generations, spend or models, and the run reports the ledger's spend when it
+finishes. The agent changes
 an order only through `core/application/orders/agent_api.py`, which
-`etsy-listings design context|check|add-version|log|print-file|photo-crop`
+`etsy-listings design context|check|add-version|log|print-file|photo-crop|finish|session`
 (`cli/design.py`, an HTTP client opening no workspace) reaches over
 `/api/design-runs/{run}/…` (`server/api/design_runs.py`), so the server stays
 the only writer; nothing there changes status, sends a message or touches
@@ -1077,12 +1085,14 @@ clear of the edge, 2K), keeping a failure in the version's warning. A run that
 stopped to ask still takes writes, since the seller answers in its thread; the
 first records `resumed_at`. `photo-crop` saves the crop and the `needs_photo`
 sentence on the run, which its end applies through `photo_checked`.
-The Design editor's *Work on this with an agent* opens the same skill with
-`T3Client.open_thread` (`thread start` without `--wait` or an output schema)
-as an `interactive` run: the queue never starts or ends it and the order's
-status stays, but it takes writes like a running run until the buyer approves
-or the order is cancelled, and its `agent_run` event at the start carries the
-thread's link.
+When the seller asks for changes in the thread with no run open, the agent
+opens a seller session with `design session <receipt|listing>`: an
+`interactive` run the queue never sends, which takes writes under the shop's
+per-run spend cap (from its ledger) and no version cap until the app sends its
+next job into the thread, the buyer approves or an hour passes with no write;
+it then gets one `agent_run` entry with its total cost. Any run's first
+version, a session's included, moves an order in `generating` to
+`awaiting_review` at once.
 
 **Print files**. The `print_files` job runs
 `core/application/orders/fulfilment.py` each minute on every `approved` order

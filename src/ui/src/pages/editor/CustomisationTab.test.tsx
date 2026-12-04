@@ -1,8 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as calibrator from "../../api/calibrator";
 import * as customApi from "../../api/customListings";
 import type { CustomListing, CustomQuestion } from "../../api/customListings";
+import type { Sample } from "../../api/samples";
 import { must } from "../../test/helpers";
 import { listingDetail } from "../../test/listings";
 import type { ListingDetail } from "../../types";
@@ -59,7 +61,7 @@ function custom(over: Partial<CustomListing> = {}): CustomListing {
 function renderTab(
   over: Partial<CustomListing> = {},
   name = "western-pet-tee",
-  samples?: (custom: CustomListing) => ReactNode,
+  samples?: (custom: CustomListing, onSamples: (samples: readonly Sample[]) => void) => ReactNode,
 ) {
   const saves: CustomListing[] = [];
   function Harness() {
@@ -79,10 +81,14 @@ function renderTab(
     );
   }
   render(<Harness />);
-  return { last: (): CustomListing => must(saves[saves.length - 1]) };
+  return {
+    last: (): CustomListing => must(saves[saves.length - 1]),
+    saves: (): number => saves.length,
+  };
 }
 
 beforeEach(() => {
+  vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
   vi.spyOn(customApi, "listProofModels").mockResolvedValue([
     { id: "nano-banana-2.1", label: "Nano Banana 2.1", why: "Follows the style", cost: 0.03 },
     { id: "gpt-image-2", label: "GPT Image 2", why: "Keeps the likeness", cost: 0.05 },
@@ -340,21 +346,156 @@ it("says when the proof models couldn't be loaded", async () => {
 });
 
 describe("Proof mockup", () => {
-  it("previews the listing's colours on the reference and saves proof_mockup", () => {
-    const { last } = renderTab();
-    const picker = screen.getByTestId("picker");
+  const mockup = () => screen.getByRole("region", { name: "Proof mockup" });
+
+  it("is one row: the template on the reference and its position, the picker closed", () => {
+    renderTab({ proof_mockup: { template: "folded", position: null } });
+    expect(within(mockup()).getByText("folded")).toBeInTheDocument();
+    expect(within(mockup()).getByRole("img", { name: "folded mockup" })).toHaveAttribute(
+      "src",
+      "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fstyle-reference.png&template=folded&colour=ivory",
+    );
+    expect(mockup()).toHaveTextContent("default position");
+    expect(screen.queryByTestId("picker")).toBeNull();
+  });
+
+  it("opens the picker in a wide dialog on the listing's colours, and saves on Use this mockup", () => {
+    const { last, saves } = renderTab({ proof_mockup: { template: "folded", position: null } });
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Change mockup…" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Proof mockup" });
+    expect(dialog).toHaveClass("wide-dialog");
+    const picker = within(dialog).getByTestId("picker");
     expect(picker.dataset.colours).toBe("ivory,black");
     expect(picker.dataset.design).toBe("listings/western-pet-tee/style-reference.png");
-    fireEvent.click(screen.getByRole("button", { name: "Use porch" }));
+    const use = within(dialog).getByRole("button", { name: "Use this mockup" });
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Use porch" }));
+    expect(saves()).toBe(0);
+    fireEvent.click(use);
+
     expect(last().proof_mockup).toEqual({ template: "porch", position: null });
+    expect(within(mockup()).getByText("porch")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes without saving when Use this mockup changes nothing", () => {
+    const { saves } = renderTab({ proof_mockup: { template: "folded", position: null } });
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Change mockup…" }));
+    const use = screen.getByRole("button", { name: "Use this mockup" });
+    expect(use).toBeEnabled();
+    fireEvent.click(use);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(saves()).toBe(0);
+  });
+
+  it("can't use a mockup before one is picked", () => {
+    renderTab();
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Choose a mockup…" }));
+    expect(screen.getByRole("button", { name: "Use this mockup" })).toBeDisabled();
+  });
+
+  it("leaves the proof mockup as it was on Cancel", () => {
+    const { saves } = renderTab({ proof_mockup: { template: "folded", position: null } });
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Change mockup…" }));
+    const dialog = screen.getByRole("dialog", { name: "Proof mockup" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Use porch" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(saves()).toBe(0);
+    expect(within(mockup()).getByText("folded")).toBeInTheDocument();
+  });
+
+  it("says when the position was adjusted", () => {
+    renderTab({
+      proof_mockup: {
+        template: "folded",
+        position: {
+          bounding_box: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 1, y: 1 },
+            { x: 0, y: 1 },
+          ],
+        },
+      },
+    });
+    expect(mockup()).toHaveTextContent("position adjusted");
+  });
+
+  it("asks for a mockup when the listing has none yet", () => {
+    renderTab();
+    expect(within(mockup()).getByText("No proof mockup yet.")).toBeInTheDocument();
+    fireEvent.click(within(mockup()).getByRole("button", { name: "Choose a mockup…" }));
+    expect(screen.getByRole("dialog", { name: "Proof mockup" })).toBeInTheDocument();
   });
 
   it("asks for a reference before it can preview", () => {
     renderTab({ style_reference: null });
-    expect(screen.queryByTestId("picker")).toBeNull();
-    expect(screen.getByText(/Upload a style reference to preview/)).toBeInTheDocument();
+    expect(within(mockup()).queryByRole("button")).toBeNull();
+    expect(
+      screen.getByText(/Upload a style reference or add a sample to preview/),
+    ).toBeInTheDocument();
+  });
+
+  it("previews the first sample's first proof once the samples report one", async () => {
+    renderTab(
+      { proof_mockup: { template: "folded", position: null } },
+      "western-pet-tee",
+      (_c, onSamples) => <Reports onSamples={onSamples} samples={SECOND_HAS_PROOFS} />,
+    );
+
+    const img = within(mockup()).getByRole("img", { name: "folded mockup" });
+    await waitFor(() =>
+      expect(img).toHaveAttribute(
+        "src",
+        "/api/mockup-preview?design=listings%2Fwestern-pet-tee%2Fsamples%2Fs2%2Fproofs%2Fv3.png&template=folded&colour=ivory&v=2026-12-04T10%3A00%3A00Z",
+      ),
+    );
+    expect(mockup()).toHaveTextContent("Shown on Goldie's proof");
+  });
+
+  it("previews the style reference while no sample has a proof", async () => {
+    renderTab(
+      { proof_mockup: { template: "folded", position: null } },
+      "western-pet-tee",
+      (_c, onSamples) => <Reports onSamples={onSamples} samples={NONE_MADE} />,
+    );
+    await waitFor(() => expect(mockup()).toHaveTextContent("Shown on the style reference"));
   });
 });
+
+const SECOND_HAS_PROOFS = [sample("s1", "Pug", []), sample("s2", "Goldie", ["v3", "v4"])];
+const NONE_MADE = [sample("s1", "Pug", [])];
+
+function sample(id: string, label: string, proofs: string[]): Sample {
+  return {
+    id,
+    label,
+    answers: {},
+    saved_at: "2026-12-04T09:00:00Z",
+    proofs: proofs.map((proof) => ({
+      id: proof,
+      made_at: "2026-12-04T10:00:00Z",
+      model: "nano-banana-2.1",
+      role: "candidate",
+    })),
+  };
+}
+
+/** A samples panel that reports `samples` once, as SamplesPanel does when they load. */
+function Reports({
+  samples,
+  onSamples,
+}: {
+  samples: Sample[];
+  onSamples: (samples: readonly Sample[]) => void;
+}) {
+  useEffect(() => onSamples(samples), [samples, onSamples]);
+  return null;
+}
 
 describe("a style reference upload", () => {
   it("keeps the brief typed while it uploaded", async () => {

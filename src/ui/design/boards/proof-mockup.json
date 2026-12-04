@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "name": "proof-mockup",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "proof-mockup"
+      ]
+    ],
+    "scenes": {
+      "proof-mockup": {
+        "rows": [
+          [
+            "current",
+            {
+              "space": 3
+            },
+            "a-dialog",
+            {
+              "space": 2
+            },
+            "b-strip",
+            {
+              "space": 2
+            },
+            "c-samples"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "key": "n_pm_current",
+      "frame": "proof-mockup/current",
+      "x": 404,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_pm_a",
+      "frame": "proof-mockup/a-dialog",
+      "x": 3299,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_pm_b",
+      "frame": "proof-mockup/b-strip",
+      "x": 5964,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    },
+    {
+      "key": "n_pm_c",
+      "frame": "proof-mockup/c-samples",
+      "x": 8629,
+      "y": 0,
+      "w": 1920,
+      "h": 1080
+    }
+  ],
+  "title": "Proof mockup picker",
+  "description": "Three directions for a custom listing's proof mockup row; A (summary row + dialog, with the real MockupPicker inside) won and is built."
+}

@@ -200,6 +200,9 @@ def child_env(state: RunState) -> dict[str, str]:
     if state.mode == "real":
         t3_bin = Path(state.real_home) / ".t3" / "bin"
         env["PATH"] = os.pathsep.join([str(t3_bin), env["PATH"]])
+    # Never inherit a server from the launching shell (it may be the live app's); the run's own
+    # server sets its address itself once it has bound its port.
+    env.pop("ETSY_LISTINGS_SERVER", None)
     if state.url:
         env["ETSY_LISTINGS_SERVER"] = state.url
     return env
@@ -512,7 +515,7 @@ def journey(state: RunState, args: argparse.Namespace) -> int:
 
 
 def run_cli(state: RunState, args: argparse.Namespace) -> int:
-    argv = [a for a in args.args if a != "--"]
+    argv = list(args.args)
     command = [sys.executable, str(CLI_ENTRY), str(state.path), *argv]
     stdin = Path(args.stdin).read_text(encoding="utf-8") if args.stdin else None
     started = time.monotonic()

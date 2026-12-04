@@ -1,6 +1,6 @@
 """A generate run done the way the custom-order-design skill says, against a fake order folder:
 ``etsy-listings design`` through the real API in a ``TestClient``, the skill's helper with Kie
-stubbed, and the run's output checked against the app's schema."""
+stubbed, and the turn ended with ``design finish``, which moves the order on."""
 
 from __future__ import annotations
 
@@ -14,18 +14,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from jsonschema import Draft202012Validator
 from typer.testing import CliRunner
 
 from etsy_listings.cli import design
 from etsy_listings.cli.app import app
-from etsy_listings.core.application.orders.design_runs import (
-    SCHEMA_FILE,
-    _queue_run,
-    request_run,
-)
+from etsy_listings.core.application.orders.design_runs import _queue_run, request_run
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
-from etsy_listings.core.orders.runs import save_run
+from etsy_listings.core.orders.runs import load_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -119,7 +114,7 @@ def make_proof(helper: ModuleType, run: str, context: dict[str, Any], model: str
     return {"id": saved["id"], "model": model, "verdict": verdict}
 
 
-def test_a_generate_run_ends_in_an_output_the_app_accepts(
+def test_a_generate_run_ends_with_design_finish(
     helper: ModuleType, kie_calls: list[str], run: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     context = design_cli("context", run)
@@ -130,11 +125,17 @@ def test_a_generate_run_ends_in_an_output_the_app_accepts(
     capsys.readouterr()
     helper.main(["spend", str(folder)])
     spend = json.loads(capsys.readouterr().out)["spend"]
-    output = {"summary": "Two proofs, both checked.", "versions": versions, "spend": spend}
+    design_cli("finish", run, "--summary", "Two proofs, both checked.")
 
-    schema = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))
-    assert [e.message for e in Draft202012Validator(schema).iter_errors(output)] == []
     assert kie_calls == ["nano-banana-2-1", "gpt-image-2-image-to-image"]
     assert [v["id"] for v in versions] == ["v1", "v2"]
     assert spend == pytest.approx(0.08)
-    print(json.dumps(output, indent=2))
+    workspace = Workspace.discover(root_override=Path(context["paths"]["order"]).parents[1])
+    ended = load_run(workspace, run)
+    assert (ended.state, ended.summary, ended.spend) == (
+        "finished",
+        "Two proofs, both checked.",
+        pytest.approx(0.08),
+    )
+    order = OrderStore(workspace).require(RECEIPT)
+    assert (order.status, order.current_version) == ("awaiting_review", "v1")

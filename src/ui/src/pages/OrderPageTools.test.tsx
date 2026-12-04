@@ -329,40 +329,24 @@ describe("the Design editor", () => {
     );
   });
 
-  it("opens the skill in T3 Code to work on it, and links the session", async () => {
-    const opened = revision();
-    opened.runs = [run({ state: "interactive", link: LINK, thread_id: "mcp:7a1c" })];
-    const session = vi
-      .spyOn(ordersApi, "startDesignSession")
-      .mockResolvedValue({ kind: "done", page: opened });
-    const editor = await openDesignEditor();
+  it("links the order's T3 thread once it has one, and starts nothing itself", async () => {
+    const linked = revision();
+    linked.thread = { thread_id: "mcp:7a1c", link: LINK, started_at: null };
+    const editor = await openDesignEditor(linked);
 
-    await userEvent.click(
-      within(editor).getByRole("button", { name: "Work on this with an agent" }),
-    );
-
-    expect(session).toHaveBeenCalledWith(RECEIPT, expect.objectContaining({ job: "edit" }));
-    expect(
-      await within(editor).findByText(/Opened a design session for #4271093384 in T3 Code/),
-    ).toBeInTheDocument();
-    expect(within(editor).getByRole("link", { name: "Open in T3 Code" })).toHaveAttribute(
+    expect(within(editor).getByRole("link", { name: "Open agent session" })).toHaveAttribute(
       "href",
       LINK,
     );
+    expect(
+      within(editor).queryByRole("button", { name: "Work on this with an agent" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("says when T3 Code could not open the session", async () => {
-    vi.spyOn(ordersApi, "startDesignSession").mockResolvedValue({
-      kind: "refused",
-      message: "No running T3 Code server was found. Start T3 Code, then retry.",
-    });
+  it("offers no agent session before the order has a thread", async () => {
     const editor = await openDesignEditor();
 
-    await userEvent.click(
-      within(editor).getByRole("button", { name: "Work on this with an agent" }),
-    );
-
-    expect(await within(editor).findByRole("alert")).toHaveTextContent("Start T3 Code");
+    expect(within(editor).queryByRole("link", { name: "Open agent session" })).toBeNull();
   });
 
   it("counts revisions in its footer as the server words it", async () => {
@@ -382,9 +366,6 @@ describe("the Design editor", () => {
 
     expect(within(editor).getByText(reason)).toBeInTheDocument();
     expect(within(editor).getByRole("button", { name: "Run design agent" })).toBeDisabled();
-    expect(
-      within(editor).getByRole("button", { name: "Work on this with an agent" }),
-    ).toBeDisabled();
   });
 
   it("locks when the buyer approves while it is open", async () => {

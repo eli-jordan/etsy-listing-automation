@@ -1,12 +1,13 @@
-"""``samples`` design runs (technical design, *Jobs*; plan PR 19): **Generate** on the
-Customisation tab queues one run over every sample, the design-run queue starts it like an
-order's, and the agent saves each sample's proofs through ``add-version --sample``."""
+"""``samples`` design runs (technical design, *Jobs*, *Samples' proofs*; plan PR 19):
+**Generate** on the Customisation tab queues one run over every sample, the design-run queue
+sends it into the listing's one thread like an order's, and the agent saves each sample's
+proofs through ``add-version --sample``, each replacing the sample's proof from its model."""
 
 from __future__ import annotations
 
 import itertools
+import json
 import shutil
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -14,7 +15,6 @@ from typing import Any
 import pytest
 import yaml
 
-from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.orders import samples
 from etsy_listings.core.application.orders.agent_api import (
     AgentVersion,
@@ -24,12 +24,14 @@ from etsy_listings.core.application.orders.agent_api import (
     add_version,
     context,
     log,
+    open_session,
 )
-from etsy_listings.core.application.orders.design_runs import DesignRuns, open_samples_session
+from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.orders.runs import (
     all_listing_runs,
     listing_runs,
+    listing_thread,
     load_run,
     run_dir,
     save_run,
@@ -39,17 +41,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.cli_host import ScriptedCliHost
-from tests.support.t3 import (
-    LINK,
-    T3_PATH,
-    THREAD,
-    DesignAgent,
-    key_design,
-    t3_completed,
-    t3_opened,
-    t3_shown,
-)
+from tests.support.t3 import LINK, THREAD, DesignAgent, Turn, key_design, turn_finished
 
 NOW = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
 PHOTO = {"id": "photo", "type": "photo", "label": "Photo", "required": True, "fills": "subject"}
@@ -89,32 +81,40 @@ def _running(workspace: Workspace) -> str:
 
 
 def _add(workspace: Workspace, run: str, sample: str | None, model: str = NB) -> Any:
-    return add_version(workspace, run, key_design(), AgentVersion(model, "Ok"), sample=sample)
+    said = AgentVersion(model, "Ok")
+    return add_version(workspace, run, key_design(), said, sample=sample, at=NOW)
+
+
+def _queue(agent: DesignAgent) -> DesignRuns:
+    delays = lambda: itertools.repeat(0.01)  # noqa: E731 -- a schedule for these tests only
+    return DesignRuns(
+        agent.workspace, T3Client(agent.host()), clock=lambda: NOW, delays=delays, idle_grace=0
+    )
+
+
+def _end(workspace: Workspace, run: str) -> None:
+    samples.end_run(workspace, run, state="finished", at=NOW, summary=None, spend=None, error=None)
 
 
 def test_the_queue_runs_the_samples_job_and_its_proofs_land_on_each_sample(
     workspace: Workspace,
 ) -> None:
-    def make_proofs(run: str) -> ProcessResult:
+    def make_proofs(run: str) -> Turn:
         for sample in ("s1", "s2"):
             for model in (NB, GPT):
                 _add(workspace, run, sample, model)
         log(workspace, run, "Four proofs made.")
-        return t3_completed({"summary": "Proofs for both samples.", "spend": 0.22})
+        return turn_finished({"summary": "Proofs for both samples.", "spend": 0.22})
 
-    agent = DesignAgent({"samples": make_proofs})
-    host = ScriptedCliHost(
-        installed={"t3": T3_PATH},
-        managed={("thread", "start"): agent},
-        runs={("thread", "show"): t3_shown()},
-    )
-    queue = DesignRuns(workspace, T3Client(host), clock=lambda: NOW)
+    agent = DesignAgent(workspace, {"samples": make_proofs})
+    queue = _queue(agent)
     run = samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
 
     queue.tick()
     assert queue.wait(timeout=10)
 
     assert "Job: samples" in agent.briefs[0]
+    assert f"`etsy-listings design finish {run.id}`" in agent.briefs[0]
     ended = load_run(workspace, run.id)
     assert (ended.state, ended.summary, ended.spend) == (
         "finished",
@@ -128,61 +128,126 @@ def test_the_queue_runs_the_samples_job_and_its_proofs_land_on_each_sample(
     assert (workspace.listing_samples_dir(LISTING) / "s2" / "proofs" / "v2.png").is_file()
 
 
-def test_a_samples_run_saves_its_thread_link_while_it_works(workspace: Workspace) -> None:
-    """The panel polls while a run works, so **Agent session** shows as soon as it's saved."""
-    seen: list[Any] = []
-
-    def make_proofs(run: str) -> ProcessResult:
-        record = load_run(workspace, run)
-        for _ in range(500):
-            if record.link:
-                break
-            time.sleep(0.02)
-            record = load_run(workspace, run)
-        seen.append(record)
+def test_every_generate_goes_into_the_listing_s_one_thread(workspace: Workspace) -> None:
+    def one_proof(run: str) -> Turn:
         _add(workspace, run, "s1")
-        return t3_completed({"summary": "One proof."})
+        return turn_finished({"summary": "One proof."})
 
-    agent = DesignAgent({"samples": make_proofs})
-    host = ScriptedCliHost(
-        installed={"t3": T3_PATH},
-        managed={("thread", "start"): agent},
-        runs={("thread", "list"): agent.listed, ("thread", "show"): t3_shown()},
-    )
-    delays = lambda: itertools.repeat(0.01)  # noqa: E731 -- a schedule for this test only
-    queue = DesignRuns(workspace, T3Client(host, delays=delays), clock=lambda: NOW)
-    run = samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+    agent = DesignAgent(workspace, {"samples": one_proof})
+    queue = _queue(agent)
+    for _ in range(2):
+        samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+        queue.tick()
+        assert queue.wait(timeout=10)
 
-    queue.tick()
-    assert queue.wait(timeout=10)
-
-    assert agent.titles[0].startswith(f"Design run {run.id} (samples) ")
-    assert (seen[0].state, seen[0].thread_id, seen[0].link) == ("running", THREAD, LINK)
-    ended = load_run(workspace, run.id)
-    assert (ended.state, ended.thread_id, ended.link) == ("finished", THREAD, LINK)
+    assert agent.sent == [("start", THREAD), ("send", THREAD)]
+    assert agent.titles == [f"Samples: {LISTING}"]
+    thread = listing_thread(workspace, LISTING)
+    assert thread is not None
+    assert (thread.thread_id, thread.link) == (THREAD, LINK)
 
 
-def test_a_new_run_replaces_a_samples_older_proofs(workspace: Workspace) -> None:
+def test_a_new_proof_replaces_the_samples_proof_from_its_model_under_the_same_id(
+    workspace: Workspace,
+) -> None:
+    """So a listing mockup that prints ``samples/s1/proofs/v2.png`` shows the new proof."""
     first = _running(workspace)
     _add(workspace, first, "s1")
     _add(workspace, first, "s1", GPT)
-    samples.end_run(
-        workspace,
-        first,
-        state="finished",
-        at=NOW,
-        thread_id=None,
-        link=None,
-        summary=None,
-        spend=None,
-        error=None,
-    )
+    _end(workspace, first)
     second = _running(workspace)
     _add(workspace, second, "s1", GPT)
 
     [s1, _] = list_samples(workspace, LISTING)
-    assert [(p.id, p.model) for p in s1.proofs] == [("v1", GPT)]
+    assert [(p.id, p.model) for p in s1.proofs] == [("v1", NB), ("v2", GPT)]
     assert s1.run == second
+    folder = workspace.listing_samples_dir(LISTING) / "s1" / "proofs"
+    assert sorted(p.name for p in folder.glob("*.png")) == ["v1.png", "v2.png"]
+    [old] = (folder / "history").glob("v2-*.json")
+    replaced = json.loads(old.read_text(encoding="utf-8"))
+    assert (replaced["model"], replaced["replaced_by"]) == (GPT, second)
+    assert old.with_suffix(".png").is_file()
+
+
+def test_generate_retires_proofs_from_models_no_longer_on_the_listing(
+    workspace: Workspace,
+) -> None:
+    first = _running(workspace)
+    _add(workspace, first, "s1")
+    _add(workspace, first, "s1", GPT)
+    _end(workspace, first)
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={"questions": [PHOTO, NAME], "proofs": [{"model": NB}]},
+    )
+
+    samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+
+    [s1, _] = list_samples(workspace, LISTING)
+    assert [(p.id, p.model) for p in s1.proofs] == [("v1", NB)]
+    history = workspace.listing_samples_dir(LISTING) / "s1" / "proofs" / "history"
+    assert [p.name.partition("-")[0] for p in history.glob("*.png")] == ["v2"]
+
+
+def test_a_proof_takes_an_id_no_retired_proof_used(workspace: Workspace) -> None:
+    first = _running(workspace)
+    _add(workspace, first, "s1", GPT)
+    _end(workspace, first)
+    edit_listing(
+        workspace.root,
+        kind="custom",
+        custom={"questions": [PHOTO, NAME], "proofs": [{"model": NB}]},
+    )
+    second = samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+    save_run(workspace, second.model_copy(update={"state": "running"}))
+
+    _add(workspace, second.id, "s1")
+
+    [s1, _] = list_samples(workspace, LISTING)
+    assert [(p.id, p.model) for p in s1.proofs] == [("v2", NB)]
+
+
+def test_editing_a_sample_moves_its_proofs_to_the_history(workspace: Workspace) -> None:
+    run = _running(workspace)
+    _add(workspace, run, "s1")
+
+    samples.save_sample(
+        workspace,
+        LISTING,
+        sample="s1",
+        label="Golden, BISCUIT",
+        answers={"name": "BISCUIT II"},
+        photo=None,
+        at=NOW,
+    )
+
+    [s1, _] = list_samples(workspace, LISTING)
+    assert s1.proofs == []
+    history = workspace.listing_samples_dir(LISTING) / "s1" / "proofs" / "history"
+    assert len(list(history.glob("v1-*.png"))) == 1
+
+
+def test_a_proof_is_refused_for_a_sample_saved_since_the_run_read_its_context(
+    workspace: Workspace,
+) -> None:
+    run = _running(workspace)
+    context(workspace, run, at=NOW)
+    later = NOW.replace(hour=10)
+    samples.save_sample(
+        workspace,
+        LISTING,
+        sample="s1",
+        label="Golden",
+        answers={"name": "REX"},
+        photo=None,
+        at=later,
+    )
+    with pytest.raises(samples.SampleEditedError):
+        _add(workspace, run, "s1")
+
+    context(workspace, run, at=later.replace(minute=5))
+    _add(workspace, run, "s1")
 
 
 def test_the_context_lists_every_samples_answers(workspace: Workspace) -> None:
@@ -234,18 +299,28 @@ def test_a_samples_proof_must_name_an_allowed_model_its_sample_and_fit_the_cap(
         _add(workspace, run, "s2")
 
 
-def test_agent_session_opens_a_samples_thread_the_seller_works_in(workspace: Workspace) -> None:
-    host = ScriptedCliHost(
-        installed={"t3": T3_PATH},
-        runs={("thread", "start"): t3_opened(), ("thread", "show"): t3_shown()},
-    )
+def test_a_seller_session_on_the_samples_goes_in_the_listing_s_thread(
+    workspace: Workspace,
+) -> None:
+    def one_proof(run: str) -> Turn:
+        _add(workspace, run, "s1")
+        return turn_finished({"summary": "One proof."})
 
-    record = open_samples_session(workspace, LISTING, T3Client(host), at=NOW)
+    queue = _queue(DesignAgent(workspace, {"samples": one_proof}))
+    samples.request_run(workspace, LISTING, max_spend=None, at=NOW)
+    queue.tick()
+    assert queue.wait(timeout=10)
 
-    assert (record.state, record.link) == ("interactive", LINK)
+    record = open_session(workspace, LISTING, at=NOW)
+
+    assert (record.state, record.thread_id, record.link) == ("interactive", THREAD, LINK)
+    assert record.caps is not None
+    assert record.caps.max_versions is None
     assert "--sample" in (run_dir(workspace, record) / "brief.txt").read_text("utf-8")
-    _add(workspace, record.id, "s2")
-    assert list_samples(workspace, LISTING)[1].proofs[0].model == NB
+    for _ in range(6):
+        _add(workspace, record.id, "s2")
+    assert [p.model for p in list_samples(workspace, LISTING)[1].proofs] == [NB]
+    assert open_session(workspace, LISTING, at=NOW).id == record.id
 
 
 def test_runs_named_for_another_listing_are_left_out(workspace: Workspace) -> None:

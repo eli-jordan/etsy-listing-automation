@@ -765,7 +765,7 @@ describe("ListingEditorPage", () => {
       return {
         max_spend: "5",
         run: null,
-        session: null,
+        thread: null,
         samples: Array.from({ length: count }, (_, i) => ({
           id: `s${i + 1}`,
           label: `Sample ${i + 1}`,

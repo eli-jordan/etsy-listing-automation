@@ -124,6 +124,9 @@ def test_each_run_outcome_has_its_title() -> None:
     )
     assert title(job="edit", outcome="timed_out") == "Design agent run failed"
     assert title(job="edit", outcome="completed", versions=["v3"]) == "Design agent run · 1 version"
+    assert title(job="session", outcome="completed", versions=["v4", "v5"]) == (
+        "Design session in T3 Code · 2 versions"
+    )
 
 
 def test_a_failed_run_says_its_error() -> None:

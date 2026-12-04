@@ -64,7 +64,7 @@ Order page
   Edit on the mockup ──► Mockup dialog
   Next card main button ──► Etsy conversation (extension), Printify or tracking
   Etsy (timeline bar) ──► the order's Etsy conversation
-  Open agent session ──► the run's T3 thread
+  Open agent session ──► the order's T3 thread (once it has one)
   listing name ──► Customisation tab
 Etsy extension (proof ready)
   Insert proof ──► proof inserted ──► Send ──► Custom orders page
@@ -172,7 +172,7 @@ a tool.
 | Generating | **Generating…**, disabled | — |
 | Preparing print | **Preparing print…**, disabled. The title reads "Approved: making the print file" | — |
 | Shipped | **Track on UPS** | — |
-| Blocked | **Retry now** | On a print file that failed: Supply a print file, Fix with an agent (or Open agent session once one is open), Print anyway |
+| Blocked | **Retry now** | On a print file that failed: Supply a print file, Fix with an agent, Print anyway |
 
 After the main button is pressed, a line under it says what happened. For
 example: "Opened the conversation in Chrome. The extension has filled it in;
@@ -213,7 +213,7 @@ it, and **Etsy** opens the conversation.
 | Seller message | The text, with the design and mockup thumbnails when it carried a proof. |
 | Order placed | Variant, photo count and the name answer. |
 | App step | A one-line title and detail, for example "Photo checked and cropped to the dog". |
-| Design agent run | "Design agent run · 2 versions · 1 regenerated for stray text", the models, generations and cost, thumbnails, and **Open agent session**, which opens the run's T3 thread. |
+| Design agent run | "Design agent run · 2 versions · 1 regenerated for stray text", the models, generations and cost, thumbnails, and **Open agent session**, which opens the T3 thread it ran in. A seller session the agent opened in the order's thread gets one entry when it closes, with its versions and total cost. |
 | Warning | A failed step, for example "Photo check failed: too dark". |
 
 Classifications are **Changes requested**, **Approval**, **Question** and
@@ -240,8 +240,10 @@ A dialog that covers most of the screen and tells the design agent what to do.
 - **Run design agent** starts a headless run. While it runs, the editor shows
   "Design agent working" and the current step. When it finishes, the new
   version is current and the run appears in the timeline.
-- **Work on this with an agent** opens the same skill interactively in T3
-  Code. Versions saved there appear in the strip like any other.
+- **Open agent session** links to the order's T3 thread once it has one (its
+  first agent job starts it). Ask the agent there for anything the editor
+  doesn't cover; versions it saves appear in the strip like any other. It
+  starts nothing itself.
 - The footer line counts revisions: "Free until the first proof is sent", then
   "Sending the result uses revision N of 2 free".
 - **Versions** on the right show the current design, its mockup and the strip.
@@ -281,7 +283,7 @@ second. The order goes to Blocked:
 
 The Design editor and Mockup are locked until it runs.
 
-A design run that asked a question in its T3 thread and got no answer for 4
+A design run that asked a question in the order's T3 thread and got no answer for 4
 hours is stopped. The order goes to Blocked with **Retry now**, and the
 timeline says "Stopped: the design agent's question went unanswered for 4
 hours". There is no Stop button.
@@ -292,9 +294,9 @@ and offers:
 
 - **Supply a print file**: pick a PNG; the app runs the same checks at once,
   and the Printify order follows when they pass;
-- **Fix with an agent**: a T3 session that only makes a print file from the
-  approved design (for example, removing semi-transparency); its file is
-  checked the same way;
+- **Fix with an agent**: sends a job into the order's T3 thread that only
+  makes a print file from the approved design (for example, removing
+  semi-transparency); its file is checked the same way;
 - **Print anyway**: a confirm that lists the failed checks, then the file goes
   to Printify as it is. The timeline records the override.
 
@@ -416,15 +418,27 @@ The same model can appear twice.
 
 #### Proof mockup
 
-The template and position every order's proof starts from, using
-`MockupPicker`:
+The template and position every order's proof starts from. The row is a
+summary like the rows above it: the template printing the first sample's first
+proof (the first sample that has one), or the style reference until a sample
+has a proof, in the colour samples are shown in. Beside it are the template's
+name, "Shown on Pug's proof, in the colour each buyer ordered · default
+position" (or "the style reference", "position adjusted") and **Change
+mockup…**. With no proof mockup yet it says so and offers **Choose a mockup…**;
+with neither a sample proof nor a style reference it asks for one first.
+
+**Change mockup…** opens `MockupPicker` in a wide dialog over the page, the
+same dialog the order page's Mockup tool uses, previewing the same design as
+the row. Clicking a template picks it (the dialog shows no **Use as proof
+mockup**), and **Adjust position** moves it. Only **Use this mockup** saves;
+**Cancel**, the close button, Escape or the backdrop leave the proof mockup as
+it was. In the picker:
 
 - **Template list:** the app's label search, "N of M templates" and the
   template list. A template's colour chips preview it in that colour. A colour
   with no photo is struck through, and its note says that orders in that
   colour fall back to the next template that has one.
-- **Choosing:** **Use as proof mockup** picks another template, and the chosen
-  one carries **Proof default**.
+- **Choosing:** the picked template carries **Proof default**.
 - **Preview:** the preview with **Adjust position** and **Reset to template**.
 
 ### Samples
@@ -434,7 +448,11 @@ Samples are pretend orders for checking the setup before deploying.
 - **Generate** (beside the Samples heading) runs the design agent over every
   sample with the current proofs per order. While it runs, the heading shows
   "N × M proofs".
-- **Agent session** opens the last run's T3 thread. Hover shows when it ran.
+- **Agent session** opens the listing's samples thread, which every Generate
+  is sent into. It shows once the first Generate has started that thread.
+- A new proof replaces the sample's proof from the same model under the same
+  name, so mockups that print it follow it. The replaced proof is kept out of
+  sight in the sample's history.
 - **max $** caps the run's spend, retries for failed checks included.
 - The selected sample shows its **inputs first**: each question's answer, with
   **Edit inputs** and **Remove**. Then its proofs, two side by side, each a
@@ -557,8 +575,8 @@ explains that the Etsy extension sends it from Chrome on the computer.
 Approve in Printify, Track, Retry now and Make it anyway work as on desktop.
 
 **Customisation upright** follows the desktop order: Inputs, Outputs, then
-Samples. Proof mockup is a summary whose **Change template or position** opens
-the picker in a sheet. Each sample's proofs stack one per row, and Add sample
+Samples. Proof mockup is the same summary, and **Change mockup…** opens the
+picker in a full-screen sheet instead of the dialog. Each sample's proofs stack one per row, and Add sample
 is a full-screen sheet.
 
 ![Customisation on a phone](screenshots/phone-customisation.png)

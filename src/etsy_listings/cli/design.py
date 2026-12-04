@@ -23,8 +23,8 @@ _TIMEOUT_SECONDS: Final = 120.0
 
 app = typer.Typer(
     no_args_is_help=True,
-    help="What the design agent calls: read a design run and add to its order through the "
-    "running server.",
+    help="What the design agent calls: read a design run, add to its order and end its turn "
+    "through the running server.",
 )
 
 Server = Annotated[
@@ -126,6 +126,63 @@ def photo_crop(
     _call(server, "POST", run, "photo-crop", files=files, data=data)
 
 
+@app.command()
+def finish(  # noqa: PLR0913 -- what the turn's end carries
+    run: Run,
+    *,
+    summary: Annotated[
+        str | None, typer.Option("--summary", help="One or two sentences for the timeline.")
+    ] = None,
+    spend: Annotated[
+        float | None,
+        typer.Option("--spend", help="US dollars spent; the run's ledger when left out."),
+    ] = None,
+    photo_problem: Annotated[
+        str | None,
+        typer.Option("--photo-problem", help="photo-check: the sentence the request quotes."),
+    ] = None,
+    classification: Annotated[
+        str | None,
+        typer.Option("--classification", help="classify: approval, changes, question or note."),
+    ] = None,
+    change_notes: Annotated[
+        str | None,
+        typer.Option("--change-notes", help="classify, for changes: the edit run's notes."),
+    ] = None,
+    asking: Annotated[
+        str | None,
+        typer.Option("--asking", help="Stop to ask the seller this, instead of finishing."),
+    ] = None,
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """End the app's turn on this run: the app records its end and moves the order on. With
+    --asking, the run waits for the seller's answer in this thread, which continues it."""
+    said = {
+        "summary": summary,
+        "spend": spend,
+        "photo_problem": photo_problem,
+        "classification": classification,
+        "change_notes": change_notes,
+        "asking": asking,
+    }
+    _call(server, "POST", run, "finish", json={k: v for k, v in said.items() if v is not None})
+
+
+@app.command()
+def session(
+    owner: Annotated[
+        str,
+        typer.Argument(
+            help="The order's receipt, or the custom listing's name.", metavar="RECEIPT|LISTING"
+        ),
+    ],
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """Open a seller session for changes the seller asks for in this thread (or answer the
+    open one), and print its run id."""
+    _request(server, "POST", "/api/design-runs/sessions", json={"owner": owner})
+
+
 def _image(path: str) -> dict[str, tuple[str, bytes, str]]:
     native = to_native_path(path)
     try:
@@ -136,10 +193,14 @@ def _image(path: str) -> dict[str, tuple[str, bytes, str]]:
 
 
 def _call(server: str, method: str, run: str, endpoint: str, **request: Any) -> None:
+    _request(server, method, f"/api/design-runs/{run}/{endpoint}", **request)
+
+
+def _request(server: str, method: str, path: str, **request: Any) -> None:
     """Print the answer as JSON, or the server's reason on stderr with exit 1."""
     client = connect(server)
     try:
-        response = client.request(method, f"/api/design-runs/{run}/{endpoint}", **request)
+        response = client.request(method, path, **request)
     except httpx.TransportError as exc:
         _fail(
             f"can't reach the etsy-listings server at {server} ({exc}): start it with "

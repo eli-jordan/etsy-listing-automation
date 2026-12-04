@@ -40,7 +40,7 @@ const GOLDEN: Sample = {
 const pageOf = (samples: Sample[]): SamplesPage => ({
   samples,
   run: null,
-  session: null,
+  thread: null,
   max_spend: "0.60",
 });
 

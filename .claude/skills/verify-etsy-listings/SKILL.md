@@ -31,7 +31,7 @@ These hold for every command, and the scripts enforce them:
 - **Cleanup removes what the run made.** It cancels any Printify order in the run's ledger, deletes the run's Printify products, deletes its Etsy listings only if they are still drafts (a listing Etsy no longer has counts as gone), archives the Printify uploads the run recorded (`POST /v1/uploads/{id}/archive.json`), and removes its T3 project. `evidence/real-ledger.jsonl` and `evidence/real-cleanup.txt` record each one; a `BY HAND` line needs the seller. Nothing the run did not record is touched.
 - **Kill by PID only.** Other agents and the seller run node, python and uvicorn here. Cleanup stops the PIDs the run recorded, as process trees, and nothing else.
 
-What still uses a test double in a real run: only Etsy pages in the browser (Chromium resolves every Etsy host to nothing; journeys answer them with a placeholder or a synthetic fixture). A real run's server keeps the seller's home and PATH, so the AI CLIs, `t3` and the Marigold worker find their sign-ins and installs; the app's own user state (backup history, the extension folder) is pointed into the run, and CLI children get the run's own home. A `--fake` run uses `scripts/serve.py`'s doubles for everything, strips vendor secrets from children, and finds no T3.
+What still uses a test double in a real run: only Etsy pages in the browser (Chromium resolves every Etsy host to nothing; journeys answer them with a placeholder or a synthetic fixture). A real run's server keeps the seller's home and PATH, so the AI CLIs, `t3` and the Marigold worker find their sign-ins and installs; the app's own user state (backup history, the extension folder) is pointed into the run, and CLI children get the run's own home. A `--fake` run uses `scripts/serve.py`'s doubles for everything, strips vendor secrets from children, and answers T3 with a scripted `t3`: one thread per order and one per custom listing's samples, where each job the app sends is a turn that saves a magenta key-colour version (or the samples' proofs) about 4s later and ends with `design finish`. Admin's T3 setup still finds no `t3` there.
 
 **Which features touch real services in a real run:**
 
@@ -43,11 +43,11 @@ What still uses a test double in a real run: only Etsy pages in the browser (Chr
 | [admin-shop](features/admin-shop.md) | Etsy, Printify | Reads the connected shops and lookups (read-only) | |
 | [editor-details-ai](features/editor-details-ai.md) AI Mode, similar listings | Codex, Claude, Grok; Etsy market | The signed-in CLIs write suggestions into the run; market reads only | `real_ai_mode.py` |
 | [admin-settings](features/admin-settings.md) T3 project setup | T3 Code | Set up the run's own project, then Ready | `real_t3_setup.py` (run first) |
-| [order-tools](features/order-tools.md) design editor, [order-statuses](features/order-statuses.md) Make it anyway and Retry, [editor-customisation](features/editor-customisation.md) Generate | T3 Code, Kittl, Kie | Real design runs in the run's own T3 project, at most two images each, under the spend cap | `real_design_run.py` |
-| [order-tools](features/order-tools.md) print-file actions | Printify, T3 Code | Supply and Print anyway upload the print file for real, then the order guard refuses the create; Fix with an agent starts a real session | `real_print_file.py` |
+| [order-tools](features/order-tools.md) design editor, [order-statuses](features/order-statuses.md) Make it anyway and Retry, [editor-customisation](features/editor-customisation.md) Generate | T3 Code, Kittl, Kie | Real design runs in the run's own T3 project, at most two images each, under the spend cap. Each order's jobs are turns in that order's one thread, and every Generate is a turn in the listing's samples thread; each brief names the run's app with `--server` | `real_design_run.py` |
+| [order-tools](features/order-tools.md) print-file actions | Printify, T3 Code | Supply and Print anyway upload the print file for real, then the order guard refuses the create; Fix with an agent sends a print-file job into the order's thread | `real_print_file.py` |
 | [mockup-templates](features/mockup-templates.md) Marigold Prepare | Marigold worker | Real preparation on the seller's installed worker | `real_marigold.py` |
 | [admin-backup](features/admin-backup.md) | restic | A real backup into `<run>/backup-repo` and a restore into `<run>/restore-check`, both removed at cleanup | `real_backup.py` |
-| [custom-orders](features/custom-orders.md) Sync | none | Refused at the receipt guard: no real buyer's order enters a run | |
+| [custom-orders](features/custom-orders.md) Sync | none | The run's server takes in no receipts, so Sync shows the alert `This server doesn't sync custom orders.` and no real buyer's order enters a run | |
 
 A feature that would go further than the guards allow is driven up to that boundary. Its feature file names the boundary under Gotchas.
 
@@ -61,7 +61,7 @@ It goes through these steps in order:
 
 1. It rebuilds `src/ui/dist` when it is missing or older than `src/ui`, and stamps the build.
 2. It copies `tests/fixtures/workspace` to `<runs>/<run>/workspace` and seeds it (`scripts/seed.py`). [features/README.md](features/README.md) lists the seed.
-3. A real run takes the run lock, copies the live config and sign-in, gives `take-a-hike-classic` a print-size synthetic design and `take-a-hike` a print-size sample (`s1`) so both can deploy as drafts, and adds a T3 project titled `verify-etsy-listings <run> (safe to remove)`.
+3. A real run takes the run lock, copies the live config and sign-in, gives `take-a-hike-classic` a print-size synthetic design and `take-a-hike` a print-size sample (`s1`, "Biscuit", answered with a pet photo and a name) so both can deploy as drafts and a real Generate has a subject, and adds a T3 project titled `verify-etsy-listings <run> (safe to remove)`.
 4. With `--extension`, it builds Studio assist into `<runs>/<run>/extension` and points the build at the run's app.
 5. It starts the server detached and waits until `/api/health` names the throwaway workspace and `/api/listings` lists both seeded listings, then starts headless Chromium with a DevTools port. A real run leaves its T3 project for Admin's Set up: run `journeys/real_t3_setup.py` before any journey that starts a design run (the others call it when needed).
 
@@ -106,7 +106,9 @@ verify.py browser snapshot pick-a-proof --run NAME
 verify.py browser screenshot pick-a-proof [--full] --run NAME
 ```
 
-Name elements by ARIA role and accessible name (`--role`, `--name`, `--exact`, `--within ROLE NAME`), or by `--label` or `--text`. The feature files give the handles; they match `tests/browser/`.
+Name elements by ARIA role and accessible name (`--role`, `--name`, `--exact`, `--within ROLE NAME`), or by `--label`, `--text` or `--css`. The feature files give the handles; they match `tests/browser/`.
+
+`browser select` focuses the select before choosing, so a select that saves when it loses focus saves on the next `verify.py browser press Tab`.
 
 **Journeys** are Python files for multi-step paths, phones and the extension. A journey defines `run(j)`:
 
@@ -135,6 +137,8 @@ verify.py cli plan-all --run NAME -- plan --all
 verify.py cli design-context --run NAME -- design context 4271093384-1
 verify.py cli backup-init --stdin answers.txt --run NAME -- backup init
 ```
+
+Everything after `--` goes to `etsy-listings`. `verify.py`'s own options (`--run`, `--stdin`) go before `--`; after it they would be passed to `etsy-listings`.
 
 The child gets `ETSY_LISTINGS_ROOT` set to the throwaway workspace, `ETSY_LISTINGS_SERVER` set to the run's app, the run's home and a stripped PATH. In a real run it reads the copied `.env`, runs behind the same guards and sign-in rule as the server (`scripts/cli_entry.py`), and refuses `--publish` and `ui`. The transcript (`evidence/cli/<name>.txt`) records the command, environment, exit code, stdout and stderr.
 

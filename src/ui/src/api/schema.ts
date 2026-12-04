@@ -759,6 +759,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/design-runs/sessions": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Open Session
+     * @description ``design session``: the owner's open seller session, or a new one.
+     */
+    post: operations["open_session_api_design_runs_sessions_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/design-runs/{run}/check": {
     parameters: {
       query?: never;
@@ -793,6 +813,27 @@ export interface paths {
     get: operations["run_context_api_design_runs__run__context_get"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Finish Turn
+     * @description End the app's turn: the run's end, its timeline entry and the order's next step, or
+     *     with ``asking``, a question that waits on the seller's answer in the thread.
+     */
+    post: operations["finish_turn_api_design_runs__run__finish_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1821,27 +1862,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/listings/{name}/samples/sessions": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Open Session
-     * @description **Agent session** before any run has a thread: the design skill on the samples in a T3
-     *     Code thread the seller works in.
-     */
-    post: operations["open_session_api_listings__name__samples_sessions_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/listings/{name}/samples/{sample}": {
     parameters: {
       query?: never;
@@ -2294,7 +2314,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/orders/{receipt}/print-file-session": {
+  "/api/orders/{receipt}/print-file-run": {
     parameters: {
       query?: never;
       header?: never;
@@ -2304,11 +2324,11 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Open Print File Session
-     * @description **Fix with an agent**: a T3 Code session that only makes a print file from the approved
-     *     design; the file it supplies is checked at once.
+     * Request Print File Run
+     * @description **Fix with an agent**: a job, sent into the order's T3 thread, that only makes a print
+     *     file from the approved design; the file it supplies is checked at once.
      */
-    post: operations["open_print_file_session_api_orders__receipt__print_file_session_post"];
+    post: operations["request_print_file_run_api_orders__receipt__print_file_run_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2391,27 +2411,6 @@ export interface paths {
      * @description Finish a run that stopped to ask and carried on in its T3 thread, on what it saved.
      */
     post: operations["finish_run_api_orders__receipt__runs__run__finish_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/orders/{receipt}/sessions": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Open Session
-     * @description *Work on this with an agent*: open the design skill in a T3 Code thread the seller
-     *     works in, without waiting on it; the order page's runs and timeline carry its link.
-     */
-    post: operations["open_session_api_orders__receipt__sessions_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -3253,6 +3252,18 @@ export interface components {
       missing_outputs: string[];
       /** Outputs */
       outputs: string[];
+    };
+    /**
+     * AgentThread
+     * @description The owner's one T3 thread, which every design run of its is sent into.
+     */
+    AgentThread: {
+      /** Link */
+      link?: string | null;
+      /** Started At */
+      started_at?: string | null;
+      /** Thread Id */
+      thread_id: string;
     };
     /**
      * AiBriefEvent
@@ -4754,7 +4765,7 @@ export interface components {
        * Job
        * @enum {string}
        */
-      job: "photo-check" | "generate" | "edit" | "classify" | "samples" | "print-file";
+      job: "photo-check" | "generate" | "edit" | "classify" | "samples" | "print-file" | "session";
       /** Log */
       log: components["schemas"]["RunLogLine"][];
       /** Notes */
@@ -5127,6 +5138,37 @@ export interface components {
       /** Style Reference */
       style_reference: boolean;
     };
+    /**
+     * DesignRunFinishRequest
+     * @description ``etsy-listings design finish``: the turn's summary and what its job's end applies,
+     *     or ``asking``, the question it stops to ask the seller.
+     */
+    DesignRunFinishRequest: {
+      /** Asking */
+      asking?: string | null;
+      /**
+       * Change Notes
+       * @description classify only, for changes: what to change, as the edit run's notes.
+       */
+      change_notes?: string | null;
+      /**
+       * Classification
+       * @description classify only: what the buyer's message is.
+       */
+      classification?: ("approval" | "changes" | "question" | "note") | null;
+      /**
+       * Photo Problem
+       * @description photo-check only: the sentence the photo request quotes.
+       */
+      photo_problem?: string | null;
+      /**
+       * Spend
+       * @description US dollars the run spent; the run's ledger when absent.
+       */
+      spend?: number | null;
+      /** Summary */
+      summary?: string | null;
+    };
     /** DesignRunLogRequest */
     DesignRunLogRequest: {
       /**
@@ -5167,6 +5209,19 @@ export interface components {
        * @default 20
        */
       timeout_minutes: number;
+    };
+    /** DesignSessionOpened */
+    DesignSessionOpened: {
+      /** Run */
+      run: string;
+    };
+    /** DesignSessionRequest */
+    DesignSessionRequest: {
+      /**
+       * Owner
+       * @description The order's receipt, or the custom listing's name.
+       */
+      owner: string;
     };
     /**
      * DesignSummary
@@ -7170,6 +7225,7 @@ export interface components {
       runs: components["schemas"]["OrderRun"][];
       /** Stages */
       stages: string[];
+      thread: components["schemas"]["AgentThread"] | null;
       /** Timeline */
       timeline: components["schemas"]["OrderEvent"][];
     };
@@ -7268,7 +7324,7 @@ export interface components {
        * Job
        * @enum {string}
        */
-      job: "photo-check" | "generate" | "edit" | "classify" | "samples" | "print-file";
+      job: "photo-check" | "generate" | "edit" | "classify" | "samples" | "print-file" | "session";
       /** Link */
       link?: string | null;
       /**
@@ -8685,8 +8741,11 @@ export interface components {
       run: components["schemas"]["SampleRun"] | null;
       /** Samples */
       samples: components["schemas"]["Sample"][];
-      /** @description The latest run with a T3 thread, which **Agent session** opens. */
-      session: components["schemas"]["SampleRun"] | null;
+      /**
+       * @description The listing's one T3 thread for its samples, which **Agent session** links to once it
+       *     exists.
+       */
+      thread: components["schemas"]["AgentThread"] | null;
     };
     /**
      * SceneCheckResponse
@@ -11357,6 +11416,57 @@ export interface operations {
       };
     };
   };
+  open_session_api_design_runs_sessions_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignSessionRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignSessionOpened"];
+        };
+      };
+      /** @description No such order or listing */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The order is settled, or the listing isn't custom or has no samples */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   check_design_api_design_runs__run__check_post: {
     parameters: {
       query?: never;
@@ -11437,6 +11547,57 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  finish_turn_api_design_runs__run__finish_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignRunFinishRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run has ended already, or is a seller session */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No summary (or question), or a classification on a run that isn't classify */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };
@@ -13628,55 +13789,6 @@ export interface operations {
       };
     };
   };
-  open_session_api_listings__name__samples_sessions_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["SamplesPage"];
-        };
-      };
-      /** @description No such listing or sample */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Not a custom listing, no samples yet, no T3 project, or T3 Code didn't start the session */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   edit_sample_api_listings__name__samples__sample__put: {
     parameters: {
       query?: never;
@@ -14727,7 +14839,7 @@ export interface operations {
       };
     };
   };
-  open_print_file_session_api_orders__receipt__print_file_session_post: {
+  request_print_file_run_api_orders__receipt__print_file_run_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14756,7 +14868,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description The order isn't blocked on its print file, there is no T3 project, or T3 Code didn't start the session */
+      /** @description The order isn't blocked on its print file */
       409: {
         headers: {
           [name: string]: unknown;
@@ -14974,59 +15086,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  open_session_api_orders__receipt__sessions_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        receipt: number;
-      };
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["StartRunRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["OrderPage"];
-        };
-      };
-      /** @description No such custom order */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description The order's status forbids design work, there is no T3 project, or T3 Code didn't start the session */
-      409: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description A model the listing doesn't allow */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

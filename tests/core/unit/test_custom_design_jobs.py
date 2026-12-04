@@ -26,7 +26,7 @@ from tests.support.etsy_cassettes import cassette
 from tests.support.listings import applied
 from tests.support.pipeline import a_catalog
 from tests.support.print_files import approved_order, key_design
-from tests.support.t3 import T3_PATH, t3_asking, t3_shown
+from tests.support.t3 import THREAD, DesignAgent, turn_asking
 
 SHOP_ID = 67961328
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
@@ -86,27 +86,19 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
     order = Order(receipt=1, listing="x", ordered_at=NOW, variant=Variant(colour="", size=""))
     transitions.intake(store, order, at=NOW)
     record = request_run(workspace, 1, job="photo-check", at=NOW)
-    asked = threading.Event()
-
-    def ask(_argv: list[str], **_: object) -> ProcessResult:
-        asked.set()
-        return t3_asking()
-
+    agent = DesignAgent(workspace, {"photo-check": lambda _run: turn_asking()})
     clients = FakeClients()
-    clients.cli_host = ScriptedCliHost(
-        installed={"t3": T3_PATH},
-        managed={("thread", "start"): ask},
-        runs={("thread", "show"): t3_shown()},
-    )
+    clients.cli_host = agent.host()
     jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}
 
     jobs["design_runs"].run()
 
-    assert asked.wait(10)
-    for _ in range(200):
+    # The queue looks at the thread every few seconds; the agent asks at the first look.
+    for _ in range(300):
         if order_runs(store.workspace, 1)[0].state == "asking":
             break
         threading.Event().wait(0.05)
+    assert agent.sent == [("start", THREAD)]
     assert order_runs(store.workspace, 1)[0].id == record.id
     assert order_runs(store.workspace, 1)[0].state == "asking"
 

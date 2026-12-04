@@ -1,5 +1,4 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
 import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -8,12 +7,11 @@ import {
   type OrderPage,
   type StartRun,
   startDesignRun,
-  startDesignSession,
   styleReferenceUrl,
 } from "../../api/orders";
 import { DesignStage } from "./DesignStage";
 import { buyerName, buyerPhoto, modelHint, modelName } from "./orderText";
-import { latestSession, workingStep } from "./tools";
+import { workingStep } from "./tools";
 import type { OrderActions } from "./useOrderPage";
 
 type Job = StartRun["job"];
@@ -49,14 +47,13 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
   const [models, setModels] = useState(() => startingModels(page, job));
   const [generations, setGenerations] = useState(() => startingGenerations(page, job));
   const [refusal, setRefusal] = useState("");
-  const [opened, setOpened] = useState(false);
   const [sending, setSending] = useState(false);
   const { tools, version_labels: labels } = page.presentation;
   const locked = tools.design_lock;
   const step = workingStep(page);
   const blocked = locked !== null || !(job === "edit" ? tools.can_edit : tools.can_generate);
   const spend = mostSpend(page, models, generations);
-  const session = opened ? latestSession(page) : undefined;
+  const thread = page.thread;
 
   function choose(next: Job) {
     setJob(next);
@@ -73,7 +70,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
     };
   }
 
-  // One request at a time: a second click while T3 opens a session would open a second one.
+  // One request at a time: a second click would queue a second run.
   function once(send: () => Promise<string>, then: (why: string) => void) {
     if (sending) return;
     setSending(true);
@@ -83,18 +80,7 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
   }
 
   function run() {
-    setOpened(false);
     once(() => act(() => startDesignRun(order.receipt, request())), setRefusal);
-  }
-
-  function work() {
-    once(
-      () => act(() => startDesignSession(order.receipt, request())),
-      (why) => {
-        setRefusal(why);
-        setOpened(why === "");
-      },
-    );
   }
 
   return (
@@ -215,38 +201,24 @@ export function DesignEditor({ page, act }: { page: OrderPage; act: OrderActions
               <RobotIcon aria-hidden="true" />
               Run design agent
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              disabled={blocked || sending || models.length === 0}
-              onClick={work}
-              title="Open the same design skill in T3 Code and work on it together"
-            >
-              <ChatsCircleIcon aria-hidden="true" />
-              Work on this with an agent
-            </button>
+            {thread?.link && (
+              <a
+                className="btn btn-ghost"
+                href={thread.link}
+                target="_blank"
+                rel="noreferrer"
+                title="The order's T3 thread: ask the agent there; versions it saves appear here"
+              >
+                <ArrowSquareOutIcon aria-hidden="true" />
+                Open agent session
+              </a>
+            )}
             <span className="co-muted co-small">{tools.revision_line}</span>
           </div>
         )}
         {refusal && (
           <p className="ox-refused" role="alert">
             {refusal}
-          </p>
-        )}
-        {session && (
-          <p className="ox-done">
-            <ArrowSquareOutIcon aria-hidden="true" />
-            {`Opened a design session for #${order.receipt} in T3 Code. Versions you save there appear in the strip here.`}
-            {session.link && (
-              <a
-                className="ox-link ox-link--flush"
-                href={session.link}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open in T3 Code
-              </a>
-            )}
           </p>
         )}
       </div>

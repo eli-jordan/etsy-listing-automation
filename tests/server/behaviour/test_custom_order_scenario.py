@@ -21,7 +21,6 @@ import pytest
 import yaml
 from PIL import Image
 
-from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version, photo_crop
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import ProductionPartner, ReturnPolicy, ShippingProfile
@@ -42,7 +41,6 @@ from tests.support.builders import (
     set_shop_id,
     write_design,
 )
-from tests.support.cli_host import ScriptedCliHost
 from tests.support.clients import FakeClients
 from tests.support.custom_journey import (
     MODEL,
@@ -54,15 +52,7 @@ from tests.support.custom_journey import (
     jpeg,
 )
 from tests.support.pipeline import FULL_PRINT_AREA, SIZES, a_catalog
-from tests.support.t3 import (
-    LINK,
-    T3_PATH,
-    THREAD,
-    DesignAgent,
-    key_design,
-    t3_completed,
-    t3_shown,
-)
+from tests.support.t3 import LINK, THREAD, DesignAgent, Turn, key_design, turn_finished
 
 LISTING = "western-pet-portrait"
 RECEIPT = 4259189703
@@ -161,18 +151,15 @@ class Loop(CustomOrderApp):
         self.upscaler = Upscaler()
         clients = self._fakes(workspace)
         self.agent = DesignAgent(
+            workspace,
             {
                 "photo-check": self._photo_check,
                 "generate": self._generate,
                 "classify": self._classify,
                 "edit": self._edit,
-            }
+            },
         )
-        clients.cli_host = ScriptedCliHost(
-            installed={"t3": T3_PATH},
-            managed={("thread", "start"): self.agent, (): self.upscaler},
-            runs={("thread", "list"): self.agent.listed, ("thread", "show"): t3_shown()},
-        )
+        clients.cli_host = self.agent.host(managed={(): self.upscaler})
         self.running_runs: list[dict[str, Any]] = []
         etsy = clients.etsy_listing
         assert isinstance(etsy, FakeEtsyListingClient)
@@ -228,17 +215,17 @@ class Loop(CustomOrderApp):
             if not name.startswith("get_") and name not in ETSY_READS
         ]
 
-    def _version(self, verdict: str, art: tuple[int, int, int]) -> Callable[[str], ProcessResult]:
-        def save(run: str) -> ProcessResult:
+    def _version(self, verdict: str, art: tuple[int, int, int]) -> Callable[[str], Turn]:
+        def save(run: str) -> Turn:
             design = key_design(art=_hex(art))
             add_version(self.workspace, run, design, AgentVersion(MODEL, verdict))
-            return t3_completed({"summary": f"One version: {verdict.lower()}."})
+            return turn_finished({"summary": f"One version: {verdict.lower()}."})
 
         return save
 
-    def _generate(self, run: str) -> ProcessResult:
-        """Works until the order page offers its agent session, noting the page's run then:
-        the seller can open a run's T3 thread while it goes."""
+    def _generate(self, run: str) -> Turn:
+        """Notes the order page's run while it works: it names the order's T3 thread, which
+        the seller can open while it goes."""
         for _ in range(600):
             [shown] = [
                 r for r in self.api.get(f"/api/orders/{RECEIPT}").json()["runs"] if r["id"] == run
@@ -249,20 +236,20 @@ class Loop(CustomOrderApp):
         self.running_runs.append(shown)
         return self._version("Likeness ok", GENERATED)(run)
 
-    def _photo_check(self, run: str) -> ProcessResult:
+    def _photo_check(self, run: str) -> Turn:
         """The skill crops the buyer's photo to the dog: the generate run works from it."""
         photo_crop(self.workspace, run, jpeg(), None)
-        return t3_completed({"summary": "One dog, sharp."})
+        return turn_finished({"summary": "One dog, sharp."})
 
-    def _edit(self, run: str) -> ProcessResult:
+    def _edit(self, run: str) -> Turn:
         return self._version("Edited as asked", self.edits.pop(0))(run)
 
-    def _classify(self, _run: str) -> ProcessResult:
+    def _classify(self, _run: str) -> Turn:
         output: dict[str, Any] = {"summary": "The buyer read the proof."}
         output["classification"] = self.classification
         if self.classification == "changes":
             output["change_notes"] = CHANGES
-        return t3_completed(output)
+        return turn_finished(output)
 
     def version_file(self, version: str | None) -> bytes:
         return (self.workspace.order_dir(RECEIPT) / "versions" / f"{version}.png").read_bytes()

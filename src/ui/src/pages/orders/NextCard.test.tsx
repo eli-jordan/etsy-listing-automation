@@ -27,11 +27,14 @@ function run(over: Partial<OrderRun> = {}): OrderRun {
   };
 }
 
-const generating = (runs: OrderRun[]) =>
+const THREAD = { thread_id: "t1", link: LINK, started_at: "2026-12-02T14:00:01Z" };
+
+const generating = (runs: OrderRun[], thread: typeof THREAD | null = THREAD) =>
   orderPage(
     { status: "generating" },
     {
       runs,
+      thread,
       presentation: presentation({
         label: "Generating",
         tone: "busy",
@@ -46,42 +49,32 @@ const generating = (runs: OrderRun[]) =>
     },
   );
 
-describe("a design run that is still working", () => {
-  it("offers its agent session as soon as the app has found the thread", () => {
+describe("the order's agent session", () => {
+  it("links the order's one T3 thread once it exists", () => {
     render(<NextCard page={generating([run()])} act={vi.fn()} refusal="" />);
 
-    const link = screen.getByRole("link", { name: "Open agent session" });
+    const [link] = screen.getAllByRole("link", { name: "Open agent session" });
     expect(link).toHaveAttribute("href", LINK);
     expect(link).toHaveAttribute("target", "_blank");
   });
 
-  it("offers nothing before the thread is found", () => {
-    render(
-      <NextCard
-        page={generating([run({ thread_id: null, link: null })])}
-        act={vi.fn()}
-        refusal=""
-      />,
-    );
+  it("offers nothing before the order has a thread", () => {
+    render(<NextCard page={generating([run()], null)} act={vi.fn()} refusal="" />);
 
     expect(screen.queryByRole("link", { name: /Open agent session/ })).not.toBeInTheDocument();
   });
 
-  it("names each run's job when more than one is working", () => {
-    const classify = run({ id: "4271093384-3", job: "classify", link: `${LINK}-c` });
+  it("is one link however many runs are working", () => {
+    const classify = run({ id: "4271093384-3", job: "classify" });
 
     render(<NextCard page={generating([run(), classify])} act={vi.fn()} refusal="" />);
 
-    expect(screen.getByRole("link", { name: "Open agent session (generate)" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open agent session (classify)" })).toHaveAttribute(
-      "href",
-      `${LINK}-c`,
-    );
+    expect(screen.getAllByRole("link", { name: "Open agent session" })).toHaveLength(1);
   });
 
-  it("leaves an ended run's session to its timeline entry", () => {
+  it("stays once the runs have ended", () => {
     render(<NextCard page={generating([run({ state: "finished" })])} act={vi.fn()} refusal="" />);
 
-    expect(screen.queryByRole("link", { name: /Open agent session/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open agent session" })).toHaveAttribute("href", LINK);
   });
 });

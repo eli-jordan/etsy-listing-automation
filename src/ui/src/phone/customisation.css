@@ -5,27 +5,12 @@
 
 @media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
   .lse-mock-sum {
-    display: flex;
     align-items: center;
     gap: var(--space-3);
   }
   .lse-mock-sum__img {
-    flex: none;
     width: 96px;
     height: 96px;
-    border-radius: var(--radius-sm);
-    object-fit: cover;
-    background: var(--color-neutral-200);
-  }
-  .lse-mock-sum__text {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    min-width: 0;
-  }
-  .lse-mock-sum__text .btn-ghost {
-    padding-left: 0;
   }
 
   /* Each sample's proofs one per row, its design beside its mockup. */
