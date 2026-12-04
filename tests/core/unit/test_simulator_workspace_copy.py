@@ -40,15 +40,18 @@ def live(tmp_path: Path) -> Path:
     return root
 
 
-def test_copies_the_workspace_without_what_could_reach_the_live_shop(live: Path) -> None:
+def test_copies_the_workspace_and_its_caches_without_what_could_reach_the_live_shop(
+    live: Path,
+) -> None:
     prepared = prepare(live, default_copy(live), reset=False, now=NOW)
 
     copy = prepared.root
     assert prepared.copied
     assert copy == live.with_name("shop-workspace-sim").resolve()
     assert (copy / "listings" / "tee" / "listing.yaml").is_file()
-    for left_out in (".cache", ".state", ".auth", "orders"):
+    for left_out in (".state", ".auth", "orders"):
         assert not (copy / left_out).exists(), left_out
+    assert (copy / ".cache" / "renders" / "file").is_file()
     settings = yaml.safe_load((copy / "settings.yaml").read_text())
     assert "backup" not in settings
     assert settings["custom_designs"] == {"t3_project": "p"}

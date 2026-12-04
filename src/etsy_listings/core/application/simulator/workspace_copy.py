@@ -1,5 +1,6 @@
-"""Copies the live workspace into the simulator's own, leaving out what could reach the real
-shop or grow without limit: caches, the server's state, Etsy's sign-in and backups."""
+"""Copies the live workspace into the simulator's own, caches included so renders and
+Marigold preparations aren't made again, leaving out what could reach the real shop: the
+server's state, the orders, Etsy's sign-in and backups."""
 
 from __future__ import annotations
 
@@ -20,7 +21,6 @@ from etsy_listings.core.workspace.trees import remove_tree
 
 LEFT_OUT: Final = frozenset(
     {
-        layout.CACHE_DIR,
         layout.STATE_DIR,
         layout.AUTH_DIR,
         layout.ORDERS_DIR,
