@@ -1,0 +1,1 @@
+**C · Chosen from the samples.** The picker moves to the top of the Samples dock as **Proofs shown on ▾**. The grid shows Pug's actual proof on each template, and every sample re-renders when you pick. **Adjust position** works on that same proof. The setup sheet keeps a one-line pointer, so Outputs still lists it.
