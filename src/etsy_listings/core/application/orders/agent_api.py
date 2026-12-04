@@ -23,11 +23,18 @@ from typing import Final
 
 from pydantic import BaseModel, JsonValue
 
-from etsy_listings.core.application.orders import design_runs, design_sessions, samples
+from etsy_listings.core.application.orders import (
+    buyer_replies,
+    design_runs,
+    design_sessions,
+    samples,
+    seller_actions,
+)
 from etsy_listings.core.application.orders.design_runs import TurnEnd
 from etsy_listings.core.application.orders.fulfilment import (
     recheck_supplied,
     save_supplied_print_file,
+    supply_print_file,
 )
 from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.application.orders.samples import ContextSample
@@ -36,7 +43,7 @@ from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.events import AppNote, RunProgress
+from etsy_listings.core.orders.events import AppNote, Classification, RunProgress
 from etsy_listings.core.orders.model import Order, Version, new_event
 from etsy_listings.core.orders.runs import (
     BRIEF_FILE,
@@ -114,6 +121,14 @@ class NotAPhotoCheckError(ConflictError):
         super().__init__(f"design run {record.id} is a {record.job} run, not a photo check")
 
 
+class DesignSettledError(ConflictError):
+    def __init__(self, record: RunRecord) -> None:
+        super().__init__(
+            f"order {record.order_receipt}'s design is settled, so run {record.id} adds no "
+            "versions; for a failed print file, supply one with `etsy-listings design print-file`"
+        )
+
+
 class NotWaitingForPhotoError(ConflictError):
     def __init__(self, record: RunRecord, order: Order) -> None:
         super().__init__(
@@ -164,6 +179,8 @@ class ContextRun(BaseModel):
 class ContextBuyerMessage(BaseModel):
     """What the buyer said: the note they left at checkout, then their Etsy messages."""
 
+    id: str
+    """The event id ``design reclassify`` names the message by."""
     text: str
     at: datetime
     at_checkout: bool
@@ -231,6 +248,7 @@ def context(workspace: Workspace, run: str, *, at: datetime | None = None) -> Ru
 def _buyer_messages(store: OrderStore, receipt: int) -> list[ContextBuyerMessage]:
     said = [
         ContextBuyerMessage(
+            id=event.id,
             text=str(event.payload.get("text") or ""),
             at=event.at,
             at_checkout=bool(event.payload.get("at_checkout")),
@@ -305,6 +323,8 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
     with store.lock(receipt):
         record = _designing(store, run, at)
         order = store.require(receipt)
+        if transitions.design_settled(order):
+            raise DesignSettledError(record)
         warning = _within_budget(record, _budget(store, record, order), said, problems)
         version = Version(
             id=f"v{len(order.versions) + 1}",
@@ -423,6 +443,14 @@ def print_file(
     with store.lock(receipt):
         record = _supplying(store, run, at)
         order = store.require(receipt)
+        if record.job == "session" and transitions.blocked_on(order) == "print_file":
+            supply_print_file(workspace, receipt, image, at=at)
+            path = (
+                workspace.order_dir(receipt)
+                / layout.ORDER_PRINT_DIR
+                / layout.ORDER_SUPPLIED_PRINT_FILE
+            )
+            return PrintFileSaved(path=str(path), problems=problems)
         version = _printed_version(record, order)
         path = save_supplied_print_file(workspace, receipt, image, version)
         note = f"The design agent supplied the print file for {version}."
@@ -542,8 +570,8 @@ def finish(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime | None
 class NotASessionError(ConflictError):
     def __init__(self, record: RunRecord) -> None:
         super().__init__(
-            f"run {record.id} is a {record.job} run: only a seller session starts a generate "
-            "run; open one with `etsy-listings design session`"
+            f"run {record.id} is a {record.job} run: only a seller session takes the seller's "
+            "own actions; open one with `etsy-listings design session`"
         )
 
 
@@ -556,12 +584,67 @@ def request_generate(
     at = at or datetime.now(UTC)
     store = OrderStore(workspace)
     with store.lock(receipt_of(run)):
-        record = _taking(store, run, at)
-        if record.job != "session":
-            raise NotASessionError(record)
+        record = _session(store, run, at)
         return design_runs.request_run(
             workspace, record.order_receipt, job="generate", notes=notes.strip(), at=at
         )
+
+
+def request_edit(
+    workspace: Workspace, run: str, notes: str, *, at: datetime | None = None
+) -> RunRecord:
+    """``design edit``: from a seller session, queue an edit run on the current version, as
+    the order page's design editor does; on an extra revision request with no notes, it is
+    **Make it anyway**, on the change notes the buyer's request was read with."""
+    at = at or datetime.now(UTC)
+    store = OrderStore(workspace)
+    with store.lock(receipt_of(run)):
+        record = _session(store, run, at)
+        receipt = record.order_receipt
+        notes = notes.strip()
+        if not notes and store.require(receipt).status == "extra_revision_requested":
+            return seller_actions.make_extra_revision(store, receipt, at=at)
+        return design_runs.request_run(workspace, receipt, job="edit", notes=notes, at=at)
+
+
+def pick_version(
+    workspace: Workspace, run: str, version: str, *, at: datetime | None = None
+) -> Order:
+    """``design pick``: from a seller session, the version the order page shows and the next
+    proof sends, as the version strip picks it (only while a proof is being chosen)."""
+    at = at or datetime.now(UTC)
+    store = OrderStore(workspace)
+    with store.lock(receipt_of(run)):
+        record = _session(store, run, at)
+        return transitions.version_picked(store, record.order_receipt, version=version, at=at)
+
+
+def reclassify(
+    workspace: Workspace,
+    run: str,
+    message: str,
+    classification: Classification,
+    *,
+    at: datetime | None = None,
+) -> Order:
+    """``design reclassify``: from a seller session, the order page's *Not right?* on a buyer
+    message (named by its event id) the classify run misread; the transition runs again."""
+    at = at or datetime.now(UTC)
+    store = OrderStore(workspace)
+    with store.lock(receipt_of(run)):
+        record = _session(store, run, at)
+    reading = buyer_replies.SellerReading(message=message, classification=classification)
+    runs = design_runs.QueuedReplyRuns(workspace)
+    buyer_replies.apply_reading(workspace, record.order_receipt, reading, runs, at=at)
+    return store.require(record.order_receipt)
+
+
+def _session(store: OrderStore, run: str, at: datetime) -> RunRecord:
+    """The run, when it is an open seller session; under the order's lock."""
+    record = _taking(store, run, at)
+    if record.job != "session":
+        raise NotASessionError(record)
+    return record
 
 
 def open_session(workspace: Workspace, owner: str, *, at: datetime | None = None) -> RunRecord:

@@ -579,11 +579,15 @@ running server, so the server stays the only writer (locks are per process):
 | `etsy-listings design check <run> <image>` | Runs the app's mechanical checks (key colour left, print area, resolution) so the app and the agent agree on them |
 | `etsy-listings design add-version <run> <image> --model … --verdict … [--warning …]` | Saves a version, re-runs the checks server-side, refuses past the version cap or a model the listing doesn't allow |
 | `etsy-listings design log <run> <text>` | Adds a line to the run's timeline step |
-| `etsy-listings design print-file <run> <image>` | Override: supplies a hand-made print file instead of the app's |
+| `etsy-listings design print-file <run> <image>` | Override: supplies a hand-made print file instead of the app's; from a seller session on an order blocked on its print file, for the approved version, checked at once |
 | `etsy-listings design finish <run> --summary … [--spend …] [--photo-problem …] [--classification … --change-notes …]` | Ends the app's turn: the run's end, its timeline entry and the order's next step |
 | `etsy-listings design finish <run> --asking "<question>"` | Ends the turn to ask the seller; the run waits in `asking` and the seller's answer continues it |
 | `etsy-listings design session <receipt\|listing>` | Opens a seller session (or answers the open one) and prints its run id |
 | `etsy-listings design generate <session run> [--notes …]` | From a seller session, queues a generate run as the order page's Generate anyway does (such as past a failed photo check); the transition table decides |
+| `etsy-listings design edit <session run> [--notes …]` | From a seller session, queues an edit run on the current version; with no notes on an extra revision request, Make it anyway |
+| `etsy-listings design pick <session run> <version>` | From a seller session, picks the version the next proof sends, as the version strip does |
+| `etsy-listings design reclassify <session run> <message id> <classification>` | From a seller session, the order page's Not right? on a misread buyer message |
+| `etsy-listings design photo-crop <session run> …` | From a seller session on an order that needs a photo: a crop accepts the photo and queues the generate run; `--problem` rewrites the photo request |
 
 They map to `/api/design-runs/{run}/…` endpoints, and `session` to
 `POST /api/design-runs/sessions`. There is no command to change status, send a

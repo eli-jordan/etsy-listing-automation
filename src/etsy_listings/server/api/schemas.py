@@ -1352,14 +1352,29 @@ class DesignSessionOpened(ApiModel):
     run: str
 
 
-class DesignGenerateRequest(ApiModel):
+class DesignRunRequest(ApiModel):
     notes: str = ""
-    """What the seller asked for, which the generate run's brief carries."""
+    """What the seller asked for, which the run's brief carries."""
 
 
-class DesignGenerateQueued(ApiModel):
+class DesignRunQueued(ApiModel):
     run: str
-    """The generate run, which starts as the order's next turn."""
+    """The queued run, which starts as the order's next turn."""
+
+
+class DesignPickRequest(ApiModel):
+    version: str = Field(min_length=1)
+
+
+class DesignReclassifyRequest(ApiModel):
+    message: str = Field(min_length=1)
+    """The buyer message's event id, as the timeline names it."""
+    classification: Classification
+
+
+class DesignOrderState(ApiModel):
+    status: str
+    current_version: str | None
 
 
 class PickVersionRequest(ApiModel):

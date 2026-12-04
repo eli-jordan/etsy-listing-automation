@@ -14,7 +14,7 @@ Later turns in the same thread are other runs: always use the run id of the brie
 1. Read the brief: `Job`, `Run` (`<receipt>-<n>`, or `samples-<listing>-<n>` for a samples run), `Notes`, and the lines after it that name REPO, the etsy-listings checkout of the server that started the run, and that server. Run every `etsy-listings` command in this skill the way those lines say (`uv run --project "REPO" etsy-listings …`, and `--server <address>` on each `etsy-listings design` command), so a run started from a branch uses that branch's code and server. Without those lines, use the ones from the thread's latest brief, or `etsy-listings` as it is.
 2. Run `etsy-listings design context RUN` at the start of every turn, the seller's turns included, even when you read it earlier in the thread: the seller may have changed the listing's brief, its proofs or a sample in the app since, and nobody tells the thread. It prints JSON:
    - `order`: the variant, `answers` (keyed by question id; a photo answer is a path inside the order folder), `versions`, `current_version`;
-   - `buyer_messages`: what the buyer said, the note they left at checkout first (`at_checkout`), then their Etsy messages. The buyer's wishes there count as much as the answers: a feature they ask to keep, such as glasses or a hat, belongs in the design;
+   - `buyer_messages`: each with its `id`, what the buyer said, the note they left at checkout first (`at_checkout`), then their Etsy messages. The buyer's wishes there count as much as the answers: a feature they ask to keep, such as glasses or a hat, belongs in the design;
    - `custom`: the listing's `brief` (the look, with `{placeholders}`), `questions` (each `fills` one placeholder), `proofs` (one model per proof), `style_reference`;
    - `allowed_models` and `budget` (`max_generations`, `max_spend`, `max_versions`, null in a seller session, `providers`, `kittl_reserve_per_day`);
    - `paths`: `order`, `photo`, `versions`, `run` and, when the listing has one, `style_reference`.
@@ -170,10 +170,20 @@ etsy-listings design session RECEIPT
 etsy-listings design session LISTING
 ```
 
-It prints `{"run": "<run id>"}`: use that run id for `context`, `add-version`, `log`, `print-file` and `generate`, and run the job's steps as the seller asks. A session spans as many turns as the conversation needs and has no `finish`. Its budget is the shop's per-run spend cap, through its own ledger in its run folder, and it has no version cap. It closes when the app sends its next job into this thread, when the buyer approves, or after an hour with no writes; a write it refuses then says so, and `design session` opens a new one. When its budget is spent, the helper and then the app refuse more: tell the seller, and if they say to carry on, run `design session` again for a fresh one.
+It prints `{"run": "<run id>"}`: use that run id for every `etsy-listings design` command below, and run the job's steps as the seller asks. A session spans as many turns as the conversation needs and has no `finish`. Its budget is the shop's per-run spend cap, through its own ledger in its run folder, and it has no version cap. It closes when the app sends its next job into this thread, when the buyer approves, or after an hour with no writes; a write it refuses then says so, and `design session` opens a new one. When its budget is spent, the helper and then the app refuse more: tell the seller, and if they say to carry on, run `design session` again for a fresh one.
 
 A session's first version, like any run's, moves an order waiting on its first proof to Proof ready.
 
-A session takes whatever the order's state is waiting for. An order that needs a photo waits for the photo check: when the seller says the photo will do (for example the buyer asked to keep what the check objected to), crop it as *photo-check* does and save it with the session's run, `etsy-listings design photo-crop RUN RUN/crop.png`. The app accepts the photo and starts the design as a generate run, which comes into this thread as the next job. `photo-crop RUN --problem "<sentence>"` instead rewrites what the photo request asks the buyer.
+A session takes whatever the order's state (`order.status` in `design context`) is waiting for, through the same rules as the order page; the app refuses an action the state can't take now, and says why:
 
-To start the design the way the order page's **Generate anyway** does, without a crop, run `etsy-listings design generate RUN --notes "<what the seller said>"`: the generate run comes into this thread as the next job, with the notes in its brief. The app refuses either when the order can't take it now.
+| The seller wants | Command (RUN is the session's run) | Takes it while |
+|---|---|---|
+| The photo used as it is, past a failed photo check | crop as *photo-check* does, then `photo-crop RUN RUN/crop.png`: the app accepts the photo and queues the generate run | `needs_photo` |
+| A different sentence in the photo request | `photo-crop RUN --problem "<sentence>"` | `needs_photo` |
+| Fresh designs, as **Generate anyway** | `generate RUN --notes "<what the seller said>"` | `needs_photo` and the editable states |
+| A change made by an edit run, or **Make it anyway** on an extra revision request | `edit RUN --notes "<the change>"`; with no notes on `extra_revision_requested`, the buyer's change notes | the editable states |
+| A version as the proof | `pick RUN v<n>` (a version you add yourself isn't picked until you pick it) | `awaiting_review`, `proof_ready` |
+| A buyer message read again | `reclassify RUN <id> <approval\|changes\|question\|note>`, with the message's `id` from `buyer_messages` | after a classify run read it |
+| A failed print file fixed | `print-file RUN IMAGE` from the approved version, checked at once; add no versions | `blocked` on its print file |
+
+A queued run comes into this thread as the next job, with the notes in its brief, and closes the session. Answering the buyer and anything in Printify stay with the seller.

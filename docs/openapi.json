@@ -3244,12 +3244,17 @@
             "title": "At Checkout",
             "type": "boolean"
           },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
           "text": {
             "title": "Text",
             "type": "string"
           }
         },
         "required": [
+          "id",
           "text",
           "at",
           "at_checkout"
@@ -4081,30 +4086,69 @@
         "title": "DesignEditorFacts",
         "type": "object"
       },
-      "DesignGenerateQueued": {
+      "DesignOrderState": {
         "properties": {
-          "run": {
-            "description": "The generate run, which starts as the order's next turn.",
-            "title": "Run",
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "status": {
+            "title": "Status",
             "type": "string"
           }
         },
         "required": [
-          "run"
+          "status",
+          "current_version"
         ],
-        "title": "DesignGenerateQueued",
+        "title": "DesignOrderState",
         "type": "object"
       },
-      "DesignGenerateRequest": {
+      "DesignPickRequest": {
         "properties": {
-          "notes": {
-            "default": "",
-            "description": "What the seller asked for, which the generate run's brief carries.",
-            "title": "Notes",
+          "version": {
+            "minLength": 1,
+            "title": "Version",
             "type": "string"
           }
         },
-        "title": "DesignGenerateRequest",
+        "required": [
+          "version"
+        ],
+        "title": "DesignPickRequest",
+        "type": "object"
+      },
+      "DesignReclassifyRequest": {
+        "properties": {
+          "classification": {
+            "enum": [
+              "approval",
+              "changes",
+              "question",
+              "note"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "message": {
+            "description": "The buyer message's event id, as the timeline names it.",
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "classification"
+        ],
+        "title": "DesignReclassifyRequest",
         "type": "object"
       },
       "DesignRunFinishRequest": {
@@ -4204,6 +4248,32 @@
           "text"
         ],
         "title": "DesignRunLogRequest",
+        "type": "object"
+      },
+      "DesignRunQueued": {
+        "properties": {
+          "run": {
+            "description": "The queued run, which starts as the order's next turn.",
+            "title": "Run",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run"
+        ],
+        "title": "DesignRunQueued",
+        "type": "object"
+      },
+      "DesignRunRequest": {
+        "properties": {
+          "notes": {
+            "default": "",
+            "description": "What the seller asked for, which the run's brief carries.",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "title": "DesignRunRequest",
         "type": "object"
       },
       "DesignRunSettings": {
@@ -17359,6 +17429,79 @@
         ]
       }
     },
+    "/api/design-runs/{run}/edit": {
+      "post": {
+        "description": "``design edit``: a seller session queues an edit run on the current version; with no\nnotes on an extra revision request, it is *Make it anyway*.",
+        "operationId": "queue_edit_api_design_runs__run__edit_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignRunQueued"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run isn't an open seller session, or the order's status forbids the action"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Queue Edit",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
     "/api/design-runs/{run}/finish": {
       "post": {
         "description": "End the app's turn: the run's end, its timeline entry and the order's next step, or\nwith ``asking``, a question that waits on the seller's answer in the thread.",
@@ -17444,7 +17587,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DesignGenerateRequest"
+                "$ref": "#/components/schemas/DesignRunRequest"
               }
             }
           },
@@ -17455,7 +17598,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DesignGenerateQueued"
+                  "$ref": "#/components/schemas/DesignRunQueued"
                 }
               }
             },
@@ -17479,7 +17622,7 @@
                 }
               }
             },
-            "description": "The run isn't an open seller session, or the order can't take a generate run"
+            "description": "The run isn't an open seller session, or the order's status forbids the action"
           },
           "422": {
             "content": {
@@ -17642,6 +17785,79 @@
         ]
       }
     },
+    "/api/design-runs/{run}/pick": {
+      "post": {
+        "description": "``design pick``: a seller session picks the version the next proof sends.",
+        "operationId": "pick_api_design_runs__run__pick_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignPickRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOrderState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run isn't an open seller session, or the order's status forbids the action"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pick",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
     "/api/design-runs/{run}/print-file": {
       "post": {
         "description": "Override: a hand-made print file instead of the app's upscale and cutout.",
@@ -17710,6 +17926,79 @@
           }
         },
         "summary": "Supply Print File",
+        "tags": [
+          "design-runs"
+        ]
+      }
+    },
+    "/api/design-runs/{run}/reclassify": {
+      "post": {
+        "description": "``design reclassify``: a seller session's *Not right?* on a misread buyer message.",
+        "operationId": "reclassify_api_design_runs__run__reclassify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "title": "Run",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DesignReclassifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DesignOrderState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such design run, or no such buyer message"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The run isn't an open seller session, or the order's status forbids the action"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reclassify",
         "tags": [
           "design-runs"
         ]

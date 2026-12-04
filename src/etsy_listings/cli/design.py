@@ -185,6 +185,48 @@ def generate(
 
 
 @app.command()
+def edit(
+    run: Run,
+    *,
+    notes: Annotated[
+        str, typer.Option("--notes", help="The change, as the edit run's brief carries it.")
+    ] = "",
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """From a seller session, queue an edit run on the current version. With no notes on an
+    extra revision request, it is Make it anyway, on the buyer's change notes."""
+    _call(server, "POST", run, "edit", json={"notes": notes})
+
+
+@app.command()
+def pick(
+    run: Run,
+    version: Annotated[str, typer.Argument(help="The version, such as v2.")],
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """From a seller session, pick the version the order shows and the next proof sends."""
+    _call(server, "POST", run, "pick", json={"version": version})
+
+
+@app.command()
+def reclassify(
+    run: Run,
+    message: Annotated[str, typer.Argument(help="The buyer message's event id.")],
+    classification: Annotated[str, typer.Argument(help="approval, changes, question or note.")],
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """From a seller session, correct how a buyer message was read, as the order page's
+    Not right? does; the order moves as if it had been read so."""
+    _call(
+        server,
+        "POST",
+        run,
+        "reclassify",
+        json={"message": message, "classification": classification},
+    )
+
+
+@app.command()
 def session(
     owner: Annotated[
         str,

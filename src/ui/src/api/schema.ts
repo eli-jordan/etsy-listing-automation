@@ -819,6 +819,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/design-runs/{run}/edit": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Queue Edit
+     * @description ``design edit``: a seller session queues an edit run on the current version; with no
+     *     notes on an extra revision request, it is *Make it anyway*.
+     */
+    post: operations["queue_edit_api_design_runs__run__edit_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/design-runs/{run}/finish": {
     parameters: {
       query?: never;
@@ -899,6 +920,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/design-runs/{run}/pick": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pick
+     * @description ``design pick``: a seller session picks the version the next proof sends.
+     */
+    post: operations["pick_api_design_runs__run__pick_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/design-runs/{run}/print-file": {
     parameters: {
       query?: never;
@@ -913,6 +954,26 @@ export interface paths {
      * @description Override: a hand-made print file instead of the app's upscale and cutout.
      */
     post: operations["supply_print_file_api_design_runs__run__print_file_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/design-runs/{run}/reclassify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Reclassify
+     * @description ``design reclassify``: a seller session's *Not right?* on a misread buyer message.
+     */
+    post: operations["reclassify_api_design_runs__run__reclassify_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4786,6 +4847,8 @@ export interface components {
       at: string;
       /** At Checkout */
       at_checkout: boolean;
+      /** Id */
+      id: string;
       /** Text */
       text: string;
     };
@@ -5174,22 +5237,30 @@ export interface components {
       /** Style Reference */
       style_reference: boolean;
     };
-    /** DesignGenerateQueued */
-    DesignGenerateQueued: {
-      /**
-       * Run
-       * @description The generate run, which starts as the order's next turn.
-       */
-      run: string;
+    /** DesignOrderState */
+    DesignOrderState: {
+      /** Current Version */
+      current_version: string | null;
+      /** Status */
+      status: string;
     };
-    /** DesignGenerateRequest */
-    DesignGenerateRequest: {
+    /** DesignPickRequest */
+    DesignPickRequest: {
+      /** Version */
+      version: string;
+    };
+    /** DesignReclassifyRequest */
+    DesignReclassifyRequest: {
       /**
-       * Notes
-       * @description What the seller asked for, which the generate run's brief carries.
-       * @default
+       * Classification
+       * @enum {string}
        */
-      notes: string;
+      classification: "approval" | "changes" | "question" | "note";
+      /**
+       * Message
+       * @description The buyer message's event id, as the timeline names it.
+       */
+      message: string;
     };
     /**
      * DesignRunFinishRequest
@@ -5229,6 +5300,23 @@ export interface components {
        * @description One line for the run's timeline step.
        */
       text: string;
+    };
+    /** DesignRunQueued */
+    DesignRunQueued: {
+      /**
+       * Run
+       * @description The queued run, which starts as the order's next turn.
+       */
+      run: string;
+    };
+    /** DesignRunRequest */
+    DesignRunRequest: {
+      /**
+       * Notes
+       * @description What the seller asked for, which the run's brief carries.
+       * @default
+       */
+      notes: string;
     };
     /** DesignRunSettings */
     DesignRunSettings: {
@@ -11609,6 +11697,59 @@ export interface operations {
       };
     };
   };
+  queue_edit_api_design_runs__run__edit_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignRunRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignRunQueued"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run isn't an open seller session, or the order's status forbids the action */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   finish_turn_api_design_runs__run__finish_post: {
     parameters: {
       query?: never;
@@ -11671,7 +11812,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["DesignGenerateRequest"];
+        "application/json": components["schemas"]["DesignRunRequest"];
       };
     };
     responses: {
@@ -11681,7 +11822,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["DesignGenerateQueued"];
+          "application/json": components["schemas"]["DesignRunQueued"];
         };
       };
       /** @description No such design run */
@@ -11693,7 +11834,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description The run isn't an open seller session, or the order can't take a generate run */
+      /** @description The run isn't an open seller session, or the order's status forbids the action */
       409: {
         headers: {
           [name: string]: unknown;
@@ -11819,6 +11960,59 @@ export interface operations {
       };
     };
   };
+  pick_api_design_runs__run__pick_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignPickRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignOrderState"];
+        };
+      };
+      /** @description No such design run */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run isn't an open seller session, or the order's status forbids the action */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   supply_print_file_api_design_runs__run__print_file_post: {
     parameters: {
       query?: never;
@@ -11868,6 +12062,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  reclassify_api_design_runs__run__reclassify_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DesignReclassifyRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DesignOrderState"];
+        };
+      };
+      /** @description No such design run, or no such buyer message */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description The run isn't an open seller session, or the order's status forbids the action */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
