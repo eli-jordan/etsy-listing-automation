@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.custom_listing import ProofMockup
 from etsy_listings.core.config.slug import slugify
+from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import SellerMessage, Warned
 from etsy_listings.core.orders.log import OrderLog
@@ -125,8 +126,8 @@ def proof_mockup(workspace: Workspace, order: Order) -> ProofMockup | None:
 
 
 def _keep_proof(workspace: Workspace, order: Order, sent: SentMessage, at: datetime) -> int:
-    """``proofs/<n>/``: the design the buyer saw, and the mockup it was shown on (template,
-    position and colour, which re-render it)."""
+    """``proofs/<n>/``: the design the buyer saw (its key colour cut out, as sent), and the
+    mockup it was shown on (template, position and colour, which re-render it)."""
     n = len(order.proofs_sent)
     version = order.proofs_sent[-1].version
     order_dir = workspace.order_dir(order.receipt)
@@ -134,7 +135,7 @@ def _keep_proof(workspace: Workspace, order: Order, sent: SentMessage, at: datet
     folder.mkdir(parents=True, exist_ok=True)
     design = order_dir / layout.ORDER_VERSIONS_DIR / f"{version}.png"
     if design.is_file():
-        shutil.copyfile(design, folder / "design.png")
+        shutil.copyfile(proof_design(design, workspace.mockup_cutouts_dir()), folder / "design.png")
     mockup = proof_mockup(workspace, order)
     write_json_atomic(
         folder / "proof.json",

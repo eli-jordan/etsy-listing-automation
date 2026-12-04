@@ -2315,6 +2315,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/proof-design/{version}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Proof Design Image
+     * @description A version as a proof sends it: its key colour cut out to transparency.
+     */
+    get: operations["proof_design_image_api_orders__receipt__proof_design__version__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders/{receipt}/retry": {
     parameters: {
       query?: never;
@@ -14738,6 +14758,56 @@ export interface operations {
       };
       /** @description The order isn't blocked on its print file, there is no T3 project, or T3 Code didn't start the session */
       409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  proof_design_image_api_orders__receipt__proof_design__version__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        version: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Not a picture in the order's photo/ or versions/ folder */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description No such picture */
+      404: {
         headers: {
           [name: string]: unknown;
         };

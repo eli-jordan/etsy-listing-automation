@@ -13,7 +13,7 @@ import pytest
 from PIL import Image, ImageDraw
 
 from etsy_listings.core.imaging.checks import GREEN, MAGENTA, key_colour
-from etsy_listings.core.imaging.cutout import art_mask, cut_out, despill
+from etsy_listings.core.imaging.cutout import art_mask, cut_out, despill, proof_design
 
 RED = (200, 30, 30)
 
@@ -85,3 +85,37 @@ def test_the_moved_cutout_matches_the_script_pixel_for_pixel(name: str, tmp_path
 def test_a_green_tint_is_taken_off_the_artwork() -> None:
     tinted = np.array([[[180, 210, 60]]], dtype=np.uint8)
     assert despill(tinted, GREEN).tolist() == [[[180, 180, 60]]]
+
+
+@pytest.mark.parametrize("key", [MAGENTA, GREEN], ids=["magenta", "green"])
+def test_a_proof_shows_the_design_on_transparency_at_its_own_size(
+    tmp_path: Path, key: tuple[int, int, int]
+) -> None:
+    raw = tmp_path / "v1.png"
+    _soft(key).save(raw)
+
+    shown = proof_design(raw, tmp_path / "cache")
+
+    assert shown != raw
+    with Image.open(shown) as image:
+        assert image.mode == "RGBA"
+        assert image.size == (600, 700)
+        pixels = np.asarray(image)
+    assert pixels[0, 0, 3] == 0
+    assert pixels[-1, -1, 3] == 0
+    assert pixels[350, 300, 3] == 255
+    keyed = (pixels[..., 3] > 0) & (np.linalg.norm(pixels[..., :3].astype(int) - key, axis=2) < 60)
+    assert not keyed.any()
+    assert proof_design(raw, tmp_path / "cache") == shown
+
+
+def test_a_proof_sends_a_transparent_or_unkeyed_design_as_it_is(tmp_path: Path) -> None:
+    transparent = tmp_path / "cut.png"
+    Image.new("RGBA", (40, 40), (0, 0, 0, 0)).save(transparent)
+    white = tmp_path / "white.png"
+    Image.new("RGB", (40, 40), (255, 255, 255)).save(white)
+    broken = tmp_path / "broken.png"
+    broken.write_bytes(b"not an image")
+
+    for design in (transparent, white, broken):
+        assert proof_design(design, tmp_path / "cache") == design

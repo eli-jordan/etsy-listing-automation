@@ -34,6 +34,7 @@ from etsy_listings.core.config.custom_listing import (
     ProofMockup,
     QuestionType,
 )
+from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import (
     Event,
     Order,
@@ -535,6 +536,14 @@ def order_image(request: Request, receipt: int, path: str) -> FileResponse:
     """The buyer's photo and crop (``photo/…``, as the order's answers name them) and the
     versions (``versions/<id>.png``)."""
     return serve_file(_order_image(request, receipt, path))
+
+
+@router.get("/{receipt}/proof-design/{version}", responses=_IMAGES)
+def proof_design_image(request: Request, receipt: int, version: str) -> FileResponse:
+    """A version as a proof sends it: its key colour cut out to transparency."""
+    workspace = app_state.workspace(request)
+    design = _order_image(request, receipt, f"{layout.ORDER_VERSIONS_DIR}/{version}.png")
+    return serve_file(proof_design(design, workspace.mockup_cutouts_dir()))
 
 
 @router.get("/{receipt}/images/{path:path}/thumbnail", responses=_IMAGES)

@@ -21883,6 +21883,76 @@
         ]
       }
     },
+    "/api/orders/{receipt}/proof-design/{version}": {
+      "get": {
+        "description": "A version as a proof sends it: its key colour cut out to transparency.",
+        "operationId": "proof_design_image_api_orders__receipt__proof_design__version__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "title": "Version",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a picture in the order's photo/ or versions/ folder"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such picture"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proof Design Image",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
     "/api/orders/{receipt}/retry": {
       "post": {
         "description": "**Retry now** on a blocked order: back to its step, its run queued again for the\n``design_runs`` job, which starts it within a minute.",
