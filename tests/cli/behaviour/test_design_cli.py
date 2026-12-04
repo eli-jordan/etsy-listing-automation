@@ -214,3 +214,29 @@ def test_add_version_names_a_samples_proofs_sample(recorder: _Recorder, image: P
     [request] = recorder.requests
     assert request.url.path == f"/api/design-runs/{run}/versions"
     assert b'name="sample"\r\n\r\ns2\r\n' in request.content
+
+
+def test_finish_ends_the_turn_and_prints_nothing(workspace: Workspace, run: str) -> None:
+    assert _design("photo-crop", run, "--problem", "Too dark.").exit_code == 0
+
+    result = _design("finish", run, "--summary", "Too dark to use.")
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout.strip() == ""
+    assert load_run(workspace, run).state == "finished"
+    assert OrderStore(workspace).require(RECEIPT).status == "needs_photo"
+
+
+def test_finish_says_why_the_server_refused(run: str) -> None:
+    result = _design("finish", run)
+
+    assert result.exit_code == 1
+    assert "summary" in result.stderr
+
+
+def test_session_prints_the_seller_session_s_run(workspace: Workspace, run: str) -> None:
+    result = _design("session", str(RECEIPT))
+
+    assert result.exit_code == 0, result.output
+    opened = json.loads(result.stdout)["run"]
+    assert load_run(workspace, opened).job == "session"

@@ -1,21 +1,21 @@
 ---
 name: custom-order-design
-description: Design work on a custom order, or on a custom listing's samples, as one design run the app started (photo-check, generate, edit, classify, samples or print-file). Use when a brief names this skill or a design run id (<receipt>-<n>), or the seller wants to work on a custom order's design with an agent.
+description: Design work on a custom order, or on a custom listing's samples, in that order's or listing's one T3 thread - each job the app sends (photo-check, generate, edit, classify, samples or print-file) is a turn ended with `etsy-listings design finish`, and the seller's own requests go through a seller session. Use when a brief names this skill or a design run id (<receipt>-<n>), or the seller wants to work on a custom order's design with an agent.
 ---
 
 # Custom order design
 
-A design run is one job on one order. The app wrote the brief, which names the job and the run id, and it gives the order's facts through `etsy-listings design context`. Your work reaches the app in two ways only: the `etsy-listings design …` commands, and the JSON you answer with at the end. You read the order folder and the listing folder freely. The seller and the app own everything else: messages to the buyer, the order's status and Printify. When the seller, in this thread, asks for something those commands can't do, say so and leave it to them.
+An order has one T3 thread for all its design work, and a custom listing one for its samples. Each job the app sends into the thread is one turn of one design run: the brief names the job and the run id, and `etsy-listings design context` gives the order's facts. Your work reaches the app only through the `etsy-listings design …` commands, and every app turn ends with `etsy-listings design finish` (*Ending a turn*). You read the order folder and the listing folder freely. The seller and the app own everything else: messages to the buyer, the order's status and Printify. When the seller, in this thread, asks for something those commands can't do, say so and leave it to them.
 
-The same skill runs headless, started by the app, and interactively when the seller opens the run's T3 thread. Interactive or not, follow the same steps.
+Later turns in the same thread are other runs: always use the run id of the brief you are answering. The seller may also write in the thread themselves (*The seller's own requests*).
 
 ## Start
 
-1. Read the brief: `Job`, `Run` (`<receipt>-<n>`, or `samples-<listing>-<n>` for a samples run), `Notes`, and the lines after it that name REPO, the etsy-listings checkout of the server that started the run, and that server. Run every `etsy-listings` command in this skill the way those lines say (`uv run --project "REPO" etsy-listings …`, and `--server <address>` on each `etsy-listings design` command), so a run started from a branch uses that branch's code and server. Without those lines, use `etsy-listings` as it is.
-2. Run `etsy-listings design context RUN`. It prints JSON:
+1. Read the brief: `Job`, `Run` (`<receipt>-<n>`, or `samples-<listing>-<n>` for a samples run), `Notes`, and the lines after it that name REPO, the etsy-listings checkout of the server that started the run, and that server. Run every `etsy-listings` command in this skill the way those lines say (`uv run --project "REPO" etsy-listings …`, and `--server <address>` on each `etsy-listings design` command), so a run started from a branch uses that branch's code and server. Without those lines, use the ones from the thread's latest brief, or `etsy-listings` as it is.
+2. Run `etsy-listings design context RUN` at the start of every turn, the seller's turns included, even when you read it earlier in the thread: the seller may have changed the listing's brief, its proofs or a sample in the app since, and nobody tells the thread. It prints JSON:
    - `order`: the variant, `answers` (keyed by question id; a photo answer is a path inside the order folder), `versions`, `current_version`;
    - `custom`: the listing's `brief` (the look, with `{placeholders}`), `questions` (each `fills` one placeholder), `proofs` (one model per proof), `style_reference`;
-   - `allowed_models` and `budget` (`max_generations`, `max_spend`, `max_versions`, `providers`, `kittl_reserve_per_day`);
+   - `allowed_models` and `budget` (`max_generations`, `max_spend`, `max_versions`, null in a seller session, `providers`, `kittl_reserve_per_day`);
    - `paths`: `order`, `photo`, `versions`, `run` and, when the listing has one, `style_reference`.
 3. Log each step as one line with `etsy-listings design log RUN "<line>"`; the seller reads them on the order's timeline.
 
@@ -23,7 +23,7 @@ Done when you know the job, the answers and every path you need.
 
 ## The helper and the budget
 
-`kie_designs.py` is `uv run --project REPO python REPO/.claude/skills/custom-order-design/kie_designs.py`, where REPO is the etsy-listings checkout the brief names. A session without such a brief in a workspace's T3 project uses the checkout the workspace's `.claude/skills/custom-order-design` links to; the workspace itself is never REPO. In the repo, REPO is the folder that holds this skill's `.claude` folder. Its `--help` lists the commands. RUN below is `paths.run`.
+`kie_designs.py` is `uv run --project REPO python REPO/.claude/skills/custom-order-design/kie_designs.py`, where REPO is the etsy-listings checkout the brief names. A thread without such a brief in a workspace's T3 project uses the checkout the workspace's `.claude/skills/custom-order-design` links to; the workspace itself is never REPO. In the repo, REPO is the folder that holds this skill's `.claude` folder. Its `--help` lists the commands. RUN below is `paths.run`.
 
 Every generation goes through it, because it keeps the run's ledger (`ledger.jsonl` in RUN): it reserves each generation first and refuses one that would pass `max_generations` or `max_spend` or use a model outside `allowed_models`. It charges each generation the price the app wrote in the budget's `model_costs`. A refusal means the budget is spent: stop generating and finish with what you have. There is no other stop signal; the app's timeout is the backstop.
 
@@ -81,15 +81,15 @@ Generate nothing. Done when the classification and a one-line summary are writte
 
 The listing's samples stand in for orders, so the seller can judge the brief and the proofs before buyers see them. A samples run has no order: `design context` gives `order` as null and lists `samples` instead, each with its `id`, `label` and `answers` (keyed by question id; a photo answer is the photo's absolute path), plus `paths.samples`. The budget covers every sample.
 
-For each sample, follow the generate steps with that sample's answers, its photo in place of the crop (crop it to the subject first with `kie_designs.py crop` into RUN, as the photo check would), and `--sample ID` on every `add-version`, so the proof lands on that sample.
+For each sample, follow the generate steps with that sample's answers, its photo in place of the crop (crop it to the subject first with `kie_designs.py crop` into RUN, as the photo check would), and `--sample ID` on every `add-version`, so the proof lands on that sample. A sample keeps one proof per model: a new proof replaces the sample's proof from the same model and keeps its id (`s1/v1`), so the listing's mockups that print it follow, and the app keeps the old one in the sample's history. To redo one model's proof, add just that one.
 
 Done when every sample has a proof for each entry in `custom.proofs`, or the budget refused the next generation.
 
 ### print-file
 
-The seller opened this session from an approved order whose print file failed its checks; the brief says which. The buyer approved `order.current_version`, `<paths.versions>/<order.current_version>.png`, and that design must not change: add no versions. Make a print file from it that passes (for example, cut it out of its magenta key colour with hard edges so nothing is semi-transparent, at least the garment's print area in pixels), then `etsy-listings design print-file RUN IMAGE`. The app checks it at once: when it passes, the Printify order follows and the session closes; when it fails, the order stays blocked with the checks it failed, and you can try again.
+The seller pressed **Fix with an agent** on an approved order whose print file failed its checks; the brief says which. The buyer approved `order.current_version`, `<paths.versions>/<order.current_version>.png`, and that design must not change: add no versions. Make a print file from it that passes (for example, cut it out of its magenta key colour with hard edges so nothing is semi-transparent, at least the garment's print area in pixels), then `etsy-listings design print-file RUN IMAGE`. The app checks it at once: when it passes, the Printify order follows; when it fails, the order stays blocked with the checks it failed, and you can try again.
 
-Done when a supplied print file passes, or the seller stops the session.
+Done when a supplied print file passes, or you can't make one that does; say which when you finish.
 
 ## Inspecting a design
 
@@ -106,69 +106,69 @@ A failure is generated again within the budget. When the budget runs out, the be
 
 ## Adding a version
 
-`etsy-listings design add-version RUN IMAGE --model MODEL --verdict "<what you checked and found>" [--warning "<what it still fails>"] [--sample ID]`, with `--sample` only in a samples run. The app re-runs the checks, keeps any failure in the version's warning, and refuses a model the listing doesn't allow or a run past `max_versions`. It answers the saved version as JSON; its `id` goes in your output. The app trusts these saved versions, not your output's list.
+`etsy-listings design add-version RUN IMAGE --model MODEL --verdict "<what you checked and found>" [--warning "<what it still fails>"] [--sample ID]`, with `--sample` only on a listing's samples. The app re-runs the checks, keeps any failure in the version's warning, and refuses a model the listing doesn't allow or a run past `max_versions`. It answers the saved version as JSON. The app trusts these saved versions, not what you say of them.
 
-## Finishing
+## Ending a turn
 
-Get the spend with `kie_designs.py spend RUN`. Answer with JSON that matches the app's output schema, `src/etsy_listings/core/application/resources/design-run.schema.json` in REPO: always a `summary` (one or two sentences for the timeline), the `versions` you added, and `spend`. The examples below are tested against it.
+Every app turn ends with `etsy-listings design finish RUN`, after the job's last write and before your closing words. It is how the app learns the run is over: it records the run's end on the timeline and moves the order on. A turn that goes idle without it fails the run. Give a `--summary` of one or two sentences for the timeline. `--spend` is optional: the app reads the run's ledger when you leave it out (`kie_designs.py spend RUN` prints the same figure). The app trusts the versions `add-version` saved, so `finish` doesn't list them.
 
-`photo-check` output:
+`photo-check`:
 
-```json
-{
-  "summary": "The photo shows the dog's whole face in good light; cropped to the head and shoulders.",
-  "photo_problem": null,
-  "spend": 0
-}
+```sh
+etsy-listings design finish RUN --summary "The photo shows the dog's whole face in good light; cropped to the head and shoulders."
 ```
 
-`generate` output:
+`generate`:
 
-```json
-{
-  "summary": "Two proofs: Nano Banana keeps the woodcut style, GPT Image keeps the brindle and the bat ears. The first Nano Banana try copied the reference's lettering and was made again.",
-  "versions": [
-    {"id": "v1", "model": "nano-banana-2.1", "verdict": "Name spelled REX, markings and eye colour match, no reference lettering."},
-    {"id": "v2", "model": "gpt-image-2", "verdict": "Likeness close, name spelled REX, key colour clean."}
-  ],
-  "spend": 0.11
-}
+```sh
+etsy-listings design finish RUN --summary "Two proofs: Nano Banana keeps the woodcut style, GPT Image keeps the brindle and the bat ears. The first Nano Banana try copied the reference's lettering and was made again." --spend 0.11
 ```
 
-`edit` output:
+`edit`:
 
-```json
-{
-  "summary": "Made the collar red as the buyer asked; the rest is unchanged.",
-  "versions": [
-    {"id": "v3", "model": "nano-banana-2.1", "verdict": "Collar red, face and lettering unchanged.", "warning": "A faint edge of the old collar shows under the chin."}
-  ],
-  "spend": 0.03
-}
+```sh
+etsy-listings design finish RUN --summary "Made the collar red as the buyer asked; the rest is unchanged."
 ```
 
-`classify` output:
+`classify`, with `--classification` (`approval`, `changes`, `question` or `note`) and, for `changes`, `--change-notes`:
 
-```json
-{
-  "summary": "The buyer likes the second proof but wants the name in capitals.",
-  "classification": "changes",
-  "change_notes": "On the second proof, write the name REX in capital letters; change nothing else.",
-  "spend": 0
-}
+```sh
+etsy-listings design finish RUN --summary "The buyer likes the second proof but wants the name in capitals." --classification changes --change-notes "On the second proof, write the name REX in capital letters; change nothing else."
 ```
 
-`samples` output:
+`samples`:
 
-```json
-{
-  "summary": "Proofs for both samples. The tabby sample's Nano Banana proof lost its stripes after three tries and carries a warning.",
-  "versions": [
-    {"id": "v1", "model": "nano-banana-2.1", "verdict": "Spaniel: likeness and style match."},
-    {"id": "v2", "model": "gpt-image-2", "verdict": "Spaniel: likeness close, no text as asked."},
-    {"id": "v3", "model": "nano-banana-2.1", "verdict": "Tabby: style matches.", "warning": "The tabby's stripes are simplified to patches."},
-    {"id": "v4", "model": "gpt-image-2", "verdict": "Tabby: stripes and green eyes kept."}
-  ],
-  "spend": 0.22
-}
+```sh
+etsy-listings design finish RUN --summary "Proofs for both samples. The tabby sample's Nano Banana proof lost its stripes after three tries and carries a warning." --spend 0.22
 ```
+
+`print-file`:
+
+```sh
+etsy-listings design finish RUN --summary "Cut the approved design out with hard edges; the supplied print file passed."
+```
+
+A photo check that fails the photo still ends with `finish`; the sentence it saved with `photo-crop --problem` is what the app applies.
+
+### Asking the seller
+
+When you need the seller to decide something you can't (which of two pets, an answer that contradicts the photo), end the turn with the question instead:
+
+```sh
+etsy-listings design finish RUN --asking "Two dogs are in the photo. Which one is Maple?"
+```
+
+The run waits for the seller's answer in this thread. Their reply continues the same run, with the same budget and the same RUN: carry on, then `finish` it (or `--asking` again). A question nobody answers for 4 hours stops the run.
+
+## The seller's own requests
+
+The seller can write in this thread at any time. When they ask for a change and no run of yours is waiting on them (no question you asked is open), open a seller session first:
+
+```sh
+etsy-listings design session RECEIPT
+etsy-listings design session LISTING
+```
+
+It prints `{"run": "<run id>"}`: use that run id for `context`, `add-version`, `log` and `print-file`, and run the job's steps as the seller asks. A session spans as many turns as the conversation needs and has no `finish`. Its budget is the shop's per-run spend cap, through its own ledger in its run folder, and it has no version cap. It closes when the app sends its next job into this thread, when the buyer approves, or after an hour with no writes; a write it refuses then says so, and `design session` opens a new one. When its budget is spent, the helper and then the app refuse more: tell the seller, and if they say to carry on, run `design session` again for a fresh one.
+
+A session's first version, like any run's, moves an order waiting on its first proof to Proof ready.
