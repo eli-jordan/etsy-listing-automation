@@ -101,6 +101,10 @@ def main() -> None:
     listening.bind(("127.0.0.1", 0))
     port: int = listening.getsockname()[1]
     guard_port(port)
+    # Design runs' briefs name the server that started them (`--server`), as `etsy-listings ui`
+    # does; without it the agent's `etsy-listings design` would default to localhost:8000, the
+    # seller's live app.
+    os.environ["ETSY_LISTINGS_SERVER"] = f"http://127.0.0.1:{port}"
     server = uvicorn.Server(uvicorn.Config(build_app(workspace, state), log_level="info"))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [listening]})
     thread.start()

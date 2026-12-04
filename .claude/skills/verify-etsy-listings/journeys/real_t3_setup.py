@@ -29,6 +29,10 @@ def run(j: Any) -> None:
     j.snap("02-ready")
     j.shot("02-ready")
     env = json.loads((j.workspace / ".claude" / "settings.json").read_bytes())["env"]
-    j.check(env.get("ETSY_LISTINGS_SERVER") == j.state.url, "the agent's server is the run's app")
+    j.check("ETSY_LISTINGS_SERVER" not in env, "no server pinned: each brief names the run's app")
+    agents = (j.workspace / "AGENTS.md").read_text(encoding="utf-8")
+    j.check("Each run's brief names REPO" in agents, "AGENTS.md explains how runs find the repo")
+    claude = (j.workspace / "CLAUDE.md").read_text(encoding="utf-8")
+    j.check("@AGENTS.md" in claude.splitlines(), "CLAUDE.md imports AGENTS.md")
     j.check(env.get("ETSY_API_WORKSPACE") == str(j.workspace), "the run's Kie key folder kept")
     j.check((j.workspace / ".claude" / "skills").exists(), "the custom-order-design skill linked")
