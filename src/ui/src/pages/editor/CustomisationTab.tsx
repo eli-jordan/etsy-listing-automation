@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { CustomListing } from "../../api/customListings";
+import type { Sample } from "../../api/samples";
 import { listingDesign, type MockupChoice, mockupPreviewUrl } from "../../api/mockupPreviews";
 import { MockupPicker } from "../../mockups/MockupPicker";
 import { useProofColour } from "../../mockups/useProofColour";
@@ -10,7 +11,7 @@ import type { ListingDetail } from "../../types";
 import { ProofsPerOrder } from "./customisation/ProofsPerOrder";
 import { QuestionsEditor } from "./customisation/QuestionsEditor";
 import { BriefField, StyleReference } from "./customisation/StyleFields";
-import { EMPTY_CUSTOM } from "./perOrder";
+import { EMPTY_CUSTOM, proofFile } from "./perOrder";
 import "./customisation/customisation.css";
 
 /**
@@ -30,8 +31,8 @@ export function CustomisationTab({
   onFlush: () => void;
   /** The samples panel: the whole dock, its `.lse-dock__head` (the Samples heading and the
    * run bar) included, given the `custom:` block as edited so far, so its form asks the
-   * current questions. */
-  samples: (custom: CustomListing) => ReactNode;
+   * current questions, and `onSamples` to report the samples as they change. */
+  samples: (custom: CustomListing, onSamples: (samples: readonly Sample[]) => void) => ReactNode;
 }) {
   const custom = detail.custom ?? EMPTY_CUSTOM;
   const phone = useIsPhone();
@@ -48,8 +49,22 @@ export function CustomisationTab({
     save(patch);
     onFlush();
   };
+  const [loadedSamples, setLoadedSamples] = useState<readonly Sample[]>([]);
   const ref = custom.style_reference;
-  const design = referenceDesign(detail.name, ref ?? null);
+  // The proof mockup previews the first sample's proof, else the style reference.
+  const shown = firstProof(loadedSamples);
+  const preview: Preview | null =
+    shown !== null && detail.name !== ""
+      ? {
+          design: listingDesign(
+            detail.name,
+            `samples/${shown.sample.id}/${proofFile(shown.proof)}`,
+          ),
+          on: `${shown.sample.label}'s proof`,
+          version: shown.proof.made_at,
+        }
+      : withReference(referenceDesign(detail.name, ref ?? null));
+  const design = preview?.design ?? null;
 
   const picker = (on: string) => (
     <MockupPicker
@@ -88,11 +103,13 @@ export function CustomisationTab({
           <ProofsPerOrder proofs={custom.proofs ?? []} onChange={(proofs) => commit({ proofs })} />
         </Row>
         <Row title="Proof mockup" help="The shirt photo each proof is shown on.">
-          {design === null ? (
-            <p className="le-help">Upload a style reference to preview the proof mockup on it.</p>
+          {preview === null ? (
+            <p className="le-help">
+              Upload a style reference or add a sample to preview the proof mockup on it.
+            </p>
           ) : (
             <ProofMockupSummary
-              design={design}
+              preview={preview}
               colours={detail.colors}
               value={custom.proof_mockup ?? null}
               onChange={() => setPicking(true)}
@@ -114,28 +131,84 @@ export function CustomisationTab({
             {picker(design)}
           </PhoneScreen>
         ) : (
-          <WideDialog title="Proof mockup" onClose={() => setPicking(false)}>
-            {picker(design)}
-          </WideDialog>
+          <ProofMockupDialog
+            design={design}
+            colours={detail.colors}
+            saved={custom.proof_mockup ?? null}
+            onUse={(proof_mockup) => {
+              commit({ proof_mockup });
+              setPicking(false);
+            }}
+            onClose={() => setPicking(false)}
+          />
         ))}
 
       {/* Stays in view beside the sheet (interactions, *Samples*). */}
       <aside className="lse-dock" aria-label="Samples">
-        {samples(custom)}
+        {samples(custom, setLoadedSamples)}
       </aside>
     </div>
+  );
+}
+
+/** The picker in a wide dialog: clicking a template picks it and drags adjust it, and only
+ * Use this mockup saves; Cancel, Escape and the backdrop leave the proof mockup as it was. */
+function ProofMockupDialog({
+  design,
+  colours,
+  saved,
+  onUse,
+  onClose,
+}: {
+  design: string;
+  colours: string[];
+  saved: MockupChoice | null;
+  onUse: (choice: MockupChoice) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<MockupChoice | null>(saved);
+  const unchanged = draft === null || JSON.stringify(draft) === JSON.stringify(saved);
+  return (
+    <WideDialog
+      title="Proof mockup"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={unchanged}
+            onClick={() => draft !== null && onUse(draft)}
+          >
+            Use this mockup
+          </button>
+        </>
+      }
+    >
+      <MockupPicker
+        mode="listing"
+        selectOnClick
+        colours={colours}
+        design={design}
+        value={draft}
+        onChange={(choice) => setDraft(choice)}
+      />
+    </WideDialog>
   );
 }
 
 /** The proof mockup as one row: the template on the reference, in the colour samples are
  * shown in, its picker a dialog (or on a phone a sheet) away. */
 function ProofMockupSummary({
-  design,
+  preview,
   colours,
   value,
   onChange,
 }: {
-  design: string;
+  preview: Preview;
   colours: string[];
   value: MockupChoice | null;
   onChange: () => void;
@@ -156,13 +229,13 @@ function ProofMockupSummary({
     <div className="lse-mock-sum">
       <img
         className="lse-mock-sum__img"
-        src={mockupPreviewUrl(design, value.template, colour, value.position)}
+        src={previewUrl(preview, value, colour)}
         alt={`${value.template} mockup`}
       />
       <span className="lse-mock-sum__text">
         <strong className="lse-mock-sum__name">{value.template}</strong>
         <span className="le-help">
-          {`Shown in the colour each buyer ordered · ${value.position == null ? "default position" : "position adjusted"}`}
+          {`Shown on ${preview.on}, in the colour each buyer ordered · ${value.position == null ? "default position" : "position adjusted"}`}
         </span>
         <button type="button" className="btn btn-secondary btn-sm" onClick={onChange}>
           Change mockup…
@@ -191,6 +264,34 @@ function Row({ title, help, children }: { title: string; help: string; children:
       <div className="lse-row__body">{children}</div>
     </section>
   );
+}
+
+/** What the proof mockup previews: a workspace design, what to call it, and the version that
+ * busts the preview's cache when a proof is made again. */
+interface Preview {
+  design: string;
+  on: string;
+  version: string | null;
+}
+
+/** The first proof of the first sample that has one, in sample order. */
+function firstProof(
+  samples: readonly Sample[],
+): { sample: Sample; proof: Sample["proofs"][number] } | null {
+  for (const sample of samples) {
+    const proof = sample.proofs[0];
+    if (proof !== undefined) return { sample, proof };
+  }
+  return null;
+}
+
+function withReference(design: string | null): Preview | null {
+  return design === null ? null : { design, on: "the style reference", version: null };
+}
+
+function previewUrl(preview: Preview, value: MockupChoice, colour: string | null): string {
+  const url = mockupPreviewUrl(preview.design, value.template, colour, value.position);
+  return preview.version === null ? url : `${url}&v=${encodeURIComponent(preview.version)}`;
 }
 
 /** The reference as a mockup design: `./` is the listing's folder, anything else is rooted at

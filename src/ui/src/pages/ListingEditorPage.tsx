@@ -553,12 +553,13 @@ export function ListingEditorShell(props: ShellProps) {
             detail={detail}
             onUpdate={update}
             onFlush={flush}
-            samples={(custom) => (
+            samples={(custom, onSamples) => (
               <SamplesPanel
                 listing={detail.name}
                 custom={custom}
                 colours={detail.colors}
                 media={detail.media}
+                onSamples={onSamples}
               />
             )}
           />

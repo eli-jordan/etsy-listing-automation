@@ -5,16 +5,20 @@ import "./WideDialog.css";
 
 /** A tool over most of the screen, the page dimmed behind it: the order page's Design editor
  * and Mockup, and the Customisation tab's proof mockup. Escape, the backdrop, the close button
- * and Done all close it; changes inside save as they are made. */
+ * and Done all close it; changes inside save as they are made, unless a `footer` of the
+ * caller's own commits them. */
 export function WideDialog({
   title,
   meta,
+  footer,
   onClose,
   children,
 }: {
   title: string;
   /** A muted line beside the title, such as the order's facts. */
   meta?: ReactNode;
+  /** The footer's buttons, in place of Done. */
+  footer?: ReactNode;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -41,9 +45,11 @@ export function WideDialog({
         </div>
         <div className="wide-dialog__body">{children}</div>
         <div className="wide-dialog__foot">
-          <button type="button" className="btn btn-secondary" onClick={onClose}>
-            Done
-          </button>
+          {footer ?? (
+            <button type="button" className="btn btn-secondary" onClick={onClose}>
+              Done
+            </button>
+          )}
         </div>
       </div>
     </div>
