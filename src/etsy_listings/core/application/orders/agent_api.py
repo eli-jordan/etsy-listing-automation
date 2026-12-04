@@ -114,6 +114,17 @@ class NotAPhotoCheckError(ConflictError):
         super().__init__(f"design run {record.id} is a {record.job} run, not a photo check")
 
 
+class NotWaitingForPhotoError(ConflictError):
+    def __init__(self, record: RunRecord, order: Order) -> None:
+        super().__init__(
+            f"order {order.receipt} is {order.status}, not waiting for a photo: seller session "
+            f"{record.id} saves a photo check only for an order that needs a photo"
+        )
+
+
+PHOTO_ACCEPTED: Final = "The seller accepted the buyer's photo in a seller session."
+
+
 class NoVersionToPrintError(ConflictError):
     def __init__(self, run: str) -> None:
         super().__init__(f"design run {run}: the order has no version for a print file to print")
@@ -437,8 +448,10 @@ def photo_crop(
     *,
     at: datetime | None = None,
 ) -> PhotoCheckSaved:
-    """The photo check's crop to the subject, or the sentence it fails on, or both. The run's
-    end applies them through ``transitions.photo_checked``; this changes no status."""
+    """The photo check's crop to the subject, or the sentence it fails on, or both. A photo
+    check's end applies them through ``transitions.photo_checked``, and this changes no status.
+    A seller session has no end: on an order that needs a photo, its crop alone accepts the
+    photo and queues the generate run, and its problem rewrites what the photo request quotes."""
     at = at or datetime.now(UTC)
     problem = (problem or "").strip() or None
     if image is None and problem is None:
@@ -447,16 +460,44 @@ def photo_crop(
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _taking(store, run, at)
+        if record.job == "session":
+            return _session_photo_check(store, record, image, problem, at)
         if record.job != "photo-check":
             raise NotAPhotoCheckError(record)
-        crop = None
-        if image is not None:
-            design_problems(image)  # refuses what isn't an image
-            crop = workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR / layout.ORDER_CROP_FILE
-            _write(crop, image)
+        crop = _save_crop(workspace, receipt, image)
         saved = {"photo_problem": problem, "crop_saved": record.crop_saved or crop is not None}
         save_run(workspace, record.model_copy(update=saved))
         return PhotoCheckSaved(crop=None if crop is None else str(crop), problem=problem)
+
+
+def _save_crop(workspace: Workspace, receipt: int, image: bytes | None) -> Path | None:
+    if image is None:
+        return None
+    design_problems(image)  # refuses what isn't an image
+    crop = workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR / layout.ORDER_CROP_FILE
+    _write(crop, image)
+    return crop
+
+
+def _session_photo_check(
+    store: OrderStore,
+    record: RunRecord,
+    image: bytes | None,
+    problem: str | None,
+    at: datetime,
+) -> PhotoCheckSaved:
+    order = store.require(record.order_receipt)
+    if order.status != "needs_photo":
+        raise NotWaitingForPhotoError(record, order)
+    crop = _save_crop(store.workspace, order.receipt, image)
+    if problem is not None:
+        store.update(order.receipt, lambda o: o.model_copy(update={"photo_problem": problem}))
+    else:
+        store.append(order.receipt, new_event(AppNote(run=record.id, note=PHOTO_ACCEPTED), at))
+        design_runs.request_run(
+            store.workspace, order.receipt, job="generate", notes=PHOTO_ACCEPTED, at=at
+        )
+    return PhotoCheckSaved(crop=None if crop is None else str(crop), problem=problem)
 
 
 def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:

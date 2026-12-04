@@ -129,7 +129,8 @@ def supply_print_file(request: Request, run: str, image: UploadFile) -> PrintFil
     responses=refusals(
         _MISSING
         | {
-            409: "The run has ended, or isn't a photo check",
+            409: "The run has ended, or is neither a photo check nor a seller session on an "
+            "order that needs a photo",
             422: "Neither a crop nor a problem was sent, or the crop isn't an image",
         }
     ),
@@ -140,8 +141,9 @@ def save_photo_check(
     image: UploadFile | None = None,
     problem: Annotated[str | None, Form()] = None,
 ) -> PhotoCheckSaved:
-    """The photo check's crop, or the sentence the photo request will quote; the run's end
-    applies them."""
+    """The photo check's crop, or the sentence the photo request will quote; a photo check's
+    end applies them. From a seller session on an order that needs a photo, a crop accepts the
+    photo and queues the generate run, and a problem rewrites the photo request."""
     data = None if image is None else image.file.read()
     return agent_api.photo_crop(app_state.workspace(request), run, data, problem)
 

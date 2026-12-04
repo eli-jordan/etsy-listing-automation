@@ -119,8 +119,9 @@ def photo_crop(
     ] = None,
     server: Server = DEFAULT_SERVER,
 ) -> None:
-    """Save the photo check's crop, or the problem with the photo, or both. The run's end
-    applies them."""
+    """Save the photo check's crop, or the problem with the photo, or both. A photo check's end
+    applies them; in a seller session on an order that needs a photo, a crop accepts the photo
+    and starts the design at once."""
     files = _image(image) if image else None
     data = {"problem": problem} if problem else None
     _call(server, "POST", run, "photo-crop", files=files, data=data)

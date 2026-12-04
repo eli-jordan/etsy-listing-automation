@@ -24,6 +24,7 @@ from etsy_listings.core.orders.runs import (
     RunState,
     load_run,
     new_run,
+    order_runs,
     run_dir,
     save_run,
 )
@@ -529,3 +530,52 @@ def test_only_a_seller_session_queues_a_generate_run(
 
     assert refused.status_code == 409
     assert "only a seller session" in refused.json()["detail"]
+
+
+def test_a_seller_session_saves_the_crop_of_an_order_that_needs_a_photo(
+    workspace: Workspace, client: TestClient
+) -> None:
+    """The seller overrules the photo check: the session's crop accepts the photo and the
+    design starts, as a passing check would have started it."""
+    _needs_photo(workspace)
+    session = open_session(workspace, str(RECEIPT))
+
+    saved = client.post(
+        f"/api/design-runs/{session.id}/photo-crop",
+        files={"image": ("crop.png", key_design(), "image/png")},
+    )
+
+    assert saved.status_code == 201, saved.text
+    assert (workspace.order_dir(RECEIPT) / "photo" / "crop.png").read_bytes() == key_design()
+    assert OrderStore(workspace).require(RECEIPT).status == "generating"
+    queued = [r for r in order_runs(workspace, RECEIPT) if r.job == "generate"]
+    assert [r.state for r in queued] == ["queued"]
+
+
+def test_a_seller_session_rewrites_the_photo_request(
+    workspace: Workspace, client: TestClient
+) -> None:
+    _needs_photo(workspace)
+    session = open_session(workspace, str(RECEIPT))
+
+    client.post(
+        f"/api/design-runs/{session.id}/photo-crop", data={"problem": "Please send a side view."}
+    )
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert (order.status, order.photo_problem) == ("needs_photo", "Please send a side view.")
+
+
+def test_a_seller_session_saves_no_photo_check_once_the_photo_is_settled(
+    workspace: Workspace, client: TestClient
+) -> None:
+    _run(workspace, job="generate")
+    session = open_session(workspace, str(RECEIPT))
+
+    refused = client.post(
+        f"/api/design-runs/{session.id}/photo-crop",
+        files={"image": ("crop.png", key_design(), "image/png")},
+    )
+
+    assert refused.status_code == 409
+    assert "not waiting for a photo" in refused.json()["detail"]

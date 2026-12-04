@@ -888,8 +888,9 @@ export interface paths {
     put?: never;
     /**
      * Save Photo Check
-     * @description The photo check's crop, or the sentence the photo request will quote; the run's end
-     *     applies them.
+     * @description The photo check's crop, or the sentence the photo request will quote; a photo check's
+     *     end applies them. From a seller session on an order that needs a photo, a crop accepts the
+     *     photo and queues the generate run, and a problem rewrites the photo request.
      */
     post: operations["save_photo_check_api_design_runs__run__photo_crop_post"];
     delete?: never;
@@ -11798,7 +11799,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description The run has ended, or isn't a photo check */
+      /** @description The run has ended, or is neither a photo check nor a seller session on an order that needs a photo */
       409: {
         headers: {
           [name: string]: unknown;

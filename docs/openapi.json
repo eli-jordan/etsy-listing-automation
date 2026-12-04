@@ -17572,7 +17572,7 @@
     },
     "/api/design-runs/{run}/photo-crop": {
       "post": {
-        "description": "The photo check's crop, or the sentence the photo request will quote; the run's end\napplies them.",
+        "description": "The photo check's crop, or the sentence the photo request will quote; a photo check's\nend applies them. From a seller session on an order that needs a photo, a crop accepts the\nphoto and queues the generate run, and a problem rewrites the photo request.",
         "operationId": "save_photo_check_api_design_runs__run__photo_crop_post",
         "parameters": [
           {
@@ -17623,7 +17623,7 @@
                 }
               }
             },
-            "description": "The run has ended, or isn't a photo check"
+            "description": "The run has ended, or is neither a photo check nor a seller session on an order that needs a photo"
           },
           "422": {
             "content": {
