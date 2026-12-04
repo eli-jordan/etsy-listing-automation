@@ -436,6 +436,15 @@ class Workspace:
             return []
         return sorted(int(p.name) for p in parent.iterdir() if p.is_dir() and p.name.isdigit())
 
+    def follow_ups_dir(self) -> Path:
+        return self.root / layout.FOLLOW_UPS_DIR
+
+    def follow_up_file(self, receipt: int | str) -> Path:
+        return self.follow_ups_dir() / f"{_segment(str(receipt))}.json"
+
+    def follow_ups_sync_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.FOLLOW_UPS_SYNC_FILE
+
     def schedule_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.SCHEDULE_FILE
 

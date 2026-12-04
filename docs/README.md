@@ -45,6 +45,7 @@ identify the start of the work, not its release date.
 | Mockup template labels | [Spec](features/template-labels-20261106/spec.md) | [Interactions](features/template-labels-20261106/interactions.md) | [Plan](features/template-labels-20261106/plan.md) |
 | Workspace backup | [Spec](features/workspace-backup-20261123/spec.md) | [Interactions](features/workspace-backup-20261123/interactions.md) | [Plan](features/workspace-backup-20261123/plan.md) |
 | Batches section and adding designs | [Spec](features/batches-section-20261201/spec.md) | [Interactions](features/batches-section-20261201/interactions.md) | [Plan](features/batches-section-20261201/plan.md) |
+| Order follow-ups | [Spec](features/order-follow-ups-20261204/spec.md) | [Spec, *What the seller sees*](features/order-follow-ups-20261204/spec.md#what-the-seller-sees) | — |
 | Customizable designs | [Draft design](features/customizable-designs-20261201/design.md) , [spikes](features/customizable-designs-20261201/spikes.md) and [spike report](features/customizable-designs-20261201/spike-report.md), [technical design](features/customizable-designs-20261201/technical-design.md) | [Interactions](features/customizable-designs-20261201/interactions.md) | [Plan](features/customizable-designs-20261201/plan.md) |
 
 Test suite quality also keeps an [audit-to-delivery map](features/test-suite-quality-20261003/coverage-map.md)

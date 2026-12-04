@@ -13,6 +13,7 @@ from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.messages import draft
 from etsy_listings.core.application.orders.proofs import PROOF_KINDS
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
+from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.model import Order
 from etsy_listings.core.orders.presentation import Presentation, present
@@ -22,8 +23,12 @@ from etsy_listings.core.workspace.workspace import Workspace
 PanelState = Literal["proof_ready", "message_ready", "reply_captured", "waiting"]
 
 
+PanelKind = BuyerMessageKind | FollowUpKind
+"""A custom order's message, or a follow-up any order gets."""
+
+
 class PanelMessage(BaseModel):
-    kind: BuyerMessageKind
+    kind: PanelKind
     text: str
 
 

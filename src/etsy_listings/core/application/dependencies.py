@@ -13,6 +13,7 @@ from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.etsy.listings import EtsyListingClient
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient
 from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient
+from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient
 from etsy_listings.core.clients.etsy.uploads import fetch_upload
 from etsy_listings.core.clients.printify import (
@@ -64,6 +65,8 @@ class ClientFactories:
     etsy_market: MarketClientFactory
     """Read-only market research, or ``None`` with no Etsy app key."""
     etsy_receipts: Callable[[Path], EtsyReceiptClient]
+    etsy_reviews: Callable[[Path], EtsyReviewClient]
+    """The shop's reviews, so a follow-up never asks a buyer who already reviewed."""
     etsy_upload: Callable[[str], bytes]
     """A buyer's upload from its public URL on a receipt; no credentials."""
     cli_host: CliHost
@@ -79,6 +82,7 @@ DEFAULT_CLIENTS = ClientFactories(
     catalog=connections.catalog_client,
     etsy_market=default_market_client,
     etsy_receipts=connections.etsy_receipt_client,
+    etsy_reviews=connections.etsy_review_client,
     etsy_upload=fetch_upload,
     cli_host=LOCAL_CLI_HOST,
 )

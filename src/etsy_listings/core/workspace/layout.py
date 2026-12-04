@@ -59,6 +59,10 @@ ORDERS_DIR = "orders"
 """ADR-0063: one folder per custom order, ``orders/<receipt_id>/``. Workspace data,
 not cache: an order is the seller's real state and lasts days."""
 
+FOLLOW_UPS_DIR = "follow-ups"
+"""One ``<receipt_id>.json`` per Etsy order the app follows up after shipping: every order,
+stock or custom. Workspace data: the record of what each buyer was sent."""
+
 # Per custom order, inside ORDERS_DIR/<receipt_id>/
 ORDER_FILE = "order.json"
 """The snapshot, written atomically under the order's lock."""
@@ -103,6 +107,9 @@ asks Etsy only for what changed since."""
 INTAKE_HEALTH_FILE = "intake-health.json"
 """Inside :data:`STATE_DIR`: how many order syncs with Etsy failed in a row, and why the
 last one did."""
+FOLLOW_UPS_SYNC_FILE = "follow-ups-sync.json"
+"""Inside :data:`STATE_DIR`: when the follow-ups sync last read the shop's receipts, and
+whether its last run failed."""
 EXTENSION_HEALTH_FILE = "extension-health.json"
 """Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
 BACKUP_REWRITES_FILE = "backup-rewrites.json"

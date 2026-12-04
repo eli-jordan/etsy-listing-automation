@@ -46,7 +46,8 @@ class SentMessage(BaseModel):
 
 
 class Sent(BaseModel):
-    status: Status
+    status: Status | None
+    """``None`` for an order the app only follows up."""
     proof: int | None
     """``n`` of the ``proofs/<n>/`` this message recorded."""
     duplicate: bool

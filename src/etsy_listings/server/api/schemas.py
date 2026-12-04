@@ -29,7 +29,12 @@ from etsy_listings.core.application.deploy.events import (
     RunScope,
 )
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
-from etsy_listings.core.application.orders.panel import PanelMessage, PanelReply, PanelState
+from etsy_listings.core.application.orders.panel import (
+    PanelKind,
+    PanelMessage,
+    PanelReply,
+    PanelState,
+)
 from etsy_listings.core.application.preparation.models import Action, Phase
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
@@ -38,6 +43,7 @@ from etsy_listings.core.config.custom_designs import (
     DesignBudgetSettings,
 )
 from etsy_listings.core.config.custom_listing import ListingKind
+from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import MediaEntry, MediaKind
@@ -1110,6 +1116,8 @@ class WorkspaceSettingsResponse(ApiModel):
     backup: BackupSettings | None = None
     """The ``backup:`` block; ``None`` while backups are off."""
     custom_designs: CustomDesignsSettings
+    follow_ups: FollowUpsSettings
+    """The Follow-ups page's Messages tab: each message on or off, its text and the signature."""
     custom_processing: ProcessingTime
     """The made-to-order processing time custom listings deploy with. Fixed by the app, so the
     Custom designs panel shows it without editing it."""
@@ -1131,6 +1139,8 @@ class WorkspaceSettingsChanges(ApiModel):
     backup_interval_hours: int | None = None
     backup_retention: dict[str, Any] | None = None
     custom_designs: dict[str, Any] | None = None
+    """Part of the section; only the leaves it changes are written."""
+    follow_ups: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
 
 
@@ -1441,7 +1451,8 @@ class ExtensionOrder(ApiModel):
     """The extension panel's order (interactions, *Etsy extension*)."""
 
     receipt: int
-    status: OrderStatus
+    status: OrderStatus | None
+    """``None`` for an order the app only follows up, which is no custom order."""
     label: str
     """The seller's status, as the order page shows it."""
     group: Group
@@ -1466,8 +1477,11 @@ class NeedsYouOrder(ApiModel):
     buyer_first_name: str | None
     label: str
     """The seller's status, as the Custom orders page shows it."""
+    message: PanelKind | None = None
+    """A follow-up due: the popup opens the order with it handed off."""
 
 
 class ExtensionNeedsYou(ApiModel):
     orders: list[NeedsYouOrder]
-    """The Custom orders page's *Needs you* group, in its order: newest first."""
+    """The Custom orders page's *Needs you* group, in its order: newest first; then the
+    follow-ups to send and the replies that need the seller, oldest first."""

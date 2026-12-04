@@ -13,6 +13,7 @@ from etsy_listings.core.clients.etsy.listings import HttpEtsyListingClient
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient, HttpEtsyMarketClient
 from etsy_listings.core.clients.etsy.oauth import TokenResponse
 from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, HttpEtsyReceiptClient
+from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient, HttpEtsyReviewClient
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient, HttpEtsyShopClient
 from etsy_listings.core.clients.etsy.tokens import TokenStore, utcnow
 from etsy_listings.core.clients.etsy.transport import OAuthClient
@@ -131,6 +132,10 @@ def etsy_shop_client(
 
 def etsy_market_client(root: Path, *, http: httpx.Client | None = None) -> EtsyMarketClient:
     return HttpEtsyMarketClient(EtsyTransport(_etsy_app_key_source(root), client=http))
+
+
+def etsy_review_client(root: Path, *, http: httpx.Client | None = None) -> EtsyReviewClient:
+    return HttpEtsyReviewClient(EtsyTransport(_etsy_app_key_source(root), client=http))
 
 
 def run_context(

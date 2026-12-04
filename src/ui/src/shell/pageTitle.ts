@@ -25,6 +25,7 @@ const SECTIONS: Record<string, (rest: string[]) => string> = {
   templates: () => "Mockup Templates",
   admin: () => "Admin",
   orders: ([receipt]) => (receipt === undefined ? "Custom orders" : `Order #${receipt}`),
+  "follow-ups": () => "Follow-ups",
 };
 
 function listingPage([name, sub]: string[]): string {

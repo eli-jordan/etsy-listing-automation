@@ -77,7 +77,7 @@ def test_ui_passes_host_and_port_to_the_server(
     assert seen["port"] == 9000
 
 
-def test_the_served_app_runs_custom_orders_timed_jobs(
+def test_the_served_app_runs_custom_orders_and_follow_ups_timed_jobs(
     monkeypatch: pytest.MonkeyPatch, workspace_root: Path
 ) -> None:
     seen = _capture_uvicorn(monkeypatch)
@@ -92,7 +92,7 @@ def test_the_served_app_runs_custom_orders_timed_jobs(
         )
 
     with TestClient(seen["app"]):
-        wait_for(lambda: len(completed()) == 7)
+        wait_for(lambda: len(completed()) == 9)
     assert completed() == {
         "etsy_receipts",
         "printify_orders",
@@ -101,6 +101,8 @@ def test_the_served_app_runs_custom_orders_timed_jobs(
         "print_files",
         "blocked_retry",
         "retention",
+        "follow_ups",
+        "follow_up_replies",
     }
 
 

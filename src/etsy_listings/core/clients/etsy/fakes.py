@@ -60,6 +60,7 @@ from etsy_listings.core.clients.etsy.receipts import (
     ReceiptShipment,
     ShipmentRequest,
 )
+from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient, ShopReview
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient, ShopMetadataClient
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.config.media import MAX_IMAGES
@@ -754,6 +755,22 @@ class FakeEtsyReceiptClient(EtsyReceiptClient):
         self._receipts[(shop_id, receipt_id)] = receipt
         self.shipments_sent.append((receipt_id, shipment))
         return receipt
+
+
+class FakeEtsyReviewClient(EtsyReviewClient):
+    """A shop's reviews, seeded by a test."""
+
+    def __init__(self) -> None:
+        self.reviews: dict[int, list[ShopReview]] = {}
+        self.calls: list[tuple[int, int]] = []
+
+    def seed_review(self, shop_id: int, review: ShopReview) -> None:
+        self.reviews.setdefault(shop_id, []).append(review)
+
+    @override
+    def reviews_since(self, shop_id: int, since: int) -> list[ShopReview]:
+        self.calls.append((shop_id, since))
+        return [r for r in self.reviews.get(shop_id, []) if (r.created_timestamp or 0) >= since]
 
 
 MarketMethod = Literal["search_active", "listings_by_ids", "review_count"]

@@ -2,6 +2,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import * as backupApi from "../api/backup";
+import * as followUpsApi from "../api/followUps";
+import type { FollowUpList } from "../api/followUps";
 import type { BackupStatus } from "../api/backup";
 import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
@@ -42,7 +44,17 @@ beforeEach(() => {
     synced_at: null,
     extension_alert: null,
   });
+  vi.spyOn(followUpsApi, "listFollowUps").mockResolvedValue(NO_FOLLOW_UPS);
 });
+
+const NO_FOLLOW_UPS: FollowUpList = {
+  follow_ups: [],
+  to_send: 0,
+  needs_you: 0,
+  synced_at: null,
+  sync_error: null,
+  extension_alert: null,
+};
 
 const HEALTHY = backupsOn();
 const FAILING = backupsOn({ warnings: [backupWarning("failed")] });
@@ -100,13 +112,14 @@ describe("AppShell", () => {
     expect(screen.getByText("editor content")).toBeInTheDocument();
   });
 
-  it("puts Batches after Listings, then Listing Templates and Mockup Templates", () => {
+  it("puts Follow-ups after Custom orders, then Batches, Listing Templates and Mockup Templates", () => {
     renderAt("/");
     const names = screen.getAllByRole("link").map((link) => link.textContent);
     expect(names).toEqual([
       "Dashboard",
       "Listings",
       "Custom orders",
+      "Follow-ups",
       "Batches",
       "Listing Templates",
       "Mockup Templates",
@@ -126,6 +139,19 @@ describe("AppShell", () => {
     const orders = screen.getByRole("link", { name: /Custom orders/ });
     await waitFor(() => expect(orders).toHaveTextContent("Custom orders5"));
     expect(screen.getByLabelText("5 orders need you")).toBeInTheDocument();
+  });
+
+  it("counts the follow-ups to send and the replies that need the seller", async () => {
+    vi.mocked(followUpsApi.listFollowUps).mockResolvedValue({
+      ...NO_FOLLOW_UPS,
+      to_send: 2,
+      needs_you: 1,
+    });
+    renderAt("/");
+
+    const followUps = screen.getByRole("link", { name: /Follow-ups/ });
+    await waitFor(() => expect(followUps).toHaveTextContent("Follow-ups3"));
+    expect(screen.getByLabelText("3 follow-ups to see to")).toBeInTheDocument();
   });
 
   it("keeps Custom orders active on an order's page", () => {

@@ -57,6 +57,7 @@ def _response(view: workspace_settings.SettingsView) -> WorkspaceSettingsRespons
         run_limit_minutes=view.settings.ai.run_limit_minutes,
         backup=view.settings.backup,
         custom_designs=view.settings.custom_designs,
+        follow_ups=view.settings.follow_ups,
         custom_processing=ProcessingTime(
             min_days=CUSTOM_PROCESSING_DAYS[0], max_days=CUSTOM_PROCESSING_DAYS[1]
         ),
@@ -98,6 +99,7 @@ def edit_settings(
         "backup_interval_hours": workspace_settings.BACKUP_INTERVAL,
         "backup_retention": workspace_settings.BACKUP_RETENTION,
         "custom_designs": workspace_settings.CUSTOM_DESIGNS,
+        "follow_ups": workspace_settings.FOLLOW_UPS,
     }
     changes = {
         keys[key]: value for key, value in body.changes.model_dump(exclude_unset=True).items()

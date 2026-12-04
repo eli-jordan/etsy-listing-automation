@@ -63,6 +63,7 @@ class Transaction(BaseModel):
     model_config = ConfigDict(extra="ignore", frozen=True)
 
     transaction_id: int
+    title: str = ""
     listing_id: int | None = None
     product_id: int | None = None
     sku: str | None = None

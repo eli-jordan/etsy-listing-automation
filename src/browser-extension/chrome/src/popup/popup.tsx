@@ -8,8 +8,10 @@ import { ask, type Status } from "../messages";
 import "../panel.css";
 import { AppMark, Icon, minutes } from "../shared";
 
-/** The order on Etsy, where the seller can open the buyer's conversation. */
-const etsyOrder = (receipt: number) => `https://www.etsy.com/your/orders/sold?order_id=${receipt}`;
+/** The order on Etsy, where the seller can open the buyer's conversation; a follow-up due is
+ * handed off, so the conversation's panel offers it. */
+const etsyOrder = (receipt: number, message?: string | null) =>
+  `https://www.etsy.com/your/orders/sold?order_id=${receipt}${message ? `#studio-assist=${message}` : ""}`;
 
 function Hourly({ hourly, next, now }: { hourly: HourlyResult | null; next: number | null; now: number }) {
   if (!hourly) return <span>Hourly check: not run yet</span>;
@@ -70,7 +72,7 @@ function Popup() {
             <ul className="sa-list">
               {waiting.map((o) => (
                 <li key={o.receipt}>
-                  <button type="button" className="sa-item" title="Open the order on Etsy" onClick={() => void chrome.tabs.create({ url: etsyOrder(o.receipt) })}>
+                  <button type="button" className="sa-item" title="Open the order on Etsy" onClick={() => void chrome.tabs.create({ url: etsyOrder(o.receipt, o.message) })}>
                     <span className="sa-item__who">{o.buyer_first_name ?? `#${o.receipt}`}</span>
                     <span className="tag">{o.label}</span>
                     <Icon name="caretRight" size={13} />

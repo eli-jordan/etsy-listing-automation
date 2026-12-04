@@ -1,0 +1,406 @@
+/* Follow-ups (fu-), on the app's tokens and the Custom orders page's groups (co-). */
+
+.fu-lede {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  max-width: 70ch;
+  font-size: 14px;
+}
+
+.fu-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+}
+.fu-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fu-tab:hover {
+  color: var(--color-text);
+}
+.fu-tab[aria-selected="true"] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+.fu-tab:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.fu-tab-count {
+  margin-left: 0;
+}
+
+.fu-group__hint {
+  margin-left: var(--space-1);
+}
+
+.fu-clear {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-2-100);
+  color: var(--color-accent-2-800);
+  font-weight: 600;
+}
+
+/* — cards: a message to send, or a reply that needs the seller — */
+
+.fu-cards {
+  display: grid;
+  gap: var(--space-3);
+}
+.fu-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--color-divider);
+  border-left: 3px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-100);
+}
+.fu-card--needs {
+  border-left-color: var(--color-warning);
+}
+.fu-card--focused {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.fu-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.fu-card__kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fu-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fu-card__spacer {
+  flex: 1;
+}
+
+.fu-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.fu-who__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fu-who__receipt {
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  text-decoration: none;
+}
+.fu-who__receipt:hover {
+  text-decoration: underline;
+}
+.fu-who__product {
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fu-message {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  border: 1px solid var(--color-divider);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fu-quote {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.fu-quote blockquote {
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-divider);
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+.fu-reading {
+  margin: 0;
+}
+
+.fu-note {
+  margin: 0;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--color-text) 72%, transparent);
+}
+
+/* — the three steps — */
+
+.fu-steps {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fu-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 0 1 112px;
+  min-width: 0;
+}
+.fu-step__dot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 999px;
+  border: 2px solid var(--color-neutral-400);
+  color: var(--color-bg);
+  font-size: 11px;
+  box-sizing: border-box;
+}
+.fu-step__text {
+  display: grid;
+  line-height: 1.25;
+}
+.fu-step__title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.fu-step__note {
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  white-space: nowrap;
+}
+.fu-step--done .fu-step__dot {
+  border-color: var(--color-accent-2);
+  background: var(--color-accent-2);
+}
+.fu-step--now .fu-step__dot {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 3px var(--color-bg);
+  background: var(--color-accent);
+}
+.fu-step--now .fu-step__title {
+  color: var(--color-accent-700);
+}
+.fu-step--skipped .fu-step__dot {
+  border-color: var(--color-neutral-400);
+  background: var(--color-neutral-400);
+}
+.fu-step--skipped .fu-step__title,
+.fu-step--todo .fu-step__title {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+/* — waiting and done: one line each — */
+
+.fu-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-divider);
+}
+.fu-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(160px, 0.6fr);
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+.fu-line__status {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.fu-line__status a {
+  color: var(--color-accent-700);
+  font-weight: 600;
+}
+.fu-stars {
+  color: var(--color-accent);
+  letter-spacing: 1px;
+}
+.fu-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 900px) {
+  .fu-line {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .fu-line__status {
+    justify-content: flex-start;
+  }
+}
+
+/* — Messages tab — */
+
+.fu-messages {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  min-width: 0;
+}
+.fu-messages__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.fu-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: 14px;
+}
+.fu-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fu-save--error {
+  color: var(--color-danger, #b23a2d);
+}
+
+.fu-template {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-100);
+}
+.fu-template--off .fu-template__grid {
+  opacity: 0.55;
+}
+.fu-template__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.fu-template__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: var(--font-heading-weight);
+  font-size: 18px;
+}
+.fu-template__when {
+  margin: 0;
+}
+.fu-days__input {
+  width: 3.2em;
+  min-height: 28px;
+  padding: 2px 8px;
+  text-align: center;
+}
+.fu-template__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+.fu-template__edit {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.fu-template__text {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: var(--space-3);
+}
+.fu-preview {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+
+.fu-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+}
+.fu-switch input {
+  accent-color: var(--color-accent);
+  width: 18px;
+  height: 18px;
+}
+
+.fu-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fu-chip {
+  padding: 3px 10px;
+  border: 1px solid var(--color-divider);
+  border-radius: 999px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.fu-chip:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-700);
+}
+
+@media (max-width: 900px) {
+  .fu-template__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

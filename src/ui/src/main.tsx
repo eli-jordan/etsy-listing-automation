@@ -17,6 +17,7 @@ import { BatchSummaryPage } from "./pages/BatchSummaryPage";
 import { CustomOrdersPage } from "./pages/CustomOrdersPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DeployPage } from "./pages/DeployPage";
+import { FollowUpsPage } from "./pages/FollowUpsPage";
 import { ListingEditorPage } from "./pages/ListingEditorPage";
 import { ListingTemplateEditorPage } from "./pages/ListingTemplateEditorPage";
 import { ListingTemplatesPage } from "./pages/ListingTemplatesPage";
@@ -48,6 +49,7 @@ const router = createBrowserRouter(
       <Route path="/listing-templates/:name" element={<ListingTemplateEditorPage />} />
       <Route path="/orders" element={<CustomOrdersPage />} />
       <Route path="/orders/:receipt" element={<OrderPage />} />
+      <Route path="/follow-ups" element={<FollowUpsPage />} />
       <Route path="/batches" element={<BatchesPage />} />
       <Route path="/batches/new" element={<NewBatchPage />} />
       <Route path="/batches/staging/:id" element={<StagingPage />} />

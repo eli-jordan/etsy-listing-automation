@@ -1,9 +1,10 @@
 import { currentEtsyUrl } from "../../api/appConfig";
+import type { FollowUpKind } from "../../api/followUps";
 import type { NextAction, OrderPage } from "../../api/orders";
 
 type Tracking = OrderPage["order"]["tracking"][number];
 
-type MessageKind = NonNullable<NextAction["message"]>;
+type MessageKind = NonNullable<NextAction["message"]> | FollowUpKind;
 
 /** The receipt on Etsy (or a buyer simulator's stand-in), where the seller messages the buyer.
  * A send names the message in the fragment, which Etsy never sees, for the extension to fill. */
