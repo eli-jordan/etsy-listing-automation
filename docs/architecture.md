@@ -1051,8 +1051,9 @@ an order in `photo_check` or `generating` with no run in hand gets one, and
 queued runs are sent on their own threads while fewer than
 `design_runs.max_concurrent` run. Each of those threads polls `thread show`
 until the run ends: the agent ends its turn with `etsy-listings design finish`,
-and a thread idle for a minute with the run still `running` fails it, as does
-`timeout_minutes`. A finished run appends an `agent_run` event (thread, link,
+and only `timeout_minutes` ends a run whose turn never finishes: a thread idle for
+a minute with the run still `running` just notes that the run stays open, since the
+agent may be waiting on a render. A finished run appends an `agent_run` event (thread, link,
 summary, spend and the versions `add-version` saved) and moves the order on
 through the transition table; `finish --asking` leaves it waiting in `asking`
 for the seller's answer in the thread, which continues the same run; T3 not

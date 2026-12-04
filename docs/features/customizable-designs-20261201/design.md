@@ -224,7 +224,9 @@ which the agent ends with `etsy-listings design finish <run>`, carrying the
 summary, the spend and, for the photo check and a reply, what the app applies.
 It may instead finish with a question for the seller (`--asking`), and the
 seller's answer in the thread continues the same run. A turn that goes idle
-without `finish` fails the run. The server runs as the same Windows user as T3,
+without `finish` leaves the run open, since the agent may be waiting on a render
+and carry on when it is done; the run notes it, and its time limit still applies.
+The server runs as the same Windows user as T3,
 so it needs no extra auth. The run's provider and model come from workspace
 settings, so a different model is a settings change. The brief is short: the
 order id and the job (`generate`, `edit with notes`, `generate new`). The rest

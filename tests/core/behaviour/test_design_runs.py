@@ -23,7 +23,7 @@ from etsy_listings.core.application.orders.agent_api import (
     photo_crop,
 )
 from etsy_listings.core.application.orders.design_runs import (
-    TURN_ENDED,
+    STILL_OPEN,
     DesignRuns,
     RunNotFinishableError,
     TurnEnd,
@@ -328,27 +328,32 @@ def _waiting_on_the_buyer(workspace: Workspace, queue: DesignRuns) -> None:
     transitions.proof_sent(OrderStore(workspace), RECEIPT, at=NOW, settings=CustomDesignsSettings())
 
 
-def test_a_classify_turn_that_ends_without_finishing_warns_and_leaves_the_order_waiting(
+def test_a_classify_turn_that_never_finishes_warns_at_its_time_limit_and_leaves_the_order(
     workspace: Workspace, started: list[DesignRuns]
 ) -> None:
     """The buyer's message is on the timeline either way; blocking the order would stop its
     reply clock for a run that only reads."""
+    _design_runs(workspace.root, timeout_minutes=20)
+    clock = Clock()
     answers: dict[str, JobAnswer] = {
         "photo-check": _photo_ok(workspace),
         "generate": _saves_a_version(workspace),
         "classify": lambda _run: turn_idle(),
     }
-    queue = _queue(DesignAgent(workspace, answers))
+    queue = _queue(DesignAgent(workspace, answers), clock=clock)
     started.append(queue)
     _waiting_on_the_buyer(workspace, queue)
 
     request_classify(workspace, RECEIPT, messages=["1"], notes="Looks great!", at=NOW)
-    _run_until_idle(queue)
+    queue.tick()
+    _until_sent(workspace)
+    clock.now += 20 * 60
+    assert queue.wait(timeout=10)
 
     assert _status(workspace) == "proof_sent"
     warnings = [e.payload for e in OrderStore(workspace).events(RECEIPT) if e.kind == "warning"]
     assert warnings[-1]["title"] == "Couldn't read the buyer's message"
-    assert TURN_ENDED in str(warnings[-1]["detail"])
+    assert "20 minutes" in str(warnings[-1]["detail"])
 
 
 def test_a_classification_reaches_the_order_through_finish(
@@ -399,28 +404,36 @@ def test_a_classify_run_t3_never_took_runs_again_at_blocked_retry(
     assert _status(workspace) == "approved"
 
 
-def test_a_turn_that_ends_without_finish_fails_the_run_after_the_grace(
+def test_a_turn_that_goes_idle_without_finish_keeps_its_run_open_and_says_so(
     workspace: Workspace, started: list[DesignRuns]
 ) -> None:
+    """An agent ends its turn while a render runs and carries on when it is done: an idle
+    thread isn't the end of the run, and the later ``design finish`` still lands."""
     clock = Clock()
     queue = _queue(
         DesignAgent(workspace, {"photo-check": lambda _run: turn_idle()}),
         clock=clock,
-        idle_grace=60.0,
+        idle_grace=5.0,
     )
     started.append(queue)
-    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+    record = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     queue.tick()
+    _until_sent(workspace)
+    for _ in range(300):  # a second at a time, so the watch sees the idle spell start
+        if load_run(workspace, record.id).log:
+            break
+        clock.now += 1
+        threading.Event().wait(0.02)
+    assert [line.text for line in load_run(workspace, record.id).log] == [STILL_OPEN]
     assert not queue.wait(timeout=0.3)
     assert [run.state for run in order_runs(workspace, RECEIPT)] == ["running"]
-    clock.now += 60
-    assert queue.wait(timeout=10)
 
-    reason = OrderStore(workspace).require(RECEIPT).blocked_reason
-    assert reason is not None
-    assert (reason.cause, reason.detail) == ("run_failed", TURN_ENDED)
-    assert [run.state for run in order_runs(workspace, RECEIPT)] == ["failed"]
+    photo_crop(workspace, record.id, key_design(), None)
+    finish(workspace, record.id, TurnEnd(summary="One dog, sharp, cropped to her head."))
+    assert queue.wait(timeout=10)
+    assert load_run(workspace, record.id).state == "finished"
+    assert [line.text for line in load_run(workspace, record.id).log] == [STILL_OPEN]
 
 
 def test_a_stuck_run_is_stopped_at_its_timeout(

@@ -110,7 +110,7 @@ A failure is generated again within the budget. When the budget runs out, the be
 
 ## Ending a turn
 
-Every app turn ends with `etsy-listings design finish RUN`, after the job's last write and before your closing words. It is how the app learns the run is over: it records the run's end on the timeline and moves the order on. A turn that goes idle without it fails the run. Give a `--summary` of one or two sentences for the timeline. `--spend` is optional: the app reads the run's ledger when you leave it out (`kie_designs.py spend RUN` prints the same figure). The app trusts the versions `add-version` saved, so `finish` doesn't list them.
+Every app turn ends with `etsy-listings design finish RUN`, after the job's last write and before your closing words. It is how the app learns the run is over: it records the run's end on the timeline and moves the order on. If you end a turn to wait on a render, the run stays open: come back and `finish` it before its time limit, which is the only thing that stops it. Give a `--summary` of one or two sentences for the timeline. `--spend` is optional: the app reads the run's ledger when you leave it out (`kie_designs.py spend RUN` prints the same figure). The app trusts the versions `add-version` saved, so `finish` doesn't list them.
 
 `photo-check`:
 

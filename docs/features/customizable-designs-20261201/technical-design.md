@@ -511,11 +511,13 @@ The agent ends each app turn with `etsy-listings design finish <run>
 `--change-notes` for classify. The server ends the run there, under the
 owner's lock: it records the end, appends the timeline entry and moves the
 order on, as a finished process did before. While the run is `running`, the
-queue's thread for it polls `thread show`; once the thread has been idle for a
-short grace period (a minute) with the run still `running`, it ends the run as
-failed ("The design agent's turn ended without finishing the run"), as a
-crashed run is today. Past `timeout_minutes` it ends `timed_out`; `t3` still
-cannot stop a thread, so the turn is left to finish in T3 Code.
+queue's thread for it polls `thread show`. A thread idle for a short grace
+period (a minute) with the run still `running` does not end the run: an agent
+ends its turn while a render runs and comes back to it when the render is done
+(a real run did exactly this on 2026-12-04), so the run only gets one line
+saying it is still open. Past `timeout_minutes` it ends `timed_out`, which is
+also what ends a turn whose agent never comes back; `t3` still cannot stop a
+thread, so the turn is left to finish in T3 Code.
 
 **Asking.** When the agent needs the seller, it ends the turn with
 `etsy-listings design finish <run> --asking "<question>"`. The run goes to

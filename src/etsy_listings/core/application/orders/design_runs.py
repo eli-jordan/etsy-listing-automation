@@ -6,7 +6,9 @@ Runs wait in ``queued`` and are sent when fewer than ``design_runs.max_concurren
 running. The owner's first job starts its thread; every later one goes into it with
 ``t3 thread send``, queued behind a turn that is still running. Each running run has a
 thread here that watches the owner's T3 thread until the agent ends the turn with
-``etsy-listings design finish`` (:func:`finish_turn`), or the thread sits idle without it.
+``etsy-listings design finish`` (:func:`finish_turn`) or the run reaches its time limit. A
+thread that goes idle first doesn't end the run: an agent ends its turn while a render runs
+and carries on when it is done, so the run only gets a line saying it is still open.
 Each run's state lives in its folder (``core/orders/runs.py``), so the queue is the owner
 folders: a run a previous server sent is watched again, one it never sent is queued again,
 and a run whose order moved on (cancelled on Etsy) is dropped or stopped. An order waiting
@@ -41,7 +43,7 @@ from etsy_listings.core.config.custom_designs import (
 )
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.events import AgentRunStep, Changed
+from etsy_listings.core.orders.events import AgentRunStep, Changed, RunProgress
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.runs import (
     ACTIVE,
@@ -50,6 +52,7 @@ from etsy_listings.core.orders.runs import (
     AgentThread,
     RunCaps,
     RunJob,
+    RunLogLine,
     RunRecord,
     RunState,
     adopted_thread,
@@ -299,10 +302,11 @@ def _notes(notes: str) -> str:
 
 
 IDLE_GRACE_SECONDS: Final = 60.0
-"""How long the owner's thread may sit idle with a run's turn unfinished before the run
-fails: long enough for T3 to pick up a turn queued behind another."""
-TURN_ENDED: Final = (
-    "The design agent's turn ended without `etsy-listings design finish`, so the run failed."
+"""How long the owner's thread may sit idle with a run's turn unfinished before the run says
+so: long enough for T3 to pick up a turn queued behind another."""
+STILL_OPEN: Final = (
+    "The design agent's turn ended without `etsy-listings design finish`; the run stays open"
+    " until the agent finishes it or it reaches its time limit."
 )
 
 
@@ -319,10 +323,13 @@ class _IdleClock:
     now: Callable[[], float]
     grace: float
     since: float | None = None
+    said: bool = False
+    """The run already has its :data:`STILL_OPEN` line; one per idle spell is enough."""
 
     def past_grace(self, activity: Activity) -> bool:
         if activity != "idle":
-            self.since = None if activity == "busy" else self.since
+            if activity == "busy":
+                self.since, self.said = None, False
             return False
         self.since = self.now() if self.since is None else self.since
         return self.now() - self.since >= self.grace
@@ -635,13 +642,35 @@ class DesignRuns:
     def _turn_over(
         self, fresh: RunRecord, deadline: Deadline, idle: _IdleClock, settings: DesignRunSettings
     ) -> ThreadRun | None:
-        """Past the time limit, or idle past the grace with no ``design finish``."""
+        """Past the time limit. A thread idle past the grace with no ``design finish`` only
+        gets a :data:`STILL_OPEN` line: the agent may be waiting on a render."""
         if deadline.expired:
             limit = settings.timeout_minutes
             stopped = f"The design run was stopped after {limit} minutes, its time limit."
             return ThreadRun("timed_out", error=stopped)
         activity = self._t3.activity(fresh.thread_id) if fresh.thread_id else "unknown"
-        return ThreadRun("failed", error=TURN_ENDED) if idle.past_grace(activity) else None
+        if idle.past_grace(activity) and not idle.said:
+            idle.said = True
+            self._say(fresh, STILL_OPEN)
+        return None
+
+    def _say(self, record: RunRecord, text: str) -> None:
+        """A line on the run's timeline step, as ``etsy-listings design log`` adds one."""
+        line = RunLogLine(at=self._clock(), text=text)
+        if record.receipt is None:
+            with samples.lock(self._workspace, record.listing or ""):
+                fresh = load_run(self._workspace, record.id)
+                if fresh.state == "running":
+                    samples.add_log_line(self._workspace, fresh, line)
+            return
+        with self._store.lock(record.receipt):
+            fresh = load_run(self._workspace, record.id)
+            if fresh.state != "running":
+                return
+            save_run(self._workspace, fresh.model_copy(update={"log": [*fresh.log, line]}))
+            self._store.append(
+                record.receipt, new_event(RunProgress(run=record.id, step=text), line.at)
+            )
 
     def _finish(
         self, record: RunRecord, result: ThreadRun, *, ending: frozenset[RunState] = _RUNNING

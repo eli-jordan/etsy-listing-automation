@@ -148,7 +148,7 @@ Real run `real-7` on 2026-12-03, after the live app refreshed the Etsy sign-in (
 Maintenance pass on 2026-12-04, on one-thread-per-order (cfc5ba11) merged with main at 6606d188 (evidence in `<runs>\maint-fake2\`, `maint-ext2\` and `maint-real\` under `%TEMP%\verify-etsy-listings`):
 
 - `--fake`: every feature file driven at least once, with `order_statuses.py`, `order_pick_a_proof.py`, `extension_panel.py` and scratch journeys following each file's recipe. This covered one thread per order (two refine passes in one `thread.json`) and per listing's samples (a second Generate moved v1 and v2 to `proofs/history/` under the same ids).
-- Real run `maint-real`: `real_t3_setup.py` passed. `real_design_run.py` started the order's real thread in the run's T3 project, and its brief named the run's app (`--server http://127.0.0.1:<port>`), but the run did not finish: the app failed it once the agent's turn went idle while Kittl rendered, so no version landed ($0.05 spent). The cleanup removed the T3 project.
+- Real run `maint-real`: `real_t3_setup.py` passed. `real_design_run.py` started the order's real thread in the run's T3 project, and its brief named the run's app (`--server http://127.0.0.1:<port>`), but the run did not finish: the app failed it once the agent's turn went idle while Kittl rendered, so no version landed ($0.05 spent). The cleanup removed the T3 project. The app was then changed so an idle turn leaves the run open; see the next entry.
 
 Earlier runs:
 
