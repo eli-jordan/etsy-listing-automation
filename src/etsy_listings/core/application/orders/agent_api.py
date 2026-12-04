@@ -343,7 +343,12 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         save_run(workspace, record.model_copy(update={"versions": [*record.versions, version.id]}))
         step = f"Saved version {version.id} with {version.model}."
         store.append(receipt, new_event(RunProgress(run=run, step=step, version=version.id), at))
-        if not record.versions and order.status == "generating":
+        if record.job == "session" and order.status == "needs_photo":
+            # A design the seller had made on the buyer's photo overrides the photo check.
+            store.append(receipt, new_event(AppNote(run=run, note=PHOTO_ACCEPTED), at))
+            order = transitions.photo_accepted(store, receipt, at=at)
+            transitions.run_finished(store, receipt, at=at, current=version.id)
+        elif not record.versions and order.status == "generating":
             # The run's first version is the proof the order waits on: Proof ready now, as a
             # generate run's end did; the run carries on.
             transitions.run_finished(store, receipt, at=at, current=version.id)

@@ -208,3 +208,32 @@ def test_no_session_opens_on_an_approved_order_with_nothing_to_fix(
     refused = client.post("/api/design-runs/sessions", json={"owner": str(RECEIPT)})
 
     assert refused.status_code == 409
+
+
+def test_a_design_the_seller_has_made_on_the_photo_overrides_the_photo_check(
+    workspace: Workspace, store: OrderStore, client: TestClient
+) -> None:
+    order = Order(
+        receipt=RECEIPT,
+        listing=LISTING,
+        ordered_at=_now(),
+        variant=Variant(colour="Black", size="L"),
+        answers={"photo": "photo/1.jpg"},
+    )
+    transitions.intake(store, order, at=_now())
+    request_run(workspace, RECEIPT, job="photo-check", at=_now())
+    transitions.photo_checked(store, RECEIPT, problem="The glasses hide the eyes.", at=_now())
+
+    added = client.post(
+        f"/api/design-runs/{_session(workspace)}/versions",
+        data={"model": MODEL, "verdict": "Kept the glasses"},
+        files={"image": ("v1.png", key_design(), "image/png")},
+    )
+
+    assert added.status_code == 201, added.text
+    order = store.require(RECEIPT)
+    assert (order.status, order.current_version, order.photo_problem) == (
+        "awaiting_review",
+        "v1",
+        None,
+    )

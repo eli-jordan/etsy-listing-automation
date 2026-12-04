@@ -82,6 +82,7 @@ RULES: Final[dict[str, frozenset[Status]]] = {
     "run_requested generate": _EDITABLE | {"needs_photo"},
     "run_requested edit": _EDITABLE,
     "photo_checked": frozenset({"photo_check"}),
+    "photo_accepted": frozenset({"needs_photo"}),
     "run_finished": frozenset({"generating"}),
     # design.md: blocked can follow any generating step, the print file's included (plan PR 16).
     "blocked": frozenset({"photo_check", "generating", "approved", "finishing"}),
@@ -265,6 +266,14 @@ def photo_checked(store: OrderStore, receipt: int, *, problem: str | None, at: d
     target: Status = "generating" if problem is None else "needs_photo"
     return _move(
         store, receipt, "photo_checked", at, lambda o: _to(o, target, photo_problem=problem)
+    )
+
+
+def photo_accepted(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+    """The seller overrode a photo check that asked for a new photo: designing goes ahead on
+    the buyer's photo, as if the check had passed."""
+    return _move(
+        store, receipt, "photo_accepted", at, lambda o: _to(o, "generating", photo_problem=None)
     )
 
 

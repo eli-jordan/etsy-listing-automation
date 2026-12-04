@@ -178,7 +178,7 @@ A session takes whatever the order's state (`order.status` in `design context`) 
 
 | The seller wants | Command (RUN is the session's run) | Takes it while |
 |---|---|---|
-| The photo used as it is, past a failed photo check | crop as *photo-check* does, then `photo-crop RUN RUN/crop.png`: the app accepts the photo and queues the generate run | `needs_photo` |
+| The photo used as it is, past a failed photo check | crop as *photo-check* does, then `photo-crop RUN RUN/crop.png`: the app accepts the photo and queues the generate run. A version you add in the session on the buyer's photo accepts it too, and the order goes to Pick a proof | `needs_photo` |
 | A different sentence in the photo request | `photo-crop RUN --problem "<sentence>"` | `needs_photo` |
 | Fresh designs, as **Generate anyway** | `generate RUN --notes "<what the seller said>"` | `needs_photo` and the editable states |
 | A change made by an edit run, or **Make it anyway** on an extra revision request | `edit RUN --notes "<the change>"`; with no notes on `extra_revision_requested`, the buyer's change notes | the editable states |
