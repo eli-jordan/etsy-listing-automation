@@ -515,7 +515,7 @@ def journey(state: RunState, args: argparse.Namespace) -> int:
 
 
 def run_cli(state: RunState, args: argparse.Namespace) -> int:
-    argv = [a for a in args.args if a != "--"]
+    argv = list(args.args)
     command = [sys.executable, str(CLI_ENTRY), str(state.path), *argv]
     stdin = Path(args.stdin).read_text(encoding="utf-8") if args.stdin else None
     started = time.monotonic()

@@ -17,16 +17,21 @@ The Shop half of Admin edits `shop.yaml`: which Etsy and Printify shops are conn
 
 Preconditions:
 
-- A fresh launch: `shop.yaml` has `shop_name: TakeAHikeTees`, currency NOK and no shop ids.
+- A fresh launch: `shop.yaml` has `shop_name: TakeAHikeTees`, currency NOK, `who_made: i_did` and, in a `--fake` run, no shop ids.
+- Run the currency step last, or in its own run: it makes every listing's prices invalid for every later recipe.
 
 - **Connections.** Run `verify.py browser goto /admin` and `verify.py browser wait --role heading --name "Connected shops"`. The rows `connection-etsy` and `connection-printify` (test ids) show the real shops in a real run, or `Not connected` with their setup commands in a `--fake` run.
-- **Defaults.** Run `verify.py browser click --role link --name "Listing defaults"`. In radiogroup `How your items are made`, choose `Custom`, or change combobox `Renewal` and blur. Status `Saved` appears, and `etsy.listing_defaults` changes in `shop.yaml`.
-- **Currency.** Choose `Change currency…`, pick a currency in the dialog and confirm. `etsy.currency` changes in `shop.yaml`.
-- **Info.** Choose `About Renewal`. A `note` named `Renewal` opens; `Close Renewal` closes it.
+- **How items are made.** Run `verify.py browser click --role link --name "Listing defaults"`. In radiogroup `How your items are made`, `Custom` is already checked. Choose `Print on demand`: status `Saved` appears, and `etsy.listing_defaults.who_made` becomes `someone_else` in `shop.yaml`.
+- **Renewal.** Run `verify.py browser select --label Renewal --exact --option Manual`, then `verify.py browser press Tab`. `etsy.listing_defaults.renewal` becomes `manual`.
+- **Info.** Run `verify.py browser click --role button --name "About Renewal"`. A `note` named `Renewal` opens; Escape closes it on desktop.
+- **Currency.** Choose `Change currency…`. Dialog `Changing currency converts nothing` opens. Pick a currency in select `New currency` (options read `<code> · <name>`; in a journey `select_option("USD")` picks by code), tick `I understand prices won't be converted`, then choose `Change to <code>`. `etsy.currency` changes in `shop.yaml`. `Keep NOK` cancels. To revert, open the dialog again and pick `NOK`.
 - **Proof.** Screenshot each section and read back `shop.yaml`.
 
 ## Gotchas
 
 - In a real run the connections and lookups come from the real shop (read-only), because launch copies the live `shop.yaml` with its shop ids. In a `--fake` run there is no shop id, so `connection-etsy` and `connection-printify` read `Not connected` and the comboboxes offer only their defaults. `shop.yaml` is read once at start.
+- `Renewal` needs `--exact`: the `About Renewal` button matches it too.
+- `Change to <code>` stays disabled until the checkbox is ticked.
+- `Close Renewal` exists only on phones, where the note is a sheet; on desktop press Escape.
 - A save that fails shows `Retry save`; a `shop.yaml` changed on disk shows `Reload shop.yaml`.
-- Changing the currency changes every price the editor shows; relaunch before price recipes.
+- Changing the currency makes every listing invalid (its prices are written in NOK): the editor shows price issues and an order page's design editor loses its models and style reference. Run it last or in its own run, and relaunch before anything else.

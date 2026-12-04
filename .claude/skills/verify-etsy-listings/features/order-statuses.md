@@ -16,8 +16,8 @@ The order page (`/orders/<receipt>`) shows one custom order: its status tag and 
 - `status-in-production`: In production.
 - `status-shipped`: Shipped. Track the parcel.
 - `status-blocked`: Blocked. Retry once the cause is fixed.
-- `status-cancelled`: Cancelled. Tools are locked.
-- `status-no-reply`: No reply yet. The reply time passed, and a reminder is drafted.
+- `status-cancelled`: Cancelled. The design and mockup offer no edit tools.
+- `status-no-reply`: No reply yet. The reply time passed, and a reminder is drafted; the list tags it `Proof sent`.
 - `status-blocked-print-file`: Blocked on its print file. Supply a print file, fix it with an agent, or print anyway ([order tools](./order-tools.md)).
 
 ## How to get to it (user POV)
@@ -47,14 +47,14 @@ For each status, run `verify.py browser goto /orders/<receipt>`, then `verify.py
 | In production | 4271093393 | `In production` | none |
 | Shipped | 4271093394 | `Shipped` | `Track on USPS` |
 | Blocked | 4271402275 | `Start T3 Code` | `Retry now` |
-| Cancelled | 4271093395 | `Cancelled` | none; tools read `Locked: the order was cancelled.` |
+| Cancelled | 4271093395 | `Cancelled` | none; the design and mockup have no `Edit` pills |
 | No reply yet | 4271093396 | `No reply from Kai yet` | `Send the reminder` |
 | Blocked on its print file | 4271093397, 4271093398 | `The print file needs fixing` | `Supply a print file`, `Fix with an agent`, `Print anyway`, `Retry now` |
 
 - **Pick a candidate.** On 4271093384, choose radio `Candidate B`. `img "Candidate B"` shows, `j.order(4271093384)["current_version"]` becomes `v2`, and the warning `Stray lettering in the lower corner` is visible.
-- **Make it anyway.** On 4271093390, choose `Make it anyway`. The h2 becomes `The design agent is working` and the status becomes `generating`. The revision then comes from a real T3 design run (real run, minutes) or the scripted agent (`--fake`, about 4s).
-- **Retry.** On 4271402275, choose `Retry now`. The order moves back to `generating` and a design run starts (real or scripted, as above).
-- **Etsy and Printify buttons.** `Ask for a new photo`, `Send …`, `Answer on Etsy`, `Reply with price` and `Send a reminder now` open Etsy in a new tab, and `Approve in Printify` opens printify.com. Catch the tab with `page.context.expect_page()`, record its URL, and close it. The journey's routes answer Etsy with a placeholder. The card then reads `Opened the order on Etsy in a new tab…`.
+- **Make it anyway.** On 4271093390, choose `Make it anyway`. The h2 becomes `The design agent is working` and the status becomes `generating`. The job goes into the order's T3 thread; the revision comes from a real T3 design run (real run, minutes) or the scripted agent (`--fake`, about 4s).
+- **Retry.** On 4271402275, choose `Retry now`. The order moves back to `generating` and a design job goes into the order's thread (real or scripted, as above).
+- **Etsy and Printify buttons.** `Ask for a new photo`, `Send …`, `Answer on Etsy`, `Reply with price` and `Send a reminder now` open Etsy in a new tab, and `Approve in Printify` opens printify.com. `Track on USPS` opens the tracking. Catch the tab with `page.context.expect_page()`, record its URL, and close it. The journey's routes answer Etsy with a placeholder. The card then reads `Opened the order on Etsy in a new tab…`, `Opened Printify in a new tab…` or `Opened the tracking in a new tab.`
 - **Proof.** One snapshot and screenshot per status, plus `order.json` before and after each action.
 
 ## Gotchas
@@ -63,7 +63,8 @@ For each status, run `verify.py browser goto /orders/<receipt>`, then `verify.py
 - Deadlines never run in a verification run, so Proof sent stays Proof sent. The reminder state is seeded as its own order (Kai).
 - A screenshot waits for every image to finish loading, and the first mockup render of a page can take most of a minute.
 - The Etsy hand-offs stop at the link: sending a message is `verified-unreachable` (prerequisite: the seller's Etsy sign-in and a real conversation), and the status moves on only when [the extension](./extension.md) reports the message sent. `Approve in Printify` opens printify.com, which no journey route answers; close the tab at once and assert only its URL (prerequisite for more: the seller's Printify account).
-- The Generating order's run is held for the whole run so the status stays visible. Do not wait for it to finish.
+- The Generating order's turn never ends, so the status stays visible for the whole run. Do not wait for it to finish.
+- `Locked: the order was cancelled.` can't be reached: a cancelled order shows no `Edit` pills to open the tools from. Report it `verified-unreachable`.
 - Retrying the Blocked order or choosing Make it anyway changes the seed; relaunch before recipes that need those statuses.
 - On phones the Etsy buttons read `Send from your computer`, then `Ready on your computer: …`; see [phone](./phone.md).
 - The page holds an event stream open. Never wait for network idle.
