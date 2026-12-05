@@ -2,10 +2,10 @@ import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockw
 import { Shell } from "./_parts";
 
 export const meta = {
-  title: "Orders · Follow-up messages tab",
+  title: "Orders · Follow-up messages tab · retired",
   viewport: "laptop",
   description:
-    "The Orders page's second tab: each follow-up message on or off, its wording beside a live preview, and the name they're signed with.",
+    "Retired: the first card-per-message take. The built tab uses the custom listing's Buyer messages layout (list on the left, Preview or Edit on the right).",
 };
 
 const CHIPS = ["Buyer's first name", "Product", "Tracking link", "Tracking number", "Carrier", "Review link", "Shop name", "Signature"];

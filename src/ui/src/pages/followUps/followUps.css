@@ -290,7 +290,7 @@
   letter-spacing: 1px;
 }
 
-/* — Follow-up messages tab — */
+/* — Follow-up messages tab: the buyer messages tab's layout (bm-), and what follow-ups add — */
 
 .fu-messages {
   display: grid;
@@ -324,72 +324,18 @@
 .fu-save--error {
   color: var(--color-danger, #b23a2d);
 }
-
-.fu-template {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-4);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-100);
-}
-.fu-template--off .fu-template__grid {
-  opacity: 0.55;
-}
-.fu-template__head {
+.fu-when {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-5, 24px);
 }
-.fu-template__title {
-  margin: 0;
-  font-family: var(--font-heading);
-  font-weight: var(--font-heading-weight);
-  font-size: 18px;
-}
-.fu-template__when {
-  margin: 0;
-}
-.fu-days__input {
-  width: 3.2em;
-  min-height: 28px;
-  padding: 2px 8px;
-  text-align: center;
-}
-.fu-template__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-4);
-  margin-top: var(--space-2);
-}
-.fu-template__edit {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-  justify-items: start;
-}
-.fu-template__text {
-  width: 100%;
-  box-sizing: border-box;
-  resize: vertical;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.5;
-  padding: var(--space-3);
-}
-.fu-preview {
-  display: grid;
-  align-content: start;
-  gap: var(--space-2);
-}
-
 .fu-switch {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   font-weight: 600;
-  font-size: 13px;
+  font-size: 13.5px;
   cursor: pointer;
 }
 .fu-switch input {
@@ -397,29 +343,16 @@
   width: 18px;
   height: 18px;
 }
-
-.fu-chips {
-  display: flex;
+.fu-days {
+  display: inline-flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+  font-size: 13.5px;
 }
-.fu-chip {
-  padding: 3px 10px;
-  border: 1px solid var(--color-divider);
-  border-radius: 999px;
-  background: var(--color-bg);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.fu-chip:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent-700);
-}
-
-@media (max-width: 900px) {
-  .fu-template__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.fu-days__input {
+  width: 3.2em;
+  min-height: 28px;
+  padding: 2px 8px;
+  text-align: center;
 }

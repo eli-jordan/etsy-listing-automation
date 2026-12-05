@@ -26,26 +26,49 @@ export function who(row: FollowUpRow): string {
 
 const PLACEHOLDER = /\{([a-z_][a-z0-9_]*)\}/g;
 
-/** A template filled as the server fills it: a line whose placeholder has no value is left
- * out, and the blank lines around it collapse to one. */
-export function fillTemplate(
+type Segment = { text: string; placeholder: string | null };
+
+/** A template filled as the server fills it, each filled value its own segment: a line whose
+ * placeholder has no value is left out (and counted), and the blank lines around it collapse
+ * to one. */
+export function fillLines(
   template: string,
   values: Record<string, string | number | null | undefined>,
-): string {
+): { lines: Segment[][]; dropped: number } {
   const text = (name: string) => {
     const value = values[name];
     return value === null || value === undefined ? "" : String(value).trim();
   };
-  const kept: string[] = [];
+  const kept: Segment[][] = [];
+  let dropped = 0;
+  const blank = (line: Segment[] | undefined) =>
+    line === undefined || line.every((s) => s.text.trim() === "");
   for (const line of template.split(/\r?\n/)) {
     const names = [...line.matchAll(PLACEHOLDER)].map((m) => m[1] ?? "");
-    if (names.some((name) => text(name) === "")) continue;
-    const filled = line.replace(PLACEHOLDER, (_, name: string) => text(name));
-    if (filled.trim() === "" && (kept.length === 0 || kept.at(-1)?.trim() === "")) continue;
-    kept.push(filled);
+    if (names.some((name) => text(name) === "")) {
+      dropped++;
+      continue;
+    }
+    const segments = splitLine(line, text);
+    if (blank(segments) && (kept.length === 0 || blank(kept.at(-1)))) continue;
+    kept.push(segments);
   }
-  while (kept.length && kept.at(-1)?.trim() === "") kept.pop();
-  return kept.join("\n").trim();
+  while (kept.length && blank(kept.at(-1))) kept.pop();
+  return { lines: kept, dropped };
+}
+
+function splitLine(line: string, text: (name: string) => string): Segment[] {
+  const segments: Segment[] = [];
+  let at = 0;
+  for (const match of line.matchAll(PLACEHOLDER)) {
+    const start = match.index ?? 0;
+    if (start > at) segments.push({ text: line.slice(at, start), placeholder: null });
+    const name = match[1] ?? "";
+    segments.push({ text: text(name), placeholder: name });
+    at = start + match[0].length;
+  }
+  if (at < line.length) segments.push({ text: line.slice(at), placeholder: null });
+  return segments;
 }
 
 /** The placeholders in `template` no follow-up fills. */

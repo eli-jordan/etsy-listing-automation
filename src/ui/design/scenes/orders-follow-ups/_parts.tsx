@@ -14,7 +14,13 @@ import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import type { ReactNode } from "react";
 import type { FollowUpRow } from "../../../src/api/followUps";
-import { KIND_TITLE, READING_LABEL } from "../../../src/pages/followUps/followUpText";
+import { READING_LABEL } from "../../../src/pages/followUps/followUpText";
+
+const KIND_TITLE = {
+  shipped: "Shipped",
+  delivered: "Delivered check-in",
+  "review-request": "Review request",
+} as const;
 import { Steps } from "../../../src/pages/followUps/Steps";
 import { OrderStatusTag } from "../../../src/pages/orders/OrderStatusTag";
 import { ShellSidebar } from "../../../src/shell/ShellSidebar";
@@ -106,7 +112,7 @@ export function Shell({
 
 /** The order page each row opens in this mockup. */
 export function rowFrame(row: ListRow): string | undefined {
-  if (row.receipt === 4238047463) return "orders-follow-ups/stock-order";
+  if (row.receipt === 4238047463) return "orders-follow-ups/regular-order/a-current";
   if (row.receipt === 4271000004) return "orders-follow-ups/stock-order-reply";
   if (row.receipt === 4270998812) return "orders-follow-ups/custom-shipped";
   return undefined;

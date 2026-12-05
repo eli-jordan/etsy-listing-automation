@@ -92,7 +92,13 @@ function Body({ shown }: { shown: Shown }) {
         {shown.message}
       </p>
     );
-  const { lines, dropped } = shown.filled;
+  return <FilledText filled={shown.filled} />;
+}
+
+/** A filled message as the buyer reads it, each filled value marked, and how many lines were
+ * left out for want of a value. The follow-up messages tab shows its preview the same way. */
+export function FilledText({ filled }: { filled: Filled }) {
+  const { lines, dropped } = filled;
   return (
     <>
       <div className="bm-bubble">

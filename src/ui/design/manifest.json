@@ -604,7 +604,7 @@
     },
     {
       "name": "orders-follow-ups",
-      "frames": 7,
+      "frames": 10,
       "brief": "design/scenes/orders-follow-ups/_brief.md",
       "description": "Orders with follow-ups - one Orders page for every Etsy order: regular orders get the shipped, delivered and review messages; custom orders get their proof steps, then the same follow-ups",
       "note": "### Orders with follow-ups\n\nOne **Orders** page replaces *Custom orders* and *Follow-ups*.\n\n- **Regular orders** get the three follow-up messages: shipped, delivered check-in, review request.\n- **Custom orders** go through their proof steps, then get the same follow-ups once they ship ([Luis](goto:orders-follow-ups/custom-shipped)).\n- A due message puts the order under **Needs you**, and **Send** on its row opens Etsy with the message filled in, so you never have to open the order.\n- Thumbnails: the pet photo for a custom order, the shirt for a regular one. The *Custom* tag says which is which.\n- **Done** shows the latest few, with the rest folded away.\n- **Phone:** *Copy & open in Etsy* copies the message and opens the conversation in the Sell on Etsy app ([phone](goto:orders-follow-ups/phone-order)).\n- The message wording is a **Follow-up messages** tab on the Orders page ([tab](goto:orders-follow-ups/messages-tab)).\n\nDecided: Send works from the list and from the order page; the wording is a tab on Orders."
@@ -5461,9 +5461,9 @@
       "file": "design/scenes/orders-follow-ups/messages-tab.tsx",
       "kind": "tsx",
       "scene": "orders-follow-ups",
-      "title": "Orders · Follow-up messages tab",
+      "title": "Orders · Follow-up messages tab · retired",
       "viewport": "laptop",
-      "description": "The Orders page's second tab: each follow-up message on or off, its wording beside a live preview, and the name they're signed with."
+      "description": "Retired: the first card-per-message take. The built tab uses the custom listing's Buyer messages layout (list on the left, Preview or Edit on the right)."
     },
     {
       "id": "orders-follow-ups/phone-list",
@@ -5484,13 +5484,48 @@
       "description": "The shipped note on a phone: Copy & open in Etsy copies the message and opens the conversation in the Sell on Etsy app; Mark as sent once it's sent."
     },
     {
-      "id": "orders-follow-ups/stock-order",
-      "file": "design/scenes/orders-follow-ups/stock-order.tsx",
+      "id": "orders-follow-ups/regular-order/a-current",
+      "file": "design/scenes/orders-follow-ups/regular-order/a-current.tsx",
       "kind": "tsx",
       "scene": "orders-follow-ups",
-      "title": "Regular order · shipped note due",
+      "title": "Regular order · A · current",
       "viewport": "laptop",
-      "description": "A regular order's page with the shipped note due: the message filled for Meagan, Send on Etsy, and the three follow-up messages under it."
+      "description": "The regular order page as built: item and parcel on the left, the Next card, the three messages and the timeline stacked on the right.",
+      "variantGroup": "orders-follow-ups/regular-order",
+      "variant": "a"
+    },
+    {
+      "id": "orders-follow-ups/regular-order/b-focused",
+      "file": "design/scenes/orders-follow-ups/regular-order/b-focused.tsx",
+      "kind": "tsx",
+      "scene": "orders-follow-ups",
+      "title": "Regular order · B · focused",
+      "viewport": "laptop",
+      "description": "One centred column: the order in a strip, its journey as five stops, the message due as the page's one card with the buyer's reply that led to it, and the history below.",
+      "variantGroup": "orders-follow-ups/regular-order",
+      "variant": "b"
+    },
+    {
+      "id": "orders-follow-ups/regular-order/c-journey",
+      "file": "design/scenes/orders-follow-ups/regular-order/c-journey.tsx",
+      "kind": "tsx",
+      "scene": "orders-follow-ups",
+      "title": "Regular order · C · journey",
+      "viewport": "laptop",
+      "description": "The order as one journey, oldest at the top: every message, parcel update and reply in order, the step due open as a card where it falls, what comes after it greyed. The order's facts sit in a sidebar.",
+      "variantGroup": "orders-follow-ups/regular-order",
+      "variant": "c"
+    },
+    {
+      "id": "orders-follow-ups/regular-order/d-conversation",
+      "file": "design/scenes/orders-follow-ups/regular-order/d-conversation.tsx",
+      "kind": "tsx",
+      "scene": "orders-follow-ups",
+      "title": "Regular order · D · conversation",
+      "viewport": "laptop",
+      "description": "The page reads like the Etsy conversation: the messages already sent and the buyer's reply as bubbles, the message due waiting as a dashed draft at the end with Send under it. Order facts and the three messages sit in a sidebar.",
+      "variantGroup": "orders-follow-ups/regular-order",
+      "variant": "d"
     },
     {
       "id": "orders-follow-ups/stock-order-reply",

@@ -29,7 +29,7 @@ export default function Frame() {
       <ul className="m-list co-list" aria-label="Orders that need you">
         {shown.map((row) => (
           <li key={row.receipt} className="m-row">
-            <button type="button" className="m-row__main" data-goto={rowFrame(row) === "orders-follow-ups/stock-order" ? "orders-follow-ups/phone-order" : undefined}>
+            <button type="button" className="m-row__main" data-goto={rowFrame(row) === "orders-follow-ups/regular-order/a-current" ? "orders-follow-ups/phone-order" : undefined}>
               <Thumb row={row} />
               <span className="co-list__text">
                 <span className="co-list__id co-num">#{row.receipt}</span>

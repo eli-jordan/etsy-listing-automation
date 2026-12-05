@@ -377,3 +377,69 @@ export const LUIS_TIMELINE: TimelineItem[] = [
   { at: "Nov 29", who: "You", title: "Proof sent", detail: "Candidate A on White" },
   { at: "Nov 26", who: "Luis", title: "Ordered", detail: "White · XL · photo of Pepper" },
 ];
+
+/** Marco's regular order, the variants' shared example: delivered, checked in, a happy
+ * reply, and the review request due. */
+export const MARCO: FollowUpRow = {
+  receipt: 4271000003,
+  buyer_first_name: "Marco",
+  product: "Cat Mom Shirt",
+  ordered_at: "2026-11-23T10:12:00Z",
+  shipped_at: "2026-11-26T15:40:00Z",
+  delivered_at: "2026-12-02T18:05:00Z",
+  parcels: [UPS],
+  custom: false,
+  group: "to_send",
+  label: "Ask for a review",
+  due: "review-request",
+  due_since: "2026-12-04T09:20:00Z",
+  message:
+    "That's so good to hear, thank you for letting me know!\n\nIf you have a moment, I'd love it if you could leave a review. Reviews help a small shop like mine a lot, but no worries if you don't have time. You can leave one from your purchases page: https://www.etsy.com/your/purchases\n\nThank you so much for your support,\nEli",
+  reply: {
+    text: "Got it yesterday and I love it! My daughter won't take it off.",
+    at: "2026-12-04T09:20:00Z",
+    reading: "happy",
+    read_by: "ai",
+    note: "says they love it",
+    read_error: null,
+  },
+  reply_action: null,
+  review: null,
+  steps: steps(["done", "done", "now"], ["Sent", "Sent", "They're happy"], [
+    "2026-11-26T16:02:00Z",
+    "2026-12-03T18:30:00Z",
+    null,
+  ]),
+};
+
+export const MARCO_ITEM = {
+  title: "Cat Mom Shirt, Gift for Her, Cute Cat Lover Tee",
+  variant: "Ivory · S",
+  price: "$24.99",
+  shirt: shirtIvory,
+  tracking: "1Z999AA10123456784",
+};
+
+export interface JourneyStep {
+  at: string;
+  who: "Marco" | "You" | "App";
+  title: string;
+  detail?: string;
+  kind: "order" | "parcel" | "sent" | "reply" | "due" | "later";
+}
+
+/** Marco's order from purchase to now, oldest first. */
+export const MARCO_JOURNEY: JourneyStep[] = [
+  { at: "23 Nov", who: "Marco", title: "Ordered", detail: "Cat Mom Shirt · Ivory · S · $24.99", kind: "order" },
+  { at: "26 Nov", who: "App", title: "Shipped with UPS", detail: "1Z999AA10123456784", kind: "parcel" },
+  { at: "26 Nov", who: "You", title: "Shipped note sent", detail: "Tracking link and number", kind: "sent" },
+  { at: "2 Dec", who: "App", title: "Delivered", detail: "Printify reported it delivered", kind: "parcel" },
+  { at: "3 Dec", who: "You", title: "Check-in sent", detail: "“…How do you like it?”", kind: "sent" },
+  {
+    at: "4 Dec",
+    who: "Marco",
+    title: "Replied",
+    detail: "“Got it yesterday and I love it! My daughter won't take it off.”",
+    kind: "reply",
+  },
+];

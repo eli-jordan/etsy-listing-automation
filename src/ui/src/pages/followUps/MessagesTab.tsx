@@ -1,10 +1,17 @@
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect, useRef, useState } from "react";
 import { getFollowUpMessages, type FollowUpKind, type FollowUpMessages } from "../../api/followUps";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { mergeChanges, type Changes } from "../admin/settingsChanges";
 import { useWorkspaceSettings } from "../admin/useWorkspaceSettings";
-import { fillTemplate, unknownPlaceholders } from "./followUpText";
+import { useIsPhone } from "../../phone/usePhone";
+import { type Mode, PlaceholderChips } from "../editor/buyerMessages/MessageDetail";
+import { MessageHead, MessageListItem } from "../editor/buyerMessages/MessageParts";
+import { FilledText } from "../editor/buyerMessages/MessagePreview";
+import { insertAtCaret } from "../editor/buyerMessages/model";
+import { fillLines, unknownPlaceholders } from "./followUpText";
+import "../editor/buyerMessages/buyerMessages.css";
 
 type Settings = WorkspaceSettings["follow_ups"];
 type Key = "shipped" | "delivered" | "review_request";
@@ -16,11 +23,19 @@ const KEY: Record<FollowUpKind, Key> = {
 };
 
 const WHEN: Record<FollowUpKind, string> = {
-  shipped: "Offered when Etsy marks the order shipped, with its tracking.",
+  shipped: "Etsy marks the order shipped",
+  delivered: "Printify reports the parcel delivered",
+  "review-request": "The buyer's reply to the check-in reads happy",
+};
+
+const DETAIL: Record<FollowUpKind, string> = {
+  shipped: "Offered with its tracking as soon as Etsy marks the order shipped.",
   delivered: "Offered once Printify reports the parcel delivered.",
   "review-request":
     "Offered when the buyer answers the check-in happily and hasn't left a review. Nobody unhappy is ever asked.",
 };
+
+type Template = FollowUpMessages["templates"][number];
 
 /** The three messages: each on or off, when it goes, and its text beside a preview. Every
  * field saves on its own, through `settings.yaml`'s `follow_ups` section. */
@@ -93,17 +108,11 @@ export function MessagesTab() {
           {message}
         </p>
       ))}
-      {catalog.templates.map((template) => (
-        <MessageCard
-          key={template.kind}
-          kind={template.kind}
-          title={template.title}
-          defaultText={template.default_text}
-          settings={settings}
-          catalog={catalog}
-          onSave={(changes) => save({ [KEY[template.kind]]: changes })}
-        />
-      ))}
+      <Messages
+        catalog={catalog}
+        settings={settings}
+        onSave={(kind, changes) => save({ [KEY[kind]]: changes })}
+      />
     </fieldset>
   );
 }
@@ -134,30 +143,94 @@ function SaveState({
   );
 }
 
-function MessageCard({
-  kind,
-  title,
-  defaultText,
+/** The buyer messages tab's layout: the messages in order on the left, the one picked on the
+ * right. A phone shows the list first, a message a tap away. */
+function Messages({
+  catalog,
+  settings,
+  onSave,
+}: {
+  catalog: FollowUpMessages;
+  settings: Settings;
+  onSave: (kind: FollowUpKind, changes: Changes) => void;
+}) {
+  const isPhone = useIsPhone();
+  const [selected, setSelected] = useState<FollowUpKind>("shipped");
+  const [phoneDetail, setPhoneDetail] = useState(false);
+  const template = catalog.templates.find((t) => t.kind === selected) ?? catalog.templates[0];
+  if (!template) return null;
+  const detail = (
+    <MessagePane
+      key={template.kind}
+      template={template}
+      settings={settings}
+      catalog={catalog}
+      onSave={(changes) => onSave(template.kind, changes)}
+      onBack={isPhone ? () => setPhoneDetail(false) : undefined}
+    />
+  );
+  const list = (
+    <ol className="bm-list" aria-label="Follow-up messages">
+      {catalog.templates.map((t, index) => {
+        const message = settings[KEY[t.kind]] ?? { send: true, text: null };
+        return (
+          <MessageListItem
+            key={t.kind}
+            step={index + 1}
+            title={t.title}
+            edited={Boolean(message.text?.trim())}
+            when={WHEN[t.kind]}
+            tag={
+              message.send ? (
+                <span className="tag tag-accent">On</span>
+              ) : (
+                <span className="tag tag-neutral">Off</span>
+              )
+            }
+            current={!isPhone && t.kind === selected}
+            onChoose={() => {
+              setSelected(t.kind);
+              setPhoneDetail(true);
+            }}
+          />
+        );
+      })}
+    </ol>
+  );
+  if (isPhone) return <div className="bm">{phoneDetail ? detail : list}</div>;
+  return (
+    <div className="bm bm--split">
+      {list}
+      {detail}
+    </div>
+  );
+}
+
+/** One message: on or off, when it goes, and its text, previewed for a sample order or edited
+ * beside the preview. */
+function MessagePane({
+  template,
   settings,
   catalog,
   onSave,
+  onBack,
 }: {
-  kind: FollowUpKind;
-  title: string;
-  defaultText: string;
+  template: Template;
   settings: Settings;
   catalog: FollowUpMessages;
   onSave: (changes: Changes) => void;
+  onBack: (() => void) | undefined;
 }) {
+  const { kind, title, default_text: defaultText } = template;
   const message = settings[KEY[kind]] ?? { send: true, text: null };
   const saved = message.text?.trim() ? message.text : null;
   const [text, setText] = useState(saved ?? defaultText);
   const [send, setSend] = useState(message.send);
+  const [mode, setMode] = useState<Mode>("preview");
   const area = useRef<HTMLTextAreaElement>(null);
   const known = catalog.placeholders.map((p) => p.name);
   const unknown = unknownPlaceholders(text, known);
-  const afterDays = kind === "delivered" ? (settings.delivered?.after_days ?? 1) : null;
-  const [days, setDays] = useState(String(afterDays ?? 1));
+  const edited = text.trim() !== defaultText.trim();
 
   function commit(next: string) {
     if (unknownPlaceholders(next, known).length) return;
@@ -165,31 +238,30 @@ function MessageCard({
     if (value !== saved) onSave({ text: value });
   }
 
-  function insert(name: string) {
-    const el = area.current;
-    const token = `{${name}}`;
-    const at = el?.selectionStart ?? text.length;
-    const end = el?.selectionEnd ?? at;
-    const next = text.slice(0, at) + token + text.slice(end);
-    setText(next);
-    commit(next);
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(at + token.length, at + token.length);
-    });
-  }
+  const preview = (label: string) => (
+    <div className="bm-preview">
+      <div className="bm-preview__head">
+        <span>{label}</span>
+        <span className="bm-muted">A sample order</span>
+      </div>
+      <FilledText
+        filled={fillLines(text, { ...catalog.sample, signature: settings.signature ?? null })}
+      />
+    </div>
+  );
 
-  function reset() {
-    setText(defaultText);
-    if (saved !== null) onSave({ text: null });
-  }
-
-  const daysValue = Number(days);
-  const daysValid = /^\d+$/.test(days) && daysValue >= 0 && daysValue <= 7;
   return (
-    <section className={`fu-template${send ? "" : " fu-template--off"}`} aria-label={title}>
-      <header className="fu-template__head">
-        <h3 className="fu-template__title">{title}</h3>
+    <div className="bm-detail">
+      <MessageHead
+        title={title}
+        edited={edited}
+        subtitle={DETAIL[kind]}
+        mode={mode}
+        onMode={setMode}
+        onBack={onBack}
+      />
+
+      <div className="bm-source fu-when">
         <label className="fu-switch">
           <input
             type="checkbox"
@@ -199,75 +271,89 @@ function MessageCard({
               onSave({ send: event.target.checked });
             }}
           />
-          <span>{send ? "On" : "Off"}</span>
+          <span>{send ? "Offered on every order" : "Off: never offered"}</span>
         </label>
-      </header>
-      <p className="fu-template__when co-small co-muted">
-        {WHEN[kind]}
-        {kind === "delivered" && (
-          <span className="fu-days">
-            {" Wait "}
-            <input
-              type="text"
-              inputMode="numeric"
-              className="input fu-days__input"
-              aria-label="Days after delivery"
-              aria-invalid={!daysValid}
-              value={days}
-              onChange={(event) => setDays(event.target.value)}
-              onBlur={() =>
-                daysValid && daysValue !== afterDays && onSave({ after_days: daysValue })
+        {kind === "delivered" && <CheckInDelay settings={settings} onSave={onSave} />}
+      </div>
+
+      {mode === "preview" ? (
+        preview("As the buyer would read it")
+      ) : (
+        <div className="bm-split">
+          <div className="bm-editor">
+            <PlaceholderChips
+              order={catalog.placeholders.map((p) => ({ key: p.name, label: p.label }))}
+              questions={[]}
+              onInsert={(name) =>
+                insertAtCaret(area, text, `{${name}}`, (next) => {
+                  setText(next);
+                  commit(next);
+                })
               }
             />
-            {` ${daysValue === 1 ? "day" : "days"} first, so they've tried it on (0 to 7).`}
-          </span>
-        )}
-      </p>
-      <div className="fu-template__grid">
-        <div className="fu-template__edit">
-          <textarea
-            ref={area}
-            className="input fu-template__text"
-            aria-label={`${title} text`}
-            value={text}
-            rows={Math.max(8, text.split("\n").length + 1)}
-            onChange={(event) => setText(event.target.value)}
-            onBlur={() => commit(text)}
-          />
-          <div className="fu-chips" aria-label="Insert a placeholder">
-            {catalog.placeholders.map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                className="fu-chip"
-                title={`Insert {${p.name}}`}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => insert(p.name)}
-              >
-                {p.label}
-              </button>
-            ))}
+            <textarea
+              ref={area}
+              className="input bm-editor__text"
+              aria-label={`${title} text`}
+              rows={15}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              onBlur={() => commit(text)}
+            />
+            {unknown.length > 0 && (
+              <p className="bm-preview__error" role="alert">
+                {unknown.map((name) => `{${name}}`).join(", ")} isn't something the app can fill. It
+                won't save until it's fixed.
+              </p>
+            )}
+            <div className="bm-editor__foot">
+              <span className="bm-file bm-file--plain">Saved in settings.yaml</span>
+              {edited && (
+                <button
+                  type="button"
+                  className="btn btn-ghost bm-link"
+                  onClick={() => {
+                    setText(defaultText);
+                    if (saved !== null) onSave({ text: null });
+                  }}
+                >
+                  <ArrowCounterClockwiseIcon size={14} /> Reset to the default
+                </button>
+              )}
+            </div>
           </div>
-          {unknown.length > 0 && (
-            <p className="app__status co-sync-error" role="alert">
-              {unknown.map((name) => `{${name}}`).join(", ")} isn't something the app can fill. It
-              won't save until it's fixed.
-            </p>
-          )}
-          {text.trim() !== defaultText.trim() && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={reset}>
-              Reset to the default
-            </button>
-          )}
+          {preview("Preview")}
         </div>
-        <div className="fu-preview">
-          <span className="fu-preview__label co-small co-muted">Preview for a sample order</span>
-          <p className="fu-message">
-            {fillTemplate(text, { ...catalog.sample, signature: settings.signature ?? null })}
-          </p>
-          <span className="co-small co-muted">Lines whose placeholder is empty are left out.</span>
-        </div>
-      </div>
-    </section>
+      )}
+    </div>
+  );
+}
+
+function CheckInDelay({
+  settings,
+  onSave,
+}: {
+  settings: Settings;
+  onSave: (changes: Changes) => void;
+}) {
+  const afterDays = settings.delivered?.after_days ?? 1;
+  const [days, setDays] = useState(String(afterDays));
+  const value = Number(days);
+  const valid = /^\d+$/.test(days) && value >= 0 && value <= 7;
+  return (
+    <label className="fu-days">
+      <span>Wait</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        className="input fu-days__input"
+        aria-label="Days after delivery"
+        aria-invalid={!valid}
+        value={days}
+        onChange={(event) => setDays(event.target.value)}
+        onBlur={() => valid && value !== afterDays && onSave({ after_days: value })}
+      />
+      <span>{`${value === 1 ? "day" : "days"} after delivery, so they've tried it on (0 to 7)`}</span>
+    </label>
   );
 }
