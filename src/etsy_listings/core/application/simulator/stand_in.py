@@ -1,0 +1,71 @@
+"""A custom order bought with its design skipped: taken in at once, proofed with a stand-in
+design and approved by the buyer, so the real print-file job and the fake Printify take it from
+there. It costs no design run and no credits; the order's timeline says it was a stand-in."""
+
+from __future__ import annotations
+
+import io
+from datetime import datetime
+
+from PIL import Image, ImageDraw
+
+from etsy_listings.core.application.simulator.shop import ShopListing
+from etsy_listings.core.imaging.checks import MAGENTA
+from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders.events import AppNote, OrderPlaced
+from etsy_listings.core.orders.model import Variant, Version
+from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.workspace import Workspace
+
+VERSION = "v1"
+NOTE = "Simulator: the design was skipped; a stand-in proof was approved without a design run."
+
+
+def stand_in_design() -> bytes:
+    """A plain shape on the key colour, as a design run saves a version: the print file
+    cuts the key colour out."""
+    image = Image.new("RGB", (928, 1152), MAGENTA)
+    ImageDraw.Draw(image).ellipse((150, 150, 780, 1000), fill=(200, 120, 40))
+    out = io.BytesIO()
+    image.save(out, "PNG")
+    return out.getvalue()
+
+
+def approve_with_stand_in(  # noqa: PLR0913 -- the order as the receipt describes it
+    workspace: Workspace,
+    receipt: int,
+    listing: ShopListing,
+    *,
+    buyer: str,
+    variant: Variant,
+    answers: dict[str, str],
+    ship_by: datetime,
+    now: datetime,
+) -> Order:
+    """The order made before intake reads the receipt, so intake leaves it be."""
+    store = OrderStore(workspace)
+    order = Order(
+        receipt=receipt,
+        listing=listing.name,
+        ordered_at=now,
+        buyer_first_name=buyer.split()[0] if buyer.strip() else None,
+        variant=variant,
+        ship_by=ship_by,
+        answers=answers,
+    )
+    placed = OrderPlaced(title=listing.title, colour=variant.colour, size=variant.size, photos=0)
+    transitions.intake(store, order, at=now, events=[new_event(placed, now)])
+    store.append(receipt, new_event(AppNote(note=NOTE), now))
+    transitions.run_requested(store, receipt, job="photo-check", at=now)
+    transitions.photo_checked(store, receipt, problem=None, at=now)
+    folder = workspace.order_dir(receipt) / layout.ORDER_VERSIONS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{VERSION}.png").write_bytes(stand_in_design())
+    version = Version(id=VERSION, model="stand-in", made_at=now)
+    store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
+    transitions.run_finished(store, receipt, at=now, current=VERSION)
+    settings = workspace.capture_settings().custom_designs
+    transitions.proof_sent(store, receipt, at=now, settings=settings)
+    return transitions.reply_classified(
+        store, receipt, classification="approval", at=now, settings=settings
+    )

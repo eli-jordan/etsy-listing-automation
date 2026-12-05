@@ -58,11 +58,11 @@ def simulator(
         ),
     ] = False,
 ) -> None:
-    """Serve a buyer simulator: fake Etsy conversations for testing custom orders by hand.
+    """Serve a buyer simulator: fake Etsy and Printify for testing orders and follow-ups by hand.
 
     The first run copies the workspace (--root) into the simulator's own, caches included,
-    leaving out orders, the server's state, the Etsy sign-in and backups; later runs reuse
-    that copy.
+    leaving out orders, follow-ups, the server's state, the Etsy sign-in and backups; later
+    runs reuse that copy.
     Purchases, Etsy and Printify are faked and kept there; design runs are real. Open the
     printed URL in the Chrome with Studio assist installed, and buy as a fake buyer.
     """

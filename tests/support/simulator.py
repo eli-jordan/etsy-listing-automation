@@ -11,7 +11,7 @@ import yaml
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING, edit_listing, set_etsy_shop_id
+from tests.support.builders import FIXTURE_LISTING, copy_listing, edit_listing, set_etsy_shop_id
 
 SHOP_ID = 50_000_001
 ETSY_LISTING_ID = 4_400_000_001
@@ -62,4 +62,23 @@ def deployed_custom_listing(root: Path) -> Workspace:
     workspace.generated_file(FIXTURE_LISTING).write_text(
         yaml.safe_dump({"personalization": recorded}), encoding="utf-8"
     )
+    return workspace
+
+
+STOCK_LISTING = "duck-tee"
+STOCK_ETSY_LISTING_ID = 4_400_000_002
+
+
+def deployed_stock_listing(root: Path) -> Workspace:
+    """A second listing, a stock design deployed to Etsy, beside whatever the fixture is."""
+    copy_listing(root, STOCK_LISTING)
+    workspace = Workspace.discover(root_override=root)
+    lock = Lockfile.empty(tool_version="test", applied_at="2026-12-04T09:00:00+00:00")
+    lock = lock.model_copy(
+        update={
+            "remote": {"etsy_listing_id": STOCK_ETSY_LISTING_ID},
+            "applied": {"etsy_inventory": {"currency": "USD", "offers": OFFERS}},
+        }
+    )
+    lock.write(workspace.lock_file(STOCK_LISTING))
     return workspace

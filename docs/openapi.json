@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "ActionBody": {
+        "properties": {
+          "rating": {
+            "default": 5,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "ActionBody",
+        "type": "object"
+      },
       "ActionDTO": {
         "properties": {
           "description": {
@@ -36,6 +54,27 @@
           "missing_outputs"
         ],
         "title": "ActionDTO",
+        "type": "object"
+      },
+      "ActionDone": {
+        "properties": {
+          "ran": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ran",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "ran"
+        ],
+        "title": "ActionDone",
         "type": "object"
       },
       "AgentThread": {
@@ -2423,6 +2462,11 @@
           "size": {
             "title": "Size",
             "type": "string"
+          },
+          "skip_design": {
+            "default": false,
+            "title": "Skip Design",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3437,6 +3481,17 @@
             "title": "Buyer",
             "type": "string"
           },
+          "follow_up": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up"
+          },
           "last_at": {
             "format": "date-time",
             "title": "Last At",
@@ -3499,7 +3554,8 @@
           "last_message",
           "last_sender",
           "last_at",
-          "order"
+          "order",
+          "follow_up"
         ],
         "title": "ConversationSummary",
         "type": "object"
@@ -14329,6 +14385,37 @@
         "title": "ShopSettingsResponse",
         "type": "object"
       },
+      "SimAction": {
+        "properties": {
+          "action": {
+            "enum": [
+              "approve",
+              "ship",
+              "deliver",
+              "review",
+              "cancel",
+              "skip-wait"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "label",
+          "hint"
+        ],
+        "title": "SimAction",
+        "type": "object"
+      },
       "SimFile": {
         "properties": {
           "name": {
@@ -14347,8 +14434,30 @@
         "title": "SimFile",
         "type": "object"
       },
+      "SimFollowUp": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "next": {
+            "title": "Next",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "next"
+        ],
+        "title": "SimFollowUp",
+        "type": "object"
+      },
       "SimListing": {
         "properties": {
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -14375,6 +14484,7 @@
         "required": [
           "name",
           "title",
+          "custom",
           "variants",
           "questions"
         ],
@@ -14420,6 +14530,55 @@
           "files"
         ],
         "title": "SimMessageOut",
+        "type": "object"
+      },
+      "SimOrderControls": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/SimAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "etsy": {
+            "title": "Etsy",
+            "type": "string"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimFollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "printify": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify"
+          }
+        },
+        "required": [
+          "custom",
+          "printify",
+          "etsy",
+          "follow_up",
+          "actions"
+        ],
+        "title": "SimOrderControls",
         "type": "object"
       },
       "SimQuestion": {
@@ -25267,7 +25426,7 @@
     },
     "/api/simulator/listings": {
       "get": {
-        "description": "The deployed custom listings a fake buyer can buy.",
+        "description": "The deployed listings a fake buyer can buy, custom and stock.",
         "operationId": "listings_api_simulator_listings_get",
         "responses": {
           "200": {
@@ -25301,9 +25460,148 @@
         ]
       }
     },
+    "/api/simulator/orders/{receipt}": {
+      "get": {
+        "description": "What the tester can do to the order now.",
+        "operationId": "get_controls_api_simulator_orders__receipt__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimOrderControls"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Get Controls",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/orders/{receipt}/{action}": {
+      "post": {
+        "operationId": "act_api_simulator_orders__receipt___action__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "approve",
+                "ship",
+                "deliver",
+                "review",
+                "cancel",
+                "skip-wait"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ActionBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Act",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
     "/api/simulator/purchases": {
       "post": {
-        "description": "A fake buyer checks out: a paid receipt in the fake Etsy, then intake at once, which\nstarts the order's photo check.",
+        "description": "A fake buyer checks out: a paid receipt in the fake Etsy, then intake and the follow-ups\nsync at once. A custom order starts its photo check, or with ``skip_design`` is approved\nwith a stand-in design and goes on to its print file; a stock order gets the Printify order\nPrintify's Etsy sync would make.",
         "operationId": "purchase_api_simulator_purchases_post",
         "requestBody": {
           "content": {

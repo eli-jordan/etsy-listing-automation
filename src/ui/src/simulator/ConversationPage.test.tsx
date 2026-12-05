@@ -47,6 +47,7 @@ const overview: api.Overview = {
       last_sender: "buyer",
       last_at: AT,
       order: { status: "proof_sent", reminder: null, print_anyway: null },
+      follow_up: null,
     },
   ],
 };

@@ -59,6 +59,7 @@ from etsy_listings.server.api.shop import router as shop_router
 from etsy_listings.server.api.simulator import SimulatorMode, add_pages
 from etsy_listings.server.api.simulator import config_router as app_config_router
 from etsy_listings.server.api.simulator import router as simulator_router
+from etsy_listings.server.api.simulator_orders import router as simulator_orders_router
 from etsy_listings.server.api.templates import router as templates_router
 from etsy_listings.server.api.workspace_settings import router as workspace_settings_router
 
@@ -203,6 +204,7 @@ API_ROUTERS = (
     follow_ups_router,
     extension_router,
     simulator_router,
+    simulator_orders_router,
     app_config_router,
 )
 

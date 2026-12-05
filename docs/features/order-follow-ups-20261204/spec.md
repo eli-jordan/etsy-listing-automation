@@ -90,6 +90,20 @@ reply with the shop's AI providers (Admin → AI providers, in order) as *happy*
 reading that fails is tried three times, then waits on the seller. The seller's reading
 always wins.
 
+## Testing in the simulator
+
+`etsy-listings simulator` drives every order through these states without the real shop. A
+purchase can be a stock listing (Printify gets the order in production, as its Etsy sync
+would) or a custom one, whose design can be skipped: a stand-in proof is approved at once, so
+the real print-file job and the fake Printify take it on with no design run or credits. The
+conversation's *Printify and Etsy* card then offers what can happen next: **Approve in
+Printify**, **Ship**, **Deliver**, **Leave a review**, **Cancel on Etsy**, and **Skip** the
+follow-ups' running wait (the check-in delay, the 14 days for a reply, the 45 days for a
+delivery). Each runs the jobs that notice it, so the Orders page shows the result at once. The
+buyer's replies are written in the conversation and read by the shop's AI providers as on the
+real shop. The simulator's copy of the workspace leaves out the live follow-ups, as it leaves
+out the orders.
+
 ## Sync
 
 The `follow_ups` job (hourly, and **Sync orders**), `core/application/follow_ups/sync.py`:

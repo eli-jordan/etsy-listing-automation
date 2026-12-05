@@ -1,5 +1,5 @@
-"""A fake buyer's checkout: a paid Etsy receipt shaped as Etsy sends one for a custom listing
-(spike 1's shape: size and colour variations, one property-54 variation per answer, the photo
+"""A fake buyer's checkout: a paid Etsy receipt shaped as Etsy sends one (spike 1's shape: size
+and colour variations, and on a custom listing one property-54 variation per answer, the photo
 as an upload URL), kept for the fake receipt client, and the conversation it opens."""
 
 from __future__ import annotations
@@ -12,7 +12,8 @@ from typing import Final, Literal
 from PIL import Image, UnidentifiedImageError
 
 from etsy_listings.core.application.simulator.clients import upload_url
-from etsy_listings.core.application.simulator.shop import ShopListing, custom_listing
+from etsy_listings.core.application.simulator.shop import ShopListing, shop_listing
+from etsy_listings.core.application.simulator.stand_in import approve_with_stand_in
 from etsy_listings.core.application.simulator.state import (
     SimConversation,
     SimRecords,
@@ -26,6 +27,7 @@ from etsy_listings.core.clients.etsy.receipts import (
 )
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
+from etsy_listings.core.orders.model import Variant
 from etsy_listings.core.workspace.workspace import Workspace
 
 Country = Literal["GB", "US"]
@@ -63,6 +65,8 @@ class Purchase:
     photos: dict[str, bytes] = field(default_factory=dict)
     """Photo question id → the image the buyer uploaded."""
     note: str | None = None
+    stand_in: bool = False
+    """The custom order skips its design (``stand_in.approve``), so it needs no photo."""
 
 
 def place(
@@ -73,8 +77,9 @@ def place(
     base_url: str,
     now: datetime,
 ) -> int:
-    """The new receipt's id. Nothing is taken in here: the next intake run reads it."""
-    listing = custom_listing(workspace, purchase.listing)
+    """The new receipt's id. Nothing is taken in here, the next intake run reads it, unless
+    the design is skipped: then the order is made at once, approved with a stand-in."""
+    listing = shop_listing(workspace, purchase.listing)
     _check_variant(listing, purchase)
     photos = {
         question: upload_url(base_url, state.save_upload(_as_jpeg(image), ".jpg"))
@@ -97,6 +102,7 @@ def place(
         transaction = Transaction(
             transaction_id=receipt_id * 10 + 1,
             listing_id=listing.etsy_listing_id,
+            title=listing.title,
             quantity=1,
             expected_ship_date=int((now + SHIP_WITHIN).timestamp()),
             variations=variations,
@@ -129,7 +135,19 @@ def place(
         )
         return receipt_id
 
-    return state.apply(record)
+    receipt = state.apply(record)
+    if purchase.stand_in and listing.custom:
+        approve_with_stand_in(
+            workspace,
+            receipt,
+            listing,
+            buyer=purchase.buyer,
+            variant=Variant(colour=purchase.colour, size=purchase.size),
+            answers=dict(purchase.answers),
+            ship_by=now + SHIP_WITHIN,
+            now=now,
+        )
+    return receipt
 
 
 def _check_variant(listing: ShopListing, purchase: Purchase) -> None:
@@ -144,7 +162,9 @@ def _check_variant(listing: ShopListing, purchase: Purchase) -> None:
     missing = [
         q.label
         for q in listing.questions
-        if q.required and not (purchase.answers.get(q.id) or purchase.photos.get(q.id))
+        if q.required
+        and not (purchase.answers.get(q.id) or purchase.photos.get(q.id))
+        and not (purchase.stand_in and q.type == "photo")
     ]
     if missing:
         raise PurchaseRefusedError(f"required questions unanswered: {', '.join(missing)}")

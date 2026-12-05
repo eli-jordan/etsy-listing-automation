@@ -2951,11 +2951,48 @@ export interface paths {
     };
     /**
      * Listings
-     * @description The deployed custom listings a fake buyer can buy.
+     * @description The deployed listings a fake buyer can buy, custom and stock.
      */
     get: operations["listings_api_simulator_listings_get"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator/orders/{receipt}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get Controls
+     * @description What the tester can do to the order now.
+     */
+    get: operations["get_controls_api_simulator_orders__receipt__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/simulator/orders/{receipt}/{action}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Act */
+    post: operations["act_api_simulator_orders__receipt___action__post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2973,8 +3010,10 @@ export interface paths {
     put?: never;
     /**
      * Purchase
-     * @description A fake buyer checks out: a paid receipt in the fake Etsy, then intake at once, which
-     *     starts the order's photo check.
+     * @description A fake buyer checks out: a paid receipt in the fake Etsy, then intake and the follow-ups
+     *     sync at once. A custom order starts its photo check, or with ``skip_design`` is approved
+     *     with a stand-in design and goes on to its print file; a stock order gets the Printify order
+     *     Printify's Etsy sync would make.
      */
     post: operations["purchase_api_simulator_purchases_post"];
     delete?: never;
@@ -3439,6 +3478,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** ActionBody */
+    ActionBody: {
+      /**
+       * Rating
+       * @default 5
+       */
+      rating: number;
+      /**
+       * Text
+       * @default
+       */
+      text: string;
+    };
     /** ActionDTO */
     ActionDTO: {
       /** Description */
@@ -3449,6 +3501,13 @@ export interface components {
       missing_outputs: string[];
       /** Outputs */
       outputs: string[];
+    };
+    /** ActionDone */
+    ActionDone: {
+      /** Ran */
+      ran: string[];
+      /** Text */
+      text: string;
     };
     /**
      * AgentThread
@@ -4637,6 +4696,11 @@ export interface components {
       photo_question: string;
       /** Size */
       size: string;
+      /**
+       * Skip Design
+       * @default false
+       */
+      skip_design: boolean;
     };
     /** Body_save_attachment_api_extension_attachments_post */
     Body_save_attachment_api_extension_attachments_post: {
@@ -5046,6 +5110,8 @@ export interface components {
     ConversationSummary: {
       /** Buyer */
       buyer: string;
+      /** Follow Up */
+      follow_up: string | null;
       /**
        * Last At
        * Format: date-time
@@ -9672,6 +9738,18 @@ export interface components {
        */
       supported_currencies: components["schemas"]["CurrencyOption"][];
     };
+    /** SimAction */
+    SimAction: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "approve" | "ship" | "deliver" | "review" | "cancel" | "skip-wait";
+      /** Hint */
+      hint: string;
+      /** Label */
+      label: string;
+    };
     /** SimFile */
     SimFile: {
       /** Name */
@@ -9679,8 +9757,17 @@ export interface components {
       /** Url */
       url: string;
     };
+    /** SimFollowUp */
+    SimFollowUp: {
+      /** Label */
+      label: string;
+      /** Next */
+      next: string;
+    };
     /** SimListing */
     SimListing: {
+      /** Custom */
+      custom: boolean;
       /** Name */
       name: string;
       /** Questions */
@@ -9708,6 +9795,18 @@ export interface components {
       sender: "buyer" | "seller";
       /** Text */
       text: string;
+    };
+    /** SimOrderControls */
+    SimOrderControls: {
+      /** Actions */
+      actions: components["schemas"]["SimAction"][];
+      /** Custom */
+      custom: boolean;
+      /** Etsy */
+      etsy: string;
+      follow_up: components["schemas"]["SimFollowUp"] | null;
+      /** Printify */
+      printify: string | null;
     };
     /** SimQuestion */
     SimQuestion: {
@@ -16842,6 +16941,91 @@ export interface operations {
       };
       /** @description Not a simulator, or no such conversation */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  get_controls_api_simulator_orders__receipt__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SimOrderControls"];
+        };
+      };
+      /** @description Not a simulator, or no such order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Refused, with the reason */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  act_api_simulator_orders__receipt___action__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        action: "approve" | "ship" | "deliver" | "review" | "cancel" | "skip-wait";
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["ActionBody"] | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ActionDone"];
+        };
+      };
+      /** @description Not a simulator, or no such order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Refused, with the reason */
+      422: {
         headers: {
           [name: string]: unknown;
         };

@@ -689,6 +689,37 @@ body {
 .sim-span {
   grid-column: 1 / -1;
 }
+.sim-check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+
+/* The order's Printify, Etsy and follow-up controls */
+.sim-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.sim-facts dt {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.sim-facts dd {
+  margin: 0;
+}
+.sim-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sim-review {
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+}
 .sim-actions {
   display: flex;
   gap: 8px;

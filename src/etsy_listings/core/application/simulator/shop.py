@@ -1,11 +1,12 @@
-"""What a fake buyer can buy: the workspace's deployed custom listings, with the sizes and
-colours and the questions their last deploy put on Etsy."""
+"""What a fake buyer can buy: the workspace's deployed listings, with the sizes and colours
+their last deploy put on Etsy, and a custom listing's questions."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 from etsy_listings.core.config.custom_listing import QuestionType
+from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.stages.etsy_inventory import AppliedEtsyInventory
 from etsy_listings.core.engine.stages.etsy_personalization import recorded_questions
@@ -40,21 +41,28 @@ class ShopListing:
     etsy_listing_id: int
     variants: tuple[Variant, ...]
     questions: tuple[Question, ...]
+    custom: bool = True
+    """A custom listing, designed per order; else a stock design Printify makes as listed."""
 
 
 class NoSuchListingError(MissingError):
     def __init__(self, name: str) -> None:
-        super().__init__(f"{name!r} is not a deployed custom listing in the simulator's workspace")
+        super().__init__(f"{name!r} is not a deployed listing in the simulator's workspace")
 
 
-def custom_listings(workspace: Workspace) -> list[ShopListing]:
-    """Every ``kind: custom`` listing with an Etsy listing id, by name."""
+def shop_listings(workspace: Workspace) -> list[ShopListing]:
+    """Every listing with an Etsy listing id, by name: custom and stock alike."""
     found = (_shop_listing(workspace, name) for name in workspace.listing_names())
     return [listing for listing in found if listing is not None]
 
 
-def custom_listing(workspace: Workspace, name: str) -> ShopListing:
-    listing = next((found for found in custom_listings(workspace) if found.name == name), None)
+def custom_listings(workspace: Workspace) -> list[ShopListing]:
+    """Every ``kind: custom`` listing with an Etsy listing id, by name."""
+    return [listing for listing in shop_listings(workspace) if listing.custom]
+
+
+def shop_listing(workspace: Workspace, name: str) -> ShopListing:
+    listing = next((found for found in shop_listings(workspace) if found.name == name), None)
     if listing is None:
         raise NoSuchListingError(name)
     return listing
@@ -66,8 +74,17 @@ def _shop_listing(workspace: Workspace, name: str) -> ShopListing | None:
     except (OSError, ValueError):
         return None
     etsy_id, _ = remote_ids(workspace, name)
-    if loaded.custom is None or etsy_id is None:
+    if etsy_id is None:
         return None
+    if loaded.custom is None:
+        return ShopListing(
+            name=name,
+            title=loaded.etsy.title or name,
+            etsy_listing_id=etsy_id,
+            variants=_variants(workspace, name) or _listed_variants(workspace, loaded),
+            questions=(),
+            custom=False,
+        )
     etsy_ids: dict[str, int] = {}
     for etsy_question, recorded in sorted(recorded_questions(workspace, name).items()):
         etsy_ids[recorded.question] = etsy_question
@@ -98,3 +115,14 @@ def _variants(workspace: Workspace, name: str) -> tuple[Variant, ...]:
     if applied is None:
         return ()
     return tuple(Variant(colour=offer.colour, size=offer.size) for offer in applied.offers)
+
+
+def _listed_variants(workspace: Workspace, loaded: Listing) -> tuple[Variant, ...]:
+    """A stock listing Printify publishes has no Etsy inventory of the app's: its colours and
+    its garment's sizes, as Printify names them."""
+    try:
+        sizes = workspace.load_garment_profile(loaded.garment_profile).sizes
+    except (OSError, ValueError):
+        return ()
+    colours = [c.replace("-", " ").title() for c in loaded.colors]
+    return tuple(Variant(colour=c, size=size) for c in colours for size in sizes)

@@ -1,5 +1,5 @@
 """The simulator's records, one JSON file in the simulator workspace: the fake buyers'
-conversations, the fake Etsy receipts and the fake Printify orders.
+conversations, the fake Etsy receipts and reviews, and the fake Printify orders.
 
 The server's request threads and its timed jobs both write it, so every change runs under
 one process-wide lock and is written atomically before the lock is released."""
@@ -49,6 +49,8 @@ class SimRecords(BaseModel):
     receipts: list[dict[str, Any]] = []
     """Etsy receipts as the API returns them, for the fake receipt client."""
     printify_orders: list[dict[str, Any]] = []
+    reviews: list[dict[str, Any]] = []
+    """Etsy shop reviews as the API returns them, for the fake review client."""
     printify_next: int = 0
     next_receipt: int = FIRST_RECEIPT
     next_message: int = 1

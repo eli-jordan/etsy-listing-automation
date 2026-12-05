@@ -89,7 +89,7 @@ plan <listing>|--all show what apply would change
 apply <listing>|--all make those changes (--publish, which plan also takes: publish new and draft listings)
 unlock <listing> clear a Printify product stuck publishing
 ui [--host --port] serve the web UI over HTTP in the foreground; no native window
-simulator [--workspace --reset --port] serve a buyer simulator: fake Etsy conversations on a copy of the workspace, for testing custom orders by hand
+simulator [--workspace --reset --port] serve a buyer simulator: fake Etsy and Printify on a copy of the workspace, for testing custom and stock orders and their follow-ups by hand
 backup init|run|check|snapshots|restore|status the workspace's restic backup
 marigold setup|status|update install or check the native Windows template-preparation worker
 ```

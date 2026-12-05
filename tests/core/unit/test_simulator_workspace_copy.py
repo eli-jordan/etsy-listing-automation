@@ -1,5 +1,5 @@
 """The simulator's workspace is a copy of the live one that can never reach the live shop's
-sign-in, backups or orders, and is never made over a folder it didn't make."""
+sign-in, backups, orders or follow-ups, and is never made over a folder it didn't make."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def live(tmp_path: Path) -> Path:
     (root / ".env").write_text(
         "PRINTIFY_API_TOKEN=t\nETSY_LISTINGS_BACKUP_PASSWORD=secret\nKIE_API_KEY=k\n"
     )
-    for left_out in (".cache/renders", ".state", ".auth", "orders/123"):
+    for left_out in (".cache/renders", ".state", ".auth", "orders/123", "follow-ups/456"):
         (root / left_out).mkdir(parents=True)
         (root / left_out / "file").write_text("x")
     return root
@@ -49,7 +49,7 @@ def test_copies_the_workspace_and_its_caches_without_what_could_reach_the_live_s
     assert prepared.copied
     assert copy == live.with_name("shop-workspace-sim").resolve()
     assert (copy / "listings" / "tee" / "listing.yaml").is_file()
-    for left_out in (".state", ".auth", "orders"):
+    for left_out in (".state", ".auth", "orders", "follow-ups"):
         assert not (copy / left_out).exists(), left_out
     assert (copy / ".cache" / "renders" / "file").is_file()
     settings = yaml.safe_load((copy / "settings.yaml").read_text())
