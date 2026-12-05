@@ -1,0 +1,153 @@
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
+import * as followUpsApi from "../../api/followUps";
+import type { FollowUpMessages } from "../../api/followUps";
+import * as api from "../../api/workspaceSettings";
+import type { WorkspaceSettings } from "../../api/workspaceSettings";
+import { CUSTOM_DESIGNS_FIELDS, FOLLOW_UPS } from "../../test/customDesigns";
+import { MessagesTab } from "./MessagesTab";
+
+// The Orders page's Follow-up messages tab, laid out as a custom listing's Buyer messages tab:
+// the three messages in order on the left, the one picked on the right in Preview or Edit.
+
+const WEIGHTS = {
+  reviews: 30,
+  favourites_per_day: 30,
+  search_rank: 20,
+  views_per_day: 10,
+  shop_sales: 5,
+  shop_rating: 5,
+};
+
+function settings(followUps: Partial<WorkspaceSettings["follow_ups"]> = {}): WorkspaceSettings {
+  return {
+    revision: "s1",
+    template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
+    concurrency: 1,
+    providers: [{ name: "codex", enabled: true }],
+    weights: WEIGHTS,
+    default_weights: WEIGHTS,
+    step_limit_minutes: 5,
+    run_limit_minutes: 20,
+    ...CUSTOM_DESIGNS_FIELDS,
+    follow_ups: { ...FOLLOW_UPS, signature: "Eli", ...followUps },
+  };
+}
+
+const CATALOG: FollowUpMessages = {
+  templates: [
+    {
+      kind: "shipped",
+      title: "Shipped",
+      default_text: "Hi {buyer_first_name},\nTrack it here: {tracking_url}\n{signature}",
+    },
+    {
+      kind: "delivered",
+      title: "Delivered check-in",
+      default_text: "Hi {buyer_first_name}, like it?",
+    },
+    { kind: "review-request", title: "Review request", default_text: "A review? {review_url}" },
+  ],
+  placeholders: [
+    { name: "buyer_first_name", label: "Buyer's first name" },
+    { name: "tracking_url", label: "Tracking link" },
+    { name: "review_url", label: "Review link" },
+    { name: "signature", label: "Your name" },
+  ],
+  sample: { buyer_first_name: "Sam", tracking_url: null, review_url: "https://etsy.com/r" },
+};
+
+let save: MockInstance<typeof api.saveSettings>;
+beforeEach(() => {
+  vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
+  vi.spyOn(followUpsApi, "getFollowUpMessages").mockResolvedValue(CATALOG);
+  save = vi.spyOn(api, "saveSettings").mockResolvedValue({ kind: "saved", settings: settings() });
+});
+afterEach(() => vi.restoreAllMocks());
+
+async function open(loaded = settings()) {
+  vi.spyOn(api, "getSettings").mockResolvedValue(loaded);
+  render(<MessagesTab />);
+  return screen.findByRole("list", { name: "Follow-up messages" });
+}
+
+function lastFollowUps() {
+  return save.mock.calls.at(-1)?.[1].follow_ups;
+}
+
+describe("MessagesTab", () => {
+  it("lists the three messages in order, each on or off", async () => {
+    const list = await open(settings({ delivered: { send: false, text: null, after_days: 1 } }));
+
+    const items = within(list).getAllByRole("button");
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining("Shipped"),
+      expect.stringContaining("Delivered check-in"),
+      expect.stringContaining("Review request"),
+    ]);
+    expect(within(items[0] as HTMLElement).getByText("On")).toBeInTheDocument();
+    expect(within(items[1] as HTMLElement).getByText("Off")).toBeInTheDocument();
+  });
+
+  it("previews the message for a sample order, leaving out a line with nothing to fill", async () => {
+    await open();
+
+    expect(screen.getByRole("heading", { name: /Shipped/ })).toBeInTheDocument();
+    expect(screen.getByText("Sam")).toHaveClass("bm-fill");
+    expect(screen.getByText("Eli")).toHaveClass("bm-fill");
+    expect(screen.queryByText(/Track it here/)).not.toBeInTheDocument();
+    expect(screen.getByText(/1 line left out/)).toBeInTheDocument();
+  });
+
+  it("edits the text with placeholder chips and saves it on leaving", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("radio", { name: "Edit" }));
+    const text = screen.getByRole("textbox", { name: "Shipped text" });
+
+    fireEvent.change(text, { target: { value: "Hello " } });
+    await userEvent.click(screen.getByRole("button", { name: "Buyer's first name" }));
+
+    await waitFor(() =>
+      expect(lastFollowUps()).toEqual({ shipped: { text: "Hello {buyer_first_name}" } }),
+    );
+    expect(screen.getByRole("button", { name: "Reset to the default" })).toBeInTheDocument();
+  });
+
+  it("refuses a placeholder the app can't fill", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("radio", { name: "Edit" }));
+    const text = screen.getByRole("textbox", { name: "Shipped text" });
+
+    fireEvent.change(text, { target: { value: "Hi {oops}" } });
+    fireEvent.blur(text);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("{oops} isn't something the app can fill");
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("turns a message off, and sets the check-in's delay", async () => {
+    const list = await open();
+    await userEvent.click(within(list).getByRole("button", { name: /Delivered check-in/ }));
+
+    await userEvent.click(screen.getByRole("checkbox"));
+    await waitFor(() => expect(lastFollowUps()).toEqual({ delivered: { send: false } }));
+
+    const days = screen.getByRole("textbox", { name: "Days after delivery" });
+    fireEvent.change(days, { target: { value: "3" } });
+    fireEvent.blur(days);
+    await waitFor(() =>
+      expect(lastFollowUps()).toEqual({ delivered: { send: false, after_days: 3 } }),
+    );
+  });
+
+  it("saves the name the messages are signed with", async () => {
+    await open();
+    const name = screen.getByRole("textbox", { name: "Sign messages as" });
+
+    fireEvent.change(name, { target: { value: "Eli J" } });
+    fireEvent.blur(name);
+
+    await waitFor(() => expect(lastFollowUps()).toEqual({ signature: "Eli J" }));
+  });
+});

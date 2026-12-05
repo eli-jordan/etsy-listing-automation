@@ -993,10 +993,12 @@ its snapshots; the requests wait in `.state/backup-rewrites.json` (ADR-0063).
 lifespan after the other services and stopped right after the job gate
 (ADR-0067). `create_app` takes a `timed_jobs` factory, called with the
 workspace and the app's `ClientFactories`, and none by default, so an app built
-in a test starts no thread; `etsy-listings ui` passes custom orders' seven
-(`core/application/custom_design_jobs.py`): receipt intake, Printify order
+in a test starts no thread; `etsy-listings ui` passes `server_jobs`
+(`core/application/follow_up_jobs.py`): custom orders' seven
+(`core/application/custom_design_jobs.py`: receipt intake, Printify order
 status and tracking, deadlines, the design-run queue, print files, blocked-run
-retry and retention, each a named function whose body the feature fills. Each job's last
+retry and retention) and the follow-ups' two (the hourly `follow_ups` sync and
+the minutely `follow_up_replies` reading). Each job's last
 completed run persists in `.state/schedule.json`. At start a job that never
 ran, or whose interval passed while the server was down, runs once (APScheduler
 coalesces, so it is once, not once per missed interval); the rest wait out what
@@ -1227,6 +1229,30 @@ alert when a capture read nothing, which `GET /api/orders` carries to the Custom
 orders page. The `deadlines` job
 (`orders/deadlines.py`) drafts the reminder at the stated reply time and
 approves the latest proof with a printing notice at the print-anyway time.
+
+## Order follow-ups
+
+Every paid Etsy receipt, stock or custom, is a `FollowUp` snapshot in
+`follow-ups/<receipt>.json` (`core/follow_ups/`: model, a per-receipt-locked
+store, `progress`, the pure rules for which message is due, the group, the
+status and its Next sentence and the three steps, and `history`, a regular
+order's timeline). `core/application/follow_ups/` holds the sync (Etsy receipts,
+Printify `orders_since` for deliveries, Etsy reviews; each step fails alone and
+`.state/follow-ups-sync.json` keeps the last error), reply capture and the AI
+reading (`core/ai/reply_reading.py`, a text-only `ProviderTask` whose
+`design_image` is `None`), the seller's actions and the views. Message text is
+`settings.yaml`'s `follow_ups` section over packaged defaults in
+`core/config/follow_up_messages/`, filled by custom orders' `fill_segments`.
+There is no page of their own: `server/api/order_list.py` lists them on the
+Orders page with the custom orders (`follow_ups/listing.py` maps a follow-up to
+the page's groups and tones; a custom order lists by its follow-ups once it
+ships), and `server/api/follow_ups.py` serves one order's follow-ups to its
+order page, with the seller's actions and the Follow-up messages tab. The
+extension routes serve a follow-up's panel, capture and sends for a receipt that
+has one, preferring the custom order's panel while it has something of its own;
+a capture also records the conversation's id, which a phone opens in the Sell
+on Etsy app. Nothing sends on Etsy.
+The spec is [order follow-ups](features/order-follow-ups-20261204/spec.md).
 
 ## Workspace references and media ownership
 

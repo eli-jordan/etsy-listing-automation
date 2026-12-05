@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
+import * as followUpsApi from "../api/followUps";
 import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, OrderRun, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
@@ -117,6 +118,7 @@ async function openDesignEditor(page: Page = revision()) {
 }
 
 beforeEach(() => {
+  vi.spyOn(followUpsApi, "getFollowUp").mockResolvedValue(null);
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "getOrder");
   vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {

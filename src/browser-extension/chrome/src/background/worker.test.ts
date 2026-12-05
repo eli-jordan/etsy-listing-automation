@@ -210,8 +210,8 @@ describe("the hourly check", () => {
       `${INBOX}#studio-assist-restore`,
     ]);
     expect(deps.health).toHaveBeenCalledWith({ page: "inbox", messages: 0, conversations: 3 });
-    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("1"), seller("s1"), buyer("2")]);
-    expect(deps.capture).toHaveBeenCalledWith(null, [buyer("9")]);
+    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("1"), seller("s1"), buyer("2")], "11");
+    expect(deps.capture).toHaveBeenCalledWith(null, [buyer("9")], "13");
     expect(await restoreIds(deps.store)).toEqual(["11", "13"]);
     expect(result).toEqual({ at: 10 * HOUR, unread: 2, opened: 2, replies: 3, restored: true });
     expect(await deps.store.get("lastHourly")).toEqual(result);

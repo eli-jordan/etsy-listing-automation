@@ -17,6 +17,7 @@ from pydantic import (
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.errors import ConfigLoadError, format_validation_error, parse_yaml
+from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.market_weights import MarketWeights
 
 MAX_BATCH_CONCURRENCY = 8
@@ -249,6 +250,7 @@ class Settings(BaseModel):
     ai: AiSettings = Field(default_factory=AiSettings)
     template_positions: TemplatePositionLimits = Field(default_factory=TemplatePositionLimits)
     custom_designs: CustomDesignsSettings = Field(default_factory=CustomDesignsSettings)
+    follow_ups: FollowUpsSettings = Field(default_factory=FollowUpsSettings)
     backup: BackupSettings | None = None
     """Off when absent, and also when written empty (``backup:``): unlike the
     sections above it gets no ``_absent_is_empty``, because there is no
@@ -259,6 +261,7 @@ class Settings(BaseModel):
     _ai_absent = field_validator("ai", mode="before")(_absent_is_empty)
     _positions_absent = field_validator("template_positions", mode="before")(_absent_is_empty)
     _custom_designs_absent = field_validator("custom_designs", mode="before")(_absent_is_empty)
+    _follow_ups_absent = field_validator("follow_ups", mode="before")(_absent_is_empty)
 
     @classmethod
     def load(cls, path: Path) -> Settings:

@@ -15,6 +15,10 @@ const CLASSIFIED: Record<string, string> = {
   changes: "Changes requested",
   question: "Question",
   note: "Note",
+  // How a reply to a follow-up's check-in reads
+  happy: "Happy",
+  unhappy: "Not happy",
+  unclear: "Unclear",
 };
 
 type Tone = "needs" | "waiting" | "done" | "off";

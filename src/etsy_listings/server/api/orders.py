@@ -15,7 +15,6 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
-from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.orders import (
     buyer_replies,
     design_runs,
@@ -23,9 +22,7 @@ from etsy_listings.core.application.orders import (
     proofs,
     seller_actions,
 )
-from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.application.style_references import style_reference_file
-from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.custom_listing import (
     PROOF_MODEL_COSTS,
@@ -40,12 +37,11 @@ from etsy_listings.core.orders import (
     OrderMockup,
     OrderStore,
     Status,
-    Variant,
     transitions,
 )
 from etsy_listings.core.orders.events import BuyerMessage
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, Tone, present
+from etsy_listings.core.orders.presentation import STAGES, Presentation, present
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunJob,
@@ -76,43 +72,6 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 _MISSING: Final = {404: "No such custom order"}
 _REFUSED: Final = {409: "The order's status forbids it"}
 _STREAM_ENDS: Final[frozenset[Status]] = frozenset({"closed", "cancelled"})
-_GROUP_ORDER: Final[dict[Group, int]] = {"needs_you": 0, "waiting": 1, "done": 2}
-
-
-class OrderRow(BaseModel):
-    """A row of the Custom orders page; the whole row opens the order."""
-
-    receipt: int
-    listing: str
-    ordered_at: datetime
-    buyer_first_name: str | None
-    variant: Variant
-    ship_by: datetime | None
-    answers: dict[str, str]
-    """For search by pet or name, and the row's photo."""
-    status: Status
-    label: str
-    tone: Tone
-    group: Group
-    next: str
-    """The Next column: the Next card's title."""
-    photo: str | None
-    """The row's picture under ``/images/``: the photo check's crop once there is one, else
-    the buyer's first photo."""
-
-
-class OrderList(BaseModel):
-    orders: list[OrderRow]
-    """Needs you, then Waiting, then Done; newest first in each."""
-    needs_you: int
-    """The nav badge."""
-    synced_at: datetime | None
-    """When the app last finished taking in receipts from Etsy."""
-    extension_alert: str | None
-    """The Chrome extension's last capture read nothing: Etsy's markup may have changed."""
-    intake_alert: str | None = None
-    """The last few order syncs with Etsy all failed, with the last one's error; the next sync
-    that works clears it."""
 
 
 class OrderRun(BaseModel):
@@ -236,75 +195,6 @@ class OrderEventLog:
                 ]
                 return streamed, done
             time.sleep(self.POLL_SECONDS)
-
-
-@router.get("")
-def list_orders(request: Request) -> OrderList:
-    workspace = app_state.workspace(request)
-    settings = workspace.capture_settings().custom_designs
-    rows: list[OrderRow] = []
-    currency = workspace.defaults.etsy.currency
-    for order in OrderStore(workspace).all():
-        shown = present(order, settings, shop_currency=currency)
-        rows.append(
-            OrderRow(
-                receipt=order.receipt,
-                listing=order.listing,
-                ordered_at=order.ordered_at,
-                buyer_first_name=order.buyer_first_name,
-                variant=order.variant,
-                ship_by=order.ship_by,
-                answers=order.answers,
-                status=order.status,
-                label=shown.label,
-                tone=shown.tone,
-                group=shown.group,
-                next=shown.next.title,
-                photo=_row_photo(workspace, order),
-            )
-        )
-    rows.sort(key=lambda row: row.ordered_at, reverse=True)
-    rows.sort(key=lambda row: _GROUP_ORDER[row.group])
-    return OrderList(
-        orders=rows,
-        needs_you=sum(row.group == "needs_you" for row in rows),
-        synced_at=app_state.scheduler(request).last_completed(RECEIPTS_JOB),
-        extension_alert=capture_alert(workspace),
-        intake_alert=intake_alert(workspace),
-    )
-
-
-@router.post(
-    "/sync",
-    responses=refusals(
-        {
-            502: "Taking in receipts failed; the server log says why",
-            503: "This server doesn't take in custom orders",
-        }
-    ),
-)
-def sync_orders(request: Request) -> OrderList:
-    """**Sync orders**: take in new receipts and cancellations from Etsy now, after any
-    hourly run already going, then list the orders."""
-    scheduler = app_state.scheduler(request)
-    if RECEIPTS_JOB not in scheduler.job_names:
-        raise HTTPException(status_code=503, detail="This server doesn't sync custom orders.")
-    if not scheduler.run_now(RECEIPTS_JOB):
-        raise HTTPException(
-            status_code=502, detail="The sync with Etsy didn't finish; the server log says why."
-        )
-    return list_orders(request)
-
-
-def _row_photo(workspace: Workspace, order: Order) -> str | None:
-    """None once retention deleted the photo folder, so the list asks for no deleted file."""
-    if order.buyer_data_deleted_at is not None:
-        return None
-    crop = f"{layout.ORDER_PHOTO_DIR}/{layout.ORDER_CROP_FILE}"
-    if (workspace.order_dir(order.receipt) / crop).is_file():
-        return crop
-    photos = (a for a in order.answers.values() if a.startswith(f"{layout.ORDER_PHOTO_DIR}/"))
-    return next(photos, None)
 
 
 @router.get("/{receipt}", responses=refusals(_MISSING))

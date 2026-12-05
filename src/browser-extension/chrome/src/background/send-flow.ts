@@ -117,8 +117,13 @@ export function sendFlow({ app, store, now = Date.now, download = fetchImage }: 
 
   /** Report one capture: its count for the zero-capture alert (design.md, *Proofs and the
    * Chrome extension*), new seller messages as sends, then every message. The first capture
-   * of a thread takes its seller messages as history. */
-  async function captured(receipt: number | null, messages: CapturedMessage[]): Promise<Report> {
+   * of a thread takes its seller messages as history. `conversation` is the thread's id in its
+   * `/messages/<id>` address, which a phone opens in the Sell on Etsy app. */
+  async function captured(
+    receipt: number | null,
+    messages: CapturedMessage[],
+    conversation: string | null = null,
+  ): Promise<Report> {
     await app.health({ page: "conversation", messages: messages.length });
     const report: Report = { recorded: [], sent: [], notCustom: false };
     if (receipt === null) return report;
@@ -129,7 +134,8 @@ export function sendFlow({ app, store, now = Date.now, download = fetchImage }: 
       newestOf(messages, (m) => m.sender === "seller" && Boolean(seen?.includes(m.id)));
     try {
       if (seen) await reportSends(receipt, newSends(messages, seen, bar), seen, report);
-      const result = await app.messages({ receipt, messages });
+      const conversation_id = conversation && /^\d+$/.test(conversation) ? Number(conversation) : null;
+      const result = await app.messages({ receipt, messages, conversation_id });
       report.recorded = result.recorded;
       await sendAttachments(receipt, result.attachments ?? []);
     } catch (error) {

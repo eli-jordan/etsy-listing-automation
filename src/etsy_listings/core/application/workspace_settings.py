@@ -35,6 +35,9 @@ TEMPLATE_POSITIONS = "template_positions"
 CUSTOM_DESIGNS = "custom_designs"
 """The Custom designs panel's section; like :data:`TEMPLATE_POSITIONS`, a save names part of
 it and only the leaves it changes are written."""
+FOLLOW_UPS = "follow_ups"
+"""The Follow-ups page's Messages tab: a save names part of the section, like
+:data:`CUSTOM_DESIGNS`."""
 BACKUP = "backup"
 BACKUP_REPOSITORY = "backup.repository"
 """Not editable from Setup; written by the missing-repository actions."""
@@ -55,6 +58,7 @@ EDITABLE_KEYS: tuple[str, ...] = (
     RUN_LIMIT,
     TEMPLATE_POSITIONS,
     CUSTOM_DESIGNS,
+    FOLLOW_UPS,
     BACKUP_DESTINATIONS,
     BACKUP_INTERVAL,
     BACKUP_RETENTION,
@@ -137,6 +141,8 @@ def _refuse_shape(changes: Mapping[str, object], editable: tuple[str, ...]) -> N
         refused[TEMPLATE_POSITIONS] = "give the limits as scale, offset and rotation"
     if CUSTOM_DESIGNS in changes:
         refused.update(_custom_designs_shape(changes[CUSTOM_DESIGNS]))
+    if FOLLOW_UPS in changes and not isinstance(changes[FOLLOW_UPS], Mapping):
+        refused[FOLLOW_UPS] = "give the follow_ups values to change"
     if refused:
         raise InvalidSettingsEditError(refused)
 
@@ -174,7 +180,7 @@ _SEQUENCE_KEYS: dict[tuple[str, ...], str] = {
 }
 
 
-_SECTIONS = (TEMPLATE_POSITIONS, CUSTOM_DESIGNS)
+_SECTIONS = (TEMPLATE_POSITIONS, CUSTOM_DESIGNS, FOLLOW_UPS)
 
 
 def _leaf_changes(changes: Mapping[str, object], original: Settings) -> dict[str, object]:

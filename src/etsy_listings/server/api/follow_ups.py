@@ -1,0 +1,282 @@
+"""Order follow-ups (order follow-ups spec, *Order page*): one order's shipped message,
+delivered check-in and review request, and what the seller does with them. Nothing here sends
+on Etsy: **Send on Etsy** hands the message to the extension and the seller presses Send
+there. The Orders page lists follow-ups with the orders (``order_list``)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from typing import Final
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+from etsy_listings.core.application.follow_ups import actions
+from etsy_listings.core.application.follow_ups.listing import follow_up_status
+from etsy_listings.core.application.follow_ups.messages import draft, product_name, sample_values
+from etsy_listings.core.application.follow_ups.views import FollowUpView, view
+from etsy_listings.core.config.follow_ups import (
+    FOLLOW_UP_KINDS,
+    FOLLOW_UP_PLACEHOLDERS,
+    FOLLOW_UP_TITLES,
+    FollowUpKind,
+    default_follow_up_text,
+)
+from etsy_listings.core.follow_ups.history import Who, history
+from etsy_listings.core.follow_ups.model import ReadBy, Reading, SentOrSkipped
+from etsy_listings.core.follow_ups.progress import Group, ReplyAction, StepState
+from etsy_listings.core.follow_ups.store import FollowUpStore
+from etsy_listings.core.orders.presentation import Tone
+from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import refusals
+
+router = APIRouter(prefix="/api/follow-ups", tags=["follow-ups"])
+
+_MISSING: Final = {404: "The app doesn't follow up that order"}
+_REFUSED: Final = {404: "The app doesn't follow up that order", 422: "Refused, with the reason"}
+
+
+class FollowUpParcel(BaseModel):
+    number: str
+    carrier: str
+    url: str | None
+
+
+class FollowUpStep(BaseModel):
+    kind: FollowUpKind
+    title: str
+    state: StepState
+    note: str
+    """Shown before :attr:`at` when there is one: "Sent", "From", "Off"."""
+    at: datetime | None
+
+
+class FollowUpReply(BaseModel):
+    text: str
+    at: datetime
+    reading: Reading | None
+    """``None`` while it is being read, or when reading failed."""
+    read_by: ReadBy | None
+    note: str | None
+    read_error: str | None
+
+
+class FollowUpReview(BaseModel):
+    rating: int
+    text: str | None
+    at: datetime
+
+
+class FollowUpItem(BaseModel):
+    title: str
+    variant: str | None
+    quantity: int
+    listing: str | None
+    """The workspace listing it was bought from, whose design is its picture."""
+
+
+class FollowUpEvent(BaseModel):
+    at: datetime
+    who: Who
+    title: str | None
+    """What happened; ``None`` on a message shown with its words."""
+    detail: str | None
+    message: str | None
+    """What the seller sent or the buyer wrote."""
+    reading: Reading | None
+    """How a reply to the check-in reads."""
+    read_by: ReadBy | None
+    kind: FollowUpKind | None
+    """Which message the seller sent."""
+
+
+class FollowUpRow(BaseModel):
+    """One order's follow-ups, as its order page shows them."""
+
+    receipt: int
+    buyer_first_name: str | None
+    product: str | None
+    """The first item's lead title phrase, "and N more" for the rest."""
+    items: list[FollowUpItem]
+    ordered_at: datetime
+    ship_by: datetime | None
+    shipped_at: datetime | None
+    delivered_at: datetime | None
+    parcels: list[FollowUpParcel]
+    custom: bool
+    """Also a custom order, with its proof steps on the same page."""
+    conversation_id: int | None
+    """The buyer's Etsy conversation, once the extension has read it."""
+    group: Group
+    label: str
+    tone: Tone
+    """The status tag's colour, as the Orders page shows it."""
+    next: str
+    due: FollowUpKind | None
+    due_since: datetime | None
+    message: str | None
+    """The due message, filled for this order: what *Send on Etsy* puts in the reply box."""
+    reply: FollowUpReply | None
+    reply_action: ReplyAction | None
+    review: FollowUpReview | None
+    steps: list[FollowUpStep]
+    events: list[FollowUpEvent]
+    """The order's timeline, oldest first."""
+
+
+class FollowUpKindBody(BaseModel):
+    kind: FollowUpKind
+
+
+class ReadingBody(BaseModel):
+    reading: Reading
+
+
+class FollowUpTemplate(BaseModel):
+    kind: FollowUpKind
+    title: str
+    default_text: str
+
+
+class FollowUpPlaceholder(BaseModel):
+    name: str
+    label: str
+
+
+class FollowUpMessages(BaseModel):
+    """What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section."""
+
+    templates: list[FollowUpTemplate]
+    placeholders: list[FollowUpPlaceholder]
+    sample: dict[str, str | int | None]
+    """The values the preview fills, the shop's name and signature included."""
+
+
+@router.get("/messages")
+def follow_up_messages(request: Request) -> FollowUpMessages:
+    workspace = app_state.workspace(request)
+    settings = workspace.capture_settings().follow_ups
+    return FollowUpMessages(
+        templates=[
+            FollowUpTemplate(
+                kind=k, title=FOLLOW_UP_TITLES[k], default_text=default_follow_up_text(k)
+            )
+            for k in FOLLOW_UP_KINDS
+        ],
+        placeholders=[
+            FollowUpPlaceholder(name=n, label=label) for n, label in FOLLOW_UP_PLACEHOLDERS.items()
+        ],
+        sample=sample_values(workspace, settings),
+    )
+
+
+@router.get("/{receipt}", responses=refusals(_MISSING))
+def get_follow_up(request: Request, receipt: int) -> FollowUpRow:
+    return _detail(request, receipt)
+
+
+@router.post("/{receipt}/sent", responses=refusals(_MISSING))
+def mark_sent(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRow:
+    """**Mark as sent**: the seller sent it some other way than through the extension. The
+    timeline keeps the message as drafted now."""
+    workspace = app_state.workspace(request)
+    f = FollowUpStore(workspace).require(receipt)
+    text = draft(workspace, f, body.kind, workspace.capture_settings().follow_ups)
+    actions.mark_sent(workspace, receipt, body.kind, SentOrSkipped(sent_at=_now(), text=text))
+    return _detail(request, receipt)
+
+
+@router.post("/{receipt}/skip", responses=refusals(_REFUSED))
+def skip(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRow:
+    actions.skip(app_state.workspace(request), receipt, body.kind)
+    return _detail(request, receipt)
+
+
+@router.post("/{receipt}/unskip", responses=refusals(_MISSING))
+def unskip(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRow:
+    """Undo a skip."""
+    actions.unskip(app_state.workspace(request), receipt, body.kind)
+    return _detail(request, receipt)
+
+
+@router.post("/{receipt}/reading", responses=refusals(_REFUSED))
+def read_as(request: Request, receipt: int, body: ReadingBody) -> FollowUpRow:
+    """The seller's reading of the buyer's reply: *happy* queues the review request, and any
+    other closes the order."""
+    actions.read_as(app_state.workspace(request), receipt, body.reading)
+    return _detail(request, receipt)
+
+
+def _detail(request: Request, receipt: int) -> FollowUpRow:
+    workspace = app_state.workspace(request)
+    found = FollowUpStore(workspace).require(receipt)
+    return _row(view(workspace, found, workspace.capture_settings().follow_ups, _now()))
+
+
+def _row(v: FollowUpView) -> FollowUpRow:
+    f, shown = v.follow_up, v.progress
+    return FollowUpRow(
+        receipt=f.receipt,
+        buyer_first_name=f.buyer_first_name,
+        product=product_name(f),
+        items=[
+            FollowUpItem(title=i.title, variant=i.variant, quantity=i.quantity, listing=i.listing)
+            for i in f.items
+        ],
+        ordered_at=f.ordered_at,
+        ship_by=f.ship_by,
+        shipped_at=f.shipped_at,
+        delivered_at=f.delivered_at,
+        parcels=[FollowUpParcel(number=p.number, carrier=p.carrier, url=p.url) for p in f.parcels],
+        custom=f.custom,
+        conversation_id=f.conversation_id,
+        group=shown.group,
+        label=shown.label,
+        tone=follow_up_status(v).tone,
+        next=shown.next,
+        due=shown.due,
+        due_since=shown.due_since,
+        message=v.message,
+        reply=_reply(v),
+        reply_action=shown.reply_action,
+        review=FollowUpReview(rating=f.review.rating, text=f.review.text, at=f.review.at)
+        if f.review
+        else None,
+        steps=[
+            FollowUpStep(
+                kind=s.kind, title=FOLLOW_UP_TITLES[s.kind], state=s.state, note=s.note, at=s.at
+            )
+            for s in shown.steps
+        ],
+        events=[
+            FollowUpEvent(
+                at=e.at,
+                who=e.who,
+                title=e.title,
+                detail=e.detail,
+                message=e.message,
+                reading=e.reading,
+                read_by=e.read_by,
+                kind=e.kind,
+            )
+            for e in history(f)
+        ],
+    )
+
+
+def _reply(v: FollowUpView) -> FollowUpReply | None:
+    reply = v.reply
+    if reply is None:
+        return None
+    return FollowUpReply(
+        text=reply.text,
+        at=reply.at,
+        reading=reply.reading,
+        read_by=reply.read_by,
+        note=reply.note,
+        read_error=reply.read_error,
+    )
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)

@@ -40,7 +40,6 @@ function Shell() {
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
   const mockupTemplates = navLabel(isPhone, "Mockup Templates", "Mockups");
-  const customOrders = navLabel(isPhone, "Custom orders", "Orders");
   const needsYou = useOrderList().list?.needs_you ?? 0;
 
   useEffect(() => {
@@ -102,9 +101,9 @@ function Shell() {
             </svg>
             Listings
           </NavLink>
-          <NavLink to="/orders" className={navClass} aria-label={customOrders.aria}>
+          <NavLink to="/orders" className={navClass}>
             <ReceiptIcon />
-            {customOrders.label}
+            Orders
             {needsYou > 0 && !isPhone && (
               <span className="co-nav-count" aria-label={`${needsYou} orders need you`}>
                 {needsYou}

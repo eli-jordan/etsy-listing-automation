@@ -811,7 +811,14 @@ def test_the_popup_lists_the_orders_waiting_on_the_seller(
     shown = client.get("/api/extension/needs-you")
 
     assert shown.json() == {
-        "orders": [{"receipt": RECEIPT, "buyer_first_name": "Marco", "label": "Pick a proof"}]
+        "orders": [
+            {
+                "receipt": RECEIPT,
+                "buyer_first_name": "Marco",
+                "label": "Pick a proof",
+                "message": None,
+            }
+        ]
     }
     stale = client.get("/api/extension/needs-you", headers={"X-Extension-Version": "older"})
     assert stale.status_code == 409

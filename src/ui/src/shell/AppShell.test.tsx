@@ -106,7 +106,7 @@ describe("AppShell", () => {
     expect(names).toEqual([
       "Dashboard",
       "Listings",
-      "Custom orders",
+      "Orders",
       "Batches",
       "Listing Templates",
       "Mockup Templates",
@@ -114,7 +114,7 @@ describe("AppShell", () => {
     ]);
   });
 
-  it("counts the orders that need the seller on Custom orders", async () => {
+  it("counts the orders that need the seller on Orders", async () => {
     vi.mocked(ordersApi.listOrders).mockResolvedValue({
       orders: [],
       needs_you: 5,
@@ -123,14 +123,14 @@ describe("AppShell", () => {
     });
     renderAt("/");
 
-    const orders = screen.getByRole("link", { name: /Custom orders/ });
-    await waitFor(() => expect(orders).toHaveTextContent("Custom orders5"));
+    const orders = screen.getByRole("link", { name: /^Orders/ });
+    await waitFor(() => expect(orders).toHaveTextContent("Orders5"));
     expect(screen.getByLabelText("5 orders need you")).toBeInTheDocument();
   });
 
-  it("keeps Custom orders active on an order's page", () => {
+  it("keeps Orders active on an order's page", () => {
     renderAt("/orders/4271093384");
-    expect(screen.getByRole("link", { name: /Custom orders/ })).toHaveClass("nav-item--active");
+    expect(screen.getByRole("link", { name: /^Orders/ })).toHaveClass("nav-item--active");
   });
 
   it("keeps Listing Templates, and only it, active while naming a new one", () => {

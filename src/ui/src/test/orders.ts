@@ -8,10 +8,11 @@ export const NOW = new Date("2026-12-02T15:00:00Z");
 export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
   return {
     receipt: 4271093384,
+    custom: true,
     listing: "Western Pet Portrait Tee",
     ordered_at: "2026-12-01T10:00:00Z",
     buyer_first_name: "Hannah",
-    variant: { colour: "Ivory", size: "L" },
+    variant: "Ivory · L",
     ship_by: "2026-12-09T12:00:00Z",
     answers: { photo: "photo/1.jpg", name: "Biscuit" },
     status: "proof_ready",
@@ -20,6 +21,8 @@ export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     group: "needs_you",
     next: "Pick the design for Hannah's proof",
     photo: "photo/crop.png",
+    design: null,
+    follow_up: null,
     ...overrides,
   };
 }

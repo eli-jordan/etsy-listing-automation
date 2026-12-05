@@ -1,20 +1,37 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
+import type { FollowUpRow } from "../api/followUps";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
+import { FollowUpNext } from "./followUps/FollowUpNext";
+import { carriedOn } from "./followUps/timelineEntries";
+import { useFollowUp } from "./followUps/useFollowUp";
 import { BuyerPanel } from "./orders/BuyerPanel";
 import { DesignStage } from "./orders/DesignStage";
 import { NextCard } from "./orders/NextCard";
 import { OrderHead, PhoneSteps, Stepper } from "./orders/OrderHead";
+import { RegularOrder } from "./orders/RegularOrder";
 import { TimelinePanel } from "./orders/Timeline";
 import { ToolDialog } from "./orders/ToolDialog";
 import type { Tool } from "./orders/tools";
 import { useOrderPage } from "./orders/useOrderPage";
+import "./followUps/followUps.css";
 import "./orders/orders.css";
+
+/** Once a custom order ships, its follow-ups take the Next card's place. */
+const AFTER_SHIPPING = new Set(["shipped", "closed"]);
 
 /** One layout for every status: the design and the buyer on the left; the Next card, then
  * the timeline, on the right. A phone held upright stacks them in one column, the Next card
  * and the timeline before the buyer (interactions, *Phone*). */
-function OrderView({ receipt }: { receipt: number }) {
+function CustomOrder({
+  receipt,
+  followUp,
+  onFollowUp,
+}: {
+  receipt: number;
+  followUp: FollowUpRow | null;
+  onFollowUp: (row: FollowUpRow) => void;
+}) {
   const { page, error, refusal, act } = useOrderPage(receipt);
   const [tool, setTool] = useState<Tool | null>(null);
   const phone = useIsPhone();
@@ -33,13 +50,19 @@ function OrderView({ receipt }: { receipt: number }) {
       <BuyerPanel page={page} />
     </div>
   );
-  const next = <NextCard page={page} act={act} refusal={refusal} onTool={setTool} phone={phone} />;
-  const timeline = <TimelinePanel page={page} act={act} />;
+  const followed = followUp && AFTER_SHIPPING.has(page.order.status) ? followUp : null;
+  const { stages, shown } = carriedOn(page, followed);
+  const next = followed ? (
+    <FollowUpNext row={followed} phone={phone} onChange={onFollowUp} />
+  ) : (
+    <NextCard page={page} act={act} refusal={refusal} onTool={setTool} phone={phone} />
+  );
+  const timeline = <TimelinePanel page={shown} act={act} />;
   return (
     <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
-        <OrderHead page={page} />
-        {phone ? <PhoneSteps page={page} /> : <Stepper page={page} />}
+        <OrderHead page={page} status={followed} />
+        {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
       </div>
       {upright ? (
         <div className="ox-column">
@@ -65,6 +88,16 @@ function OrderView({ receipt }: { receipt: number }) {
       )}
     </div>
   );
+}
+
+/** A regular order shows its follow-ups; a custom order its proof steps, then its follow-ups
+ * once it ships. An order the follow-ups don't know yet is taken for a custom one. */
+function OrderView({ receipt }: { receipt: number }) {
+  const followUp = useFollowUp(receipt);
+  if (!followUp.loaded) return null;
+  if (followUp.row && !followUp.row.custom)
+    return <RegularOrder row={followUp.row} onChange={followUp.show} />;
+  return <CustomOrder receipt={receipt} followUp={followUp.row} onFollowUp={followUp.show} />;
 }
 
 export function OrderPage() {

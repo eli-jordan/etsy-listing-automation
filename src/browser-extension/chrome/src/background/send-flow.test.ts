@@ -25,6 +25,15 @@ const sends = (calls: [string, unknown][]) =>
   calls.filter(([name]) => name === "sent").map(([, body]) => body as { message_id: string; kind: string | null });
 
 describe("capturing a conversation", () => {
+  it("passes the conversation's id for the app to open on a phone", async () => {
+    const { app, calls } = fakeApp();
+    await sendFlow({ app, store: memoryStore() }).captured(RECEIPT, [buyer("1")], "1489203317");
+    expect(calls.at(-1)).toEqual([
+      "messages",
+      { receipt: RECEIPT, messages: [buyer("1")], conversation_id: 1489203317 },
+    ]);
+  });
+
   it("reports what the page shows, and its count for the zero-capture alert", async () => {
     const { flow, calls } = setup();
 
@@ -33,7 +42,7 @@ describe("capturing a conversation", () => {
 
     expect(calls).toEqual([
       ["health", { page: "conversation", messages: 2 }],
-      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1] }],
+      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1], conversation_id: null }],
       ["health", { page: "conversation", messages: 0 }],
     ]);
   });
@@ -49,7 +58,7 @@ describe("capturing a conversation", () => {
 
     expect(calls.slice(1)).toEqual([
       ["sent", { receipt: RECEIPT, message_id: "s2", kind: "proof", text: "Here is the proof", at: proof.at }],
-      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1, proof] }],
+      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1, proof], conversation_id: null }],
     ]);
     expect(report.sent).toEqual([{ id: "s2", kind: "proof" }]);
 
@@ -226,7 +235,7 @@ describe("telling a new send from history", () => {
 
     expect(sends(calls)).toEqual([]);
     expect(report.sent).toEqual([]);
-    expect(calls.at(-1)).toEqual(["messages", { receipt: RECEIPT, messages: [nov8, buyer("1"), s1, s2] }]);
+    expect(calls.at(-1)).toEqual(["messages", { receipt: RECEIPT, messages: [nov8, buyer("1"), s1, s2], conversation_id: null }]);
   });
 
   it("takes a known message whose id changed for history", async () => {

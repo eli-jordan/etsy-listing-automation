@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import datetime
 from typing import Literal, override
 
 from etsy_listings.core.clients.printify.models import (
@@ -26,6 +27,7 @@ from etsy_listings.core.clients.printify.orders import (
     OrderSpec,
     PrintifyOrderClient,
     Shipment,
+    printify_time,
 )
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
 from etsy_listings.core.clients.printify.transport import (
@@ -346,6 +348,17 @@ class FakePrintifyOrderClient(PrintifyOrderClient):
         ]
 
     @override
+    def orders_since(self, shop_id: int, since: datetime) -> list[Order]:
+        """Newest first, as Printify lists them; an order with no ``created_at`` counts as
+        new."""
+        found = [
+            order
+            for (shop, _), order in self._orders.items()
+            if shop == shop_id and not _created_before(order, since)
+        ]
+        return sorted(found, key=lambda o: o.created_at or "", reverse=True)
+
+    @override
     def cancel_order(self, shop_id: int, order_id: str) -> Order:
         order = self._order(shop_id, order_id)
         if order.status not in CANCELLABLE:
@@ -389,3 +402,8 @@ class FakePrintifyOrderClient(PrintifyOrderClient):
         updated = order.model_copy(update={"status": status, "line_items": items, **fields})
         self._orders[(shop_id, order.id)] = updated
         return updated
+
+
+def _created_before(order: Order, since: datetime) -> bool:
+    created = printify_time(order.created_at)
+    return created is not None and created < since

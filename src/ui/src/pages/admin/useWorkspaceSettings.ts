@@ -32,6 +32,7 @@ const CHANGE_FOR_ERROR_PREFIX: Record<string, string> = {
   market_seo: "weights",
   template_positions: "template_positions",
   custom_designs: "custom_designs",
+  follow_ups: "follow_ups",
 };
 
 const answersError = (errorKey: string, changes: SettingsChanges) =>

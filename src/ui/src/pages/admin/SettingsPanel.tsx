@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
+import { mergeChanges, type Changes } from "./settingsChanges";
 import { useWorkspaceSettings } from "./useWorkspaceSettings";
 import type { SaveStatus } from "./useSaveQueue";
 import { MarketWeights } from "./MarketWeights";
@@ -214,19 +215,4 @@ function statusText(status: SaveStatus): string {
   if (status.kind === "saved") return "Saved";
   if (status.kind === "error") return status.message;
   return "";
-}
-
-type Changes = Record<string, unknown>;
-
-const isRecord = (value: unknown): value is Changes =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** `next` over `base`, field by field, as the server applies a settings change. */
-function mergeChanges(base: Changes, next: Changes): Changes {
-  const merged: Changes = { ...base };
-  for (const [key, value] of Object.entries(next)) {
-    const held = merged[key];
-    merged[key] = isRecord(held) && isRecord(value) ? mergeChanges(held, value) : value;
-  }
-  return merged;
 }

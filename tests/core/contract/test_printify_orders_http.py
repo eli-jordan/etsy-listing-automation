@@ -10,6 +10,7 @@ fake, so the two cannot drift apart.
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 import httpx
 import pytest
@@ -239,6 +240,37 @@ def test_a_delivered_shipment_carries_its_delivery_time() -> None:
     [package] = order.distinct_shipments
     assert package.delivered_at == "2026-11-25 18:20:00+00:00"
     assert package.url == "https://easyordertracking.aftership.com/TEST00000000000003"
+
+
+def test_recent_orders_stop_at_the_first_older_than_asked() -> None:
+    """Newest first, so page 2 is never read once page 1 reaches past ``since``."""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.params["page"])
+        assert request.url.params["limit"] == "50"
+        return _pages(request)
+
+    found = _client(handler).orders_since(SHOP_ID, datetime(2026, 11, 20, tzinfo=UTC))
+
+    assert [o.external_id for o in found] == ["4200000001", "4200000002"]
+    assert seen == ["1"]
+
+
+def test_recent_orders_read_on_while_every_order_is_new_enough() -> None:
+    found = _client(_pages).orders_since(SHOP_ID, datetime(2026, 11, 1, tzinfo=UTC))
+
+    assert [o.external_id for o in found] == [f"420000000{n}" for n in range(1, 6)]
+
+
+def test_an_order_is_delivered_once_every_package_is() -> None:
+    orders = {
+        o.external_id: o
+        for o in _client(_pages).orders_since(SHOP_ID, datetime(2026, 11, 1, tzinfo=UTC))
+    }
+
+    assert orders["4200000003"].delivered_at == datetime(2026, 11, 25, 18, 20, tzinfo=UTC)
+    assert orders["4200000001"].delivered_at is None
 
 
 @pytest.mark.parametrize("receipt", [f"420000000{n}" for n in range(1, 6)])

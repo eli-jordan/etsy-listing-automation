@@ -15,6 +15,7 @@ from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.clients.etsy.fakes import (
     FakeEtsyListingClient,
     FakeEtsyReceiptClient,
+    FakeEtsyReviewClient,
     FakeEtsyShopClient,
 )
 from etsy_listings.core.clients.etsy.listings import EtsyListingClient
@@ -46,6 +47,7 @@ class FakeClients:
     catalog: CatalogClient = field(default_factory=_empty_catalog)
     etsy_market: EtsyMarketClient | None = None
     etsy_receipts: FakeEtsyReceiptClient = field(default_factory=FakeEtsyReceiptClient)
+    etsy_reviews: FakeEtsyReviewClient = field(default_factory=FakeEtsyReviewClient)
     uploads: dict[str, bytes] = field(default_factory=dict)
     """Buyer uploads by URL; a URL not here fails as a missing upload would."""
     cli_host: CliHost = field(default_factory=ScriptedCliHost)
@@ -62,6 +64,7 @@ class FakeClients:
             catalog=lambda _workspace: self.catalog,
             etsy_market=lambda _workspace: self.etsy_market,
             etsy_receipts=lambda _root: self.etsy_receipts,
+            etsy_reviews=lambda _root: self.etsy_reviews,
             etsy_upload=lambda url: self.uploads[url],
             cli_host=self.cli_host,
         )

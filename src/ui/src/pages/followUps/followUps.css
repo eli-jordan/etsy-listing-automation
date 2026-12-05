@@ -1,0 +1,365 @@
+/* Follow-ups (fu-) on the Orders page and the order page, on the app's tokens and the
+   orders styles (co-, ox-). */
+
+.fu-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+}
+.fu-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fu-tab:hover {
+  color: var(--color-text);
+}
+.fu-tab[aria-selected="true"] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+.fu-tab:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.fu-tab-count {
+  margin-left: 0;
+}
+
+.fu-group__hint {
+  margin-left: var(--space-1);
+}
+
+/* — the Orders list: pictures, the Custom tag, and Send in the Next column — */
+
+.fu-thumb {
+  object-fit: contain;
+  background: var(--color-neutral-100);
+}
+.fu-picture--none {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: color-mix(in srgb, var(--color-text) 45%, transparent);
+  background: var(--color-neutral-100);
+}
+.fu-picture--none svg {
+  width: 55%;
+  height: 55%;
+}
+.fu-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  font-size: 11px;
+  vertical-align: 2px;
+}
+.fu-kind svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* The Next column's condensed Next card. */
+.fu-mini {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.fu-mini__title {
+  font-weight: 600;
+  color: var(--color-text);
+}
+.fu-mini__body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+  white-space: normal;
+}
+.fu-mini__body--quote {
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-divider);
+}
+.fu-mini__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.fu-mini__actions .btn {
+  gap: 5px;
+}
+.fu-mini__error {
+  color: var(--color-danger, #b23a2d);
+}
+
+.fu-show {
+  min-width: 180px;
+}
+.fu-more {
+  margin-top: var(--space-2);
+}
+
+/* — the order page: the follow-up Next card, the three messages, what was bought — */
+
+.fu-next {
+  display: grid;
+  gap: var(--space-3);
+}
+.fu-next .fu-message {
+  max-height: 300px;
+  overflow: auto;
+}
+.fu-next .ox-next__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.fu-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+}
+.fu-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: calc(-1 * var(--space-1));
+}
+
+.fu-items {
+  display: grid;
+  gap: var(--space-4);
+}
+.fu-items__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.fu-item__picture {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-100);
+}
+.fu-item__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fu-message {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  border: 1px solid var(--color-divider);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fu-quote {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.fu-quote blockquote {
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--color-divider);
+  font-size: 15px;
+  white-space: pre-wrap;
+}
+
+/* — the three steps — */
+
+.fu-steps {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fu-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 0 1 112px;
+  min-width: 0;
+}
+.fu-step__dot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 999px;
+  border: 2px solid var(--color-neutral-400);
+  color: var(--color-bg);
+  font-size: 11px;
+  box-sizing: border-box;
+}
+.fu-step__text {
+  display: grid;
+  line-height: 1.25;
+}
+.fu-step__title {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.fu-step__note {
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  white-space: nowrap;
+}
+.fu-step--done .fu-step__dot {
+  border-color: var(--color-accent-2);
+  background: var(--color-accent-2);
+}
+.fu-step--now .fu-step__dot {
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 3px var(--color-bg);
+  background: var(--color-accent);
+}
+.fu-step--now .fu-step__title {
+  color: var(--color-accent-700);
+}
+.fu-step--skipped .fu-step__dot {
+  border-color: var(--color-neutral-400);
+  background: var(--color-neutral-400);
+}
+.fu-step--skipped .fu-step__title,
+.fu-step--todo .fu-step__title {
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+
+.fu-stars {
+  color: var(--color-accent);
+  letter-spacing: 1px;
+}
+
+/* — Follow-up messages tab: the buyer messages tab's layout (bm-), and what follow-ups add — */
+
+.fu-messages {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  min-width: 0;
+}
+.fu-messages__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.fu-signature {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: 14px;
+}
+.fu-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.fu-save--error {
+  color: var(--color-danger, #b23a2d);
+}
+.fu-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-5, 24px);
+}
+.fu-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.fu-switch input {
+  accent-color: var(--color-accent);
+  width: 18px;
+  height: 18px;
+}
+.fu-days {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.fu-days__input {
+  width: 3.2em;
+  min-height: 28px;
+  padding: 2px 8px;
+  text-align: center;
+}
+
+/* A regular order's item where the custom order shows its design. */
+.fu-stage .ox-stage__fig {
+  max-width: 440px;
+}
+.fu-stage__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.fu-stage__img.fu-picture--none svg {
+  width: 40%;
+  height: 40%;
+}
+
+/* A message the buyer won't get: the stepper's skipped stage. */
+.ox-step--skipped .ox-step__dot {
+  border-color: var(--color-neutral-400);
+  background: var(--color-neutral-400);
+  color: var(--color-bg);
+}
+.ox-step--skipped .ox-step__name {
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.ox-phone-steps__seg.ox-step--skipped {
+  background: var(--color-neutral-400);
+}

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as followUpsApi from "../api/followUps";
 import * as ordersApi from "../api/orders";
 import type { NextCard, OrderPage as Page, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
@@ -31,6 +32,7 @@ function withCard(card: Partial<NextCard>, order: Parameters<typeof orderPage>[0
 }
 
 beforeEach(() => {
+  vi.spyOn(followUpsApi, "getFollowUp").mockResolvedValue(null);
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "getOrder");
   vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
@@ -56,7 +58,7 @@ describe("the head", () => {
     expect(
       screen.getByText("Hannah · Western Pet Portrait Tee · Ivory · L · ship by 9 Dec"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Custom orders" })).toHaveAttribute("href", "/orders");
+    expect(screen.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/orders");
   });
 
   it("marks the stage the order is in, and the stages before it done", async () => {

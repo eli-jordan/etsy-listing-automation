@@ -16,6 +16,7 @@ from etsy_listings.core.application.simulator.state import SimRecords, Simulator
 from etsy_listings.core.clients.etsy.fakes import (
     RECEIPT_NOT_FOUND,
     FakeEtsyListingClient,
+    FakeEtsyReviewClient,
     FakeEtsyShopClient,
     shipped_receipt,
 )
@@ -153,6 +154,7 @@ def simulator_clients(root: Path, base_url: str) -> ClientFactories:
         shipping_profiles=[], production_partners=[], sections=[], policies=[]
     )
     shops = FakeEtsyShopClient()
+    reviews = FakeEtsyReviewClient()
     return replace(
         DEFAULT_CLIENTS,
         etsy_listing=lambda _root: listings,
@@ -161,6 +163,7 @@ def simulator_clients(root: Path, base_url: str) -> ClientFactories:
         printify_orders=lambda _workspace: orders,
         etsy_market=lambda _workspace: None,
         etsy_receipts=lambda _root: receipts,
+        etsy_reviews=lambda _root: reviews,
         etsy_upload=photo_fetch(state, base_url),
     )
 

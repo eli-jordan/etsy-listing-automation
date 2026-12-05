@@ -7,6 +7,7 @@ import type {
 import { useIsPhone } from "../../../phone/usePhone";
 import type { ListingDetail } from "../../../types";
 import { MessageDetail } from "./MessageDetail";
+import { MessageListItem } from "./MessageParts";
 import { isEdited, WHEN } from "./model";
 import { type BuyerMessages, useBuyerMessages } from "./useBuyerMessages";
 import "./buyerMessages.css";
@@ -102,26 +103,16 @@ function MessageList({
         const source = messages.source(item.kind);
         const file = source.kind === "file" ? messages.files[source.ref] : undefined;
         return (
-          <li key={item.kind}>
-            <button
-              type="button"
-              className="bm-item"
-              aria-current={item.kind === current || undefined}
-              onClick={() => onChoose(item.kind)}
-            >
-              <span className="bm-item__step">{index + 1}</span>
-              <span className="bm-item__title">
-                {item.title}
-                {isEdited(file, messages.textOf(item.kind)) && (
-                  <span className="bm-edited">Edited</span>
-                )}
-              </span>
-              <span className="bm-item__when">{WHEN[item.kind]}</span>
-              <span className="bm-item__source">
-                <SourceTag info={item} messages={messages} />
-              </span>
-            </button>
-          </li>
+          <MessageListItem
+            key={item.kind}
+            step={index + 1}
+            title={item.title}
+            edited={isEdited(file, messages.textOf(item.kind))}
+            when={WHEN[item.kind]}
+            tag={<SourceTag info={item} messages={messages} />}
+            current={item.kind === current}
+            onChoose={() => onChoose(item.kind)}
+          />
         );
       })}
     </ol>
