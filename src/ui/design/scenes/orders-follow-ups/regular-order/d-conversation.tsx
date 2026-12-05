@@ -16,7 +16,7 @@ export const meta = {
   title: "Regular order · D · conversation",
   viewport: "laptop",
   description:
-    "The page reads like the Etsy conversation: the messages already sent and the buyer's reply as bubbles, the message due waiting as a dashed draft at the end with Send under it. Order facts and the three messages sit in a sidebar.",
+    "Not chosen: the page as the Etsy conversation, the message due as a dashed draft at its end, order facts and the three messages in a sidebar.",
 };
 
 const SHIPPED =

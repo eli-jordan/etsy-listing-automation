@@ -14,7 +14,7 @@ export const meta = {
   title: "Regular order · B · focused",
   viewport: "laptop",
   description:
-    "One centred column: the order in a strip, its journey as five stops, the message due as the page's one card with the buyer's reply that led to it, and the history below.",
+    "Not chosen: one centred column with the order strip, a five-stop journey, the message due as the page's one card and the history below.",
 };
 
 const STOPS = [

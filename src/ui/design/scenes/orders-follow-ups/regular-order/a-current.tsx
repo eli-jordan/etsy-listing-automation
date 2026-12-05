@@ -5,7 +5,7 @@ export const meta = {
   title: "Regular order · A · current",
   viewport: "laptop",
   description:
-    "The regular order page as built: item and parcel on the left, the Next card, the three messages and the timeline stacked on the right.",
+    "Retired: the first regular order page, item and parcel on the left, the Next card, three messages and timeline stacked on the right.",
 };
 
 export default function Frame() {

@@ -145,20 +145,6 @@
   margin-top: calc(-1 * var(--space-1));
 }
 
-.fu-steps-panel {
-  display: grid;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-sm);
-}
-.fu-panel-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
-
 /* A regular order's timeline is short: it starts at the top rather than sitting at the
    bottom like a custom order's conversation. */
 .fu-tl-scroll > .ox-tl {
@@ -355,4 +341,31 @@
   min-height: 28px;
   padding: 2px 8px;
   text-align: center;
+}
+
+/* A regular order's item where the custom order shows its design. */
+.fu-stage .ox-stage__fig {
+  max-width: 440px;
+}
+.fu-stage__img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.fu-stage__img.fu-picture--none svg {
+  width: 40%;
+  height: 40%;
+}
+
+/* A message the buyer won't get: the stepper's skipped stage. */
+.ox-step--skipped .ox-step__dot {
+  border-color: var(--color-neutral-400);
+  background: var(--color-neutral-400);
+  color: var(--color-bg);
+}
+.ox-step--skipped .ox-step__name {
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.ox-phone-steps__seg.ox-step--skipped {
+  background: var(--color-neutral-400);
 }

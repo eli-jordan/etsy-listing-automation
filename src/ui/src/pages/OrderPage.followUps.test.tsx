@@ -132,7 +132,18 @@ describe("a regular order", () => {
       within(next).getByRole("heading", { name: "Send Meagan the shipped note" }),
     ).toBeInTheDocument();
     expect(within(next).getByText(/Your shirt is on its way!/)).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Messages" })).toBeInTheDocument();
+    const stages = within(screen.getByRole("list", { name: "Order progress" })).getAllByRole(
+      "listitem",
+    );
+    expect(stages.map((s) => s.textContent)).toEqual([
+      expect.stringContaining("Ordered"),
+      expect.stringContaining("Shipped"),
+      expect.stringContaining("Delivered"),
+      expect.stringContaining("Check-in"),
+      expect.stringContaining("Review"),
+    ]);
+    expect(stages[1]).toHaveClass("ox-step--done");
+    expect(stages[2]).toHaveAttribute("aria-current", "step");
     expect(screen.getByText("Shipped with UPS")).toBeInTheDocument();
     expect(ordersApi.getOrder).not.toHaveBeenCalled();
   });
@@ -288,10 +299,31 @@ describe("a custom order", () => {
     vi.mocked(ordersApi.getOrder).mockResolvedValue(
       orderPage({ receipt: RECEIPT, status: "shipped" }),
     );
-    renderOrder(followUp({ custom: true }));
+    renderOrder(
+      followUp({
+        custom: true,
+        events: [
+          { at: "2026-12-02T13:30:00Z", who: "you", title: "Shipped message sent", detail: null },
+        ],
+      }),
+    );
 
     expect(await screen.findByRole("button", { name: "Send on Etsy" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Order progress" })).toBeInTheDocument();
+    const stages = within(screen.getByRole("list", { name: "Order progress" })).getAllByRole(
+      "listitem",
+    );
+    expect(stages.map((s) => s.textContent)).toEqual([
+      expect.stringContaining("Photo"),
+      expect.stringContaining("Proof"),
+      expect.stringContaining("Buyer approval"),
+      expect.stringContaining("Printing"),
+      expect.stringContaining("Shipped"),
+      expect.stringContaining("Delivered"),
+      expect.stringContaining("Check-in"),
+      expect.stringContaining("Review"),
+    ]);
+    expect(screen.getByText("Shipped message sent")).toBeInTheDocument();
+    expect(screen.getAllByText("Send shipped note")[0]).toHaveClass("co-state");
   });
 
   it("is shown as a custom order when follow-ups don't know it yet", async () => {

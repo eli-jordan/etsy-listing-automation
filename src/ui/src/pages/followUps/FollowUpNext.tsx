@@ -25,7 +25,6 @@ import { dayHeading, timeOfDay } from "../orders/orderText";
 import { announceOrdersChanged } from "../orders/useOrderList";
 import { dueTitle, READING_LABEL, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy } from "./send";
-import { Steps } from "./Steps";
 
 type Run = (action: () => Promise<FollowUpRow>) => void;
 
@@ -340,16 +339,6 @@ function Standing({ row }: { row: FollowUpRow }) {
         </div>
       )}
     </>
-  );
-}
-
-/** The three messages, each with what became of it. */
-export function MessageSteps({ row }: { row: FollowUpRow }) {
-  return (
-    <section className="fu-steps-panel" aria-label="Follow-up messages">
-      <h2 className="fu-panel-title">Follow-up messages</h2>
-      <Steps steps={row.steps} />
-    </section>
   );
 }
 

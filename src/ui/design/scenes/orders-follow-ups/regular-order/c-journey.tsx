@@ -17,7 +17,7 @@ export const meta = {
   title: "Regular order · C · journey",
   viewport: "laptop",
   description:
-    "The order as one journey, oldest at the top: every message, parcel update and reply in order, the step due open as a card where it falls, what comes after it greyed. The order's facts sit in a sidebar.",
+    "Chosen, and built in the custom order page's layout: the order as one journey with the step due open as a card where it falls, facts in a sidebar.",
 };
 
 function icon(step: JourneyStep): ReactNode {

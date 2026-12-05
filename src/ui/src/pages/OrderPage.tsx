@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import type { FollowUpRow } from "../api/followUps";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
-import { FollowUpNext, MessageSteps } from "./followUps/FollowUpNext";
+import { FollowUpNext } from "./followUps/FollowUpNext";
+import { carriedOn } from "./followUps/timelineEntries";
 import { useFollowUp } from "./followUps/useFollowUp";
 import { BuyerPanel } from "./orders/BuyerPanel";
 import { DesignStage } from "./orders/DesignStage";
@@ -50,20 +51,18 @@ function CustomOrder({
     </div>
   );
   const followed = followUp && AFTER_SHIPPING.has(page.order.status) ? followUp : null;
+  const { stages, shown } = carriedOn(page, followed);
   const next = followed ? (
-    <>
-      <FollowUpNext row={followed} phone={phone} onChange={onFollowUp} />
-      <MessageSteps row={followed} />
-    </>
+    <FollowUpNext row={followed} phone={phone} onChange={onFollowUp} />
   ) : (
     <NextCard page={page} act={act} refusal={refusal} onTool={setTool} phone={phone} />
   );
-  const timeline = <TimelinePanel page={page} act={act} />;
+  const timeline = <TimelinePanel page={shown} act={act} />;
   return (
     <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
-        <OrderHead page={page} />
-        {phone ? <PhoneSteps page={page} /> : <Stepper page={page} />}
+        <OrderHead page={page} status={followed} />
+        {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
       </div>
       {upright ? (
         <div className="ox-column">

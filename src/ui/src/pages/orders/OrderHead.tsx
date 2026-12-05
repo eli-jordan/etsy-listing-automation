@@ -1,12 +1,21 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import type { OrderPage, OrderTone } from "../../api/orders";
+import type { Stage, StepState } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { buyerName, monthDay } from "./orderText";
 
-export function OrderHead({ page }: { page: OrderPage }) {
+/** `status` overrides the order's own once follow-ups have it. */
+export function OrderHead({
+  page,
+  status,
+}: {
+  page: OrderPage;
+  status?: { tone: OrderTone; label: string } | null;
+}) {
   const { order, presentation } = page;
   const facts = [
     buyerName(order.buyer_first_name),
@@ -18,8 +27,8 @@ export function OrderHead({ page }: { page: OrderPage }) {
   return (
     <OrderHeadRow
       receipt={order.receipt}
-      tone={presentation.tone}
-      label={presentation.label}
+      tone={status?.tone ?? presentation.tone}
+      label={status?.label ?? presentation.label}
       facts={facts}
     />
   );
@@ -55,61 +64,57 @@ export function OrderHeadRow({
   );
 }
 
-type StepState = "done" | "now" | "warn" | "todo";
-
-function stepState(index: number, page: OrderPage): StepState {
-  const { stage, stage_warning } = page.presentation;
-  const delivered = page.order.status === "shipped" || page.order.status === "closed";
-  if (index < stage || (delivered && index === stage)) return "done";
-  if (index > stage) return "todo";
-  return stage_warning ? "warn" : "now";
-}
-
 function StepDot({ state, index }: { state: StepState; index: number }) {
   if (state === "done") return <CheckIcon weight="bold" size={10} />;
+  if (state === "skipped") return <MinusIcon weight="bold" size={10} />;
   return <>{state === "warn" ? "!" : index + 1}</>;
 }
 
-export function Stepper({ page }: { page: OrderPage }) {
+/** The first stage not behind the order: the one it is at. */
+function currentIndex(stages: Stage[]): number {
+  const at = stages.findIndex((s) => s.state === "now" || s.state === "warn");
+  if (at >= 0) return at;
+  const next = stages.findIndex((s) => s.state === "todo");
+  return next >= 0 ? next : stages.length - 1;
+}
+
+export function Stepper({ stages }: { stages: Stage[] }) {
+  const at = currentIndex(stages);
   return (
     <ol className="ox-steps" aria-label="Order progress">
-      {page.stages.map((name, index) => {
-        const state = stepState(index, page);
-        return (
-          <li
-            key={name}
-            className={`ox-step ox-step--${state}`}
-            aria-current={index === page.presentation.stage ? "step" : undefined}
-          >
-            <span className="ox-step__dot" aria-hidden="true">
-              <StepDot state={state} index={index} />
-            </span>
-            <span className="ox-step__name">{name}</span>
-          </li>
-        );
-      })}
+      {stages.map(({ name, state }, index) => (
+        <li
+          key={name}
+          className={`ox-step ox-step--${state}`}
+          aria-current={index === at ? "step" : undefined}
+        >
+          <span className="ox-step__dot" aria-hidden="true">
+            <StepDot state={state} index={index} />
+          </span>
+          <span className="ox-step__name">{name}</span>
+        </li>
+      ))}
     </ol>
   );
 }
 
 /** The stages as a bar with the current one named: a phone has no room for the stepper's
  * labels. */
-export function PhoneSteps({ page }: { page: OrderPage }) {
-  const { stages, presentation } = page;
-  const at = presentation.stage;
+export function PhoneSteps({ stages }: { stages: Stage[] }) {
+  const at = currentIndex(stages);
   return (
     <div
       className="ox-phone-steps"
       role="group"
-      aria-label={`Step ${at + 1} of ${stages.length}: ${stages[at]}`}
+      aria-label={`Step ${at + 1} of ${stages.length}: ${stages[at]?.name ?? ""}`}
     >
       <span className="ox-phone-steps__bar" aria-hidden="true">
-        {stages.map((name, index) => (
-          <span key={name} className={`ox-phone-steps__seg ox-step--${stepState(index, page)}`} />
+        {stages.map(({ name, state }) => (
+          <span key={name} className={`ox-phone-steps__seg ox-step--${state}`} />
         ))}
       </span>
       <span>
-        {`Step ${at + 1} of ${stages.length} ·`} <strong>{stages[at]}</strong>
+        {`Step ${at + 1} of ${stages.length} ·`} <strong>{stages[at]?.name}</strong>
       </span>
     </div>
   );
