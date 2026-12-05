@@ -52,6 +52,9 @@ class SentOrSkipped(_Frozen):
     sent_at: datetime | None = None
     message_id: str | None = None
     """Etsy's id for the sent message, when the extension saw it go."""
+    text: str | None = None
+    """What went out: the words the extension saw sent, else the message as drafted when the
+    seller marked it sent. The order's timeline shows it."""
     skipped: SkipReason | None = None
 
     @property
@@ -104,7 +107,8 @@ class FollowUp(BaseModel):
     replies: list[Reply] = []
     review: Review | None = None
     handled_at: datetime | None = None
-    """When the seller marked a reply that needed them as dealt with."""
+    """When the seller marked a reply that needed them as dealt with. Kept for orders marked
+    before a reply that isn't happy closed the order by itself."""
 
     def message(self, kind: FollowUpKind) -> SentOrSkipped:
         return self.messages.get(kind) or SentOrSkipped()

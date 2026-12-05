@@ -16,9 +16,9 @@ with follow-ups* (`src/ui/design/scenes/orders-follow-ups/`).
 
 | Group | Holds |
 |---|---|
-| Needs you | A custom order's decision, a follow-up message due now, or a reply that isn't happy, asks something, reads unclear or couldn't be read |
+| Needs you | A custom order's decision, a follow-up message due now, or a reply the app couldn't read |
 | Waiting | A custom order on the buyer or Printify; a regular order not shipped, on its way, waiting out the check-in delay or waiting for a reply |
-| Done | Shipped and closed custom orders, reviewed, review requested, happy, handled, no reply, cancelled. The latest 8 show; the rest fold away |
+| Done | Shipped and closed custom orders, reviewed, review requested, happy, closed (a reply that isn't happy), no reply, cancelled. The latest 8 show; the rest fold away |
 
 A custom order shows its buyer's photo and a *Custom* tag; a regular order its listing's
 design. Status and Next say where each stands ("Send shipped note", "Shipped 2 Dec with
@@ -30,15 +30,22 @@ custom or regular orders, or one custom listing (the Listings page's orders link
 **Order page.** `/orders/<receipt>` for both kinds:
 
 - A regular order: what was bought (the design, title, colour and size, quantity), the
-  parcel and its tracking, and the delivery on the left; on the right the follow-up Next card,
-  the three messages as steps, and a timeline built from the follow-up.
+  parcel and its tracking, and the delivery on the left; on the right the follow-up Next card
+  and the timeline. The timeline is the custom order's: each message the seller sent in a
+  bubble tagged with its name (*Shipped note*, *Check-in*, *Review request*), each reply in a
+  bubble with a chip for how it reads and what that did (*→ Ask for a review*, *→ Order
+  closed, no review request*). A message sent before the app kept its words shows as sent.
 - A custom order keeps its proof steps and Next card until it ships; then the follow-up Next
-  card and the steps take the Next card's place.
+  card takes the Next card's place, and its timeline gains the follow-ups: the shipped note
+  and the other messages, the delivery, the replies' readings and the review. A message the
+  order also captured from the Etsy conversation shows once, matched by its words.
 
 The follow-up Next card shows the message due, filled for the order, with **Send on Etsy**
-and **Copy**, and *Mark as sent* and *Skip this message* below; a reply that needs the seller,
-with **Reply on Etsy** and **Handled** (or **They're happy** / **Not happy** for an unclear
-one); or where things stand, with **Track** or *Undo skipping*.
+and **Copy**, and *Mark as sent* and *Skip this message* below; a reply the app couldn't read,
+with **They're happy** / **Not happy**; or where things stand, with **Track** or *Undo
+skipping*. A closed order shows the reply and how it read, with *They're happy after all*.
+The words that went out are kept with each message: the extension's report of the send, or the
+message as drafted when the seller marks it sent.
 
 **Phone.** **Copy & open in Etsy** copies the message and opens the buyer's conversation:
 `etsy.com/messages/<id>` once the extension has captured it, else the order. Both are paths the
@@ -60,8 +67,10 @@ the messages are signed with. Every field saves on its own through the settings 
   delivered, unless the buyer has already reviewed. A delivery first seen more than 10 days
   late is skipped as too late.
 - **Review request**: after the check-in went out, when the buyer's latest reply reads
-  *happy* and no review exists for any of the receipt's transactions. Nobody whose reply
-  reads unhappy, a question or unclear is ever asked; a review found later cancels it.
+  *happy* and no review exists for any of the receipt's transactions. A reply that reads
+  unhappy, a question or unclear closes the order ("Closed"): nobody is asked, and the seller
+  answers the buyer on Etsy as with any message. A review found later cancels it; a later
+  reply that reads happy, or the seller's *They're happy after all*, makes it due.
 
 Only one message is due at a time. A check-in with no reply for 14 days is done ("No
 reply"); a parcel never reported delivered stops waiting after 45 days. The first sync reads

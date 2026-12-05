@@ -109,7 +109,7 @@ def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
     shown = client.get("/api/orders").json()
     rows = _listed(client)
 
-    assert shown["needs_you"] == 3
+    assert shown["needs_you"] == 2
     shipped = rows[RECEIPT]
     assert (shipped["custom"], shipped["status"], shipped["group"]) == (False, None, "needs_you")
     assert (shipped["label"], shipped["tone"]) == ("Send shipped note", "accent")
@@ -117,12 +117,13 @@ def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
     assert shipped["follow_up"]["message"].startswith("Hi Sam,")
     assert rows[RECEIPT + 1]["label"] == "Send check-in"
     unhappy = rows[RECEIPT + 2]
-    assert (unhappy["label"], unhappy["tone"], unhappy["next"]) == (
-        "Sam isn't happy",
-        "warn",
-        "“Love it!”",
+    assert (unhappy["group"], unhappy["label"], unhappy["tone"], unhappy["next"]) == (
+        "done",
+        "Closed",
+        "neutral",
+        "Sam's reply isn't happy",
     )
-    assert unhappy["follow_up"]["reply_action"] == "reply"
+    assert unhappy["follow_up"]["reply_action"] is None
     waiting = rows[RECEIPT + 3]
     assert (waiting["group"], waiting["label"], waiting["follow_up"]["due"]) == (
         "waiting",
@@ -160,12 +161,8 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
 
     shown = _row(client)
 
-    assert (shown["group"], shown["label"], shown["tone"]) == (
-        "needs_you",
-        "Sam isn't happy",
-        "warn",
-    )
-    assert (shown["reply_action"], shown["reply"]["text"]) == ("reply", "Love it!")
+    assert (shown["group"], shown["label"], shown["tone"]) == ("done", "Closed", "neutral")
+    assert (shown["reply_action"], shown["reply"]["text"]) == (None, "Love it!")
     assert [s["title"] for s in shown["steps"]] == [
         "Shipped",
         "Delivered check-in",
@@ -177,8 +174,10 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
         "Delivered",
         "Delivered check-in message sent",
         "Shipped",
-        "“Love it!”",
+        None,
     ]
+    reply = shown["events"][-1]
+    assert (reply["who"], reply["message"], reply["reading"]) == ("buyer", "Love it!", "unhappy")
     assert client.get("/api/follow-ups/1").status_code == 404
 
 
@@ -242,7 +241,9 @@ def test_marking_sent_by_hand(client: TestClient, store: FollowUpStore) -> None:
 
     client.post(f"/api/follow-ups/{RECEIPT}/sent", json={"kind": "shipped"})
 
-    assert store.require(RECEIPT).message("shipped").sent_at is not None
+    sent = store.require(RECEIPT).message("shipped")
+    assert sent.sent_at is not None
+    assert (sent.text or "").startswith("Hi Sam,")
     assert _row(client)["label"] == "On the way"
 
 
@@ -258,18 +259,11 @@ def test_the_sellers_reading_queues_the_review_request(
     assert "review" in row["message"]
 
 
-def test_a_handled_reply_is_done(client: TestClient, store: FollowUpStore) -> None:
-    _checked_in(store, _reply("unhappy"))
-
-    client.post(f"/api/follow-ups/{RECEIPT}/handled")
-
-    assert (_row(client)["group"], _row(client)["label"]) == ("done", "Handled")
-
-
 def test_refusals_and_unknown_orders(client: TestClient, store: FollowUpStore) -> None:
     _shipped(store)
 
-    assert client.post(f"/api/follow-ups/{RECEIPT}/handled").status_code == 422
+    reading = client.post(f"/api/follow-ups/{RECEIPT}/reading", json={"reading": "happy"})
+    assert reading.status_code == 422
     assert client.post("/api/follow-ups/1/skip", json={"kind": "shipped"}).status_code == 404
 
 
@@ -352,13 +346,14 @@ def test_the_panel_offers_the_due_follow_up_without_a_hand_off(
 def test_the_panel_shows_a_reply_that_needs_the_seller(
     client: TestClient, store: FollowUpStore
 ) -> None:
-    _checked_in(store, _reply("unhappy"))
+    unread = Reply(message_id="m1", text="Hmm", at=NOW - timedelta(hours=1), read_attempts=3)
+    _checked_in(store, unread)
 
     shown = client.get(f"/api/extension/orders/{RECEIPT}").json()
 
     assert (shown["state"], shown["message"]) == ("reply_captured", None)
-    assert shown["reply"]["classification"] == "unhappy"
-    assert "yourself" in shown["reply"]["action"]
+    assert shown["reply"]["classification"] is None
+    assert "whether they're happy" in shown["reply"]["action"]
 
 
 def test_a_receipt_neither_custom_nor_followed_is_404(client: TestClient) -> None:
@@ -400,7 +395,9 @@ def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: Foll
     sent = client.post("/api/extension/sent", json=body)
 
     assert sent.json() == {"status": None, "proof": None, "duplicate": False}
-    assert store.require(RECEIPT).message("shipped") == SentOrSkipped(sent_at=NOW, message_id="e1")
+    assert store.require(RECEIPT).message("shipped") == SentOrSkipped(
+        sent_at=NOW, message_id="e1", text="Hi Sam"
+    )
 
 
 def test_the_sellers_own_message_on_a_stock_order_changes_nothing(

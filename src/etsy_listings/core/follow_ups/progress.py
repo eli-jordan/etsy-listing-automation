@@ -14,13 +14,13 @@ from etsy_listings.core.config.follow_ups import (
     FollowUpKind,
     FollowUpsSettings,
 )
-from etsy_listings.core.follow_ups.model import FollowUp, Reply
+from etsy_listings.core.follow_ups.model import FollowUp, Reading, Reply
 
 Group = Literal["to_send", "needs_you", "waiting", "done"]
 StepState = Literal["done", "now", "skipped", "todo"]
-ReplyAction = Literal["read", "confirm", "reply"]
-"""What a reply needs from the seller: reading it themselves (the AI couldn't), confirming an
-unclear reading, or answering a buyer who isn't happy or asked something."""
+ReplyAction = Literal["read"]
+"""What a reply needs from the seller: reading it themselves, when the AI couldn't. Once read, a
+happy reply queues the review request and any other closes the order."""
 
 MAX_READ_ATTEMPTS: Final = 3
 
@@ -30,6 +30,11 @@ SEND_LABELS: Final[dict[FollowUpKind, str]] = {
     "review-request": "Ask for a review",
 }
 _QUOTE_LENGTH: Final = 90
+_NOT_HAPPY: Final[dict[Reading, str]] = {
+    "unhappy": "isn't happy",
+    "question": "asks something",
+    "unclear": "doesn't read as happy",
+}
 
 
 @dataclass(frozen=True)
@@ -192,16 +197,15 @@ def _outcome(f: FollowUp, reply: Reply | None) -> _Standing | None:
 
 
 def _reply_standing(f: FollowUp, reply: Reply) -> _Standing:
+    """A reply that doesn't read as happy closes the order: no review request goes out. The
+    seller answers the buyer on Etsy as with any message."""
     name = f.buyer_first_name or "The buyer"
+    whose = f"{_possessive(name)} reply"
     if reply.reading is None:
         if reply.read_attempts < MAX_READ_ATTEMPTS:
-            return _Standing("waiting", "Reading reply", f"Reading {_possessive(name)} reply")
-        return _Standing("needs_you", f"Read {_possessive(name)} reply", _quote(reply.text), "read")
-    if reply.reading == "unclear":
-        return _Standing("needs_you", f"Is {name} happy?", _quote(reply.text), "confirm")
-    if reply.reading == "question":
-        return _Standing("needs_you", f"{name} asked something", _quote(reply.text), "reply")
-    return _Standing("needs_you", f"{name} isn't happy", _quote(reply.text), "reply")
+            return _Standing("waiting", "Reading reply", f"Reading {whose}")
+        return _Standing("needs_you", f"Read {whose}", _quote(reply.text), "read")
+    return _Standing("done", "Closed", f"{whose} {_NOT_HAPPY[reply.reading]}")
 
 
 def _parcel_standing(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Standing:
@@ -298,6 +302,6 @@ def _review_step(f: FollowUp, settings: FollowUpsSettings) -> Step:
     if _happy(f):
         return Step("review-request", "now", "They're happy")
     reply = open_reply(f)
-    if reply is not None and reply.reading in ("unhappy", "question"):
-        return Step("review-request", "skipped", "Not while unhappy")
+    if reply is not None and reply.reading is not None:
+        return Step("review-request", "skipped", "Not happy")
     return Step("review-request", "todo", "If they're happy")

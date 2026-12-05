@@ -23,7 +23,7 @@ _GROUP: Final[dict[FollowUpGroup, Group]] = {
     "waiting": "waiting",
     "done": "done",
 }
-_QUIET_ENDINGS: Final = frozenset({"Cancelled", "No reply", "No delivery reported"})
+_QUIET_ENDINGS: Final = frozenset({"Cancelled", "Closed", "No reply", "No delivery reported"})
 
 
 @dataclass(frozen=True)
@@ -37,8 +37,8 @@ class FollowUpStatus:
 
 
 def follow_up_status(v: FollowUpView) -> FollowUpStatus:
-    """A message due or a reply to answer needs the seller; a buyer who isn't happy shows as a
-    warning, and an ending nobody wanted stays grey."""
+    """A message due or a reply to read needs the seller, and an ending without a review request
+    stays grey."""
     shown = v.progress
     group = _GROUP[shown.group]
     return FollowUpStatus(group, _tone(v, group), shown.label, shown.next)
@@ -47,8 +47,7 @@ def follow_up_status(v: FollowUpView) -> FollowUpStatus:
 def _tone(v: FollowUpView, group: Group) -> Tone:
     shown = v.progress
     if group == "needs_you":
-        reading = v.reply.reading if v.reply is not None else None
-        return "warn" if shown.reply_action == "reply" and reading == "unhappy" else "accent"
+        return "accent"
     if group == "waiting":
         return "busy" if shown.label == "Reading reply" else "neutral"
     return "neutral" if shown.label in _QUIET_ENDINGS else "ok"

@@ -214,25 +214,24 @@ describe("OrdersPage", () => {
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
-  it("asks for an answer to a buyer who isn't happy, right in the row", async () => {
-    const handled = vi.spyOn(followUpsApi, "markHandled").mockResolvedValue({} as never);
+  it("asks whether a reply the app couldn't read is happy, right in the row", async () => {
+    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue({} as never);
     vi.mocked(ordersApi.listOrders).mockResolvedValue({
       ...LIST,
       orders: [
         {
           ...REGULAR,
-          label: "Meagan isn't happy",
+          label: "Read Meagan's reply",
           next: "“The sleeves are too short”",
-          follow_up: { due: null, message: null, conversation_id: null, reply_action: "reply" },
+          follow_up: { due: null, message: null, conversation_id: null, reply_action: "read" },
         },
       ],
     });
     renderPage();
 
-    expect(await screen.findByText("Answer Meagan")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Reply on Etsy" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Handled" }));
-    expect(handled).toHaveBeenCalledWith(4238047463);
+    expect(await screen.findByText("Is Meagan happy?")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "They're happy" }));
+    expect(read).toHaveBeenCalledWith(4238047463, "happy");
   });
 
   it("presses a custom order's Next card button from the row", async () => {

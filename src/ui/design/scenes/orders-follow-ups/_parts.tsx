@@ -2,7 +2,6 @@
 // the follow-up Next card and a plain timeline.
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { ChatCircleTextIcon } from "@phosphor-icons/react/dist/csr/ChatCircleText";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
@@ -307,10 +306,11 @@ export function FollowUpNext({ row, phone = false }: { row: FollowUpRow; phone?:
   }
   const reply = row.reply;
   return (
-    <section className="ox-next ofu-next-card ofu-next-card--needs" aria-label="Next step">
+    <section className="ox-next ofu-next-card" aria-label="Next step">
       <div>
-        <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">Answer {name}</h2>
+        <span className="ox-next__eyebrow">Follow-ups</span>
+        <h2 className="ox-next__title">Closed</h2>
+        <p className="ox-next__body">{name}'s reply isn't happy, so no review request goes out.</p>
       </div>
       {reply && (
         <figure className="fu-quote">
@@ -322,19 +322,6 @@ export function FollowUpNext({ row, phone = false }: { row: FollowUpRow; phone?:
           </figcaption>
         </figure>
       )}
-      <p className="ox-next__body">
-        No review request goes to a buyer who isn't happy. Sort it out with {name}, then mark it handled.
-      </p>
-      <div className="ox-next__actions">
-        <button type="button" className="btn btn-primary">
-          <ChatCircleTextIcon aria-hidden="true" />
-          Reply on Etsy
-        </button>
-        <button type="button" className="btn btn-secondary">
-          <CheckIcon aria-hidden="true" />
-          Handled
-        </button>
-      </div>
       <div className="ofu-quiet">
         <span className="co-muted co-small">Read it wrong?</span>
         <button type="button" className="btn btn-ghost btn-sm">

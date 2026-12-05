@@ -177,20 +177,18 @@ def test_the_sellers_reading_wins_over_the_ais(workspace: Workspace, store: Foll
     assert (reply.reading, reply.read_by) == ("happy", "seller")
 
 
-def test_reading_or_handling_without_a_reply_is_refused(
-    workspace: Workspace, store: FollowUpStore
-) -> None:
+def test_reading_without_a_reply_is_refused(workspace: Workspace, store: FollowUpStore) -> None:
     with pytest.raises(FollowUpRefusedError):
         actions.read_as(workspace, RECEIPT, "happy")
-    with pytest.raises(FollowUpRefusedError):
-        actions.handled(workspace, RECEIPT, at=NOW)
 
 
 def test_a_message_is_marked_sent_once(workspace: Workspace, store: FollowUpStore) -> None:
-    actions.mark_sent(workspace, RECEIPT, "shipped", at=NOW, message_id="e1")
-    actions.mark_sent(workspace, RECEIPT, "shipped", at=NOW + timedelta(hours=1), message_id="e2")
+    first = SentOrSkipped(sent_at=NOW, message_id="e1", text="On its way")
+    actions.mark_sent(workspace, RECEIPT, "shipped", first)
+    later = SentOrSkipped(sent_at=NOW + timedelta(hours=1), message_id="e2", text="Again")
+    actions.mark_sent(workspace, RECEIPT, "shipped", later)
 
-    assert store.require(RECEIPT).message("shipped") == SentOrSkipped(sent_at=NOW, message_id="e1")
+    assert store.require(RECEIPT).message("shipped") == first
 
 
 def test_a_skip_can_be_undone_but_a_sent_message_cant_be_skipped(

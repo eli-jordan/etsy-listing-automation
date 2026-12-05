@@ -5961,9 +5961,75 @@
             ],
             "title": "Detail"
           },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "read_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ai",
+                  "seller"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "happy",
+                  "unhappy",
+                  "question",
+                  "unclear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
           "title": {
-            "title": "Title",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
           },
           "who": {
             "enum": [
@@ -5979,7 +6045,11 @@
           "at",
           "who",
           "title",
-          "detail"
+          "detail",
+          "message",
+          "reading",
+          "read_by",
+          "kind"
         ],
         "title": "FollowUpEvent",
         "type": "object"
@@ -6420,11 +6490,7 @@
           "reply_action": {
             "anyOf": [
               {
-                "enum": [
-                  "read",
-                  "confirm",
-                  "reply"
-                ],
+                "const": "read",
                 "type": "string"
               },
               {
@@ -9621,11 +9687,7 @@
           "reply_action": {
             "anyOf": [
               {
-                "enum": [
-                  "read",
-                  "confirm",
-                  "reply"
-                ],
+                "const": "read",
                 "type": "string"
               },
               {
@@ -19831,62 +19893,9 @@
         ]
       }
     },
-    "/api/follow-ups/{receipt}/handled": {
-      "post": {
-        "description": "The seller answered the buyer themselves.",
-        "operationId": "handled_api_follow_ups__receipt__handled_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpRow"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The app doesn't follow up that order"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the reason"
-          }
-        },
-        "summary": "Handled",
-        "tags": [
-          "follow-ups"
-        ]
-      }
-    },
     "/api/follow-ups/{receipt}/reading": {
       "post": {
-        "description": "The seller's reading of the buyer's reply; *happy* queues the review request.",
+        "description": "The seller's reading of the buyer's reply: *happy* queues the review request, and any\nother closes the order.",
         "operationId": "read_as_api_follow_ups__receipt__reading_post",
         "parameters": [
           {
@@ -19949,7 +19958,7 @@
     },
     "/api/follow-ups/{receipt}/sent": {
       "post": {
-        "description": "**Mark as sent**: the seller sent it some other way than through the extension.",
+        "description": "**Mark as sent**: the seller sent it some other way than through the extension. The\ntimeline keeps the message as drafted now.",
         "operationId": "mark_sent_api_follow_ups__receipt__sent_post",
         "parameters": [
           {

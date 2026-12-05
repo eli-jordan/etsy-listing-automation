@@ -1,32 +1,34 @@
-"""A follow-up's timeline, oldest first, as a regular order's page shows it: the order, its
-parcel, each message, the buyer's replies and review (order follow-ups spec, *Order page*)."""
+"""A follow-up's timeline, oldest first, as the order page shows it: the order, its parcel,
+each message as it went out, the buyer's replies with how they read, and the review (order
+follow-ups spec, *Order page*)."""
 
 from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final, Literal
+from typing import Literal
 
-from etsy_listings.core.config.follow_ups import FOLLOW_UP_KINDS, FOLLOW_UP_TITLES
-from etsy_listings.core.follow_ups.model import FollowUp, Item, Reply
+from etsy_listings.core.config.follow_ups import FOLLOW_UP_KINDS, FOLLOW_UP_TITLES, FollowUpKind
+from etsy_listings.core.follow_ups.model import FollowUp, Item, ReadBy, Reading, Reply
 
 Who = Literal["buyer", "you", "app"]
-
-_READINGS: Final = {
-    "happy": "Reads as happy",
-    "unhappy": "Reads as not happy",
-    "question": "Reads as a question",
-    "unclear": "Reads as unclear",
-}
 
 
 @dataclass(frozen=True)
 class HistoryEntry:
     at: datetime
     who: Who
-    title: str
+    title: str | None
+    """What happened; ``None`` on a message shown with its words."""
     detail: str | None = None
+    message: str | None = None
+    """What the seller sent or the buyer wrote."""
+    reading: Reading | None = None
+    """How a reply to the check-in reads: only a happy one leads to a review request."""
+    read_by: ReadBy | None = None
+    kind: FollowUpKind | None = None
+    """Which message the seller sent."""
 
 
 def history(f: FollowUp) -> list[HistoryEntry]:
@@ -51,17 +53,28 @@ def _parcel(f: FollowUp) -> Iterator[HistoryEntry]:
 
 
 def _messages(f: FollowUp) -> Iterator[HistoryEntry]:
+    """A message sent before the app kept its words shows as sent, without them."""
     for kind in FOLLOW_UP_KINDS:
-        sent = f.message(kind).sent_at
-        if sent is not None:
-            yield HistoryEntry(sent, "you", f"{FOLLOW_UP_TITLES[kind]} message sent")
+        state = f.message(kind)
+        if state.sent_at is None:
+            continue
+        title = FOLLOW_UP_TITLES[kind]
+        if state.text is None:
+            yield HistoryEntry(state.sent_at, "you", f"{title} message sent", kind=kind)
+        else:
+            yield HistoryEntry(state.sent_at, "you", None, message=state.text, kind=kind)
 
 
 def _reply(reply: Reply) -> HistoryEntry:
-    detail = _READINGS[reply.reading] if reply.reading else None
-    if detail and reply.note:
-        detail = f"{detail}: {reply.note}"
-    return HistoryEntry(reply.at, "buyer", f"“{reply.text}”", detail)
+    return HistoryEntry(
+        reply.at,
+        "buyer",
+        None,
+        reply.note,
+        message=reply.text,
+        reading=reply.reading,
+        read_by=reply.read_by,
+    )
 
 
 def _endings(f: FollowUp) -> Iterator[HistoryEntry]:

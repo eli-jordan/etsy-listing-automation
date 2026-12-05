@@ -138,28 +138,43 @@ def test_a_happy_reply_has_the_review_request_due() -> None:
 
 
 @pytest.mark.parametrize(
-    ("reading", "label", "action"),
+    ("reading", "next_line"),
     [
-        ("unhappy", "Sam isn't happy", "reply"),
-        ("question", "Sam asked something", "reply"),
-        ("unclear", "Is Sam happy?", "confirm"),
+        ("unhappy", "Sam's reply isn't happy"),
+        ("question", "Sam's reply asks something"),
+        ("unclear", "Sam's reply doesn't read as happy"),
     ],
 )
-def test_a_reply_that_isnt_happy_needs_the_seller(reading: str, label: str, action: str) -> None:
+def test_a_reply_that_isnt_happy_closes_the_order(reading: str, next_line: str) -> None:
     shown = progress(_checked_in(_reply(reading=reading)), SETTINGS, REPLIED)
 
-    assert (shown.group, shown.label, shown.reply_action, shown.due) == (
-        "needs_you",
-        label,
-        action,
+    assert (shown.group, shown.label, shown.next, shown.reply_action, shown.due) == (
+        "done",
+        "Closed",
+        next_line,
+        None,
         None,
     )
+    assert (shown.steps[2].state, shown.steps[2].note) == ("skipped", "Not happy")
 
 
-def test_an_unhappy_buyer_is_never_asked_for_a_review() -> None:
-    shown = progress(_checked_in(_reply(reading="unhappy")), SETTINGS, REPLIED)
+def test_a_closed_order_whose_buyer_writes_happily_again_asks_for_a_review() -> None:
+    closed = _checked_in(_reply(reading="unhappy"))
+    again = closed.model_copy(
+        update={
+            "replies": [
+                *closed.replies,
+                Reply(
+                    message_id="m2",
+                    text="Sorted, love it",
+                    at=REPLIED + timedelta(hours=2),
+                    reading="happy",
+                ),
+            ]
+        }
+    )
 
-    assert (shown.steps[2].state, shown.steps[2].note) == ("skipped", "Not while unhappy")
+    assert progress(again, SETTINGS, REPLIED + timedelta(hours=2)).due == "review-request"
 
 
 def test_a_handled_reply_is_done_until_the_buyer_writes_again() -> None:
@@ -288,9 +303,9 @@ def test_a_buyer_named_with_an_s_gets_a_plain_apostrophe() -> None:
             "Sam is happy and hasn't reviewed yet",
         ),
         (
-            _checked_in(_reply("x " * 80, reading="unhappy")),
+            _checked_in(_reply("x " * 80, read_attempts=MAX_READ_ATTEMPTS)),
             REPLIED,
-            "Sam isn't happy",
+            "Read Sam's reply",
             "“" + ("x " * 45).strip()[:89].rstrip() + "…”",
         ),
         (

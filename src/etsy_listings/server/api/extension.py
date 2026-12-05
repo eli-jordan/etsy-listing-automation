@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Final
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, Request, UploadFile
@@ -44,6 +44,7 @@ from etsy_listings.core.application.orders.proofs import (
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, FollowUpKind, as_follow_up_kind
+from etsy_listings.core.follow_ups.model import SentOrSkipped
 from etsy_listings.core.follow_ups.progress import Group as FollowUpGroup
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders import OrderStore
@@ -181,12 +182,7 @@ _CHIP_GROUP: dict[FollowUpGroup, Group] = {
     "done": "done",
 }
 
-_REPLY_ACTION: dict[str, str] = {
-    "happy": "The review request is ready to send.",
-    "unhappy": "Reply to them yourself, then mark it handled in the app.",
-    "question": "Answer them yourself, then mark it handled in the app.",
-    "unclear": "Say in the app whether they're happy.",
-}
+_READ_IT: Final = "The app couldn't read it: say in the app whether they're happy."
 
 
 def _follow_up_order(followed: FollowUpPanel) -> ExtensionOrder:
@@ -215,7 +211,7 @@ def _follow_up_order(followed: FollowUpPanel) -> ExtensionOrder:
             message_id=reply.message_id,
             text=reply.text,
             classification=reply.reading,
-            action=_REPLY_ACTION.get(reply.reading or ""),
+            action=_READ_IT,
         )
         if reply
         else None,
@@ -311,9 +307,8 @@ def message_sent(request: Request, body: SentReport) -> Sent:
     workspace = app_state.workspace(request)
     follow_kind = as_follow_up_kind(body.kind)
     if follow_kind is not None:
-        follow_up_actions.mark_sent(
-            workspace, body.receipt, follow_kind, at=body.at or _now(), message_id=body.message_id
-        )
+        sent = SentOrSkipped(sent_at=body.at or _now(), message_id=body.message_id, text=body.text)
+        follow_up_actions.mark_sent(workspace, body.receipt, follow_kind, sent)
         return Sent(status=None, proof=None, duplicate=False)
     if OrderStore(workspace).load(body.receipt) is None:
         if FollowUpStore(workspace).load(body.receipt) is None:

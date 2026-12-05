@@ -145,12 +145,6 @@
   margin-top: calc(-1 * var(--space-1));
 }
 
-/* A regular order's timeline is short: it starts at the top rather than sitting at the
-   bottom like a custom order's conversation. */
-.fu-tl-scroll > .ox-tl {
-  margin-top: 0;
-}
-
 .fu-items {
   display: grid;
   gap: var(--space-4);

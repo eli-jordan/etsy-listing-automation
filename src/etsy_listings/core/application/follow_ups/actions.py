@@ -1,8 +1,7 @@
-"""What the seller does to a follow-up, from the Follow-ups page or by sending on Etsy."""
+"""What the seller does to a follow-up, from the order page or by sending on Etsy."""
 
 from __future__ import annotations
 
-from datetime import datetime
 from functools import partial
 
 from etsy_listings.core.config.follow_ups import FollowUpKind
@@ -16,24 +15,17 @@ class FollowUpRefusedError(RefusedError): ...
 
 
 def mark_sent(
-    workspace: Workspace,
-    receipt: int,
-    kind: FollowUpKind,
-    *,
-    at: datetime,
-    message_id: str | None = None,
+    workspace: Workspace, receipt: int, kind: FollowUpKind, sent: SentOrSkipped
 ) -> FollowUp:
     """The message went out: the extension saw the seller press Send, or the seller says so.
     Sent once; a second report of the same message changes nothing."""
-    return FollowUpStore(workspace).update(
-        receipt, partial(_sent, kind=kind, at=at, message_id=message_id)
-    )
+    return FollowUpStore(workspace).update(receipt, partial(_sent, kind=kind, sent=sent))
 
 
-def _sent(f: FollowUp, *, kind: FollowUpKind, at: datetime, message_id: str | None) -> FollowUp:
+def _sent(f: FollowUp, *, kind: FollowUpKind, sent: SentOrSkipped) -> FollowUp:
     if f.message(kind).sent_at is not None:
         return f
-    return f.with_message(kind, SentOrSkipped(sent_at=at, message_id=message_id))
+    return f.with_message(kind, sent)
 
 
 def skip(workspace: Workspace, receipt: int, kind: FollowUpKind) -> FollowUp:
@@ -68,15 +60,3 @@ def _read_as(f: FollowUp, *, reading: Reading) -> FollowUp:
         raise FollowUpRefusedError("The buyer hasn't replied yet.")
     read = reply.model_copy(update={"reading": reading, "read_by": "seller", "read_error": None})
     return f.model_copy(update={"replies": [*f.replies[:-1], read], "handled_at": None})
-
-
-def handled(workspace: Workspace, receipt: int, *, at: datetime) -> FollowUp:
-    """The seller dealt with a reply that needed them; the order is done unless the buyer writes
-    again."""
-    return FollowUpStore(workspace).update(receipt, partial(_handled, at=at))
-
-
-def _handled(f: FollowUp, *, at: datetime) -> FollowUp:
-    if f.latest_reply is None:
-        raise FollowUpRefusedError("The buyer hasn't replied yet.")
-    return f.model_copy(update={"handled_at": at})

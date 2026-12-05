@@ -1,27 +1,21 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { ChatCircleTextIcon } from "@phosphor-icons/react/dist/csr/ChatCircleText";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
-import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import {
-  markHandled,
   markSent,
   readAs,
   skipMessage,
   unskipMessage,
-  type FollowUpEvent,
   type FollowUpKind,
   type FollowUpRow,
 } from "../../api/followUps";
 import { copyText } from "../../clipboard";
-import { dayHeading, timeOfDay } from "../orders/orderText";
 import { announceOrdersChanged } from "../orders/useOrderList";
 import { dueTitle, READING_LABEL, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy } from "./send";
@@ -121,7 +115,7 @@ export function FollowUpNext({
   let body;
   if (row.due && row.message)
     body = <DueMessage row={row} kind={row.due} message={row.message} phone={phone} />;
-  else if (row.reply_action && row.reply) body = <ReplyNeeds row={row} phone={phone} />;
+  else if (row.reply_action && row.reply) body = <ReplyNeeds row={row} />;
   else body = <Standing row={row} />;
   return (
     <section
@@ -221,76 +215,65 @@ function DueMessage({
   );
 }
 
-function ReplyNeeds({ row, phone }: { row: FollowUpRow; phone: boolean }) {
+/** A reply the app couldn't read: the seller says whether the buyer is happy. */
+function ReplyNeeds({ row }: { row: FollowUpRow }) {
   const reply = row.reply;
   if (!reply) return null;
   const name = who(row);
-  const answer = row.reply_action === "reply";
   return (
     <>
       <div>
         <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">{answer ? `Answer ${name}` : `Is ${name} happy?`}</h2>
+        <h2 className="ox-next__title">Is {name} happy?</h2>
       </div>
       <figure className="fu-quote">
         <blockquote>“{reply.text}”</blockquote>
+        <figcaption className="co-small co-muted">
+          {reply.read_error
+            ? `Couldn't read it automatically: ${reply.read_error}`
+            : "Not read yet"}
+        </figcaption>
+      </figure>
+      <p className="ox-next__body">
+        A happy buyer gets the review request; otherwise the order closes.
+      </p>
+      <div className="ox-next__actions">
+        <Act look="primary" icon={SmileyIcon} action={() => readAs(row.receipt, "happy")}>
+          They're happy
+        </Act>
+        <Act look="secondary" icon={SmileySadIcon} action={() => readAs(row.receipt, "unhappy")}>
+          Not happy
+        </Act>
+      </div>
+    </>
+  );
+}
+
+/** A reply that didn't read as happy closed the order: what they said and how it read, and
+ * the seller's way to say they're happy after all. */
+function ClosedReply({ row }: { row: FollowUpRow }) {
+  const reply = row.reply;
+  if (row.label !== "Closed" || !reply?.reading) return null;
+  return (
+    <>
+      <figure className="fu-quote">
+        <blockquote>“{reply.text}”</blockquote>
         <figcaption className="co-small">
-          {reply.reading ? (
-            <>
-              <span className="co-muted">
-                {reply.read_by === "seller" ? "You read it as " : "Reads as "}
-              </span>
-              <strong>{READING_LABEL[reply.reading]}</strong>
-              {reply.note && reply.read_by === "ai" && (
-                <span className="co-muted"> · {reply.note}</span>
-              )}
-            </>
-          ) : (
-            <span className="co-muted">
-              {reply.read_error
-                ? `Couldn't read it automatically: ${reply.read_error}`
-                : "Not read yet"}
-            </span>
+          <span className="co-muted">
+            {reply.read_by === "seller" ? "You read it as " : "Reads as "}
+          </span>
+          <strong>{READING_LABEL[reply.reading]}</strong>
+          {reply.note && reply.read_by === "ai" && (
+            <span className="co-muted"> · {reply.note}</span>
           )}
         </figcaption>
       </figure>
-      {answer ? (
-        <>
-          <p className="ox-next__body">
-            No review request goes to a buyer who isn't happy. Sort it out with {name}, then mark it
-            handled.
-          </p>
-          <div className="ox-next__actions">
-            <a
-              className="btn btn-primary"
-              href={etsyAppUrl(row.receipt, phone ? row.conversation_id : null)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ChatCircleTextIcon aria-hidden="true" />
-              Reply on Etsy
-            </a>
-            <Act look="secondary" icon={CheckIcon} action={() => markHandled(row.receipt)}>
-              Handled
-            </Act>
-          </div>
-          <div className="fu-quiet">
-            <span className="co-muted co-small">Read it wrong?</span>
-            <Act look="quiet" icon={SmileyIcon} action={() => readAs(row.receipt, "happy")}>
-              They're happy after all
-            </Act>
-          </div>
-        </>
-      ) : (
-        <div className="ox-next__actions">
-          <Act look="primary" icon={SmileyIcon} action={() => readAs(row.receipt, "happy")}>
-            They're happy
-          </Act>
-          <Act look="secondary" icon={SmileySadIcon} action={() => readAs(row.receipt, "unhappy")}>
-            Not happy
-          </Act>
-        </div>
-      )}
+      <div className="fu-quiet">
+        <span className="co-muted co-small">Read it wrong?</span>
+        <Act look="quiet" icon={SmileyIcon} action={() => readAs(row.receipt, "happy")}>
+          They're happy after all
+        </Act>
+      </div>
     </>
   );
 }
@@ -314,6 +297,7 @@ function Standing({ row }: { row: FollowUpRow }) {
           )}
         </p>
       </div>
+      <ClosedReply row={row} />
       {row.review?.text && (
         <figure className="fu-quote">
           <blockquote>“{row.review.text}”</blockquote>
@@ -338,58 +322,6 @@ function Standing({ row }: { row: FollowUpRow }) {
           )}
         </div>
       )}
-    </>
-  );
-}
-
-function WhoIcon({ row, event }: { row: FollowUpRow; event: FollowUpEvent }) {
-  if (event.who === "you") return <StorefrontIcon aria-hidden="true" />;
-  if (event.who === "app") return <RobotIcon aria-hidden="true" />;
-  return <>{who(row)[0]}</>;
-}
-
-function whoName(row: FollowUpRow, event: FollowUpEvent): string {
-  if (event.who === "you") return "You";
-  if (event.who === "app") return "App";
-  return who(row);
-}
-
-/** A regular order's timeline, newest at the bottom like the custom order's. */
-export function FollowUpTimeline({ row }: { row: FollowUpRow }) {
-  const days = [...new Set(row.events.map((e) => dayHeading(e.at)))];
-  return (
-    <>
-      <div className="ox-tl-bar">
-        <h2>Timeline</h2>
-      </div>
-      <div className="ox-tl-scroll fu-tl-scroll">
-        <ol className="ox-tl">
-          {days.map((day) => (
-            <li key={day} className="ox-tl__day">
-              <span className="ox-tl__date">{day}</span>
-              <ol>
-                {row.events
-                  .filter((e) => dayHeading(e.at) === day)
-                  .map((e) => (
-                    <li key={`${e.at}-${e.title}`} className={`ox-tl__item ox-tl__item--${e.who}`}>
-                      <span className="ox-tl__icon">
-                        <WhoIcon row={row} event={e} />
-                      </span>
-                      <div className="ox-tl__body">
-                        <div className="ox-tl__head">
-                          <span className="ox-tl__who">{whoName(row, e)}</span>
-                          <span className="co-muted co-num">{timeOfDay(e.at)}</span>
-                        </div>
-                        <p className="ox-tl__title">{e.title}</p>
-                        {e.detail && <p className="ox-tl__detail">{e.detail}</p>}
-                      </div>
-                    </li>
-                  ))}
-              </ol>
-            </li>
-          ))}
-        </ol>
-      </div>
     </>
   );
 }

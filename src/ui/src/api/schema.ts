@@ -1275,26 +1275,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/follow-ups/{receipt}/handled": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Handled
-     * @description The seller answered the buyer themselves.
-     */
-    post: operations["handled_api_follow_ups__receipt__handled_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/follow-ups/{receipt}/reading": {
     parameters: {
       query?: never;
@@ -1306,7 +1286,8 @@ export interface paths {
     put?: never;
     /**
      * Read As
-     * @description The seller's reading of the buyer's reply; *happy* queues the review request.
+     * @description The seller's reading of the buyer's reply: *happy* queues the review request, and any
+     *     other closes the order.
      */
     post: operations["read_as_api_follow_ups__receipt__reading_post"];
     delete?: never;
@@ -1326,7 +1307,8 @@ export interface paths {
     put?: never;
     /**
      * Mark Sent
-     * @description **Mark as sent**: the seller sent it some other way than through the extension.
+     * @description **Mark as sent**: the seller sent it some other way than through the extension. The
+     *     timeline keeps the message as drafted now.
      */
     post: operations["mark_sent_api_follow_ups__receipt__sent_post"];
     delete?: never;
@@ -6190,8 +6172,16 @@ export interface components {
       at: string;
       /** Detail */
       detail: string | null;
+      /** Kind */
+      kind: ("shipped" | "delivered" | "review-request") | null;
+      /** Message */
+      message: string | null;
+      /** Read By */
+      read_by: ("ai" | "seller") | null;
+      /** Reading */
+      reading: ("happy" | "unhappy" | "question" | "unclear") | null;
       /** Title */
-      title: string;
+      title: string | null;
       /**
        * Who
        * @enum {string}
@@ -6336,7 +6326,7 @@ export interface components {
       receipt: number;
       reply: components["schemas"]["FollowUpReply"] | null;
       /** Reply Action */
-      reply_action: ("read" | "confirm" | "reply") | null;
+      reply_action: "read" | null;
       review: components["schemas"]["FollowUpReview"] | null;
       /** Ship By */
       ship_by: string | null;
@@ -7722,7 +7712,7 @@ export interface components {
       /** Message */
       message: string | null;
       /** Reply Action */
-      reply_action: ("read" | "confirm" | "reply") | null;
+      reply_action: "read" | null;
     };
     /** OrderList */
     OrderList: {
@@ -13162,46 +13152,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  handled_api_follow_ups__receipt__handled_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        receipt: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["FollowUpRow"];
-        };
-      };
-      /** @description The app doesn't follow up that order */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Refused, with the reason */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

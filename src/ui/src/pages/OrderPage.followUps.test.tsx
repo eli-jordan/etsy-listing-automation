@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
-import type { FollowUpRow, FollowUpStep } from "../api/followUps";
+import type { FollowUpEvent, FollowUpRow, FollowUpStep } from "../api/followUps";
 import * as ordersApi from "../api/orders";
 import { NOW, orderPage } from "../test/orders";
 import { onPhone } from "../test/touch";
@@ -13,6 +13,18 @@ import { OrderPage } from "./OrderPage";
  * custom order whose follow-ups take the Next card's place. */
 
 const RECEIPT = 4238047463;
+
+function event(fields: Partial<FollowUpEvent> & Pick<FollowUpEvent, "at" | "who">): FollowUpEvent {
+  return {
+    title: null,
+    detail: null,
+    message: null,
+    reading: null,
+    read_by: null,
+    kind: null,
+    ...fields,
+  };
+}
 
 function steps(states: [FollowUpStep["state"], FollowUpStep["state"], FollowUpStep["state"]]) {
   return [
@@ -66,8 +78,8 @@ function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
     review: null,
     steps: steps(["now", "todo", "todo"]),
     events: [
-      { at: "2026-11-18T23:09:14Z", who: "buyer", title: "Ordered", detail: "Crimson · M" },
-      { at: "2026-12-02T13:00:00Z", who: "app", title: "Shipped with UPS", detail: "1Z999" },
+      event({ at: "2026-11-18T23:09:14Z", who: "buyer", title: "Ordered", detail: "Crimson · M" }),
+      event({ at: "2026-12-02T13:00:00Z", who: "app", title: "Shipped with UPS", detail: "1Z999" }),
     ],
     ...overrides,
   };
@@ -82,15 +94,16 @@ const REPLY: NonNullable<FollowUpRow["reply"]> = {
   read_error: null,
 };
 
-const UNHAPPY = followUp({
-  group: "needs_you",
-  label: "Meagan isn't happy",
-  tone: "warn",
+const CLOSED = followUp({
+  group: "done",
+  label: "Closed",
+  tone: "neutral",
+  next: "Meagan's reply isn't happy",
   due: null,
   due_since: null,
   message: null,
   reply: REPLY,
-  reply_action: "reply",
+  reply_action: null,
   steps: steps(["done", "done", "skipped"]),
 });
 
@@ -189,34 +202,65 @@ describe("a regular order", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("It wasn't skipped.");
   });
 
-  it("asks the seller to answer a buyer who isn't happy", async () => {
-    const handled = vi.spyOn(followUpsApi, "markHandled").mockResolvedValue(UNHAPPY);
-    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(UNHAPPY);
-    renderOrder(UNHAPPY);
+  it("closes the order after a reply that isn't happy, and takes the seller's word over it", async () => {
+    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(CLOSED);
+    renderOrder(CLOSED);
 
-    expect(await screen.findByRole("heading", { name: "Answer Meagan" })).toBeInTheDocument();
-    expect(screen.getByText("“The sleeves are too short”")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Reply on Etsy" })).toHaveAttribute(
-      "href",
-      expect.stringContaining("order_id=4238047463"),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Handled" }));
-    expect(handled).toHaveBeenCalledWith(RECEIPT);
+    expect(await screen.findByRole("heading", { name: "Closed" })).toBeInTheDocument();
+    const next = screen.getByRole("region", { name: "Next step" });
+    expect(within(next).getByText("“The sleeves are too short”")).toBeInTheDocument();
+    expect(within(next).getByText("Not happy")).toBeInTheDocument();
+    expect(within(next).queryByRole("link", { name: "Reply on Etsy" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "They're happy after all" }));
     expect(read).toHaveBeenCalledWith(RECEIPT, "happy");
   });
 
-  it("asks whether an unclear reply is happy", async () => {
-    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(UNHAPPY);
+  it("asks whether a reply the app couldn't read is happy", async () => {
+    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(CLOSED);
     renderOrder({
-      ...UNHAPPY,
-      reply_action: "confirm",
-      reply: { ...REPLY, reading: "unclear" },
+      ...CLOSED,
+      group: "needs_you",
+      label: "Read Meagan's reply",
+      reply_action: "read",
+      reply: { ...REPLY, reading: null, read_by: null, note: null, read_error: "no provider" },
     });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Not happy" }));
+    expect(await screen.findByRole("heading", { name: "Is Meagan happy?" })).toBeInTheDocument();
+    expect(screen.getByText(/no provider/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Not happy" }));
 
     expect(read).toHaveBeenCalledWith(RECEIPT, "unhappy");
+  });
+
+  it("shows the messages and replies in the timeline, each reply with how it reads", async () => {
+    renderOrder(
+      followUp({
+        events: [
+          event({ at: "2026-11-18T23:09:14Z", who: "buyer", title: "Ordered" }),
+          event({
+            at: "2026-12-02T13:30:00Z",
+            who: "you",
+            kind: "shipped",
+            message: "Hi Meagan, it's on its way",
+          }),
+          event({
+            at: "2026-12-05T09:00:00Z",
+            who: "buyer",
+            message: "Love it, thanks!",
+            reading: "happy",
+            read_by: "ai",
+            detail: "says they love it",
+          }),
+        ],
+      }),
+    );
+
+    const timeline = await screen.findByTestId("timeline-scroll");
+    expect(within(timeline).getByText("Hi Meagan, it's on its way")).toHaveClass("ox-tl__msg");
+    expect(within(timeline).getByText("Shipped note")).toHaveClass("tag");
+    expect(within(timeline).getByText("Love it, thanks!")).toHaveClass("ox-tl__msg");
+    expect(within(timeline).getByText("Happy")).toHaveClass("ox-chip");
+    expect(within(timeline).getByText("→ Ask for a review")).toBeInTheDocument();
   });
 
   it("shows where a finished order stands, its review and an undo for a skip", async () => {
@@ -302,9 +346,7 @@ describe("a custom order", () => {
     renderOrder(
       followUp({
         custom: true,
-        events: [
-          { at: "2026-12-02T13:30:00Z", who: "you", title: "Shipped message sent", detail: null },
-        ],
+        events: [event({ at: "2026-12-02T13:30:00Z", who: "you", title: "Shipped message sent" })],
       }),
     );
 
@@ -324,6 +366,65 @@ describe("a custom order", () => {
     ]);
     expect(screen.getByText("Shipped message sent")).toBeInTheDocument();
     expect(screen.getAllByText("Send shipped note")[0]).toHaveClass("co-state");
+  });
+
+  it("shows the shipped note and the reply's reading once, beside the messages Etsy captured", async () => {
+    const captured = (
+      id: string,
+      kind: "seller_message" | "buyer_message",
+      message: string,
+      at: string,
+    ) => ({
+      id,
+      at,
+      kind,
+      who: kind === "seller_message" ? "You" : "Meagan",
+      icon: kind === "seller_message" ? ("seller" as const) : ("buyer" as const),
+      message,
+      at_checkout: false,
+      hidden: false,
+      versions: [],
+      photos: [],
+      reading: null,
+    });
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(
+      orderPage(
+        { receipt: RECEIPT, status: "shipped" },
+        {
+          entries: [
+            captured("e1", "seller_message", "Hi Meagan,  it's on its way", "2026-12-02T13:31:00Z"),
+            captured("e2", "buyer_message", "The sleeves are too short", "2026-12-05T09:00:00Z"),
+          ],
+        },
+      ),
+    );
+    renderOrder(
+      followUp({
+        ...CLOSED,
+        custom: true,
+        events: [
+          event({
+            at: "2026-12-02T13:30:00Z",
+            who: "you",
+            kind: "shipped",
+            message: "Hi Meagan, it's on its way",
+          }),
+          event({
+            at: "2026-12-05T09:00:00Z",
+            who: "buyer",
+            message: "The sleeves are too short",
+            reading: "unhappy",
+            read_by: "ai",
+          }),
+        ],
+      }),
+    );
+
+    const timeline = await screen.findByTestId("timeline-scroll");
+    expect(within(timeline).getAllByText(/it's on its way/)).toHaveLength(1);
+    expect(within(timeline).getByText("Shipped note")).toHaveClass("tag");
+    expect(within(timeline).getAllByText("The sleeves are too short")).toHaveLength(1);
+    expect(within(timeline).getByText("→ Order closed, no review request")).toBeInTheDocument();
   });
 
   it("is shown as a custom order when follow-ups don't know it yet", async () => {

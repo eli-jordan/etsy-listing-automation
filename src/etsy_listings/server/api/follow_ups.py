@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.listing import follow_up_status
-from etsy_listings.core.application.follow_ups.messages import product_name, sample_values
+from etsy_listings.core.application.follow_ups.messages import draft, product_name, sample_values
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
@@ -23,7 +23,7 @@ from etsy_listings.core.config.follow_ups import (
     default_follow_up_text,
 )
 from etsy_listings.core.follow_ups.history import Who, history
-from etsy_listings.core.follow_ups.model import ReadBy, Reading
+from etsy_listings.core.follow_ups.model import ReadBy, Reading, SentOrSkipped
 from etsy_listings.core.follow_ups.progress import Group, ReplyAction, StepState
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.presentation import Tone
@@ -78,8 +78,16 @@ class FollowUpItem(BaseModel):
 class FollowUpEvent(BaseModel):
     at: datetime
     who: Who
-    title: str
+    title: str | None
+    """What happened; ``None`` on a message shown with its words."""
     detail: str | None
+    message: str | None
+    """What the seller sent or the buyer wrote."""
+    reading: Reading | None
+    """How a reply to the check-in reads."""
+    read_by: ReadBy | None
+    kind: FollowUpKind | None
+    """Which message the seller sent."""
 
 
 class FollowUpRow(BaseModel):
@@ -169,8 +177,12 @@ def get_follow_up(request: Request, receipt: int) -> FollowUpRow:
 
 @router.post("/{receipt}/sent", responses=refusals(_MISSING))
 def mark_sent(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRow:
-    """**Mark as sent**: the seller sent it some other way than through the extension."""
-    actions.mark_sent(app_state.workspace(request), receipt, body.kind, at=_now())
+    """**Mark as sent**: the seller sent it some other way than through the extension. The
+    timeline keeps the message as drafted now."""
+    workspace = app_state.workspace(request)
+    f = FollowUpStore(workspace).require(receipt)
+    text = draft(workspace, f, body.kind, workspace.capture_settings().follow_ups)
+    actions.mark_sent(workspace, receipt, body.kind, SentOrSkipped(sent_at=_now(), text=text))
     return _detail(request, receipt)
 
 
@@ -189,15 +201,9 @@ def unskip(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRo
 
 @router.post("/{receipt}/reading", responses=refusals(_REFUSED))
 def read_as(request: Request, receipt: int, body: ReadingBody) -> FollowUpRow:
-    """The seller's reading of the buyer's reply; *happy* queues the review request."""
+    """The seller's reading of the buyer's reply: *happy* queues the review request, and any
+    other closes the order."""
     actions.read_as(app_state.workspace(request), receipt, body.reading)
-    return _detail(request, receipt)
-
-
-@router.post("/{receipt}/handled", responses=refusals(_REFUSED))
-def handled(request: Request, receipt: int) -> FollowUpRow:
-    """The seller answered the buyer themselves."""
-    actions.handled(app_state.workspace(request), receipt, at=_now())
     return _detail(request, receipt)
 
 
@@ -243,7 +249,17 @@ def _row(v: FollowUpView) -> FollowUpRow:
             for s in shown.steps
         ],
         events=[
-            FollowUpEvent(at=e.at, who=e.who, title=e.title, detail=e.detail) for e in history(f)
+            FollowUpEvent(
+                at=e.at,
+                who=e.who,
+                title=e.title,
+                detail=e.detail,
+                message=e.message,
+                reading=e.reading,
+                read_by=e.read_by,
+                kind=e.kind,
+            )
+            for e in history(f)
         ],
     )
 

@@ -4,7 +4,9 @@ import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
 import { listingDesignThumbnailUrl } from "../../api/listings";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
-import { FollowUpNext, FollowUpTimeline } from "../followUps/FollowUpNext";
+import { FollowUpNext } from "../followUps/FollowUpNext";
+import { followUpEntries } from "../followUps/timelineEntries";
+import { Timeline } from "./Timeline";
 import { who } from "../followUps/followUpText";
 import { etsyOrderUrl } from "./links";
 import { OrderHeadRow, PhoneSteps, Stepper } from "./OrderHead";
@@ -130,7 +132,7 @@ export function RegularOrder({
   const item = <ItemStage row={row} />;
   const orderFacts = <OrderFacts row={row} />;
   const next = <FollowUpNext row={row} phone={phone} onChange={onChange} />;
-  const timeline = <FollowUpTimeline row={row} />;
+  const timeline = <Timeline entries={followUpEntries(row)} receipt={row.receipt} act={null} />;
   return (
     <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">

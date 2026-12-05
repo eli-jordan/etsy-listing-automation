@@ -1,4 +1,3 @@
-import { ChatCircleTextIcon } from "@phosphor-icons/react/dist/csr/ChatCircleText";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
@@ -7,17 +6,11 @@ import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import {
-  markHandled,
-  markSent,
-  readAs,
-  type FollowUpKind,
-  type FollowUpRow,
-} from "../../api/followUps";
+import { markSent, readAs, type FollowUpKind, type FollowUpRow } from "../../api/followUps";
 import type { NextAction, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { dueTitle } from "../followUps/followUpText";
-import { etsyAppUrl, openOnEtsy } from "../followUps/send";
+import { openOnEtsy } from "../followUps/send";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
 import { buyerName } from "./orderText";
 import { announceOrdersChanged } from "./useOrderList";
@@ -133,63 +126,36 @@ function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; me
   );
 }
 
-function ReplyMini({ row, answer }: { row: OrderRow; answer: boolean }) {
+/** A reply the app couldn't read: happy asks for a review, not happy closes the order. */
+function ReplyMini({ row }: { row: OrderRow }) {
   const { busy, error, run } = useAction();
-  const name = buyerName(row.buyer_first_name);
-  const happy = (label: string, look: string) => (
-    <button
-      type="button"
-      className={`btn ${look} btn-sm`}
-      disabled={busy}
-      onClick={stopping(() => run(() => readAs(row.receipt, "happy")))}
-    >
-      <SmileyIcon aria-hidden="true" />
-      {label}
-    </button>
-  );
+  const read = (reading: "happy" | "unhappy") =>
+    stopping(() => run(() => readAs(row.receipt, reading)));
   return (
     <Mini
-      title={answer ? `Answer ${name}` : `Is ${name} happy?`}
+      title={`Is ${buyerName(row.buyer_first_name)} happy?`}
       body={row.next}
       quote
       error={error}
     >
-      {answer ? (
-        <>
-          <a
-            className="btn btn-primary btn-sm"
-            href={etsyAppUrl(row.receipt, null)}
-            target="_blank"
-            rel="noreferrer"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <ChatCircleTextIcon aria-hidden="true" />
-            Reply on Etsy
-          </a>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={busy}
-            onClick={stopping(() => run(() => markHandled(row.receipt)))}
-          >
-            <CheckIcon aria-hidden="true" />
-            Handled
-          </button>
-        </>
-      ) : (
-        <>
-          {happy("They're happy", "btn-primary")}
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={busy}
-            onClick={stopping(() => run(() => readAs(row.receipt, "unhappy")))}
-          >
-            <SmileySadIcon aria-hidden="true" />
-            Not happy
-          </button>
-        </>
-      )}
+      <button
+        type="button"
+        className="btn btn-primary btn-sm"
+        disabled={busy}
+        onClick={read("happy")}
+      >
+        <SmileyIcon aria-hidden="true" />
+        They're happy
+      </button>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        disabled={busy}
+        onClick={read("unhappy")}
+      >
+        <SmileySadIcon aria-hidden="true" />
+        Not happy
+      </button>
     </Mini>
   );
 }
@@ -227,14 +193,13 @@ function CustomMini({ row }: { row: OrderRow }) {
 }
 
 /** The Next column: a condensed Next card. A due follow-up shows its message and sends from
- * here; a reply that needs the seller shows what they said; a custom order its card's title,
+ * here; a reply the app couldn't read shows what they said; a custom order its card's title,
  * body and button. Anything else says where the order stands. */
 export function NextCell({ row }: { row: OrderRow }) {
   const followUp = row.follow_up;
   if (followUp?.due && followUp.message)
     return <DueMini row={row} kind={followUp.due} message={followUp.message} />;
-  if (followUp?.reply_action)
-    return <ReplyMini row={row} answer={followUp.reply_action === "reply"} />;
+  if (followUp?.reply_action) return <ReplyMini row={row} />;
   if (row.custom && !followUp) return <CustomMini row={row} />;
   return <Mini title={row.next} body={null} />;
 }

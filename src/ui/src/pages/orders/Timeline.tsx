@@ -13,6 +13,8 @@ import {
   type TimelineEntry,
 } from "../../api/orders";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
+import { ReplyReading } from "../followUps/ReplyReading";
+import type { ShownEntry } from "../followUps/timelineEntries";
 import { etsyOrderUrl } from "./links";
 import { dayHeading, timeOfDay } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
@@ -53,14 +55,13 @@ function Icon({ entry }: { entry: TimelineEntry }) {
 
 function TimelineItem({
   entry,
-  page,
+  receipt,
   act,
 }: {
-  entry: TimelineEntry;
-  page: OrderPage;
-  act: OrderActions;
+  entry: ShownEntry;
+  receipt: number;
+  act: OrderActions | null;
 }) {
-  const { receipt } = page.order;
   const versions = entry.versions ?? [];
   const photos = entry.photos ?? [];
   const [open, setOpen] = useState<number | null>(null);
@@ -85,6 +86,7 @@ function TimelineItem({
           <span className="ox-tl__who">{entry.who}</span>
           <span className="co-muted co-num">{timeOfDay(entry.at)}</span>
           {entry.at_checkout && <span className="tag">Before the order</span>}
+          {entry.tag && <span className="tag">{entry.tag}</span>}
         </div>
         {entry.message && <p className="ox-tl__msg">{entry.message}</p>}
         {entry.title && <p className="ox-tl__title">{entry.title}</p>}
@@ -126,7 +128,8 @@ function TimelineItem({
             />,
             document.body,
           )}
-        {entry.reading && (
+        {entry.replyReading && <ReplyReading reading={entry.replyReading} />}
+        {entry.reading && act && (
           <Classified
             classified={entry.reading.classification}
             action={entry.reading.action ?? undefined}
@@ -242,13 +245,26 @@ function olderHidden(scroller: HTMLElement): boolean {
   return first.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
 }
 
-/** Etsy messages and the app's steps in time order, in their own scroll area that opens at
- * the newest entry. */
+/** A custom order's timeline: its log, and its follow-ups once it ships. */
 export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderActions }) {
+  return <Timeline entries={page.entries} receipt={page.order.receipt} act={act} />;
+}
+
+/** Etsy messages and the app's steps in time order, in their own scroll area that opens at
+ * the newest entry. Without ``act`` a buyer message's reading can't be re-run. */
+export function Timeline({
+  entries,
+  receipt,
+  act,
+}: {
+  entries: ShownEntry[];
+  receipt: number;
+  act: OrderActions | null;
+}) {
   const [filter, setFilter] = useState<Filter>("all");
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
-  const events = page.entries.filter(
+  const events = entries.filter(
     (e) => !e.hidden && (filter === "all" || (filter === "messages") === isMessage(e)),
   );
   const days = [...new Set(events.map((e) => dayHeading(e.at)))];
@@ -280,7 +296,7 @@ export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderAction
         </div>
         <a
           className="ox-link"
-          href={etsyOrderUrl(page.order.receipt)}
+          href={etsyOrderUrl(receipt)}
           target="_blank"
           rel="noreferrer"
           title="Open the order on Etsy"
@@ -303,7 +319,7 @@ export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderAction
                 {events
                   .filter((e) => dayHeading(e.at) === day)
                   .map((e) => (
-                    <TimelineItem key={e.id} entry={e} page={page} act={act} />
+                    <TimelineItem key={e.id} entry={e} receipt={receipt} act={act} />
                   ))}
               </ol>
             </li>

@@ -5,7 +5,7 @@ export const meta = {
   title: "Regular order · unhappy reply",
   viewport: "laptop",
   description:
-    "A regular order whose buyer answered the check-in unhappily: the reply, how it reads, Reply on Etsy and Handled. No review request goes out.",
+    "A regular order whose buyer answered the check-in unhappily: the order closes with no review request; the seller can say they're happy after all.",
 };
 
 export default function Frame() {
@@ -14,8 +14,8 @@ export default function Frame() {
       <div className="ox-page">
         <OrderTop
           receipt={ANA.receipt}
-          tone="warn"
-          label="Not happy"
+          tone="neutral"
+          label="Closed"
           facts={["Ana", "Vintage Bigfoot Tee", "Blue Jean", "L", "ordered Nov 21"]}
           steps={null}
         />

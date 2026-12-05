@@ -1,4 +1,5 @@
-"""A regular order's timeline, from its follow-up alone: oldest first, each entry with who."""
+"""An order's follow-up timeline, from its follow-up alone: oldest first, each entry with who,
+the messages with their words and the replies with how they read."""
 
 from __future__ import annotations
 
@@ -20,7 +21,9 @@ def test_the_timeline_tells_the_order_from_purchase_to_review() -> None:
         parcels=[Parcel(number="1Z999", carrier="UPS")],
         delivered_at=ORDERED + timedelta(days=6),
         messages={
-            "shipped": SentOrSkipped(sent_at=ORDERED + timedelta(days=2, hours=1)),
+            "shipped": SentOrSkipped(
+                sent_at=ORDERED + timedelta(days=2, hours=1), text="On its way"
+            ),
             "delivered": SentOrSkipped(sent_at=ORDERED + timedelta(days=7)),
             "review-request": SentOrSkipped(skipped="seller"),
         },
@@ -37,17 +40,17 @@ def test_the_timeline_tells_the_order_from_purchase_to_review() -> None:
         review=Review(rating=4, text="Nice", at=ORDERED + timedelta(days=9)),
     )
 
-    shown = [(e.who, e.title, e.detail) for e in history(f)]
+    shown = [(e.who, e.title, e.detail, e.message, e.reading) for e in history(f)]
 
     assert shown == [
-        ("buyer", "Ordered", "Ivory · L · ×2"),
-        ("app", "Shipped with UPS", "1Z999"),
-        ("you", "Shipped message sent", None),
-        ("app", "Delivered", "Printify reported it delivered"),
-        ("you", "Delivered check-in message sent", None),
-        ("buyer", "“Love it”", "Reads as happy: says so"),
-        ("you", "Marked their reply handled", None),
-        ("buyer", "Left a review ★★★★", "Nice"),
+        ("buyer", "Ordered", "Ivory · L · ×2", None, None),
+        ("app", "Shipped with UPS", "1Z999", None, None),
+        ("you", None, None, "On its way", None),
+        ("app", "Delivered", "Printify reported it delivered", None, None),
+        ("you", "Delivered check-in message sent", None, None, None),
+        ("buyer", None, "says so", "Love it", "happy"),
+        ("you", "Marked their reply handled", None, None, None),
+        ("buyer", "Left a review ★★★★", "Nice", None, None),
     ]
 
 

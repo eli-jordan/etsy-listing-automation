@@ -62,12 +62,3 @@ export async function readAs(receipt: number, reading: Reading): Promise<FollowU
     throw new FollowUpsApiError(detailMessage(error, "The reading wasn't saved."));
   return data;
 }
-
-export async function markHandled(receipt: number): Promise<FollowUpRow> {
-  const { data, error } = await api.POST("/api/follow-ups/{receipt}/handled", {
-    params: { path: { receipt } },
-  });
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "It wasn't marked handled."));
-  return data;
-}
