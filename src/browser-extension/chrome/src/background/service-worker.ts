@@ -112,7 +112,7 @@ async function hourly(force: boolean, simulator: string | null = null) {
         },
       },
       next,
-      capture: (receipt, messages) => sends.captured(receipt, messages),
+      capture: (receipt, messages, conversation) => sends.captured(receipt, messages, conversation),
       health: (report) => client.health(report),
       ready: () => client.version(),
       ...(simulator ? { inboxUrl: `${simulator}/messages` } : {}),
@@ -179,10 +179,10 @@ const handlers: Handlers = {
       return { ok: false, error: describe(error) };
     }
   },
-  async captured({ receipt, messages }, sender) {
+  async captured({ receipt, messages, conversation }, sender) {
     try {
       await update(sender);
-      return { ok: true, report: await (await flow(sender)).captured(receipt, messages) };
+      return { ok: true, report: await (await flow(sender)).captured(receipt, messages, conversation) };
     } catch (error) {
       return { ok: false, error: describe(error) };
     }

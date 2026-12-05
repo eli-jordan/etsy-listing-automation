@@ -10,7 +10,6 @@ from typing import Final, Literal
 
 from etsy_listings.core.config.follow_ups import (
     DELIVERY_WAIT,
-    FOLLOW_UP_TITLES,
     REPLY_WAIT,
     FollowUpKind,
     FollowUpsSettings,
@@ -24,6 +23,13 @@ ReplyAction = Literal["read", "confirm", "reply"]
 unclear reading, or answering a buyer who isn't happy or asked something."""
 
 MAX_READ_ATTEMPTS: Final = 3
+
+SEND_LABELS: Final[dict[FollowUpKind, str]] = {
+    "shipped": "Send shipped note",
+    "delivered": "Send check-in",
+    "review-request": "Ask for a review",
+}
+_QUOTE_LENGTH: Final = 90
 
 
 @dataclass(frozen=True)
@@ -40,6 +46,8 @@ class Progress:
     group: Group
     label: str
     """The status in a few words: "Send check-in", "On the way", "Reviewed"."""
+    next: str
+    """What happens next, or what happened, in a sentence: the Orders page's Next column."""
     due: FollowUpKind | None
     due_since: datetime | None
     reply_action: ReplyAction | None
@@ -116,9 +124,19 @@ def progress(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> Progres
     due = due_message(f, settings, now)
     if due is not None:
         since = _due_since(f, settings, due)
-        return Progress("to_send", f"Send {FOLLOW_UP_TITLES[due].lower()}", due, since, None, steps)
-    group, label, action = _standing(f, settings, now)
-    return Progress(group, label, None, None, action, steps)
+        return Progress("to_send", SEND_LABELS[due], _due_next(f, due), due, since, None, steps)
+    standing = _standing(f, settings, now)
+    return Progress(
+        standing.group, standing.label, standing.next, None, None, standing.action, steps
+    )
+
+
+@dataclass(frozen=True)
+class _Standing:
+    group: Group
+    label: str
+    next: str
+    action: ReplyAction | None = None
 
 
 def _due_since(f: FollowUp, settings: FollowUpsSettings, kind: FollowUpKind) -> datetime | None:
@@ -130,69 +148,95 @@ def _due_since(f: FollowUp, settings: FollowUpsSettings, kind: FollowUpKind) -> 
     return reply.at if reply else None
 
 
-def _standing(
-    f: FollowUp, settings: FollowUpsSettings, now: datetime
-) -> tuple[Group, str, ReplyAction | None]:
+def _due_next(f: FollowUp, kind: FollowUpKind) -> str:
+    if kind == "shipped":
+        return _shipped_line(f)
+    if kind == "delivered":
+        return f"Delivered {_day(f.delivered_at)}"
+    return f"{f.buyer_first_name or 'The buyer'} is happy and hasn't reviewed yet"
+
+
+def _shipped_line(f: FollowUp) -> str:
+    carrier = f.parcels[-1].carrier if f.parcels else ""
+    shipped = f"Shipped {_day(f.shipped_at)}"
+    return f"{shipped} with {carrier}" if carrier else shipped
+
+
+def _standing(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Standing:
     if f.cancelled_at is not None:
-        return "done", "Cancelled", None
+        return _Standing("done", "Cancelled", "Cancelled on Etsy")
     reply = open_reply(f)
-    review_sent = f.message("review-request").sent_at is not None
-    if reply is not None and not review_sent and reply.reading != "happy":
+    review_sent = f.message("review-request").sent_at
+    if reply is not None and review_sent is None and reply.reading != "happy":
         return _reply_standing(f, reply)
     outcome = _outcome(f, reply)
     if outcome is not None:
-        return "done", outcome, None
+        return outcome
     return _parcel_standing(f, settings, now)
 
 
-def _outcome(f: FollowUp, reply: Reply | None) -> str | None:
+def _outcome(f: FollowUp, reply: Reply | None) -> _Standing | None:
+    name = f.buyer_first_name or "The buyer"
     if f.review is not None:
-        return "Reviewed"
-    if f.message("review-request").sent_at is not None:
-        return "Review requested"
+        stars = "star" if f.review.rating == 1 else "stars"
+        return _Standing(
+            "done", "Reviewed", f"Left {f.review.rating} {stars} on {_day(f.review.at)}"
+        )
+    if (asked := f.message("review-request").sent_at) is not None:
+        return _Standing("done", "Review requested", f"Review request sent {_day(asked)}")
     if reply is not None:
-        return "Happy"
+        return _Standing("done", "Happy", f"{name} is happy")
     if f.handled_at is not None and f.latest_reply is not None:
-        return "Handled"
+        return _Standing("done", "Handled", f"You answered {_possessive(name)} reply")
     return None
 
 
-def _reply_standing(f: FollowUp, reply: Reply) -> tuple[Group, str, ReplyAction | None]:
+def _reply_standing(f: FollowUp, reply: Reply) -> _Standing:
     name = f.buyer_first_name or "The buyer"
     if reply.reading is None:
         if reply.read_attempts < MAX_READ_ATTEMPTS:
-            return "waiting", "Reading reply", None
-        return "needs_you", f"Read {_possessive(name)} reply", "read"
+            return _Standing("waiting", "Reading reply", f"Reading {_possessive(name)} reply")
+        return _Standing("needs_you", f"Read {_possessive(name)} reply", _quote(reply.text), "read")
     if reply.reading == "unclear":
-        return "needs_you", f"Is {name} happy?", "confirm"
+        return _Standing("needs_you", f"Is {name} happy?", _quote(reply.text), "confirm")
     if reply.reading == "question":
-        return "needs_you", f"{name} asked something", "reply"
-    return "needs_you", f"{name} isn't happy", "reply"
+        return _Standing("needs_you", f"{name} asked something", _quote(reply.text), "reply")
+    return _Standing("needs_you", f"{name} isn't happy", _quote(reply.text), "reply")
 
 
-def _parcel_standing(
-    f: FollowUp, settings: FollowUpsSettings, now: datetime
-) -> tuple[Group, str, ReplyAction | None]:
+def _parcel_standing(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Standing:
     if f.shipped_at is None:
-        return "waiting", "Waiting to ship", None
+        ship_by = f" by {_day(f.ship_by)}" if f.ship_by else ""
+        return _Standing("waiting", "Waiting to ship", f"Printify ships it{ship_by}")
     if f.delivered_at is None:
         if now - f.shipped_at > DELIVERY_WAIT:
-            return "done", "No delivery reported", None
-        return "waiting", "On the way", None
+            return _Standing("done", "No delivery reported", "No delivery reported in 45 days")
+        return _Standing("waiting", "On the way", _shipped_line(f))
     return _after_delivery(f, settings, now)
 
 
-def _after_delivery(
-    f: FollowUp, settings: FollowUpsSettings, now: datetime
-) -> tuple[Group, str, ReplyAction | None]:
+def _after_delivery(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Standing:
     check_in = f.message("delivered")
     if check_in.sent_at is not None:
         if now - check_in.sent_at > REPLY_WAIT:
-            return "done", "No reply", None
-        return "waiting", "Waiting for a reply", None
+            return _Standing("done", "No reply", "No reply to the check-in")
+        return _Standing(
+            "waiting", "Waiting for a reply", f"Check-in sent {_day(check_in.sent_at)}"
+        )
+    delivered = f"Delivered {_day(f.delivered_at)}"
     if check_in.skipped is not None or not settings.delivered.send:
-        return "done", "Delivered", None
-    return "waiting", "Delivered", None
+        return _Standing("done", "Delivered", delivered)
+    return _Standing("waiting", "Delivered", f"Check-in goes out {_day(check_in_at(f, settings))}")
+
+
+def _quote(text: str) -> str:
+    flat = " ".join(text.split())
+    short = flat if len(flat) <= _QUOTE_LENGTH else flat[: _QUOTE_LENGTH - 1].rstrip() + "…"
+    return f"“{short}”"
+
+
+def _day(at: datetime | None) -> str:
+    return f"{at.day} {at:%b}" if at else ""
 
 
 def _possessive(name: str) -> str:

@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as followUpsApi from "../api/followUps";
 import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
@@ -47,6 +48,7 @@ const TIMELINE = [
 ];
 
 beforeEach(() => {
+  vi.spyOn(followUpsApi, "getFollowUp").mockResolvedValue(null);
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "getOrder");
   vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {

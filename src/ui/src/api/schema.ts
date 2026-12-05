@@ -1241,23 +1241,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/follow-ups": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** List Follow Ups */
-    get: operations["list_follow_ups_api_follow_ups_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/follow-ups/messages": {
     parameters: {
       query?: never;
@@ -1275,20 +1258,17 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/follow-ups/sync": {
+  "/api/follow-ups/{receipt}": {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** Get Follow Up */
+    get: operations["get_follow_up_api_follow_ups__receipt__get"];
     put?: never;
-    /**
-     * Sync Follow Ups
-     * @description **Check now**: read Etsy and Printify now, after any hourly run already going.
-     */
-    post: operations["sync_follow_ups_api_follow_ups_sync_post"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2333,8 +2313,8 @@ export interface paths {
     put?: never;
     /**
      * Sync Orders
-     * @description **Sync orders**: take in new receipts and cancellations from Etsy now, after any
-     *     hourly run already going, then list the orders.
+     * @description **Sync orders**: take in new custom orders, shipments, deliveries and reviews now,
+     *     after any hourly run already going, then list the orders.
      */
     post: operations["sync_orders_api_orders_sync_post"];
     delete?: never;
@@ -4823,6 +4803,12 @@ export interface components {
     };
     /** CapturedMessages */
     CapturedMessages: {
+      /**
+       * Conversation Id
+       * @description The conversation's id in its ``/messages/<id>`` address, which a phone opens in the
+       *     Sell on Etsy app.
+       */
+      conversation_id?: number | null;
       /** Messages */
       messages: components["schemas"]["CapturedMessage"][];
       /**
@@ -6195,6 +6181,34 @@ export interface components {
       /** Text */
       text: string;
     };
+    /** FollowUpEvent */
+    FollowUpEvent: {
+      /**
+       * At
+       * Format: date-time
+       */
+      at: string;
+      /** Detail */
+      detail: string | null;
+      /** Title */
+      title: string;
+      /**
+       * Who
+       * @enum {string}
+       */
+      who: "buyer" | "you" | "app";
+    };
+    /** FollowUpItem */
+    FollowUpItem: {
+      /** Listing */
+      listing: string | null;
+      /** Quantity */
+      quantity: number;
+      /** Title */
+      title: string;
+      /** Variant */
+      variant: string | null;
+    };
     /** FollowUpKindBody */
     FollowUpKindBody: {
       /**
@@ -6202,21 +6216,6 @@ export interface components {
        * @enum {string}
        */
       kind: "shipped" | "delivered" | "review-request";
-    };
-    /** FollowUpList */
-    FollowUpList: {
-      /** Extension Alert */
-      extension_alert: string | null;
-      /** Follow Ups */
-      follow_ups: components["schemas"]["FollowUpRow"][];
-      /** Needs You */
-      needs_you: number;
-      /** Sync Error */
-      sync_error: string | null;
-      /** Synced At */
-      synced_at: string | null;
-      /** To Send */
-      to_send: number;
     };
     /** FollowUpMessage */
     FollowUpMessage: {
@@ -6234,7 +6233,7 @@ export interface components {
     };
     /**
      * FollowUpMessages
-     * @description What the Messages tab needs beside ``settings.yaml``'s ``follow_ups`` section.
+     * @description What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section.
      */
     FollowUpMessages: {
       /** Placeholders */
@@ -6294,11 +6293,13 @@ export interface components {
     };
     /**
      * FollowUpRow
-     * @description One order on the Follow-ups page.
+     * @description One order's follow-ups, as its order page shows them.
      */
     FollowUpRow: {
       /** Buyer First Name */
       buyer_first_name: string | null;
+      /** Conversation Id */
+      conversation_id: number | null;
       /** Custom */
       custom: boolean;
       /** Delivered At */
@@ -6307,15 +6308,21 @@ export interface components {
       due: ("shipped" | "delivered" | "review-request") | null;
       /** Due Since */
       due_since: string | null;
+      /** Events */
+      events: components["schemas"]["FollowUpEvent"][];
       /**
        * Group
        * @enum {string}
        */
       group: "to_send" | "needs_you" | "waiting" | "done";
+      /** Items */
+      items: components["schemas"]["FollowUpItem"][];
       /** Label */
       label: string;
       /** Message */
       message: string | null;
+      /** Next */
+      next: string;
       /**
        * Ordered At
        * Format: date-time
@@ -6331,10 +6338,17 @@ export interface components {
       /** Reply Action */
       reply_action: ("read" | "confirm" | "reply") | null;
       review: components["schemas"]["FollowUpReview"] | null;
+      /** Ship By */
+      ship_by: string | null;
       /** Shipped At */
       shipped_at: string | null;
       /** Steps */
       steps: components["schemas"]["FollowUpStep"][];
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
     };
     /** FollowUpStep */
     FollowUpStep: {
@@ -7696,6 +7710,18 @@ export interface components {
         [key: string]: components["schemas"]["JsonValue"];
       };
     };
+    /**
+     * OrderFollowUp
+     * @description What the row's **Send** needs.
+     */
+    OrderFollowUp: {
+      /** Conversation Id */
+      conversation_id: number | null;
+      /** Due */
+      due: ("shipped" | "delivered" | "review-request") | null;
+      /** Message */
+      message: string | null;
+    };
     /** OrderList */
     OrderList: {
       /** Extension Alert */
@@ -7706,6 +7732,8 @@ export interface components {
       needs_you: number;
       /** Orders */
       orders: components["schemas"]["OrderRow"][];
+      /** Sync Error */
+      sync_error?: string | null;
       /** Synced At */
       synced_at: string | null;
     };
@@ -7763,15 +7791,23 @@ export interface components {
     };
     /**
      * OrderRow
-     * @description A row of the Custom orders page; the whole row opens the order.
+     * @description A row of the Orders page; the whole row opens the order.
      */
     OrderRow: {
-      /** Answers */
+      /**
+       * Answers
+       * @default {}
+       */
       answers: {
         [key: string]: string;
       };
       /** Buyer First Name */
       buyer_first_name: string | null;
+      /** Custom */
+      custom: boolean;
+      /** Design */
+      design: string | null;
+      follow_up: components["schemas"]["OrderFollowUp"] | null;
       /**
        * Group
        * @enum {string}
@@ -7794,38 +7830,39 @@ export interface components {
       receipt: number;
       /** Ship By */
       ship_by: string | null;
-      /**
-       * Status
-       * @enum {string}
-       */
+      /** Status */
       status:
-        | "paid"
-        | "photo_check"
-        | "needs_photo"
-        | "generating"
-        | "awaiting_review"
-        | "proof_ready"
-        | "proof_sent"
-        | "changes_requested"
-        | "question"
-        | "awaiting_seller"
-        | "extra_revision_requested"
-        | "silent"
-        | "reminder_sent"
-        | "approved"
-        | "finishing"
-        | "on_hold_in_printify"
-        | "in_production"
-        | "shipped"
-        | "closed"
-        | "cancelled"
-        | "blocked";
+        | (
+            | "paid"
+            | "photo_check"
+            | "needs_photo"
+            | "generating"
+            | "awaiting_review"
+            | "proof_ready"
+            | "proof_sent"
+            | "changes_requested"
+            | "question"
+            | "awaiting_seller"
+            | "extra_revision_requested"
+            | "silent"
+            | "reminder_sent"
+            | "approved"
+            | "finishing"
+            | "on_hold_in_printify"
+            | "in_production"
+            | "shipped"
+            | "closed"
+            | "cancelled"
+            | "blocked"
+          )
+        | null;
       /**
        * Tone
        * @enum {string}
        */
       tone: "accent" | "ok" | "warn" | "error" | "neutral" | "busy";
-      variant: components["schemas"]["Variant"];
+      /** Variant */
+      variant: string | null;
     };
     /**
      * OrderRun
@@ -13064,26 +13101,6 @@ export interface operations {
       };
     };
   };
-  list_follow_ups_api_follow_ups_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["FollowUpList"];
-        };
-      };
-    };
-  };
   follow_up_messages_api_follow_ups_messages_get: {
     parameters: {
       query?: never;
@@ -13104,11 +13121,13 @@ export interface operations {
       };
     };
   };
-  sync_follow_ups_api_follow_ups_sync_post: {
+  get_follow_up_api_follow_ups__receipt__get: {
     parameters: {
       query?: never;
       header?: never;
-      path?: never;
+      path: {
+        receipt: number;
+      };
       cookie?: never;
     };
     requestBody?: never;
@@ -13119,11 +13138,11 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpList"];
+          "application/json": components["schemas"]["FollowUpRow"];
         };
       };
-      /** @description The sync didn't finish; the server log says why */
-      502: {
+      /** @description The app doesn't follow up that order */
+      404: {
         headers: {
           [name: string]: unknown;
         };
@@ -13131,13 +13150,13 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description No follow-ups job here */
-      503: {
+      /** @description Validation Error */
+      422: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["Refusal"];
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -13159,7 +13178,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpList"];
+          "application/json": components["schemas"]["FollowUpRow"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -13203,7 +13222,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpList"];
+          "application/json": components["schemas"]["FollowUpRow"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -13247,7 +13266,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpList"];
+          "application/json": components["schemas"]["FollowUpRow"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -13291,7 +13310,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpList"];
+          "application/json": components["schemas"]["FollowUpRow"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -13335,7 +13354,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpList"];
+          "application/json": components["schemas"]["FollowUpRow"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -15329,7 +15348,7 @@ export interface operations {
           "application/json": components["schemas"]["OrderList"];
         };
       };
-      /** @description Taking in receipts failed; the server log says why */
+      /** @description Reading orders from Etsy failed; the server log says why */
       502: {
         headers: {
           [name: string]: unknown;
@@ -15338,7 +15357,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description This server doesn't take in custom orders */
+      /** @description This server doesn't read orders */
       503: {
         headers: {
           [name: string]: unknown;

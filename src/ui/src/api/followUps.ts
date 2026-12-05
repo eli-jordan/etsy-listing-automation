@@ -1,10 +1,10 @@
 import { api, detailMessage } from "./client";
 import type { components } from "./schema";
 
-export type FollowUpList = components["schemas"]["FollowUpList"];
 export type FollowUpRow = components["schemas"]["FollowUpRow"];
 export type FollowUpStep = components["schemas"]["FollowUpStep"];
 export type FollowUpReply = components["schemas"]["FollowUpReply"];
+export type FollowUpEvent = components["schemas"]["FollowUpEvent"];
 export type FollowUpMessages = components["schemas"]["FollowUpMessages"];
 export type FollowUpKind = FollowUpRow["steps"][number]["kind"];
 export type FollowUpGroup = FollowUpRow["group"];
@@ -12,18 +12,14 @@ export type Reading = NonNullable<FollowUpReply["reading"]>;
 
 export class FollowUpsApiError extends Error {}
 
-export async function listFollowUps(): Promise<FollowUpList> {
-  const { data, error } = await api.GET("/api/follow-ups");
+/** The order's follow-ups; `null` when the app doesn't follow it up. */
+export async function getFollowUp(receipt: number): Promise<FollowUpRow | null> {
+  const { data, error, response } = await api.GET("/api/follow-ups/{receipt}", {
+    params: { path: { receipt } },
+  });
+  if (response.status === 404) return null;
   if (error || !data)
     throw new FollowUpsApiError(detailMessage(error, "The follow-ups could not be loaded."));
-  return data;
-}
-
-/** **Check now**: read Etsy and Printify now, then the list. */
-export async function checkFollowUps(): Promise<FollowUpList> {
-  const { data, error } = await api.POST("/api/follow-ups/sync");
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "The check with Etsy didn't finish."));
   return data;
 }
 
@@ -57,7 +53,7 @@ export const skipMessage = (receipt: number, kind: FollowUpKind) =>
 export const unskipMessage = (receipt: number, kind: FollowUpKind) =>
   withKind("/api/follow-ups/{receipt}/unskip", receipt, kind, "The skip wasn't undone.");
 
-export async function readAs(receipt: number, reading: Reading): Promise<FollowUpList> {
+export async function readAs(receipt: number, reading: Reading): Promise<FollowUpRow> {
   const { data, error } = await api.POST("/api/follow-ups/{receipt}/reading", {
     params: { path: { receipt } },
     body: { reading },
@@ -67,7 +63,7 @@ export async function readAs(receipt: number, reading: Reading): Promise<FollowU
   return data;
 }
 
-export async function markHandled(receipt: number): Promise<FollowUpList> {
+export async function markHandled(receipt: number): Promise<FollowUpRow> {
   const { data, error } = await api.POST("/api/follow-ups/{receipt}/handled", {
     params: { path: { receipt } },
   });

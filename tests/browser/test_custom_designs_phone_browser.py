@@ -1,5 +1,5 @@
 """Custom designs on a phone through the built SPA, upright (390x844) and on its side (844x390
-with touch, so the coarse-pointer landscape query holds): a Custom orders row opens its order,
+with touch, so the coarse-pointer landscape query holds): an Orders row opens its order,
 the Design editor sheet runs an edit against the scripted T3 host, and the Customisation tab's
 Add sample sheet saves a sample. The `capture` journey only writes the phone review
 screenshots (`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it is opt-in: `uv run pytest -m capture`."""

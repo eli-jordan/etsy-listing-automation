@@ -17,7 +17,7 @@ from typing import Final
 
 from pydantic import BaseModel, ValidationError
 
-from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, Receipt
+from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, Receipt, Transaction
 from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient, ShopReview
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyOrderClient
@@ -27,6 +27,7 @@ from etsy_listings.core.config.follow_ups import (
     SHIPPED_TOO_LATE,
     FollowUpKind,
 )
+from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.follow_ups.model import FollowUp, Item, Parcel, Review, SentOrSkipped
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
@@ -112,17 +113,33 @@ def _take_in(
     now: datetime,
 ) -> bool:
     custom = set(store.workspace.order_receipts())
+    listings: dict[int, str] | None = None
     for receipt in receipts.receipts_changed_since(shop_id, int(since.timestamp())):
         if not receipt.is_paid and not receipt.is_cancelled:
             continue
+        listings = listings if listings is not None else listing_names_by_id(store.workspace)
         store.upsert(
             receipt.receipt_id,
             create=partial(_new, receipt, now),
             change=partial(
-                _from_receipt, receipt=receipt, now=now, custom=receipt.receipt_id in custom
+                _from_receipt,
+                receipt=receipt,
+                now=now,
+                custom=receipt.receipt_id in custom,
+                listings=listings,
             ),
         )
     return True
+
+
+def listing_names_by_id(workspace: Workspace) -> dict[int, str]:
+    """Each deployed workspace listing by its Etsy listing id."""
+    found: dict[int, str] = {}
+    for name in workspace.listing_names():
+        etsy_id, _ = remote_ids(workspace, name)
+        if etsy_id is not None:
+            found[etsy_id] = name
+    return found
 
 
 def _new(receipt: Receipt, now: datetime) -> FollowUp:
@@ -134,17 +151,29 @@ def _new(receipt: Receipt, now: datetime) -> FollowUp:
     )
 
 
-def _from_receipt(f: FollowUp, *, receipt: Receipt, now: datetime, custom: bool) -> FollowUp:
+def _from_receipt(
+    f: FollowUp,
+    *,
+    receipt: Receipt,
+    now: datetime,
+    custom: bool,
+    listings: dict[int, str],
+) -> FollowUp:
     items = [
         Item(
             transaction_id=t.transaction_id,
             listing_id=t.listing_id,
+            listing=listings.get(t.listing_id) if t.listing_id is not None else None,
             title=t.title,
+            variant=_variant(t),
             quantity=t.quantity,
         )
         for t in receipt.transactions
     ]
     update: dict[str, object] = {"items": items or f.items, "custom": custom}
+    ship_by = min((s for t in receipt.transactions if (s := t.expected_ship_date)), default=None)
+    if ship_by is not None:
+        update["ship_by"] = _epoch(ship_by)
     if receipt.is_cancelled and f.cancelled_at is None:
         update["cancelled_at"] = now
     update["parcels"] = _parcels(f.parcels, receipt)
@@ -154,6 +183,12 @@ def _from_receipt(f: FollowUp, *, receipt: Receipt, now: datetime, custom: bool)
         found = found.model_copy(update={"shipped_at": shipped_at})
         found = _late(found, "shipped", shipped_at, SHIPPED_TOO_LATE, now)
     return found
+
+
+def _variant(t: Transaction) -> str | None:
+    """Size and colour as Etsy shows them; personalization answers stay with custom orders."""
+    chosen = [v.formatted_value for v in t.variations if not v.is_personalization]
+    return " · ".join(v for v in chosen if v) or None
 
 
 def _parcels(known: list[Parcel], receipt: Receipt) -> list[Parcel]:

@@ -8,29 +8,49 @@ out.
 
 ## What the seller sees
 
-**Follow-ups** in the nav, with a count of messages to send plus replies that need the
-seller. The page has two tabs.
+There is no Follow-ups page: every order lives on **Orders** (the nav entry that was *Custom
+orders*), whose count is everything that needs the seller. Design: the marver board *Orders
+with follow-ups* (`src/ui/design/scenes/orders-follow-ups/`).
 
-**Orders** lists every followed-up order in four groups:
+**Orders tab.** One table for every order, in the groups it always had:
 
-| Group | Holds | Actions |
-|---|---|---|
-| To send | A message due now, filled for the order, oldest first | **Send on Etsy**, **Copy message**, **Mark as sent**, **Skip** |
-| Needs you | A reply that isn't happy, asks something, reads unclear, or couldn't be read | **Reply on Etsy** + **Handled**, or **They're happy** / **Not happy** |
-| Waiting | Not shipped, on the way, waiting out the check-in delay, or waiting for a reply | **Track**, **Undo skip** |
-| Done | Reviewed, review requested, happy, handled, no reply, cancelled; folded away | — |
+| Group | Holds |
+|---|---|
+| Needs you | A custom order's decision, a follow-up message due now, or a reply that isn't happy, asks something, reads unclear or couldn't be read |
+| Waiting | A custom order on the buyer or Printify; a regular order not shipped, on its way, waiting out the check-in delay or waiting for a reply |
+| Done | Shipped and closed custom orders, reviewed, review requested, happy, handled, no reply, cancelled. The latest 8 show; the rest fold away |
 
-Each order shows its three messages as steps (done, now, skipped, later) with a date or
-reason under each. **Check now** runs the sync at once. `?order=<receipt>` scrolls to and
-outlines one order; the extension's *Open order in app* uses it.
+A custom order shows its buyer's photo and a *Custom* tag; a regular order its listing's
+design. Status and Next say where each stands ("Send shipped note", "Shipped 2 Dec with
+UPS"). A row with a message due has **Send** in its Next cell: it opens the order on Etsy with
+the message handed to Studio assist, without opening the order here. **Show** filters to all,
+custom or regular orders, or one custom listing (the Listings page's orders link opens on it).
+**Sync orders** runs the custom-order intake and the follow-ups sync at once.
 
-**Messages** edits `settings.yaml`'s `follow_ups` section: each message on or off, its text
-beside a preview filled for a sample order, placeholder chips that insert at the cursor,
-*Reset to the default*, the check-in's delay in days (0 to 7, default 1), and the name the
-messages are signed with. Every field saves on its own through the settings API.
+**Order page.** `/orders/<receipt>` for both kinds:
 
-On a phone *Send on Etsy* is replaced by *Copy message* with a note to paste it into the
-Etsy app and mark it sent: the extension only runs in desktop Chrome.
+- A regular order: what was bought (the design, title, colour and size, quantity), the
+  parcel and its tracking, and the delivery on the left; on the right the follow-up Next card,
+  the three messages as steps, and a timeline built from the follow-up.
+- A custom order keeps its proof steps and Next card until it ships; then the follow-up Next
+  card and the steps take the Next card's place.
+
+The follow-up Next card shows the message due, filled for the order, with **Send on Etsy**
+and **Copy**, and *Mark as sent* and *Skip this message* below; a reply that needs the seller,
+with **Reply on Etsy** and **Handled** (or **They're happy** / **Not happy** for an unclear
+one); or where things stand, with **Track** or *Undo skipping*.
+
+**Phone.** **Copy & open in Etsy** copies the message and opens the buyer's conversation:
+`etsy.com/messages/<id>` once the extension has captured it, else the order. Both are paths the
+Sell on Etsy app claims in Etsy's app-link file, so the app opens. The seller pastes, sends,
+and taps **Mark as sent**: a phone has no extension to see the send. Copying falls back to a
+selection copy because the app on the local network is plain http, where browsers withhold the
+clipboard API.
+
+**Follow-up messages tab.** Edits `settings.yaml`'s `follow_ups` section: each message on or
+off, its text beside a preview filled for a sample order, placeholder chips that insert at the
+cursor, *Reset to the default*, the check-in's delay in days (0 to 7, default 1), and the name
+the messages are signed with. Every field saves on its own through the settings API.
 
 ## When each message is due
 
@@ -55,7 +75,7 @@ the next capture after the seller presses Send reports it to `/api/extension/sen
 
 The extension's hourly inbox check, and opening a conversation, post its messages to
 `/api/extension/messages` as before. A buyer message dated at or after the check-in's minute
-is recorded on the follow-up. The `follow_up_replies` job (every minute) reads each open
+is recorded on the follow-up, and so is the conversation's id. The `follow_up_replies` job (every minute) reads each open
 reply with the shop's AI providers (Admin → AI providers, in order) as *happy*, *unhappy*,
 *question* or *unclear*, with a few words of why; the prompt leans away from *happy*. A
 reading that fails is tried three times, then waits on the seller. The seller's reading
@@ -63,11 +83,12 @@ always wins.
 
 ## Sync
 
-The `follow_ups` job (hourly, and **Check now**), `core/application/follow_ups/sync.py`:
+The `follow_ups` job (hourly, and **Sync orders**), `core/application/follow_ups/sync.py`:
 
 1. Etsy receipts changed since an hour before the last full read: each paid one becomes or
-   updates `follow-ups/<receipt>.json` (buyer's first name, items and titles, parcels with a
-   carrier tracking link, shipped time, cancellation).
+   updates `follow-ups/<receipt>.json` (buyer's first name, items with their titles, colour and
+   size, quantity and the workspace listing deployed as their Etsy listing, the ship-by date,
+   parcels with a carrier tracking link, shipped time, cancellation).
 2. Printify orders since the oldest order still on the way (`orders_since`, newest first,
    matched by `metadata.shop_order_id`): delivered once every Printify order for the receipt
    has every package delivered; Printify's tracking page fills a parcel with no carrier link.
@@ -79,7 +100,8 @@ others still run.
 
 ## Custom orders
 
-A receipt that is also a custom order is followed up too (`custom: true`). On its Etsy
+A receipt that is also a custom order is followed up too (`custom: true`), and lists by its
+follow-ups once it ships. On its Etsy
 conversation the extension shows the custom order's panel, unless a follow-up was handed off,
 or one is due and the custom order has nothing to send or read. Buyer messages go to both.
 

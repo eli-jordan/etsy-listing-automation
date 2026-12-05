@@ -191,7 +191,8 @@ check)
 One Etsy order's after-shipping messages, stock or custom: the shipped note, the delivered
 check-in and the review request, kept as `follow-ups/<receipt>.json` with what the app knows
 of the parcel, the buyer's reply and their review. Only one message is due at a time, and the
-seller always presses Send on Etsy.
+seller always presses Send on Etsy. A regular order is listed by its follow-up on the Orders
+page; a custom order is, once it ships.
 _Avoid_: aftercare, campaign, automation (nothing sends by itself)
 
 **Revision**:

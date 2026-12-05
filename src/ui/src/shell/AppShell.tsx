@@ -1,5 +1,4 @@
 import { GearIcon } from "@phosphor-icons/react/dist/csr/Gear";
-import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
 import { PackageIcon } from "@phosphor-icons/react/dist/csr/Package";
 import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
@@ -8,7 +7,6 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { getWorkspace } from "../api/listings";
 import "../pages/admin/backup/backup.css";
-import { useFollowUps } from "../pages/followUps/useFollowUps";
 import { useOrderList } from "../pages/orders/useOrderList";
 import "../pages/orders/orders.css";
 import { useIsPhone } from "../phone/usePhone";
@@ -22,7 +20,7 @@ function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
 }
 
-/** A phone's tab bar gives each entry an eighth of the width. */
+/** A phone's tab bar gives each entry a seventh of the width. */
 function navLabel(isPhone: boolean, full: string, short: string) {
   return isPhone ? { label: short, aria: full } : { label: full, aria: undefined };
 }
@@ -42,11 +40,7 @@ function Shell() {
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
   const mockupTemplates = navLabel(isPhone, "Mockup Templates", "Mockups");
-  const customOrders = navLabel(isPhone, "Custom orders", "Orders");
   const needsYou = useOrderList().list?.needs_you ?? 0;
-  const followUps = navLabel(isPhone, "Follow-ups", "Follow");
-  const followUpList = useFollowUps().list;
-  const followUpsWaiting = followUpList ? followUpList.to_send + followUpList.needs_you : 0;
 
   useEffect(() => {
     document.title = pageTitle(pathname);
@@ -107,24 +101,12 @@ function Shell() {
             </svg>
             Listings
           </NavLink>
-          <NavLink to="/orders" className={navClass} aria-label={customOrders.aria}>
+          <NavLink to="/orders" className={navClass}>
             <ReceiptIcon />
-            {customOrders.label}
+            Orders
             {needsYou > 0 && !isPhone && (
               <span className="co-nav-count" aria-label={`${needsYou} orders need you`}>
                 {needsYou}
-              </span>
-            )}
-          </NavLink>
-          <NavLink to="/follow-ups" className={navClass} aria-label={followUps.aria}>
-            <ChatsCircleIcon />
-            {followUps.label}
-            {followUpsWaiting > 0 && !isPhone && (
-              <span
-                className="co-nav-count"
-                aria-label={`${followUpsWaiting} follow-ups to see to`}
-              >
-                {followUpsWaiting}
               </span>
             )}
           </NavLink>

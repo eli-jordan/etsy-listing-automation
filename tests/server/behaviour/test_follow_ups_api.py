@@ -1,5 +1,6 @@
-"""Order follow-ups over HTTP: the Follow-ups page's routes, and the extension's routes for an
-order the app follows up, stock or custom. Nothing here sends on Etsy."""
+"""Order follow-ups over HTTP: the Orders page's rows for them, the order page's routes, and
+the extension's routes for an order the app follows up, regular or custom. Nothing here sends
+on Etsy."""
 
 from __future__ import annotations
 
@@ -13,13 +14,14 @@ from fastapi.testclient import TestClient
 from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
 from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Reply, SentOrSkipped
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, set_etsy_shop_id
 from tests.support.clients import FakeClients
+from tests.support.print_files import finishing_order, key_design
 
 ETSY_SHOP = 67961328
 RECEIPT = 4270000001
@@ -83,46 +85,103 @@ def _reply(reading: str | None = None) -> Reply:
 
 
 def _row(client: TestClient, receipt: int = RECEIPT) -> dict:
-    return next(
-        r for r in client.get("/api/follow-ups").json()["follow_ups"] if r["receipt"] == receipt
-    )
+    return client.get(f"/api/follow-ups/{receipt}").json()
+
+
+def _listed(client: TestClient) -> dict[int, dict]:
+    return {r["receipt"]: r for r in client.get("/api/orders").json()["orders"]}
 
 
 # ---------------------------------------------------------------------------
-# The Follow-ups page
+# The Orders page
 
 
-def test_the_list_counts_what_to_send_and_drafts_it(
+def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
     client: TestClient, store: FollowUpStore
 ) -> None:
-    """Oldest due first: the check-in due since yesterday before the shipment of two hours ago."""
     _shipped(store)
     _shipped(store, RECEIPT + 1, delivered_at=NOW - timedelta(days=2))
     checked_in = _checked_in(store, _reply("unhappy"))
     store.save(checked_in.model_copy(update={"receipt": RECEIPT + 2}))
     _shipped(store)
+    store.save(FollowUp(receipt=RECEIPT + 3, ordered_at=NOW, buyer_first_name="Lee"))
 
-    shown = client.get("/api/follow-ups").json()
+    shown = client.get("/api/orders").json()
+    rows = _listed(client)
 
-    assert (shown["to_send"], shown["needs_you"]) == (2, 1)
-    assert [(r["receipt"], r["due"]) for r in shown["follow_ups"]] == [
-        (RECEIPT + 1, "delivered"),
-        (RECEIPT, "shipped"),
-        (RECEIPT + 2, None),
-    ]
-    first = shown["follow_ups"][1]
-    assert first["label"] == "Send shipped"
-    assert first["message"].startswith("Hi Sam,")
-    assert [s["title"] for s in first["steps"]] == [
+    assert shown["needs_you"] == 3
+    shipped = rows[RECEIPT]
+    assert (shipped["custom"], shipped["status"], shipped["group"]) == (False, None, "needs_you")
+    assert (shipped["label"], shipped["tone"]) == ("Send shipped note", "accent")
+    assert shipped["follow_up"]["due"] == "shipped"
+    assert shipped["follow_up"]["message"].startswith("Hi Sam,")
+    assert rows[RECEIPT + 1]["label"] == "Send check-in"
+    unhappy = rows[RECEIPT + 2]
+    assert (unhappy["label"], unhappy["tone"], unhappy["next"]) == (
+        "Sam isn't happy",
+        "warn",
+        "“Love it!”",
+    )
+    waiting = rows[RECEIPT + 3]
+    assert (waiting["group"], waiting["label"], waiting["follow_up"]["due"]) == (
+        "waiting",
+        "Waiting to ship",
+        None,
+    )
+
+
+def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
+    client: TestClient, store: FollowUpStore, workspace: Workspace
+) -> None:
+    orders = OrderStore(workspace)
+    finishing_order(orders, RECEIPT, key_design())
+    transitions.printify_status(orders, RECEIPT, status="on_hold", printify_order_id="p1", at=NOW)
+    _shipped(store, custom=True)
+    before = _listed(client)[RECEIPT]
+    tracking = Tracking(carrier="USPS", number="9400")
+    transitions.shipment(orders, RECEIPT, tracking=tracking, at=NOW)
+    after = _listed(client)[RECEIPT]
+
+    assert (before["custom"], before["follow_up"]) == (True, None)
+    assert (after["custom"], after["label"], after["group"]) == (
+        True,
+        "Send shipped note",
+        "needs_you",
+    )
+    assert after["follow_up"]["due"] == "shipped"
+    assert len(_listed(client)) == 1
+
+
+def test_the_order_page_gets_the_follow_up_with_its_timeline(
+    client: TestClient, store: FollowUpStore
+) -> None:
+    _checked_in(store, _reply("unhappy"))
+
+    shown = _row(client)
+
+    assert (shown["group"], shown["label"], shown["tone"]) == (
+        "needs_you",
+        "Sam isn't happy",
+        "warn",
+    )
+    assert (shown["reply_action"], shown["reply"]["text"]) == ("reply", "Love it!")
+    assert [s["title"] for s in shown["steps"]] == [
         "Shipped",
         "Delivered check-in",
         "Review request",
     ]
-    unhappy = _row(client, RECEIPT + 2)
-    assert (unhappy["reply_action"], unhappy["reply"]["text"]) == ("reply", "Love it!")
+    assert [e["title"] for e in shown["events"]] == [
+        "Ordered",
+        "Shipped message sent",
+        "Delivered",
+        "Delivered check-in message sent",
+        "Shipped",
+        "“Love it!”",
+    ]
+    assert client.get("/api/follow-ups/1").status_code == 404
 
 
-def test_check_now_reads_etsy(client: TestClient, fakes: FakeClients) -> None:
+def test_sync_reads_etsy_for_follow_ups_too(client: TestClient, fakes: FakeClients) -> None:
     shipment = ReceiptShipment(
         carrier_name="USPS",
         tracking_code="9400",
@@ -143,10 +202,12 @@ def test_check_now_reads_etsy(client: TestClient, fakes: FakeClients) -> None:
         ),
     )
 
-    shown = client.post("/api/follow-ups/sync").json()
+    shown = client.post("/api/orders/sync").json()
 
-    [row] = shown["follow_ups"]
-    assert (row["receipt"], row["due"], row["product"]) == (RECEIPT, "shipped", "Duck Tee")
+    [listed] = shown["orders"]
+    assert (listed["receipt"], listed["listing"]) == (RECEIPT, "Duck Tee")
+    row = _row(client)
+    assert (row["due"], row["product"]) == ("shipped", "Duck Tee")
     assert row["parcels"] == [
         {
             "number": "9400",
@@ -158,10 +219,10 @@ def test_check_now_reads_etsy(client: TestClient, fakes: FakeClients) -> None:
     assert shown["synced_at"] is not None
 
 
-def test_a_server_without_the_follow_ups_job_cannot_check(workspace: Workspace) -> None:
+def test_a_server_without_the_order_jobs_cannot_sync(workspace: Workspace) -> None:
     client = TestClient(create_app(workspace, clients=FakeClients().factories()))
 
-    assert client.post("/api/follow-ups/sync").status_code == 503
+    assert client.post("/api/orders/sync").status_code == 503
 
 
 def test_skipping_and_undoing(client: TestClient, store: FollowUpStore) -> None:
@@ -169,7 +230,7 @@ def test_skipping_and_undoing(client: TestClient, store: FollowUpStore) -> None:
 
     skipped = client.post(f"/api/follow-ups/{RECEIPT}/skip", json={"kind": "shipped"})
     assert skipped.status_code == 200
-    assert _row(client)["group"] == "waiting"
+    assert skipped.json()["group"] == "waiting"
 
     client.post(f"/api/follow-ups/{RECEIPT}/unskip", json={"kind": "shipped"})
     assert _row(client)["due"] == "shipped"
@@ -191,7 +252,7 @@ def test_the_sellers_reading_queues_the_review_request(
 
     shown = client.post(f"/api/follow-ups/{RECEIPT}/reading", json={"reading": "happy"})
 
-    row = next(r for r in shown.json()["follow_ups"] if r["receipt"] == RECEIPT)
+    row = shown.json()
     assert (row["due"], row["reply"]["read_by"]) == ("review-request", "seller")
     assert "review" in row["message"]
 
@@ -272,7 +333,7 @@ def test_the_panel_offers_the_handed_off_follow_up(
     assert shown["message"]["text"].startswith("Hi Sam,")
     assert (shown["next"], shown["order_url"], shown["group"]) == (
         "Send the shipped",
-        f"/follow-ups?order={RECEIPT}",
+        f"/orders/{RECEIPT}",
         "needs_you",
     )
 
@@ -316,11 +377,13 @@ def test_a_reply_captured_on_a_stock_order_is_recorded(
     message = {"id": "m9", "sender": "buyer", "text": "It's great", "at": NOW.isoformat()}
 
     captured = client.post(
-        "/api/extension/messages", json={"receipt": RECEIPT, "messages": [message]}
+        "/api/extension/messages",
+        json={"receipt": RECEIPT, "messages": [message], "conversation_id": 1489203317},
     )
 
     assert captured.json()["recorded"] == ["m9"]
     assert store.require(RECEIPT).replies[-1].text == "It's great"
+    assert store.require(RECEIPT).conversation_id == 1489203317
 
 
 def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: FollowUpStore) -> None:
@@ -364,7 +427,7 @@ def test_the_popup_lists_follow_ups_with_the_message_to_hand_off(
         {
             "receipt": RECEIPT,
             "buyer_first_name": "Sam",
-            "label": "Send shipped",
+            "label": "Send shipped note",
             "message": "shipped",
         }
     ]

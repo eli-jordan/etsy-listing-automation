@@ -34,7 +34,7 @@ export interface Replies {
 export type Request =
   | { type: "order"; receipt: number }
   | { type: "attachments"; receipt: number }
-  | { type: "captured"; receipt: number | null; messages: CapturedMessage[] }
+  | { type: "captured"; receipt: number | null; messages: CapturedMessage[]; conversation: string | null }
   // The send flow (background/send-flow.ts), in order
   | { type: "handoff"; receipt: number; kind: MessageKind }
   | { type: "insertStarted"; receipt: number; messages: CapturedMessage[] }

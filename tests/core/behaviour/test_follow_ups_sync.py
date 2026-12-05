@@ -16,14 +16,20 @@ from etsy_listings.core.application.follow_ups.sync import (
     sync_state,
 )
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient, FakeEtsyReviewClient
-from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
+from etsy_listings.core.clients.etsy.receipts import (
+    Receipt,
+    ReceiptShipment,
+    Transaction,
+    TransactionVariation,
+)
 from etsy_listings.core.clients.etsy.reviews import ShopReview
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.orders import Order, OrderMetadata, Shipment
+from etsy_listings.core.engine.stages.etsy_target import ETSY_LISTING_ID_KEY
 from etsy_listings.core.follow_ups import FollowUpStore, SentOrSkipped
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import set_etsy_shop_id, set_shop_id
+from tests.support.builders import FIXTURE_LISTING, a_lock, set_etsy_shop_id, set_shop_id
 
 ETSY_SHOP = 67961328
 PRINTIFY_SHOP = 28877318
@@ -124,6 +130,37 @@ def test_a_paid_order_is_followed_up(
         (TRANSACTION + 1, "Duck Debugging Tee, Gift")
     ]
     assert (state.synced_at, state.read_at, state.error) == (NOW, NOW, None)
+
+
+def test_items_carry_the_buyers_choices_their_listing_and_the_ship_by_date(
+    workspace: Workspace, receipts: FakeEtsyReceiptClient, sources: SyncSources
+) -> None:
+    a_lock(remote={ETSY_LISTING_ID_KEY: "555"}).write(workspace.lock_file(FIXTURE_LISTING))
+    ship_by = NOW + timedelta(days=3)
+    sold = Transaction(
+        transaction_id=TRANSACTION,
+        listing_id=555,
+        title="Duck Debugging Tee, Gift",
+        quantity=2,
+        expected_ship_date=_epoch(ship_by),
+        variations=(
+            TransactionVariation(property_id=200, formatted_name="Color", formatted_value="Ivory"),
+            TransactionVariation(
+                property_id=62809790395, formatted_name="Size", formatted_value="L"
+            ),
+        ),
+    )
+    other = Transaction(transaction_id=TRANSACTION + 5, listing_id=999, title="Mug")
+    receipts.seed_receipt(ETSY_SHOP, _receipt(transactions=(sold, other)))
+
+    sync_follow_ups(workspace, sources, now=NOW)
+
+    found = FollowUpStore(workspace).require(RECEIPT)
+    assert [(i.listing, i.variant, i.quantity) for i in found.items] == [
+        (FIXTURE_LISTING, "Ivory · L", 2),
+        (None, None, 1),
+    ]
+    assert found.ship_by == ship_by.replace(microsecond=0)
 
 
 def test_an_unpaid_receipt_is_left_until_it_is_paid(

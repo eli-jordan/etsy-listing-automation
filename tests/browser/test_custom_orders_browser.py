@@ -1,4 +1,4 @@
-"""Custom orders through the built SPA: the list opens an order, and the version strip picks
+"""Orders through the built SPA: the list opens an order, and the version strip picks
 the proof. The `capture` journey only writes review screenshots at 1280x800
 (`CUSTOM_ORDERS_SCREENSHOT_DIR`), so it is opt-in: `uv run pytest -m capture` runs it."""
 
@@ -36,7 +36,7 @@ def test_a_row_opens_its_order_and_a_candidate_becomes_the_proof(
     needs_you = page.get_by_role("region", name="Needs you")
     needs_you.get_by_text("#4271093384").wait_for()
     # The nav's count loads apart from the list, so wait for it rather than look once.
-    page.get_by_role("link", name="Custom orders").get_by_text("5").wait_for()
+    page.get_by_role("link", name="Orders").get_by_text("5").wait_for()
 
     needs_you.get_by_role("row").filter(has_text="Hannah").get_by_text("Pick a proof").click()
 

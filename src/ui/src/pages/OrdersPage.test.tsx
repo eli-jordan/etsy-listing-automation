@@ -5,7 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ordersApi from "../api/orders";
 import type { OrderList } from "../api/orders";
 import { NOW, orderRow } from "../test/orders";
-import { CustomOrdersPage } from "./CustomOrdersPage";
+import { OrdersPage } from "./OrdersPage";
+
+/** A regular order with its shipped note due. */
+const REGULAR = orderRow({
+  receipt: 4238047463,
+  custom: false,
+  buyer_first_name: "Meagan",
+  listing: "Accountant Christmas Shirt",
+  variant: "Crimson · M",
+  status: null,
+  label: "Send shipped note",
+  next: "Shipped 2 Dec with UPS",
+  answers: {},
+  photo: null,
+  design: "accountant-christmas",
+  ship_by: null,
+  follow_up: { due: "shipped", message: "Hi Meagan,", conversation_id: null },
+});
 
 const LIST: OrderList = {
   needs_you: 2,
@@ -40,6 +57,7 @@ const LIST: OrderList = {
       next: "Shipped",
       answers: {},
     }),
+    REGULAR,
   ],
 };
 
@@ -47,7 +65,7 @@ function renderPage(path = "/orders") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/orders" element={<CustomOrdersPage />} />
+        <Route path="/orders" element={<OrdersPage />} />
         <Route path="/orders/:receipt" element={<p>order page</p>} />
       </Routes>
     </MemoryRouter>,
@@ -68,7 +86,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("CustomOrdersPage", () => {
+describe("OrdersPage", () => {
   it("groups the orders by what they need next", async () => {
     renderPage();
 
@@ -99,7 +117,7 @@ describe("CustomOrdersPage", () => {
 
   it("searches by order, buyer and pet", async () => {
     renderPage();
-    const search = await screen.findByPlaceholderText("Search by order, buyer or pet…");
+    const search = await screen.findByPlaceholderText("Search by order, buyer, item or pet…");
 
     fireEvent.change(search, { target: { value: "maple" } });
     expect(screen.getByText("#4271402275")).toBeInTheDocument();
@@ -114,25 +132,103 @@ describe("CustomOrdersPage", () => {
     expect(screen.queryByText("#4271402275")).not.toBeInTheDocument();
   });
 
-  it("filters to one custom listing", async () => {
+  it("filters to custom orders, regular orders or one custom listing", async () => {
     renderPage();
-    const listing = await screen.findByRole("combobox", { name: "Listing" });
+    const show = await screen.findByRole("combobox", { name: "Show" });
 
-    fireEvent.change(listing, { target: { value: "Metal Pet Tee" } });
-
+    fireEvent.change(show, { target: { value: "listing:Metal Pet Tee" } });
     expect(screen.getByText("#4271402275")).toBeInTheDocument();
     expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
+
+    fireEvent.change(show, { target: { value: "regular" } });
+    expect(screen.getByText("#4238047463")).toBeInTheDocument();
+    expect(screen.queryByText("#4271402275")).not.toBeInTheDocument();
+
+    fireEvent.change(show, { target: { value: "custom" } });
+    expect(screen.queryByText("#4238047463")).not.toBeInTheDocument();
     expect(
-      within(listing)
+      within(show)
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toEqual(["All custom listings", "Metal Pet Tee", "Western Pet Portrait Tee"]);
+    ).toEqual([
+      "All orders",
+      "Custom orders",
+      "Regular orders",
+      "Metal Pet Tee",
+      "Western Pet Portrait Tee",
+    ]);
   });
 
   it("opens on the listing the Listings page's orders link names", async () => {
     renderPage("/orders?listing=Metal+Pet+Tee");
-    expect(await screen.findByRole("combobox", { name: "Listing" })).toHaveValue("Metal Pet Tee");
+    expect(await screen.findByRole("combobox", { name: "Show" })).toHaveValue(
+      "listing:Metal Pet Tee",
+    );
     expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
+  });
+
+  it("lists a regular order with its design and sends its message from the row", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderPage();
+    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Accountant Christmas Shirt")).toBeInTheDocument();
+    expect(within(row).queryByText("Custom")).not.toBeInTheDocument();
+    expect(row.querySelector("img")).toHaveAttribute(
+      "src",
+      "/api/listing-designs/accountant-christmas/thumbnail",
+    );
+
+    await userEvent.click(within(row).getByRole("button", { name: "Send Meagan the message" }));
+
+    expect(open).toHaveBeenCalledWith(
+      expect.stringMatching(/\/your\/orders\/sold\?order_id=4238047463#studio-assist=shipped$/),
+      "_blank",
+      "noopener",
+    );
+    expect(within(row).getByRole("button", { name: "Send Meagan the message" })).toHaveTextContent(
+      "Opened",
+    );
+    expect(screen.queryByText("order page")).not.toBeInTheDocument();
+  });
+
+  it("folds away all but the latest finished orders", async () => {
+    const done = Array.from({ length: 10 }, (_, i) =>
+      orderRow({ receipt: 4260000000 + i, group: "done", label: "Reviewed", next: "Left 5 stars" }),
+    );
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({ ...LIST, orders: done });
+    renderPage();
+    const finished = await screen.findByRole("region", { name: "Done" });
+    expect(within(finished).getAllByRole("row")).toHaveLength(9);
+
+    await userEvent.click(screen.getByRole("button", { name: "Show all 10 finished" }));
+
+    expect(within(finished).getAllByRole("row")).toHaveLength(11);
+  });
+
+  it("switches to the follow-up messages and back", async () => {
+    renderPage();
+    await screen.findByText("#4271093384");
+
+    expect(screen.getByRole("tab", { name: /Orders/ })).toHaveTextContent("Orders2");
+    await userEvent.click(screen.getByRole("tab", { name: "Follow-up messages" }));
+
+    expect(screen.getByRole("tab", { name: "Follow-up messages" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
+  });
+
+  it("says when the last follow-ups sync couldn't finish", async () => {
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+      ...LIST,
+      sync_error: "Printify deliveries: down",
+    });
+    renderPage();
+
+    expect(
+      await screen.findByText(/couldn't finish everything: Printify deliveries: down/),
+    ).toBeInTheDocument();
   });
 
   it("opens an order from anywhere on its row", async () => {
@@ -230,7 +326,7 @@ describe("CustomOrdersPage", () => {
     });
     renderPage();
 
-    expect(await screen.findByText("No custom orders yet")).toBeInTheDocument();
+    expect(await screen.findByText("No orders yet")).toBeInTheDocument();
     expect(screen.getByText("Not synced with Etsy yet")).toBeInTheDocument();
   });
 });

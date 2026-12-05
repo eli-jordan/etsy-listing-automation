@@ -1433,6 +1433,9 @@ class CapturedMessages(ApiModel):
     receipt: int
     """The order, from the conversation sidebar's ``#<receipt>`` link (spike 6)."""
     messages: list[CapturedMessage]
+    conversation_id: int | None = None
+    """The conversation's id in its ``/messages/<id>`` address, which a phone opens in the
+    Sell on Etsy app."""
 
 
 class AttachmentSaved(ApiModel):

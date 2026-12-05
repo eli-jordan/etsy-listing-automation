@@ -1,7 +1,8 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { Link } from "react-router-dom";
-import type { OrderPage } from "../../api/orders";
+import type { ReactNode } from "react";
+import type { OrderPage, OrderTone } from "../../api/orders";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { buyerName, monthDay } from "./orderText";
 
@@ -15,15 +16,40 @@ export function OrderHead({ page }: { page: OrderPage }) {
     ...(order.ship_by ? [`ship by ${monthDay(order.ship_by)}`] : []),
   ];
   return (
+    <OrderHeadRow
+      receipt={order.receipt}
+      tone={presentation.tone}
+      label={presentation.label}
+      facts={facts}
+    />
+  );
+}
+
+/** Back to Orders, then the receipt, its status and its facts: every order page's head. */
+export function OrderHeadRow({
+  receipt,
+  tone,
+  label,
+  facts,
+  children,
+}: {
+  receipt: number;
+  tone: OrderTone;
+  label: string;
+  facts: string[];
+  children?: ReactNode;
+}) {
+  return (
     <div className="ox-headrow">
       <Link to="/orders" className="back-crumb">
         <ArrowLeftIcon aria-hidden="true" />
-        Custom orders
+        Orders
       </Link>
       <div className="page-head ox-head">
-        <h1 className="page-head__title co-num">#{order.receipt}</h1>
-        <OrderStatusTag tone={presentation.tone} label={presentation.label} />
+        <h1 className="page-head__title co-num">#{receipt}</h1>
+        <OrderStatusTag tone={tone} label={label} />
         <span className="page-head__meta">{facts.join(" · ")}</span>
+        {children}
       </div>
     </div>
   );

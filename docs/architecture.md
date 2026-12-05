@@ -1234,17 +1234,24 @@ approves the latest proof with a printing notice at the print-anyway time.
 
 Every paid Etsy receipt, stock or custom, is a `FollowUp` snapshot in
 `follow-ups/<receipt>.json` (`core/follow_ups/`: model, a per-receipt-locked
-store, and `progress`, the pure rules for which message is due, the group and
-the three steps). `core/application/follow_ups/` holds the sync (Etsy receipts,
+store, `progress`, the pure rules for which message is due, the group, the
+status and its Next sentence and the three steps, and `history`, a regular
+order's timeline). `core/application/follow_ups/` holds the sync (Etsy receipts,
 Printify `orders_since` for deliveries, Etsy reviews; each step fails alone and
 `.state/follow-ups-sync.json` keeps the last error), reply capture and the AI
 reading (`core/ai/reply_reading.py`, a text-only `ProviderTask` whose
 `design_image` is `None`), the seller's actions and the views. Message text is
 `settings.yaml`'s `follow_ups` section over packaged defaults in
 `core/config/follow_up_messages/`, filled by custom orders' `fill_segments`.
-`server/api/follow_ups.py` serves the page; the extension routes serve a
-follow-up's panel, capture and sends for a receipt that has one, preferring the
-custom order's panel while it has something of its own. Nothing sends on Etsy.
+There is no page of their own: `server/api/order_list.py` lists them on the
+Orders page with the custom orders (`follow_ups/listing.py` maps a follow-up to
+the page's groups and tones; a custom order lists by its follow-ups once it
+ships), and `server/api/follow_ups.py` serves one order's follow-ups to its
+order page, with the seller's actions and the Follow-up messages tab. The
+extension routes serve a follow-up's panel, capture and sends for a receipt that
+has one, preferring the custom order's panel while it has something of its own;
+a capture also records the conversation's id, which a phone opens in the Sell
+on Etsy app. Nothing sends on Etsy.
 The spec is [order follow-ups](features/order-follow-ups-20261204/spec.md).
 
 ## Workspace references and media ownership

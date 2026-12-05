@@ -58,7 +58,7 @@ def test_a_shipped_order_has_its_shipped_message_due() -> None:
     shown = progress(_order(shipped_at=SHIPPED), SETTINGS, SHIPPED + timedelta(hours=1))
 
     assert (shown.group, shown.due, shown.due_since) == ("to_send", "shipped", SHIPPED)
-    assert shown.label == "Send shipped"
+    assert shown.label == "Send shipped note"
     assert shown.steps[0].state == "now"
 
 
@@ -252,3 +252,59 @@ def test_a_buyer_named_with_an_s_gets_a_plain_apostrophe() -> None:
     )
 
     assert progress(order, SETTINGS, REPLIED).label == "Read James' reply"
+
+
+@pytest.mark.parametrize(
+    ("follow_up", "now", "label", "next_line"),
+    [
+        (_order(ship_by=SHIPPED), ORDERED, "Waiting to ship", "Printify ships it by 23 Nov"),
+        (_order(shipped_at=SHIPPED), SHIPPED, "Send shipped note", "Shipped 23 Nov"),
+        (
+            _order(shipped_at=SHIPPED, messages={"shipped": _sent(SHIPPED)}),
+            SHIPPED,
+            "On the way",
+            "Shipped 23 Nov",
+        ),
+        (
+            _order(
+                shipped_at=SHIPPED, delivered_at=DELIVERED, messages={"shipped": _sent(SHIPPED)}
+            ),
+            DELIVERED,
+            "Delivered",
+            "Check-in goes out 28 Nov",
+        ),
+        (
+            _order(shipped_at=SHIPPED, delivered_at=DELIVERED),
+            CHECKED_IN,
+            "Send check-in",
+            "Delivered 27 Nov",
+        ),
+        (_checked_in(), REPLIED, "Waiting for a reply", "Check-in sent 28 Nov"),
+        (_checked_in(), CHECKED_IN + REPLY_WAIT * 2, "No reply", "No reply to the check-in"),
+        (
+            _checked_in(_reply(reading="happy")),
+            REPLIED,
+            "Ask for a review",
+            "Sam is happy and hasn't reviewed yet",
+        ),
+        (
+            _checked_in(_reply("x " * 80, reading="unhappy")),
+            REPLIED,
+            "Sam isn't happy",
+            "“" + ("x " * 45).strip()[:89].rstrip() + "…”",
+        ),
+        (
+            _checked_in(review=Review(rating=5, at=REPLIED)),
+            REPLIED,
+            "Reviewed",
+            "Left 5 stars on 28 Nov",
+        ),
+        (_order(cancelled_at=SHIPPED), SHIPPED, "Cancelled", "Cancelled on Etsy"),
+    ],
+)
+def test_each_standing_says_what_comes_next(
+    follow_up: FollowUp, now: datetime, label: str, next_line: str
+) -> None:
+    shown = progress(follow_up, SETTINGS, now)
+
+    assert (shown.label, shown.next) == (label, next_line)

@@ -4,7 +4,7 @@
 // holds only what the view shows.
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExtensionOrder } from "../api";
-import { insertProof, readThread, receiptOnPage, threadLoaded, undoInsert, watchThread } from "../etsy/page";
+import { insertProof, readThread, receiptOnPage, route, threadLoaded, undoInsert, watchThread } from "../etsy/page";
 import { ask, type Replies } from "../messages";
 
 export type Files = { name: string; dataUrl: string }[];
@@ -49,7 +49,9 @@ export function useAssist(receipt: number) {
   }, []);
 
   const capture = useCallback(async () => {
-    return settle(await ask({ type: "captured", receipt, messages: read() }));
+    const page = route(new URL(location.href));
+    const conversation = page?.page === "conversation" ? page.conversationId : null;
+    return settle(await ask({ type: "captured", receipt, messages: read(), conversation }));
   }, [receipt, settle, read]);
 
   // Opening the page captures the buyer's latest messages (design.md, *Assist mode*).

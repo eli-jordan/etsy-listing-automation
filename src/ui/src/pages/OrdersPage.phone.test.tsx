@@ -7,9 +7,9 @@ import type { OrderList } from "../api/orders";
 import { must } from "../test/helpers";
 import { NOW, orderRow } from "../test/orders";
 import { onPhone } from "../test/touch";
-import { CustomOrdersPage } from "./CustomOrdersPage";
+import { OrdersPage } from "./OrdersPage";
 
-/** Custom orders on a phone (interactions, *Phone*): one stacked row per order, filtered by
+/** Orders on a phone (interactions, *Phone*): one stacked row per order, filtered by
  * the status chips. */
 
 const LIST: OrderList = {
@@ -43,7 +43,7 @@ function renderPage(path = "/orders") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/orders" element={<CustomOrdersPage />} />
+        <Route path="/orders" element={<OrdersPage />} />
         <Route path="/orders/:receipt" element={<p>order page</p>} />
       </Routes>
     </MemoryRouter>,
@@ -62,7 +62,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Custom orders on a phone", () => {
+describe("Orders on a phone", () => {
   it("opens on what needs you, one row per order with its status, variant, next step and ship-by", async () => {
     renderPage();
 
@@ -72,7 +72,9 @@ describe("Custom orders on a phone", () => {
     const row = must(rows[0]);
     expect(within(row).getByText("#4271093384")).toBeInTheDocument();
     expect(within(row).getByText("Pick a proof")).toBeInTheDocument();
-    expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
+    expect(
+      within(row).getByText("Hannah · Western Pet Portrait Tee · Ivory · L"),
+    ).toBeInTheDocument();
     expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
     expect(within(row).getByText("9 Dec")).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -128,9 +130,7 @@ describe("Custom orders on a phone", () => {
     const list = await screen.findByRole("list", { name: "All orders" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("#4269902218")).toBeInTheDocument();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Metal Pet Tee: show every listing" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Metal Pet Tee: show every order" }));
     expect(screen.getByText("#4271093384")).toBeInTheDocument();
   });
 });

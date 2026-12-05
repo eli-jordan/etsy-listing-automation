@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   createBrowserRouter,
   createRoutesFromElements,
+  Navigate,
   Route,
   RouterProvider,
 } from "react-router-dom";
@@ -14,16 +15,15 @@ import { AdminPage } from "./pages/admin/AdminPage";
 import { BatchDeployPage } from "./pages/BatchDeployPage";
 import { BatchesPage } from "./pages/BatchesPage";
 import { BatchSummaryPage } from "./pages/BatchSummaryPage";
-import { CustomOrdersPage } from "./pages/CustomOrdersPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { DeployPage } from "./pages/DeployPage";
-import { FollowUpsPage } from "./pages/FollowUpsPage";
 import { ListingEditorPage } from "./pages/ListingEditorPage";
 import { ListingTemplateEditorPage } from "./pages/ListingTemplateEditorPage";
 import { ListingTemplatesPage } from "./pages/ListingTemplatesPage";
 import { ListingsPage } from "./pages/ListingsPage";
 import { NewBatchPage } from "./pages/NewBatchPage";
 import { OrderPage } from "./pages/OrderPage";
+import { OrdersPage } from "./pages/OrdersPage";
 import { StagingPage } from "./pages/StagingPage";
 import "./phone/index.css";
 
@@ -47,9 +47,9 @@ const router = createBrowserRouter(
       <Route path="/listing-templates" element={<ListingTemplatesPage />} />
       <Route path="/listing-templates/new" element={<ListingTemplateEditorPage />} />
       <Route path="/listing-templates/:name" element={<ListingTemplateEditorPage />} />
-      <Route path="/orders" element={<CustomOrdersPage />} />
+      <Route path="/orders" element={<OrdersPage />} />
       <Route path="/orders/:receipt" element={<OrderPage />} />
-      <Route path="/follow-ups" element={<FollowUpsPage />} />
+      <Route path="/follow-ups" element={<Navigate to="/orders" replace />} />
       <Route path="/batches" element={<BatchesPage />} />
       <Route path="/batches/new" element={<NewBatchPage />} />
       <Route path="/batches/staging/:id" element={<StagingPage />} />

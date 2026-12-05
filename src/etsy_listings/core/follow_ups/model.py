@@ -33,7 +33,11 @@ class _Frozen(BaseModel):
 class Item(_Frozen):
     transaction_id: int
     listing_id: int | None = None
+    listing: str | None = None
+    """The workspace listing deployed as ``listing_id``, for the order's picture."""
     title: str = ""
+    variant: str | None = None
+    """The buyer's choices, as Etsy formats them: "Crimson · M"."""
     quantity: int = 1
 
 
@@ -84,6 +88,11 @@ class FollowUp(BaseModel):
     buyer_first_name: str | None = None
     buyer_user_id: int | None = None
     items: list[Item] = []
+    ship_by: datetime | None = None
+    """Etsy's expected ship date: the earliest of the receipt's items."""
+    conversation_id: int | None = None
+    """The buyer's Etsy conversation, once the extension has read it: a phone opens it in the
+    Sell on Etsy app."""
     custom: bool = False
     """The receipt is a custom order too: the extension shows the custom order's panel unless a
     follow-up is handed off or due."""

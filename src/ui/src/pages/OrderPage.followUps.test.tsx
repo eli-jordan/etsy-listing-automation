@@ -1,0 +1,305 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as followUpsApi from "../api/followUps";
+import type { FollowUpRow, FollowUpStep } from "../api/followUps";
+import * as ordersApi from "../api/orders";
+import { NOW, orderPage } from "../test/orders";
+import { onPhone } from "../test/touch";
+import { OrderPage } from "./OrderPage";
+
+/** The order page once follow-ups have the order: a regular order's own page, and a shipped
+ * custom order whose follow-ups take the Next card's place. */
+
+const RECEIPT = 4238047463;
+
+function steps(states: [FollowUpStep["state"], FollowUpStep["state"], FollowUpStep["state"]]) {
+  return [
+    { kind: "shipped", title: "Shipped", state: states[0], note: "Shipped", at: NOW.toISOString() },
+    {
+      kind: "delivered",
+      title: "Delivered check-in",
+      state: states[1],
+      note: "After delivery",
+      at: null,
+    },
+    {
+      kind: "review-request",
+      title: "Review request",
+      state: states[2],
+      note: "If they're happy",
+      at: null,
+    },
+  ] satisfies FollowUpStep[];
+}
+
+function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
+  return {
+    receipt: RECEIPT,
+    buyer_first_name: "Meagan",
+    product: "Accountant Christmas Shirt",
+    items: [
+      {
+        title: "Accountant Christmas Shirt, Funny CPA Tee",
+        variant: "Crimson · M",
+        quantity: 1,
+        listing: "accountant-christmas",
+      },
+    ],
+    ordered_at: "2026-11-18T23:09:14Z",
+    ship_by: null,
+    shipped_at: "2026-12-02T13:00:00Z",
+    delivered_at: null,
+    parcels: [{ number: "1Z999", carrier: "UPS", url: "https://www.ups.com/track?tracknum=1Z999" }],
+    custom: false,
+    conversation_id: null,
+    group: "to_send",
+    label: "Send shipped note",
+    tone: "accent",
+    next: "Shipped 2 Dec with UPS",
+    due: "shipped",
+    due_since: "2026-12-02T13:00:00Z",
+    message: "Hi Meagan,\n\nYour shirt is on its way!",
+    reply: null,
+    reply_action: null,
+    review: null,
+    steps: steps(["now", "todo", "todo"]),
+    events: [
+      { at: "2026-11-18T23:09:14Z", who: "buyer", title: "Ordered", detail: "Crimson · M" },
+      { at: "2026-12-02T13:00:00Z", who: "app", title: "Shipped with UPS", detail: "1Z999" },
+    ],
+    ...overrides,
+  };
+}
+
+const REPLY: NonNullable<FollowUpRow["reply"]> = {
+  text: "The sleeves are too short",
+  at: "2026-12-02T14:00:00Z",
+  reading: "unhappy",
+  read_by: "ai",
+  note: "says the fit is wrong",
+  read_error: null,
+};
+
+const UNHAPPY = followUp({
+  group: "needs_you",
+  label: "Meagan isn't happy",
+  tone: "warn",
+  due: null,
+  due_since: null,
+  message: null,
+  reply: REPLY,
+  reply_action: "reply",
+  steps: steps(["done", "done", "skipped"]),
+});
+
+function renderOrder(row: FollowUpRow | null) {
+  vi.mocked(followUpsApi.getFollowUp).mockResolvedValue(row);
+  return render(
+    <MemoryRouter initialEntries={[`/orders/${row?.receipt ?? RECEIPT}`]}>
+      <Routes>
+        <Route path="/orders/:receipt" element={<OrderPage />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
+  vi.spyOn(followUpsApi, "getFollowUp");
+  vi.spyOn(ordersApi, "getOrder");
+  vi.spyOn(ordersApi, "openOrderEvents").mockReturnValue({ close: vi.fn() });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("a regular order", () => {
+  it("shows what was bought, the message due, the three messages and the timeline", async () => {
+    renderOrder(followUp());
+
+    expect(await screen.findByRole("heading", { name: `#${RECEIPT}` })).toBeInTheDocument();
+    expect(screen.getAllByText("Send shipped note")[0]).toHaveClass("co-state");
+    expect(
+      screen.getByRole("link", { name: "Accountant Christmas Shirt, Funny CPA Tee" }),
+    ).toHaveAttribute("href", "/listings/accountant-christmas");
+    const next = screen.getByRole("region", { name: "Next step" });
+    expect(
+      within(next).getByRole("heading", { name: "Send Meagan the shipped note" }),
+    ).toBeInTheDocument();
+    expect(within(next).getByText(/Your shirt is on its way!/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Messages" })).toBeInTheDocument();
+    expect(screen.getByText("Shipped with UPS")).toBeInTheDocument();
+    expect(ordersApi.getOrder).not.toHaveBeenCalled();
+  });
+
+  it("sends on Etsy through Studio assist and says what happens next", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderOrder(followUp());
+
+    await userEvent.click(await screen.findByRole("button", { name: "Send on Etsy" }));
+
+    expect(open).toHaveBeenCalledWith(
+      expect.stringMatching(/order_id=4238047463#studio-assist=shipped$/),
+      "_blank",
+      "noopener",
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Studio assist fills in the message");
+  });
+
+  it("marks a message sent or skips it, and shows the order as the server answers", async () => {
+    const sent = vi
+      .spyOn(followUpsApi, "markSent")
+      .mockResolvedValue(
+        followUp({ group: "waiting", label: "On the way", due: null, message: null }),
+      );
+    const skip = vi.spyOn(followUpsApi, "skipMessage");
+    renderOrder(followUp());
+
+    await userEvent.click(await screen.findByRole("button", { name: "Mark as sent" }));
+
+    expect(sent).toHaveBeenCalledWith(RECEIPT, "shipped");
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "On the way" })).toBeInTheDocument(),
+    );
+    expect(skip).not.toHaveBeenCalled();
+  });
+
+  it("says why an action was refused", async () => {
+    vi.spyOn(followUpsApi, "skipMessage").mockRejectedValue(new Error("It wasn't skipped."));
+    renderOrder(followUp());
+
+    await userEvent.click(await screen.findByRole("button", { name: "Skip this message" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("It wasn't skipped.");
+  });
+
+  it("asks the seller to answer a buyer who isn't happy", async () => {
+    const handled = vi.spyOn(followUpsApi, "markHandled").mockResolvedValue(UNHAPPY);
+    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(UNHAPPY);
+    renderOrder(UNHAPPY);
+
+    expect(await screen.findByRole("heading", { name: "Answer Meagan" })).toBeInTheDocument();
+    expect(screen.getByText("“The sleeves are too short”")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reply on Etsy" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("order_id=4238047463"),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Handled" }));
+    expect(handled).toHaveBeenCalledWith(RECEIPT);
+    await userEvent.click(screen.getByRole("button", { name: "They're happy after all" }));
+    expect(read).toHaveBeenCalledWith(RECEIPT, "happy");
+  });
+
+  it("asks whether an unclear reply is happy", async () => {
+    const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(UNHAPPY);
+    renderOrder({
+      ...UNHAPPY,
+      reply_action: "confirm",
+      reply: { ...REPLY, reading: "unclear" },
+    });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Not happy" }));
+
+    expect(read).toHaveBeenCalledWith(RECEIPT, "unhappy");
+  });
+
+  it("shows where a finished order stands, its review and an undo for a skip", async () => {
+    const unskip = vi.spyOn(followUpsApi, "unskipMessage").mockResolvedValue(followUp());
+    renderOrder(
+      followUp({
+        group: "done",
+        label: "Reviewed",
+        tone: "ok",
+        next: "Left 5 stars on 4 Dec",
+        due: null,
+        message: null,
+        review: { rating: 5, text: "Love it", at: "2026-12-04T10:00:00Z" },
+        steps: [
+          { kind: "shipped", title: "Shipped", state: "skipped", note: "Skipped", at: null },
+          ...steps(["done", "done", "done"]).slice(1),
+        ],
+      }),
+    );
+
+    expect(await screen.findByRole("heading", { name: "Reviewed" })).toBeInTheDocument();
+    expect(screen.getByLabelText("5 stars")).toBeInTheDocument();
+    expect(screen.getByText("“Love it”")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Undo skipping the shipped message" }),
+    );
+    expect(unskip).toHaveBeenCalledWith(RECEIPT, "shipped");
+  });
+
+  it("tracks a parcel on its way", async () => {
+    renderOrder(followUp({ group: "waiting", label: "On the way", due: null, message: null }));
+
+    expect(await screen.findByRole("link", { name: "Track on UPS" })).toHaveAttribute(
+      "href",
+      "https://www.ups.com/track?tracknum=1Z999",
+    );
+  });
+});
+
+describe("on a phone", () => {
+  beforeEach(() => onPhone());
+
+  it("copies the message and opens the conversation in the Sell on Etsy app", async () => {
+    const execCommand = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
+    renderOrder(followUp({ conversation_id: 1489203317 }));
+
+    const open = await screen.findByRole("link", { name: "Copy & open in Etsy" });
+    expect(open).toHaveAttribute("href", "https://www.etsy.com/messages/1489203317");
+    open.addEventListener("click", (event) => event.preventDefault());
+    await userEvent.click(open);
+
+    expect(execCommand).toHaveBeenCalledWith("copy");
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copied."));
+    expect(screen.queryByRole("button", { name: "Send on Etsy" })).not.toBeInTheDocument();
+  });
+
+  it("opens the order when the conversation isn't known yet", async () => {
+    renderOrder(followUp());
+
+    expect(await screen.findByRole("link", { name: "Copy & open in Etsy" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/your/orders/sold?order_id=4238047463"),
+    );
+  });
+});
+
+describe("a custom order", () => {
+  it("keeps its own Next card until it ships", async () => {
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(orderPage({ receipt: RECEIPT }));
+    renderOrder(followUp({ custom: true }));
+
+    expect(
+      await screen.findByRole("button", { name: "Send proof for approval" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send on Etsy" })).not.toBeInTheDocument();
+  });
+
+  it("hands its Next card to the follow-ups once it ships", async () => {
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(
+      orderPage({ receipt: RECEIPT, status: "shipped" }),
+    );
+    renderOrder(followUp({ custom: true }));
+
+    expect(await screen.findByRole("button", { name: "Send on Etsy" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Order progress" })).toBeInTheDocument();
+  });
+
+  it("is shown as a custom order when follow-ups don't know it yet", async () => {
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(orderPage({ receipt: RECEIPT }));
+    renderOrder(null);
+
+    expect(
+      await screen.findByRole("button", { name: "Send proof for approval" }),
+    ).toBeInTheDocument();
+  });
+});

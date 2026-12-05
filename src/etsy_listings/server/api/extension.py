@@ -19,11 +19,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.follow_ups import actions as follow_up_actions
+from etsy_listings.core.application.follow_ups.listing import follow_up_listing
 from etsy_listings.core.application.follow_ups.replies import capture_replies
 from etsy_listings.core.application.follow_ups.views import (
     FollowUpPanel,
     follow_up_panel,
-    follow_up_views,
 )
 from etsy_listings.core.application.orders import attachments, buyer_replies, proofs
 from etsy_listings.core.application.orders.buyer_replies import Captured
@@ -125,6 +125,7 @@ def extension_needs_you(request: Request) -> ExtensionNeedsYou:
                     label=shown.label,
                 )
             )
+    listed = {order.receipt for order in waiting}
     waiting.extend(
         NeedsYouOrder(
             receipt=view.follow_up.receipt,
@@ -132,8 +133,8 @@ def extension_needs_you(request: Request) -> ExtensionNeedsYou:
             label=view.progress.label,
             message=view.progress.due,
         )
-        for view in follow_up_views(workspace, now=_now())
-        if view.progress.group in ("to_send", "needs_you")
+        for view in follow_up_listing(workspace, now=_now()).values()
+        if view.progress.group in ("to_send", "needs_you") and view.follow_up.receipt not in listed
     )
     return ExtensionNeedsYou(orders=waiting)
 
@@ -206,7 +207,7 @@ def _follow_up_order(followed: FollowUpPanel) -> ExtensionOrder:
         label=label,
         group=_CHIP_GROUP[shown.group],
         next=title,
-        order_url=f"/follow-ups?order={f.receipt}",
+        order_url=f"/orders/{f.receipt}",
         state=state,
         message=message,
         attachments=[],
@@ -254,7 +255,9 @@ def capture_messages(request: Request, body: CapturedMessages) -> Captured:
     """Messages read from the buyer's conversation, deduplicated by Etsy message id; new
     buyer messages on an order waiting on the buyer queue a classify run."""
     workspace = app_state.workspace(request)
-    followed = capture_replies(workspace, body.receipt, body.messages, at=_now())
+    followed = capture_replies(
+        workspace, body.receipt, body.messages, at=_now(), conversation_id=body.conversation_id
+    )
     if OrderStore(workspace).load(body.receipt) is None:
         if followed is None:
             raise HTTPException(
