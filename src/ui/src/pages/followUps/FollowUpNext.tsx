@@ -23,15 +23,9 @@ import {
 import { copyText } from "../../clipboard";
 import { dayHeading, timeOfDay } from "../orders/orderText";
 import { announceOrdersChanged } from "../orders/useOrderList";
-import { READING_LABEL, who } from "./followUpText";
+import { dueTitle, READING_LABEL, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy } from "./send";
 import { Steps } from "./Steps";
-
-function title(kind: FollowUpKind, name: string): string {
-  if (kind === "shipped") return `Send ${name} the shipped note`;
-  if (kind === "delivered") return `Check in with ${name}`;
-  return `Ask ${name} for a review`;
-}
 
 type Run = (action: () => Promise<FollowUpRow>) => void;
 
@@ -165,7 +159,7 @@ function DueMessage({
     <>
       <div>
         <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">{title(kind, name)}</h2>
+        <h2 className="ox-next__title">{dueTitle(kind, name)}</h2>
       </div>
       <p className="fu-message">{message}</p>
       <div className="ox-next__actions">

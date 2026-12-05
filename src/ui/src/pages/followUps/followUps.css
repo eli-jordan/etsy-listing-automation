@@ -58,25 +58,56 @@
   width: 55%;
   height: 55%;
 }
-.fu-custom {
-  margin-left: var(--space-2);
+.fu-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   padding: 0 6px;
   font-size: 11px;
-  vertical-align: 1px;
+  vertical-align: 2px;
 }
-.fu-next-cell {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
+.fu-kind svg {
+  width: 12px;
+  height: 12px;
 }
-.fu-next-cell__text {
-  flex: 1;
+
+/* The Next column's condensed Next card. */
+.fu-mini {
+  display: grid;
+  gap: 4px;
   min-width: 0;
 }
-.fu-send {
-  flex: none;
-  gap: 6px;
+.fu-mini__title {
+  font-weight: 600;
+  color: var(--color-text);
 }
+.fu-mini__body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+  white-space: normal;
+}
+.fu-mini__body--quote {
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--color-divider);
+}
+.fu-mini__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.fu-mini__actions .btn {
+  gap: 5px;
+}
+.fu-mini__error {
+  color: var(--color-danger, #b23a2d);
+}
+
 .fu-show {
   min-width: 180px;
 }

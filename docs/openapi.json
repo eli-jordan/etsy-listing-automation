@@ -9617,12 +9617,29 @@
               }
             ],
             "title": "Message"
+          },
+          "reply_action": {
+            "anyOf": [
+              {
+                "enum": [
+                  "read",
+                  "confirm",
+                  "reply"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Action"
           }
         },
         "required": [
           "due",
           "message",
-          "conversation_id"
+          "conversation_id",
+          "reply_action"
         ],
         "title": "OrderFollowUp",
         "type": "object"
@@ -9850,6 +9867,16 @@
       "OrderRow": {
         "description": "A row of the Orders page; the whole row opens the order.",
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answers": {
             "additionalProperties": {
               "type": "string"
@@ -9914,6 +9941,17 @@
           "next": {
             "title": "Next",
             "type": "string"
+          },
+          "next_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Body"
           },
           "ordered_at": {
             "format": "date-time",

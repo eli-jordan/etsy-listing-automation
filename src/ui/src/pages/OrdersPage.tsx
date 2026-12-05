@@ -1,5 +1,4 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -7,7 +6,7 @@ import { orderImageUrl, type OrderRow } from "../api/orders";
 import { useNow } from "../hooks/useNow";
 import { useIsPhone } from "../phone/usePhone";
 import { MessagesTab } from "./followUps/MessagesTab";
-import { openOnEtsy } from "./followUps/send";
+import { NextCell, OrderKind } from "./orders/NextCell";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
 import { ItemPicture } from "./orders/RegularOrder";
@@ -58,43 +57,15 @@ function Thumb({ row }: { row: OrderRow }) {
   return <span className="co-thumb" aria-hidden="true" />;
 }
 
-/** The row's **Send**: opens the order on Etsy with the due message handed to Studio assist,
- * without opening the order here. */
-function SendCell({ row }: { row: OrderRow }) {
-  const [opened, setOpened] = useState(false);
-  const due = row.follow_up?.due;
-  return (
-    <span className="fu-next-cell">
-      <span className="fu-next-cell__text">{row.next}</span>
-      {due && (
-        <button
-          type="button"
-          className="btn btn-primary btn-sm fu-send"
-          title="Open the order on Etsy with this message filled in"
-          aria-label={`Send ${buyerName(row.buyer_first_name)} the message`}
-          onClick={(event) => {
-            event.stopPropagation();
-            openOnEtsy(row.receipt, due);
-            setOpened(true);
-          }}
-        >
-          {opened ? <CheckIcon aria-hidden="true" /> : <PaperPlaneTiltIcon aria-hidden="true" />}
-          {opened ? "Opened" : "Send"}
-        </button>
-      )}
-    </span>
-  );
-}
-
 function OrderRows({ rows }: { rows: OrderRow[] }) {
   const navigate = useNavigate();
   const now = useNow();
   return (
     <table className="listings co-table">
       <colgroup>
-        <col style={{ width: "24%" }} />
         <col style={{ width: "22%" }} />
-        <col style={{ width: "16%" }} />
+        <col style={{ width: "18%" }} />
+        <col style={{ width: "14%" }} />
         <col />
         <col style={{ width: "72px" }} />
       </colgroup>
@@ -124,7 +95,8 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
                     onClick={(event) => event.stopPropagation()}
                   >
                     #{row.receipt}
-                  </Link>
+                  </Link>{" "}
+                  <OrderKind custom={row.custom} />
                   <br />
                   <span className="co-muted co-small">
                     {`${buyerName(row.buyer_first_name)} · ${since(row.ordered_at, now)}`}
@@ -135,16 +107,13 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
             <td>
               {row.listing}
               <br />
-              <span className="co-muted co-small">
-                {row.variant}
-                {row.custom && <span className="tag tag-neutral fu-custom">Custom</span>}
-              </span>
+              <span className="co-muted co-small">{row.variant}</span>
             </td>
             <td>
               <OrderStatusTag tone={row.tone} label={row.label} />
             </td>
             <td className="co-small">
-              <SendCell row={row} />
+              <NextCell row={row} />
             </td>
             <td className="co-num co-nowrap">{row.ship_by ? monthDay(row.ship_by) : ""}</td>
           </tr>
@@ -192,7 +161,9 @@ function PhoneOrders({ rows }: { rows: OrderRow[] }) {
             >
               <Thumb row={row} />
               <span className="co-list__text">
-                <span className="co-list__id co-num">#{row.receipt}</span>
+                <span className="co-list__id co-num">
+                  #{row.receipt} <OrderKind custom={row.custom} />
+                </span>
                 <OrderStatusTag tone={row.tone} label={row.label} />
                 <span className="co-list__sub">
                   {[buyerName(row.buyer_first_name), row.listing, row.variant]

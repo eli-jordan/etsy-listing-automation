@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as followUpsApi from "../api/followUps";
 import * as ordersApi from "../api/orders";
 import type { OrderList } from "../api/orders";
 import { NOW, orderRow } from "../test/orders";
@@ -21,7 +22,7 @@ const REGULAR = orderRow({
   photo: null,
   design: "accountant-christmas",
   ship_by: null,
-  follow_up: { due: "shipped", message: "Hi Meagan,", conversation_id: null },
+  follow_up: { due: "shipped", message: "Hi Meagan,", conversation_id: null, reply_action: null },
 });
 
 const LIST: OrderList = {
@@ -167,28 +168,94 @@ describe("OrdersPage", () => {
     expect(screen.queryByText("#4271093384")).not.toBeInTheDocument();
   });
 
-  it("lists a regular order with its design and sends its message from the row", async () => {
-    const open = vi.spyOn(window, "open").mockReturnValue(null);
+  it("tags each order custom or regular", async () => {
     renderPage();
-    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
-    expect(within(row).getByText("Accountant Christmas Shirt")).toBeInTheDocument();
-    expect(within(row).queryByText("Custom")).not.toBeInTheDocument();
-    expect(row.querySelector("img")).toHaveAttribute(
+
+    const custom = (await screen.findByText("#4271093384")).closest("tr") as HTMLElement;
+    const regular = screen.getByText("#4238047463").closest("tr") as HTMLElement;
+    expect(within(custom).getByText("Custom")).toBeInTheDocument();
+    expect(within(regular).getByText("Regular")).toBeInTheDocument();
+    expect(regular.querySelector("img")).toHaveAttribute(
       "src",
       "/api/listing-designs/accountant-christmas/thumbnail",
     );
+  });
 
-    await userEvent.click(within(row).getByRole("button", { name: "Send Meagan the message" }));
+  it("shows the message due in a condensed Next card and sends it from the row", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderPage();
+    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("Send Meagan the shipped note")).toBeInTheDocument();
+    expect(within(row).getByText("Hi Meagan,")).toBeInTheDocument();
+
+    await userEvent.click(within(row).getByRole("button", { name: "Send on Etsy" }));
 
     expect(open).toHaveBeenCalledWith(
       expect.stringMatching(/\/your\/orders\/sold\?order_id=4238047463#studio-assist=shipped$/),
       "_blank",
       "noopener",
     );
-    expect(within(row).getByRole("button", { name: "Send Meagan the message" })).toHaveTextContent(
-      "Opened",
+    expect(within(row).getByRole("button", { name: "Opened on Etsy" })).toBeInTheDocument();
+    expect(screen.queryByText("order page")).not.toBeInTheDocument();
+  });
+
+  it("marks a message sent from the row, then loads the list again", async () => {
+    const sent = vi.spyOn(followUpsApi, "markSent").mockResolvedValue({} as never);
+    renderPage();
+    const row = (await screen.findByText("#4238047463")).closest("tr") as HTMLElement;
+    const loads = vi.mocked(ordersApi.listOrders).mock.calls.length;
+
+    await userEvent.click(within(row).getByRole("button", { name: "Mark as sent" }));
+
+    expect(sent).toHaveBeenCalledWith(4238047463, "shipped");
+    await waitFor(() =>
+      expect(vi.mocked(ordersApi.listOrders).mock.calls.length).toBeGreaterThan(loads),
     );
     expect(screen.queryByText("order page")).not.toBeInTheDocument();
+  });
+
+  it("asks for an answer to a buyer who isn't happy, right in the row", async () => {
+    const handled = vi.spyOn(followUpsApi, "markHandled").mockResolvedValue({} as never);
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+      ...LIST,
+      orders: [
+        {
+          ...REGULAR,
+          label: "Meagan isn't happy",
+          next: "“The sleeves are too short”",
+          follow_up: { due: null, message: null, conversation_id: null, reply_action: "reply" },
+        },
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByText("Answer Meagan")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reply on Etsy" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Handled" }));
+    expect(handled).toHaveBeenCalledWith(4238047463);
+  });
+
+  it("presses a custom order's Next card button from the row", async () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+      ...LIST,
+      orders: [
+        orderRow({
+          next_body: "Pick a version and check the mockup.",
+          action: { label: "Send proof for approval", does: "etsy", message: "proof", url: null },
+        }),
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findByText("Pick a version and check the mockup.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send proof for approval" }));
+
+    expect(open).toHaveBeenCalledWith(
+      expect.stringMatching(/order_id=4271093384#studio-assist=proof$/),
+      "_blank",
+      "noopener",
+    );
   });
 
   it("folds away all but the latest finished orders", async () => {

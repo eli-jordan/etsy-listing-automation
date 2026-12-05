@@ -7721,6 +7721,8 @@ export interface components {
       due: ("shipped" | "delivered" | "review-request") | null;
       /** Message */
       message: string | null;
+      /** Reply Action */
+      reply_action: ("read" | "confirm" | "reply") | null;
     };
     /** OrderList */
     OrderList: {
@@ -7794,6 +7796,7 @@ export interface components {
      * @description A row of the Orders page; the whole row opens the order.
      */
     OrderRow: {
+      action?: components["schemas"]["NextAction"] | null;
       /**
        * Answers
        * @default {}
@@ -7819,6 +7822,8 @@ export interface components {
       listing: string;
       /** Next */
       next: string;
+      /** Next Body */
+      next_body?: string | null;
       /**
        * Ordered At
        * Format: date-time

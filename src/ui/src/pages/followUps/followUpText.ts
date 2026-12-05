@@ -1,11 +1,5 @@
 import type { FollowUpKind, FollowUpRow, FollowUpStep, Reading } from "../../api/followUps";
-import { monthDay, since } from "../orders/orderText";
-
-export const KIND_TITLE: Record<FollowUpKind, string> = {
-  shipped: "Shipped",
-  delivered: "Delivered check-in",
-  "review-request": "Review request",
-};
+import { monthDay } from "../orders/orderText";
 
 export const READING_LABEL: Record<Reading, string> = {
   happy: "Happy",
@@ -19,16 +13,15 @@ export function stepNote(step: FollowUpStep): string {
   return step.at ? `${step.note} ${monthDay(step.at)}` : step.note;
 }
 
-export function who(row: FollowUpRow): string {
-  return row.buyer_first_name ?? `Order #${row.receipt}`;
+/** The order page's Next card heading for the message due. */
+export function dueTitle(kind: FollowUpKind, name: string): string {
+  if (kind === "shipped") return `Send ${name} the shipped note`;
+  if (kind === "delivered") return `Check in with ${name}`;
+  return `Ask ${name} for a review`;
 }
 
-/** Why the message is due, in a few words: "Shipped 2 hours ago". */
-export function dueText(row: FollowUpRow, now: number): string {
-  if (!row.due_since) return "";
-  if (row.due === "shipped") return `Shipped ${since(row.due_since, now).toLowerCase()}`;
-  if (row.due === "delivered" && row.delivered_at) return `Delivered ${monthDay(row.delivered_at)}`;
-  return `Replied ${since(row.due_since, now).toLowerCase()}`;
+export function who(row: FollowUpRow): string {
+  return row.buyer_first_name ?? `Order #${row.receipt}`;
 }
 
 const PLACEHOLDER = /\{([a-z_][a-z0-9_]*)\}/g;

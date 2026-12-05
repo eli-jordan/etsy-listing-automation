@@ -122,6 +122,7 @@ def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
         "warn",
         "“Love it!”",
     )
+    assert unhappy["follow_up"]["reply_action"] == "reply"
     waiting = rows[RECEIPT + 3]
     assert (waiting["group"], waiting["label"], waiting["follow_up"]["due"]) == (
         "waiting",

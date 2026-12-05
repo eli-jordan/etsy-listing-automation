@@ -186,6 +186,8 @@ def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_cou
     assert rows[RECEIPT]["photo"] == "photo/1.jpg"
     assert (rows[RECEIPT]["listing"], rows[RECEIPT]["variant"]) == (LISTING, "Black · L")
     assert (rows[RECEIPT]["custom"], rows[RECEIPT]["follow_up"]) == (True, None)
+    assert rows[RECEIPT]["next_body"]
+    assert rows[RECEIPT]["action"]["label"] == "Send proof for approval"
 
 
 def test_the_order_page_carries_its_versions_timeline_and_next_card(

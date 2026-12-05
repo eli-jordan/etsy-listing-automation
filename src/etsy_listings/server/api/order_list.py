@@ -24,8 +24,9 @@ from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.follow_ups import FollowUpKind
+from etsy_listings.core.follow_ups.progress import ReplyAction
 from etsy_listings.core.orders import Order, OrderStore, Status
-from etsy_listings.core.orders.presentation import Group, Tone, present
+from etsy_listings.core.orders.presentation import Group, NextAction, Tone, present
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -44,6 +45,8 @@ class OrderFollowUp(BaseModel):
     """The due message, filled for this order: what the phone copies."""
     conversation_id: int | None
     """The buyer's Etsy conversation, once the extension has read it."""
+    reply_action: ReplyAction | None
+    """What the buyer's reply needs: reading, confirming, or an answer."""
 
 
 class OrderRow(BaseModel):
@@ -67,7 +70,11 @@ class OrderRow(BaseModel):
     tone: Tone
     group: Group
     next: str
-    """The Next column."""
+    """The Next column's heading: the Next card's title, or where the follow-ups stand."""
+    next_body: str | None = None
+    """A custom order's Next card body, under the heading."""
+    action: NextAction | None = None
+    """A custom order's Next card button."""
     photo: str | None
     """A custom order's picture under ``/images/``: the photo check's crop once there is one,
     else the buyer's first photo."""
@@ -163,6 +170,8 @@ def _custom_row(
         tone=shown.tone,
         group=shown.group,
         next=shown.next.title,
+        next_body=shown.next.body,
+        action=shown.next.primary,
         photo=_row_photo(workspace, order),
         design=None,
         follow_up=None,
@@ -176,6 +185,8 @@ def _custom_row(
             "tone": status.tone,
             "group": status.group,
             "next": status.next,
+            "next_body": None,
+            "action": None,
             "follow_up": _follow_up(follow),
         }
     )
@@ -206,7 +217,10 @@ def _regular_row(v: FollowUpView) -> OrderRow:
 
 def _follow_up(v: FollowUpView) -> OrderFollowUp:
     return OrderFollowUp(
-        due=v.progress.due, message=v.message, conversation_id=v.follow_up.conversation_id
+        due=v.progress.due,
+        message=v.message,
+        conversation_id=v.follow_up.conversation_id,
+        reply_action=v.progress.reply_action,
     )
 
 
