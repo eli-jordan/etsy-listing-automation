@@ -114,11 +114,12 @@ def list_orders(request: Request) -> OrderList:
     rows += [_regular_row(v) for v in follow.values()]
     rows.sort(key=lambda row: row.ordered_at, reverse=True)
     rows.sort(key=lambda row: _GROUP_ORDER[row.group])
+    synced = sync_state(workspace)
     return OrderList(
         orders=rows,
         needs_you=sum(row.group == "needs_you" for row in rows),
-        synced_at=_synced_at(request, workspace),
-        sync_error=sync_state(workspace).error,
+        synced_at=_synced_at(request, synced.synced_at),
+        sync_error=synced.error,
         extension_alert=capture_alert(workspace),
         intake_alert=intake_alert(workspace),
     )
@@ -235,12 +236,9 @@ def _row_photo(workspace: Workspace, order: Order) -> str | None:
     return next(photos, None)
 
 
-def _synced_at(request: Request, workspace: Workspace) -> datetime | None:
+def _synced_at(request: Request, follow_ups_synced: datetime | None) -> datetime | None:
     """The later of the two syncs that read Etsy's orders."""
-    stamps = [
-        app_state.scheduler(request).last_completed(RECEIPTS_JOB),
-        sync_state(workspace).synced_at,
-    ]
+    stamps = [app_state.scheduler(request).last_completed(RECEIPTS_JOB), follow_ups_synced]
     return max((s for s in stamps if s is not None), default=None)
 
 

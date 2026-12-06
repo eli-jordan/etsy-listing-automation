@@ -144,8 +144,13 @@ def _segments(line: str, texts: Mapping[str, str]) -> tuple[Segment, ...]:
     return tuple(segments)
 
 
+def unknown_placeholders(template: str, known: frozenset[str]) -> list[str]:
+    """The placeholders in ``template`` that aren't in ``known``, sorted."""
+    return sorted(set(_PLACEHOLDER.findall(template)) - known)
+
+
 def refuse_unknown_placeholders(template: str, known: frozenset[str] = PLACEHOLDERS) -> None:
-    unknown = sorted(set(_PLACEHOLDER.findall(template)) - known)
+    unknown = unknown_placeholders(template, known)
     if unknown:
         names = ", ".join(f"{{{name}}}" for name in unknown)
         names_known = ", ".join(f"{{{name}}}" for name in sorted(known))

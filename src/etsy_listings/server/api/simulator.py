@@ -18,7 +18,6 @@ from starlette.responses import FileResponse, Response
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
-from etsy_listings.core.application.follow_ups.views import view
 from etsy_listings.core.application.simulator import conversations, purchases, shop
 from etsy_listings.core.application.simulator.clients import (
     UPLOADS_PATH,
@@ -28,6 +27,7 @@ from etsy_listings.core.application.simulator.clients import (
 from etsy_listings.core.application.simulator.order_controls import Controls, add_stock_order
 from etsy_listings.core.application.simulator.state import SimMessage, SimulatorState
 from etsy_listings.core.application.simulator.workspace_copy import read_record
+from etsy_listings.core.follow_ups.progress import progress
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.transitions import Deadline
 from etsy_listings.server.api import app_state
@@ -218,9 +218,7 @@ def overview(request: Request, _mode: Mode) -> SimulatorOverview:
                 last_sender=last.sender if last else None,
                 last_at=last.at if last else c.created_at,
                 order=_order(found.order),
-                follow_up=view(workspace, followed, settings, now).progress.label
-                if followed
-                else None,
+                follow_up=progress(followed, settings, now).label if followed else None,
             )
         )
     return SimulatorOverview(

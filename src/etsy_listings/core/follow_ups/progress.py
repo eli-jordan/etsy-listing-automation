@@ -16,7 +16,7 @@ from etsy_listings.core.config.follow_ups import (
 )
 from etsy_listings.core.follow_ups.model import FollowUp, Reading, Reply
 
-Group = Literal["to_send", "needs_you", "waiting", "done"]
+Group = Literal["needs_you", "waiting", "done"]
 StepState = Literal["done", "now", "skipped", "todo"]
 ReplyAction = Literal["read"]
 """What a reply needs from the seller: reading it themselves, when the AI couldn't. Once read, a
@@ -129,7 +129,7 @@ def progress(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> Progres
     due = due_message(f, settings, now)
     if due is not None:
         since = _due_since(f, settings, due)
-        return Progress("to_send", SEND_LABELS[due], _due_next(f, due), due, since, None, steps)
+        return Progress("needs_you", SEND_LABELS[due], _due_next(f, due), due, since, None, steps)
     standing = _standing(f, settings, now)
     return Progress(
         standing.group, standing.label, standing.next, None, None, standing.action, steps
@@ -214,7 +214,9 @@ def _parcel_standing(f: FollowUp, settings: FollowUpsSettings, now: datetime) ->
         return _Standing("waiting", "Waiting to ship", f"Printify ships it{ship_by}")
     if f.delivered_at is None:
         if now - f.shipped_at > DELIVERY_WAIT:
-            return _Standing("done", "No delivery reported", "No delivery reported in 45 days")
+            return _Standing(
+                "done", "No delivery reported", f"No delivery reported in {DELIVERY_WAIT.days} days"
+            )
         return _Standing("waiting", "On the way", _shipped_line(f))
     return _after_delivery(f, settings, now)
 

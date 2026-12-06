@@ -16,11 +16,11 @@ from typing import Final
 
 import yaml
 
+from etsy_listings.core.application.buyer_messages import unknown_placeholders, with_body
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
     FOLLOW_UP_TITLES,
-    PLACEHOLDER_PATTERN,
     FollowUpKind,
 )
 from etsy_listings.core.errors import RefusedError, StaleError
@@ -116,7 +116,7 @@ def save_file(workspace: Workspace, ref: str, *, text: str, expected_revision: s
     def change(source: bytes) -> bytes:
         current = _current(ref, source)
         _require_follow_up(ref, current)
-        return _with_body(current, text).encode("utf-8")
+        return with_body(current, text).encode("utf-8")
 
     return _replace(workspace, ref, expected_revision, change)
 
@@ -182,13 +182,6 @@ def _require_follow_up(ref: str, text: str) -> None:
         raise TemplateError(f"{ref} is not a follow-up message")
 
 
-def _with_body(text: str, body: str) -> str:
-    lines = text.splitlines()
-    end = lines.index(FRONT_MATTER_DELIMITER, 1)
-    front = "\n".join(lines[: end + 1])
-    return f"{front}\n{body.strip(chr(10))}\n"
-
-
 def _replace(
     workspace: Workspace, ref: str, expected_revision: str, change: Callable[[bytes], bytes]
 ) -> TemplateFile:
@@ -208,7 +201,7 @@ def _replace(
 
 
 def _refuse_unknown_placeholders(text: str) -> None:
-    unknown = sorted(set(PLACEHOLDER_PATTERN.findall(text)) - set(FOLLOW_UP_PLACEHOLDERS))
+    unknown = unknown_placeholders(text, frozenset(FOLLOW_UP_PLACEHOLDERS))
     if unknown:
         names = ", ".join(f"{{{name}}}" for name in unknown)
         raise TemplateError(f"no follow-up fills {names}")

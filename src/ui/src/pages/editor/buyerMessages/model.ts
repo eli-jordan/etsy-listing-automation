@@ -54,11 +54,14 @@ export function usedBy(file: MessageFile, usedHere: boolean): number {
 
 /** The picker's options: the files written for `kind` (their targets name it), and the
  * file the message uses now if it isn't one of them. */
-export function pickerItems(
-  files: MessageFile[],
-  kind: MessageKind,
+type PickableFile<K> = Pick<MessageFile, "ref" | "title" | "summary"> & { kinds: readonly K[] };
+
+export function pickerItems<K extends string = MessageKind>(
+  files: PickableFile<K>[],
+  kind: K,
   current: string | null,
   defaultRef: string,
+  group = "Common copy: buyer messages",
 ): CopyItem[] {
   return files
     .filter((file) => file.kinds.includes(kind) || file.ref === current)
@@ -66,7 +69,7 @@ export function pickerItems(
       ref: file.ref,
       title: file.title,
       summary: file.summary,
-      group: "Common copy: buyer messages",
+      group,
       ...(file.ref === defaultRef ? { tag: "Shop default" } : {}),
     }));
 }

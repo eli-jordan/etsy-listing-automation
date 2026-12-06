@@ -348,14 +348,14 @@ export function OrdersPage() {
         </div>
       </div>
 
-      <div className="fu-tabs" role="tablist" aria-label="Orders">
+      <div className="line-tabs" role="tablist" aria-label="Orders">
         <button
           type="button"
           role="tab"
           id="orders-tab-orders"
           aria-controls="orders-panel-orders"
           aria-selected={tab === "orders"}
-          className="fu-tab"
+          className="line-tab"
           onClick={() => pick("orders")}
         >
           Orders
@@ -369,7 +369,7 @@ export function OrdersPage() {
           id="orders-tab-messages"
           aria-controls="orders-panel-messages"
           aria-selected={tab === "messages"}
-          className="fu-tab"
+          className="line-tab"
           onClick={() => pick("messages")}
         >
           Follow-up messages

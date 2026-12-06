@@ -25,8 +25,7 @@ class ProviderTask:
 
     prompt_text: str
     response_schema: Mapping[str, Any]
-    design_image: Path | None
-    """``None`` for a task about text alone, such as reading a buyer's reply."""
+    design_image: Path
 
 
 @dataclass(frozen=True)

@@ -16,11 +16,9 @@ import {
   type FollowUpRow,
 } from "../../api/followUps";
 import { copyText } from "../../clipboard";
-import { announceOrdersChanged } from "../orders/useOrderList";
 import { dueTitle, READING_LABEL, READING_LABEL_REPLY, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy } from "./send";
-
-type Run = (action: () => Promise<FollowUpRow>) => void;
+import { type Run, useRun } from "./useRun";
 
 function hint({
   phone,
@@ -78,26 +76,6 @@ function Act({
       {children}
     </button>
   );
-}
-
-/** Runs a follow-up action, then shows the order as the server answers it. */
-function useRun(onChange: (row: FollowUpRow) => void) {
-  const [busy, setBusy] = useState(false);
-  const [refusal, setRefusal] = useState("");
-  const run: Run = (action) => {
-    setBusy(true);
-    setRefusal("");
-    action()
-      .then((row) => {
-        onChange(row);
-        announceOrdersChanged();
-      })
-      .catch((failure: unknown) =>
-        setRefusal(failure instanceof Error ? failure.message : "That didn't work."),
-      )
-      .finally(() => setBusy(false));
-  };
-  return { busy, refusal, run };
 }
 
 /** The order page's Next card once follow-ups have the order: the message due now and how to

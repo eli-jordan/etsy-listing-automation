@@ -7,7 +7,6 @@ export type FollowUpReply = components["schemas"]["FollowUpReply"];
 export type FollowUpEvent = components["schemas"]["FollowUpEvent"];
 export type FollowUpMessages = components["schemas"]["FollowUpMessages"];
 export type FollowUpKind = FollowUpRow["steps"][number]["kind"];
-export type FollowUpGroup = FollowUpRow["group"];
 export type Reading = NonNullable<FollowUpReply["reading"]>;
 
 export class FollowUpsApiError extends Error {}

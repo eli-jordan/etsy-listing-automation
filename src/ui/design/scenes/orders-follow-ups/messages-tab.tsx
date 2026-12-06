@@ -54,11 +54,11 @@ export default function Frame() {
           </button>
         </div>
       </div>
-      <div className="fu-tabs" role="tablist" aria-label="Orders">
-        <button type="button" role="tab" aria-selected={false} className="fu-tab" data-goto="orders-follow-ups/list">
+      <div className="line-tabs" role="tablist" aria-label="Orders">
+        <button type="button" role="tab" aria-selected={false} className="line-tab" data-goto="orders-follow-ups/list">
           Orders <span className="co-nav-count fu-tab-count">6</span>
         </button>
-        <button type="button" role="tab" aria-selected className="fu-tab">
+        <button type="button" role="tab" aria-selected className="line-tab">
           Follow-up messages
         </button>
       </div>

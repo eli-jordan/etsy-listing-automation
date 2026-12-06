@@ -10,7 +10,7 @@ import {
   type FollowUpMessages,
   type FollowUpTemplate,
 } from "../../api/followUps";
-import { CommonCopyPicker, type CopyItem } from "../editor/CommonCopyPicker";
+import { CommonCopyPicker } from "../editor/CommonCopyPicker";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { mergeChanges, type Changes } from "../admin/settingsChanges";
 import { useWorkspaceSettings } from "../admin/useWorkspaceSettings";
@@ -18,7 +18,7 @@ import { useIsPhone } from "../../phone/usePhone";
 import { type Mode, PlaceholderChips } from "../editor/buyerMessages/MessageDetail";
 import { MessageHead, MessageListItem } from "../editor/buyerMessages/MessageParts";
 import { FilledText } from "../editor/buyerMessages/MessagePreview";
-import { insertAtCaret } from "../editor/buyerMessages/model";
+import { insertAtCaret, pickerItems } from "../editor/buyerMessages/model";
 import { fillLines, unknownPlaceholders } from "./followUpText";
 import "../editor/buyerMessages/buyerMessages.css";
 
@@ -57,18 +57,6 @@ function chosen(catalog: FollowUpMessages, settings: Settings, template: Templat
     text: file?.text ?? template.default_text,
     revision: file?.revision ?? "absent",
   };
-}
-
-function pickerItems(files: FollowUpFile[], template: Template, current: string): CopyItem[] {
-  return files
-    .filter((f) => f.kinds.includes(template.kind) || f.ref === current)
-    .map((f) => ({
-      ref: f.ref,
-      title: f.title,
-      summary: f.summary,
-      group: "Common copy: follow-up messages",
-      ...(f.ref === template.default_ref ? { tag: "Shop default" } : {}),
-    }));
 }
 
 /** The three messages: each on or off, when it goes, and its text beside a preview. Every
@@ -350,7 +338,13 @@ function MessagePane({
         <span className="bm-source__label">Text from</span>
         <CommonCopyPicker
           value={source.ref}
-          items={pickerItems(catalog.files, template, source.ref)}
+          items={pickerItems(
+            catalog.files,
+            template.kind,
+            source.ref,
+            template.default_ref,
+            "Common copy: follow-up messages",
+          )}
           onSelect={pick}
           searchLabel="Search common copy"
           listLabel="Message text sources"

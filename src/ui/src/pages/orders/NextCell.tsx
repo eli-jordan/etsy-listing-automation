@@ -6,14 +6,14 @@ import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { markSent, readAs, type FollowUpKind, type FollowUpRow } from "../../api/followUps";
+import { markSent, readAs, type FollowUpKind } from "../../api/followUps";
 import type { NextAction, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { dueTitle } from "../followUps/followUpText";
 import { openOnEtsy } from "../followUps/send";
+import { useRun } from "../followUps/useRun";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL } from "./links";
 import { buyerName } from "./orderText";
-import { announceOrdersChanged } from "./useOrderList";
 
 /** Which kind of order a row is, at a glance: a design made per order, or a stock design. */
 export function OrderKind({ custom }: { custom: boolean }) {
@@ -36,22 +36,6 @@ function stopping(handler: () => void) {
     event.stopPropagation();
     handler();
   };
-}
-
-function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const run = (action: () => Promise<FollowUpRow>) => {
-    setBusy(true);
-    setError("");
-    action()
-      .then(() => announceOrdersChanged())
-      .catch((failure: unknown) =>
-        setError(failure instanceof Error ? failure.message : "That didn't work."),
-      )
-      .finally(() => setBusy(false));
-  };
-  return { busy, error, run };
 }
 
 function Mini({
@@ -86,7 +70,7 @@ function Mini({
 }
 
 function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; message: string }) {
-  const { busy, error, run } = useAction();
+  const { busy, refusal: error, run } = useRun();
   const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
   return (
@@ -128,7 +112,7 @@ function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; me
 
 /** A reply the app couldn't read: happy asks for a review, not happy closes the order. */
 function ReplyMini({ row }: { row: OrderRow }) {
-  const { busy, error, run } = useAction();
+  const { busy, refusal: error, run } = useRun();
   const read = (reading: "happy" | "unhappy") =>
     stopping(() => run(() => readAs(row.receipt, reading)));
   return (

@@ -385,13 +385,13 @@
     justify-content: center;
     min-height: 44px;
   }
-  .cds-tabs {
+  .line-tabs {
     overflow-x: auto;
     scrollbar-width: none;
     margin-inline: calc(-1 * var(--space-3));
     padding-inline: var(--space-3);
   }
-  .cds-tab {
+  .line-tab {
     flex: none;
     min-height: 44px;
   }

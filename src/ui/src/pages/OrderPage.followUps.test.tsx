@@ -66,7 +66,7 @@ function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
     parcels: [{ number: "1Z999", carrier: "UPS", url: "https://www.ups.com/track?tracknum=1Z999" }],
     custom: false,
     conversation_id: null,
-    group: "to_send",
+    group: "needs_you",
     label: "Send shipped note",
     tone: "accent",
     next: "Shipped 2 Dec with UPS",

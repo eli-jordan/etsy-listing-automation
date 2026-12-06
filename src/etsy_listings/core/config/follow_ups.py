@@ -5,7 +5,6 @@ order gets after it ships is sent, the check-in's delay and the signature (order
 
 from __future__ import annotations
 
-import re
 from datetime import timedelta
 from typing import Final, Literal, get_args
 
@@ -50,8 +49,6 @@ FOLLOW_UP_PLACEHOLDERS: Final[dict[str, str]] = {
     "signature": "Your name",
 }
 """Every placeholder a follow-up may use, with the label the Messages tab shows."""
-
-PLACEHOLDER_PATTERN: Final = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 
 
 def _absent_is_empty(value: object) -> object:

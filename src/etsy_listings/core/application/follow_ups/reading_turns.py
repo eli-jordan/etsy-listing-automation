@@ -27,7 +27,9 @@ logger = logging.getLogger(__name__)
 
 READ_WAIT: Final = timedelta(minutes=20)
 """How long a turn has to record its reading before it is sent again."""
-NO_READING: Final = "The T3 Code thread recorded no reading within 20 minutes."
+NO_READING: Final = (
+    f"The T3 Code thread recorded no reading within {READ_WAIT.seconds // 60} minutes."
+)
 _MINUTE: Final = timedelta(minutes=1)
 
 

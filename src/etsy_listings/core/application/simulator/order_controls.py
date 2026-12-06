@@ -284,10 +284,16 @@ def _wait(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Wait | No
         return _Wait("Skip the check-in delay", hint, at - now + _JUST_PAST)
     sent = check_in.sent_at
     if sent is not None and now - sent <= REPLY_WAIT and not any(r.at >= sent for r in f.replies):
-        hint = "Moves the order back 14 days past the check-in, so the buyer never replied."
+        hint = (
+            f"Moves the order back {REPLY_WAIT.days} days past the check-in, "
+            "so the buyer never replied."
+        )
         return _Wait("Skip the reply wait", hint, REPLY_WAIT - (now - sent) + _JUST_PAST)
     if f.shipped_at is not None and f.delivered_at is None and now - f.shipped_at <= DELIVERY_WAIT:
-        hint = "Moves the order back 45 days past the shipment, so no delivery was reported."
+        hint = (
+            f"Moves the order back {DELIVERY_WAIT.days} days past the shipment, "
+            "so no delivery was reported."
+        )
         return _Wait(
             "Skip the delivery wait", hint, DELIVERY_WAIT - (now - f.shipped_at) + _JUST_PAST
         )

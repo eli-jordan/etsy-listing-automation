@@ -8,7 +8,6 @@ from datetime import datetime
 from typing import Final
 
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
-from etsy_listings.core.follow_ups.progress import Group as FollowUpGroup
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.model import Status
 from etsy_listings.core.orders.presentation import Group, Tone
@@ -17,12 +16,6 @@ from etsy_listings.core.workspace.workspace import Workspace
 AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
 """A custom order in one of these lists by its follow-ups."""
 
-_GROUP: Final[dict[FollowUpGroup, Group]] = {
-    "to_send": "needs_you",
-    "needs_you": "needs_you",
-    "waiting": "waiting",
-    "done": "done",
-}
 _QUIET_ENDINGS: Final = frozenset({"Cancelled", "Closed", "No reply", "No delivery reported"})
 
 
@@ -40,8 +33,7 @@ def follow_up_status(v: FollowUpView) -> FollowUpStatus:
     """A message due or a reply to read needs the seller, and an ending without a review request
     stays grey."""
     shown = v.progress
-    group = _GROUP[shown.group]
-    return FollowUpStatus(group, _tone(v, group), shown.label, shown.next)
+    return FollowUpStatus(shown.group, _tone(v, shown.group), shown.label, shown.next)
 
 
 def _tone(v: FollowUpView, group: Group) -> Tone:

@@ -6410,7 +6410,7 @@ export interface components {
        * Group
        * @enum {string}
        */
-      group: "to_send" | "needs_you" | "waiting" | "done";
+      group: "needs_you" | "waiting" | "done";
       /** Items */
       items: components["schemas"]["FollowUpItem"][];
       /** Label */

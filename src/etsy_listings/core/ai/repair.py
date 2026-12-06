@@ -25,7 +25,7 @@ def prompt_text_for(
     task: ProviderTask, repair: RepairContext | None, *, image_tool: str | None = None
 ) -> str:
     text = task.prompt_text
-    if image_tool is not None and task.design_image is not None:
+    if image_tool is not None:
         text += (
             f"\n\nThe design image is at this absolute path: {task.design_image}\n"
             f"Use the {image_tool} tool to view it before answering.\n"

@@ -19,7 +19,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.follow_ups import actions as follow_up_actions
-from etsy_listings.core.application.follow_ups.listing import follow_up_listing
 from etsy_listings.core.application.follow_ups.replies import capture_replies
 from etsy_listings.core.application.follow_ups.views import (
     FollowUpPanel,
@@ -45,10 +44,10 @@ from etsy_listings.core.browser_extension import CaptureReport, Health, built_ve
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, FollowUpKind, as_follow_up_kind
 from etsy_listings.core.follow_ups.model import SentOrSkipped
-from etsy_listings.core.follow_ups.progress import Group as FollowUpGroup
+from etsy_listings.core.follow_ups.progress import progress
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders import OrderStore
-from etsy_listings.core.orders.presentation import Group, present
+from etsy_listings.core.orders.presentation import present
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
@@ -113,7 +112,8 @@ def extension_needs_you(request: Request) -> ExtensionNeedsYou:
     """The orders waiting on the seller, newest first: the Custom orders page's *Needs you*
     group, for the toolbar popup's *Waiting on you* list."""
     workspace = app_state.workspace(request)
-    settings = workspace.capture_settings().custom_designs
+    captured = workspace.capture_settings()
+    settings = captured.custom_designs
     currency = workspace.defaults.etsy.currency
     waiting = []
     for order in sorted(OrderStore(workspace).all(), key=lambda o: o.ordered_at, reverse=True):
@@ -127,16 +127,18 @@ def extension_needs_you(request: Request) -> ExtensionNeedsYou:
                 )
             )
     listed = {order.receipt for order in waiting}
-    waiting.extend(
-        NeedsYouOrder(
-            receipt=view.follow_up.receipt,
-            buyer_first_name=view.follow_up.buyer_first_name,
-            label=view.progress.label,
-            message=view.progress.due,
-        )
-        for view in follow_up_listing(workspace, now=_now()).values()
-        if view.progress.group in ("to_send", "needs_you") and view.follow_up.receipt not in listed
-    )
+    now = _now()
+    for f in FollowUpStore(workspace).all():
+        shown_up = progress(f, captured.follow_ups, now)
+        if shown_up.group == "needs_you" and f.receipt not in listed:
+            waiting.append(
+                NeedsYouOrder(
+                    receipt=f.receipt,
+                    buyer_first_name=f.buyer_first_name,
+                    label=shown_up.label,
+                    message=shown_up.due,
+                )
+            )
     return ExtensionNeedsYou(orders=waiting)
 
 
@@ -175,13 +177,6 @@ def extension_order(
     )
 
 
-_CHIP_GROUP: dict[FollowUpGroup, Group] = {
-    "to_send": "needs_you",
-    "needs_you": "needs_you",
-    "waiting": "waiting",
-    "done": "done",
-}
-
 _READ_IT: Final = "The app couldn't read it: say in the app whether they're happy."
 
 
@@ -201,7 +196,7 @@ def _follow_up_order(followed: FollowUpPanel) -> ExtensionOrder:
         receipt=f.receipt,
         status=None,
         label=label,
-        group=_CHIP_GROUP[shown.group],
+        group=shown.group,
         next=title,
         order_url=f"/orders/{f.receipt}",
         state=state,

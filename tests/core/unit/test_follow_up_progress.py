@@ -57,7 +57,7 @@ def test_an_order_not_shipped_waits() -> None:
 def test_a_shipped_order_has_its_shipped_message_due() -> None:
     shown = progress(_order(shipped_at=SHIPPED), SETTINGS, SHIPPED + timedelta(hours=1))
 
-    assert (shown.group, shown.due, shown.due_since) == ("to_send", "shipped", SHIPPED)
+    assert (shown.group, shown.due, shown.due_since) == ("needs_you", "shipped", SHIPPED)
     assert shown.label == "Send shipped note"
     assert shown.steps[0].state == "now"
 
@@ -133,7 +133,7 @@ def test_a_reply_the_reader_couldnt_read_needs_the_seller() -> None:
 def test_a_happy_reply_has_the_review_request_due() -> None:
     shown = progress(_checked_in(_reply(reading="happy")), SETTINGS, REPLIED)
 
-    assert (shown.group, shown.due, shown.due_since) == ("to_send", "review-request", REPLIED)
+    assert (shown.group, shown.due, shown.due_since) == ("needs_you", "review-request", REPLIED)
     assert (shown.steps[2].state, shown.steps[2].note) == ("now", "They're happy")
 
 

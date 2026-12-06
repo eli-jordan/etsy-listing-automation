@@ -52,5 +52,6 @@ def follow_up_panel(
     settings = workspace.capture_settings().follow_ups
     shown = view(workspace, f, settings, now)
     kind = requested if requested and f.message(requested).sent_at is None else shown.progress.due
-    message = draft(workspace, f, kind, settings) if kind else None
-    return FollowUpPanel(shown, kind, message)
+    if kind == shown.progress.due:
+        return FollowUpPanel(shown, kind, shown.message)
+    return FollowUpPanel(shown, kind, draft(workspace, f, kind, settings) if kind else None)
