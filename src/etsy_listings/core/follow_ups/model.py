@@ -74,6 +74,16 @@ class Reply(_Frozen):
     """The reader's few words on why it reads so."""
     read_attempts: int = 0
     read_error: str | None = None
+    sent_at: datetime | None = None
+    """When the reply went to a T3 Code thread to be read; the agent records its reading."""
+
+
+class ReadingThread(_Frozen):
+    """The T3 Code thread a regular order's replies are read in. A custom order's are read
+    in its own design thread."""
+
+    thread_id: str
+    link: str | None = None
 
 
 class Review(_Frozen):
@@ -106,6 +116,7 @@ class FollowUp(BaseModel):
     messages: dict[FollowUpKind, SentOrSkipped] = {}
     replies: list[Reply] = []
     review: Review | None = None
+    thread: ReadingThread | None = None
     handled_at: datetime | None = None
     """When the seller marked a reply that needed them as dealt with. Kept for orders marked
     before a reply that isn't happy closed the order by itself."""

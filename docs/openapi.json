@@ -77,6 +77,35 @@
         "title": "ActionDone",
         "type": "object"
       },
+      "AgentReadingBody": {
+        "properties": {
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "reading": {
+            "enum": [
+              "happy",
+              "unhappy",
+              "question",
+              "unclear"
+            ],
+            "title": "Reading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "reading"
+        ],
+        "title": "AgentReadingBody",
+        "type": "object"
+      },
       "AgentThread": {
         "additionalProperties": false,
         "description": "The owner's one T3 thread, which every design run of its is sent into.",
@@ -6596,6 +6625,17 @@
             "title": "Steps",
             "type": "array"
           },
+          "thread_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Link"
+          },
           "tone": {
             "enum": [
               "accent",
@@ -6632,7 +6672,8 @@
           "reply_action",
           "review",
           "steps",
-          "events"
+          "events",
+          "thread_link"
         ],
         "title": "FollowUpRow",
         "type": "object"
@@ -20047,6 +20088,69 @@
           }
         },
         "summary": "Get Follow Up",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/{receipt}/agent-reading": {
+      "post": {
+        "description": "A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``.",
+        "operationId": "agent_reading_api_follow_ups__receipt__agent_reading_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentReadingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The app doesn't follow up that order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Agent Reading",
         "tags": [
           "follow-ups"
         ]

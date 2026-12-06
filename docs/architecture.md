@@ -1238,9 +1238,11 @@ store, `progress`, the pure rules for which message is due, the group, the
 status and its Next sentence and the three steps, and `history`, a regular
 order's timeline). `core/application/follow_ups/` holds the sync (Etsy receipts,
 Printify `orders_since` for deliveries, Etsy reviews; each step fails alone and
-`.state/follow-ups-sync.json` keeps the last error), reply capture and the AI
-reading (`core/ai/reply_reading.py`, a text-only `ProviderTask` whose
-`design_image` is `None`), the seller's actions and the views. Message text is
+`.state/follow-ups-sync.json` keeps the last error), reply capture and the
+reading in T3 Code (`reading_turns.py`: each unread reply goes as a turn into the
+custom order's design thread, else the follow-up's own, and the agent records its
+reading with `etsy-listings design reply-reading`; a turn with no reading in 20
+minutes is sent again, three times at most), the seller's actions and the views. Message text is
 `settings.yaml`'s `follow_ups` section over packaged defaults in
 `core/config/follow_up_messages/`, filled by custom orders' `fill_segments`.
 There is no page of their own: `server/api/order_list.py` lists them on the

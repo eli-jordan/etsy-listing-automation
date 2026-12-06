@@ -81,6 +81,7 @@ function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
       event({ at: "2026-11-18T23:09:14Z", who: "buyer", title: "Ordered", detail: "Crimson · M" }),
       event({ at: "2026-12-02T13:00:00Z", who: "app", title: "Shipped with UPS", detail: "1Z999" }),
     ],
+    thread_link: null,
     ...overrides,
   };
 }
@@ -230,6 +231,29 @@ describe("a regular order", () => {
     await userEvent.click(screen.getByRole("button", { name: "Not happy" }));
 
     expect(read).toHaveBeenCalledWith(RECEIPT, "unhappy");
+  });
+
+  it("links the T3 Code thread a reply is being read in", async () => {
+    const link = "http://localhost:3773/t/abc";
+    renderOrder(
+      followUp({
+        group: "waiting",
+        label: "Reading reply",
+        due: null,
+        message: null,
+        thread_link: link,
+        events: [event({ at: "2026-12-05T09:00:00Z", who: "buyer", message: "Love it, thanks!" })],
+      }),
+    );
+
+    expect(
+      await screen.findByRole("link", { name: "Open the reading in T3 Code" }),
+    ).toHaveAttribute("href", link);
+    const timeline = screen.getByTestId("timeline-scroll");
+    expect(within(timeline).getByRole("link", { name: "Open agent session" })).toHaveAttribute(
+      "href",
+      link,
+    );
   });
 
   it("shows the messages and replies in the timeline, each reply with how it reads", async () => {

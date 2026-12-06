@@ -84,11 +84,15 @@ the next capture after the seller presses Send reports it to `/api/extension/sen
 
 The extension's hourly inbox check, and opening a conversation, post its messages to
 `/api/extension/messages` as before. A buyer message dated at or after the check-in's minute
-is recorded on the follow-up, and so is the conversation's id. The `follow_up_replies` job (every minute) reads each open
-reply with the shop's AI providers (Admin → AI providers, in order) as *happy*, *unhappy*,
-*question* or *unclear*, with a few words of why; the prompt leans away from *happy*. A
-reading that fails is tried three times, then waits on the seller. The seller's reading
-always wins.
+is recorded on the follow-up, and so is the conversation's id. The `follow_up_replies` job
+(every minute) sends each open reply to T3 Code as a turn: into a custom order's design thread,
+else into a thread of the follow-up's own ("Order <receipt> follow-ups"), started with its
+first reply. The turn quotes the check-in and the buyer's words and asks for one of *happy*,
+*unhappy*, *question* or *unclear*, leaning away from *happy*; the agent records it with
+`etsy-listings design reply-reading <receipt> --message <id> --reading <reading> --note
+"<why>"`. A turn that records nothing in 20 minutes, or that T3 Code doesn't take, is sent
+again, three times at most; then the reply waits on the seller. The order page's timeline links
+the reply to its thread. The seller's reading always wins.
 
 ## Testing in the simulator
 

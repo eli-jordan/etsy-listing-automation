@@ -17,7 +17,7 @@ import {
 } from "../../api/followUps";
 import { copyText } from "../../clipboard";
 import { announceOrdersChanged } from "../orders/useOrderList";
-import { dueTitle, READING_LABEL, who } from "./followUpText";
+import { dueTitle, READING_LABEL, READING_LABEL_REPLY, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy } from "./send";
 
 type Run = (action: () => Promise<FollowUpRow>) => void;
@@ -302,6 +302,11 @@ function Standing({ row }: { row: FollowUpRow }) {
         <figure className="fu-quote">
           <blockquote>“{row.review.text}”</blockquote>
         </figure>
+      )}
+      {row.label === READING_LABEL_REPLY && row.thread_link && (
+        <a className="ox-link" href={row.thread_link} target="_blank" rel="noreferrer">
+          <ArrowSquareOutIcon aria-hidden="true" /> Open the reading in T3 Code
+        </a>
       )}
       {(tracking || skipped) && (
         <div className="ox-next__actions">

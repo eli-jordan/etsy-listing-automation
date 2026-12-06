@@ -41,6 +41,8 @@ function entryOf(row: FollowUpRow, e: FollowUpEvent, index: number): ShownEntry 
     title: e.title,
     detail: e.detail,
     ...(e.kind ? { tag: TAG[e.kind] } : {}),
+    // A reply links the T3 Code thread it is read in.
+    ...(e.who === "buyer" && e.message && row.thread_link ? { link: row.thread_link } : {}),
     replyReading: e.reading,
     at_checkout: false,
     hidden: false,

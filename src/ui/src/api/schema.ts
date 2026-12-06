@@ -1275,6 +1275,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/follow-ups/{receipt}/agent-reading": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Agent Reading
+     * @description A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``.
+     */
+    post: operations["agent_reading_api_follow_ups__receipt__agent_reading_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/follow-ups/{receipt}/reading": {
     parameters: {
       query?: never;
@@ -3508,6 +3528,21 @@ export interface components {
       ran: string[];
       /** Text */
       text: string;
+    };
+    /** AgentReadingBody */
+    AgentReadingBody: {
+      /** Message Id */
+      message_id: string;
+      /**
+       * Note
+       * @default
+       */
+      note: string;
+      /**
+       * Reading
+       * @enum {string}
+       */
+      reading: "happy" | "unhappy" | "question" | "unclear";
     };
     /**
      * AgentThread
@@ -6400,6 +6435,8 @@ export interface components {
       shipped_at: string | null;
       /** Steps */
       steps: components["schemas"]["FollowUpStep"][];
+      /** Thread Link */
+      thread_link: string | null;
       /**
        * Tone
        * @enum {string}
@@ -13251,6 +13288,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  agent_reading_api_follow_ups__receipt__agent_reading_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AgentReadingBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FollowUpRow"];
+        };
+      };
+      /** @description The app doesn't follow up that order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Refused, with the reason */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

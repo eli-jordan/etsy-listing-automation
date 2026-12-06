@@ -8,6 +8,9 @@ export const READING_LABEL: Record<Reading, string> = {
   unclear: "Unclear",
 };
 
+/** The status while a reply is being read in T3 Code. */
+export const READING_LABEL_REPLY = "Reading reply";
+
 /** "Sent 2 Dec", "From 6 Dec", "Off". */
 export function stepNote(step: FollowUpStep): string {
   return step.at ? `${step.note} ${monthDay(step.at)}` : step.note;

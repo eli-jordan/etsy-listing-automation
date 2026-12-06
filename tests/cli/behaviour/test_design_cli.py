@@ -17,6 +17,8 @@ from typer.testing import CliRunner
 from etsy_listings.cli import design
 from etsy_listings.cli.app import app
 from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, SentOrSkipped
+from etsy_listings.core.follow_ups.model import Reply
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import load_run, new_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
@@ -240,3 +242,27 @@ def test_session_prints_the_seller_session_s_run(workspace: Workspace, run: str)
     assert result.exit_code == 0, result.output
     opened = json.loads(result.stdout)["run"]
     assert load_run(workspace, opened).job == "session"
+
+
+def test_reply_reading_records_a_check_in_replys_reading(workspace: Workspace, run: str) -> None:
+    """The follow-ups' turn ends with it; ``run`` only points the CLI at this server."""
+    store = FollowUpStore(workspace)
+    store.save(
+        FollowUp(
+            receipt=RECEIPT,
+            ordered_at=NOW,
+            buyer_first_name="Sam",
+            messages={"delivered": SentOrSkipped(sent_at=NOW)},
+            replies=[Reply(message_id="m1", text="Love it", at=NOW)],
+        )
+    )
+
+    result = _design(
+        "reply-reading", RECEIPT, "--message", "m1", "--reading", "happy", "--note", "loves it"
+    )
+    again = _design("reply-reading", RECEIPT, "--message", "m1", "--reading", "unhappy")
+
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["due"] == "review-request"
+    assert again.exit_code == 1
+    assert "already read" in again.output

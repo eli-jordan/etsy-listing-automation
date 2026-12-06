@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
 from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Reply, SentOrSkipped
+from etsy_listings.core.follow_ups.model import ReadingThread
 from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -257,6 +258,28 @@ def test_the_sellers_reading_queues_the_review_request(
     row = shown.json()
     assert (row["due"], row["reply"]["read_by"]) == ("review-request", "seller")
     assert "review" in row["message"]
+
+
+def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
+    client: TestClient, store: FollowUpStore
+) -> None:
+    checked_in = _checked_in(store, _reply())
+    thread = ReadingThread(thread_id="t-1", link="http://t3/t-1")
+    store.save(checked_in.model_copy(update={"thread": thread}))
+
+    read = client.post(
+        f"/api/follow-ups/{RECEIPT}/agent-reading",
+        json={"message_id": "m1", "reading": "unhappy", "note": "too small"},
+    )
+    missing = client.post(
+        f"/api/follow-ups/{RECEIPT}/agent-reading",
+        json={"message_id": "nope", "reading": "happy"},
+    )
+
+    assert read.status_code == 200, read.text
+    assert (read.json()["label"], read.json()["thread_link"]) == ("Closed", "http://t3/t-1")
+    assert read.json()["reply"]["read_by"] == "ai"
+    assert missing.status_code == 404
 
 
 def test_refusals_and_unknown_orders(client: TestClient, store: FollowUpStore) -> None:

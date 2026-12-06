@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.listing import follow_up_status
 from etsy_listings.core.application.follow_ups.messages import draft, product_name, sample_values
+from etsy_listings.core.application.follow_ups.reading_turns import record_reading
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
@@ -23,10 +24,12 @@ from etsy_listings.core.config.follow_ups import (
     default_follow_up_text,
 )
 from etsy_listings.core.follow_ups.history import Who, history
-from etsy_listings.core.follow_ups.model import ReadBy, Reading, SentOrSkipped
+from etsy_listings.core.follow_ups.model import FollowUp, ReadBy, Reading, SentOrSkipped
 from etsy_listings.core.follow_ups.progress import Group, ReplyAction, StepState
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.presentation import Tone
+from etsy_listings.core.orders.runs import order_thread
+from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 
@@ -122,6 +125,8 @@ class FollowUpRow(BaseModel):
     steps: list[FollowUpStep]
     events: list[FollowUpEvent]
     """The order's timeline, oldest first."""
+    thread_link: str | None
+    """The T3 Code thread its replies are read in, once one is."""
 
 
 class FollowUpKindBody(BaseModel):
@@ -130,6 +135,14 @@ class FollowUpKindBody(BaseModel):
 
 class ReadingBody(BaseModel):
     reading: Reading
+
+
+class AgentReadingBody(BaseModel):
+    message_id: str
+    """The reply the turn named."""
+    reading: Reading
+    note: str = ""
+    """Why, in a few words."""
 
 
 class FollowUpTemplate(BaseModel):
@@ -207,13 +220,35 @@ def read_as(request: Request, receipt: int, body: ReadingBody) -> FollowUpRow:
     return _detail(request, receipt)
 
 
+@router.post("/{receipt}/agent-reading", responses=refusals(_REFUSED))
+def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> FollowUpRow:
+    """A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``."""
+    record_reading(
+        app_state.workspace(request),
+        receipt,
+        message=body.message_id,
+        reading=body.reading,
+        note=body.note,
+    )
+    return _detail(request, receipt)
+
+
 def _detail(request: Request, receipt: int) -> FollowUpRow:
     workspace = app_state.workspace(request)
     found = FollowUpStore(workspace).require(receipt)
-    return _row(view(workspace, found, workspace.capture_settings().follow_ups, _now()))
+    shown = view(workspace, found, workspace.capture_settings().follow_ups, _now())
+    return _row(shown, _thread_link(workspace, found))
 
 
-def _row(v: FollowUpView) -> FollowUpRow:
+def _thread_link(workspace: Workspace, f: FollowUp) -> str | None:
+    """The follow-up's own thread, else a custom order's design thread it reads replies in."""
+    if f.thread is not None:
+        return f.thread.link
+    design = order_thread(workspace, f.receipt) if f.custom and f.replies else None
+    return design.link if design else None
+
+
+def _row(v: FollowUpView, thread_link: str | None) -> FollowUpRow:
     f, shown = v.follow_up, v.progress
     return FollowUpRow(
         receipt=f.receipt,
@@ -261,6 +296,7 @@ def _row(v: FollowUpView) -> FollowUpRow:
             )
             for e in history(f)
         ],
+        thread_link=thread_link,
     )
 
 

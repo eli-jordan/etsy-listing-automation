@@ -3,27 +3,29 @@ failure lands, and the seller's actions over it."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
-from etsy_listings.core.ai.providers import FakeAiProvider
-from etsy_listings.core.ai.reply_reading import ReplyReading
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.actions import FollowUpRefusedError
-from etsy_listings.core.application.follow_ups.replies import (
-    AiReplyReader,
-    NoReaderError,
-    capture_replies,
-    read_replies,
+from etsy_listings.core.application.follow_ups.reading_turns import (
+    NO_READING,
+    READ_WAIT,
+    AlreadyReadError,
+    NoSuchReplyError,
+    record_reading,
+    send_replies,
 )
+from etsy_listings.core.application.follow_ups.replies import capture_replies
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
-from etsy_listings.core.config.follow_ups import FollowUpsSettings
+from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, SentOrSkipped
+from etsy_listings.core.follow_ups.model import ReadingThread
 from etsy_listings.core.follow_ups.progress import MAX_READ_ATTEMPTS
+from etsy_listings.core.orders.runs import AgentThread, save_thread
 from etsy_listings.core.workspace.workspace import Workspace
 
 RECEIPT = 4270000001
@@ -32,16 +34,24 @@ NOW = CHECKED_IN + timedelta(hours=3)
 
 
 @dataclass
-class ScriptedReader:
-    answers: list[ReplyReading | Exception]
-    asked: list[tuple[str, list[str]]] = field(default_factory=list)
+class ScriptedThreads:
+    """T3 Code as the job meets it: each start or send answers the next outcome."""
 
-    def read(self, check_in: str, replies: Sequence[str]) -> ReplyReading:
-        self.asked.append((check_in, list(replies)))
-        answer = self.answers.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        return answer
+    outcomes: list[str] = field(default_factory=lambda: ["started"] * 10)
+    started: list[ThreadStart] = field(default_factory=list)
+    sent: list[tuple[str, str]] = field(default_factory=list)
+
+    def start_thread(self, start: ThreadStart) -> ThreadRun:
+        self.started.append(start)
+        outcome = self.outcomes.pop(0)
+        if outcome != "started":
+            return ThreadRun("not_running", error="T3 Code isn't running")
+        return ThreadRun("started", "thread-1", "http://t3/thread-1")
+
+    def send(self, thread_id: str, message: str) -> ThreadRun:
+        self.sent.append((thread_id, message))
+        self.outcomes.pop(0)
+        return ThreadRun("started", thread_id)
 
 
 @pytest.fixture
@@ -108,7 +118,7 @@ def test_a_receipt_not_followed_up_is_none(workspace: Workspace) -> None:
     assert capture_replies(workspace, 1, [_message("m1", "Hi", NOW)], at=NOW) is None
 
 
-def test_the_reader_reads_every_reply_against_the_check_in(
+def test_an_unread_reply_goes_to_a_thread_of_its_own_with_the_check_in_and_the_command(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
     capture_replies(
@@ -117,62 +127,119 @@ def test_the_reader_reads_every_reply_against_the_check_in(
         [_message("m1", "Arrived!", NOW), _message("m2", "Fits great", NOW)],
         at=NOW,
     )
-    reader = ScriptedReader([ReplyReading("happy", "loves the fit")])
+    threads = ScriptedThreads()
 
-    assert read_replies(workspace, reader, FollowUpsSettings()) == 1
+    assert send_replies(workspace, threads, now=NOW) == 1
+    assert send_replies(workspace, threads, now=NOW + timedelta(minutes=1)) == 0
 
-    [(check_in, replies)] = reader.asked
-    assert check_in.startswith("Hi Sam,")
-    assert replies == ["Arrived!", "Fits great"]
-    latest = store.require(RECEIPT).replies[-1]
-    assert (latest.reading, latest.read_by, latest.note) == ("happy", "ai", "loves the fit")
-    assert read_replies(workspace, reader, FollowUpsSettings()) == 0
+    [start] = threads.started
+    assert start.title == f"Order {RECEIPT} follow-ups"
+    assert "> Hi Sam," in start.brief
+    assert "> Arrived!\n> Fits great\n" in start.brief
+    assert f"etsy-listings design reply-reading {RECEIPT} --message m2" in start.brief
+    found = store.require(RECEIPT)
+    assert found.thread == ReadingThread(thread_id="thread-1", link="http://t3/thread-1")
+    assert found.replies[-1].sent_at == NOW
 
 
-def test_a_failed_reading_is_tried_again_then_left_to_the_seller(
+def test_the_agents_reading_lands_on_the_reply_it_named(
+    workspace: Workspace, store: FollowUpStore
+) -> None:
+    capture_replies(workspace, RECEIPT, [_message("m1", "Love it", NOW)], at=NOW)
+    send_replies(workspace, ScriptedThreads(), now=NOW)
+
+    record_reading(workspace, RECEIPT, message="m1", reading="happy", note=" loves   it ")
+
+    reply = store.require(RECEIPT).replies[-1]
+    assert (reply.reading, reply.read_by, reply.note) == ("happy", "ai", "loves it")
+    with pytest.raises(AlreadyReadError):
+        record_reading(workspace, RECEIPT, message="m1", reading="unhappy", note="")
+    with pytest.raises(NoSuchReplyError):
+        record_reading(workspace, RECEIPT, message="nope", reading="happy", note="")
+
+
+def test_a_later_reply_goes_into_the_same_thread(
+    workspace: Workspace, store: FollowUpStore
+) -> None:
+    capture_replies(workspace, RECEIPT, [_message("m1", "Hmm", NOW)], at=NOW)
+    threads = ScriptedThreads()
+    send_replies(workspace, threads, now=NOW)
+    record_reading(workspace, RECEIPT, message="m1", reading="unclear", note="too short")
+    later = NOW + timedelta(hours=1)
+    capture_replies(workspace, RECEIPT, [_message("m2", "Actually I love it", later)], at=later)
+
+    send_replies(workspace, threads, now=later)
+
+    assert len(threads.started) == 1
+    [(thread_id, brief)] = threads.sent
+    assert thread_id == "thread-1"
+    assert "--message m2" in brief
+
+
+def test_a_custom_orders_reply_goes_into_its_design_thread(
+    workspace: Workspace, store: FollowUpStore
+) -> None:
+    store.update(RECEIPT, lambda f: f.model_copy(update={"custom": True}))
+    workspace.order_dir(RECEIPT).mkdir(parents=True)
+    design = AgentThread(thread_id="design-7", started_at=NOW)
+    save_thread(workspace, f"{RECEIPT}-1", design)
+    capture_replies(workspace, RECEIPT, [_message("m1", "Perfect", NOW)], at=NOW)
+    threads = ScriptedThreads()
+
+    send_replies(workspace, threads, now=NOW)
+
+    assert threads.started == []
+    assert [thread for thread, _ in threads.sent] == ["design-7"]
+    assert store.require(RECEIPT).thread is None
+
+
+def test_a_turn_that_records_nothing_is_sent_again_then_left_to_the_seller(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
     capture_replies(workspace, RECEIPT, [_message("m1", "ok", NOW)], at=NOW)
-    reader = ScriptedReader(
-        [NoReaderError("no AI provider is turned on")] * (MAX_READ_ATTEMPTS + 1)
-    )
+    threads = ScriptedThreads()
 
-    for _ in range(MAX_READ_ATTEMPTS + 1):
-        read_replies(workspace, reader, FollowUpsSettings())
+    at = NOW
+    for _ in range(MAX_READ_ATTEMPTS + 2):
+        send_replies(workspace, threads, now=at)
+        at += READ_WAIT
 
     reply = store.require(RECEIPT).replies[-1]
-    assert len(reader.asked) == MAX_READ_ATTEMPTS
+    assert len(threads.started) + len(threads.sent) == MAX_READ_ATTEMPTS
     assert (reply.reading, reply.read_attempts, reply.read_error) == (
         None,
         MAX_READ_ATTEMPTS,
-        "no AI provider is turned on",
+        NO_READING,
     )
 
 
-def test_the_ai_reader_asks_the_turned_on_providers() -> None:
-    provider = FakeAiProvider("claude", responses=['{"reading": "unhappy", "note": "too small"}'])
-    reader = AiReplyReader(lambda: [provider])
+def test_t3_code_not_running_counts_as_a_failed_attempt(
+    workspace: Workspace, store: FollowUpStore
+) -> None:
+    capture_replies(workspace, RECEIPT, [_message("m1", "ok", NOW)], at=NOW)
 
-    assert reader.read("How do you like it?", ["It's too small"]) == ReplyReading(
-        "unhappy", "too small"
+    send_replies(workspace, ScriptedThreads(outcomes=["not_running"]), now=NOW)
+
+    reply = store.require(RECEIPT).replies[-1]
+    assert (reply.sent_at, reply.read_attempts, reply.read_error) == (
+        None,
+        1,
+        "T3 Code isn't running",
     )
-    assert provider.tasks[0].design_image is None
 
 
-def test_the_ai_reader_without_providers_says_so() -> None:
-    with pytest.raises(NoReaderError, match="no AI provider"):
-        AiReplyReader(list).read("How do you like it?", ["Love it"])
-
-
-def test_the_sellers_reading_wins_over_the_ais(workspace: Workspace, store: FollowUpStore) -> None:
+def test_the_sellers_reading_wins_over_the_agents(
+    workspace: Workspace, store: FollowUpStore
+) -> None:
     capture_replies(workspace, RECEIPT, [_message("m1", "Hmm, ok", NOW)], at=NOW)
-    read_replies(
-        workspace, ScriptedReader([ReplyReading("unclear", "too short")]), FollowUpsSettings()
-    )
+    threads = ScriptedThreads()
+    send_replies(workspace, threads, now=NOW)
 
     actions.read_as(workspace, RECEIPT, "happy")
-    read_replies(workspace, ScriptedReader([]), FollowUpsSettings())
 
+    with pytest.raises(AlreadyReadError):
+        record_reading(workspace, RECEIPT, message="m1", reading="unclear", note="")
+    assert send_replies(workspace, threads, now=NOW + READ_WAIT) == 0
     reply = store.require(RECEIPT).replies[-1]
     assert (reply.reading, reply.read_by) == ("happy", "seller")
 
