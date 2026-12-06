@@ -22,7 +22,13 @@ const REGULAR = orderRow({
   photo: null,
   design: "accountant-christmas",
   ship_by: null,
-  follow_up: { due: "shipped", message: "Hi Meagan,", conversation_id: null, reply_action: null },
+  follow_up: {
+    standing: "due",
+    due: "shipped",
+    message: "Hi Meagan,",
+    conversation_id: null,
+    reply_action: null,
+  },
 });
 
 const LIST: OrderList = {
@@ -223,7 +229,13 @@ describe("OrdersPage", () => {
           ...REGULAR,
           label: "Read Meagan's reply",
           next: "“The sleeves are too short”",
-          follow_up: { due: null, message: null, conversation_id: null, reply_action: "read" },
+          follow_up: {
+            standing: "reply_to_read",
+            due: null,
+            message: null,
+            conversation_id: null,
+            reply_action: "read",
+          },
         },
       ],
     });

@@ -12,7 +12,6 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from etsy_listings.core.application.follow_ups import actions
-from etsy_listings.core.application.follow_ups.listing import follow_up_status
 from etsy_listings.core.application.follow_ups.messages import draft, product_name, sample_values
 from etsy_listings.core.application.follow_ups.reading_turns import record_reading
 from etsy_listings.core.application.follow_ups.templates import (
@@ -32,7 +31,13 @@ from etsy_listings.core.config.follow_ups import (
 )
 from etsy_listings.core.follow_ups.history import Who, history
 from etsy_listings.core.follow_ups.model import FollowUp, ReadBy, Reading, SentOrSkipped
-from etsy_listings.core.follow_ups.progress import Group, ReplyAction, StepState
+from etsy_listings.core.follow_ups.progress import (
+    Group,
+    ReplyAction,
+    Standing,
+    StepSkip,
+    StepState,
+)
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.presentation import Tone
 from etsy_listings.core.orders.runs import order_thread
@@ -59,6 +64,8 @@ class FollowUpStep(BaseModel):
     note: str
     """Shown before :attr:`at` when there is one: "Sent", "From", "Off"."""
     at: datetime | None
+    skipped: StepSkip | None
+    """Why the step is skipped; ``seller`` is the seller's own skip, which they can undo."""
 
 
 class FollowUpReply(BaseModel):
@@ -117,6 +124,8 @@ class FollowUpRow(BaseModel):
     """Also a custom order, with its proof steps on the same page."""
     conversation_id: int | None
     """The buyer's Etsy conversation, once the extension has read it."""
+    standing: Standing
+    """Where the follow-ups stand; :attr:`label` says it for the seller."""
     group: Group
     label: str
     tone: Tone
@@ -338,9 +347,10 @@ def _row(v: FollowUpView, thread_link: str | None) -> FollowUpRow:
         parcels=[FollowUpParcel(number=p.number, carrier=p.carrier, url=p.url) for p in f.parcels],
         custom=f.custom,
         conversation_id=f.conversation_id,
+        standing=shown.standing,
         group=shown.group,
         label=shown.label,
-        tone=follow_up_status(v).tone,
+        tone=shown.tone,
         next=shown.next,
         due=shown.due,
         due_since=shown.due_since,
@@ -352,7 +362,12 @@ def _row(v: FollowUpView, thread_link: str | None) -> FollowUpRow:
         else None,
         steps=[
             FollowUpStep(
-                kind=s.kind, title=FOLLOW_UP_TITLES[s.kind], state=s.state, note=s.note, at=s.at
+                kind=s.kind,
+                title=FOLLOW_UP_TITLES[s.kind],
+                state=s.state,
+                note=s.note,
+                at=s.at,
+                skipped=s.skipped,
             )
             for s in shown.steps
         ],

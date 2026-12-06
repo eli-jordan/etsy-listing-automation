@@ -28,13 +28,21 @@ function event(fields: Partial<FollowUpEvent> & Pick<FollowUpEvent, "at" | "who"
 
 function steps(states: [FollowUpStep["state"], FollowUpStep["state"], FollowUpStep["state"]]) {
   return [
-    { kind: "shipped", title: "Shipped", state: states[0], note: "Shipped", at: NOW.toISOString() },
+    {
+      kind: "shipped",
+      title: "Shipped",
+      state: states[0],
+      note: "Shipped",
+      at: NOW.toISOString(),
+      skipped: null,
+    },
     {
       kind: "delivered",
       title: "Delivered check-in",
       state: states[1],
       note: "After delivery",
       at: null,
+      skipped: null,
     },
     {
       kind: "review-request",
@@ -42,6 +50,7 @@ function steps(states: [FollowUpStep["state"], FollowUpStep["state"], FollowUpSt
       state: states[2],
       note: "If they're happy",
       at: null,
+      skipped: null,
     },
   ] satisfies FollowUpStep[];
 }
@@ -66,6 +75,7 @@ function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
     parcels: [{ number: "1Z999", carrier: "UPS", url: "https://www.ups.com/track?tracknum=1Z999" }],
     custom: false,
     conversation_id: null,
+    standing: "due",
     group: "needs_you",
     label: "Send shipped note",
     tone: "accent",
@@ -96,6 +106,7 @@ const REPLY: NonNullable<FollowUpRow["reply"]> = {
 };
 
 const CLOSED = followUp({
+  standing: "closed",
   group: "done",
   label: "Closed",
   tone: "neutral",
@@ -162,6 +173,25 @@ describe("a regular order", () => {
     expect(ordersApi.getOrder).not.toHaveBeenCalled();
   });
 
+  it("stops a cancelled order's stages where they were", async () => {
+    renderOrder(
+      followUp({
+        standing: "cancelled",
+        group: "done",
+        label: "Cancelled",
+        tone: "neutral",
+        next: "Cancelled on Etsy",
+        due: null,
+        message: null,
+      }),
+    );
+
+    const progress = await screen.findByRole("list", { name: "Order progress" });
+    const stages = within(progress).getAllByRole("listitem");
+    expect(stages[1]).toHaveClass("ox-step--done");
+    expect(stages[2]).toHaveClass("ox-step--todo");
+  });
+
   it("sends on Etsy through Studio assist and says what happens next", async () => {
     const open = vi.spyOn(window, "open").mockReturnValue(null);
     renderOrder(followUp());
@@ -177,11 +207,15 @@ describe("a regular order", () => {
   });
 
   it("marks a message sent or skips it, and shows the order as the server answers", async () => {
-    const sent = vi
-      .spyOn(followUpsApi, "markSent")
-      .mockResolvedValue(
-        followUp({ group: "waiting", label: "On the way", due: null, message: null }),
-      );
+    const sent = vi.spyOn(followUpsApi, "markSent").mockResolvedValue(
+      followUp({
+        standing: "on_the_way",
+        group: "waiting",
+        label: "On the way",
+        due: null,
+        message: null,
+      }),
+    );
     const skip = vi.spyOn(followUpsApi, "skipMessage");
     renderOrder(followUp());
 
@@ -220,6 +254,7 @@ describe("a regular order", () => {
     const read = vi.spyOn(followUpsApi, "readAs").mockResolvedValue(CLOSED);
     renderOrder({
       ...CLOSED,
+      standing: "reply_to_read",
       group: "needs_you",
       label: "Read Meagan's reply",
       reply_action: "read",
@@ -237,6 +272,7 @@ describe("a regular order", () => {
     const link = "http://localhost:3773/t/abc";
     renderOrder(
       followUp({
+        standing: "reading",
         group: "waiting",
         label: "Reading reply",
         due: null,
@@ -291,6 +327,7 @@ describe("a regular order", () => {
     const unskip = vi.spyOn(followUpsApi, "unskipMessage").mockResolvedValue(followUp());
     renderOrder(
       followUp({
+        standing: "reviewed",
         group: "done",
         label: "Reviewed",
         tone: "ok",
@@ -299,7 +336,14 @@ describe("a regular order", () => {
         message: null,
         review: { rating: 5, text: "Love it", at: "2026-12-04T10:00:00Z" },
         steps: [
-          { kind: "shipped", title: "Shipped", state: "skipped", note: "Skipped", at: null },
+          {
+            kind: "shipped",
+            title: "Shipped",
+            state: "skipped",
+            note: "Skipped",
+            at: null,
+            skipped: "seller",
+          },
           ...steps(["done", "done", "done"]).slice(1),
         ],
       }),
@@ -315,7 +359,15 @@ describe("a regular order", () => {
   });
 
   it("tracks a parcel on its way", async () => {
-    renderOrder(followUp({ group: "waiting", label: "On the way", due: null, message: null }));
+    renderOrder(
+      followUp({
+        standing: "on_the_way",
+        group: "waiting",
+        label: "On the way",
+        due: null,
+        message: null,
+      }),
+    );
 
     expect(await screen.findByRole("link", { name: "Track on UPS" })).toHaveAttribute(
       "href",

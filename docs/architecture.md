@@ -1251,9 +1251,9 @@ stand in until a file exists (`follow_ups/templates.py`). `settings.yaml`'s
 file targeting `follow-up-message` and the kind), whether each is sent, the
 check-in's delay and the signature. Drafts are filled by custom orders' `fill_segments`.
 There is no page of their own: `server/api/order_list.py` lists them on the
-Orders page with the custom orders (`follow_ups/listing.py` maps a follow-up to
-the page's groups and tones; a custom order lists by its follow-ups once it
-ships), and `server/api/follow_ups.py` serves one order's follow-ups to its
+Orders page with the custom orders (`core/follow_ups/progress.py` gives each
+follow-up a typed standing, which sets its group and tone, with its label as
+display copy; a custom order lists by its follow-ups once it ships), and `server/api/follow_ups.py` serves one order's follow-ups to its
 order page, with the seller's actions and the Follow-up messages tab. The
 extension routes serve a follow-up's panel, capture and sends for a receipt that
 has one, preferring the custom order's panel while it has something of its own;

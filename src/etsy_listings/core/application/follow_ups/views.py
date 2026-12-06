@@ -1,5 +1,5 @@
-"""The follow-ups as the order page and the extension's panel show them: each order's
-progress, and the message due now filled for it."""
+"""The follow-ups as the Orders page, the order page and the extension's panel show them: each
+order's progress, and the message due now filled for it."""
 
 from __future__ import annotations
 
@@ -30,6 +30,12 @@ def view(
     shown = progress(f, settings, now)
     message = draft(workspace, f, shown.due, settings) if shown.due else None
     return FollowUpView(f, shown, message, open_reply(f) or f.latest_reply)
+
+
+def follow_up_listing(workspace: Workspace, *, now: datetime) -> dict[int, FollowUpView]:
+    """Every follow-up, by receipt, as the Orders page shows it."""
+    settings = workspace.capture_settings().follow_ups
+    return {f.receipt: view(workspace, f, settings, now) for f in FollowUpStore(workspace).all()}
 
 
 @dataclass(frozen=True)

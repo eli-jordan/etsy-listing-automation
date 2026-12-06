@@ -37,7 +37,7 @@ export function followUpStages(row: FollowUpRow): Stage[] {
     { name: "Review", state: reviewState(row, ask) },
   ];
   // A cancelled order stops where it was: nothing is under way.
-  if (row.label === "Cancelled")
+  if (row.standing === "cancelled")
     return stages.map((s) => (s.state === "now" ? { ...s, state: "todo" } : s));
   return stages;
 }

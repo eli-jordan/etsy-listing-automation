@@ -114,7 +114,7 @@ def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
     shipped = rows[RECEIPT]
     assert (shipped["custom"], shipped["status"], shipped["group"]) == (False, None, "needs_you")
     assert (shipped["label"], shipped["tone"]) == ("Send shipped note", "accent")
-    assert shipped["follow_up"]["due"] == "shipped"
+    assert (shipped["follow_up"]["standing"], shipped["follow_up"]["due"]) == ("due", "shipped")
     assert shipped["follow_up"]["message"].startswith("Hi Sam,")
     assert rows[RECEIPT + 1]["label"] == "Send check-in"
     unhappy = rows[RECEIPT + 2]
@@ -124,7 +124,10 @@ def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
         "neutral",
         "Sam's reply isn't happy",
     )
-    assert unhappy["follow_up"]["reply_action"] is None
+    assert (unhappy["follow_up"]["standing"], unhappy["follow_up"]["reply_action"]) == (
+        "closed",
+        None,
+    )
     waiting = rows[RECEIPT + 3]
     assert (waiting["group"], waiting["label"], waiting["follow_up"]["due"]) == (
         "waiting",
@@ -162,7 +165,12 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
 
     shown = _row(client)
 
-    assert (shown["group"], shown["label"], shown["tone"]) == ("done", "Closed", "neutral")
+    assert (shown["standing"], shown["group"], shown["label"], shown["tone"]) == (
+        "closed",
+        "done",
+        "Closed",
+        "neutral",
+    )
     assert (shown["reply_action"], shown["reply"]["text"]) == (None, "Love it!")
     assert [s["title"] for s in shown["steps"]] == [
         "Shipped",
@@ -232,6 +240,7 @@ def test_skipping_and_undoing(client: TestClient, store: FollowUpStore) -> None:
     skipped = client.post(f"/api/follow-ups/{RECEIPT}/skip", json={"kind": "shipped"})
     assert skipped.status_code == 200
     assert skipped.json()["group"] == "waiting"
+    assert skipped.json()["steps"][0]["skipped"] == "seller"
 
     client.post(f"/api/follow-ups/{RECEIPT}/unskip", json={"kind": "shipped"})
     assert _row(client)["due"] == "shipped"
@@ -277,7 +286,7 @@ def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
     )
 
     assert read.status_code == 200, read.text
-    assert (read.json()["label"], read.json()["thread_link"]) == ("Closed", "http://t3/t-1")
+    assert (read.json()["standing"], read.json()["thread_link"]) == ("closed", "http://t3/t-1")
     assert read.json()["reply"]["read_by"] == "ai"
     assert missing.status_code == 404
 

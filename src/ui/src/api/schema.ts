@@ -6438,6 +6438,27 @@ export interface components {
       ship_by: string | null;
       /** Shipped At */
       shipped_at: string | null;
+      /**
+       * Standing
+       * @enum {string}
+       */
+      standing:
+        | "due"
+        | "reply_to_read"
+        | "waiting_to_ship"
+        | "on_the_way"
+        | "check_in_scheduled"
+        | "waiting_for_reply"
+        | "reading"
+        | "reviewed"
+        | "review_requested"
+        | "happy"
+        | "handled"
+        | "delivered"
+        | "cancelled"
+        | "closed"
+        | "no_reply"
+        | "no_delivery";
       /** Steps */
       steps: components["schemas"]["FollowUpStep"][];
       /** Thread Link */
@@ -6459,6 +6480,9 @@ export interface components {
       kind: "shipped" | "delivered" | "review-request";
       /** Note */
       note: string;
+      /** Skipped */
+      skipped:
+        ("seller" | "late" | "off" | "arrived_first" | "reviewed_first" | "not_happy") | null;
       /**
        * State
        * @enum {string}
@@ -7833,7 +7857,7 @@ export interface components {
     };
     /**
      * OrderFollowUp
-     * @description What the row's **Send** needs.
+     * @description Where the row's follow-ups stand, and what its **Send** needs.
      */
     OrderFollowUp: {
       /** Conversation Id */
@@ -7844,6 +7868,27 @@ export interface components {
       message: string | null;
       /** Reply Action */
       reply_action: "read" | null;
+      /**
+       * Standing
+       * @enum {string}
+       */
+      standing:
+        | "due"
+        | "reply_to_read"
+        | "waiting_to_ship"
+        | "on_the_way"
+        | "check_in_scheduled"
+        | "waiting_for_reply"
+        | "reading"
+        | "reviewed"
+        | "review_requested"
+        | "happy"
+        | "handled"
+        | "delivered"
+        | "cancelled"
+        | "closed"
+        | "no_reply"
+        | "no_delivery";
     };
     /** OrderList */
     OrderList: {

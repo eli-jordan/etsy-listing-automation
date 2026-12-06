@@ -6575,6 +6575,28 @@
             ],
             "title": "Shipped At"
           },
+          "standing": {
+            "enum": [
+              "due",
+              "reply_to_read",
+              "waiting_to_ship",
+              "on_the_way",
+              "check_in_scheduled",
+              "waiting_for_reply",
+              "reading",
+              "reviewed",
+              "review_requested",
+              "happy",
+              "handled",
+              "delivered",
+              "cancelled",
+              "closed",
+              "no_reply",
+              "no_delivery"
+            ],
+            "title": "Standing",
+            "type": "string"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/FollowUpStep"
@@ -6618,6 +6640,7 @@
           "parcels",
           "custom",
           "conversation_id",
+          "standing",
           "group",
           "label",
           "tone",
@@ -6662,6 +6685,25 @@
             "title": "Note",
             "type": "string"
           },
+          "skipped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seller",
+                  "late",
+                  "off",
+                  "arrived_first",
+                  "reviewed_first",
+                  "not_happy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          },
           "state": {
             "enum": [
               "done",
@@ -6682,7 +6724,8 @@
           "title",
           "state",
           "note",
-          "at"
+          "at",
+          "skipped"
         ],
         "title": "FollowUpStep",
         "type": "object"
@@ -9758,7 +9801,7 @@
         "type": "object"
       },
       "OrderFollowUp": {
-        "description": "What the row's **Send** needs.",
+        "description": "Where the row's follow-ups stand, and what its **Send** needs.",
         "properties": {
           "conversation_id": {
             "anyOf": [
@@ -9809,9 +9852,32 @@
               }
             ],
             "title": "Reply Action"
+          },
+          "standing": {
+            "enum": [
+              "due",
+              "reply_to_read",
+              "waiting_to_ship",
+              "on_the_way",
+              "check_in_scheduled",
+              "waiting_for_reply",
+              "reading",
+              "reviewed",
+              "review_requested",
+              "happy",
+              "handled",
+              "delivered",
+              "cancelled",
+              "closed",
+              "no_reply",
+              "no_delivery"
+            ],
+            "title": "Standing",
+            "type": "string"
           }
         },
         "required": [
+          "standing",
           "due",
           "message",
           "conversation_id",

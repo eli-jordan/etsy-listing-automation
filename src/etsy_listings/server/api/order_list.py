@@ -12,19 +12,14 @@ from pydantic import BaseModel
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
-from etsy_listings.core.application.follow_ups.listing import (
-    AFTER_SHIPPING,
-    follow_up_listing,
-    follow_up_status,
-)
 from etsy_listings.core.application.follow_ups.messages import product_name
 from etsy_listings.core.application.follow_ups.sync import sync_state
-from etsy_listings.core.application.follow_ups.views import FollowUpView
+from etsy_listings.core.application.follow_ups.views import FollowUpView, follow_up_listing
 from etsy_listings.core.application.orders.intake import intake_alert
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.follow_ups import FollowUpKind
-from etsy_listings.core.follow_ups.progress import ReplyAction
+from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
 from etsy_listings.core.orders import Order, OrderStore, Status
 from etsy_listings.core.orders.presentation import Group, NextAction, Tone, present
 from etsy_listings.core.workspace import layout
@@ -35,11 +30,15 @@ from etsy_listings.server.api.refusal_status import refusals
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 _GROUP_ORDER: Final[dict[Group, int]] = {"needs_you": 0, "waiting": 1, "done": 2}
+_AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
+"""A custom order in one of these lists by its follow-ups."""
 
 
 class OrderFollowUp(BaseModel):
-    """What the row's **Send** needs."""
+    """Where the row's follow-ups stand, and what its **Send** needs."""
 
+    standing: Standing
+    """Where the follow-ups stand; the row's label says it for the seller."""
     due: FollowUpKind | None
     message: str | None
     """The due message, filled for this order: what the phone copies."""
@@ -177,9 +176,9 @@ def _custom_row(
         design=None,
         follow_up=None,
     )
-    if follow is None or order.status not in AFTER_SHIPPING:
+    if follow is None or order.status not in _AFTER_SHIPPING:
         return row
-    status = follow_up_status(follow)
+    status = follow.progress
     return row.model_copy(
         update={
             "label": status.label,
@@ -194,8 +193,7 @@ def _custom_row(
 
 
 def _regular_row(v: FollowUpView) -> OrderRow:
-    f = v.follow_up
-    status = follow_up_status(v)
+    f, status = v.follow_up, v.progress
     first = f.items[0] if f.items else None
     return OrderRow(
         receipt=f.receipt,
@@ -218,6 +216,7 @@ def _regular_row(v: FollowUpView) -> OrderRow:
 
 def _follow_up(v: FollowUpView) -> OrderFollowUp:
     return OrderFollowUp(
+        standing=v.progress.standing,
         due=v.progress.due,
         message=v.message,
         conversation_id=v.follow_up.conversation_id,
