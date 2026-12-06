@@ -31,7 +31,9 @@ export interface HourlyDeps {
   };
   /** The tab's next report of this kind; null when it didn't come in time. */
   next<K extends keyof TabResults>(tab: number, kind: K): Promise<TabResults[K] | null>;
-  capture(receipt: number | null, messages: CapturedMessage[], conversation: string | null): Promise<Report>;
+  capture(
+    receipt: number | null, messages: CapturedMessage[], conversation: string | null, historyComplete: boolean,
+  ): Promise<Report>;
   health(report: CaptureReport): Promise<unknown>;
   /** Throws when the app can't take a capture (down, or a build without these routes). */
   ready(): Promise<unknown>;
@@ -120,9 +122,13 @@ async function checkPage(
         failed ??= "An Etsy conversation didn't load. Open it on Etsy and try again.";
         continue;
       }
-      if (thread.historyPending) failed ??= "Older Etsy messages were still loading. Open the conversation and scroll up to capture them.";
       try {
-        const report = await deps.capture(thread.receipt, thread.messages, row.conversationId);
+        const report = await deps.capture(
+          thread.receipt, thread.messages, row.conversationId, thread.historyPending === false,
+        );
+        if (thread.receipt && !report.notCustom && (thread.historyPending || report.historyVerified === false)) {
+          failed ??= `Could not verify the full Etsy conversation for order #${thread.receipt}. The next sync will retry.`;
+        }
         const buyers = new Set(thread.messages.filter((m) => m.sender === "buyer").map((m) => m.id));
         replies += report.recorded.filter((id) => buyers.has(id)).length;
       } catch (error) {

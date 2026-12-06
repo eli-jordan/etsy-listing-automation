@@ -129,6 +129,16 @@ class Redacted(_Entry):
     type: Literal["redacted"] = "redacted"
 
 
-Entry = Annotated[Message | Sent | Read | Redacted, Field(discriminator="type")]
+class ThreadOrder(_Entry):
+    """The message order observed on Etsy and the dates Etsy exposed."""
+
+    type: Literal["thread_order"] = "thread_order"
+    conversation_id: int | None = None
+    message_ids: list[str]
+    times: dict[str, datetime | None]
+    verified: bool = False
+
+
+Entry = Annotated[Message | Sent | Read | Redacted | ThreadOrder, Field(discriminator="type")]
 
 ENTRY: Final[TypeAdapter[Entry]] = TypeAdapter(Entry)

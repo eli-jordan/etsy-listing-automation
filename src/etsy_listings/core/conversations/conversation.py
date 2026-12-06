@@ -16,6 +16,7 @@ from etsy_listings.core.conversations.model import (
     Redacted,
     Sent,
     SentKind,
+    ThreadOrder,
 )
 
 SAME_MESSAGE: Final = 0.85
@@ -31,14 +32,43 @@ def alike(said: str, drafted: str) -> bool:
     return SequenceMatcher(None, normalised(said), normalised(drafted)).ratio() >= SAME_MESSAGE
 
 
+def merge_message_order(previous: Sequence[str], observed: Sequence[str]) -> list[str]:
+    positions = {message_id: index for index, message_id in enumerate(observed, start=1)}
+    gaps: list[list[str]] = [[] for _ in range(len(observed) + 1)]
+    position = 0
+    for message_id in previous:
+        if message_id in positions:
+            position = positions[message_id]
+        else:
+            gaps[position].append(message_id)
+    merged = list(gaps[0])
+    for message_id, after in zip(observed, gaps[1:], strict=True):
+        merged.extend((message_id, *after))
+    return merged
+
+
 class Conversation:
     """The entries, oldest first."""
 
     def __init__(self, entries: Sequence[Entry] = ()) -> None:
         self.entries: tuple[Entry, ...] = tuple(entries)
+        self.thread_order = next(
+            (entry for entry in reversed(self.entries) if isinstance(entry, ThreadOrder)), None
+        )
 
     def messages(self) -> list[Message]:
-        return [e for e in self.entries if isinstance(e, Message)]
+        messages = {entry.message_id: entry for entry in self.entries if isinstance(entry, Message)}
+        if self.thread_order is None:
+            return list(messages.values())
+        seen = [
+            message_id for message_id in self.thread_order.message_ids if message_id in messages
+        ]
+        return [messages[message_id] for message_id in merge_message_order(list(messages), seen)]
+
+    def message_time(self, message: Message) -> datetime | None:
+        if self.thread_order is not None and message.message_id in self.thread_order.times:
+            return self.thread_order.times[message.message_id]
+        return message.at
 
     def sends(self) -> list[Sent]:
         return [e for e in self.entries if isinstance(e, Sent)]

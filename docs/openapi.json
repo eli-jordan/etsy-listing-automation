@@ -2849,6 +2849,17 @@
             "title": "Duplicates",
             "type": "array"
           },
+          "history_verified": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Verified"
+          },
           "recorded": {
             "items": {
               "type": "string"
@@ -2928,6 +2939,12 @@
             ],
             "description": "The conversation's id in its ``/messages/<id>`` address, which a phone opens in the\nSell on Etsy app.",
             "title": "Conversation Id"
+          },
+          "history_complete": {
+            "default": false,
+            "description": "The extension reached the order date or the beginning of the conversation.",
+            "title": "History Complete",
+            "type": "boolean"
           },
           "messages": {
             "items": {
@@ -16195,6 +16212,11 @@
               }
             ],
             "title": "Tag"
+          },
+          "time_known": {
+            "default": true,
+            "title": "Time Known",
+            "type": "boolean"
           },
           "title": {
             "anyOf": [

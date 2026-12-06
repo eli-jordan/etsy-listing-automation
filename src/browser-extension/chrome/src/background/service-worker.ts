@@ -113,7 +113,8 @@ async function hourly(simulator: string | null = null) {
         },
       },
       next,
-      capture: (receipt, messages, conversation) => sends.captured(receipt, messages, conversation),
+      capture: (receipt, messages, conversation, historyComplete) =>
+        sends.captured(receipt, messages, conversation, historyComplete),
       health: (report) => client.health(report),
       ready: () => client.version(),
       ...(simulator ? { inboxUrl: `${simulator}/messages` } : {}),

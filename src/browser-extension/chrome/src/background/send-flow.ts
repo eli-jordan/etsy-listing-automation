@@ -24,6 +24,7 @@ export interface Report {
   recorded: string[];
   sent: { id: string; kind: MessageKind | null }[];
   notCustom: boolean;
+  historyVerified?: boolean;
 }
 
 export interface SendFlowDeps {
@@ -123,6 +124,7 @@ export function sendFlow({ app, store, now = Date.now, download = fetchImage }: 
     receipt: number | null,
     messages: CapturedMessage[],
     conversation: string | null = null,
+    historyComplete = false,
   ): Promise<Report> {
     await app.health({ page: "conversation", messages: messages.length });
     const report: Report = { recorded: [], sent: [], notCustom: false };
@@ -135,8 +137,11 @@ export function sendFlow({ app, store, now = Date.now, download = fetchImage }: 
     try {
       if (seen) await reportSends(receipt, newSends(messages, seen, bar), seen, report);
       const conversation_id = conversation && /^\d+$/.test(conversation) ? Number(conversation) : null;
-      const result = await app.messages({ receipt, messages, conversation_id });
+      const result = await app.messages({
+        receipt, messages, conversation_id, history_complete: historyComplete,
+      });
       report.recorded = result.recorded;
+      if (result.history_verified != null) report.historyVerified = result.history_verified;
       await sendAttachments(receipt, result.attachments ?? []);
     } catch (error) {
       if (!(error instanceof NotCustomOrder)) throw error;

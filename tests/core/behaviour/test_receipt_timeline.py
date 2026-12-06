@@ -140,6 +140,68 @@ def test_an_undated_opening_message_stays_before_the_dated_check_in(workspace: W
     assert not FollowUpStore(workspace).require(RECEIPT).replies
 
 
+def test_a_late_capture_inserts_older_messages_and_keeps_the_etsy_sequence(
+    workspace: Workspace,
+) -> None:
+    _follow_up(workspace)
+    shipped = _said("shipped", "On its way", "seller", NOW - timedelta(days=4))
+    delivered = _said("delivered", "Did it arrive?", "seller", NOW - timedelta(days=1))
+    thanks = _said("early", "Thanks!", "buyer", None)
+    later = _said("late", "It fits", "buyer", None)
+    reports.record_captured(workspace, RECEIPT, [shipped, delivered, later], NoRuns(), at=NOW)
+
+    for _ in range(2):
+        reports.record_captured(workspace, RECEIPT, [thanks, shipped], NoRuns(), at=NOW)
+
+    correspondence = [entry for entry in _timeline(workspace) if entry.message]
+    assert [entry.id for entry in correspondence] == ["early", "shipped", "delivered", "late"]
+    assert [entry.time_known for entry in correspondence] == [False, True, True, False]
+
+
+def test_backfill_repairs_a_reply_assigned_to_the_wrong_side_of_the_check_in(
+    workspace: Workspace,
+) -> None:
+    _follow_up(workspace, replies=[ReplyTurn(message_id="early")], handled_at=NOW)
+    sent = NOW - timedelta(days=1)
+    reports.record_sent(
+        workspace,
+        SentReport(
+            receipt=RECEIPT, message_id="s1", kind="delivered", text="Did it arrive?", at=sent
+        ),
+        now=sent,
+    )
+    observed = [
+        _said("early", "Thanks for shipping", "buyer", None),
+        _said("s1", "Did it arrive?", "seller", sent),
+        _said("late", "It fits!", "buyer", None),
+    ]
+
+    result = reports.record_captured(
+        workspace, RECEIPT, observed, NoRuns(), at=NOW, history_complete=True
+    )
+
+    assert result is not None
+    assert result.history_verified is True
+    follow_up = FollowUpStore(workspace).require(RECEIPT)
+    assert [turn.message_id for turn in follow_up.replies] == ["late"]
+    assert follow_up.handled_at is None
+
+
+def test_a_capture_without_overlap_cannot_verify_saved_history(workspace: Workspace) -> None:
+    _follow_up(workspace)
+    original = _said("m1", "The first message", "buyer", ORDERED)
+    later = _said("m2", "A later message", "buyer", NOW)
+    reports.record_captured(workspace, RECEIPT, [original], NoRuns(), at=NOW)
+
+    result = reports.record_captured(
+        workspace, RECEIPT, [later], NoRuns(), at=NOW, history_complete=True
+    )
+
+    assert result is not None
+    assert result.history_verified is False
+    assert [entry.id for entry in _timeline(workspace) if entry.message] == ["m1", "m2"]
+
+
 def test_a_custom_order_shows_its_log_and_its_conversation_in_time_order(
     workspace: Workspace,
 ) -> None:

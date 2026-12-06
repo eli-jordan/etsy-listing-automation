@@ -30,7 +30,7 @@ describe("capturing a conversation", () => {
     await sendFlow({ app, store: memoryStore() }).captured(RECEIPT, [buyer("1")], "1489203317");
     expect(calls.at(-1)).toEqual([
       "messages",
-      { receipt: RECEIPT, messages: [buyer("1")], conversation_id: 1489203317 },
+      { receipt: RECEIPT, messages: [buyer("1")], conversation_id: 1489203317, history_complete: false },
     ]);
   });
 
@@ -42,7 +42,7 @@ describe("capturing a conversation", () => {
 
     expect(calls).toEqual([
       ["health", { page: "conversation", messages: 2 }],
-      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1], conversation_id: null }],
+      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1], conversation_id: null, history_complete: false }],
       ["health", { page: "conversation", messages: 0 }],
     ]);
   });
@@ -58,7 +58,7 @@ describe("capturing a conversation", () => {
 
     expect(calls.slice(1)).toEqual([
       ["sent", { receipt: RECEIPT, message_id: "s2", kind: "proof", text: "Here is the proof", at: proof.at }],
-      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1, proof], conversation_id: null }],
+      ["messages", { receipt: RECEIPT, messages: [buyer("1"), s1, proof], conversation_id: null, history_complete: false }],
     ]);
     expect(report.sent).toEqual([{ id: "s2", kind: "proof" }]);
 
@@ -235,7 +235,7 @@ describe("telling a new send from history", () => {
 
     expect(sends(calls)).toEqual([]);
     expect(report.sent).toEqual([]);
-    expect(calls.at(-1)).toEqual(["messages", { receipt: RECEIPT, messages: [nov8, buyer("1"), s1, s2], conversation_id: null }]);
+    expect(calls.at(-1)).toEqual(["messages", { receipt: RECEIPT, messages: [nov8, buyer("1"), s1, s2], conversation_id: null, history_complete: false }]);
   });
 
   it("takes a known message whose id changed for history", async () => {

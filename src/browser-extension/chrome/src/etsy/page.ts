@@ -143,12 +143,13 @@ export async function readOrderHistory(
   doc: Document, now: Date, { timeoutMs = 10_000, pauseMs = 1_500, stepMs = 100 }: Timing = {},
 ): Promise<{ messages: CapturedMessage[]; historyPending: boolean }> {
   const list = doc.querySelector(SEL.messageList);
-  const scroller = list && threadScroller(list);
+  if (!list) return { messages: [], historyPending: true };
+  const scroller = threadScroller(list);
   const order = doc.querySelector(SEL.orderLink);
   const start = order && dayOf(text(order), now)?.getTime();
   const deadline = Date.now() + timeoutMs;
   let messages = readThread(doc, now) ?? [];
-  while (list && scroller && Date.now() < deadline) {
+  while (scroller && Date.now() < deadline) {
     if (start && messages.some((message) => message.at && Date.parse(message.at) < start)) break;
     const first = list.firstElementChild;
     scroller.scrollTop = 0;

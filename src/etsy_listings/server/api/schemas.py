@@ -1436,6 +1436,8 @@ class CapturedMessages(ApiModel):
     conversation_id: int | None = None
     """The conversation's id in its ``/messages/<id>`` address, which a phone opens in the
     Sell on Etsy app."""
+    history_complete: bool = False
+    """The extension reached the order date or the beginning of the conversation."""
 
 
 class AttachmentSaved(ApiModel):

@@ -83,7 +83,9 @@ function TimelineItem({
       <div className="ox-tl__body">
         <div className="ox-tl__head">
           <span className="ox-tl__who">{entry.who}</span>
-          <span className="co-muted co-num">{timeOfDay(entry.at)}</span>
+          <span className="co-muted co-num">
+            {entry.time_known === false ? "Time unavailable" : timeOfDay(entry.at)}
+          </span>
           {entry.at_checkout && <span className="tag">Before the order</span>}
           {entry.tag && <span className="tag">{entry.tag}</span>}
         </div>

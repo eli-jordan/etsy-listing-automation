@@ -72,6 +72,7 @@ class Captured(BaseModel):
     duplicates: list[str]
     """Message ids the order already had: ignored."""
     classify_run: str | None
+    history_verified: bool | None = None
     """The classify run the new buyer messages queued, if any."""
     attachments: list[WantedAttachment] = []
     """The buyer's attachments the app hasn't saved yet: the extension downloads each and

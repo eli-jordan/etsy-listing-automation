@@ -1254,6 +1254,13 @@ and the seller presses Send. The next capture reports a seller message the worke
 seen to `/sent`, with the inserted kind, before posting the thread to `/messages`. The
 hourly check follows inbox pages in a background tab, captures read and unread conversations
 through the latest order date shown on each thread, and restores any unread marks it found.
+Each capture supplies Etsy's message order and the timestamps Etsy exposed. The conversation
+store appends an order observation when its reconciled state changes. Overlapping IDs let a
+later capture insert messages it found further back without duplicating saved messages. A
+scan verifies the order through the receipt date only when it found the saved messages in
+that range. The timeline preserves Etsy's sequence and uses known times to place order
+events around it. An undated message displays **Time unavailable**. When a capture includes
+the delivered check-in, its position identifies the replies that follow it.
 `scripts/frontend_gate.py build` builds it after the SPA (`scripts/build_extension.py`:
 Vite into a staging folder, stamped, swapped into the install folder; never on CI), and
 the worker reloads itself when `/api/extension/version` differs from its manifest.

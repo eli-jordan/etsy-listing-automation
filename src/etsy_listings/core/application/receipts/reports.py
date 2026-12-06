@@ -5,7 +5,7 @@ reply (the custom order classifies it, the follow-up reads it)."""
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -20,10 +20,10 @@ from etsy_listings.core.application.orders.buyer_replies import (
 )
 from etsy_listings.core.application.orders.proofs import Sent, SentMessage
 from etsy_listings.core.application.receipts.panel import PanelKind
-from etsy_listings.core.application.receipts.receipt import load
+from etsy_listings.core.application.receipts.receipt import Receipt, load
 from etsy_listings.core.config.custom_designs import as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import FollowUpKind, as_follow_up_kind
-from etsy_listings.core.conversations.model import Message, aware
+from etsy_listings.core.conversations.model import Message, ThreadOrder, aware
 from etsy_listings.core.conversations.model import Sent as SendEntry
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.model import SentOrSkipped
@@ -101,44 +101,49 @@ def record_captured(  # noqa: PLR0913 -- the conversation as captured, and the r
     *,
     at: datetime,
     conversation_id: int | None = None,
+    history_complete: bool = False,
 ) -> Captured | None:
     """The messages new to the receipt's conversation, recorded once each by Etsy message id.
     ``None`` when the workspace keeps no record of the receipt."""
     found = load(workspace, receipt)
     if found is None:
         return None
-    record = found.order or found.follow_up
-    assert record is not None
-    messages = _place_undated(messages, ordered_at=record.ordered_at)
-    follows = found.phase == "follow_ups"
-    if found.order is not None:
-        classifier = None if follows else runs
-        captured = buyer_replies.capture(workspace, receipt, messages, classifier, at=at)
-    else:
-        captured = _recorded(workspace, receipt, messages, at=at)
-    captured_ids = {m.id for m in messages}
-    conversation = ConversationStore(workspace).load(receipt)
-    said = [m for m in conversation.buyer_messages() if follows and m.message_id in captured_ids]
-    capture_replies(workspace, receipt, said, conversation_id=conversation_id)
-    return captured
+    captured = _capture(workspace, found, messages, runs, at=at)
+    times = {m.id: aware(m.at) if m.at is not None else None for m in messages}
+    observation = ThreadOrder(
+        at=at,
+        recorded_at=at,
+        conversation_id=conversation_id,
+        message_ids=list(times),
+        times=times,
+        verified=history_complete,
+    )
+    store = ConversationStore(workspace)
+    conversation = store.observe(receipt, observation) if messages else store.load(receipt)
+    said = [m for m in conversation.buyer_messages() if m.message_id in times]
+    capture_replies(
+        workspace,
+        receipt,
+        said if found.phase == "follow_ups" else [],
+        conversation_id=conversation_id,
+        observation=observation if found.phase == "follow_ups" else None,
+    )
+    thread = conversation.thread_order
+    return captured.model_copy(update={"history_verified": thread.verified if thread else None})
 
 
-def _place_undated(
-    messages: list[CapturedMessage], *, ordered_at: datetime
-) -> list[CapturedMessage]:
-    first_dated = next((aware(m.at) for m in messages if m.at is not None), None)
-    if first_dated is None:
-        return messages
-    # Etsy sometimes omits a timestamp. Keep its thread order when merging with order events.
-    position = min(aware(ordered_at), first_dated - timedelta(microseconds=1))
-    placed: list[CapturedMessage] = []
-    for message in messages:
-        if message.at is None:
-            placed.append(message.model_copy(update={"at": position}))
-        else:
-            position = aware(message.at)
-            placed.append(message)
-    return placed
+def _capture(
+    workspace: Workspace,
+    found: Receipt,
+    messages: list[CapturedMessage],
+    runs: ReplyRuns,
+    *,
+    at: datetime,
+) -> Captured:
+    if found.order is None:
+        return _recorded(workspace, found.receipt, messages, at=at)
+    classifier = runs if found.phase == "custom" else None
+    return buyer_replies.capture(workspace, found.receipt, messages, classifier, at=at)
 
 
 def _recorded(

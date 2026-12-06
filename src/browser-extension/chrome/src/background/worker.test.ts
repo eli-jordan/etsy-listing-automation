@@ -212,8 +212,8 @@ describe("the hourly check", () => {
       `${INBOX}#studio-assist-restore`,
     ]);
     expect(deps.health).toHaveBeenCalledWith({ page: "inbox", messages: 0, conversations: 3 });
-    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("1"), seller("s1"), buyer("2")], "11");
-    expect(deps.capture).toHaveBeenCalledWith(null, [buyer("9")], "13");
+    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("1"), seller("s1"), buyer("2")], "11", false);
+    expect(deps.capture).toHaveBeenCalledWith(null, [buyer("9")], "13", false);
     expect(await restoreIds(deps.store)).toEqual(["11", "13"]);
     expect(result).toEqual({ at: 10 * HOUR, unread: 2, opened: 3, replies: 3, restored: true });
     expect(await deps.store.get("lastHourly")).toEqual(result);
@@ -248,7 +248,9 @@ describe("the hourly check", () => {
         ],
       },
       [`${INBOX}/11#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [buyer("1")] },
-      [`${INBOX}/12#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [seller("2")] },
+      [`${INBOX}/12#studio-assist-refresh`]: {
+        kind: "thread", receipt: RECEIPT, messages: [seller("2")], historyPending: false,
+      },
       [`${INBOX}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
     });
 
@@ -256,7 +258,7 @@ describe("the hourly check", () => {
 
     const result = await runHourly(deps);
 
-    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [seller("2")], "12");
+    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [seller("2")], "12", true);
     expect(await restoreIds(deps.store)).toEqual(["11"]);
     expect(result).toMatchObject({ opened: 2, unread: 1, restored: true });
   });
@@ -277,7 +279,7 @@ describe("the hourly check", () => {
     const result = await runHourly(deps);
 
     expect(visits.at(-1)).toBe(`${nextPage}#studio-assist-restore`);
-    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("2")], "12");
+    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("2")], "12", false);
     expect(result).toMatchObject({ opened: 1, unread: 1, restored: true });
   });
 
