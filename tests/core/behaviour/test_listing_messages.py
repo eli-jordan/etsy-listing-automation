@@ -1,6 +1,7 @@
 """A custom listing's buyer messages (customizable designs design.md, *Buyer messages*): each
-order's drafts come from its listing's text, the files a message may use and how many listings
-use each, the preview from the listing's samples, and the common-copy edits the tab makes."""
+order's drafts come from its listing's text, how many listings use each file, the preview from
+the listing's samples, and the buyer family's own file policy (``message_files`` tests what both
+families share)."""
 
 from __future__ import annotations
 
@@ -11,19 +12,19 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application import listing_messages
-from etsy_listings.core.application.buyer_messages import (
-    BuyerMessageError,
-    copy_default_buyer_messages,
-    placeholders_for,
-)
-from etsy_listings.core.application.listing_messages import (
-    MessageFileStaleError,
-    PreviewRequest,
+from etsy_listings.core.application.buyer_messages import BUYER_MESSAGES, BuyerMessageError
+from etsy_listings.core.application.listing_messages import PreviewRequest, listing_family
+from etsy_listings.core.application.message_files import (
+    MessageFamily,
+    MessageFileError,
+    create_file,
+    read_file,
+    save_file,
+    write_missing_defaults,
 )
 from etsy_listings.core.application.orders.messages import draft, message_values
-from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
 from etsy_listings.core.orders import Order, Variant
-from etsy_listings.core.workspace.revisions import ABSENT_REVISION, read_revisioned
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -58,7 +59,7 @@ def _custom_listing(root: Path, name: str = FIXTURE_LISTING, **messages: object)
 
 
 def _workspace(root: Path) -> Workspace:
-    copy_default_buyer_messages(root)
+    write_missing_defaults(BUYER_MESSAGES, root)
     return Workspace.discover(root_override=root)
 
 
@@ -142,22 +143,7 @@ class TestDraftingFromTheOrdersListing:
         assert "subject" not in values
 
 
-class TestFiles:
-    def test_lists_message_files_and_absent_defaults(self, workspace_root: Path) -> None:
-        _custom_listing(workspace_root)
-        workspace = Workspace.discover(root_override=workspace_root)
-        snippet = workspace_root / "common-copy" / "care.md"
-        snippet.parent.mkdir()
-        snippet.write_bytes(b"---\ntitle: Care\ntargets: [description]\n---\nWash cold.\n")
-
-        files = {
-            f.ref: f for f in listing_messages.message_files(workspace, listing=FIXTURE_LISTING)
-        }
-
-        assert "common-copy/care.md" not in files
-        assert files[PROOF].revision == ABSENT_REVISION
-        assert files[PROOF].default_body == files[PROOF].document.body
-
+class TestUsage:
     def test_counts_the_other_custom_listings_that_use_a_file(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root, proof={"text": OWN_PROOF})
         _custom_listing(workspace_root, "second", reminder={"ref": PROOF})
@@ -177,111 +163,53 @@ class TestFiles:
 
 
 class TestEdits:
-    def test_saving_a_file_keeps_its_front_matter(self, workspace_root: Path) -> None:
+    def test_a_listings_question_placeholders_are_allowed_in_its_files(
+        self, workspace_root: Path
+    ) -> None:
         _custom_listing(workspace_root)
         workspace = _workspace(workspace_root)
-        file = _own_file(workspace)
+        file = create_file(_family(workspace), workspace, "proof", body="Hi")
 
-        saved = listing_messages.save_message_file(
+        saved = save_file(
+            _family(workspace),
             workspace,
             file.ref,
             body="Hi {buyer_first_name}, {name} is ready.",
             expected_revision=file.revision,
-            known=_known(workspace),
         )
 
-        text = (workspace_root / file.ref).read_text(encoding="utf-8")
-        assert text.startswith("---\ntitle: Proof 2\n")
         assert saved.document.body == "Hi {buyer_first_name}, {name} is ready."
-
-    def test_a_stale_save_overwrites_nothing(self, workspace_root: Path) -> None:
-        _custom_listing(workspace_root)
-        workspace = _workspace(workspace_root)
-        ref = _own_file(workspace).ref
-        before = (workspace_root / ref).read_bytes()
-
-        with pytest.raises(MessageFileStaleError, match="nothing overwritten"):
-            listing_messages.save_message_file(
-                workspace, ref, body="Hi", expected_revision="old", known=_known(workspace)
-            )
-
-        assert (workspace_root / ref).read_bytes() == before
-
-    def test_an_unknown_placeholder_is_refused(self, workspace_root: Path) -> None:
-        _custom_listing(workspace_root)
-        workspace = _workspace(workspace_root)
-
-        file = _own_file(workspace)
-
-        with pytest.raises(BuyerMessageError, match="pet_colour"):
-            listing_messages.save_message_file(
-                workspace,
-                file.ref,
-                body="{pet_colour}",
-                expected_revision=file.revision,
-                known=_known(workspace),
-            )
+        with pytest.raises(MessageFileError, match=r"unknown placeholder \{name\}; use one of"):
+            create_file(BUYER_MESSAGES, workspace, "proof", body="{name}")
 
     def test_a_shop_default_is_never_saved(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root)
         workspace = _workspace(workspace_root)
         before = (workspace_root / PROOF).read_bytes()
+        shop_default = read_file(BUYER_MESSAGES, workspace, PROOF)
+        assert shop_default is not None
 
-        with pytest.raises(BuyerMessageError, match="shop default"):
-            listing_messages.save_message_file(
+        with pytest.raises(MessageFileError, match="shop default"):
+            save_file(
+                _family(workspace),
                 workspace,
                 PROOF,
                 body="Hello",
-                expected_revision=_file(workspace, PROOF).revision,
-                known=_known(workspace),
+                expected_revision=shop_default.revision,
             )
 
         assert (workspace_root / PROOF).read_bytes() == before
 
-    def test_a_description_is_never_edited_as_a_message(self, workspace_root: Path) -> None:
-        _custom_listing(workspace_root)
-        workspace = _workspace(workspace_root)
-        _snippet(workspace_root)
-
-        with pytest.raises(BuyerMessageError, match="not a buyer message"):
-            listing_messages.save_message_file(
-                workspace,
-                "common-copy/care.md",
-                body="Hi",
-                expected_revision=read_revisioned(
-                    workspace.common_copy_file("common-copy/care.md")
-                )[1],
-                known=_known(workspace),
-            )
-
-    def test_creating_a_file_takes_the_next_free_number(self, workspace_root: Path) -> None:
+    def test_a_created_file_has_no_summary(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root)
         workspace = _workspace(workspace_root)
 
-        first = listing_messages.create_message_file(
-            workspace, "proof", body="Hi {name}", known=_known(workspace)
+        made = create_file(_family(workspace), workspace, "reminder", body="Nudge")
+
+        assert (made.ref, made.document.summary) == (
+            "common-copy/buyer_messages/reminder-2.md",
+            None,
         )
-        second = listing_messages.create_message_file(
-            workspace, "proof", body="Hello", known=_known(workspace)
-        )
-
-        assert first.ref == "common-copy/buyer_messages/proof-2.md"
-        assert first.document.title == "Proof 2"
-        assert first.document.targets == ("buyer-message", "proof")
-        assert first.document.body == "Hi {name}"
-        assert second.ref == "common-copy/buyer_messages/proof-3.md"
-
-    def test_a_ref_outside_common_copy_is_refused(self, workspace_root: Path) -> None:
-        workspace = _workspace(workspace_root)
-
-        with pytest.raises(BuyerMessageError, match="common-copy"):
-            listing_messages.save_message_file(
-                workspace,
-                "common-copy/../shop.yaml",
-                body="Hi",
-                expected_revision="x",
-                known=_known(workspace),
-            )
 
 
 class TestPreview:
@@ -332,24 +260,5 @@ class TestPreview:
             )
 
 
-def _file(workspace: Workspace, ref: str) -> listing_messages.MessageFile:
-    files = listing_messages.message_files(workspace, listing=FIXTURE_LISTING)
-    return next(f for f in files if f.ref == ref)
-
-
-def _own_file(workspace: Workspace) -> listing_messages.MessageFile:
-    return listing_messages.create_message_file(
-        workspace, "proof", body="Hi", known=_known(workspace)
-    )
-
-
-def _known(workspace: Workspace) -> frozenset[str]:
-    return placeholders_for(workspace.load_listing(FIXTURE_LISTING).custom)
-
-
-def _snippet(root: Path) -> None:
-    path = root / "common-copy" / "care.md"
-    path.parent.mkdir(exist_ok=True)
-    path.write_bytes(
-        b"---\ntitle: Care\ntargets: [description]\nsummary: How to wash it\n---\nWash cold.\n"
-    )
+def _family(workspace: Workspace) -> MessageFamily[BuyerMessageKind]:
+    return listing_family(workspace.load_listing(FIXTURE_LISTING).custom)

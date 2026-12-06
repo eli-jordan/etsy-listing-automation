@@ -16,9 +16,11 @@ import typer
 
 from etsy_listings.cli import credentials, prompts
 from etsy_listings.core import connections
-from etsy_listings.core.application import buyer_messages, shop_discovery, workspace_setup
 from etsy_listings.core.application import credentials as core_credentials
-from etsy_listings.core.application.follow_ups.templates import copy_default_follow_up_messages
+from etsy_listings.core.application import shop_discovery, workspace_setup
+from etsy_listings.core.application.buyer_messages import BUYER_MESSAGES
+from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
+from etsy_listings.core.application.message_files import write_missing_defaults
 from etsy_listings.core.application.shop_discovery import EtsyAccess
 from etsy_listings.core.clients.etsy.models import ReturnPolicy
 from etsy_listings.core.clients.etsy.models import Shop as EtsyShop
@@ -236,9 +238,9 @@ def run_setup(
     credentials.announce_gitignore(root)
 
     _sync_prompts(root, replace=replace_prompts)
-    for copied in buyer_messages.copy_default_buyer_messages(root):
+    for copied in write_missing_defaults(BUYER_MESSAGES, root):
         typer.echo(f"  copied the default buyer message to {copied}")
-    for copied in copy_default_follow_up_messages(root):
+    for copied in write_missing_defaults(FOLLOW_UP_MESSAGES, root):
         typer.echo(f"  copied the default follow-up message to {copied}")
 
     token, shops = _verified_token(root, factory)

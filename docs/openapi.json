@@ -6191,23 +6191,6 @@
             "title": "Placeholders",
             "type": "array"
           },
-          "sample": {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "title": "Sample",
-            "type": "object"
-          },
           "templates": {
             "items": {
               "$ref": "#/components/schemas/FollowUpTemplate"
@@ -6219,8 +6202,7 @@
         "required": [
           "templates",
           "files",
-          "placeholders",
-          "sample"
+          "placeholders"
         ],
         "title": "FollowUpMessages",
         "type": "object"
@@ -6271,6 +6253,19 @@
           "label"
         ],
         "title": "FollowUpPlaceholder",
+        "type": "object"
+      },
+      "FollowUpPreviewBody": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "FollowUpPreviewBody",
         "type": "object"
       },
       "FollowUpReply": {
@@ -20264,6 +20259,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such file"
+          },
           "412": {
             "content": {
               "application/json": {
@@ -20307,6 +20312,48 @@
           }
         },
         "summary": "Follow Up Messages",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/messages/preview": {
+      "post": {
+        "description": "``text`` filled for a sample order, signed as ``settings.yaml`` says, by the rule drafts\nuse: a line whose placeholder is empty is left out.",
+        "operationId": "preview_follow_up_message_api_follow_ups_messages_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder no follow-up fills"
+          }
+        },
+        "summary": "Preview Follow Up Message",
         "tags": [
           "follow-ups"
         ]

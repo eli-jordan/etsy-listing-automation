@@ -6,6 +6,7 @@ export type FollowUpStep = components["schemas"]["FollowUpStep"];
 export type FollowUpReply = components["schemas"]["FollowUpReply"];
 export type FollowUpEvent = components["schemas"]["FollowUpEvent"];
 export type FollowUpMessages = components["schemas"]["FollowUpMessages"];
+export type FollowUpPreview = components["schemas"]["MessagePreview"];
 export type FollowUpKind = FollowUpRow["steps"][number]["kind"];
 export type Reading = NonNullable<FollowUpReply["reading"]>;
 
@@ -26,6 +27,15 @@ export async function getFollowUpMessages(): Promise<FollowUpMessages> {
   const { data, error } = await api.GET("/api/follow-ups/messages");
   if (error || !data)
     throw new FollowUpsApiError(detailMessage(error, "The messages could not be loaded."));
+  return data;
+}
+
+/** `text` filled for a sample order, by the rule drafts use; refused (thrown) on a placeholder
+ * no follow-up fills. */
+export async function previewFollowUpMessage(text: string): Promise<FollowUpPreview> {
+  const { data, error } = await api.POST("/api/follow-ups/messages/preview", { body: { text } });
+  if (error || !data)
+    throw new FollowUpsApiError(detailMessage(error, "Could not preview the message"));
   return data;
 }
 

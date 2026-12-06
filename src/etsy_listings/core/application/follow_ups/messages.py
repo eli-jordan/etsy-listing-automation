@@ -33,7 +33,7 @@ SAMPLE: Final[dict[str, Value]] = {
     "carrier": "UPS",
     "review_url": REVIEW_URL,
 }
-"""What the Messages tab's preview fills, beside the shop's own name and signature."""
+"""The sample order the Messages tab's preview fills, beside the shop's name and signature."""
 
 _TITLE_BREAK: Final = re.compile(r"\s*(?:[,|•]|\s[-–—]\s)")
 
@@ -57,12 +57,16 @@ def values_for(workspace: Workspace, f: FollowUp, settings: FollowUpsSettings) -
     }
 
 
-def sample_values(workspace: Workspace, settings: FollowUpsSettings) -> dict[str, Value]:
-    return {
+def preview(workspace: Workspace, text: str) -> Filled:
+    """``text`` filled for the sample order, signed as ``settings.yaml`` says. Refused on a
+    placeholder no follow-up fills."""
+    settings = workspace.capture_settings().follow_ups
+    values = {
         **SAMPLE,
         "shop_name": workspace.defaults.etsy.shop_name,
         "signature": settings.signature,
     }
+    return fill(text, values)
 
 
 def product_name(f: FollowUp) -> str | None:

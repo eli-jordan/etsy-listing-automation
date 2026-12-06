@@ -299,13 +299,37 @@ def test_refusals_and_unknown_orders(client: TestClient, store: FollowUpStore) -
     assert client.post("/api/follow-ups/1/skip", json={"kind": "shipped"}).status_code == 404
 
 
-def test_the_messages_tab_gets_defaults_placeholders_and_a_sample(client: TestClient) -> None:
+def test_the_messages_tab_gets_defaults_and_placeholders(client: TestClient) -> None:
     shown = client.get("/api/follow-ups/messages").json()
 
     assert [t["kind"] for t in shown["templates"]] == ["shipped", "delivered", "review-request"]
     assert "{tracking_url}" in shown["templates"][0]["default_text"]
     assert {"name": "signature", "label": "Your name"} in shown["placeholders"]
-    assert shown["sample"]["shop_name"] == "TakeAHikeTees"
+
+
+def test_the_preview_fills_a_sample_order(client: TestClient) -> None:
+    filled = client.post(
+        "/api/follow-ups/messages/preview",
+        json={"text": "Hi {buyer_first_name}\nSigned {signature}\nFrom {shop_name}"},
+    )
+    refused = client.post("/api/follow-ups/messages/preview", json={"text": "Hi {oops}"})
+
+    assert filled.status_code == 200, filled.text
+    assert filled.json() == {
+        "lines": [
+            [
+                {"text": "Hi ", "placeholder": None},
+                {"text": "Sam", "placeholder": "buyer_first_name"},
+            ],
+            [
+                {"text": "From ", "placeholder": None},
+                {"text": "TakeAHikeTees", "placeholder": "shop_name"},
+            ],
+        ],
+        "dropped": 1,
+    }
+    assert refused.status_code == 422
+    assert "{oops}" in refused.json()["detail"]
 
 
 def test_the_messages_take_their_text_from_common_copy_files(
@@ -322,6 +346,10 @@ def test_the_messages_take_their_text_from_common_copy_files(
         "/api/follow-ups/files",
         json={"ref": shipped["ref"], "text": "Again", "revision": "absent"},
     )
+    missing = client.put(
+        "/api/follow-ups/files",
+        json={"ref": "common-copy/follow_up_messages/gone.md", "text": "Hi", "revision": "absent"},
+    )
     made = client.post("/api/follow-ups/files", json={"kind": "shipped", "text": "Hi {oops}"})
     created = client.post("/api/follow-ups/files", json={"kind": "shipped", "text": "Hi there"})
 
@@ -331,6 +359,7 @@ def test_the_messages_take_their_text_from_common_copy_files(
     file = workspace.root / "common-copy" / "follow_up_messages" / "shipped.md"
     assert file.read_text(encoding="utf-8").endswith("---\nOn its way: {tracking_url}\n")
     assert stale.status_code == 412
+    assert missing.status_code == 404
     assert made.status_code == 422
     assert created.json()["ref"] == "common-copy/follow_up_messages/shipped-2.md"
     refs = [f["ref"] for f in client.get("/api/follow-ups/messages").json()["files"]]

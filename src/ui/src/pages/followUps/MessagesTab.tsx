@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   createFollowUpFile,
   getFollowUpMessages,
+  previewFollowUpMessage,
   saveFollowUpFile,
   type FollowUpFile,
   type FollowUpKind,
@@ -17,9 +18,9 @@ import { useWorkspaceSettings } from "../admin/useWorkspaceSettings";
 import { useIsPhone } from "../../phone/usePhone";
 import { type Mode, PlaceholderChips } from "../editor/buyerMessages/MessageDetail";
 import { MessageHead, MessageListItem } from "../editor/buyerMessages/MessageParts";
-import { FilledText } from "../editor/buyerMessages/MessagePreview";
+import { FilledBody } from "../editor/buyerMessages/MessagePreview";
+import { useFilled } from "../editor/buyerMessages/useFilled";
 import { insertAtCaret, pickerItems } from "../editor/buyerMessages/model";
-import { fillLines, unknownPlaceholders } from "./followUpText";
 import "../editor/buyerMessages/buyerMessages.css";
 
 type Settings = WorkspaceSettings["follow_ups"];
@@ -269,15 +270,14 @@ function MessagePane({
   const [send, setSend] = useState(message.send);
   const [mode, setMode] = useState<Mode>("preview");
   const area = useRef<HTMLTextAreaElement>(null);
-  const known = catalog.placeholders.map((p) => p.name);
-  const unknown = unknownPlaceholders(text, known);
+  const shown = useFilled(previewFollowUpMessage, text, settings.signature);
   const edited = text.trim() !== defaultText.trim();
 
   const failed = (failure: unknown) =>
     setFileError(failure instanceof Error ? failure.message : "That didn't save.");
 
   function commit(next: string) {
-    if (unknownPlaceholders(next, known).length || next === source.text) return;
+    if (next === source.text) return;
     setFileError("");
     saveFollowUpFile(source.ref, next, source.revision).then(onFile).catch(failed);
   }
@@ -302,9 +302,7 @@ function MessagePane({
         <span>{label}</span>
         <span className="bm-muted">A sample order</span>
       </div>
-      <FilledText
-        filled={fillLines(text, { ...catalog.sample, signature: settings.signature ?? null })}
-      />
+      <FilledBody shown={shown} />
     </div>
   );
 
@@ -383,12 +381,6 @@ function MessagePane({
               onChange={(event) => setText(event.target.value)}
               onBlur={() => commit(text)}
             />
-            {unknown.length > 0 && (
-              <p className="bm-preview__error" role="alert">
-                {unknown.map((name) => `{${name}}`).join(", ")} isn't something the app can fill. It
-                won't save until it's fixed.
-              </p>
-            )}
             {fileError && (
               <p className="bm-preview__error" role="alert">
                 {fileError}

@@ -1,10 +1,10 @@
 """The follow-up messages filled for an order: the packaged defaults, the seller's own text,
-and the lines left out when a placeholder has nothing to fill it."""
+the lines left out when a placeholder has nothing to fill it, and the follow-up family's own
+file policy (``message_files`` tests what both families share)."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -13,20 +13,19 @@ from pydantic import ValidationError
 from etsy_listings.core.application.follow_ups.messages import (
     REVIEW_URL,
     draft,
+    preview,
     product_name,
     short_title,
 )
-from etsy_listings.core.application.follow_ups.templates import (
-    DEFAULT_REFS,
-    TemplateError,
-    TemplateStaleError,
-    copy_default_follow_up_messages,
+from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
+from etsy_listings.core.application.message_files import (
+    MessageFileError,
+    MessageFileStaleError,
     create_file,
-    default_text,
     save_file,
-    template_files,
 )
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups import FollowUp, Item, Parcel
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.workspace.workspace import Workspace
@@ -80,20 +79,17 @@ def test_the_review_request_links_to_the_buyers_purchases(workspace: Workspace) 
 def test_a_workspace_without_the_files_drafts_from_the_packaged_defaults(
     workspace: Workspace,
 ) -> None:
-    shipped = next(f for f in template_files(workspace) if f.ref == DEFAULT_REFS["delivered"])
-
-    assert (shipped.revision, shipped.kinds) == ("absent", ("delivered",))
-    assert shipped.text == default_text("delivered")
     assert "How do you like it?" in draft(workspace, _order(), "delivered", FollowUpsSettings())
 
 
-def test_the_shop_default_file_is_the_text_and_a_save_keeps_its_front_matter(
+def test_the_shop_default_file_is_the_text_and_a_save_writes_it_from_the_packaged_copy(
     workspace: Workspace,
 ) -> None:
     save_file(
+        FOLLOW_UP_MESSAGES,
         workspace,
-        DEFAULT_REFS["delivered"],
-        text="Hey {buyer_first_name}! How's the {product}?",
+        FOLLOW_UP_MESSAGES.default_refs["delivered"],
+        body="Hey {buyer_first_name}! How's the {product}?",
         expected_revision="absent",
     )
     order = _order(
@@ -107,25 +103,27 @@ def test_the_shop_default_file_is_the_text_and_a_save_keeps_its_front_matter(
         draft(workspace, order, "delivered", FollowUpsSettings())
         == "Hey Ana! How's the Rubber Duck Debugging Tee?"
     )
-    with pytest.raises(TemplateStaleError):
-        save_file(workspace, DEFAULT_REFS["delivered"], text="Hi", expected_revision="absent")
+    with pytest.raises(MessageFileStaleError):
+        save_file(
+            FOLLOW_UP_MESSAGES,
+            workspace,
+            FOLLOW_UP_MESSAGES.default_refs["delivered"],
+            body="Hi",
+            expected_revision="absent",
+        )
 
 
 def test_a_new_file_serves_its_message_once_settings_choose_it(workspace: Workspace) -> None:
-    made = create_file(workspace, "shipped", text="Your parcel is on its way!")
-    again = create_file(workspace, "shipped", text="Another")
+    made = create_file(FOLLOW_UP_MESSAGES, workspace, "shipped", body="Your parcel is on its way!")
     (workspace.root / "settings.yaml").write_text(
         f"follow_ups:\n  shipped:\n    ref: {made.ref}\n", encoding="utf-8"
     )
     order = _order(parcels=[Parcel(number="1Z9", carrier="UPS")], shipped_at=ORDERED)
 
-    assert (made.ref, made.title, made.kinds) == (
+    assert (made.ref, made.document.summary) == (
         "common-copy/follow_up_messages/shipped-2.md",
-        "Shipped 2",
-        ("shipped",),
+        "The shop's own shipped message.",
     )
-    assert again.ref.endswith("shipped-3.md")
-    assert {f.ref for f in template_files(workspace)} >= {made.ref, again.ref}
     assert draft(workspace, order, "shipped", FollowUpsSettings()).startswith("Your parcel is on")
 
 
@@ -144,28 +142,29 @@ def test_a_ref_outside_common_copy_is_refused() -> None:
 
 
 def test_a_placeholder_no_follow_up_fills_is_refused(workspace: Workspace) -> None:
-    with pytest.raises(TemplateError, match=r"no follow-up fills \{pet_name\}"):
-        create_file(workspace, "shipped", text="Hi {pet_name}")
+    with pytest.raises(MessageFileError, match=r"no follow-up fills \{pet_name\}"):
+        create_file(FOLLOW_UP_MESSAGES, workspace, "shipped", body="Hi {pet_name}")
 
 
-def test_a_file_that_is_no_follow_up_message_is_never_saved_over(workspace: Workspace) -> None:
-    folder = workspace.root / "common-copy"
-    folder.mkdir(exist_ok=True)
-    (folder / "care.md").write_text(
-        "---\ntitle: Care\ntargets: [description]\n---\nWash cold.\n", encoding="utf-8"
+def test_the_preview_fills_the_sample_order_signed_as_settings_say(workspace: Workspace) -> None:
+    (workspace.root / "settings.yaml").write_text(
+        "follow_ups:\n  signature: Eli\n", encoding="utf-8"
     )
-    revision = sha256((folder / "care.md").read_bytes()).hexdigest()
 
-    with pytest.raises(TemplateError, match="not a follow-up message"):
-        save_file(workspace, "common-copy/care.md", text="Hi", expected_revision=revision)
+    filled = preview(
+        workspace, "Hi {buyer_first_name},\nNo {tracking_url}\n{signature}, {shop_name}"
+    )
+
+    assert (
+        filled.text
+        == "Hi Sam,\nNo https://www.ups.com/track?tracknum=1Z999AA10123456784\nEli, TakeAHikeTees"
+    )
+    assert filled.lines[0][1].placeholder == "buyer_first_name"
 
 
-def test_setup_copies_the_defaults_once(workspace: Workspace) -> None:
-    first = copy_default_follow_up_messages(workspace.root)
-    again = copy_default_follow_up_messages(workspace.root)
-
-    assert first == tuple(DEFAULT_REFS.values())
-    assert again == ()
+def test_the_preview_refuses_a_placeholder_no_follow_up_fills(workspace: Workspace) -> None:
+    with pytest.raises(RefusedError, match=r"\{oops\}"):
+        preview(workspace, "Hi {oops}")
 
 
 @pytest.mark.parametrize(

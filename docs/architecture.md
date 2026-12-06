@@ -954,8 +954,15 @@ with the shop default for each kind at `default-<kind>.md`; a custom listing's `
 own text per kind, over the shop defaults. `core/application/buyer_messages.py`
 resolves an order's text from its listing and fills the order's placeholders and the
 listing's question fills; no AI rewrites them. The listing editor's Buyer messages tab
-(`core/application/listing_messages.py`) edits the files with a revision check,
-keeping the front matter, and previews from the listing's samples.
+(`core/application/listing_messages.py`) counts each file's users and previews from the
+listing's samples. Buyer messages and follow-up messages share one deep module for their
+files, `core/application/message_files.py`: a frozen `MessageFamily` per family (its target,
+kinds, folder, shop defaults, placeholders, whether a shop default saves, and a created file's
+summary) is the only seam, behind which it lists the files serving the family, reads an
+unwritten shop default as its packaged copy, saves with a revision check, creates
+`<kind>-<n>.md` at the first free number (retrying when another save takes it first), and
+writes missing defaults at `setup`. A buyer message file also fills its listing's question
+placeholders, so the tab edits through `listing_family(custom)`, the family with those added.
 
 **The orders store**. Each custom order is a folder in the workspace,
 `orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
@@ -1246,7 +1253,7 @@ minutes is sent again, three times at most), the seller's actions and the views.
 a common-copy file per message, `common-copy/follow_up_messages/<kind>.md`
 (target `follow-up-message`), as custom orders' buyer messages are; `setup` copies
 the packaged defaults in `core/application/resources/follow_up_messages/`, which
-stand in until a file exists (`follow_ups/templates.py`). `settings.yaml`'s
+stand in until a file exists (`follow_ups/templates.py`, the family's `message_files` configuration). `settings.yaml`'s
 `follow_ups` section keeps which file each message uses (`ref`, any common-copy
 file targeting `follow-up-message` and the kind), whether each is sent, the
 check-in's delay and the signature. Drafts are filled by custom orders' `fill_segments`.

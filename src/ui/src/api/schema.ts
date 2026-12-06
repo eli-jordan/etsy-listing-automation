@@ -1284,6 +1284,27 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/follow-ups/messages/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Preview Follow Up Message
+     * @description ``text`` filled for a sample order, signed as ``settings.yaml`` says, by the rule drafts
+     *     use: a line whose placeholder is empty is left out.
+     */
+    post: operations["preview_follow_up_message_api_follow_ups_messages_preview_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/follow-ups/{receipt}": {
     parameters: {
       query?: never;
@@ -6334,10 +6355,6 @@ export interface components {
       files: components["schemas"]["FollowUpTemplateFile"][];
       /** Placeholders */
       placeholders: components["schemas"]["FollowUpPlaceholder"][];
-      /** Sample */
-      sample: {
-        [key: string]: string | number | null;
-      };
       /** Templates */
       templates: components["schemas"]["FollowUpTemplate"][];
     };
@@ -6356,6 +6373,11 @@ export interface components {
       label: string;
       /** Name */
       name: string;
+    };
+    /** FollowUpPreviewBody */
+    FollowUpPreviewBody: {
+      /** Text */
+      text: string;
     };
     /** FollowUpReply */
     FollowUpReply: {
@@ -13372,6 +13394,15 @@ export interface operations {
           "application/json": components["schemas"]["FollowUpTemplateFile"];
         };
       };
+      /** @description No such file */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
       /** @description Changed on disk since it was read */
       412: {
         headers: {
@@ -13441,6 +13472,39 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["FollowUpMessages"];
+        };
+      };
+    };
+  };
+  preview_follow_up_message_api_follow_ups_messages_preview_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FollowUpPreviewBody"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["MessagePreview"];
+        };
+      };
+      /** @description A placeholder no follow-up fills */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

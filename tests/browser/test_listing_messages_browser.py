@@ -9,7 +9,8 @@ from typing import Any
 
 import pytest
 
-from etsy_listings.core.application.buyer_messages import copy_default_buyer_messages
+from etsy_listings.core.application.buyer_messages import BUYER_MESSAGES
+from etsy_listings.core.application.message_files import write_missing_defaults
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 from tests.support.workspace_files import read_workspace_yaml
@@ -33,7 +34,7 @@ def expect(browser_type):
 @pytest.fixture
 def custom_root(workspace_root: Path) -> Path:
     edit_listing(workspace_root, kind="custom", design={}, custom={"questions": QUESTIONS})
-    copy_default_buyer_messages(workspace_root)
+    write_missing_defaults(BUYER_MESSAGES, workspace_root)
     return workspace_root
 
 

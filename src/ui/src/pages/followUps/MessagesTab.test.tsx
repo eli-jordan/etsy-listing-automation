@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import * as followUpsApi from "../../api/followUps";
-import type { FollowUpMessages } from "../../api/followUps";
+import type { FollowUpMessages, FollowUpPreview } from "../../api/followUps";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { CUSTOM_DESIGNS_FIELDS, FOLLOW_UPS } from "../../test/customDesigns";
@@ -82,13 +82,21 @@ const CATALOG: FollowUpMessages = {
     { name: "review_url", label: "Review link" },
     { name: "signature", label: "Your name" },
   ],
-  sample: { buyer_first_name: "Sam", tracking_url: null, review_url: "https://etsy.com/r" },
 };
 
+/** The server's fill, standing in for every placeholder with nothing. */
+function echo(text: string): FollowUpPreview {
+  return { lines: text.split("\n").map((line) => [{ text: line, placeholder: null }]), dropped: 0 };
+}
+
 let save: MockInstance<typeof api.saveSettings>;
+let preview: MockInstance<typeof followUpsApi.previewFollowUpMessage>;
 beforeEach(() => {
   vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
   vi.spyOn(followUpsApi, "getFollowUpMessages").mockResolvedValue(CATALOG);
+  preview = vi
+    .spyOn(followUpsApi, "previewFollowUpMessage")
+    .mockImplementation((text) => Promise.resolve(echo(text)));
   save = vi.spyOn(api, "saveSettings").mockResolvedValue({ kind: "saved", settings: settings() });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -117,14 +125,25 @@ describe("MessagesTab", () => {
     expect(within(items[1] as HTMLElement).getByText("Off")).toBeInTheDocument();
   });
 
-  it("previews the message for a sample order, leaving out a line with nothing to fill", async () => {
+  it("previews the message as the server fills it for a sample order", async () => {
+    preview.mockResolvedValue({
+      lines: [
+        [
+          { text: "Hi ", placeholder: null },
+          { text: "Sam", placeholder: "buyer_first_name" },
+          { text: ",", placeholder: null },
+        ],
+        [{ text: "Eli", placeholder: "signature" }],
+      ],
+      dropped: 1,
+    });
     await open();
 
     expect(screen.getByRole("heading", { name: /Shipped/ })).toBeInTheDocument();
-    expect(screen.getByText("Sam")).toHaveClass("bm-fill");
+    expect(await screen.findByText("Sam")).toHaveClass("bm-fill");
     expect(screen.getByText("Eli")).toHaveClass("bm-fill");
-    expect(screen.queryByText(/Track it here/)).not.toBeInTheDocument();
     expect(screen.getByText(/1 line left out/)).toBeInTheDocument();
+    expect(preview).toHaveBeenCalledWith(SHIPPED);
   });
 
   it("edits the text with placeholder chips and saves it to its common-copy file", async () => {
@@ -170,7 +189,9 @@ describe("MessagesTab", () => {
   it("takes each message's text from the common-copy file picked for it", async () => {
     await open(settings({ shipped: { send: true, ref: HOLIDAY.ref } }));
 
-    expect(screen.getByText("Your gift is on its way,", { exact: false })).toBeInTheDocument();
+    expect(
+      await screen.findByText("Your gift is on its way,", { exact: false }),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Shipped, holidays/ }));
     const options = screen.getByRole("listbox", { name: "Message text sources" });
     expect(
@@ -208,7 +229,15 @@ describe("MessagesTab", () => {
     );
   });
 
-  it("refuses a placeholder the app can't fill", async () => {
+  it("says why the server refuses a placeholder no follow-up fills", async () => {
+    preview.mockImplementation((text) =>
+      text.includes("{oops}")
+        ? Promise.reject(new Error("unknown placeholder {oops}; use one of {buyer_first_name}"))
+        : Promise.resolve(echo(text)),
+    );
+    vi.spyOn(followUpsApi, "saveFollowUpFile").mockRejectedValue(
+      new Error("no follow-up fills {oops}"),
+    );
     await open();
     await userEvent.click(screen.getByRole("radio", { name: "Edit" }));
     const text = screen.getByRole("textbox", { name: "Shipped text" });
@@ -216,7 +245,12 @@ describe("MessagesTab", () => {
     fireEvent.change(text, { target: { value: "Hi {oops}" } });
     fireEvent.blur(text);
 
-    expect(screen.getByRole("alert")).toHaveTextContent("{oops} isn't something the app can fill");
+    await waitFor(() =>
+      expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+        "no follow-up fills {oops}",
+        "unknown placeholder {oops}; use one of {buyer_first_name}",
+      ]),
+    );
     expect(save).not.toHaveBeenCalled();
   });
 

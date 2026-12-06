@@ -1,6 +1,6 @@
-"""A custom listing's Buyer messages tab: the common-copy files its messages may take their text
-from, how many other listings use each, its placeholders, a preview filled from its samples,
-and the file edits the tab makes (customizable designs design.md, *Buyer messages*).
+"""A custom listing's Buyer messages tab: how many other listings use each buyer message file,
+the listing's placeholders, and a preview filled from its samples (customizable designs
+design.md, *Buyer messages*). The files themselves are ``message_files``' work.
 
 Which source each message uses is the listing's ``custom.messages``, saved through the
 listing document like the rest of the ``custom:`` block.
@@ -9,24 +9,17 @@ listing document like the rest of the ``custom:`` block.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass
-
-import yaml
+from dataclasses import dataclass, replace
 
 from etsy_listings.core.application.buyer_messages import (
-    MESSAGE_TITLES,
+    BUYER_MESSAGES,
     ORDER_PLACEHOLDERS,
-    BuyerMessageError,
     Filled,
-    default_kind,
-    default_template_text,
     fill_segments,
     placeholders_for,
     question_placeholders,
-    refuse_unknown_placeholders,
-    with_body,
 )
+from etsy_listings.core.application.message_files import MessageFamily
 from etsy_listings.core.application.orders.messages import sample_values
 from etsy_listings.core.config.custom_designs import (
     BUYER_MESSAGE_KINDS,
@@ -36,82 +29,14 @@ from etsy_listings.core.config.custom_designs import (
 )
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.config.listing import Listing
-from etsy_listings.core.errors import MissingError, StaleError
 from etsy_listings.core.orders.samples import list_samples
-from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.common_copy import (
-    BUYER_MESSAGE_TARGET,
-    FRONT_MATTER_DELIMITER,
-    CommonCopyDocument,
-    CommonCopyError,
-    parse_common_copy,
-)
-from etsy_listings.core.workspace.revisions import (
-    ABSENT_REVISION,
-    RevisionConflictError,
-    read_revisioned,
-    replace_if_unchanged,
-)
-from etsy_listings.core.workspace.workspace import PathEscapesWorkspaceError, Workspace
+from etsy_listings.core.workspace.workspace import Workspace
 
 
-class MessageFileStaleError(StaleError):
-    def __init__(self, ref: str) -> None:
-        super().__init__(f"{ref} changed on disk, nothing overwritten; reload it first")
-
-
-class MessageFileMissingError(MissingError):
-    def __init__(self, ref: str) -> None:
-        super().__init__(f"{ref}: file not found")
-
-
-@dataclass(frozen=True)
-class MessageFile:
-    """One ``common-copy/`` file as the tab shows it."""
-
-    ref: str
-    revision: str
-    """What the file's next save must name; ``absent`` while a shop default isn't written."""
-    document: CommonCopyDocument
-    default_body: str | None
-    """The packaged text of a shop default file, to mark one edited in the workspace; else
-    ``None``."""
-    used_by_others: int = 0
-    """Other custom listings whose messages use this file, explicitly or as the shop default."""
-
-
-def message_files(workspace: Workspace, *, listing: str) -> list[MessageFile]:
-    """Every buyer message file in common copy that parses, and each shop default the
-    workspace lacks, with how many listings other than ``listing`` use it."""
-    usage = file_usage(workspace, excluding=listing)
-    files = {
-        ref: file
-        for ref in _refs(workspace)
-        if (file := _read_file(workspace, ref)) and file.document.kinds
-    }
-    return [
-        MessageFile(f.ref, f.revision, f.document, f.default_body, usage[f.ref])
-        for f in sorted(files.values(), key=lambda f: f.ref)
-    ]
-
-
-def _refs(workspace: Workspace) -> list[str]:
-    snippets = [f"{layout.COMMON_COPY_DIR}/{path.name}" for path in workspace.common_copy_files()]
-    messages = [
-        f"{layout.BUYER_MESSAGES_DIR}/{path.name}" for path in workspace.buyer_message_files()
-    ]
-    return sorted(set(snippets) | set(messages) | set(DEFAULT_MESSAGE_REFS.values()))
-
-
-def _read_file(workspace: Workspace, ref: str) -> MessageFile | None:
-    source, revision = read_revisioned(workspace.common_copy_file(ref), absent_ok=True)
-    try:
-        document = parse_common_copy(ref, _current_text(ref, source))
-    except (MessageFileMissingError, CommonCopyError, UnicodeDecodeError):
-        return None
-    kind = default_kind(ref)
-    default = parse_common_copy(ref, default_template_text(kind)).body if kind else None
-    return MessageFile(ref, revision, document, default)
+def listing_family(custom: CustomListing | None) -> MessageFamily[BuyerMessageKind]:
+    """The buyer message files as this listing edits them: its questions' placeholders allowed
+    beside every order's."""
+    return replace(BUYER_MESSAGES, placeholders=placeholders_for(custom))
 
 
 def file_usage(workspace: Workspace, *, excluding: str | None = None) -> Counter[str]:
@@ -196,89 +121,3 @@ def preview(
 def _named(listing: Listing) -> dict[str, str | int | None]:
     labels = listing_placeholders(listing.custom)
     return {key: f"[{label}]" for key, label in (labels.order | labels.questions).items()}
-
-
-def save_message_file(
-    workspace: Workspace, ref: str, *, body: str, expected_revision: str, known: frozenset[str]
-) -> MessageFile:
-    """The file's text replaced and its front matter kept. Refused on a shop default (the seller
-    edits those in the workspace), a placeholder outside ``known``, a file that is no buyer
-    message, or a revision another save replaced."""
-    if default_kind(ref) is not None:
-        raise BuyerMessageError(
-            f"{ref} is the shop default and is edited in the workspace; "
-            "write the text for this listing instead"
-        )
-    refuse_unknown_placeholders(body, known)
-
-    def change(source: bytes) -> bytes:
-        text = _current_text(ref, source)
-        document = parse_common_copy(ref, text)
-        if BUYER_MESSAGE_TARGET not in document.targets:
-            raise BuyerMessageError(f"{ref} is not a buyer message")
-        return with_body(text, body).encode()
-
-    return _replace(workspace, ref, expected_revision, change)
-
-
-def _always(text: str) -> Callable[[bytes], bytes]:
-    data = text.encode()
-    return lambda _source: data
-
-
-def create_message_file(
-    workspace: Workspace, kind: BuyerMessageKind, *, body: str, known: frozenset[str]
-) -> MessageFile:
-    """``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``, at the first free ``n``
-    from 2, titled after the message."""
-    refuse_unknown_placeholders(body, known)
-    n = 2
-    while True:
-        ref = f"{layout.BUYER_MESSAGES_DIR}/{kind}-{n}.md"
-        n += 1
-        if workspace.common_copy_file(ref).exists():
-            continue
-        header = {
-            "title": f"{MESSAGE_TITLES[kind]} {n - 1}",
-            "targets": [BUYER_MESSAGE_TARGET, kind],
-        }
-        try:
-            return _replace(
-                workspace, ref, ABSENT_REVISION, _always(with_body(_front_matter(header), body))
-            )
-        except MessageFileStaleError:
-            continue
-
-
-def _front_matter(header: Mapping[str, object]) -> str:
-    front = yaml.safe_dump(header, sort_keys=False, allow_unicode=True).rstrip("\n")
-    return f"{FRONT_MATTER_DELIMITER}\n{front}\n{FRONT_MATTER_DELIMITER}\n"
-
-
-def _current_text(ref: str, source: bytes) -> str:
-    if source:
-        return source.decode("utf-8-sig")
-    kind = default_kind(ref)
-    if kind is None:
-        raise MessageFileMissingError(ref)
-    return default_template_text(kind)
-
-
-def _replace(
-    workspace: Workspace, ref: str, expected_revision: str, change: Callable[[bytes], bytes]
-) -> MessageFile:
-    try:
-        path = workspace.common_copy_file(ref)
-    except PathEscapesWorkspaceError as exc:
-        raise BuyerMessageError(f"{ref!r} is not a file under common-copy/") from exc
-    path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        replace_if_unchanged(path, expected_revision, change, absent_ok=True)
-    except RevisionConflictError as exc:
-        raise MessageFileStaleError(ref) from exc
-    except CommonCopyError as exc:
-        raise BuyerMessageError(str(exc)) from exc
-    saved = _read_file(workspace, ref)
-    if saved is None:
-        raise BuyerMessageError(f"{ref} no longer reads as common copy")
-    return saved

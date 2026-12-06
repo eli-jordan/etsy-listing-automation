@@ -10,16 +10,17 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.buyer_messages import (
+    BUYER_MESSAGES,
     PLACEHOLDERS,
     BuyerMessageError,
     Segment,
-    copy_default_buyer_messages,
     draft_buyer_message,
     fill_buyer_message,
     fill_segments,
     placeholders_for,
     reply_within_text,
 )
+from etsy_listings.core.application.message_files import write_missing_defaults
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.custom_listing import CustomListing, CustomQuestion, MessageSource
 from etsy_listings.core.workspace.workspace import Workspace
@@ -89,7 +90,7 @@ def test_refuses_an_unknown_placeholder() -> None:
 
 @pytest.fixture
 def workspace(workspace_root: Path) -> Workspace:
-    copy_default_buyer_messages(workspace_root)
+    write_missing_defaults(BUYER_MESSAGES, workspace_root)
     return Workspace.discover(root_override=workspace_root)
 
 
@@ -216,19 +217,6 @@ def test_fill_segments_count_the_lines_left_out() -> None:
 
     assert filled.text == "Hi Sam\n\nBye"
     assert filled.dropped == 1
-
-
-def test_copying_the_defaults_keeps_a_template_the_seller_edited(workspace_root: Path) -> None:
-    path = workspace_root / "common-copy" / "buyer_messages" / "default-proof.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(b"mine")
-
-    copied = copy_default_buyer_messages(workspace_root)
-
-    assert path.read_bytes() == b"mine"
-    assert "common-copy/buyer_messages/default-proof.md" not in copied
-    assert len(copied) == 6
-    assert copy_default_buyer_messages(workspace_root) == ()
 
 
 def test_a_workspace_without_the_templates_drafts_from_the_shipped_ones(

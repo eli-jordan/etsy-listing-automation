@@ -635,23 +635,12 @@ class Workspace:
             raise PathEscapesWorkspaceError(ref, self.root) from exc
         return candidate
 
-    def common_copy_files(self) -> list[Path]:
-        shared = self.common_copy_dir()
-        if not shared.is_dir():
+    def common_copy_files(self, folder: str = layout.COMMON_COPY_DIR) -> list[Path]:
+        """The ``.md`` files directly in ``folder``: ``common-copy/`` or one of its folders."""
+        directory = self.root / folder
+        if not directory.is_dir():
             return []
-        return sorted(p for p in shared.glob("*.md") if p.is_file())
-
-    def buyer_message_files(self) -> list[Path]:
-        folder = self.root / layout.BUYER_MESSAGES_DIR
-        if not folder.is_dir():
-            return []
-        return sorted(p for p in folder.glob("*.md") if p.is_file())
-
-    def follow_up_message_files(self) -> list[Path]:
-        folder = self.root / layout.FOLLOW_UP_MESSAGES_DIR
-        if not folder.is_dir():
-            return []
-        return sorted(p for p in folder.glob("*.md") if p.is_file())
+        return sorted(p for p in directory.glob("*.md") if p.is_file())
 
     def load_common_copy(
         self, ref: str, *, target: CommonCopyTarget = DESCRIPTION_TARGET

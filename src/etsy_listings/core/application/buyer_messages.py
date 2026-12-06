@@ -10,13 +10,15 @@ nothing rewrites the text: the seller can still edit it in Etsy's reply box befo
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from importlib import resources
-from pathlib import Path
 from typing import Final, Literal
 
+from etsy_listings.core.application.message_files import (
+    PLACEHOLDER,
+    MessageFamily,
+    unknown_placeholders,
+)
 from etsy_listings.core.config.custom_designs import (
     BUYER_MESSAGE_KINDS,
     DEFAULT_MESSAGE_REFS,
@@ -24,13 +26,12 @@ from etsy_listings.core.config.custom_designs import (
 )
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.common_copy import (
     BUYER_MESSAGE_TARGET,
-    FRONT_MATTER_DELIMITER,
     CommonCopyDocument,
     CommonCopyError,
     parse_common_copy,
-    write_missing,
 )
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -61,7 +62,23 @@ MESSAGE_TITLES: Final[dict[BuyerMessageKind, str]] = {
 }
 """In the order a buyer meets them."""
 
-_PLACEHOLDER: Final = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
+_UNKNOWN_PLACEHOLDER: Final = "unknown placeholder {names}; use one of {known}"
+
+BUYER_MESSAGES: Final = MessageFamily(
+    target=BUYER_MESSAGE_TARGET,
+    name="buyer message",
+    kinds=BUYER_MESSAGE_KINDS,
+    titles=MESSAGE_TITLES,
+    directory=layout.BUYER_MESSAGES_DIR,
+    default_refs=DEFAULT_MESSAGE_REFS,
+    placeholders=PLACEHOLDERS,
+    unknown_placeholder=_UNKNOWN_PLACEHOLDER,
+    shop_default_refusal=(
+        "{ref} is the shop default and is edited in the workspace; "
+        "write the text for this listing instead"
+    ),
+)
+"""The shop's buyer message files, filling no listing's questions."""
 
 Value = str | int | None
 
@@ -117,7 +134,7 @@ def fill_segments(
     kept: list[tuple[Segment, ...]] = []
     dropped = 0
     for line in template.splitlines():
-        if not all(texts[name] for name in _PLACEHOLDER.findall(line)):
+        if not all(texts[name] for name in PLACEHOLDER.findall(line)):
             dropped += 1
             continue
         kept.append(_segments(line, texts))
@@ -134,7 +151,7 @@ def fill_buyer_message(
 def _segments(line: str, texts: Mapping[str, str]) -> tuple[Segment, ...]:
     segments: list[Segment] = []
     at = 0
-    for match in _PLACEHOLDER.finditer(line):
+    for match in PLACEHOLDER.finditer(line):
         if match.start() > at:
             segments.append(Segment(line[at : match.start()]))
         segments.append(Segment(texts[match.group(1)], match.group(1)))
@@ -144,17 +161,12 @@ def _segments(line: str, texts: Mapping[str, str]) -> tuple[Segment, ...]:
     return tuple(segments)
 
 
-def unknown_placeholders(template: str, known: frozenset[str]) -> list[str]:
-    """The placeholders in ``template`` that aren't in ``known``, sorted."""
-    return sorted(set(_PLACEHOLDER.findall(template)) - known)
-
-
 def refuse_unknown_placeholders(template: str, known: frozenset[str] = PLACEHOLDERS) -> None:
     unknown = unknown_placeholders(template, known)
     if unknown:
         names = ", ".join(f"{{{name}}}" for name in unknown)
         names_known = ", ".join(f"{{{name}}}" for name in sorted(known))
-        raise BuyerMessageError(f"unknown placeholder {names}; use one of {names_known}")
+        raise BuyerMessageError(_UNKNOWN_PLACEHOLDER.format(names=names, known=names_known))
 
 
 def _text(value: Value) -> str:
@@ -224,48 +236,13 @@ def draft_buyer_message(
     return fill_buyer_message(text.body, values, known=placeholders_for(custom))
 
 
-def default_kind(ref: str) -> BuyerMessageKind | None:
-    """The kind whose shop default ``ref`` is, if it is one."""
-    for kind, default in DEFAULT_MESSAGE_REFS.items():
-        if default == ref:
-            return kind
-    return None
-
-
 def _template(workspace: Workspace, ref: str) -> CommonCopyDocument:
     try:
         return workspace.load_common_copy(ref, target=BUYER_MESSAGE_TARGET)
     except CommonCopyError as exc:
         # A workspace set up before custom designs has no templates yet; the
         # packaged default stands in until `setup` copies it.
-        kind = default_kind(ref)
+        kind = BUYER_MESSAGES.default_kind(ref)
         if kind is None or workspace.common_copy_file(ref).exists():
             raise BuyerMessageError(str(exc)) from exc
-        return parse_common_copy(ref, default_template_text(kind))
-
-
-def default_template_text(kind: BuyerMessageKind) -> str:
-    """The shop's default ``kind`` template, front matter included."""
-    return (
-        resources.files("etsy_listings.core.application.resources")
-        .joinpath("buyer_messages", Path(DEFAULT_MESSAGE_REFS[kind]).name)
-        .read_text(encoding="utf-8")
-    )
-
-
-def with_body(text: str, body: str) -> str:
-    """``text``'s front matter over ``body``."""
-    lines = text.splitlines()
-    end = lines.index(FRONT_MATTER_DELIMITER, 1)
-    front = "\n".join(lines[: end + 1])
-    message = body.strip("\n")
-    return f"{front}\n{message}\n"
-
-
-def copy_default_buyer_messages(root: Path) -> tuple[str, ...]:
-    """Write each default template the workspace at ``root`` lacks, and name
-    the ones written. A template already there is the seller's and is never
-    touched."""
-    return write_missing(
-        root, ((DEFAULT_MESSAGE_REFS[k], default_template_text(k)) for k in BUYER_MESSAGE_KINDS)
-    )
+        return parse_common_copy(ref, BUYER_MESSAGES.default_text(kind))
