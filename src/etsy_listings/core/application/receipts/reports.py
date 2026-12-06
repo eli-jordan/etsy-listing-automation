@@ -5,7 +5,7 @@ reply (the custom order classifies it, the follow-up reads it)."""
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -107,6 +107,9 @@ def record_captured(  # noqa: PLR0913 -- the conversation as captured, and the r
     found = load(workspace, receipt)
     if found is None:
         return None
+    record = found.order or found.follow_up
+    assert record is not None
+    messages = _place_undated(messages, ordered_at=record.ordered_at)
     follows = found.phase == "follow_ups"
     if found.order is not None:
         classifier = None if follows else runs
@@ -118,6 +121,24 @@ def record_captured(  # noqa: PLR0913 -- the conversation as captured, and the r
     said = [m for m in conversation.buyer_messages() if follows and m.message_id in captured_ids]
     capture_replies(workspace, receipt, said, conversation_id=conversation_id)
     return captured
+
+
+def _place_undated(
+    messages: list[CapturedMessage], *, ordered_at: datetime
+) -> list[CapturedMessage]:
+    first_dated = next((aware(m.at) for m in messages if m.at is not None), None)
+    if first_dated is None:
+        return messages
+    # Etsy sometimes omits a timestamp. Keep its thread order when merging with order events.
+    position = min(aware(ordered_at), first_dated - timedelta(microseconds=1))
+    placed: list[CapturedMessage] = []
+    for message in messages:
+        if message.at is None:
+            placed.append(message.model_copy(update={"at": position}))
+        else:
+            position = aware(message.at)
+            placed.append(message)
+    return placed
 
 
 def _recorded(

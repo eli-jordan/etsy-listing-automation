@@ -96,7 +96,7 @@ def _follow_up(workspace: Workspace, **fields: object) -> FollowUp:
     return found
 
 
-def _said(message_id: str, text: str, sender: str, at: datetime) -> CapturedMessage:
+def _said(message_id: str, text: str, sender: str, at: datetime | None) -> CapturedMessage:
     return CapturedMessage.model_validate(
         {"id": message_id, "sender": sender, "text": text, "at": at}
     )
@@ -114,6 +114,30 @@ def _messages(workspace: Workspace) -> list[tuple[str, str | None, str | None]]:
         for e in _timeline(workspace)
         if e.kind in ("buyer_message", "seller_message")
     ]
+
+
+def test_an_undated_opening_message_stays_before_the_dated_check_in(workspace: Workspace) -> None:
+    _follow_up(workspace)
+    check_in = NOW - timedelta(days=2)
+    reports.record_sent(
+        workspace,
+        SentReport(
+            receipt=RECEIPT, message_id="s1", kind="delivered", text="Did it arrive?", at=check_in
+        ),
+        now=NOW,
+    )
+    captured = [
+        _said("m1", "Thanks!", "buyer", None),
+        _said("s1", "Did it arrive?", "seller", check_in),
+    ]
+
+    reports.record_captured(workspace, RECEIPT, captured, NoRuns(), at=NOW)
+
+    assert _messages(workspace) == [
+        ("buyer_message", "Thanks!", None),
+        ("seller_message", "Did it arrive?", "Check-in"),
+    ]
+    assert not FollowUpStore(workspace).require(RECEIPT).replies
 
 
 def test_a_custom_order_shows_its_log_and_its_conversation_in_time_order(
