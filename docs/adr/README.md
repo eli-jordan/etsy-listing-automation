@@ -86,3 +86,4 @@ so the trade-off remains visible.
 | 0066 | [Ship a Chrome extension as a local client](0066-ship-a-chrome-extension-as-a-local-client.md) | 2026-12-02 |
 | 0067 | [Run timed jobs with APScheduler](0067-run-timed-jobs-with-apscheduler.md) | 2026-12-02 |
 | 0068 | [Upscale print files with a pinned realesrgan-ncnn-vulkan](0068-upscale-print-files-with-pinned-realesrgan-ncnn-vulkan.md) | 2026-12-02 |
+| 0069 | [Keep the buyer conversation in one record per receipt](0069-keep-the-buyer-conversation-in-one-record-per-receipt.md) | 2026-12-06 |
