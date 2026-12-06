@@ -3562,6 +3562,21 @@
               }
             ]
           },
+          "phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "custom",
+                  "follow_ups"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
           "place": {
             "title": "Place",
             "type": "string"
@@ -3584,6 +3599,7 @@
           "last_sender",
           "last_at",
           "order",
+          "phase",
           "follow_up"
         ],
         "title": "ConversationSummary",
@@ -10013,6 +10029,14 @@
           "order": {
             "$ref": "#/components/schemas/Order"
           },
+          "phase": {
+            "enum": [
+              "custom",
+              "follow_ups"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
           "presentation": {
             "$ref": "#/components/schemas/Presentation"
           },
@@ -10061,6 +10085,7 @@
           "listing_mockup",
           "colour_slug",
           "presentation",
+          "phase",
           "stages",
           "timeline",
           "entries",
@@ -10195,6 +10220,14 @@
             "title": "Ordered At",
             "type": "string"
           },
+          "phase": {
+            "enum": [
+              "custom",
+              "follow_ups"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
           "photo": {
             "anyOf": [
               {
@@ -10283,6 +10316,7 @@
         "required": [
           "receipt",
           "custom",
+          "phase",
           "listing",
           "ordered_at",
           "buyer_first_name",
@@ -19842,7 +19876,7 @@
     },
     "/api/extension/messages": {
       "post": {
-        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id; new\nbuyer messages on an order waiting on the buyer queue a classify run.",
+        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id. The\ncustom order's log keeps them all; a new buyer reply is classified by a custom order\nbefore it ships, and read by the follow-up after.",
         "operationId": "capture_messages_api_extension_messages_post",
         "parameters": [
           {
@@ -19891,7 +19925,7 @@
                 }
               }
             },
-            "description": "No custom order with that receipt"
+            "description": "No custom order or follow-up with that receipt"
           },
           "409": {
             "content": {
@@ -19922,7 +19956,7 @@
     },
     "/api/extension/needs-you": {
       "get": {
-        "description": "The orders waiting on the seller, newest first: the Custom orders page's *Needs you*\ngroup, for the toolbar popup's *Waiting on you* list.",
+        "description": "The orders waiting on the seller, for the toolbar popup's *Waiting on you* list: each\nas the Orders page's *Needs you* group lists it.",
         "operationId": "extension_needs_you_api_extension_needs_you_get",
         "parameters": [
           {
@@ -19982,7 +20016,7 @@
     },
     "/api/extension/orders/{receipt}": {
       "get": {
-        "description": "The panel's state for the order: the filled message, the proof's images and the\nbuyer's latest reply. ``message`` is the kind a send button handed off. A follow-up shows\nwhen one was handed off or is due and the custom order, if any, has nothing to send.",
+        "description": "The panel's state for the order: the filled message, the proof's images and the\nbuyer's latest reply. ``message`` is the kind a send button handed off. The custom order\nshows until it ships and the follow-up from then on, unless the hand-off is the other's.",
         "operationId": "extension_order_api_extension_orders__receipt__get",
         "parameters": [
           {
@@ -20063,7 +20097,7 @@
                 }
               }
             },
-            "description": "No custom order with that receipt"
+            "description": "No custom order or follow-up with that receipt"
           },
           "409": {
             "content": {
@@ -20143,7 +20177,7 @@
                 }
               }
             },
-            "description": "No custom order with that receipt"
+            "description": "No custom order or follow-up with that receipt"
           },
           "409": {
             "content": {

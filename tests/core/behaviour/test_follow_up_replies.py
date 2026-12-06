@@ -25,8 +25,11 @@ from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, SentOrSkipped
 from etsy_listings.core.follow_ups.model import ReadingThread
 from etsy_listings.core.follow_ups.progress import MAX_READ_ATTEMPTS
+from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import AgentThread, save_thread
 from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support.builders import FIXTURE_LISTING
 
 RECEIPT = 4270000001
 CHECKED_IN = datetime(2026, 12, 3, 10, 0, 30, tzinfo=UTC)
@@ -179,8 +182,13 @@ def test_a_later_reply_goes_into_the_same_thread(
 def test_a_custom_orders_reply_goes_into_its_design_thread(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
-    store.update(RECEIPT, lambda f: f.model_copy(update={"custom": True}))
-    workspace.order_dir(RECEIPT).mkdir(parents=True)
+    order = Order(
+        receipt=RECEIPT,
+        listing=FIXTURE_LISTING,
+        ordered_at=NOW,
+        variant=Variant(colour="Black", size="L"),
+    )
+    transitions.intake(OrderStore(workspace), order, at=NOW)
     design = AgentThread(thread_id="design-7", started_at=NOW)
     save_thread(workspace, f"{RECEIPT}-1", design)
     capture_replies(workspace, RECEIPT, [_message("m1", "Perfect", NOW)], at=NOW)

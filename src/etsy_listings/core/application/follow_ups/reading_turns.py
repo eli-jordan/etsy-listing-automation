@@ -15,6 +15,7 @@ from typing import Final, Protocol
 from etsy_listings.core.application.follow_ups.messages import draft
 from etsy_listings.core.application.orders.design_runs import t3_project_of
 from etsy_listings.core.application.orders.t3_project import run_host_words
+from etsy_listings.core.application.receipts.receipt import is_custom
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp, Reading, ReadingThread, Reply
@@ -95,7 +96,7 @@ def _deliver(
 ) -> tuple[ReadingThread | None, ThreadRun]:
     """Into the custom order's design thread, else the follow-up's own, started now if it has
     none. Answers the follow-up's thread to remember: ``None`` for a custom order's."""
-    design = order_thread(workspace, found.receipt) if found.custom else None
+    design = order_thread(workspace, found.receipt) if is_custom(workspace, found.receipt) else None
     if design is not None:
         return None, threads.send(design.thread_id, brief)
     if found.thread is not None:

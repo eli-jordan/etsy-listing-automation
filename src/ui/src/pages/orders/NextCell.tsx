@@ -180,10 +180,10 @@ function CustomMini({ row }: { row: OrderRow }) {
  * here; a reply the app couldn't read shows what they said; a custom order its card's title,
  * body and button. Anything else says where the order stands. */
 export function NextCell({ row }: { row: OrderRow }) {
+  if (row.phase === "custom") return <CustomMini row={row} />;
   const followUp = row.follow_up;
   if (followUp?.due && followUp.message)
     return <DueMini row={row} kind={followUp.due} message={followUp.message} />;
   if (followUp?.reply_action) return <ReplyMini row={row} />;
-  if (row.custom && !followUp) return <CustomMini row={row} />;
   return <Mini title={row.next} body={null} />;
 }

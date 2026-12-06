@@ -1146,8 +1146,9 @@ export interface paths {
     put?: never;
     /**
      * Capture Messages
-     * @description Messages read from the buyer's conversation, deduplicated by Etsy message id; new
-     *     buyer messages on an order waiting on the buyer queue a classify run.
+     * @description Messages read from the buyer's conversation, deduplicated by Etsy message id. The
+     *     custom order's log keeps them all; a new buyer reply is classified by a custom order
+     *     before it ships, and read by the follow-up after.
      */
     post: operations["capture_messages_api_extension_messages_post"];
     delete?: never;
@@ -1165,8 +1166,8 @@ export interface paths {
     };
     /**
      * Extension Needs You
-     * @description The orders waiting on the seller, newest first: the Custom orders page's *Needs you*
-     *     group, for the toolbar popup's *Waiting on you* list.
+     * @description The orders waiting on the seller, for the toolbar popup's *Waiting on you* list: each
+     *     as the Orders page's *Needs you* group lists it.
      */
     get: operations["extension_needs_you_api_extension_needs_you_get"];
     put?: never;
@@ -1187,8 +1188,8 @@ export interface paths {
     /**
      * Extension Order
      * @description The panel's state for the order: the filled message, the proof's images and the
-     *     buyer's latest reply. ``message`` is the kind a send button handed off. A follow-up shows
-     *     when one was handed off or is due and the custom order, if any, has nothing to send.
+     *     buyer's latest reply. ``message`` is the kind a send button handed off. The custom order
+     *     shows until it ships and the follow-up from then on, unless the hand-off is the other's.
      */
     get: operations["extension_order_api_extension_orders__receipt__get"];
     put?: never;
@@ -5204,6 +5205,8 @@ export interface components {
       /** Last Sender */
       last_sender: ("buyer" | "seller") | null;
       order: components["schemas"]["OrderState"] | null;
+      /** Phase */
+      phase: ("custom" | "follow_ups") | null;
       /** Place */
       place: string;
       /** Receipt */
@@ -7953,6 +7956,11 @@ export interface components {
       entries: components["schemas"]["TimelineEntry"][];
       listing_mockup: components["schemas"]["ProofMockup"] | null;
       order: components["schemas"]["Order"];
+      /**
+       * Phase
+       * @enum {string}
+       */
+      phase: "custom" | "follow_ups";
       presentation: components["schemas"]["Presentation"];
       /** Questions */
       questions: components["schemas"]["OrderQuestion"][];
@@ -8017,6 +8025,11 @@ export interface components {
        * Format: date-time
        */
       ordered_at: string;
+      /**
+       * Phase
+       * @enum {string}
+       */
+      phase: "custom" | "follow_ups";
       /** Photo */
       photo: string | null;
       /** Receipt */
@@ -13166,7 +13179,7 @@ export interface operations {
           "application/json": components["schemas"]["Captured"];
         };
       };
-      /** @description No custom order with that receipt */
+      /** @description No custom order or follow-up with that receipt */
       404: {
         headers: {
           [name: string]: unknown;
@@ -13270,7 +13283,7 @@ export interface operations {
           "application/json": components["schemas"]["ExtensionOrder"];
         };
       };
-      /** @description No custom order with that receipt */
+      /** @description No custom order or follow-up with that receipt */
       404: {
         headers: {
           [name: string]: unknown;
@@ -13323,7 +13336,7 @@ export interface operations {
           "application/json": components["schemas"]["Sent"];
         };
       };
-      /** @description No custom order with that receipt */
+      /** @description No custom order or follow-up with that receipt */
       404: {
         headers: {
           [name: string]: unknown;

@@ -15,12 +15,12 @@ from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
 from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Reply, SentOrSkipped
 from etsy_listings.core.follow_ups.model import ReadingThread
-from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, transitions
+from etsy_listings.core.orders import OrderStore, Tracking, transitions
+from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
-from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import edit_listing, set_etsy_shop_id
+from tests.support.builders import set_etsy_shop_id
 from tests.support.clients import FakeClients
 from tests.support.print_files import finishing_order, key_design
 
@@ -112,7 +112,12 @@ def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
 
     assert shown["needs_you"] == 2
     shipped = rows[RECEIPT]
-    assert (shipped["custom"], shipped["status"], shipped["group"]) == (False, None, "needs_you")
+    assert (shipped["custom"], shipped["phase"], shipped["status"], shipped["group"]) == (
+        False,
+        "follow_ups",
+        None,
+        "needs_you",
+    )
     assert (shipped["label"], shipped["tone"]) == ("Send shipped note", "accent")
     assert (shipped["follow_up"]["standing"], shipped["follow_up"]["due"]) == ("due", "shipped")
     assert shipped["follow_up"]["message"].startswith("Hi Sam,")
@@ -144,16 +149,20 @@ def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
     transitions.printify_status(orders, RECEIPT, status="on_hold", printify_order_id="p1", at=NOW)
     _shipped(store, custom=True)
     before = _listed(client)[RECEIPT]
+    page_before = client.get(f"/api/orders/{RECEIPT}").json()
     tracking = Tracking(carrier="USPS", number="9400")
     transitions.shipment(orders, RECEIPT, tracking=tracking, at=NOW)
     after = _listed(client)[RECEIPT]
+    page_after = client.get(f"/api/orders/{RECEIPT}").json()
 
-    assert (before["custom"], before["follow_up"]) == (True, None)
-    assert (after["custom"], after["label"], after["group"]) == (
+    assert (before["custom"], before["phase"], before["follow_up"]) == (True, "custom", None)
+    assert (after["custom"], after["phase"], after["label"], after["group"]) == (
         True,
+        "follow_ups",
         "Send shipped note",
         "needs_you",
     )
+    assert (page_before["phase"], page_after["phase"]) == ("custom", "follow_ups")
     assert after["follow_up"]["due"] == "shipped"
     assert len(_listed(client)) == 1
 
@@ -413,29 +422,6 @@ def test_the_panel_offers_the_handed_off_follow_up(
     )
 
 
-def test_the_panel_offers_the_due_follow_up_without_a_hand_off(
-    client: TestClient, store: FollowUpStore
-) -> None:
-    _checked_in(store, _reply("happy"))
-
-    shown = client.get(f"/api/extension/orders/{RECEIPT}").json()
-
-    assert shown["message"]["kind"] == "review-request"
-
-
-def test_the_panel_shows_a_reply_that_needs_the_seller(
-    client: TestClient, store: FollowUpStore
-) -> None:
-    unread = Reply(message_id="m1", text="Hmm", at=NOW - timedelta(hours=1), read_attempts=3)
-    _checked_in(store, unread)
-
-    shown = client.get(f"/api/extension/orders/{RECEIPT}").json()
-
-    assert (shown["state"], shown["message"]) == ("reply_captured", None)
-    assert shown["reply"]["classification"] is None
-    assert "whether they're happy" in shown["reply"]["action"]
-
-
 def test_a_receipt_neither_custom_nor_followed_is_404(client: TestClient) -> None:
     assert client.get("/api/extension/orders/1").status_code == 404
     capture = client.post("/api/extension/messages", json={"receipt": 1, "messages": []})
@@ -480,20 +466,6 @@ def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: Foll
     )
 
 
-def test_the_sellers_own_message_on_a_stock_order_changes_nothing(
-    client: TestClient, store: FollowUpStore
-) -> None:
-    before = _shipped(store)
-
-    sent = client.post(
-        "/api/extension/sent",
-        json={"receipt": RECEIPT, "message_id": "e1", "kind": None, "text": "Hi"},
-    )
-
-    assert sent.status_code == 200
-    assert store.require(RECEIPT) == before
-
-
 def test_the_popup_lists_follow_ups_with_the_message_to_hand_off(
     client: TestClient, store: FollowUpStore
 ) -> None:
@@ -511,31 +483,32 @@ def test_the_popup_lists_follow_ups_with_the_message_to_hand_off(
     ]
 
 
-@pytest.fixture
-def custom_order(workspace_root: Path, workspace: Workspace) -> OrderStore:
-    """A custom order that has shipped, so it has nothing of its own to send."""
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": "nano-banana-2.1"}]})
-    orders = OrderStore(workspace)
-    order = Order(
-        receipt=RECEIPT,
-        listing=LISTING,
-        ordered_at=NOW - timedelta(days=5),
-        buyer_first_name="Sam",
-        variant=Variant(colour="Black", size="L"),
-    )
-    transitions.intake(orders, order, at=order.ordered_at)
-    return orders
-
-
-def test_a_custom_order_shows_its_own_panel_unless_a_follow_up_is_due_or_handed_off(
-    client: TestClient, store: FollowUpStore, custom_order: OrderStore
+def test_a_reply_to_a_shipped_custom_orders_check_in_is_read_by_its_follow_up(
+    client: TestClient, store: FollowUpStore, workspace: Workspace
 ) -> None:
-    _shipped(store, custom=True, messages={"shipped": SentOrSkipped(sent_at=NOW)})
-    own = client.get(f"/api/extension/orders/{RECEIPT}").json()
-    handed = client.get(f"/api/extension/orders/{RECEIPT}", params={"message": "delivered"}).json()
-    store.update(RECEIPT, lambda f: f.model_copy(update={"messages": {}}))
-    due = client.get(f"/api/extension/orders/{RECEIPT}").json()
+    orders = OrderStore(workspace)
+    finishing_order(orders, RECEIPT, key_design())
+    transitions.printify_status(orders, RECEIPT, status="on_hold", printify_order_id="p1", at=NOW)
+    transitions.shipment(orders, RECEIPT, tracking=Tracking(carrier="USPS", number="9400"), at=NOW)
+    _shipped(
+        store,
+        custom=True,
+        delivered_at=NOW - timedelta(days=2),
+        messages={
+            "shipped": SentOrSkipped(sent_at=NOW - timedelta(days=3)),
+            "delivered": SentOrSkipped(sent_at=NOW - timedelta(days=1)),
+        },
+    )
+    message = {"id": "m9", "sender": "buyer", "text": "Love it!", "at": NOW.isoformat()}
 
-    assert (own["status"], own["order_url"]) == ("paid", f"/orders/{RECEIPT}")
-    assert (handed["status"], handed["message"]["kind"]) == (None, "delivered")
-    assert due["message"]["kind"] == "shipped"
+    captured = client.post(
+        "/api/extension/messages", json={"receipt": RECEIPT, "messages": [message]}
+    )
+    reading = {"message_id": "m9", "reading": "happy", "note": "Pleased"}
+    client.post(f"/api/follow-ups/{RECEIPT}/agent-reading", json=reading)
+    shown = client.get(f"/api/extension/orders/{RECEIPT}").json()
+
+    assert (captured.json()["recorded"], captured.json()["classify_run"]) == (["m9"], None)
+    assert "m9" in OrderLog(orders.events(RECEIPT)).known_message_ids()
+    assert (shown["status"], shown["state"]) == ("shipped", "message_ready")
+    assert shown["message"]["kind"] == "review-request"

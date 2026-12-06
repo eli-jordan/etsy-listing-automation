@@ -11,43 +11,22 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import Annotated, Final
+from typing import Annotated
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, Header, HTTPException, Query, Request, UploadFile
-from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from etsy_listings.core.application.follow_ups import actions as follow_up_actions
-from etsy_listings.core.application.follow_ups.replies import capture_replies
-from etsy_listings.core.application.follow_ups.views import (
-    FollowUpPanel,
-    follow_up_panel,
-)
-from etsy_listings.core.application.orders import attachments, buyer_replies, proofs
+from etsy_listings.core.application.orders import attachments
 from etsy_listings.core.application.orders.buyer_replies import Captured
 from etsy_listings.core.application.orders.design_runs import QueuedReplyRuns
-from etsy_listings.core.application.orders.panel import (
-    Panel,
-    PanelMessage,
-    PanelReply,
-    PanelState,
-    panel,
-)
-from etsy_listings.core.application.orders.proofs import (
-    Sent,
-    SentMessage,
-    colour_slug,
-    proof_mockup,
-)
+from etsy_listings.core.application.orders.proofs import Sent, colour_slug, proof_mockup
+from etsy_listings.core.application.receipts import panel, reports
+from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts.panel import PanelKind, Proof
+from etsy_listings.core.application.receipts.receipt import FollowUpStatus
+from etsy_listings.core.application.receipts.reports import SentReport
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
-from etsy_listings.core.config.custom_designs import BuyerMessageKind, as_buyer_message_kind
-from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, FollowUpKind, as_follow_up_kind
-from etsy_listings.core.follow_ups.model import SentOrSkipped
-from etsy_listings.core.follow_ups.progress import progress
-from etsy_listings.core.follow_ups.store import FollowUpStore
-from etsy_listings.core.orders import OrderStore
-from etsy_listings.core.orders.presentation import present
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
@@ -104,122 +83,59 @@ def extension_health(request: Request, report: CaptureReport) -> Health:
     )
 
 
-_NO_ORDER = {404: "No custom order with that receipt"}
+_NO_RECORD = "No custom order or follow-up with that receipt"
+_NO_ORDER = {404: _NO_RECORD}
 
 
 @checked.get("/needs-you")
 def extension_needs_you(request: Request) -> ExtensionNeedsYou:
-    """The orders waiting on the seller, newest first: the Custom orders page's *Needs you*
-    group, for the toolbar popup's *Waiting on you* list."""
-    workspace = app_state.workspace(request)
-    captured = workspace.capture_settings()
-    settings = captured.custom_designs
-    currency = workspace.defaults.etsy.currency
-    waiting = []
-    for order in sorted(OrderStore(workspace).all(), key=lambda o: o.ordered_at, reverse=True):
-        shown = present(order, settings, shop_currency=currency)
-        if shown.group == "needs_you":
-            waiting.append(
-                NeedsYouOrder(
-                    receipt=order.receipt,
-                    buyer_first_name=order.buyer_first_name,
-                    label=shown.label,
-                )
+    """The orders waiting on the seller, for the toolbar popup's *Waiting on you* list: each
+    as the Orders page's *Needs you* group lists it."""
+    waiting = receipts.waiting_on_seller(app_state.workspace(request), now=_now())
+    return ExtensionNeedsYou(
+        orders=[
+            NeedsYouOrder(
+                receipt=shown.receipt.receipt,
+                buyer_first_name=shown.receipt.buyer_first_name,
+                label=shown.label,
+                message=shown.view.progress.due if isinstance(shown, FollowUpStatus) else None,
             )
-    listed = {order.receipt for order in waiting}
-    now = _now()
-    for f in FollowUpStore(workspace).all():
-        shown_up = progress(f, captured.follow_ups, now)
-        if shown_up.group == "needs_you" and f.receipt not in listed:
-            waiting.append(
-                NeedsYouOrder(
-                    receipt=f.receipt,
-                    buyer_first_name=f.buyer_first_name,
-                    label=shown_up.label,
-                    message=shown_up.due,
-                )
-            )
-    return ExtensionNeedsYou(orders=waiting)
+            for shown in waiting
+        ]
+    )
 
 
 @checked.get("/orders/{receipt}", responses=refusals(_NO_ORDER))
 def extension_order(
     request: Request,
     receipt: int,
-    message: Annotated[BuyerMessageKind | FollowUpKind | None, Query()] = None,
+    message: Annotated[PanelKind | None, Query()] = None,
 ) -> ExtensionOrder:
     """The panel's state for the order: the filled message, the proof's images and the
-    buyer's latest reply. ``message`` is the kind a send button handed off. A follow-up shows
-    when one was handed off or is due and the custom order, if any, has nothing to send."""
+    buyer's latest reply. ``message`` is the kind a send button handed off. The custom order
+    shows until it ships and the follow-up from then on, unless the hand-off is the other's."""
     workspace = app_state.workspace(request)
-    follow_kind = as_follow_up_kind(message)
-    followed = follow_up_panel(workspace, receipt, follow_kind, now=_now())
-    if OrderStore(workspace).load(receipt) is None or follow_kind is not None:
-        if followed is None:
-            raise HTTPException(
-                status_code=404, detail="No custom order or follow-up with that receipt"
-            )
-        return _follow_up_order(followed)
-    shown = panel(workspace, receipt, as_buyer_message_kind(message))
-    if shown.message is None and shown.state != "reply_captured" and followed and followed.message:
-        return _follow_up_order(followed)
+    shown = panel.panel(workspace, receipt, message, now=_now())
+    if shown is None:
+        raise HTTPException(status_code=404, detail=_NO_RECORD)
     return ExtensionOrder(
-        receipt=receipt,
-        status=shown.order.status,
-        label=shown.presentation.label,
-        group=shown.presentation.group,
-        next=shown.presentation.next.title,
-        order_url=f"/orders/{receipt}",
+        receipt=shown.receipt,
+        status=shown.status,
+        label=shown.label,
+        group=shown.group,
+        next=shown.next,
+        order_url=f"/orders/{shown.receipt}",
         state=shown.state,
         message=shown.message,
-        attachments=_attachments(workspace, shown),
+        attachments=_attachments(workspace, shown.proof) if shown.proof else [],
         reply=shown.reply,
     )
 
 
-_READ_IT: Final = "The app couldn't read it: say in the app whether they're happy."
-
-
-def _follow_up_order(followed: FollowUpPanel) -> ExtensionOrder:
-    view, kind = followed.view, followed.kind
-    f, shown = view.follow_up, view.progress
-    message = PanelMessage(kind=kind, text=followed.message) if kind and followed.message else None
-    reply = view.reply if shown.reply_action is not None else None
-    state: PanelState = "waiting"
-    title = label = shown.label
-    if kind is not None and message is not None:
-        state, title = "message_ready", f"Send the {FOLLOW_UP_TITLES[kind].lower()}"
-        label = f"{FOLLOW_UP_TITLES[kind]} ready"
-    elif reply is not None:
-        state = "reply_captured"
-    return ExtensionOrder(
-        receipt=f.receipt,
-        status=None,
-        label=label,
-        group=shown.group,
-        next=title,
-        order_url=f"/orders/{f.receipt}",
-        state=state,
-        message=message,
-        attachments=[],
-        reply=PanelReply(
-            message_id=reply.message_id,
-            text=reply.text,
-            classification=reply.reading,
-            action=_READ_IT,
-        )
-        if reply
-        else None,
-    )
-
-
-def _attachments(workspace: Workspace, shown: Panel) -> list[ExtensionAttachment]:
+def _attachments(workspace: Workspace, proof: Proof) -> list[ExtensionAttachment]:
     """The design, and the same design on the order's proof mockup in the ordered colour, as
     the order page shows them (technical design, *Proof mockup*)."""
-    version = shown.proof_version
-    if version is None:
-        return []
-    order = shown.order
+    order, version = proof.order, proof.version
     path = f"versions/{version}.png"
     found = [
         ExtensionAttachment(
@@ -243,22 +159,21 @@ def _attachments(workspace: Workspace, shown: Panel) -> list[ExtensionAttachment
 
 @checked.post("/messages", responses=refusals(_NO_ORDER))
 def capture_messages(request: Request, body: CapturedMessages) -> Captured:
-    """Messages read from the buyer's conversation, deduplicated by Etsy message id; new
-    buyer messages on an order waiting on the buyer queue a classify run."""
+    """Messages read from the buyer's conversation, deduplicated by Etsy message id. The
+    custom order's log keeps them all; a new buyer reply is classified by a custom order
+    before it ships, and read by the follow-up after."""
     workspace = app_state.workspace(request)
-    followed = capture_replies(
-        workspace, body.receipt, body.messages, at=_now(), conversation_id=body.conversation_id
+    captured = reports.record_captured(
+        workspace,
+        body.receipt,
+        body.messages,
+        QueuedReplyRuns(workspace),
+        at=_now(),
+        conversation_id=body.conversation_id,
     )
-    if OrderStore(workspace).load(body.receipt) is None:
-        if followed is None:
-            raise HTTPException(
-                status_code=404, detail="No custom order or follow-up with that receipt"
-            )
-        return Captured(recorded=followed, duplicates=[], classify_run=None)
-    runs = QueuedReplyRuns(workspace)
-    captured = buyer_replies.capture(workspace, body.receipt, body.messages, runs, at=_now())
-    extra = [m for m in followed or [] if m not in captured.recorded]
-    return captured.model_copy(update={"recorded": [*captured.recorded, *extra]})
+    if captured is None:
+        raise HTTPException(status_code=404, detail=_NO_RECORD)
+    return captured
 
 
 @checked.post(
@@ -299,41 +214,10 @@ def message_sent(request: Request, body: SentReport) -> Sent:
     moves it to Proof sent and starts the reply clock, a reminder or an answer moves it on,
     anything else is logged. A message the order's status doesn't take is logged with a
     warning."""
-    workspace = app_state.workspace(request)
-    follow_kind = as_follow_up_kind(body.kind)
-    if follow_kind is not None:
-        sent = SentOrSkipped(sent_at=body.at or _now(), message_id=body.message_id, text=body.text)
-        follow_up_actions.mark_sent(workspace, body.receipt, follow_kind, sent)
-        return Sent(status=None, proof=None, duplicate=False)
-    if OrderStore(workspace).load(body.receipt) is None:
-        if FollowUpStore(workspace).load(body.receipt) is None:
-            raise HTTPException(
-                status_code=404, detail="No custom order or follow-up with that receipt"
-            )
-        return Sent(status=None, proof=None, duplicate=False)
-    custom = SentMessage(
-        receipt=body.receipt,
-        message_id=body.message_id,
-        kind=as_buyer_message_kind(body.kind),
-        text=body.text,
-        at=body.at,
-    )
-    return proofs.record_sent(workspace, custom, at=_now())
-
-
-class SentReport(BaseModel):
-    """A message the extension saw the seller send."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    receipt: int
-    message_id: str = Field(min_length=1)
-    """Etsy's id for the sent message: the same message is applied once."""
-    kind: BuyerMessageKind | FollowUpKind | None
-    """The template the panel filled, or ``None`` for the seller's own words."""
-    text: str
-    at: datetime | None = None
-    """When Etsy shows it sent."""
+    sent = reports.record_sent(app_state.workspace(request), body, now=_now())
+    if sent is None:
+        raise HTTPException(status_code=404, detail=_NO_RECORD)
+    return sent
 
 
 def _now() -> datetime:

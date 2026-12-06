@@ -195,6 +195,13 @@ seller always presses Send on Etsy. A regular order is listed by its follow-up o
 page; a custom order is, once it ships.
 _Avoid_: aftercare, campaign, automation (nothing sends by itself)
 
+**Phase**:
+Which of a receipt's records the app shows it by and lets act on the buyer's reply: `custom`
+while its custom order hasn't shipped, `follow_ups` once its follow-up exists and the custom
+order, if any, is shipped or closed. A regular order is always in its follow-ups phase. The
+custom order's log keeps every message in either phase.
+_Avoid_: stage (the order page's stepper), mode
+
 **Revision**:
 A new proof made after the buyer asked for changes. The shop includes a set
 number free (`custom_designs.free_revisions`); the seller decides about more.

@@ -86,12 +86,13 @@ def capture(
     workspace: Workspace,
     receipt: int,
     messages: list[CapturedMessage],
-    runs: ReplyRuns,
+    runs: ReplyRuns | None,
     *,
     at: datetime,
 ) -> Captured:
     """Record the messages the order lacks, in the thread's order; new buyer messages on an
-    order waiting on the buyer queue one classify run that reads them together.
+    order waiting on the buyer queue one classify run that reads them together. With no
+    ``runs`` the messages are only recorded: another record reads the buyer's replies.
 
     A new seller message that is the order's proof message, sent while the order could send a
     proof, is recorded as that proof's send, as ``/sent`` would have recorded it: a capture
@@ -111,7 +112,7 @@ def capture(
             store.append(receipt, _message_event(message, at))
         order = store.require(receipt)
         run = None
-        if replies and transitions.allows(order, "reply_classified"):
+        if replies and runs is not None and transitions.allows(order, "reply_classified"):
             run = _classify(receipt, replies, runs, at=at)
         missing = OrderLog(store.events(receipt)).missing_attachments()
         return Captured(

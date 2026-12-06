@@ -18,6 +18,8 @@ from etsy_listings.core.application.follow_ups.reading_turns import record_readi
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.application.message_files import MessageFile
+from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
@@ -33,7 +35,7 @@ from etsy_listings.core.follow_ups.progress import (
     StepSkip,
     StepState,
 )
-from etsy_listings.core.follow_ups.store import FollowUpStore
+from etsy_listings.core.follow_ups.store import FollowUpNotFoundError, FollowUpStore
 from etsy_listings.core.orders.presentation import Tone
 from etsy_listings.core.orders.runs import order_thread
 from etsy_listings.core.workspace.workspace import Workspace
@@ -331,20 +333,23 @@ def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> Fol
 
 def _detail(request: Request, receipt: int) -> FollowUpRow:
     workspace = app_state.workspace(request)
-    found = FollowUpStore(workspace).require(receipt)
-    shown = view(workspace, found, workspace.capture_settings().follow_ups, _now())
-    return _row(shown, _thread_link(workspace, found))
+    found = receipts.load(workspace, receipt)
+    if found is None or found.follow_up is None:
+        raise FollowUpNotFoundError(receipt)
+    f = found.follow_up
+    shown = view(workspace, f, workspace.capture_settings().follow_ups, _now())
+    return _row(shown, custom=found.custom, thread_link=_thread_link(workspace, found, f))
 
 
-def _thread_link(workspace: Workspace, f: FollowUp) -> str | None:
+def _thread_link(workspace: Workspace, found: Receipt, f: FollowUp) -> str | None:
     """The follow-up's own thread, else a custom order's design thread it reads replies in."""
     if f.thread is not None:
         return f.thread.link
-    design = order_thread(workspace, f.receipt) if f.custom and f.replies else None
+    design = order_thread(workspace, f.receipt) if found.custom and f.replies else None
     return design.link if design else None
 
 
-def _row(v: FollowUpView, thread_link: str | None) -> FollowUpRow:
+def _row(v: FollowUpView, *, custom: bool, thread_link: str | None) -> FollowUpRow:
     f, shown = v.follow_up, v.progress
     return FollowUpRow(
         receipt=f.receipt,
@@ -359,7 +364,7 @@ def _row(v: FollowUpView, thread_link: str | None) -> FollowUpRow:
         shipped_at=f.shipped_at,
         delivered_at=f.delivered_at,
         parcels=[FollowUpParcel(number=p.number, carrier=p.carrier, url=p.url) for p in f.parcels],
-        custom=f.custom,
+        custom=custom,
         conversation_id=f.conversation_id,
         standing=shown.standing,
         group=shown.group,

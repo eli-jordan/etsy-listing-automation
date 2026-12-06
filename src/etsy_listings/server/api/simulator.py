@@ -18,6 +18,8 @@ from starlette.responses import FileResponse, Response
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
+from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts.receipt import FollowUpStatus, Phase
 from etsy_listings.core.application.simulator import conversations, purchases, shop
 from etsy_listings.core.application.simulator.clients import (
     UPLOADS_PATH,
@@ -27,8 +29,6 @@ from etsy_listings.core.application.simulator.clients import (
 from etsy_listings.core.application.simulator.order_controls import Controls, add_stock_order
 from etsy_listings.core.application.simulator.state import SimMessage, SimulatorState
 from etsy_listings.core.application.simulator.workspace_copy import read_record
-from etsy_listings.core.follow_ups.progress import progress
-from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.transitions import Deadline
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
@@ -97,8 +97,11 @@ class ConversationSummary(BaseModel):
     last_sender: Literal["buyer", "seller"] | None
     last_at: datetime
     order: OrderState | None
+    phase: Phase | None
+    """Which record the app shows the order by; ``None`` until intake or the follow-ups sync
+    has it."""
     follow_up: str | None
-    """The follow-ups' status, once the follow-ups sync has the order."""
+    """The follow-ups' status, while they own the order."""
 
 
 class SimulatorOverview(BaseModel):
@@ -200,13 +203,11 @@ def overview(request: Request, _mode: Mode) -> SimulatorOverview:
     """The fake buyers' conversations, newest first, with their orders' statuses."""
     workspace = app_state.workspace(request)
     record = read_record(workspace.root)
-    follow_ups = FollowUpStore(workspace)
-    settings = workspace.capture_settings().follow_ups
-    now = datetime.now(UTC)
+    shown = {s.receipt.receipt: s for s in receipts.listed(workspace, now=datetime.now(UTC))}
     rows = []
     for found in conversations.conversations(workspace, _state(request)):
         c = found.conversation
-        followed = follow_ups.load(c.receipt)
+        status = shown.get(c.receipt)
         last = c.messages[-1] if c.messages else None
         rows.append(
             ConversationSummary(
@@ -218,7 +219,8 @@ def overview(request: Request, _mode: Mode) -> SimulatorOverview:
                 last_sender=last.sender if last else None,
                 last_at=last.at if last else c.created_at,
                 order=_order(found.order),
-                follow_up=progress(followed, settings, now).label if followed else None,
+                phase=status.phase if status else None,
+                follow_up=status.label if isinstance(status, FollowUpStatus) else None,
             )
         )
     return SimulatorOverview(

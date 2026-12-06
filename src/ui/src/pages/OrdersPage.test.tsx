@@ -12,6 +12,7 @@ import { OrdersPage } from "./OrdersPage";
 const REGULAR = orderRow({
   receipt: 4238047463,
   custom: false,
+  phase: "follow_ups",
   buyer_first_name: "Meagan",
   listing: "Accountant Christmas Shirt",
   variant: "Crimson · M",

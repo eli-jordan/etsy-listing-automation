@@ -1219,7 +1219,7 @@ reloads instead of writing. CORS allows only the pinned extension origin.
 (the kind the Next card handed off in the Etsy URL's `#studio-assist=<kind>`,
 else a drafted reminder or printing notice not yet sent, else the status's),
 the design and proof-mockup URLs, and the buyer's latest reply as the app read
-it (`core/application/orders/panel.py`). `POST /messages` records captured
+it (`core/application/receipts/panel.py`, see *One receipt* below). `POST /messages` records captured
 messages once by Etsy message id and queues a `classify` run for new buyer
 messages on an order waiting on the buyer. `orders/buyer_replies.py` owns a
 reply from there: capture, whether it is still unread (its classify run in
@@ -1262,11 +1262,34 @@ Orders page with the custom orders (`core/follow_ups/progress.py` gives each
 follow-up a typed standing, which sets its group and tone, with its label as
 display copy; a custom order lists by its follow-ups once it ships), and `server/api/follow_ups.py` serves one order's follow-ups to its
 order page, with the seller's actions and the Follow-up messages tab. The
-extension routes serve a follow-up's panel, capture and sends for a receipt that
-has one, preferring the custom order's panel while it has something of its own;
-a capture also records the conversation's id, which a phone opens in the Sell
-on Etsy app. Nothing sends on Etsy.
+extension routes serve a follow-up's panel, capture and sends through the
+receipt module below; a capture also records the conversation's id, which a
+phone opens in the Sell on Etsy app. Nothing sends on Etsy.
 The spec is [order follow-ups](features/order-follow-ups-20261204/spec.md).
+
+**One receipt** (`core/application/receipts/`). An Etsy receipt can have a
+custom order and a follow-up, so one deep module owns the choice between them:
+a small interface (`load`, `is_custom`, `listed`, `waiting_on_seller`, `panel`,
+`record_sent`, `record_captured`) is the seam every adapter (the extension
+routes, the Orders page, the order page, the simulator's inbox) crosses instead
+of deciding, which keeps the handover rule in one place. `receipt.py` loads both records
+once: the receipt is custom exactly when its custom order's record exists, and
+its **phase** is `follow_ups` once its follow-up exists and the custom order, if
+any, is shipped or closed, else `custom`, so the record owning the phase always
+exists. A list status is the phase's record's (`present` or `progress`), and
+the extension popup's *Waiting on you* list is the receipts whose status is
+*Needs you*. `panel.py` builds one panel model for both records: the phase picks
+the record, except that a handed-off follow-up kind shows the follow-up and a
+handed-off custom-order kind the custom order whenever the receipt has that
+record, and in either record the handed-off kind beats the one due until it is
+sent (a custom order's message can always go again). `reports.py` routes what
+the extension reports: a sent message to the record its kind belongs to (the
+seller's own words to the custom order), and a capture to the custom order's
+log whatever the phase (ADR-0063: the log is everything that happened), while
+only the phase's record acts on a buyer reply: the custom order classifies it
+before shipping, the follow-up reads it after. The HTTP rows carry the phase
+(`OrderRow.phase`, `OrderPage.phase`, the simulator's `ConversationSummary.phase`)
+so the SPA never re-derives the handover from a status.
 
 ## Workspace references and media ownership
 

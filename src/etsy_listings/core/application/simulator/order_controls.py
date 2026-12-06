@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 
+from etsy_listings.core.application.receipts.receipt import is_custom
 from etsy_listings.core.application.simulator.clients import (
     StoredPrintifyOrderClient,
     StoredReceiptClient,
@@ -97,7 +98,7 @@ class Controls:
 def controls(c: Controls, receipt: int, *, now: datetime) -> OrderControls:
     on_etsy = c.receipt(receipt)
     printify = c.printify_order(receipt)
-    custom = c.workspace.order_dir(receipt).is_dir()
+    custom = is_custom(c.workspace, receipt)
     actions = [
         *([] if on_etsy.is_cancelled else _printify_actions(printify)),
         *_etsy_actions(c.state.read(), on_etsy),
@@ -176,7 +177,7 @@ def ship(c: Controls, receipt: int) -> str:
     order = _require_order(c, receipt, "in-production", "isn't in production")
     number = f"9400{receipt}"
     shipped = c.orders.ship(c.printify_shop, order.id, carrier=CARRIER, number=number)
-    if not c.workspace.order_dir(receipt).is_dir():
+    if not is_custom(c.workspace, receipt):
         carrier = shipped.distinct_shipments[0].etsy_carrier_name
         request = ShipmentRequest(tracking_code=number, carrier_name=carrier)
         c.receipts.create_receipt_shipment(c.etsy_shop, receipt, request)
@@ -246,7 +247,7 @@ def cancel(c: Controls, receipt: int, *, now: datetime) -> str:
 
     c.state.apply(change)
     order = c.printify_order(receipt)
-    if order is None or c.workspace.order_dir(receipt).is_dir():
+    if order is None or is_custom(c.workspace, receipt):
         return "Etsy cancelled the order."
     if order.status not in CANCELLABLE:
         return f"Etsy cancelled the order; Printify won't cancel one {order.status}."

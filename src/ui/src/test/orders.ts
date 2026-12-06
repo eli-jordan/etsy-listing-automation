@@ -9,6 +9,7 @@ export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
   return {
     receipt: 4271093384,
     custom: true,
+    phase: "custom",
     listing: "Western Pet Portrait Tee",
     ordered_at: "2026-12-01T10:00:00Z",
     buyer_first_name: "Hannah",
@@ -152,6 +153,7 @@ export function orderPage(
     listing_mockup: { template: "flat-lay-01", position: null },
     colour_slug: "ivory",
     presentation: presentation(),
+    phase: "custom",
     stages: ["Photo", "Proof", "Buyer approval", "Printing", "Shipped"],
     timeline: [],
     entries: [],

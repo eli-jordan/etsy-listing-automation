@@ -107,8 +107,8 @@ class FollowUp(BaseModel):
     """The buyer's Etsy conversation, once the extension has read it: a phone opens it in the
     Sell on Etsy app."""
     custom: bool = False
-    """The receipt is a custom order too: the extension shows the custom order's panel unless a
-    follow-up is handed off or due."""
+    """The receipt had a custom order when the sync last read it. Nothing decides by this copy:
+    the custom order's own record makes a receipt custom (``core/application/receipts``)."""
     shipped_at: datetime | None = None
     parcels: list[Parcel] = []
     delivered_at: datetime | None = None

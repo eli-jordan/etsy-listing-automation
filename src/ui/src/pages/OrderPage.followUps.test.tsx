@@ -417,7 +417,7 @@ describe("a custom order", () => {
 
   it("hands its Next card to the follow-ups once it ships", async () => {
     vi.mocked(ordersApi.getOrder).mockResolvedValue(
-      orderPage({ receipt: RECEIPT, status: "shipped" }),
+      orderPage({ receipt: RECEIPT, status: "shipped" }, { phase: "follow_ups" }),
     );
     renderOrder(
       followUp({
@@ -467,6 +467,7 @@ describe("a custom order", () => {
       orderPage(
         { receipt: RECEIPT, status: "shipped" },
         {
+          phase: "follow_ups",
           entries: [
             captured("e1", "seller_message", "Hi Meagan,  it's on its way", "2026-12-02T13:31:00Z"),
             captured("e2", "buyer_message", "The sleeves are too short", "2026-12-05T09:00:00Z"),

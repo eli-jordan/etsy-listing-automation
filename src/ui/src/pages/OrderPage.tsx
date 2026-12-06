@@ -18,9 +18,6 @@ import { useOrderPage } from "./orders/useOrderPage";
 import "./followUps/followUps.css";
 import "./orders/orders.css";
 
-/** Once a custom order ships, its follow-ups take the Next card's place. */
-const AFTER_SHIPPING = new Set(["shipped", "closed"]);
-
 /** One layout for every status: the design and the buyer on the left; the Next card, then
  * the timeline, on the right. A phone held upright stacks the Next card, the design and the
  * buyer in one column, the timeline in a drawer from the right (interactions, *Phone*). */
@@ -51,7 +48,8 @@ function CustomOrder({
       <BuyerPanel page={page} />
     </div>
   );
-  const followed = followUp && AFTER_SHIPPING.has(page.order.status) ? followUp : null;
+  // Once the receipt's follow-ups own it, they take the Next card's place.
+  const followed = page.phase === "follow_ups" ? followUp : null;
   const { stages, shown } = carriedOn(page, followed);
   const next = followed ? (
     <FollowUpNext row={followed} phone={phone} onChange={onFollowUp} />

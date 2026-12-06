@@ -99,10 +99,8 @@ function Row({
   const path = `/messages/${row.receipt}`;
   const when = isToday(row.last_at) ? timeLabel(row.last_at) : shortDate(row.last_at);
   const status = row.order?.status;
-  // Once a custom order ships, and for a stock order throughout, the follow-ups say more.
-  const followed = row.follow_up && (!status || status === "shipped" || status === "closed");
-  let label = status ? statusLabel(status) : "Not taken in yet";
-  if (followed && row.follow_up) label = row.follow_up;
+  const followed = row.phase === "follow_ups" && row.follow_up;
+  const label = followed || (status ? statusLabel(status) : "Not taken in yet");
   return (
     <li className={row.unread ? "convo-card sim-row sim-row--unread" : "convo-card sim-row"}>
       <input

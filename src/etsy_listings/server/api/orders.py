@@ -22,6 +22,8 @@ from etsy_listings.core.application.orders import (
     proofs,
     seller_actions,
 )
+from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts.receipt import Phase
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.custom_listing import (
@@ -146,6 +148,9 @@ class OrderPage(BaseModel):
     colour_slug: str
     """The ordered colour as mockup templates name their photos."""
     presentation: Presentation
+    phase: Phase
+    """``follow_ups`` once the order has shipped and its follow-up exists: the follow-ups' Next
+    card and steps carry on from its own."""
     stages: list[str]
     timeline: list[OrderEvent]
     """The log as stored: the event stream's ``seq`` counts it."""
@@ -438,6 +443,7 @@ def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
 def _page(store: OrderStore, receipt: int) -> OrderPage:
     order = store.require(receipt)
     workspace = store.workspace
+    found = receipts.load(workspace, receipt)
     settings = workspace.capture_settings().custom_designs
     custom = _custom_listing(workspace, order.listing)
     log = OrderLog(store.events(receipt))
@@ -450,6 +456,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         listing_mockup=custom.proof_mockup if custom else None,
         colour_slug=proofs.colour_slug(workspace, order.variant.colour),
         presentation=present(order, settings, shop_currency=workspace.defaults.etsy.currency),
+        phase=found.phase if found else "custom",
         stages=list(STAGES),
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in log.events],
         entries=timeline(order, log),

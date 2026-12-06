@@ -1,6 +1,5 @@
-"""The Orders page's list: every Etsy order, custom ones with their proof steps and regular
-ones with their follow-up messages; a custom order lists by its follow-ups once it ships
-(order follow-ups spec, *Orders page*)."""
+"""The Orders page's list: every Etsy receipt, by its custom order's proof steps or its
+follow-up messages as its phase says (order follow-ups spec, *Orders page*)."""
 
 from __future__ import annotations
 
@@ -14,14 +13,21 @@ from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
 from etsy_listings.core.application.follow_ups.messages import product_name
 from etsy_listings.core.application.follow_ups.sync import sync_state
-from etsy_listings.core.application.follow_ups.views import FollowUpView, follow_up_listing
+from etsy_listings.core.application.follow_ups.views import FollowUpView
 from etsy_listings.core.application.orders.intake import intake_alert
+from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts.receipt import (
+    CustomStatus,
+    FollowUpStatus,
+    Phase,
+    ReceiptStatus,
+)
 from etsy_listings.core.browser_extension import capture_alert
-from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.follow_ups import FollowUpKind
+from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
-from etsy_listings.core.orders import Order, OrderStore, Status
-from etsy_listings.core.orders.presentation import Group, NextAction, Tone, present
+from etsy_listings.core.orders import Order, Status
+from etsy_listings.core.orders.presentation import Group, NextAction, Tone
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -30,8 +36,6 @@ from etsy_listings.server.api.refusal_status import refusals
 router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 _GROUP_ORDER: Final[dict[Group, int]] = {"needs_you": 0, "waiting": 1, "done": 2}
-_AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
-"""A custom order in one of these lists by its follow-ups."""
 
 
 class OrderFollowUp(BaseModel):
@@ -53,7 +57,10 @@ class OrderRow(BaseModel):
 
     receipt: int
     custom: bool
-    """A custom order, with its proof steps; otherwise a regular order followed up."""
+    """The receipt has a custom order; otherwise it is a regular order, followed up."""
+    phase: Phase
+    """Which record the row shows: the custom order's proof steps until it ships, the
+    follow-ups after it and for a regular order."""
     listing: str
     """The custom listing, or the regular order's item ("and N more" for the rest)."""
     ordered_at: datetime
@@ -80,8 +87,7 @@ class OrderRow(BaseModel):
     design: str | None
     """A regular order's workspace listing, whose design is its picture."""
     follow_up: OrderFollowUp | None
-    """Set once follow-ups have the row: always for a regular order, after shipping for a
-    custom one."""
+    """Set in the follow-ups phase."""
 
 
 class OrderList(BaseModel):
@@ -103,14 +109,7 @@ class OrderList(BaseModel):
 @router.get("")
 def list_orders(request: Request) -> OrderList:
     workspace = app_state.workspace(request)
-    follow = follow_up_listing(workspace, now=_now())
-    settings = workspace.capture_settings().custom_designs
-    currency = workspace.defaults.etsy.currency
-    rows = [
-        _custom_row(workspace, order, follow.pop(order.receipt, None), settings, currency)
-        for order in OrderStore(workspace).all()
-    ]
-    rows += [_regular_row(v) for v in follow.values()]
+    rows = [_row(workspace, shown) for shown in receipts.listed(workspace, now=_now())]
     rows.sort(key=lambda row: row.ordered_at, reverse=True)
     rows.sort(key=lambda row: _GROUP_ORDER[row.group])
     synced = sync_state(workspace)
@@ -148,17 +147,20 @@ def sync_orders(request: Request) -> OrderList:
     return list_orders(request)
 
 
-def _custom_row(
-    workspace: Workspace,
-    order: Order,
-    follow: FollowUpView | None,
-    settings: CustomDesignsSettings,
-    currency: str,
-) -> OrderRow:
-    shown = present(order, settings, shop_currency=currency)
-    row = OrderRow(
+def _row(workspace: Workspace, shown: ReceiptStatus) -> OrderRow:
+    found = shown.receipt
+    if found.order is not None:
+        return _custom_row(workspace, found.order, shown)
+    assert found.follow_up is not None, "a receipt with no custom order has its follow-up"
+    return _regular_row(found.follow_up, shown)
+
+
+def _custom_row(workspace: Workspace, order: Order, shown: ReceiptStatus) -> OrderRow:
+    card = shown.presentation.next if isinstance(shown, CustomStatus) else None
+    return OrderRow(
         receipt=order.receipt,
         custom=True,
+        phase=shown.phase,
         listing=order.listing,
         ordered_at=order.ordered_at,
         buyer_first_name=order.buyer_first_name,
@@ -169,49 +171,39 @@ def _custom_row(
         label=shown.label,
         tone=shown.tone,
         group=shown.group,
-        next=shown.next.title,
-        next_body=shown.next.body,
-        action=shown.next.primary,
+        next=shown.next,
+        next_body=card.body if card else None,
+        action=card.primary if card else None,
         photo=_row_photo(workspace, order),
         design=None,
-        follow_up=None,
-    )
-    if follow is None or order.status not in _AFTER_SHIPPING:
-        return row
-    status = follow.progress
-    return row.model_copy(
-        update={
-            "label": status.label,
-            "tone": status.tone,
-            "group": status.group,
-            "next": status.next,
-            "next_body": None,
-            "action": None,
-            "follow_up": _follow_up(follow),
-        }
+        follow_up=_followed(shown),
     )
 
 
-def _regular_row(v: FollowUpView) -> OrderRow:
-    f, status = v.follow_up, v.progress
+def _regular_row(f: FollowUp, shown: ReceiptStatus) -> OrderRow:
     first = f.items[0] if f.items else None
     return OrderRow(
         receipt=f.receipt,
         custom=False,
+        phase=shown.phase,
         listing=product_name(f) or f"Order #{f.receipt}",
         ordered_at=f.ordered_at,
         buyer_first_name=f.buyer_first_name,
         variant=first.variant if first else None,
         ship_by=f.ship_by if f.shipped_at is None and f.cancelled_at is None else None,
         status=None,
-        label=status.label,
-        tone=status.tone,
-        group=status.group,
-        next=status.next,
+        label=shown.label,
+        tone=shown.tone,
+        group=shown.group,
+        next=shown.next,
         photo=None,
         design=first.listing if first else None,
-        follow_up=_follow_up(v),
+        follow_up=_followed(shown),
     )
+
+
+def _followed(shown: ReceiptStatus) -> OrderFollowUp | None:
+    return _follow_up(shown.view) if isinstance(shown, FollowUpStatus) else None
 
 
 def _follow_up(v: FollowUpView) -> OrderFollowUp:
