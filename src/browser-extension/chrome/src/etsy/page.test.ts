@@ -9,8 +9,10 @@ import {
   listInbox,
   markUnread,
   messageCount,
+  nextInboxPage,
   placeFloating,
   placeInReplyBox,
+  readOrderHistory,
   readThread,
   receiptOnPage,
   route,
@@ -77,6 +79,14 @@ describe("inbox", () => {
       { conversationId: "1490110022", unread: true },
       { conversationId: "1471200045", unread: false },
     ]);
+  });
+
+  it("follows the inbox's next page on Etsy", () => {
+    const url = new URL("https://www.etsy.com/messages#studio-assist-refresh");
+    document.querySelector("main")!.insertAdjacentHTML("beforeend", '<a rel="next" href="?page=2">Next</a>');
+    expect(nextInboxPage(document, url)).toBe("https://www.etsy.com/messages?page=2");
+    document.querySelector("a[rel=next]")!.setAttribute("href", "https://example.com/messages?page=2");
+    expect(nextInboxPage(document, url)).toBeNull();
   });
 
   it("never ticks another row's checkbox for a card without one", async () => {
@@ -371,5 +381,32 @@ describe("waiting on Etsy's page", () => {
     addRow();
     vi.advanceTimersByTime(4000);
     expect(onNew).toHaveBeenCalledOnce();
+  });
+
+  it("loads conversation history back through the latest order's date", async () => {
+    load(conversation);
+    const list = document.querySelector<HTMLElement>(".scrolling-message-list")!;
+    list.style.overflowY = "auto";
+    const initial = readThread(document, NOW)!;
+    const prepend = vi.fn(() => {
+      list.lastElementChild!.remove();
+      list.insertAdjacentHTML("afterbegin", `
+        <div><span class="screen-reader-only">Date:</span><span>Nov 30</span></div>
+        <div><span class="screen-reader-only">Message:</span><p>Earlier</p>
+          <p class="timestamp-color">11:01 AM</p></div>
+      `);
+    });
+    Object.defineProperties(list, {
+      scrollHeight: { value: 600 },
+      clientHeight: { value: 300 },
+      scrollTop: { set: prepend },
+    });
+
+    const history = await readOrderHistory(document, NOW, fast);
+
+    expect(prepend).toHaveBeenCalledOnce();
+    expect(history.historyPending).toBe(false);
+    expect(history.messages[0]?.text).toBe("Earlier");
+    expect(history.messages.slice(1)).toEqual(initial);
   });
 });

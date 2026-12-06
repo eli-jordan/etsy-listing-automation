@@ -56,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -120,6 +121,26 @@ describe("the reply-box assist", () => {
 
     expect(tray.textContent).not.toContain("Sent");
     expect(tray.querySelector(".sa-tray")).not.toBeNull();
+  });
+
+  it("captures earlier correspondence as Etsy loads it without an insert", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    await show();
+    const list = document.querySelector(".scrolling-message-list")!;
+    const earlier = document.createElement("div");
+    earlier.innerHTML = '<span class="screen-reader-only">Message:</span><p>An older message</p>';
+    list.prepend(earlier);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+
+    const photo = document.createElement("div");
+    photo.innerHTML = '<div id="emoji-reaction-bubble-987"><img src="https://i.etsystatic.com/test.jpg"></div>';
+    list.prepend(photo);
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+
+    const captures = asked.filter((request) => request.type === "captured");
+    expect(captures).toHaveLength(3);
+    expect(captures[1]!.messages[0]!.text).toBe("An older message");
+    expect(captures[2]!.messages[0]!.attachments).toEqual(["https://i.etsystatic.com/test.jpg"]);
   });
 
   it("says the inserted message was sent once a capture finds it after the page opened", async () => {

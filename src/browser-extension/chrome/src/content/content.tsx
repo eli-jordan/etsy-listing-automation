@@ -9,8 +9,10 @@ import {
   inboxLoaded,
   listInbox,
   markUnread,
+  nextInboxPage,
   placeFloating,
   placeInReplyBox,
+  readOrderHistory,
   readThread,
   receiptOnPage,
   replyBox,
@@ -79,15 +81,20 @@ async function show(r: Route) {
   } else if (r.page === "conversation") {
     const receipt = await waitFor(() => receiptOnPage(document), { timeoutMs: 10000 });
     if (r.mode === "refresh") {
-      await threadLoaded(document);
-      const messages = readThread(document, new Date()) ?? [];
-      await ask({ type: "refreshResult", kind: "thread", data: { receipt, messages } });
+      await threadLoaded(document, { timeoutMs: 4000 });
+      const now = new Date();
+      const history = receipt ? await readOrderHistory(document, now) : { messages: readThread(document, now) ?? [] };
+      await ask({ type: "refreshResult", kind: "thread", data: { receipt, ...history } });
     } else if (receipt) {
       await mount(receipt);
     }
   } else if (r.page === "inbox" && r.mode === "refresh") {
     await inboxLoaded(document);
-    await ask({ type: "refreshResult", kind: "inbox", data: { rows: listInbox(document) } });
+    await ask({
+      type: "refreshResult",
+      kind: "inbox",
+      data: { rows: listInbox(document), nextPage: nextInboxPage(document, new URL(location.href)) },
+    });
   } else if (r.page === "inbox" && r.mode === "restore") {
     const data = await markUnread(document, await restoreIds(chromeStore));
     await ask({ type: "refreshResult", kind: "restore", data });

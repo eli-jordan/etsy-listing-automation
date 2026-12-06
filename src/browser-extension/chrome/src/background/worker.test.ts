@@ -182,7 +182,7 @@ describe("the hourly check", () => {
 
   const INBOX = "https://www.etsy.com/messages";
 
-  it("opens unread conversations, captures them, then marks them unread again", async () => {
+  it("captures the inbox and restores the original unread marks", async () => {
     const { deps, visits } = fakeEtsy({
       [`${INBOX}#studio-assist-refresh`]: {
         kind: "inbox",
@@ -197,15 +197,17 @@ describe("the hourly check", () => {
         receipt: RECEIPT,
         messages: [buyer("1"), seller("s1"), buyer("2")],
       },
+      [`${INBOX}/12#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [seller("s2")] },
       [`${INBOX}/13#studio-assist-refresh`]: { kind: "thread", receipt: null, messages: [buyer("9")] },
       [`${INBOX}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
     });
 
-    const result = await runHourly(deps, { force: false });
+    const result = await runHourly(deps);
 
     expect(visits).toEqual([
       `${INBOX}#studio-assist-refresh`,
       `${INBOX}/11#studio-assist-refresh`,
+      `${INBOX}/12#studio-assist-refresh`,
       `${INBOX}/13#studio-assist-refresh`,
       `${INBOX}#studio-assist-restore`,
     ]);
@@ -213,7 +215,7 @@ describe("the hourly check", () => {
     expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("1"), seller("s1"), buyer("2")], "11");
     expect(deps.capture).toHaveBeenCalledWith(null, [buyer("9")], "13");
     expect(await restoreIds(deps.store)).toEqual(["11", "13"]);
-    expect(result).toEqual({ at: 10 * HOUR, unread: 2, opened: 2, replies: 3, restored: true });
+    expect(result).toEqual({ at: 10 * HOUR, unread: 2, opened: 3, replies: 3, restored: true });
     expect(await deps.store.get("lastHourly")).toEqual(result);
     expect(deps.tabs.close).toHaveBeenCalledWith(7);
   });
@@ -226,7 +228,7 @@ describe("the hourly check", () => {
       [`${SIM}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
     });
 
-    const result = await runHourly({ ...deps, inboxUrl: SIM }, { force: true });
+    const result = await runHourly({ ...deps, inboxUrl: SIM });
 
     expect(visits).toEqual([
       `${SIM}#studio-assist-refresh`,
@@ -234,6 +236,49 @@ describe("the hourly check", () => {
       `${SIM}#studio-assist-restore`,
     ]);
     expect(result.restored).toBe(true);
+  });
+
+  it("checks already-read conversations on schedule even after the seller opened Etsy", async () => {
+    const { deps } = fakeEtsy({
+      [`${INBOX}#studio-assist-refresh`]: {
+        kind: "inbox",
+        rows: [
+          { conversationId: "11", unread: true },
+          { conversationId: "12", unread: false },
+        ],
+      },
+      [`${INBOX}/11#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [buyer("1")] },
+      [`${INBOX}/12#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [seller("2")] },
+      [`${INBOX}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+    });
+
+    await deps.store.set("lastEtsySeen", 10 * HOUR - 5 * 60_000);
+
+    const result = await runHourly(deps);
+
+    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [seller("2")], "12");
+    expect(await restoreIds(deps.store)).toEqual(["11"]);
+    expect(result).toMatchObject({ opened: 2, unread: 1, restored: true });
+  });
+
+  it("captures the next inbox page and restores its unread marks on that page", async () => {
+    const nextPage = `${INBOX}?page=2`;
+    const { deps, visits } = fakeEtsy({
+      [`${INBOX}#studio-assist-refresh`]: { kind: "inbox", rows: [], nextPage },
+      [`${nextPage}#studio-assist-refresh`]: {
+        kind: "inbox",
+        rows: [{ conversationId: "12", unread: true }],
+        nextPage: INBOX,
+      },
+      [`${INBOX}/12#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [buyer("2")] },
+      [`${nextPage}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+    });
+
+    const result = await runHourly(deps);
+
+    expect(visits.at(-1)).toBe(`${nextPage}#studio-assist-restore`);
+    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("2")], "12");
+    expect(result).toMatchObject({ opened: 1, unread: 1, restored: true });
   });
 
   it("marks the conversations unread again when a capture fails, and carries on", async () => {
@@ -251,7 +296,7 @@ describe("the hourly check", () => {
     });
     vi.mocked(deps.capture).mockRejectedValueOnce(new Error("The app isn't reachable"));
 
-    const result = await runHourly(deps, { force: true });
+    const result = await runHourly(deps);
 
     expect(visits.at(-1)).toBe(`${INBOX}#studio-assist-restore`);
     expect(deps.capture).toHaveBeenCalledTimes(2);
@@ -259,23 +304,11 @@ describe("the hourly check", () => {
     expect(result).toMatchObject({ opened: 2, restored: true, error: "The app isn't reachable" });
   });
 
-  it("skips when the seller had Etsy open in the last hour, unless asked", async () => {
-    const { deps, visits } = fakeEtsy({});
-    await deps.store.set("lastEtsySeen", 10 * HOUR - 5 * 60_000);
-
-    expect(await runHourly(deps, { force: false })).toEqual({
-      at: 10 * HOUR,
-      skipped: "Etsy was open in the last hour",
-    });
-    expect(visits).toEqual([]);
-    expect((await runHourly(deps, { force: true })).error).toMatch(/inbox didn't load/);
-  });
-
   it("opens no Etsy tab when the app can't take the check", async () => {
     const { deps, visits } = fakeEtsy({});
     vi.mocked(deps.ready).mockRejectedValueOnce(new AppTooOld());
 
-    const result = await runHourly(deps, { force: true });
+    const result = await runHourly(deps);
 
     expect(visits).toEqual([]);
     expect(result.error).toMatch(/Update and restart the app/);
@@ -284,7 +317,7 @@ describe("the hourly check", () => {
 
   it("reports an inbox that never loaded and closes its tab", async () => {
     const { deps } = fakeEtsy({});
-    const result = await runHourly(deps, { force: true });
+    const result = await runHourly(deps);
     expect(result.error).toBe("The Etsy inbox didn't load: signed out, or Etsy changed its page.");
     expect(deps.tabs.close).toHaveBeenCalledWith(7);
     expect(await deps.store.get("hourlyRunning")).toBe(0);

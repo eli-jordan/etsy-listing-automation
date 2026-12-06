@@ -11,6 +11,7 @@ import { checkForUpdate } from "./updates";
 const LOADED = chrome.runtime.getManifest().version_name ?? "dev";
 const VERSION_ALARM = "check-version"; // extension-updates.md: every five minutes
 const HOURLY_ALARM = "hourly-check";
+const HOURLY_SCHEDULE = { periodInMinutes: 60, delayInMinutes: 1 };
 const ETSY_TABS = [
   "https://www.etsy.com/messages*",
   "https://www.etsy.com/your/orders/sold*",
@@ -89,7 +90,7 @@ function next<K extends keyof TabResults>(tab: number, kind: K): Promise<TabResu
 }
 
 /** ``simulator``: run against a buyer simulator's inbox and app instead of Etsy's. */
-async function hourly(force: boolean, simulator: string | null = null) {
+async function hourly(simulator: string | null = null) {
   const client = simulator ? appClient(simulator, LOADED) : await app();
   const sends = sendFlow({ app: client, store });
   return runHourly(
@@ -117,7 +118,6 @@ async function hourly(force: boolean, simulator: string | null = null) {
       ready: () => client.version(),
       ...(simulator ? { inboxUrl: `${simulator}/messages` } : {}),
     },
-    { force },
   );
 }
 
@@ -202,7 +202,7 @@ const handlers: Handlers = {
   },
   undone: async ({ receipt }, sender) => done((await flow(sender)).undone(receipt)),
   status,
-  checkNow: (_request, sender) => hourly(true, simulatorApp(sender.tab?.url)),
+  checkNow: (_request, sender) => hourly(simulatorApp(sender.tab?.url)),
   async setAppUrl({ url }) {
     const typed = url.trim().replace(/\/+$/, "");
     const withScheme = typed && !/^https?:\/\//i.test(typed) ? `http://${typed}` : typed;
@@ -232,28 +232,26 @@ chrome.runtime.onMessage.addListener((request: Request, sender, reply) => {
 async function ensureAlarms() {
   if (!(await chrome.alarms.get(VERSION_ALARM))) chrome.alarms.create(VERSION_ALARM, { periodInMinutes: 5 });
   if (!(await chrome.alarms.get(HOURLY_ALARM))) {
-    chrome.alarms.create(HOURLY_ALARM, { periodInMinutes: 60, delayInMinutes: 1 });
+    chrome.alarms.create(HOURLY_ALARM, HOURLY_SCHEDULE);
   }
 }
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === VERSION_ALARM) void update();
-  if (alarm.name === HOURLY_ALARM) void hourly(false);
+  if (alarm.name === HOURLY_ALARM) void hourly();
 });
 
 /** A reload cuts off the content script in open tabs; inject it again, and the panel says
  * "Updated" (extension-updates.md, *Open Etsy tabs*). */
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  if (reason === "update") await store.set("updatedAt", Date.now());
+  if (reason === "update") {
+    await store.set("updatedAt", Date.now());
+    await chrome.alarms.create(HOURLY_ALARM, HOURLY_SCHEDULE);
+  }
   for (const tab of await chrome.tabs.query({ url: ETSY_TABS })) {
     if (tab.id === undefined) continue;
     chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["content.js"] }).catch(() => {});
   }
-});
-
-chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
-  if (info.status !== "complete" || !tab.url?.startsWith("https://www.etsy.com/")) return;
-  if (tabId !== (await hourlyTab())) await store.set("lastEtsySeen", Date.now());
 });
 
 void ensureAlarms();

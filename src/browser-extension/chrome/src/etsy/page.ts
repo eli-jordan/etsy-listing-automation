@@ -124,11 +124,49 @@ export function readThread(doc: Document, now: Date): CapturedMessage[] | null {
     const labels = [...row.querySelectorAll(SEL.srOnly)];
     const date = labels.find((l) => text(l) === LABEL.date)?.nextElementSibling;
     if (date) when = { label: text(date), day: dayOf(text(date), now) };
-    const said = labels.filter((l) => text(l) === LABEL.message);
-    const parts = said.length > 0 ? said : photoOnly(row);
-    for (const part of parts) messages.push(readMessage(row, part, when, repeats));
+    for (const part of messageParts(row, labels)) messages.push(readMessage(row, part, when, repeats));
   }
   return messages;
+}
+
+function threadScroller(list: Element): HTMLElement | null {
+  for (let el = list as HTMLElement | null; el; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight && /^(auto|scroll)$/.test(getComputedStyle(el).overflowY)) {
+      return el;
+    }
+  }
+  return null;
+}
+
+/** Etsy can prepend older rows only after a scroll to the top of the conversation. */
+export async function readOrderHistory(
+  doc: Document, now: Date, { timeoutMs = 10_000, pauseMs = 1_500, stepMs = 100 }: Timing = {},
+): Promise<{ messages: CapturedMessage[]; historyPending: boolean }> {
+  const list = doc.querySelector(SEL.messageList);
+  const scroller = list && threadScroller(list);
+  const order = doc.querySelector(SEL.orderLink);
+  const start = order && dayOf(text(order), now)?.getTime();
+  const deadline = Date.now() + timeoutMs;
+  let messages = readThread(doc, now) ?? [];
+  while (list && scroller && Date.now() < deadline) {
+    if (start && messages.some((message) => message.at && Date.parse(message.at) < start)) break;
+    const first = list.firstElementChild;
+    scroller.scrollTop = 0;
+    const older = await waitFor(
+      () => list.firstElementChild !== first,
+      { stepMs, timeoutMs: Math.min(pauseMs, Math.max(0, deadline - Date.now())) },
+    );
+    if (!older) return { messages, historyPending: Date.now() >= deadline };
+    const rendered = readThread(doc, now) ?? [];
+    const ids = new Set(rendered.map((message) => message.id));
+    messages = [...rendered, ...messages.filter((message) => !ids.has(message.id))];
+  }
+  return { messages, historyPending: Boolean(scroller && Date.now() >= deadline) };
+}
+
+function messageParts(row: Element, labels: Element[]): Element[] {
+  const said = labels.filter((label) => text(label) === LABEL.message);
+  return said.length > 0 ? said : photoOnly(row);
 }
 
 /** A buyer row with photos and no "Message:" label: its bubble stands in for the label. */
@@ -230,15 +268,17 @@ export function placeFloating(doc: Document, host: HTMLElement) {
 export function messageCount(doc: Document): number {
   const list = doc.querySelector(SEL.messageList);
   if (!list) return 0;
-  return [...list.querySelectorAll(SEL.srOnly)].filter((l) => text(l) === LABEL.message).length;
+  return [...list.children].reduce(
+    (total, row) => total + messageParts(row, [...row.querySelectorAll(SEL.srOnly)]).length,
+    0,
+  );
 }
 
 /** The conversation's messages, once Etsy has rendered them; null when they never came. */
 export const threadLoaded = (doc: Document, timing: Timing = {}) =>
   waitFor(() => doc.querySelector(SEL.messageList), timing);
 
-/** Calls `onNew` whenever the thread shows more messages than at the last look: after an
- * insert, that is the seller's Send. Returns the function that stops watching. */
+/** Etsy can show more messages after either a new send or a scroll into older history. */
 export function watchThread(doc: Document, onNew: () => void, { stepMs = 2000 }: Timing = {}) {
   let seen = messageCount(doc);
   const timer = setInterval(() => {
@@ -332,6 +372,17 @@ export function listInbox(doc: Document): { conversationId: string; unread: bool
     conversationId: /\/messages\/(\d+)/.exec(row.getAttribute("href") ?? "")?.[1] ?? "",
     unread: isUnread(row),
   }));
+}
+
+export function nextInboxPage(doc: Document, current: URL): string | null {
+  const href = doc.querySelector('main a[rel="next"], main a[aria-label="Next page"]')?.getAttribute("href");
+  if (!href) return null;
+  const next = new URL(href, current);
+  if (next.origin !== current.origin || next.pathname !== current.pathname || next.search === current.search) {
+    return null;
+  }
+  next.hash = "";
+  return next.href;
 }
 
 /** The card's first label reads "read message" or "unread message"; a replied card has a
