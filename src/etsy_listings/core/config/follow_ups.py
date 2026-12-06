@@ -1,6 +1,7 @@
 """``settings.yaml``'s ``follow_ups:`` section: whether each of the three messages every Etsy
 order gets after it ships is sent, the check-in's delay and the signature (order follow-ups spec,
-*Settings*). Their text is in ``common-copy/follow_up_messages/`` (``follow_ups.templates``)."""
+*Settings*), and which ``common-copy/`` file each one's text comes from
+(``follow_ups.templates``)."""
 
 from __future__ import annotations
 
@@ -62,6 +63,16 @@ class FollowUpMessage(BaseModel):
 
     send: bool = True
     """Off, the message is never offered."""
+    ref: str | None = None
+    """The ``common-copy/`` file its text comes from; ``None`` uses
+    ``common-copy/follow_up_messages/<kind>.md``."""
+
+    @field_validator("ref")
+    @classmethod
+    def _common_copy_file(cls, ref: str | None) -> str | None:
+        if ref is not None and not (ref.startswith("common-copy/") and ref.endswith(".md")):
+            raise ValueError("a follow-up's text comes from a common-copy/ .md file")
+        return ref
 
 
 class DeliveredMessage(FollowUpMessage):

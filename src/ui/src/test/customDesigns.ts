@@ -22,9 +22,9 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
 
 /** settings.yaml's `follow_ups:` defaults as the settings API answers them. */
 export const FOLLOW_UPS = {
-  shipped: { send: true },
-  delivered: { send: true, after_days: 1 },
-  review_request: { send: true },
+  shipped: { send: true, ref: null },
+  delivered: { send: true, ref: null, after_days: 1 },
+  review_request: { send: true, ref: null },
   signature: null,
 };
 

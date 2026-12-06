@@ -1242,6 +1242,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/follow-ups/files": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Save Follow Up File
+     * @description A follow-up file's text, its front matter kept.
+     */
+    put: operations["save_follow_up_file_api_follow_ups_files_put"];
+    /**
+     * Create Follow Up File
+     * @description A new common-copy file for the message, holding ``text``; choosing it is a settings
+     *     change.
+     */
+    post: operations["create_follow_up_file_api_follow_ups_files_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/follow-ups/messages": {
     parameters: {
       query?: never;
@@ -1252,26 +1277,6 @@ export interface paths {
     /** Follow Up Messages */
     get: operations["follow_up_messages_api_follow_ups_messages_get"];
     put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/follow-ups/messages/{kind}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    /**
-     * Save Follow Up Template
-     * @description The template's text, written to its common-copy file.
-     */
-    put: operations["save_follow_up_template_api_follow_ups_messages__kind__put"];
     post?: never;
     delete?: never;
     options?: never;
@@ -5428,6 +5433,12 @@ export interface components {
        */
       after_days: number;
       /**
+       * Ref
+       * @description The ``common-copy/`` file its text comes from; ``None`` uses
+       *     ``common-copy/follow_up_messages/<kind>.md``.
+       */
+      ref?: string | null;
+      /**
        * Send
        * @description Off, the message is never offered.
        * @default true
@@ -6247,32 +6258,6 @@ export interface components {
       /** Path */
       path: string;
     };
-    /** FileCreate */
-    FileCreate: {
-      /** Body */
-      body: string;
-      /**
-       * Kind
-       * @enum {string}
-       */
-      kind:
-        | "proof"
-        | "revised-proof"
-        | "extra-revised-proof"
-        | "extra-revision-price"
-        | "photo-request"
-        | "reminder"
-        | "printing-notice";
-    };
-    /** FileSave */
-    FileSave: {
-      /** Body */
-      body: string;
-      /** Ref */
-      ref: string;
-      /** Revision */
-      revision: string;
-    };
     /** FilledSegment */
     FilledSegment: {
       /** Placeholder */
@@ -6327,6 +6312,12 @@ export interface components {
     /** FollowUpMessage */
     FollowUpMessage: {
       /**
+       * Ref
+       * @description The ``common-copy/`` file its text comes from; ``None`` uses
+       *     ``common-copy/follow_up_messages/<kind>.md``.
+       */
+      ref?: string | null;
+      /**
        * Send
        * @description Off, the message is never offered.
        * @default true
@@ -6336,9 +6327,11 @@ export interface components {
     /**
      * FollowUpMessages
      * @description What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section:
-     *     the templates, from ``common-copy/follow_up_messages/``.
+     *     the packaged defaults and the common-copy files the messages can use.
      */
     FollowUpMessages: {
+      /** Files */
+      files: components["schemas"]["FollowUpTemplateFile"][];
       /** Placeholders */
       placeholders: components["schemas"]["FollowUpPlaceholder"][];
       /** Sample */
@@ -6474,8 +6467,13 @@ export interface components {
       /** Title */
       title: string;
     };
-    /** FollowUpTemplate */
+    /**
+     * FollowUpTemplate
+     * @description One message's packaged default, which its shop-default file starts as.
+     */
     FollowUpTemplate: {
+      /** Default Ref */
+      default_ref: string;
       /** Default Text */
       default_text: string;
       /**
@@ -6483,10 +6481,22 @@ export interface components {
        * @enum {string}
        */
       kind: "shipped" | "delivered" | "review-request";
+      /** Title */
+      title: string;
+    };
+    /**
+     * FollowUpTemplateFile
+     * @description A common-copy file a follow-up can take its text from.
+     */
+    FollowUpTemplateFile: {
+      /** Kinds */
+      kinds: ("shipped" | "delivered" | "review-request")[];
       /** Ref */
       ref: string;
       /** Revision */
       revision: string;
+      /** Summary */
+      summary: string | null;
       /** Text */
       text: string;
       /** Title */
@@ -10417,13 +10427,6 @@ export interface components {
       /** Updated */
       updated: string[];
     };
-    /** TemplateSave */
-    TemplateSave: {
-      /** Revision */
-      revision: string;
-      /** Text */
-      text: string;
-    };
     /** TemplateSummary */
     TemplateSummary: {
       /** Colours */
@@ -10811,6 +10814,51 @@ export interface components {
        *     roots never share one, even with the same shop name.
        */
       storage_id: string;
+    };
+    /** FileCreate */
+    etsy_listings__server__api__follow_ups__FileCreate: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "shipped" | "delivered" | "review-request";
+      /** Text */
+      text: string;
+    };
+    /** FileSave */
+    etsy_listings__server__api__follow_ups__FileSave: {
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
+      /** Text */
+      text: string;
+    };
+    /** FileCreate */
+    etsy_listings__server__api__listing_messages__FileCreate: {
+      /** Body */
+      body: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind:
+        | "proof"
+        | "revised-proof"
+        | "extra-revised-proof"
+        | "extra-revision-price"
+        | "photo-request"
+        | "reminder"
+        | "printing-notice";
+    };
+    /** FileSave */
+    etsy_listings__server__api__listing_messages__FileSave: {
+      /** Body */
+      body: string;
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
     };
   };
   responses: never;
@@ -13257,38 +13305,16 @@ export interface operations {
       };
     };
   };
-  follow_up_messages_api_follow_ups_messages_get: {
+  save_follow_up_file_api_follow_ups_files_put: {
     parameters: {
       query?: never;
       header?: never;
       path?: never;
       cookie?: never;
     };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["FollowUpMessages"];
-        };
-      };
-    };
-  };
-  save_follow_up_template_api_follow_ups_messages__kind__put: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        kind: "shipped" | "delivered" | "review-request";
-      };
-      cookie?: never;
-    };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["TemplateSave"];
+        "application/json": components["schemas"]["etsy_listings__server__api__follow_ups__FileSave"];
       };
     };
     responses: {
@@ -13298,7 +13324,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpTemplate"];
+          "application/json": components["schemas"]["FollowUpTemplateFile"];
         };
       };
       /** @description Changed on disk since it was read */
@@ -13317,6 +13343,59 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  create_follow_up_file_api_follow_ups_files_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["etsy_listings__server__api__follow_ups__FileCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FollowUpTemplateFile"];
+        };
+      };
+      /** @description Refused, with the reason */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  follow_up_messages_api_follow_ups_messages_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FollowUpMessages"];
         };
       };
     };
@@ -14504,7 +14583,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["FileCreate"];
+        "application/json": components["schemas"]["etsy_listings__server__api__listing_messages__FileCreate"];
       };
     };
     responses: {
@@ -14557,7 +14636,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["FileSave"];
+        "application/json": components["schemas"]["etsy_listings__server__api__listing_messages__FileSave"];
       };
     };
     responses: {

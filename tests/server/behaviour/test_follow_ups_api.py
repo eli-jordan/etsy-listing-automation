@@ -299,31 +299,33 @@ def test_the_messages_tab_gets_defaults_placeholders_and_a_sample(client: TestCl
     assert shown["sample"]["shop_name"] == "TakeAHikeTees"
 
 
-def test_the_templates_are_saved_to_their_common_copy_files(
+def test_the_messages_take_their_text_from_common_copy_files(
     client: TestClient, workspace: Workspace
 ) -> None:
-    [shipped, *_] = client.get("/api/follow-ups/messages").json()["templates"]
+    shown = client.get("/api/follow-ups/messages").json()
+    [shipped] = [f for f in shown["files"] if f["ref"] == shown["templates"][0]["default_ref"]]
 
     saved = client.put(
-        "/api/follow-ups/messages/shipped",
-        json={"text": "On its way: {tracking_url}", "revision": shipped["revision"]},
+        "/api/follow-ups/files",
+        json={"ref": shipped["ref"], "text": "On its way: {tracking_url}", "revision": "absent"},
     )
     stale = client.put(
-        "/api/follow-ups/messages/shipped",
-        json={"text": "Again", "revision": shipped["revision"]},
+        "/api/follow-ups/files",
+        json={"ref": shipped["ref"], "text": "Again", "revision": "absent"},
     )
-    unknown = client.put(
-        "/api/follow-ups/messages/shipped",
-        json={"text": "{oops}", "revision": saved.json()["revision"]},
-    )
+    made = client.post("/api/follow-ups/files", json={"kind": "shipped", "text": "Hi {oops}"})
+    created = client.post("/api/follow-ups/files", json={"kind": "shipped", "text": "Hi there"})
 
     assert shipped["ref"] == "common-copy/follow_up_messages/shipped.md"
+    assert shipped["kinds"] == ["shipped"]
     assert saved.status_code == 200, saved.text
-    assert saved.json()["text"] == "On its way: {tracking_url}"
     file = workspace.root / "common-copy" / "follow_up_messages" / "shipped.md"
     assert file.read_text(encoding="utf-8").endswith("---\nOn its way: {tracking_url}\n")
     assert stale.status_code == 412
-    assert unknown.status_code == 422
+    assert made.status_code == 422
+    assert created.json()["ref"] == "common-copy/follow_up_messages/shipped-2.md"
+    refs = [f["ref"] for f in client.get("/api/follow-ups/messages").json()["files"]]
+    assert "common-copy/follow_up_messages/shipped-2.md" in refs
 
 
 def test_the_send_switches_and_the_delay_are_saved_through_settings(client: TestClient) -> None:
@@ -333,12 +335,19 @@ def test_the_send_switches_and_the_delay_are_saved_through_settings(client: Test
         "/api/admin/settings",
         json={
             "revision": revision,
-            "changes": {"follow_ups": {"signature": "Eli", "delivered": {"after_days": 2}}},
+            "changes": {
+                "follow_ups": {
+                    "signature": "Eli",
+                    "delivered": {"after_days": 2},
+                    "shipped": {"ref": "common-copy/follow_up_messages/shipped-2.md"},
+                }
+            },
         },
     )
 
     assert saved.status_code == 200, saved.text
-    assert saved.json()["follow_ups"]["delivered"] == {"send": True, "after_days": 2}
+    assert saved.json()["follow_ups"]["delivered"] == {"send": True, "ref": None, "after_days": 2}
+    assert saved.json()["follow_ups"]["shipped"]["ref"].endswith("shipped-2.md")
 
 
 # ---------------------------------------------------------------------------

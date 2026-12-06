@@ -1247,8 +1247,9 @@ a common-copy file per message, `common-copy/follow_up_messages/<kind>.md`
 (target `follow-up-message`), as custom orders' buyer messages are; `setup` copies
 the packaged defaults in `core/application/resources/follow_up_messages/`, which
 stand in until a file exists (`follow_ups/templates.py`). `settings.yaml`'s
-`follow_ups` section keeps only whether each is sent, the check-in's delay and the
-signature. Drafts are filled by custom orders' `fill_segments`.
+`follow_ups` section keeps which file each message uses (`ref`, any common-copy
+file targeting `follow-up-message` and the kind), whether each is sent, the
+check-in's delay and the signature. Drafts are filled by custom orders' `fill_segments`.
 There is no page of their own: `server/api/order_list.py` lists them on the
 Orders page with the custom orders (`follow_ups/listing.py` maps a follow-up to
 the page's groups and tones; a custom order lists by its follow-ups once it

@@ -2,12 +2,15 @@ import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowC
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect, useRef, useState } from "react";
 import {
+  createFollowUpFile,
   getFollowUpMessages,
-  saveFollowUpTemplate,
+  saveFollowUpFile,
+  type FollowUpFile,
   type FollowUpKind,
   type FollowUpMessages,
   type FollowUpTemplate,
 } from "../../api/followUps";
+import { CommonCopyPicker, type CopyItem } from "../editor/CommonCopyPicker";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { mergeChanges, type Changes } from "../admin/settingsChanges";
 import { useWorkspaceSettings } from "../admin/useWorkspaceSettings";
@@ -42,6 +45,31 @@ const DETAIL: Record<FollowUpKind, string> = {
 };
 
 type Template = FollowUpTemplate;
+
+/** The file a message takes its text from: the one `settings.yaml` names, else the shop
+ * default, read as the packaged text until it is written. */
+function chosen(catalog: FollowUpMessages, settings: Settings, template: Template) {
+  const ref = settings[KEY[template.kind]]?.ref ?? template.default_ref;
+  const file = catalog.files.find((f) => f.ref === ref);
+  return {
+    ref,
+    file,
+    text: file?.text ?? template.default_text,
+    revision: file?.revision ?? "absent",
+  };
+}
+
+function pickerItems(files: FollowUpFile[], template: Template, current: string): CopyItem[] {
+  return files
+    .filter((f) => f.kinds.includes(template.kind) || f.ref === current)
+    .map((f) => ({
+      ref: f.ref,
+      title: f.title,
+      summary: f.summary,
+      group: "Common copy: follow-up messages",
+      ...(f.ref === template.default_ref ? { tag: "Shop default" } : {}),
+    }));
+}
 
 /** The three messages: each on or off, when it goes, and its text beside a preview. Every
  * field saves on its own: the switches, the delay and the signature through `settings.yaml`'s
@@ -119,10 +147,15 @@ export function MessagesTab() {
         catalog={catalog}
         settings={settings}
         onSave={(kind, changes) => save({ [KEY[kind]]: changes })}
-        onTemplate={(saved) =>
+        onFile={(saved) =>
           setCatalog((now) =>
             now
-              ? { ...now, templates: now.templates.map((t) => (t.kind === saved.kind ? saved : t)) }
+              ? {
+                  ...now,
+                  files: [...now.files.filter((f) => f.ref !== saved.ref), saved].sort((a, b) =>
+                    a.ref.localeCompare(b.ref),
+                  ),
+                }
               : now,
           )
         }
@@ -163,12 +196,12 @@ function Messages({
   catalog,
   settings,
   onSave,
-  onTemplate,
+  onFile,
 }: {
   catalog: FollowUpMessages;
   settings: Settings;
   onSave: (kind: FollowUpKind, changes: Changes) => void;
-  onTemplate: (saved: Template) => void;
+  onFile: (saved: FollowUpFile) => void;
 }) {
   const isPhone = useIsPhone();
   const [selected, setSelected] = useState<FollowUpKind>("shipped");
@@ -177,12 +210,12 @@ function Messages({
   if (!template) return null;
   const detail = (
     <MessagePane
-      key={template.kind}
+      key={`${template.kind}:${chosen(catalog, settings, template).ref}`}
       template={template}
       settings={settings}
       catalog={catalog}
       onSave={(changes) => onSave(template.kind, changes)}
-      onTemplate={onTemplate}
+      onFile={onFile}
       onBack={isPhone ? () => setPhoneDetail(false) : undefined}
     />
   );
@@ -195,7 +228,7 @@ function Messages({
             key={t.kind}
             step={index + 1}
             title={t.title}
-            edited={t.text.trim() !== t.default_text.trim()}
+            edited={chosen(catalog, settings, t).text.trim() !== t.default_text.trim()}
             when={WHEN[t.kind]}
             tag={
               message.send ? (
@@ -230,19 +263,20 @@ function MessagePane({
   settings,
   catalog,
   onSave,
-  onTemplate,
+  onFile,
   onBack,
 }: {
   template: Template;
   settings: Settings;
   catalog: FollowUpMessages;
   onSave: (changes: Changes) => void;
-  onTemplate: (saved: Template) => void;
+  onFile: (saved: FollowUpFile) => void;
   onBack: (() => void) | undefined;
 }) {
   const { kind, title, default_text: defaultText } = template;
   const message = settings[KEY[kind]] ?? { send: true };
-  const [text, setText] = useState(template.text);
+  const source = chosen(catalog, settings, template);
+  const [text, setText] = useState(source.text);
   const [fileError, setFileError] = useState("");
   const [send, setSend] = useState(message.send);
   const [mode, setMode] = useState<Mode>("preview");
@@ -251,15 +285,28 @@ function MessagePane({
   const unknown = unknownPlaceholders(text, known);
   const edited = text.trim() !== defaultText.trim();
 
+  const failed = (failure: unknown) =>
+    setFileError(failure instanceof Error ? failure.message : "That didn't save.");
+
   function commit(next: string) {
-    if (unknownPlaceholders(next, known).length || next === template.text) return;
+    if (unknownPlaceholders(next, known).length || next === source.text) return;
     setFileError("");
-    saveFollowUpTemplate(kind, next, template.revision)
-      .then(onTemplate)
-      .catch((failure: unknown) =>
-        setFileError(failure instanceof Error ? failure.message : "The message wasn't saved."),
-      );
+    saveFollowUpFile(source.ref, next, source.revision).then(onFile).catch(failed);
   }
+
+  /** Picking the shop default clears the setting, so a renamed default still applies. */
+  const pick = (ref: string | null) => {
+    if (ref !== null) onSave({ ref: ref === template.default_ref ? null : ref });
+  };
+  const newFile = () => {
+    setFileError("");
+    createFollowUpFile(kind, text)
+      .then((made) => {
+        onFile(made);
+        onSave({ ref: made.ref });
+      })
+      .catch(failed);
+  };
 
   const preview = (label: string) => (
     <div className="bm-preview">
@@ -299,6 +346,25 @@ function MessagePane({
         {kind === "delivered" && <CheckInDelay settings={settings} onSave={onSave} />}
       </div>
 
+      <div className="bm-source">
+        <span className="bm-source__label">Text from</span>
+        <CommonCopyPicker
+          value={source.ref}
+          items={pickerItems(catalog.files, template, source.ref)}
+          onSelect={pick}
+          searchLabel="Search common copy"
+          listLabel="Message text sources"
+          showSummaries
+          detailedTrigger
+          create={{ label: "New common-copy file from this text", onCreate: newFile }}
+        />
+      </div>
+      {!source.file && source.ref !== template.default_ref && (
+        <p className="bm-preview__error" role="alert">
+          {`${source.ref} can't be read, so the default text is used: pick another file.`}
+        </p>
+      )}
+
       {mode === "preview" ? (
         preview("As the buyer would read it")
       ) : (
@@ -335,18 +401,28 @@ function MessagePane({
               </p>
             )}
             <div className="bm-editor__foot">
-              <span className="bm-file bm-file--plain">Saved in {template.ref}</span>
-              {edited && (
+              <span className="bm-file bm-file--plain">Saved in {source.ref}</span>
+              {source.ref !== template.default_ref ? (
                 <button
                   type="button"
                   className="btn btn-ghost bm-link"
-                  onClick={() => {
-                    setText(defaultText);
-                    commit(defaultText);
-                  }}
+                  onClick={() => pick(template.default_ref)}
                 >
-                  <ArrowCounterClockwiseIcon size={14} /> Reset to the default
+                  <ArrowCounterClockwiseIcon size={14} /> Use the shop default
                 </button>
+              ) : (
+                edited && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost bm-link"
+                    onClick={() => {
+                      setText(defaultText);
+                      commit(defaultText);
+                    }}
+                  >
+                    <ArrowCounterClockwiseIcon size={14} /> Reset to the default
+                  </button>
+                )
               )}
             </div>
           </div>

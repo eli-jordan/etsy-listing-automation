@@ -4065,6 +4065,18 @@
             "title": "After Days",
             "type": "integer"
           },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ``common-copy/`` file its text comes from; ``None`` uses\n``common-copy/follow_up_messages/<kind>.md``.",
+            "title": "Ref"
+          },
           "send": {
             "default": true,
             "description": "Off, the message is never offered.",
@@ -5941,56 +5953,6 @@
         "title": "FieldChangeDTO",
         "type": "object"
       },
-      "FileCreate": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "proof",
-              "revised-proof",
-              "extra-revised-proof",
-              "extra-revision-price",
-              "photo-request",
-              "reminder",
-              "printing-notice"
-            ],
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "body"
-        ],
-        "title": "FileCreate",
-        "type": "object"
-      },
-      "FileSave": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "revision",
-          "body"
-        ],
-        "title": "FileSave",
-        "type": "object"
-      },
       "FilledSegment": {
         "properties": {
           "placeholder": {
@@ -6190,6 +6152,18 @@
       "FollowUpMessage": {
         "additionalProperties": false,
         "properties": {
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ``common-copy/`` file its text comes from; ``None`` uses\n``common-copy/follow_up_messages/<kind>.md``.",
+            "title": "Ref"
+          },
           "send": {
             "default": true,
             "description": "Off, the message is never offered.",
@@ -6201,8 +6175,15 @@
         "type": "object"
       },
       "FollowUpMessages": {
-        "description": "What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section:\nthe templates, from ``common-copy/follow_up_messages/``.",
+        "description": "What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section:\nthe packaged defaults and the common-copy files the messages can use.",
         "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpTemplateFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
           "placeholders": {
             "items": {
               "$ref": "#/components/schemas/FollowUpPlaceholder"
@@ -6237,6 +6218,7 @@
         },
         "required": [
           "templates",
+          "files",
           "placeholders",
           "sample"
         ],
@@ -6707,7 +6689,12 @@
         "type": "object"
       },
       "FollowUpTemplate": {
+        "description": "One message's packaged default, which its shop-default file starts as.",
         "properties": {
+          "default_ref": {
+            "title": "Default Ref",
+            "type": "string"
+          },
           "default_text": {
             "title": "Default Text",
             "type": "string"
@@ -6721,6 +6708,35 @@
             "title": "Kind",
             "type": "string"
           },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "default_ref",
+          "default_text"
+        ],
+        "title": "FollowUpTemplate",
+        "type": "object"
+      },
+      "FollowUpTemplateFile": {
+        "description": "A common-copy file a follow-up can take its text from.",
+        "properties": {
+          "kinds": {
+            "items": {
+              "enum": [
+                "shipped",
+                "delivered",
+                "review-request"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
           "ref": {
             "title": "Ref",
             "type": "string"
@@ -6728,6 +6744,17 @@
           "revision": {
             "title": "Revision",
             "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
           },
           "text": {
             "title": "Text",
@@ -6739,14 +6766,14 @@
           }
         },
         "required": [
-          "kind",
-          "title",
           "ref",
+          "title",
+          "summary",
+          "kinds",
           "text",
-          "default_text",
           "revision"
         ],
-        "title": "FollowUpTemplate",
+        "title": "FollowUpTemplateFile",
         "type": "object"
       },
       "FollowUpsSettings": {
@@ -15883,24 +15910,6 @@
         "title": "TemplateRenameResponse",
         "type": "object"
       },
-      "TemplateSave": {
-        "properties": {
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "revision"
-        ],
-        "title": "TemplateSave",
-        "type": "object"
-      },
       "TemplateSummary": {
         "properties": {
           "colours": {
@@ -16810,6 +16819,102 @@
           "storage_id"
         ],
         "title": "WorkspaceSummary",
+        "type": "object"
+      },
+      "etsy_listings__server__api__follow_ups__FileCreate": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "shipped",
+              "delivered",
+              "review-request"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "FileCreate",
+        "type": "object"
+      },
+      "etsy_listings__server__api__follow_ups__FileSave": {
+        "properties": {
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "text",
+          "revision"
+        ],
+        "title": "FileSave",
+        "type": "object"
+      },
+      "etsy_listings__server__api__listing_messages__FileCreate": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "proof",
+              "revised-proof",
+              "extra-revised-proof",
+              "extra-revision-price",
+              "photo-request",
+              "reminder",
+              "printing-notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "body"
+        ],
+        "title": "FileCreate",
+        "type": "object"
+      },
+      "etsy_listings__server__api__listing_messages__FileSave": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "revision",
+          "body"
+        ],
+        "title": "FileSave",
         "type": "object"
       }
     }
@@ -20029,52 +20134,15 @@
         ]
       }
     },
-    "/api/follow-ups/messages": {
-      "get": {
-        "operationId": "follow_up_messages_api_follow_ups_messages_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FollowUpMessages"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Follow Up Messages",
-        "tags": [
-          "follow-ups"
-        ]
-      }
-    },
-    "/api/follow-ups/messages/{kind}": {
-      "put": {
-        "description": "The template's text, written to its common-copy file.",
-        "operationId": "save_follow_up_template_api_follow_ups_messages__kind__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "kind",
-            "required": true,
-            "schema": {
-              "enum": [
-                "shipped",
-                "delivered",
-                "review-request"
-              ],
-              "title": "Kind",
-              "type": "string"
-            }
-          }
-        ],
+    "/api/follow-ups/files": {
+      "post": {
+        "description": "A new common-copy file for the message, holding ``text``; choosing it is a settings\nchange.",
+        "operationId": "create_follow_up_file_api_follow_ups_files_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TemplateSave"
+                "$ref": "#/components/schemas/etsy_listings__server__api__follow_ups__FileCreate"
               }
             }
           },
@@ -20085,7 +20153,47 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/FollowUpTemplate"
+                  "$ref": "#/components/schemas/FollowUpTemplateFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Create Follow Up File",
+        "tags": [
+          "follow-ups"
+        ]
+      },
+      "put": {
+        "description": "A follow-up file's text, its front matter kept.",
+        "operationId": "save_follow_up_file_api_follow_ups_files_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/etsy_listings__server__api__follow_ups__FileSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTemplateFile"
                 }
               }
             },
@@ -20112,7 +20220,28 @@
             "description": "Refused, with the reason"
           }
         },
-        "summary": "Save Follow Up Template",
+        "summary": "Save Follow Up File",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/messages": {
+      "get": {
+        "operationId": "follow_up_messages_api_follow_ups_messages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpMessages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Follow Up Messages",
         "tags": [
           "follow-ups"
         ]
@@ -21761,7 +21890,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FileCreate"
+                "$ref": "#/components/schemas/etsy_listings__server__api__listing_messages__FileCreate"
               }
             }
           },
@@ -21834,7 +21963,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FileSave"
+                "$ref": "#/components/schemas/etsy_listings__server__api__listing_messages__FileSave"
               }
             }
           },

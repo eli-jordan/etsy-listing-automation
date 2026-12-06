@@ -64,18 +64,25 @@ export async function readAs(receipt: number, reading: Reading): Promise<FollowU
 }
 
 export type FollowUpTemplate = FollowUpMessages["templates"][number];
+export type FollowUpFile = FollowUpMessages["files"][number];
 
-/** A follow-up's template, written to its common-copy file. */
-export async function saveFollowUpTemplate(
-  kind: FollowUpKind,
+/** A follow-up file's text, its front matter kept. */
+export async function saveFollowUpFile(
+  ref: string,
   text: string,
   revision: string,
-): Promise<FollowUpTemplate> {
-  const { data, error } = await api.PUT("/api/follow-ups/messages/{kind}", {
-    params: { path: { kind } },
-    body: { text, revision },
+): Promise<FollowUpFile> {
+  const { data, error } = await api.PUT("/api/follow-ups/files", {
+    body: { ref, text, revision },
   });
   if (error || !data)
     throw new FollowUpsApiError(detailMessage(error, "The message wasn't saved."));
+  return data;
+}
+
+/** A new common-copy file for the message, holding `text`. */
+export async function createFollowUpFile(kind: FollowUpKind, text: string): Promise<FollowUpFile> {
+  const { data, error } = await api.POST("/api/follow-ups/files", { body: { kind, text } });
+  if (error || !data) throw new FollowUpsApiError(detailMessage(error, "The file wasn't made."));
   return data;
 }

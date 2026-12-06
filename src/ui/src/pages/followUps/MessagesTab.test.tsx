@@ -37,26 +37,44 @@ function settings(followUps: Partial<WorkspaceSettings["follow_ups"]> = {}): Wor
 
 const SHIPPED = "Hi {buyer_first_name},\nTrack it here: {tracking_url}\n{signature}";
 
-function template(
-  kind: FollowUpMessages["templates"][number]["kind"],
-  title: string,
-  text: string,
-): FollowUpMessages["templates"][number] {
+type Kind = FollowUpMessages["templates"][number]["kind"];
+
+function template(kind: Kind, title: string, text: string): FollowUpMessages["templates"][number] {
   return {
     kind,
     title,
-    ref: `common-copy/follow_up_messages/${kind}.md`,
-    text,
+    default_ref: `common-copy/follow_up_messages/${kind}.md`,
     default_text: text,
-    revision: "absent",
   };
 }
+
+function file(
+  kind: Kind,
+  title: string,
+  text: string,
+  ref = `common-copy/follow_up_messages/${kind}.md`,
+): FollowUpMessages["files"][number] {
+  return { ref, title, summary: null, kinds: [kind], text, revision: "absent" };
+}
+
+const HOLIDAY = file(
+  "shipped",
+  "Shipped, holidays",
+  "Your gift is on its way, {buyer_first_name}!",
+  "common-copy/follow_up_messages/shipped-2.md",
+);
 
 const CATALOG: FollowUpMessages = {
   templates: [
     template("shipped", "Shipped", SHIPPED),
     template("delivered", "Delivered check-in", "Hi {buyer_first_name}, like it?"),
     template("review-request", "Review request", "A review? {review_url}"),
+  ],
+  files: [
+    file("shipped", "Shipped", SHIPPED),
+    { ...HOLIDAY, revision: "h1" },
+    file("delivered", "Delivered check-in", "Hi {buyer_first_name}, like it?"),
+    file("review-request", "Review request", "A review? {review_url}"),
   ],
   placeholders: [
     { name: "buyer_first_name", label: "Buyer's first name" },
@@ -110,9 +128,8 @@ describe("MessagesTab", () => {
   });
 
   it("edits the text with placeholder chips and saves it to its common-copy file", async () => {
-    const file = vi.spyOn(followUpsApi, "saveFollowUpTemplate").mockResolvedValue({
-      ...template("shipped", "Shipped", "Hello {buyer_first_name}"),
-      default_text: SHIPPED,
+    const saved = vi.spyOn(followUpsApi, "saveFollowUpFile").mockResolvedValue({
+      ...file("shipped", "Shipped", "Hello {buyer_first_name}"),
       revision: "r2",
     });
     await open();
@@ -123,7 +140,11 @@ describe("MessagesTab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Buyer's first name" }));
 
     await waitFor(() =>
-      expect(file).toHaveBeenCalledWith("shipped", "Hello {buyer_first_name}", "absent"),
+      expect(saved).toHaveBeenCalledWith(
+        "common-copy/follow_up_messages/shipped.md",
+        "Hello {buyer_first_name}",
+        "absent",
+      ),
     );
     expect(save).not.toHaveBeenCalled();
     expect(
@@ -133,7 +154,7 @@ describe("MessagesTab", () => {
   });
 
   it("says why a save to the file was refused", async () => {
-    vi.spyOn(followUpsApi, "saveFollowUpTemplate").mockRejectedValue(
+    vi.spyOn(followUpsApi, "saveFollowUpFile").mockRejectedValue(
       new Error("common-copy/follow_up_messages/shipped.md changed on disk"),
     );
     await open();
@@ -144,6 +165,47 @@ describe("MessagesTab", () => {
     fireEvent.blur(text);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("changed on disk");
+  });
+
+  it("takes each message's text from the common-copy file picked for it", async () => {
+    await open(settings({ shipped: { send: true, ref: HOLIDAY.ref } }));
+
+    expect(screen.getByText("Your gift is on its way,", { exact: false })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Shipped, holidays/ }));
+    const options = screen.getByRole("listbox", { name: "Message text sources" });
+    expect(
+      within(options)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual([expect.stringContaining("Shipped"), expect.stringContaining("Shipped, holidays")]);
+    const [shopDefault] = within(options).getAllByRole("option");
+    expect(shopDefault).toHaveTextContent("Shop default");
+    await userEvent.click(shopDefault as HTMLElement);
+
+    await waitFor(() => expect(lastFollowUps()).toEqual({ shipped: { ref: null } }));
+  });
+
+  it("makes a new common-copy file from the text and picks it", async () => {
+    const made = vi
+      .spyOn(followUpsApi, "createFollowUpFile")
+      .mockResolvedValue(
+        file("shipped", "Shipped 3", SHIPPED, "common-copy/follow_up_messages/shipped-3.md"),
+      );
+    await open();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: /common-copy\/follow_up_messages\/shipped.md/ }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "New common-copy file from this text" }),
+    );
+
+    expect(made).toHaveBeenCalledWith("shipped", SHIPPED);
+    await waitFor(() =>
+      expect(lastFollowUps()).toEqual({
+        shipped: { ref: "common-copy/follow_up_messages/shipped-3.md" },
+      }),
+    );
   });
 
   it("refuses a placeholder the app can't fill", async () => {

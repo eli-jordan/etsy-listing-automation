@@ -54,15 +54,19 @@ and taps **Mark as sent**: a phone has no extension to see the send. Copying fal
 selection copy because the app on the local network is plain http, where browsers withhold the
 clipboard API.
 
-**Follow-up messages tab.** Each message's text is a common-copy file, as the custom orders'
-buyer messages are: `common-copy/follow_up_messages/shipped.md`, `delivered.md` and
-`review-request.md`, with `targets: [follow-up-message, <kind>]` in their front matter.
-`setup` copies the defaults in; a workspace without a file uses the packaged default until the
-seller saves one. The tab shows each text beside a preview filled for a sample order, with
-placeholder chips that insert at the cursor and *Reset to the default*, and saves it to its file
-(refused if the file changed on disk since it was read). `settings.yaml`'s `follow_ups`
-section keeps each message on or off, the check-in's delay in days (0 to 7, default 1), and the
-name the messages are signed with, each saved on its own through the settings API.
+**Follow-up messages tab.** Each message's text comes from a common-copy file, as the custom
+orders' buyer messages do. A file serves a follow-up when its front matter targets
+`follow-up-message` and the follow-up's kind (`shipped`, `delivered`, `review-request`); the
+shop defaults are `common-copy/follow_up_messages/<kind>.md`, which `setup` copies in, and a
+workspace without one drafts from the packaged default. **Text from** picks the file for each
+message from every file that serves it (`settings.yaml`'s `follow_ups.<kind>.ref`; the shop
+default when unset), and *New common-copy file from this text* makes
+`follow_up_messages/<kind>-<n>.md` and picks it. The tab shows the chosen file's text beside a
+preview filled for a sample order, with placeholder chips that insert at the cursor, and saves
+edits to that file (refused if it changed on disk since it was read); *Reset to the default*
+puts the packaged text back in the shop default, *Use the shop default* goes back to it from
+another file. `settings.yaml`'s `follow_ups` section also keeps each message on or off, the
+check-in's delay in days (0 to 7, default 1), and the name the messages are signed with.
 
 ## When each message is due
 
