@@ -2689,6 +2689,44 @@ table.listings tbody tr:last-child td {
   margin-bottom: var(--space-4);
 }
 
+/* Underlined tabs over a divider: the Custom designs and Orders pages. */
+.line-tabs {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.line-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: -1px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: color-mix(in srgb, var(--color-text) 66%, transparent);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.line-tab:hover {
+  color: var(--color-text);
+}
+
+.line-tab[aria-selected="true"] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-text);
+}
+
+.line-tab:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
 /* The name field on `/listings/new`, styled to sit where the `<h1>` does on a
    saved listing -- the editor is the same screen either way, and a name that
    moved when it was committed would say otherwise. */

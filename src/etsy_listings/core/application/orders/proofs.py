@@ -4,7 +4,8 @@ design, *Sending through the extension*; design.md, *Buyer messages*).
 The app never sends: the seller presses Etsy's Send, and the extension reports it. A sent
 proof moves the order to ``proof_sent``, starts the reply clock and is kept in
 ``proofs/<n>/``; a reminder or an answer to the buyer's question moves the order as the
-transition table says; anything else is recorded on the timeline.
+transition table says; anything else is only recorded. The message and its send go into the
+receipt's conversation.
 """
 
 from __future__ import annotations
@@ -17,10 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.custom_listing import ProofMockup
 from etsy_listings.core.config.slug import slugify
+from etsy_listings.core.conversations.model import Message, aware
+from etsy_listings.core.conversations.model import Sent as SendEntry
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.events import SellerMessage, Warned
-from etsy_listings.core.orders.log import OrderLog
+from etsy_listings.core.orders.events import Warned
 from etsy_listings.core.orders.model import Order, Status, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
@@ -46,7 +49,8 @@ class SentMessage(BaseModel):
 
 
 class Sent(BaseModel):
-    status: Status
+    status: Status | None
+    """``None`` for an order the app only follows up."""
     proof: int | None
     """``n`` of the ``proofs/<n>/`` this message recorded."""
     duplicate: bool
@@ -55,11 +59,12 @@ class Sent(BaseModel):
 
 def record_sent(workspace: Workspace, sent: SentMessage, *, at: datetime) -> Sent:
     store = OrderStore(workspace)
+    conversations = ConversationStore(workspace)
     receipt = sent.receipt
-    when = sent.at or at
+    when = aware(sent.at or at)
     with store.lock(receipt):
         order = store.require(receipt)
-        if sent.message_id in OrderLog(store.events(receipt)).known_message_ids():
+        if conversations.load(receipt).known(sent.message_id):
             return Sent(status=order.status, proof=None, duplicate=True)
         try:
             order, proof = _apply(workspace, store, order, sent, when=when)
@@ -68,24 +73,29 @@ def record_sent(workspace: Workspace, sent: SentMessage, *, at: datetime) -> Sen
             # refusing it would leave the extension re-reporting it on every capture.
             proof = None
             store.append(receipt, new_event(Warned(title=_UNEXPECTED, detail=str(refused)), when))
-        store.append(receipt, new_event(_said(sent, order, proof), when))
+        conversations.append(receipt, *_said(sent, order, proof, when=when, at=at))
         return Sent(status=order.status, proof=proof, duplicate=False)
 
 
-def _said(sent: SentMessage, order: Order, proof: int | None) -> SellerMessage:
-    """The timeline's line: the template it filled, and the proof it recorded."""
-    if proof is not None:
-        version = order.proofs_sent[-1].version
-        return SellerMessage(
-            message_id=sent.message_id,
-            text=sent.text,
-            message=sent.kind,
-            proof=proof,
-            versions=[version],
-        )
-    if sent.kind is not None:
-        return SellerMessage(message_id=sent.message_id, text=sent.text, message=sent.kind)
-    return SellerMessage(message_id=sent.message_id, text=sent.text)
+def _said(
+    sent: SentMessage, order: Order, proof: int | None, *, when: datetime, at: datetime
+) -> tuple[Message, SendEntry]:
+    """The message as Etsy shows it, and the send: the template it filled, and the proof it
+    recorded."""
+    message = Message(
+        message_id=sent.message_id, sender="seller", text=sent.text, at=when, recorded_at=at
+    )
+    versions = [order.proofs_sent[-1].version] if proof is not None else []
+    send = SendEntry(
+        at=when,
+        recorded_at=at,
+        kind=sent.kind,
+        message_id=sent.message_id,
+        how="extension",
+        proof=proof,
+        versions=versions,
+    )
+    return message, send
 
 
 _UNEXPECTED = "Sent a message the order wasn't waiting for"

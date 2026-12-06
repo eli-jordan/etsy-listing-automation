@@ -18,6 +18,7 @@ from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.readiness import ProviderFactory, default_ai_providers
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator, BackupEnvironment
+from etsy_listings.core.application.conversation_migration import refuse_unmigrated
 from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
     ClientFactories,
@@ -41,12 +42,14 @@ from etsy_listings.server.api.design_runs import router as design_runs_router
 from etsy_listings.server.api.designs import router as designs_router
 from etsy_listings.server.api.extension import VERSION_HEADER
 from etsy_listings.server.api.extension import router as extension_router
+from etsy_listings.server.api.follow_ups import router as follow_ups_router
 from etsy_listings.server.api.listing_messages import router as listing_messages_router
 from etsy_listings.server.api.listing_templates import router as listing_templates_router
 from etsy_listings.server.api.listings import router as listings_router
 from etsy_listings.server.api.listings import support_router as listings_support_router
 from etsy_listings.server.api.media_files import router as media_files_router
 from etsy_listings.server.api.mockup_previews import router as mockup_previews_router
+from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS
@@ -57,6 +60,7 @@ from etsy_listings.server.api.shop import router as shop_router
 from etsy_listings.server.api.simulator import SimulatorMode, add_pages
 from etsy_listings.server.api.simulator import config_router as app_config_router
 from etsy_listings.server.api.simulator import router as simulator_router
+from etsy_listings.server.api.simulator_orders import router as simulator_orders_router
 from etsy_listings.server.api.templates import router as templates_router
 from etsy_listings.server.api.workspace_settings import router as workspace_settings_router
 
@@ -86,6 +90,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     extension_dir: Path | None = None,
     simulator: SimulatorMode | None = None,
 ) -> FastAPI:
+    refuse_unmigrated(workspace)
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
     # listing and template locks by workspace root instead.)
@@ -196,9 +201,12 @@ API_ROUTERS = (
     workspace_settings_router,
     backup_router,
     design_runs_router,
+    order_list_router,
     orders_router,
+    follow_ups_router,
     extension_router,
     simulator_router,
+    simulator_orders_router,
     app_config_router,
 )
 

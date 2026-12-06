@@ -2,6 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as followUpsApi from "../api/followUps";
 import * as ordersApi from "../api/orders";
 import type { OrderPage as Page, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
@@ -11,8 +12,9 @@ import { onPhone } from "../test/touch";
 import { OrderPage } from "./OrderPage";
 
 /**
- * The order page on a phone (interactions, *Phone*). Upright it is one column, and the
- * tools open as full-screen sheets; on its side it keeps the desktop's two columns.
+ * The order page on a phone (interactions, *Phone*). Upright it is one column with the
+ * timeline in a drawer from the right, and the tools open as full-screen sheets; on its side
+ * it keeps the desktop's two columns.
  */
 
 function renderOrder(page: Page = orderPage()) {
@@ -47,6 +49,7 @@ const TIMELINE = [
 ];
 
 beforeEach(() => {
+  vi.spyOn(followUpsApi, "getFollowUp").mockResolvedValue(null);
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "getOrder");
   vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
@@ -65,16 +68,15 @@ afterEach(() => {
 describe("upright", () => {
   beforeEach(() => onPhone());
 
-  it("is one column: the design, the Next card, the timeline, then the buyer", async () => {
+  it("is one column: the Next card, the design, then the buyer", async () => {
     renderOrder(orderPage({}, { entries: TIMELINE }));
 
     const design = await screen.findByRole("region", { name: "Design" });
     const next = screen.getByRole("region", { name: "Next step" });
-    const timeline = screen.getByTestId("timeline-scroll");
     const buyer = screen.getByRole("region", { name: "From the buyer" });
-    expect(before(design, next)).toBe(true);
-    expect(before(next, timeline)).toBe(true);
-    expect(before(timeline, buyer)).toBe(true);
+    expect(before(next, design)).toBe(true);
+    expect(before(design, buyer)).toBe(true);
+    expect(screen.queryByTestId("timeline-scroll")).not.toBeInTheDocument();
     expect(within(design).getByRole("button", { name: "Edit design" })).toBeInTheDocument();
     expect(within(design).getByRole("button", { name: "Edit mockup" })).toBeInTheDocument();
   });
@@ -87,11 +89,26 @@ describe("upright", () => {
     expect(screen.queryByRole("list", { name: "Order progress" })).not.toBeInTheDocument();
   });
 
+  it("slides the timeline in from the right, and Escape or the backdrop puts it away", async () => {
+    renderOrder(orderPage({}, { entries: TIMELINE }));
+
+    await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
+    const drawer = screen.getByRole("dialog", { name: "Timeline" });
+    expect(within(drawer).getByTestId("timeline-scroll")).toHaveTextContent("That's Biscuit!");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Timeline" })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /Timeline/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Close the timeline" }));
+    expect(screen.queryByRole("dialog", { name: "Timeline" })).not.toBeInTheDocument();
+  });
+
   it("opens the timeline at the newest entry", async () => {
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(900);
     renderOrder(orderPage({}, { entries: TIMELINE }));
 
-    const scroller = await screen.findByTestId("timeline-scroll");
+    await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
+    const scroller = screen.getByTestId("timeline-scroll");
     await waitFor(() => expect(scroller.scrollTop).toBe(900));
   });
 });
@@ -182,7 +199,8 @@ describe("sending on a phone", () => {
   it("opens the order on Etsy from the timeline, naming no message for the extension", async () => {
     renderOrder();
 
-    expect(await screen.findByRole("link", { name: "Etsy" })).toHaveAttribute(
+    await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
+    expect(screen.getByRole("link", { name: "Etsy" })).toHaveAttribute(
       "href",
       "https://www.etsy.com/your/orders/sold?order_id=4271093384",
     );
@@ -260,6 +278,8 @@ describe.each([
       "Photo removed 90 days after delivery",
     );
     expect(screen.queryByRole("button", { name: "Edit design" })).not.toBeInTheDocument();
-    expect(before(stage, screen.getByRole("region", { name: "Next step" }))).toBe(true);
+    // Upright the Next card leads; on its side the design keeps the desktop's left column.
+    const next = screen.getByRole("region", { name: "Next step" });
+    expect(sideways ? before(stage, next) : before(next, stage)).toBe(true);
   });
 });

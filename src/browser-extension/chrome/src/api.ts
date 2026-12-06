@@ -37,6 +37,10 @@ export const MESSAGE_KINDS: readonly MessageKind[] = [
   "photo-request",
   "reminder",
   "printing-notice",
+  // Follow-ups, which every Etsy order gets after it ships
+  "shipped",
+  "delivered",
+  "review-request",
 ];
 
 /** 409: the app has another build of the extension; reload to it (extension-updates.md). */

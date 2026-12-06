@@ -99,6 +99,8 @@ function Row({
   const path = `/messages/${row.receipt}`;
   const when = isToday(row.last_at) ? timeLabel(row.last_at) : shortDate(row.last_at);
   const status = row.order?.status;
+  const followed = row.phase === "follow_ups" && row.follow_up;
+  const label = followed || (status ? statusLabel(status) : "Not taken in yet");
   return (
     <li className={row.unread ? "convo-card sim-row sim-row--unread" : "convo-card sim-row"}>
       <input
@@ -119,8 +121,8 @@ function Row({
           {row.last_message ?? "Order placed, no messages yet"}
         </span>
         <span className="sim-status">
-          <span className={`sim-dot sim-dot--${statusTone(status)}`} />
-          {status ? statusLabel(status) : "Not taken in yet"}
+          <span className={`sim-dot sim-dot--${followed ? "done" : statusTone(status)}`} />
+          {label}
         </span>
         <span className="sim-row__time">{when}</span>
       </a>

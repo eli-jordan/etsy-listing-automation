@@ -16,6 +16,7 @@ import {
 import type { Say } from "./events";
 import { dayLabel, shortDate, statusLabel, statusTone, timeLabel } from "./format";
 import { onLink, usePolling } from "./navigation";
+import { OrderControlsCard } from "./OrderControls";
 
 interface Props {
   receipt: number;
@@ -537,38 +538,41 @@ function Sidebar({
           Ordered {ordered} #{conversation.receipt}
         </a>
       </div>
-      <section
-        className="sim-card sim-card--harness"
-        aria-label="Simulator controls for this order"
+      {order && (
+        <section
+          className="sim-card sim-card--harness"
+          aria-label="Simulator controls for this custom order"
+        >
+          <header className="sim-card__head">Simulator · custom order</header>
+          <div className="sim-status">
+            <span className={`sim-dot sim-dot--${statusTone(order.status)}`} />
+            {statusLabel(order.status)}
+            <code className="sim-muted">{order.status}</code>
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary sim-btn-sm"
+            onClick={() => void skip()}
+            disabled={!next}
+          >
+            Skip to next deadline
+          </button>
+          <p className="sim-muted sim-card__hint">
+            {next
+              ? `Next deadline: ${new Date(next).toLocaleString("en-GB")}`
+              : "No reply deadline running."}
+          </p>
+        </section>
+      )}
+      <OrderControlsCard receipt={conversation.receipt} say={say} />
+      <a
+        className="btn btn-ghost sim-btn-sm"
+        href={`/orders/${conversation.receipt}`}
+        target="_blank"
+        rel="noreferrer"
       >
-        <header className="sim-card__head">Simulator · this order</header>
-        <div className="sim-status">
-          <span className={`sim-dot sim-dot--${statusTone(order?.status)}`} />
-          {order ? statusLabel(order.status) : "Not taken in yet"}
-          {order && <code className="sim-muted">{order.status}</code>}
-        </div>
-        <button
-          type="button"
-          className="btn btn-secondary sim-btn-sm"
-          onClick={() => void skip()}
-          disabled={!next}
-        >
-          Skip to next deadline
-        </button>
-        <p className="sim-muted sim-card__hint">
-          {next
-            ? `Next deadline: ${new Date(next).toLocaleString("en-GB")}`
-            : "No reply deadline running."}
-        </p>
-        <a
-          className="btn btn-ghost sim-btn-sm"
-          href={`/orders/${conversation.receipt}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open order in the test app
-        </a>
-      </section>
+        Open order in the test app
+      </a>
     </aside>
   );
 }

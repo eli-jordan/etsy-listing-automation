@@ -9,6 +9,8 @@ export type Message = components["schemas"]["SimMessageOut"];
 export type Listing = components["schemas"]["SimListing"];
 export type Question = components["schemas"]["SimQuestion"];
 export type OrderState = components["schemas"]["OrderState"];
+export type OrderControls = components["schemas"]["SimOrderControls"];
+export type OrderAction = components["schemas"]["SimAction"]["action"];
 export type Sender = Message["sender"];
 
 function failure(error: unknown, fallback: string): Error {
@@ -32,7 +34,7 @@ export async function getConversation(receipt: number): Promise<Conversation> {
 export async function getListings(): Promise<Listing[]> {
   const { data, error } = await api.GET("/api/simulator/listings");
   if (data) return data;
-  throw failure(error, "Couldn't load the custom listings");
+  throw failure(error, "Couldn't load the listings");
 }
 
 export async function sendMessage(receipt: number, sender: Sender, text: string, files: File[]) {
@@ -72,6 +74,7 @@ export interface PurchaseForm {
   answers: Record<string, string>;
   note: string;
   photo: { question: string; file: File } | null;
+  skipDesign: boolean;
 }
 
 export async function purchase(form: PurchaseForm) {
@@ -83,6 +86,7 @@ export async function purchase(form: PurchaseForm) {
   body.append("size", form.size);
   body.append("answers", JSON.stringify(form.answers));
   body.append("note", form.note);
+  if (form.skipDesign) body.append("skip_design", "true");
   if (form.photo) {
     body.append("photo_question", form.photo.question);
     body.append("photo", form.photo.file);
@@ -90,4 +94,25 @@ export async function purchase(form: PurchaseForm) {
   const { data, error } = await api.POST("/api/simulator/purchases", { body: formBody(body) });
   if (data) return data;
   throw failure(error, "The purchase didn't go through");
+}
+
+export async function getControls(receipt: number): Promise<OrderControls> {
+  const { data, error } = await api.GET("/api/simulator/orders/{receipt}", {
+    params: { path: { receipt } },
+  });
+  if (data) return data;
+  throw failure(error, "Couldn't load the order's controls");
+}
+
+export async function act(
+  receipt: number,
+  action: OrderAction,
+  review?: { rating: number; text: string },
+) {
+  const { data, error } = await api.POST("/api/simulator/orders/{receipt}/{action}", {
+    params: { path: { receipt, action } },
+    body: review ?? null,
+  });
+  if (data) return data;
+  throw failure(error, "That didn't work");
 }

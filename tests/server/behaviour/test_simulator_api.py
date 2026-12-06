@@ -18,6 +18,7 @@ from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.application.simulator.clients import simulator_clients
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.orders import OrderStore, Version, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -87,8 +88,13 @@ def _buy(client: TestClient, **fields: str) -> int:
     return int(body["receipt"])
 
 
-def test_the_app_points_its_etsy_links_at_the_simulator(client: TestClient) -> None:
-    assert client.get("/api/app-config").json() == {"etsy_url": BASE, "simulator": True}
+def test_the_app_points_its_etsy_links_at_the_simulator_where_it_was_opened(
+    client: TestClient,
+) -> None:
+    """A phone on the network opens the simulator by the computer's address, not localhost."""
+    shown = client.get("/api/app-config", headers={"host": "192.168.1.20:8100"}).json()
+
+    assert shown == {"etsy_url": "http://192.168.1.20:8100", "simulator": True}
 
 
 def test_lists_the_deployed_custom_listings_a_buyer_can_buy(client: TestClient) -> None:
@@ -120,8 +126,8 @@ def test_a_purchase_is_taken_in_at_once_with_its_photo_answers_and_note(
     assert order.status == "photo_check"
     photo = workspace.order_dir(receipt) / "photo" / "1.jpg"
     assert Image.open(photo).format == "JPEG"
-    events = OrderStore(workspace).events(receipt)
-    assert any(e.kind == "buyer_message" and e.payload.get("at_checkout") for e in events)
+    [note] = ConversationStore(workspace).load(receipt).messages()
+    assert (note.at_checkout, note.text) == (True, "A birthday present!")
 
     [row] = client.get("/api/simulator").json()["conversations"]
     assert row["receipt"] == receipt

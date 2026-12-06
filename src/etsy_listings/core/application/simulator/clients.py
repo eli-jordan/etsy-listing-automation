@@ -24,10 +24,16 @@ from etsy_listings.core.clients.etsy.receipts import (
     Receipt,
     ShipmentRequest,
 )
+from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient, ShopReview
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.etsy.uploads import fetch_upload
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
-from etsy_listings.core.clients.printify.orders import Order, OrderSpec
+from etsy_listings.core.clients.printify.orders import (
+    Order,
+    OrderLineItem,
+    OrderMetadata,
+    OrderSpec,
+)
 from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -84,6 +90,19 @@ def _find(records: SimRecords, receipt_id: int) -> dict[str, object] | None:
     return next((r for r in records.receipts if r.get("receipt_id") == receipt_id), None)
 
 
+class StoredReviewClient(EtsyReviewClient):
+    """The reviews fake buyers left through the simulator's controls."""
+
+    def __init__(self, state: SimulatorState) -> None:
+        self._state = state
+
+    @override
+    def reviews_since(self, shop_id: int, since: int) -> list[ShopReview]:
+        del shop_id
+        reviews = [ShopReview.model_validate(r) for r in self._state.read().reviews]
+        return [r for r in reviews if (r.created_timestamp or 0) >= since]
+
+
 class StoredPrintifyOrderClient(FakePrintifyOrderClient):
     """Printify's orders held as the in-memory fake holds them, written to the simulator's
     records after every change and read back when the server starts."""
@@ -110,6 +129,55 @@ class StoredPrintifyOrderClient(FakePrintifyOrderClient):
             return super().cancel_order(shop_id, order_id)
         finally:
             self._save()
+
+    @override
+    def submit(self, shop_id: int, order_id: str) -> Order:
+        try:
+            return super().submit(shop_id, order_id)
+        finally:
+            self._save()
+
+    @override
+    def ship(self, shop_id: int, order_id: str, *, carrier: str, number: str) -> Order:
+        try:
+            return super().ship(shop_id, order_id, carrier=carrier, number=number)
+        finally:
+            self._save()
+
+    def deliver(self, shop_id: int, order_id: str, *, at: str) -> Order:
+        """The carrier reports every package delivered; ``at`` is Printify's time format."""
+        order = self._order(shop_id, order_id)
+        shipments = tuple(s.model_copy(update={"delivered_at": at}) for s in order.shipments)
+        delivered = order.model_copy(update={"shipments": shipments})
+        self.seed_order(shop_id, delivered)
+        self._save()
+        return delivered
+
+    def add_synced(self, shop_id: int, receipt: int, *, quantity: int) -> Order:
+        """The Printify order Printify's Etsy sync makes for a stock design: already in
+        production, as the shop's stock orders go."""
+        self._next += 1
+        order = Order(
+            id=f"fake-order-{self._next}",
+            app_order_id=f"{shop_id}.{self._next}",
+            status="in-production",
+            line_items=(
+                # The simulator never reads which garment a stock order is.
+                OrderLineItem(
+                    id=f"fake-line-item-{self._next}-1",
+                    blueprint_id=0,
+                    print_provider_id=0,
+                    variant_id=0,
+                    quantity=quantity,
+                    status="in-production",
+                ),
+            ),
+            metadata=OrderMetadata(order_type="api", shop_order_id=str(receipt)),
+            sales_channel_type_id=2,
+        )
+        self.seed_order(shop_id, order)
+        self._save()
+        return order
 
     def _save(self) -> None:
         orders = [
@@ -153,6 +221,7 @@ def simulator_clients(root: Path, base_url: str) -> ClientFactories:
         shipping_profiles=[], production_partners=[], sections=[], policies=[]
     )
     shops = FakeEtsyShopClient()
+    reviews = StoredReviewClient(state)
     return replace(
         DEFAULT_CLIENTS,
         etsy_listing=lambda _root: listings,
@@ -161,6 +230,7 @@ def simulator_clients(root: Path, base_url: str) -> ClientFactories:
         printify_orders=lambda _workspace: orders,
         etsy_market=lambda _workspace: None,
         etsy_receipts=lambda _root: receipts,
+        etsy_reviews=lambda _root: reviews,
         etsy_upload=photo_fetch(state, base_url),
     )
 

@@ -1,14 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import {
   type MessageKind,
-  type MessagePreview as Filled,
   previewMessage,
+  type MessagePreview as Filled,
   type SampleOrder,
 } from "../../../api/listingMessages";
-
-const DEBOUNCE_MS = 250;
-
-type Shown = { kind: "filled"; filled: Filled } | { kind: "refused"; message: string } | null;
+import { type Shown, useFilled } from "./useFilled";
 
 /** The text filled by the server as one of the listing's samples would read it, by the rule
  * drafts use, with each filled value marked. */
@@ -29,7 +26,11 @@ export function MessagePreview({
   sample: string | null;
   onSample: (id: string) => void;
 }) {
-  const shown = useFilled(listing, kind, text, sample);
+  const fill = useCallback(
+    (next: string) => previewMessage(listing, kind, next, sample),
+    [listing, kind, sample],
+  );
+  const shown = useFilled(fill, text);
   return (
     <div className="bm-preview">
       <div className="bm-preview__head">
@@ -56,35 +57,12 @@ export function MessagePreview({
           This listing has no samples yet, so each placeholder shows its name.
         </span>
       )}
-      <Body shown={shown} />
+      <FilledBody shown={shown} />
     </div>
   );
 }
 
-function useFilled(listing: string, kind: MessageKind, text: string, sample: string | null) {
-  const [shown, setShown] = useState<Shown>(null);
-  useEffect(() => {
-    let live = true;
-    const timer = window.setTimeout(() => {
-      previewMessage(listing, kind, text, sample).then(
-        (filled) => live && setShown({ kind: "filled", filled }),
-        (error: unknown) =>
-          live &&
-          setShown({
-            kind: "refused",
-            message: error instanceof Error ? error.message : String(error),
-          }),
-      );
-    }, DEBOUNCE_MS);
-    return () => {
-      live = false;
-      window.clearTimeout(timer);
-    };
-  }, [listing, kind, text, sample]);
-  return shown;
-}
-
-function Body({ shown }: { shown: Shown }) {
+export function FilledBody({ shown }: { shown: Shown }) {
   if (shown === null) return <div className="bm-bubble" aria-busy="true" />;
   if (shown.kind === "refused")
     return (
@@ -92,7 +70,13 @@ function Body({ shown }: { shown: Shown }) {
         {shown.message}
       </p>
     );
-  const { lines, dropped } = shown.filled;
+  return <FilledText filled={shown.filled} />;
+}
+
+/** A filled message as the buyer reads it, each filled value marked, and how many lines were
+ * left out for want of a value. */
+function FilledText({ filled }: { filled: Filled }) {
+  const { lines, dropped } = filled;
   return (
     <>
       <div className="bm-bubble">

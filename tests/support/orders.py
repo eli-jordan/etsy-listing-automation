@@ -14,6 +14,14 @@ from typing import Any
 from PIL import Image, ImageDraw
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.conversations import (
+    CHECKOUT_NOTE,
+    ConversationStore,
+    CustomRead,
+    Entry,
+    Message,
+    Sent,
+)
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -149,6 +157,21 @@ class _Seeder:
     def event(self, receipt: int, kind: Any, at: datetime, **payload: Any) -> None:
         self.store.append(receipt, new_event(kind, at, **payload))
 
+    def say(self, receipt: int, *entries: Entry) -> None:
+        ConversationStore(self.store.workspace).append(receipt, *entries)
+
+    def checkout_note(self, receipt: int, text: str, hours_ago: float) -> None:
+        at = self.at(hours_ago)
+        note = Message(
+            message_id=CHECKOUT_NOTE,
+            sender="buyer",
+            text=text,
+            at_checkout=True,
+            at=at,
+            recorded_at=at,
+        )
+        self.say(receipt, note)
+
     def photo_checked(self, receipt: int, hours_ago: float, problem: str | None = None) -> None:
         at = self.at(hours_ago)
         if problem is None:
@@ -184,15 +207,36 @@ class _Seeder:
         at = self.at(hours_ago)
         transitions.version_picked(self.store, receipt, version=version, at=at)
         transitions.proof_sent(self.store, receipt, at=at, settings=SETTINGS)
-        self.event(receipt, "seller_message", at, text="Here is your proof. Does it look right?")
+        message_id = f"proof-{receipt}-{version}"
+        text = "Here is your proof. Does it look right?"
+        said = Message(message_id=message_id, sender="seller", text=text, at=at, recorded_at=at)
+        n = len(self.store.require(receipt).proofs_sent)
+        sent = Sent(
+            at=at,
+            recorded_at=at,
+            kind="proof" if n == 1 else "revised-proof",
+            message_id=message_id,
+            how="extension",
+            proof=n,
+            versions=[version],
+        )
+        self.say(receipt, said, sent)
 
     def reply(
         self, receipt: int, text: str, classification: Any, action: str, hours_ago: float
     ) -> None:
         at = self.at(hours_ago)
-        self.event(
-            receipt, "buyer_message", at, text=text, classification=classification, action=action
+        message_id = f"reply-{receipt}-{hours_ago}"
+        said = Message(message_id=message_id, sender="buyer", text=text, at=at, recorded_at=at)
+        read = CustomRead(
+            at=at,
+            recorded_at=at,
+            messages=[message_id],
+            by="ai",
+            value=classification,
+            action=action,
         )
+        self.say(receipt, said, read)
         transitions.reply_classified(
             self.store, receipt, classification=classification, at=at, settings=SETTINGS
         )
@@ -228,7 +272,7 @@ def seed_custom_orders(root: Path, pictures: Pictures = SYNTHETIC) -> Workspace:
 
 def _pick_a_proof(seed: _Seeder) -> None:
     receipt = seed.order(PICK, "Hannah", "Ivory", 26, name="Biscuit")
-    seed.event(receipt, "buyer_message", seed.at(26), text="He's called Biscuit!", at_checkout=True)
+    seed.checkout_note(receipt, "He's called Biscuit!", 26)
     seed.photo_checked(receipt, 25.9)
     seed.versions(
         receipt,

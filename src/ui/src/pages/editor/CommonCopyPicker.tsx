@@ -27,8 +27,8 @@ export interface OwnText {
 
 /**
  * Text written for this listing, or a `common-copy/` file found by search: the Description
- * tab's body source and each buyer message's "Text from". `value` is the chosen file's ref,
- * `null` for the listing's own text.
+ * tab's body source, each buyer message's "Text from" and each follow-up's. `value` is the
+ * chosen file's ref, `null` for the listing's own text. Without `own` only files are offered.
  */
 export function CommonCopyPicker({
   id,
@@ -46,7 +46,7 @@ export function CommonCopyPicker({
   id?: string;
   value: string | null;
   items: CopyItem[];
-  own: OwnText;
+  own?: OwnText;
   onSelect: (value: string | null) => void;
   searchLabel: string;
   listLabel: string;
@@ -130,19 +130,21 @@ export function CommonCopyPicker({
             }}
           />
           <div role="listbox" aria-label={listLabel}>
-            <button
-              type="button"
-              role="option"
-              aria-selected={value === null}
-              className="bm-opt"
-              onClick={() => choose(null)}
-            >
-              <span className="bm-opt__top">
-                {detailedTrigger ? <strong>{own.title}</strong> : own.title}
-                {detailedTrigger && value === null && <CheckIcon size={14} />}
-              </span>
-              {own.summary && <span className="bm-opt__summary">{own.summary}</span>}
-            </button>
+            {own && (
+              <button
+                type="button"
+                role="option"
+                aria-selected={value === null}
+                className="bm-opt"
+                onClick={() => choose(null)}
+              >
+                <span className="bm-opt__top">
+                  {detailedTrigger ? <strong>{own.title}</strong> : own.title}
+                  {detailedTrigger && value === null && <CheckIcon size={14} />}
+                </span>
+                {own.summary && <span className="bm-opt__summary">{own.summary}</span>}
+              </button>
+            )}
             {matches.map((item, index) => (
               <Option
                 key={item.ref}
@@ -193,12 +195,12 @@ function TriggerLabel({
 }: {
   value: string | null;
   selected: CopyItem | undefined;
-  own: OwnText;
+  own: OwnText | undefined;
   detailed: boolean;
 }) {
-  if (!detailed) return <span>{value === null ? own.title : (selected?.title ?? value)}</span>;
-  const title = value === null ? own.title : (selected?.title ?? value);
-  const meta = value === null ? own.meta : value;
+  const title = value === null ? (own?.title ?? "") : (selected?.title ?? value);
+  if (!detailed) return <span>{title}</span>;
+  const meta = value === null ? own?.meta : value;
   return (
     <>
       {value === null ? <PencilSimpleLineIcon size={16} /> : <FileTextIcon size={16} />}

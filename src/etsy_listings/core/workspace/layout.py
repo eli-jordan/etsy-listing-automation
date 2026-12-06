@@ -49,6 +49,9 @@ uploads."""
 BUYER_MESSAGES_DIR = f"{COMMON_COPY_DIR}/buyer_messages"
 """Buyer message templates for custom listings: the shop's ``default-<kind>.md`` file for each
 message, which `setup` copies in, and any the seller adds."""
+FOLLOW_UP_MESSAGES_DIR = f"{COMMON_COPY_DIR}/follow_up_messages"
+"""The shipped note, the delivered check-in and the review request every order gets, one file
+each."""
 LISTINGS_DIR = "listings"
 LISTING_TEMPLATES_DIR = "listing-templates"
 """ADR-0047: a listing's reusable production settings, one directory per listing
@@ -58,6 +61,15 @@ without a filter anywhere (spec, *Product invariants* 1)."""
 ORDERS_DIR = "orders"
 """ADR-0063: one folder per custom order, ``orders/<receipt_id>/``. Workspace data,
 not cache: an order is the seller's real state and lasts days."""
+
+FOLLOW_UPS_DIR = "follow-ups"
+"""One ``<receipt_id>.json`` per Etsy order the app follows up after shipping: every order,
+stock or custom. Workspace data: the record of what each buyer was sent."""
+
+CONVERSATIONS_DIR = "conversations"
+"""ADR-0069: one append-only ``<receipt_id>.jsonl`` per Etsy receipt the app has heard the
+buyer's conversation of, custom or regular: each Etsy message once, each send the app recorded
+and each reading of a reply. Workspace data, and the buyer's words."""
 
 # Per custom order, inside ORDERS_DIR/<receipt_id>/
 ORDER_FILE = "order.json"
@@ -103,11 +115,17 @@ asks Etsy only for what changed since."""
 INTAKE_HEALTH_FILE = "intake-health.json"
 """Inside :data:`STATE_DIR`: how many order syncs with Etsy failed in a row, and why the
 last one did."""
+FOLLOW_UPS_SYNC_FILE = "follow-ups-sync.json"
+"""Inside :data:`STATE_DIR`: when the follow-ups sync last read the shop's receipts, and
+whether its last run failed."""
 EXTENSION_HEALTH_FILE = "extension-health.json"
 """Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
 BACKUP_REWRITES_FILE = "backup-rewrites.json"
 """Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
 out of every snapshot (ADR-0063)."""
+MIGRATIONS_DIR = "migrations"
+"""Inside :data:`STATE_DIR`: a copy of every file a one-off ``etsy-listings migrate`` command
+rewrote, one folder per run, so the run can be undone by hand."""
 
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"

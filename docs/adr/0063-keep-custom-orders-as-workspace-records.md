@@ -1,6 +1,7 @@
 # ADR-0063: Keep custom orders as workspace records
 
-Status: accepted. First recorded 2026-12-02.
+Status: accepted. First recorded 2026-12-02. Amended by ADR-0069: the buyer's messages and
+their readings moved out of `events.jsonl` into the receipt's conversation record.
 
 A custom order lives for days, across server restarts, and its history (each
 buyer message, how it was read, each design run) is what the order page shows.

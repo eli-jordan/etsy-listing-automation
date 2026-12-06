@@ -1,6 +1,7 @@
 """Copies the live workspace into the simulator's own, caches included so renders and
-Marigold preparations aren't made again, leaving out what could reach the real shop: the
-server's state, the orders, Etsy's sign-in and backups."""
+Marigold preparations aren't made again, leaving out what could reach the real shop or
+belongs to real buyers: the server's state, the orders, follow-ups and conversations, Etsy's
+sign-in and backups."""
 
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ LEFT_OUT: Final = frozenset(
         layout.STATE_DIR,
         layout.AUTH_DIR,
         layout.ORDERS_DIR,
+        layout.FOLLOW_UPS_DIR,
+        layout.CONVERSATIONS_DIR,
         layout.SIMULATOR_DIR,
         ".git",
     }

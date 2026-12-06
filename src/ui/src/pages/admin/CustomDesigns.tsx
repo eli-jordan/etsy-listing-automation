@@ -79,7 +79,7 @@ export function CustomDesignsSettings({
           each custom listing.
         </p>
       </div>
-      <div className="cds-tabs" role="tablist" aria-label="Custom designs" ref={tabList}>
+      <div className="line-tabs" role="tablist" aria-label="Custom designs" ref={tabList}>
         <TabButton id="orders" tab={tab} onPick={setTab}>
           Orders
         </TabButton>
@@ -154,7 +154,7 @@ function TabButton({
       id={`cds-tab-${id}`}
       aria-controls={`cds-panel-${id}`}
       aria-selected={id === tab}
-      className="cds-tab"
+      className="line-tab"
       onClick={() => onPick(id)}
     >
       {children}

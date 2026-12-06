@@ -35,7 +35,7 @@ def run(j: Any) -> None:
     j.shot("01-popup", popup)
     popup.close()
 
-    j.check(FIXTURE_MESSAGE not in _events(j), "the seed doesn't hold the fixture's message")
+    j.check(FIXTURE_MESSAGE not in _conversation(j), "the seed doesn't hold the fixture's message")
     j.etsy_fixture(context, CONVERSATION, ETSY_FIXTURES / "conversation.html")
     page = context.new_page()
     page.goto(CONVERSATION)
@@ -51,10 +51,12 @@ def run(j: Any) -> None:
     j.snap("02-tray", page)
     j.shot("02-tray", page)
     j.wait_until(
-        lambda: FIXTURE_MESSAGE in _events(j), "opening the conversation captured its messages"
+        lambda: FIXTURE_MESSAGE in _conversation(j),
+        "opening the conversation captured its messages",
     )
     page.close()
 
 
-def _events(j: Any) -> str:
-    return (j.workspace / "orders" / str(RECEIPT) / "events.jsonl").read_text(encoding="utf-8")
+def _conversation(j: Any) -> str:
+    path = j.workspace / "conversations" / f"{RECEIPT}.jsonl"
+    return path.read_text(encoding="utf-8") if path.exists() else ""

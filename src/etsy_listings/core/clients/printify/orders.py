@@ -14,10 +14,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from datetime import datetime
+from itertools import takewhile
 from typing import Any, Final, Protocol
 
 import httpx
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 
 from etsy_listings.core.clients.printify.carriers import etsy_carrier_name
 from etsy_listings.core.clients.printify.transport import (
@@ -31,6 +33,8 @@ HTTP_SERVER_ERROR = 500
 ORDERS_PAGE_SIZE = 10
 """What the spike's unbounded read returned per page. Printify lists newest
 first, so a just-created order is on the first page."""
+RECENT_ORDERS_PAGE_SIZE = 50
+"""Printify's ceiling on ``limit`` for the orders list."""
 
 
 class ShippingAddress(BaseModel):
@@ -139,8 +143,27 @@ class Order(BaseModel):
 
     @property
     def external_id(self) -> str | None:
-        """The ``external_id`` the order was created with."""
+        """The ``external_id`` the order was created with; an Etsy receipt id on orders
+        Printify synced from Etsy."""
         return self.metadata.shop_order_id
+
+    @property
+    def delivered_at(self) -> datetime | None:
+        """When the last package arrived, once the carrier reported every one delivered."""
+        stamps = [printify_time(s.delivered_at) for s in self.shipments]
+        if not stamps or any(stamp is None for stamp in stamps):
+            return None
+        return max(stamp for stamp in stamps if stamp is not None)
+
+
+def printify_time(text: str | None) -> datetime | None:
+    """Printify's ``2026-12-01 10:00:00+00:00``; ``None`` for no time or one that doesn't read."""
+    if not text:
+        return None
+    try:
+        return datetime.fromisoformat(text)
+    except ValueError:
+        return None
 
 
 BEFORE_ON_HOLD: Final = frozenset({"pending", "cost-calculation"})
@@ -232,6 +255,11 @@ class PrintifyOrderClient(Protocol):
         or the duplicates a lookup exists to prevent."""
         ...
 
+    def orders_since(self, shop_id: int, since: datetime) -> list[Order]:
+        """Every order created at or after ``since``, synced Etsy orders included, newest
+        first."""
+        ...
+
     def cancel_order(self, shop_id: int, order_id: str) -> Order:
         """Cancel an order Printify still holds. Printify's docs accept only
         ``on-hold`` and ``payment-not-received``; any other state is a
@@ -282,11 +310,41 @@ class HttpPrintifyOrderClient(PrintifyOrderClient):
                 return found
             page += 1
 
+    def orders_since(self, shop_id: int, since: datetime) -> list[Order]:
+        """Printify lists newest first, so the pages stop at the first order older than
+        ``since``."""
+        found: list[Order] = []
+        page = 1
+        while True:
+            body: Any = self._transport.get(
+                f"/v1/shops/{shop_id}/orders.json",
+                params={"page": page, "limit": RECENT_ORDERS_PAGE_SIZE},
+            ).json()
+            rows = body.get("data", [])
+            recent = list(takewhile(lambda row: not _created_before(row, since), rows))
+            found.extend(order for row in recent if (order := _parsed(row)) is not None)
+            if len(recent) < len(rows) or not rows or page >= int(body.get("last_page", page)):
+                return found
+            page += 1
+
     def cancel_order(self, shop_id: int, order_id: str) -> Order:
         response = self._transport.request(
             "POST", f"/v1/shops/{shop_id}/orders/{order_id}/cancel.json"
         )
         return Order.model_validate(response.json())
+
+
+def _created_before(row: Any, since: datetime) -> bool:
+    created = printify_time(row.get("created_at") if isinstance(row, dict) else None)
+    return created is not None and created < since
+
+
+def _parsed(row: Any) -> Order | None:
+    """``None`` for a row that doesn't parse: an old synced order with a null zip or name."""
+    try:
+        return Order.model_validate(row)
+    except ValidationError:
+        return None
 
 
 def _matching(rows: list[Any], external_id: str) -> list[Order]:

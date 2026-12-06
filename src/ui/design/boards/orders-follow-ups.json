@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "name": "orders-follow-ups",
+  "title": "Orders with follow-ups",
+  "description": "Follow-ups merged into the Orders page: the list, regular and custom order pages, phone, and the Follow-up messages tab.",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "orders-follow-ups"
+      ]
+    ],
+    "scenes": {
+      "orders-follow-ups": {
+        "rows": [
+          [
+            "list",
+            "stock-order-reply",
+            "custom-shipped"
+          ],
+          [
+            "regular-order"
+          ],
+          [
+            "phone-list",
+            "phone-order",
+            {
+              "space": 2
+            },
+            "messages-tab"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "orders-follow-ups/list"
+    },
+    {
+      "frame": "orders-follow-ups/stock-order-reply"
+    },
+    {
+      "frame": "orders-follow-ups/custom-shipped"
+    },
+    {
+      "frame": "orders-follow-ups/phone-list"
+    },
+    {
+      "frame": "orders-follow-ups/phone-order"
+    },
+    {
+      "frame": "orders-follow-ups/messages-tab"
+    },
+    {
+      "frame": "orders-follow-ups/regular-order/a-current"
+    },
+    {
+      "frame": "orders-follow-ups/regular-order/b-focused"
+    },
+    {
+      "frame": "orders-follow-ups/regular-order/c-journey"
+    },
+    {
+      "frame": "orders-follow-ups/regular-order/d-conversation"
+    }
+  ]
+}

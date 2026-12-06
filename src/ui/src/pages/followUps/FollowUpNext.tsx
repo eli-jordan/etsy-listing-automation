@@ -1,0 +1,310 @@
+import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
+import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
+import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
+import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
+import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
+import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+  markSent,
+  readAs,
+  skipMessage,
+  unskipMessage,
+  type FollowUpKind,
+  type FollowUpRow,
+} from "../../api/followUps";
+import { copyText } from "../../clipboard";
+import { dueTitle, READING_LABEL, who } from "./followUpText";
+import { etsyAppUrl, openOnEtsy } from "./send";
+import { type Run, useRun } from "./useRun";
+
+function hint({
+  phone,
+  opened,
+  copied,
+  name,
+}: {
+  phone: boolean;
+  opened: boolean;
+  copied: boolean;
+  name: string;
+}): string {
+  if (phone && copied)
+    return `Copied. Paste it into your conversation with ${name}, send it, then mark it sent here.`;
+  if (phone)
+    return `Copies the message and opens your conversation with ${name} in the Sell on Etsy app. Paste it, send it, then mark it sent here.`;
+  if (opened)
+    return `Opened the order on Etsy. Open the conversation with ${name}: Studio assist fills in the message, and this moves on once you press Send.`;
+  return "Studio assist fills it into the Etsy conversation, and this moves on once you press Send there.";
+}
+
+const LOOKS = {
+  primary: "btn btn-primary",
+  secondary: "btn btn-secondary",
+  ghost: "btn btn-ghost",
+  quiet: "btn btn-ghost btn-sm",
+} as const;
+
+const Running = createContext<{ busy: boolean; run: Run }>({ busy: false, run: () => undefined });
+
+/** A button that runs a follow-up action; disabled while one runs. */
+function Act({
+  look,
+  icon: Icon,
+  title,
+  action,
+  children,
+}: {
+  look: keyof typeof LOOKS;
+  icon?: typeof CheckIcon;
+  title?: string;
+  action: () => Promise<FollowUpRow>;
+  children: ReactNode;
+}) {
+  const { busy, run } = useContext(Running);
+  return (
+    <button
+      type="button"
+      className={LOOKS[look]}
+      disabled={busy}
+      title={title}
+      onClick={() => run(action)}
+    >
+      {Icon && <Icon aria-hidden="true" />}
+      {children}
+    </button>
+  );
+}
+
+/** The order page's Next card once follow-ups have the order: the message due now and how to
+ * send it, a reply that needs the seller, or where things stand. */
+export function FollowUpNext({
+  row,
+  phone,
+  onChange,
+}: {
+  row: FollowUpRow;
+  phone: boolean;
+  onChange: (row: FollowUpRow) => void;
+}) {
+  const { busy, refusal, run } = useRun(onChange);
+  let body;
+  if (row.due && row.message)
+    body = <DueMessage row={row} kind={row.due} message={row.message} phone={phone} />;
+  else if (row.reply_action && row.reply) body = <ReplyNeeds row={row} />;
+  else body = <Standing row={row} />;
+  return (
+    <section
+      className={row.group === "needs_you" ? "ox-next fu-next fu-next--needs" : "ox-next fu-next"}
+      aria-label="Next step"
+    >
+      <Running.Provider value={{ busy, run }}>{body}</Running.Provider>
+      {refusal && (
+        <p className="ox-refused" role="alert">
+          {refusal}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function DueMessage({
+  row,
+  kind,
+  message,
+  phone,
+}: {
+  row: FollowUpRow;
+  kind: FollowUpKind;
+  message: string;
+  phone: boolean;
+}) {
+  const { busy } = useContext(Running);
+  const [opened, setOpened] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const name = who(row);
+  const copy = () => void copyText(message).then(setCopied);
+  return (
+    <>
+      <div>
+        <span className="ox-next__eyebrow">Next</span>
+        <h2 className="ox-next__title">{dueTitle(kind, name)}</h2>
+      </div>
+      <p className="fu-message">{message}</p>
+      <div className="ox-next__actions">
+        {phone ? (
+          <>
+            <a
+              className="btn btn-primary"
+              href={etsyAppUrl(row.receipt, row.conversation_id)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={copy}
+            >
+              <ArrowSquareOutIcon aria-hidden="true" />
+              Copy &amp; open in Etsy
+            </a>
+            <Act look="secondary" icon={CheckIcon} action={() => markSent(row.receipt, kind)}>
+              Mark as sent
+            </Act>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="btn btn-primary"
+              disabled={busy}
+              onClick={() => {
+                openOnEtsy(row.receipt, kind);
+                setOpened(true);
+              }}
+            >
+              <PaperPlaneTiltIcon aria-hidden="true" />
+              Send on Etsy
+            </button>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={copy}>
+              {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </>
+        )}
+      </div>
+      <p className="fu-hint" role={opened || copied ? "status" : undefined}>
+        {hint({ phone, opened, copied, name })}
+      </p>
+      <div className="fu-quiet">
+        {!phone && (
+          <Act
+            look="quiet"
+            icon={CheckIcon}
+            title="You sent it another way"
+            action={() => markSent(row.receipt, kind)}
+          >
+            Mark as sent
+          </Act>
+        )}
+        <Act look="quiet" action={() => skipMessage(row.receipt, kind)}>
+          Skip this message
+        </Act>
+      </div>
+    </>
+  );
+}
+
+/** A reply the app couldn't read: the seller says whether the buyer is happy. */
+function ReplyNeeds({ row }: { row: FollowUpRow }) {
+  const reply = row.reply;
+  if (!reply) return null;
+  const name = who(row);
+  return (
+    <>
+      <div>
+        <span className="ox-next__eyebrow">Next</span>
+        <h2 className="ox-next__title">Is {name} happy?</h2>
+      </div>
+      <figure className="fu-quote">
+        <blockquote>“{reply.text}”</blockquote>
+        <figcaption className="co-small co-muted">
+          {reply.read_error
+            ? `Couldn't read it automatically: ${reply.read_error}`
+            : "Not read yet"}
+        </figcaption>
+      </figure>
+      <p className="ox-next__body">
+        A happy buyer gets the review request; otherwise the order closes.
+      </p>
+      <div className="ox-next__actions">
+        <Act look="primary" icon={SmileyIcon} action={() => readAs(row.receipt, "happy")}>
+          They're happy
+        </Act>
+        <Act look="secondary" icon={SmileySadIcon} action={() => readAs(row.receipt, "unhappy")}>
+          Not happy
+        </Act>
+      </div>
+    </>
+  );
+}
+
+/** A reply that didn't read as happy closed the order: what they said and how it read, and
+ * the seller's way to say they're happy after all. */
+function ClosedReply({ row }: { row: FollowUpRow }) {
+  const reply = row.reply;
+  if (row.standing !== "closed" || !reply?.reading) return null;
+  return (
+    <>
+      <figure className="fu-quote">
+        <blockquote>“{reply.text}”</blockquote>
+        <figcaption className="co-small">
+          <span className="co-muted">
+            {reply.read_by === "seller" ? "You read it as " : "Reads as "}
+          </span>
+          <strong>{READING_LABEL[reply.reading]}</strong>
+          {reply.note && reply.read_by === "ai" && (
+            <span className="co-muted"> · {reply.note}</span>
+          )}
+        </figcaption>
+      </figure>
+      <div className="fu-quiet">
+        <span className="co-muted co-small">Read it wrong?</span>
+        <Act look="quiet" icon={SmileyIcon} action={() => readAs(row.receipt, "happy")}>
+          They're happy after all
+        </Act>
+      </div>
+    </>
+  );
+}
+
+function Standing({ row }: { row: FollowUpRow }) {
+  const parcel = row.parcels.at(-1);
+  const skipped = row.steps.find((s) => s.skipped === "seller");
+  const tracking = parcel?.url && row.delivered_at === null && row.shipped_at !== null;
+  return (
+    <>
+      <div>
+        <span className="ox-next__eyebrow">Follow-ups</span>
+        <h2 className="ox-next__title">{row.label}</h2>
+        <p className="ox-next__body">
+          {row.next}
+          {row.review && (
+            <span className="fu-stars" aria-label={`${row.review.rating} stars`}>
+              {" "}
+              {"★".repeat(row.review.rating)}
+            </span>
+          )}
+        </p>
+      </div>
+      <ClosedReply row={row} />
+      {row.review?.text && (
+        <figure className="fu-quote">
+          <blockquote>“{row.review.text}”</blockquote>
+        </figure>
+      )}
+      {row.standing === "reading" && row.thread_link && (
+        <a className="ox-link" href={row.thread_link} target="_blank" rel="noreferrer">
+          <ArrowSquareOutIcon aria-hidden="true" /> Open the reading in T3 Code
+        </a>
+      )}
+      {(tracking || skipped) && (
+        <div className="ox-next__actions">
+          {tracking && parcel?.url && (
+            <a className="btn btn-secondary" href={parcel.url} target="_blank" rel="noreferrer">
+              <TruckIcon aria-hidden="true" />
+              Track on {parcel.carrier || "the carrier's site"}
+            </a>
+          )}
+          {skipped && (
+            <Act
+              look="ghost"
+              icon={ArrowCounterClockwiseIcon}
+              action={() => unskipMessage(row.receipt, skipped.kind)}
+            >
+              Undo skipping the {skipped.title.toLowerCase()} message
+            </Act>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

@@ -1,5 +1,5 @@
-// The fake checkout: one of the workspace's deployed custom listings, a variant, the
-// listing's own questions, and a note to the seller.
+// The fake checkout: one of the workspace's deployed listings, custom or stock, a variant, a
+// custom listing's own questions, and a note to the seller.
 import { useEffect, useMemo, useState } from "react";
 import { getListings, purchase, type Listing, type Question } from "./api";
 import type { Say } from "./events";
@@ -24,13 +24,14 @@ export function PurchasePage({ say }: { say: Say }) {
         <h1 className="sim-h1">New buyer purchase</h1>
         <p className="sim-muted">
           Makes a fake Etsy receipt in the test app and takes it in straight away. Nothing is sold
-          or charged on Etsy.
+          or charged on Etsy. A stock listing's order goes straight to Printify, as Printify's Etsy
+          sync would send it.
         </p>
         {failed && <p className="sim-error">{failed}</p>}
         {listings && listings.length === 0 && (
           <p className="sim-error">
-            The simulator's workspace has no deployed custom listing. Deploy one on the live app,
-            then restart the simulator with --reset to copy it in.
+            The simulator's workspace has no deployed listing. Deploy one on the live app, then
+            restart the simulator with --reset to copy it in.
           </p>
         )}
         {listings && listings.length > 0 && <Checkout listings={listings} say={say} />}
@@ -51,6 +52,7 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState<File | null>(null);
   const [note, setNote] = useState("");
+  const [skipDesign, setSkipDesign] = useState(false);
   const [busy, setBusy] = useState(false);
   if (!listing) return null;
 
@@ -83,10 +85,11 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
         answers,
         note,
         photo: photo && photoQuestion ? { question: photoQuestion.id, file: photo } : null,
+        skipDesign: listing.custom && skipDesign,
       });
       say({
         text: bought.taken_in
-          ? `Fake receipt #${bought.receipt} taken in; the photo check has started.`
+          ? `Fake receipt #${bought.receipt} taken in; ${startedText(listing, skipDesign)}.`
           : `Fake receipt #${bought.receipt} made; intake didn't finish, so the hourly run takes it in.`,
         error: !bought.taken_in,
       });
@@ -127,19 +130,36 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
       <fieldset className="card sim-fields">
         <legend>What they bought</legend>
         <div className="field sim-span">
-          <label htmlFor="sim-listing">Custom listing</label>
+          <label htmlFor="sim-listing">Listing</label>
           <select
             id="sim-listing"
             value={listing.name}
             onChange={(e) => pickListing(e.target.value)}
           >
-            {listings.map((l) => (
-              <option key={l.name} value={l.name}>
-                {l.title}
-              </option>
+            {(["Custom", "Stock"] as const).map((kind) => (
+              <optgroup key={kind} label={kind}>
+                {listings
+                  .filter((l) => l.custom === (kind === "Custom"))
+                  .map((l) => (
+                    <option key={l.name} value={l.name}>
+                      {l.title}
+                    </option>
+                  ))}
+              </optgroup>
             ))}
           </select>
         </div>
+        {listing.custom && (
+          <label className="sim-span sim-check">
+            <input
+              type="checkbox"
+              checked={skipDesign}
+              onChange={(e) => setSkipDesign(e.target.checked)}
+            />
+            Skip the design: approve a stand-in proof at once, with no design run or credits, so the
+            order goes on to its print file and Printify.
+          </label>
+        )}
         {listing.variants.length > 0 ? (
           <>
             <div className="field">
@@ -219,6 +239,13 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
       </div>
     </form>
   );
+}
+
+function startedText(listing: Listing, skipDesign: boolean): string {
+  if (!listing.custom) return "Printify has it in production";
+  return skipDesign
+    ? "a stand-in proof is approved and the print file is being made"
+    : "the photo check has started";
 }
 
 function QuestionField({

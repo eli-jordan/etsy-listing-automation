@@ -34,7 +34,7 @@ export interface HourlyDeps {
   };
   /** The tab's next report of this kind; null when it didn't come in time. */
   next<K extends keyof TabResults>(tab: number, kind: K): Promise<TabResults[K] | null>;
-  capture(receipt: number | null, messages: CapturedMessage[]): Promise<Report>;
+  capture(receipt: number | null, messages: CapturedMessage[], conversation: string | null): Promise<Report>;
   health(report: CaptureReport): Promise<unknown>;
   /** Throws when the app can't take a capture (down, or a build without these routes). */
   ready(): Promise<unknown>;
@@ -95,7 +95,7 @@ async function check(deps: HourlyDeps, tab: number, at: number): Promise<HourlyR
       opened.push(row.conversationId);
       if (!thread) continue;
       try {
-        const report = await deps.capture(thread.receipt, thread.messages);
+        const report = await deps.capture(thread.receipt, thread.messages, row.conversationId);
         const buyers = new Set(thread.messages.filter((m) => m.sender === "buyer").map((m) => m.id));
         replies += report.recorded.filter((id) => buyers.has(id)).length;
       } catch (error) {

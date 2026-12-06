@@ -79,7 +79,7 @@ A new T3 worktree runs `scripts/setup_worktree.py` (`uv sync`, `npm install` in 
 
 Human-facing setup, calibrator usage and contributor docs live in [README.md](README.md); this file holds only what an agent needs to act correctly. Keep the two commands lists in step.
 
-CLI surface (`etsy-listings`): registered in `cli/app.py`, with `ui` in `cli/ui.py` and the `marigold` and `backup` groups in their own modules. `etsy-listings --help` is the authority; do not assume a command exists because a historical plan lists it.
+CLI surface (`etsy-listings`): registered in `cli/app.py`, with `ui` in `cli/ui.py` and the `marigold`, `backup`, `design` and `migrate` groups in their own modules. `etsy-listings --help` is the authority; do not assume a command exists because a historical plan lists it.
 
 ```
 auth [printify|etsy] store and check the Printify and Etsy credentials
@@ -89,9 +89,10 @@ plan <listing>|--all show what apply would change
 apply <listing>|--all make those changes (--publish, which plan also takes: publish new and draft listings)
 unlock <listing> clear a Printify product stuck publishing
 ui [--host --port] serve the web UI over HTTP in the foreground; no native window
-simulator [--workspace --reset --port] serve a buyer simulator: fake Etsy conversations on a copy of the workspace, for testing custom orders by hand
+simulator [--workspace --reset --port --host] serve a buyer simulator: fake Etsy and Printify on a copy of the workspace, for testing custom and stock orders and their follow-ups by hand
 backup init|run|check|snapshots|restore|status the workspace's restic backup
 marigold setup|status|update install or check the native Windows template-preparation worker
+migrate conversations [--root --dry-run] once, with the server stopped: move an older workspace's buyer conversations out of the order logs and follow-ups into conversations/ (ADR-0069); the app refuses to start until it has run
 ```
 </important>
 

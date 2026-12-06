@@ -1,3 +1,4 @@
+import type { RefObject } from "react";
 import type { MessageFile, MessageKind, MessageSource } from "../../../api/listingMessages";
 import type { CopyItem } from "../CommonCopyPicker";
 
@@ -53,11 +54,14 @@ export function usedBy(file: MessageFile, usedHere: boolean): number {
 
 /** The picker's options: the files written for `kind` (their targets name it), and the
  * file the message uses now if it isn't one of them. */
-export function pickerItems(
-  files: MessageFile[],
-  kind: MessageKind,
+type PickableFile<K> = Pick<MessageFile, "ref" | "title" | "summary"> & { kinds: readonly K[] };
+
+export function pickerItems<K extends string = MessageKind>(
+  files: PickableFile<K>[],
+  kind: K,
   current: string | null,
   defaultRef: string,
+  group = "Common copy: buyer messages",
 ): CopyItem[] {
   return files
     .filter((file) => file.kinds.includes(kind) || file.ref === current)
@@ -65,7 +69,7 @@ export function pickerItems(
       ref: file.ref,
       title: file.title,
       summary: file.summary,
-      group: "Common copy: buyer messages",
+      group,
       ...(file.ref === defaultRef ? { tag: "Shop default" } : {}),
     }));
 }
@@ -73,4 +77,21 @@ export function pickerItems(
 /** `record` without `key`. */
 export function without<T extends object>(record: T, key: string): T {
   return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key)) as T;
+}
+
+/** Puts `token` where the caret is (or over the selection) and keeps the caret after it. */
+export function insertAtCaret(
+  textarea: RefObject<HTMLTextAreaElement | null>,
+  text: string,
+  token: string,
+  onText: (next: string) => void,
+) {
+  const el = textarea.current;
+  const start = el?.selectionStart ?? text.length;
+  const end = el?.selectionEnd ?? start;
+  onText(text.slice(0, start) + token + text.slice(end));
+  requestAnimationFrame(() => {
+    el?.focus();
+    el?.setSelectionRange(start + token.length, start + token.length);
+  });
 }

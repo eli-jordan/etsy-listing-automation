@@ -29,6 +29,7 @@ from etsy_listings.core.clients.printify import ShippingAddress
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.models import Shop
 from etsy_listings.core.clients.printify.orders import STANDARD_SHIPPING
+from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead, Message
 from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.imaging.cutout import CANVAS
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
@@ -354,6 +355,7 @@ def test_a_custom_listing_goes_from_the_editor_to_tracking_on_etsy(loop: Loop) -
     assert loop.etsy_writes() == DEPLOY_WRITES, "the order loop writes nothing to the listing"
     assert loop.receipt_calls.count("create_receipt_shipment") == 1
     _assert_history(loop.store.events(RECEIPT))
+    _assert_conversation(ConversationStore(loop.store.workspace).load(RECEIPT))
 
 
 def _design(loop: Loop) -> str:
@@ -517,8 +519,6 @@ def _timeline(events: list[Event]) -> list[tuple[Any, ...]]:
     """Every event but the status changes and the silent reloads, by what it says."""
     said = {
         "order": lambda p: p["title"],
-        "buyer_message": lambda p: p.get("message_id") or p.get("classification"),
-        "seller_message": lambda p: p["message"],
         "agent_run": lambda p: (p["job"], p["outcome"], p["thread"]),
         "app": lambda p: p.get("note") or p.get("step") or p.get("action"),
         "warning": lambda p: p["title"],
@@ -553,20 +553,37 @@ def _assert_history(events: list[Event]) -> None:
         ("agent_run", ("generate", "completed", THREAD)),
         ("app", "Saved version v2 with nano-banana-2.1."),
         ("agent_run", ("edit", "completed", THREAD)),
-        ("seller_message", "proof"),
-        ("buyer_message", "13021991552"),
         ("agent_run", ("classify", "completed", THREAD)),
-        ("app", "Revision 1 of 2 free: the design agent edits it"),
         ("app", "Saved version v3 with nano-banana-2.1."),
         ("agent_run", ("edit", "completed", THREAD)),
-        ("seller_message", "revised-proof"),
-        ("buyer_message", "13021991553"),
         ("agent_run", ("classify", "completed", THREAD)),
-        ("app", "Approved: the proof the buyer last saw goes to print"),
         (
             "app",
             "The app upscaled and cut out the approved design; the print file passed its checks.",
         ),
         ("app", "Uploaded the print file and created Printify order 28877318.1 on hold."),
         ("app", f"Sent tracking {UPS_MI} (UPS) to Etsy, which emailed the buyer."),
+    ]
+
+
+def _assert_conversation(conversation: Conversation) -> None:
+    """The proofs went out and the buyer answered each: the receipt's conversation, not the log,
+    keeps both and how each answer read (ADR-0069)."""
+    said = [
+        (e.sender, e.message_id) if isinstance(e, Message) else (e.type, getattr(e, "kind", None))
+        for e in conversation.entries
+        if not isinstance(e, CustomRead)
+    ]
+    assert said == [
+        ("seller", said[0][1]),
+        ("sent", "proof"),
+        ("buyer", "13021991552"),
+        ("seller", said[3][1]),
+        ("sent", "revised-proof"),
+        ("buyer", "13021991553"),
+    ]
+    readings = [(r.messages, r.value, r.action) for r in conversation.custom_readings()]
+    assert readings == [
+        (["13021991552"], "changes", "Revision 1 of 2 free: the design agent edits it"),
+        (["13021991553"], "approval", "Approved: the proof the buyer last saw goes to print"),
     ]

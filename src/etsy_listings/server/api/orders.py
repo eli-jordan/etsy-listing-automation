@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
-from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
+from etsy_listings.core.application.follow_ups.views import view
 from etsy_listings.core.application.orders import (
     buyer_replies,
     design_runs,
@@ -23,9 +23,16 @@ from etsy_listings.core.application.orders import (
     proofs,
     seller_actions,
 )
-from etsy_listings.core.application.orders.intake import intake_alert
+from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts.receipt import Phase, Receipt
+from etsy_listings.core.application.receipts.stages import (
+    Stage,
+    carried_on,
+    custom_stages,
+    follow_up_stages,
+)
+from etsy_listings.core.application.receipts.timeline import receipt_timeline
 from etsy_listings.core.application.style_references import style_reference_file
-from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.custom_listing import (
     PROOF_MODEL_COSTS,
@@ -33,6 +40,7 @@ from etsy_listings.core.config.custom_listing import (
     ProofMockup,
     QuestionType,
 )
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import (
     Event,
@@ -40,12 +48,11 @@ from etsy_listings.core.orders import (
     OrderMockup,
     OrderStore,
     Status,
-    Variant,
+    new_event,
     transitions,
 )
-from etsy_listings.core.orders.events import BuyerMessage
-from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.presentation import STAGES, Group, Presentation, Tone, present
+from etsy_listings.core.orders.events import Changed
+from etsy_listings.core.orders.presentation import Presentation, present
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunJob,
@@ -57,7 +64,7 @@ from etsy_listings.core.orders.runs import (
     order_thread,
     receipt_of,
 )
-from etsy_listings.core.orders.timeline import TimelineEntry, timeline
+from etsy_listings.core.orders.timeline import TimelineEntry
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -76,43 +83,6 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 _MISSING: Final = {404: "No such custom order"}
 _REFUSED: Final = {409: "The order's status forbids it"}
 _STREAM_ENDS: Final[frozenset[Status]] = frozenset({"closed", "cancelled"})
-_GROUP_ORDER: Final[dict[Group, int]] = {"needs_you": 0, "waiting": 1, "done": 2}
-
-
-class OrderRow(BaseModel):
-    """A row of the Custom orders page; the whole row opens the order."""
-
-    receipt: int
-    listing: str
-    ordered_at: datetime
-    buyer_first_name: str | None
-    variant: Variant
-    ship_by: datetime | None
-    answers: dict[str, str]
-    """For search by pet or name, and the row's photo."""
-    status: Status
-    label: str
-    tone: Tone
-    group: Group
-    next: str
-    """The Next column: the Next card's title."""
-    photo: str | None
-    """The row's picture under ``/images/``: the photo check's crop once there is one, else
-    the buyer's first photo."""
-
-
-class OrderList(BaseModel):
-    orders: list[OrderRow]
-    """Needs you, then Waiting, then Done; newest first in each."""
-    needs_you: int
-    """The nav badge."""
-    synced_at: datetime | None
-    """When the app last finished taking in receipts from Etsy."""
-    extension_alert: str | None
-    """The Chrome extension's last capture read nothing: Etsy's markup may have changed."""
-    intake_alert: str | None = None
-    """The last few order syncs with Etsy all failed, with the last one's error; the next sync
-    that works clears it."""
 
 
 class OrderRun(BaseModel):
@@ -187,11 +157,17 @@ class OrderPage(BaseModel):
     colour_slug: str
     """The ordered colour as mockup templates name their photos."""
     presentation: Presentation
-    stages: list[str]
+    phase: Phase
+    """``follow_ups`` once the order has shipped and its follow-up exists: the follow-ups' Next
+    card and steps carry on from its own."""
+    stages: list[Stage]
+    """The stepper: the order's own stages, then the follow-up's from Delivered on once the
+    follow-up owns the receipt."""
     timeline: list[OrderEvent]
     """The log as stored: the event stream's ``seq`` counts it."""
     entries: list[TimelineEntry]
-    """The timeline as the page shows it, oldest first."""
+    """The receipt's timeline as the page shows it, oldest first: the log, the follow-up and
+    the conversation, each message once."""
     change_request: str
     """The buyer's latest change request, which the Design editor's notes start from."""
     runs: list[OrderRun]
@@ -214,13 +190,26 @@ class OrderStreamEvent(Event):
 class OrderEventLog:
     """``events.jsonl`` as the blocking log ``sse.event_stream`` reads. Events are only
     appended and a torn last line is never counted, so a position names one event for good.
-    The log is done once the order is closed or cancelled; nothing it shows happens after."""
+    The log is done once the order is closed or cancelled; nothing it shows happens after.
+
+    The receipt's conversation grows beside it: each time it does, a silent ``changed`` frame
+    carrying the log's position tells the page to reload, and a reconnect reloads anyway."""
 
     POLL_SECONDS: Final = 0.2
 
     def __init__(self, store: OrderStore, receipt: int) -> None:
         self._store = store
         self._receipt = receipt
+        self._conversations = ConversationStore(store.workspace)
+        self._said = self._conversations.size(receipt)
+
+    def _conversation_grew(self, after: int) -> list[OrderStreamEvent]:
+        said = self._conversations.size(self._receipt)
+        if said == self._said:
+            return []
+        self._said = said
+        changed = new_event(Changed(what="conversation"), datetime.now(UTC))
+        return [OrderStreamEvent(seq=after, **changed.model_dump())]
 
     def wait_for_events(
         self, after: int, /, *, timeout: float
@@ -229,82 +218,14 @@ class OrderEventLog:
         while True:
             done = self._store.require(self._receipt).status in _STREAM_ENDS
             events = self._store.events(self._receipt)[after:]
-            if events or done or time.monotonic() >= end:
-                streamed = [
+            grew = [] if events else self._conversation_grew(after)
+            if events or grew or done or time.monotonic() >= end:
+                streamed = grew or [
                     OrderStreamEvent(seq=seq, **event.model_dump())
                     for seq, event in enumerate(events, start=after + 1)
                 ]
                 return streamed, done
             time.sleep(self.POLL_SECONDS)
-
-
-@router.get("")
-def list_orders(request: Request) -> OrderList:
-    workspace = app_state.workspace(request)
-    settings = workspace.capture_settings().custom_designs
-    rows: list[OrderRow] = []
-    currency = workspace.defaults.etsy.currency
-    for order in OrderStore(workspace).all():
-        shown = present(order, settings, shop_currency=currency)
-        rows.append(
-            OrderRow(
-                receipt=order.receipt,
-                listing=order.listing,
-                ordered_at=order.ordered_at,
-                buyer_first_name=order.buyer_first_name,
-                variant=order.variant,
-                ship_by=order.ship_by,
-                answers=order.answers,
-                status=order.status,
-                label=shown.label,
-                tone=shown.tone,
-                group=shown.group,
-                next=shown.next.title,
-                photo=_row_photo(workspace, order),
-            )
-        )
-    rows.sort(key=lambda row: row.ordered_at, reverse=True)
-    rows.sort(key=lambda row: _GROUP_ORDER[row.group])
-    return OrderList(
-        orders=rows,
-        needs_you=sum(row.group == "needs_you" for row in rows),
-        synced_at=app_state.scheduler(request).last_completed(RECEIPTS_JOB),
-        extension_alert=capture_alert(workspace),
-        intake_alert=intake_alert(workspace),
-    )
-
-
-@router.post(
-    "/sync",
-    responses=refusals(
-        {
-            502: "Taking in receipts failed; the server log says why",
-            503: "This server doesn't take in custom orders",
-        }
-    ),
-)
-def sync_orders(request: Request) -> OrderList:
-    """**Sync orders**: take in new receipts and cancellations from Etsy now, after any
-    hourly run already going, then list the orders."""
-    scheduler = app_state.scheduler(request)
-    if RECEIPTS_JOB not in scheduler.job_names:
-        raise HTTPException(status_code=503, detail="This server doesn't sync custom orders.")
-    if not scheduler.run_now(RECEIPTS_JOB):
-        raise HTTPException(
-            status_code=502, detail="The sync with Etsy didn't finish; the server log says why."
-        )
-    return list_orders(request)
-
-
-def _row_photo(workspace: Workspace, order: Order) -> str | None:
-    """None once retention deleted the photo folder, so the list asks for no deleted file."""
-    if order.buyer_data_deleted_at is not None:
-        return None
-    crop = f"{layout.ORDER_PHOTO_DIR}/{layout.ORDER_CROP_FILE}"
-    if (workspace.order_dir(order.receipt) / crop).is_file():
-        return crop
-    photos = (a for a in order.answers.values() if a.startswith(f"{layout.ORDER_PHOTO_DIR}/"))
-    return next(photos, None)
 
 
 @router.get("/{receipt}", responses=refusals(_MISSING))
@@ -548,9 +469,11 @@ def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
 def _page(store: OrderStore, receipt: int) -> OrderPage:
     order = store.require(receipt)
     workspace = store.workspace
+    found = receipts.load(workspace, receipt)
+    assert found is not None, "an order's receipt has its custom order"
     settings = workspace.capture_settings().custom_designs
     custom = _custom_listing(workspace, order.listing)
-    log = OrderLog(store.events(receipt))
+    presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
     return OrderPage(
         order=order,
         questions=[
@@ -559,23 +482,27 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         ],
         listing_mockup=custom.proof_mockup if custom else None,
         colour_slug=proofs.colour_slug(workspace, order.variant.colour),
-        presentation=present(order, settings, shop_currency=workspace.defaults.etsy.currency),
-        stages=list(STAGES),
-        timeline=[OrderEvent.model_validate(e.model_dump()) for e in log.events],
-        entries=timeline(order, log),
-        change_request=_change_request(log),
+        presentation=presentation,
+        phase=found.phase,
+        stages=_stages(workspace, found, order, presentation),
+        timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
+        entries=receipt_timeline(workspace, found),
+        change_request=buyer_replies.change_request(found.conversation),
         runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
         thread=order_thread(workspace, receipt),
         editor=_editor(workspace, order, custom, settings),
     )
 
 
-def _change_request(log: OrderLog) -> str:
-    """The buyer's latest message that reads as a change request."""
-    asked = [
-        m for m in log.of(BuyerMessage) if (r := log.reading(m)) and r.classification == "changes"
-    ]
-    return asked[-1].body.text if asked else ""
+def _stages(
+    workspace: Workspace, found: Receipt, order: Order, presentation: Presentation
+) -> list[Stage]:
+    own = custom_stages(order, presentation)
+    if found.phase != "follow_ups" or found.follow_up is None:
+        return own
+    settings = workspace.capture_settings().follow_ups
+    shown = view(workspace, found.follow_up, found.conversation, settings, _now())
+    return carried_on(own, follow_up_stages(found.follow_up, shown.progress))
 
 
 def _editor(

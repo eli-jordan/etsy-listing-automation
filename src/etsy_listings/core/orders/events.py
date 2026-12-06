@@ -12,13 +12,14 @@ from typing import ClassVar, Final, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
+from etsy_listings.core.conversations.model import CustomReading
 
-Classification = Literal["approval", "changes", "question", "note"]
-"""interactions, *Timeline*: Approval, Changes requested, Question, Note (no reply needed)."""
+Classification = CustomReading
+"""A buyer reply's reading in the custom order's vocabulary; the conversation keeps readings."""
 
-EventKind = Literal[
-    "order", "buyer_message", "seller_message", "app", "agent_run", "warning", "status", "changed"
-]
+EventKind = Literal["order", "app", "agent_run", "warning", "status", "changed"]
+"""The buyer's messages, the seller's and how each reply reads are the receipt's conversation's,
+not the log's (ADR-0069)."""
 """``changed`` is silent: it tells the order's other open pages to reload (the mockup was
 nudged, or a running design run's thread was found) and the timeline never shows it."""
 
@@ -47,34 +48,6 @@ class OrderPlaced(EventBody):
     size: str | None = None
     photos: int | None = None
     answers: dict[str, str] | None = None
-
-
-class BuyerMessage(EventBody):
-    """A message the buyer wrote on Etsy: one the extension captured (``message_id``), or the
-    note they left at checkout."""
-
-    kind: ClassVar[EventKind] = "buyer_message"
-    text: str = ""
-    message_id: str | None = None
-    attachments: list[str] = []
-    """Etsy's image URLs for the photos the message carries."""
-    at_checkout: bool = False
-    classification: Classification | None = None
-    """Lines that recorded their reading on the message itself carry it here."""
-    action: str | None = None
-
-
-class SellerMessage(EventBody):
-    """A message the seller sent on Etsy, as the extension saw it go."""
-
-    kind: ClassVar[EventKind] = "seller_message"
-    text: str = ""
-    message_id: str | None = None
-    message: BuyerMessageKind | None = None
-    """The template the panel filled; ``None`` for the seller's own words."""
-    proof: int | None = None
-    """``n`` of the ``proofs/<n>/`` a sent proof recorded."""
-    versions: list[str] = []
 
 
 class AgentRunStep(EventBody):
@@ -122,10 +95,11 @@ class StatusChanged(EventBody):
 class Changed(EventBody):
     """Silent: the order's other open pages reload, and the timeline hides it. ``mockup`` when
     the seller nudged the mockup; ``run`` when a running design run's agent thread was found,
-    so **Open agent session** shows while it goes."""
+    so **Open agent session** shows while it goes. ``conversation`` is never written: the
+    order's event stream sends it when the receipt's conversation grows."""
 
     kind: ClassVar[EventKind] = "changed"
-    what: Literal["mockup", "run"]
+    what: Literal["mockup", "run", "conversation"]
     run: str | None = None
     """The design run whose thread was found (``run``)."""
 
@@ -148,29 +122,6 @@ class Drafted(EventBody):
     title: str
     detail: str
     text: str | None = None
-
-
-class ReplyRead(EventBody):
-    """A classify run's reading of the buyer messages it names by Etsy message id."""
-
-    kind: ClassVar[EventKind] = "app"
-    classified: list[str]
-    classification: Classification
-    summary: str | None = None
-    action: str = ""
-    change_notes: str | None = None
-    """A change request's notes, which its edit (or **Make it anyway**) works from."""
-
-
-class ReplyReclassified(EventBody):
-    """*Not right?*: the seller's reading of one buyer message, named by its event id."""
-
-    kind: ClassVar[EventKind] = "app"
-    reclassified: str
-    classification: Classification
-    previous: Classification | None = None
-    note: str = ""
-    change_notes: str | None = None
 
 
 class AttachmentSaved(EventBody):
@@ -217,8 +168,6 @@ class Unreadable(EventBody):
 
 _BY_KIND: Final[dict[str, type[EventBody]]] = {
     "order": OrderPlaced,
-    "buyer_message": BuyerMessage,
-    "seller_message": SellerMessage,
     "agent_run": AgentRunStep,
     "warning": Warned,
     "status": StatusChanged,
@@ -227,8 +176,6 @@ _BY_KIND: Final[dict[str, type[EventBody]]] = {
 _APP_BY_KEY: Final[tuple[tuple[str, type[EventBody]], ...]] = (
     ("step", RunProgress),
     ("drafted", Drafted),
-    ("classified", ReplyRead),
-    ("reclassified", ReplyReclassified),
     ("photo", AttachmentSaved),
 )
 """An ``app`` line is told apart by the key only its variant writes."""

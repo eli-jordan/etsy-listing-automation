@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "ActionBody": {
+        "properties": {
+          "rating": {
+            "default": 5,
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Rating",
+            "type": "integer"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "title": "ActionBody",
+        "type": "object"
+      },
       "ActionDTO": {
         "properties": {
           "description": {
@@ -36,6 +54,56 @@
           "missing_outputs"
         ],
         "title": "ActionDTO",
+        "type": "object"
+      },
+      "ActionDone": {
+        "properties": {
+          "ran": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ran",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "ran"
+        ],
+        "title": "ActionDone",
+        "type": "object"
+      },
+      "AgentReadingBody": {
+        "properties": {
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "title": "Note",
+            "type": "string"
+          },
+          "reading": {
+            "enum": [
+              "happy",
+              "unhappy",
+              "question",
+              "unclear"
+            ],
+            "title": "Reading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "reading"
+        ],
+        "title": "AgentReadingBody",
         "type": "object"
       },
       "AgentThread": {
@@ -2423,6 +2491,11 @@
           "size": {
             "title": "Size",
             "type": "string"
+          },
+          "skip_design": {
+            "default": false,
+            "title": "Skip Design",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2632,7 +2705,7 @@
       },
       "BuyerReading": {
         "additionalProperties": false,
-        "description": "How a buyer message reads now: the seller's last *Not right?*, else the classify run's\nreading.",
+        "description": "How a buyer message reads now in the custom order's vocabulary: the seller's last\n*Not right?*, else the classify run's reading.",
         "properties": {
           "action": {
             "anyOf": [
@@ -2844,6 +2917,18 @@
       },
       "CapturedMessages": {
         "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The conversation's id in its ``/messages/<id>`` address, which a phone opens in the\nSell on Etsy app.",
+            "title": "Conversation Id"
+          },
           "messages": {
             "items": {
               "$ref": "#/components/schemas/CapturedMessage"
@@ -3425,6 +3510,17 @@
             "title": "Buyer",
             "type": "string"
           },
+          "follow_up": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follow Up"
+          },
           "last_at": {
             "format": "date-time",
             "title": "Last At",
@@ -3466,6 +3562,21 @@
               }
             ]
           },
+          "phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "custom",
+                  "follow_ups"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
           "place": {
             "title": "Place",
             "type": "string"
@@ -3487,7 +3598,9 @@
           "last_message",
           "last_sender",
           "last_at",
-          "order"
+          "order",
+          "phase",
+          "follow_up"
         ],
         "title": "ConversationSummary",
         "type": "object"
@@ -3957,6 +4070,39 @@
         "title": "Deadlines",
         "type": "object"
       },
+      "DeliveredMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "after_days": {
+            "default": 1,
+            "description": "Days after delivery before the check-in is offered, so the buyer has tried it on.",
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "After Days",
+            "type": "integer"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ``common-copy/`` file its text comes from; ``None`` uses\n``common-copy/follow_up_messages/<kind>.md``.",
+            "title": "Ref"
+          },
+          "send": {
+            "default": true,
+            "description": "Off, the message is never offered.",
+            "title": "Send",
+            "type": "boolean"
+          }
+        },
+        "title": "DeliveredMessage",
+        "type": "object"
+      },
       "DescriptionConfig": {
         "additionalProperties": false,
         "properties": {
@@ -4138,7 +4284,7 @@
             "type": "string"
           },
           "message": {
-            "description": "The buyer message's event id, as the timeline names it.",
+            "description": "The buyer message's id, as the timeline and `design context` name it.",
             "minLength": 1,
             "title": "Message",
             "type": "string"
@@ -5638,7 +5784,7 @@
       "ExtensionNeedsYou": {
         "properties": {
           "orders": {
-            "description": "The Custom orders page's *Needs you* group, in its order: newest first.",
+            "description": "The Custom orders page's *Needs you* group, in its order: newest first; then the\nfollow-ups to send and the replies that need the seller, oldest first.",
             "items": {
               "$ref": "#/components/schemas/NeedsYouOrder"
             },
@@ -5725,31 +5871,39 @@
             "type": "string"
           },
           "status": {
-            "enum": [
-              "paid",
-              "photo_check",
-              "needs_photo",
-              "generating",
-              "awaiting_review",
-              "proof_ready",
-              "proof_sent",
-              "changes_requested",
-              "question",
-              "awaiting_seller",
-              "extra_revision_requested",
-              "silent",
-              "reminder_sent",
-              "approved",
-              "finishing",
-              "on_hold_in_printify",
-              "in_production",
-              "shipped",
-              "closed",
-              "cancelled",
-              "blocked"
+            "anyOf": [
+              {
+                "enum": [
+                  "paid",
+                  "photo_check",
+                  "needs_photo",
+                  "generating",
+                  "awaiting_review",
+                  "proof_ready",
+                  "proof_sent",
+                  "changes_requested",
+                  "question",
+                  "awaiting_seller",
+                  "extra_revision_requested",
+                  "silent",
+                  "reminder_sent",
+                  "approved",
+                  "finishing",
+                  "on_hold_in_printify",
+                  "in_production",
+                  "shipped",
+                  "closed",
+                  "cancelled",
+                  "blocked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Status",
-            "type": "string"
+            "description": "``None`` for an order the app only follows up, which is no custom order.",
+            "title": "Status"
           }
         },
         "required": [
@@ -5815,56 +5969,6 @@
         "title": "FieldChangeDTO",
         "type": "object"
       },
-      "FileCreate": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "kind": {
-            "enum": [
-              "proof",
-              "revised-proof",
-              "extra-revised-proof",
-              "extra-revision-price",
-              "photo-request",
-              "reminder",
-              "printing-notice"
-            ],
-            "title": "Kind",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "body"
-        ],
-        "title": "FileCreate",
-        "type": "object"
-      },
-      "FileSave": {
-        "properties": {
-          "body": {
-            "title": "Body",
-            "type": "string"
-          },
-          "ref": {
-            "title": "Ref",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "ref",
-          "revision",
-          "body"
-        ],
-        "title": "FileSave",
-        "type": "object"
-      },
       "FilledSegment": {
         "properties": {
           "placeholder": {
@@ -5888,6 +5992,766 @@
           "placeholder"
         ],
         "title": "FilledSegment",
+        "type": "object"
+      },
+      "FollowUpItem": {
+        "properties": {
+          "listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "variant": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
+          }
+        },
+        "required": [
+          "title",
+          "variant",
+          "quantity",
+          "listing"
+        ],
+        "title": "FollowUpItem",
+        "type": "object"
+      },
+      "FollowUpKindBody": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "shipped",
+              "delivered",
+              "review-request"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "FollowUpKindBody",
+        "type": "object"
+      },
+      "FollowUpMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ``common-copy/`` file its text comes from; ``None`` uses\n``common-copy/follow_up_messages/<kind>.md``.",
+            "title": "Ref"
+          },
+          "send": {
+            "default": true,
+            "description": "Off, the message is never offered.",
+            "title": "Send",
+            "type": "boolean"
+          }
+        },
+        "title": "FollowUpMessage",
+        "type": "object"
+      },
+      "FollowUpMessages": {
+        "description": "What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section:\nthe packaged defaults and the common-copy files the messages can use.",
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpTemplateFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "placeholders": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpPlaceholder"
+            },
+            "title": "Placeholders",
+            "type": "array"
+          },
+          "templates": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpTemplate"
+            },
+            "title": "Templates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "templates",
+          "files",
+          "placeholders"
+        ],
+        "title": "FollowUpMessages",
+        "type": "object"
+      },
+      "FollowUpParcel": {
+        "properties": {
+          "carrier": {
+            "title": "Carrier",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "number",
+          "carrier",
+          "url"
+        ],
+        "title": "FollowUpParcel",
+        "type": "object"
+      },
+      "FollowUpPlaceholder": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "label"
+        ],
+        "title": "FollowUpPlaceholder",
+        "type": "object"
+      },
+      "FollowUpPreviewBody": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "FollowUpPreviewBody",
+        "type": "object"
+      },
+      "FollowUpReply": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "read_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ai",
+                  "seller"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read By"
+          },
+          "read_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Error"
+          },
+          "reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "happy",
+                  "unhappy",
+                  "question",
+                  "unclear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reading"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "at",
+          "reading",
+          "read_by",
+          "note",
+          "read_error"
+        ],
+        "title": "FollowUpReply",
+        "type": "object"
+      },
+      "FollowUpReview": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "required": [
+          "rating",
+          "text",
+          "at"
+        ],
+        "title": "FollowUpReview",
+        "type": "object"
+      },
+      "FollowUpRow": {
+        "description": "One order's follow-ups, as its order page shows them.",
+        "properties": {
+          "buyer_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer First Name"
+          },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "due_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Since"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/TimelineEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          },
+          "group": {
+            "enum": [
+              "needs_you",
+              "waiting",
+              "done"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "next": {
+            "title": "Next",
+            "type": "string"
+          },
+          "ordered_at": {
+            "format": "date-time",
+            "title": "Ordered At",
+            "type": "string"
+          },
+          "parcels": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpParcel"
+            },
+            "title": "Parcels",
+            "type": "array"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "reply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpReply"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reply_action": {
+            "anyOf": [
+              {
+                "const": "read",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Action"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FollowUpReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ship_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
+          },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "standing": {
+            "enum": [
+              "due",
+              "reply_to_read",
+              "waiting_to_ship",
+              "on_the_way",
+              "check_in_scheduled",
+              "waiting_for_reply",
+              "reading",
+              "reviewed",
+              "review_requested",
+              "happy",
+              "handled",
+              "delivered",
+              "cancelled",
+              "closed",
+              "no_reply",
+              "no_delivery"
+            ],
+            "title": "Standing",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/FollowUpStep"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "thread_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Link"
+          },
+          "tone": {
+            "enum": [
+              "accent",
+              "ok",
+              "warn",
+              "error",
+              "neutral",
+              "busy"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receipt",
+          "buyer_first_name",
+          "product",
+          "items",
+          "ordered_at",
+          "ship_by",
+          "shipped_at",
+          "delivered_at",
+          "parcels",
+          "custom",
+          "conversation_id",
+          "standing",
+          "group",
+          "label",
+          "tone",
+          "next",
+          "due",
+          "due_since",
+          "message",
+          "reply",
+          "reply_action",
+          "review",
+          "steps",
+          "stages",
+          "entries",
+          "thread_link"
+        ],
+        "title": "FollowUpRow",
+        "type": "object"
+      },
+      "FollowUpStep": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "kind": {
+            "enum": [
+              "shipped",
+              "delivered",
+              "review-request"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "seller",
+                  "late",
+                  "off",
+                  "arrived_first",
+                  "reviewed_first",
+                  "not_happy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "now",
+              "skipped",
+              "todo"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "state",
+          "note",
+          "at",
+          "skipped"
+        ],
+        "title": "FollowUpStep",
+        "type": "object"
+      },
+      "FollowUpTemplate": {
+        "description": "One message's packaged default, which its shop-default file starts as.",
+        "properties": {
+          "default_ref": {
+            "title": "Default Ref",
+            "type": "string"
+          },
+          "default_text": {
+            "title": "Default Text",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "shipped",
+              "delivered",
+              "review-request"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "default_ref",
+          "default_text"
+        ],
+        "title": "FollowUpTemplate",
+        "type": "object"
+      },
+      "FollowUpTemplateFile": {
+        "description": "A common-copy file a follow-up can take its text from.",
+        "properties": {
+          "kinds": {
+            "items": {
+              "enum": [
+                "shipped",
+                "delivered",
+                "review-request"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "title",
+          "summary",
+          "kinds",
+          "text",
+          "revision"
+        ],
+        "title": "FollowUpTemplateFile",
+        "type": "object"
+      },
+      "FollowUpsSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "delivered": {
+            "$ref": "#/components/schemas/DeliveredMessage"
+          },
+          "review_request": {
+            "$ref": "#/components/schemas/FollowUpMessage"
+          },
+          "shipped": {
+            "$ref": "#/components/schemas/FollowUpMessage"
+          },
+          "signature": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "``{signature}``: the name the messages are signed with. Empty, its line is left out.",
+            "title": "Signature"
+          }
+        },
+        "title": "FollowUpsSettings",
         "type": "object"
       },
       "GarmentProfileSummary": {
@@ -8369,6 +9233,35 @@
             "title": "Label",
             "type": "string"
           },
+          "message": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A follow-up due: the popup opens the order with it handed off.",
+            "title": "Message"
+          },
           "receipt": {
             "title": "Receipt",
             "type": "integer"
@@ -8787,8 +9680,6 @@
           "kind": {
             "enum": [
               "order",
-              "buyer_message",
-              "seller_message",
               "app",
               "agent_run",
               "warning",
@@ -8813,6 +9704,92 @@
           "kind"
         ],
         "title": "OrderEvent",
+        "type": "object"
+      },
+      "OrderFollowUp": {
+        "description": "Where the row's follow-ups stand, and what its **Send** needs.",
+        "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "due": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "reply_action": {
+            "anyOf": [
+              {
+                "const": "read",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Action"
+          },
+          "standing": {
+            "enum": [
+              "due",
+              "reply_to_read",
+              "waiting_to_ship",
+              "on_the_way",
+              "check_in_scheduled",
+              "waiting_for_reply",
+              "reading",
+              "reviewed",
+              "review_requested",
+              "happy",
+              "handled",
+              "delivered",
+              "cancelled",
+              "closed",
+              "no_reply",
+              "no_delivery"
+            ],
+            "title": "Standing",
+            "type": "string"
+          }
+        },
+        "required": [
+          "standing",
+          "due",
+          "message",
+          "conversation_id",
+          "reply_action"
+        ],
+        "title": "OrderFollowUp",
         "type": "object"
       },
       "OrderList": {
@@ -8849,6 +9826,17 @@
             },
             "title": "Orders",
             "type": "array"
+          },
+          "sync_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sync Error"
           },
           "synced_at": {
             "anyOf": [
@@ -8936,6 +9924,14 @@
           "order": {
             "$ref": "#/components/schemas/Order"
           },
+          "phase": {
+            "enum": [
+              "custom",
+              "follow_ups"
+            ],
+            "title": "Phase",
+            "type": "string"
+          },
           "presentation": {
             "$ref": "#/components/schemas/Presentation"
           },
@@ -8955,7 +9951,7 @@
           },
           "stages": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Stage"
             },
             "title": "Stages",
             "type": "array"
@@ -8984,6 +9980,7 @@
           "listing_mockup",
           "colour_slug",
           "presentation",
+          "phase",
           "stages",
           "timeline",
           "entries",
@@ -9025,12 +10022,23 @@
         "type": "object"
       },
       "OrderRow": {
-        "description": "A row of the Custom orders page; the whole row opens the order.",
+        "description": "A row of the Orders page; the whole row opens the order.",
         "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NextAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "answers": {
             "additionalProperties": {
               "type": "string"
             },
+            "default": {},
             "title": "Answers",
             "type": "object"
           },
@@ -9044,6 +10052,31 @@
               }
             ],
             "title": "Buyer First Name"
+          },
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "design": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Design"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderFollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "group": {
             "enum": [
@@ -9066,9 +10099,28 @@
             "title": "Next",
             "type": "string"
           },
+          "next_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Body"
+          },
           "ordered_at": {
             "format": "date-time",
             "title": "Ordered At",
+            "type": "string"
+          },
+          "phase": {
+            "enum": [
+              "custom",
+              "follow_ups"
+            ],
+            "title": "Phase",
             "type": "string"
           },
           "photo": {
@@ -9099,31 +10151,38 @@
             "title": "Ship By"
           },
           "status": {
-            "enum": [
-              "paid",
-              "photo_check",
-              "needs_photo",
-              "generating",
-              "awaiting_review",
-              "proof_ready",
-              "proof_sent",
-              "changes_requested",
-              "question",
-              "awaiting_seller",
-              "extra_revision_requested",
-              "silent",
-              "reminder_sent",
-              "approved",
-              "finishing",
-              "on_hold_in_printify",
-              "in_production",
-              "shipped",
-              "closed",
-              "cancelled",
-              "blocked"
+            "anyOf": [
+              {
+                "enum": [
+                  "paid",
+                  "photo_check",
+                  "needs_photo",
+                  "generating",
+                  "awaiting_review",
+                  "proof_ready",
+                  "proof_sent",
+                  "changes_requested",
+                  "question",
+                  "awaiting_seller",
+                  "extra_revision_requested",
+                  "silent",
+                  "reminder_sent",
+                  "approved",
+                  "finishing",
+                  "on_hold_in_printify",
+                  "in_production",
+                  "shipped",
+                  "closed",
+                  "cancelled",
+                  "blocked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Status",
-            "type": "string"
+            "title": "Status"
           },
           "tone": {
             "enum": [
@@ -9138,23 +10197,34 @@
             "type": "string"
           },
           "variant": {
-            "$ref": "#/components/schemas/Variant"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variant"
           }
         },
         "required": [
           "receipt",
+          "custom",
+          "phase",
           "listing",
           "ordered_at",
           "buyer_first_name",
           "variant",
           "ship_by",
-          "answers",
           "status",
           "label",
           "tone",
           "group",
           "next",
-          "photo"
+          "photo",
+          "design",
+          "follow_up"
         ],
         "title": "OrderRow",
         "type": "object"
@@ -9355,17 +10425,29 @@
       "PanelMessage": {
         "properties": {
           "kind": {
-            "enum": [
-              "proof",
-              "revised-proof",
-              "extra-revised-proof",
-              "extra-revision-price",
-              "photo-request",
-              "reminder",
-              "printing-notice"
+            "anyOf": [
+              {
+                "enum": [
+                  "proof",
+                  "revised-proof",
+                  "extra-revised-proof",
+                  "extra-revision-price",
+                  "photo-request",
+                  "reminder",
+                  "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "shipped",
+                  "delivered",
+                  "review-request"
+                ],
+                "type": "string"
+              }
             ],
-            "title": "Kind",
-            "type": "string"
+            "title": "Kind"
           },
           "text": {
             "title": "Text",
@@ -9395,6 +10477,21 @@
           "classification": {
             "anyOf": [
               {
+                "enum": [
+                  "approval",
+                  "changes",
+                  "question",
+                  "note"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "happy",
+                  "unhappy",
+                  "question",
+                  "unclear"
+                ],
                 "type": "string"
               },
               {
@@ -11332,6 +12429,25 @@
         "title": "Purchased",
         "type": "object"
       },
+      "ReadingBody": {
+        "properties": {
+          "reading": {
+            "enum": [
+              "happy",
+              "unhappy",
+              "question",
+              "unclear"
+            ],
+            "title": "Reading",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reading"
+        ],
+        "title": "ReadingBody",
+        "type": "object"
+      },
       "ReclassifyRequest": {
         "properties": {
           "classification": {
@@ -12681,31 +13797,38 @@
             "title": "Proof"
           },
           "status": {
-            "enum": [
-              "paid",
-              "photo_check",
-              "needs_photo",
-              "generating",
-              "awaiting_review",
-              "proof_ready",
-              "proof_sent",
-              "changes_requested",
-              "question",
-              "awaiting_seller",
-              "extra_revision_requested",
-              "silent",
-              "reminder_sent",
-              "approved",
-              "finishing",
-              "on_hold_in_printify",
-              "in_production",
-              "shipped",
-              "closed",
-              "cancelled",
-              "blocked"
+            "anyOf": [
+              {
+                "enum": [
+                  "paid",
+                  "photo_check",
+                  "needs_photo",
+                  "generating",
+                  "awaiting_review",
+                  "proof_ready",
+                  "proof_sent",
+                  "changes_requested",
+                  "question",
+                  "awaiting_seller",
+                  "extra_revision_requested",
+                  "silent",
+                  "reminder_sent",
+                  "approved",
+                  "finishing",
+                  "on_hold_in_printify",
+                  "in_production",
+                  "shipped",
+                  "closed",
+                  "cancelled",
+                  "blocked"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Status",
-            "type": "string"
+            "title": "Status"
           }
         },
         "required": [
@@ -12716,8 +13839,9 @@
         "title": "Sent",
         "type": "object"
       },
-      "SentMessage": {
+      "SentReport": {
         "additionalProperties": false,
+        "description": "A message the extension saw the seller send.",
         "properties": {
           "at": {
             "anyOf": [
@@ -12742,6 +13866,14 @@
                   "photo-request",
                   "reminder",
                   "printing-notice"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "shipped",
+                  "delivered",
+                  "review-request"
                 ],
                 "type": "string"
               },
@@ -12771,7 +13903,7 @@
           "kind",
           "text"
         ],
-        "title": "SentMessage",
+        "title": "SentReport",
         "type": "object"
       },
       "SeoProposalSnapshot": {
@@ -13316,6 +14448,37 @@
         "title": "ShopSettingsResponse",
         "type": "object"
       },
+      "SimAction": {
+        "properties": {
+          "action": {
+            "enum": [
+              "approve",
+              "ship",
+              "deliver",
+              "review",
+              "cancel",
+              "skip-wait"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "hint": {
+            "title": "Hint",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "label",
+          "hint"
+        ],
+        "title": "SimAction",
+        "type": "object"
+      },
       "SimFile": {
         "properties": {
           "name": {
@@ -13334,8 +14497,30 @@
         "title": "SimFile",
         "type": "object"
       },
+      "SimFollowUp": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "next": {
+            "title": "Next",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "next"
+        ],
+        "title": "SimFollowUp",
+        "type": "object"
+      },
       "SimListing": {
         "properties": {
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -13362,6 +14547,7 @@
         "required": [
           "name",
           "title",
+          "custom",
           "variants",
           "questions"
         ],
@@ -13407,6 +14593,55 @@
           "files"
         ],
         "title": "SimMessageOut",
+        "type": "object"
+      },
+      "SimOrderControls": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/SimAction"
+            },
+            "title": "Actions",
+            "type": "array"
+          },
+          "custom": {
+            "title": "Custom",
+            "type": "boolean"
+          },
+          "etsy": {
+            "title": "Etsy",
+            "type": "string"
+          },
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimFollowUp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "printify": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify"
+          }
+        },
+        "required": [
+          "custom",
+          "printify",
+          "etsy",
+          "follow_up",
+          "actions"
+        ],
+        "title": "SimOrderControls",
         "type": "object"
       },
       "SimQuestion": {
@@ -13697,6 +14932,32 @@
           "renderer"
         ],
         "title": "SingleTemplate",
+        "type": "object"
+      },
+      "Stage": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "now",
+              "warn",
+              "todo",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ],
+        "title": "Stage",
         "type": "object"
       },
       "StageAppliedEvent": {
@@ -14907,6 +16168,34 @@
               }
             ]
           },
+          "reply_reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "happy",
+                  "unhappy",
+                  "question",
+                  "unclear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Reading"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          },
           "title": {
             "anyOf": [
               {
@@ -15367,6 +16656,19 @@
             "description": "Part of the section; only the leaves it changes are written.",
             "title": "Custom Designs"
           },
+          "follow_ups": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Part of the section; only the leaves it changes are written.",
+            "title": "Follow Ups"
+          },
           "providers": {
             "anyOf": [
               {
@@ -15496,6 +16798,10 @@
             "title": "Default Weights",
             "type": "object"
           },
+          "follow_ups": {
+            "$ref": "#/components/schemas/FollowUpsSettings",
+            "description": "The Follow-ups page's Messages tab: each message on or off, its text and the signature."
+          },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/AiProviderSettings"
@@ -15539,6 +16845,7 @@
           "step_limit_minutes",
           "run_limit_minutes",
           "custom_designs",
+          "follow_ups",
           "custom_processing"
         ],
         "title": "WorkspaceSettingsResponse",
@@ -15570,6 +16877,102 @@
           "storage_id"
         ],
         "title": "WorkspaceSummary",
+        "type": "object"
+      },
+      "etsy_listings__server__api__follow_ups__FileCreate": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "shipped",
+              "delivered",
+              "review-request"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "FileCreate",
+        "type": "object"
+      },
+      "etsy_listings__server__api__follow_ups__FileSave": {
+        "properties": {
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "text",
+          "revision"
+        ],
+        "title": "FileSave",
+        "type": "object"
+      },
+      "etsy_listings__server__api__listing_messages__FileCreate": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "proof",
+              "revised-proof",
+              "extra-revised-proof",
+              "extra-revision-price",
+              "photo-request",
+              "reminder",
+              "printing-notice"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "body"
+        ],
+        "title": "FileCreate",
+        "type": "object"
+      },
+      "etsy_listings__server__api__listing_messages__FileSave": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "revision",
+          "body"
+        ],
+        "title": "FileSave",
         "type": "object"
       }
     }
@@ -16193,7 +17596,7 @@
     },
     "/api/app-config": {
       "get": {
-        "description": "What the web UI needs to know about the server it runs on.",
+        "description": "What the web UI needs to know about the server it runs on. A simulator's Etsy links\npoint at the address the page was opened on, so a phone on the network follows them.",
         "operationId": "app_config_api_app_config_get",
         "responses": {
           "200": {
@@ -18437,7 +19840,7 @@
     },
     "/api/extension/messages": {
       "post": {
-        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id; new\nbuyer messages on an order waiting on the buyer queue a classify run.",
+        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id. The\ncustom order's log keeps them all; a new buyer reply is classified by a custom order\nbefore it ships, and read by the follow-up after.",
         "operationId": "capture_messages_api_extension_messages_post",
         "parameters": [
           {
@@ -18486,7 +19889,7 @@
                 }
               }
             },
-            "description": "No custom order with that receipt"
+            "description": "No custom order or follow-up with that receipt"
           },
           "409": {
             "content": {
@@ -18517,7 +19920,7 @@
     },
     "/api/extension/needs-you": {
       "get": {
-        "description": "The orders waiting on the seller, newest first: the Custom orders page's *Needs you*\ngroup, for the toolbar popup's *Waiting on you* list.",
+        "description": "The orders waiting on the seller, for the toolbar popup's *Waiting on you* list: each\nas the Orders page's *Needs you* group lists it.",
         "operationId": "extension_needs_you_api_extension_needs_you_get",
         "parameters": [
           {
@@ -18577,7 +19980,7 @@
     },
     "/api/extension/orders/{receipt}": {
       "get": {
-        "description": "The panel's state for the order: the filled message, the proof's images and the\nbuyer's latest reply. ``message`` is the kind the order page's send button handed off.",
+        "description": "The panel's state for the order: the filled message, the proof's images and the\nbuyer's latest reply. ``message`` is the kind a send button handed off. The custom order\nshows until it ships and the follow-up from then on, unless the hand-off is the other's.",
         "operationId": "extension_order_api_extension_orders__receipt__get",
         "parameters": [
           {
@@ -18604,6 +20007,14 @@
                     "photo-request",
                     "reminder",
                     "printing-notice"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "shipped",
+                    "delivered",
+                    "review-request"
                   ],
                   "type": "string"
                 },
@@ -18650,7 +20061,7 @@
                 }
               }
             },
-            "description": "No custom order with that receipt"
+            "description": "No custom order or follow-up with that receipt"
           },
           "409": {
             "content": {
@@ -18681,7 +20092,7 @@
     },
     "/api/extension/sent": {
       "post": {
-        "description": "The seller pressed Send on Etsy: a proof moves the order to Proof sent and starts the\nreply clock, a reminder or an answer moves it on, anything else is logged. A message the\norder's status doesn't take is logged with a warning.",
+        "description": "The seller pressed Send on Etsy: a follow-up is marked sent; on a custom order a proof\nmoves it to Proof sent and starts the reply clock, a reminder or an answer moves it on,\nanything else is logged. A message the order's status doesn't take is logged with a\nwarning.",
         "operationId": "message_sent_api_extension_sent_post",
         "parameters": [
           {
@@ -18705,7 +20116,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SentMessage"
+                "$ref": "#/components/schemas/SentReport"
               }
             }
           },
@@ -18730,7 +20141,7 @@
                 }
               }
             },
-            "description": "No custom order with that receipt"
+            "description": "No custom order or follow-up with that receipt"
           },
           "409": {
             "content": {
@@ -18778,6 +20189,537 @@
         "summary": "Extension Version",
         "tags": [
           "extension"
+        ]
+      }
+    },
+    "/api/follow-ups/files": {
+      "post": {
+        "description": "A new common-copy file for the message, holding ``text``; choosing it is a settings\nchange.",
+        "operationId": "create_follow_up_file_api_follow_ups_files_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/etsy_listings__server__api__follow_ups__FileCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTemplateFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Create Follow Up File",
+        "tags": [
+          "follow-ups"
+        ]
+      },
+      "put": {
+        "description": "A follow-up file's text, its front matter kept.",
+        "operationId": "save_follow_up_file_api_follow_ups_files_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/etsy_listings__server__api__follow_ups__FileSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTemplateFile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such file"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Changed on disk since it was read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Save Follow Up File",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/messages": {
+      "get": {
+        "operationId": "follow_up_messages_api_follow_ups_messages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpMessages"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Follow Up Messages",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/messages/preview": {
+      "post": {
+        "description": "``text`` filled for a sample order, signed as ``settings.yaml`` says, by the rule drafts\nuse: a line whose placeholder is empty is left out.",
+        "operationId": "preview_follow_up_message_api_follow_ups_messages_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A placeholder no follow-up fills"
+          }
+        },
+        "summary": "Preview Follow Up Message",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/{receipt}": {
+      "get": {
+        "operationId": "get_follow_up_api_follow_ups__receipt__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The app doesn't follow up that order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Follow Up",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/{receipt}/agent-reading": {
+      "post": {
+        "description": "A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``.",
+        "operationId": "agent_reading_api_follow_ups__receipt__agent_reading_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentReadingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The app doesn't follow up that order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Agent Reading",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/{receipt}/reading": {
+      "post": {
+        "description": "The seller's reading of the buyer's reply: *happy* queues the review request, and any\nother closes the order.",
+        "operationId": "read_as_api_follow_ups__receipt__reading_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The app doesn't follow up that order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Read As",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/{receipt}/sent": {
+      "post": {
+        "description": "**Mark as sent**: the seller sent it some other way than through the extension. The\ntimeline keeps the message as drafted now, until the extension reads it on Etsy.",
+        "operationId": "mark_sent_api_follow_ups__receipt__sent_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpKindBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The app doesn't follow up that order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Sent",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/{receipt}/skip": {
+      "post": {
+        "operationId": "skip_api_follow_ups__receipt__skip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpKindBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The app doesn't follow up that order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Skip",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/{receipt}/unskip": {
+      "post": {
+        "description": "Undo a skip.",
+        "operationId": "unskip_api_follow_ups__receipt__unskip_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpKindBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The app doesn't follow up that order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unskip",
+        "tags": [
+          "follow-ups"
         ]
       }
     },
@@ -20058,7 +22000,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FileCreate"
+                "$ref": "#/components/schemas/etsy_listings__server__api__listing_messages__FileCreate"
               }
             }
           },
@@ -20131,7 +22073,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FileSave"
+                "$ref": "#/components/schemas/etsy_listings__server__api__listing_messages__FileSave"
               }
             }
           },
@@ -21699,7 +23641,7 @@
     },
     "/api/orders/sync": {
       "post": {
-        "description": "**Sync orders**: take in new receipts and cancellations from Etsy now, after any\nhourly run already going, then list the orders.",
+        "description": "**Sync orders**: take in new custom orders, shipments, deliveries and reviews now,\nafter any hourly run already going, then list the orders.",
         "operationId": "sync_orders_api_orders_sync_post",
         "responses": {
           "200": {
@@ -21720,7 +23662,7 @@
                 }
               }
             },
-            "description": "Taking in receipts failed; the server log says why"
+            "description": "Reading orders from Etsy failed; the server log says why"
           },
           "503": {
             "content": {
@@ -21730,7 +23672,7 @@
                 }
               }
             },
-            "description": "This server doesn't take in custom orders"
+            "description": "This server doesn't read orders"
           }
         },
         "summary": "Sync Orders",
@@ -23904,7 +25846,7 @@
     },
     "/api/simulator/listings": {
       "get": {
-        "description": "The deployed custom listings a fake buyer can buy.",
+        "description": "The deployed listings a fake buyer can buy, custom and stock.",
         "operationId": "listings_api_simulator_listings_get",
         "responses": {
           "200": {
@@ -23938,9 +25880,148 @@
         ]
       }
     },
+    "/api/simulator/orders/{receipt}": {
+      "get": {
+        "description": "What the tester can do to the order now.",
+        "operationId": "get_controls_api_simulator_orders__receipt__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimOrderControls"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Get Controls",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
+    "/api/simulator/orders/{receipt}/{action}": {
+      "post": {
+        "operationId": "act_api_simulator_orders__receipt___action__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "enum": [
+                "approve",
+                "ship",
+                "deliver",
+                "review",
+                "cancel",
+                "skip-wait"
+              ],
+              "title": "Action",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ActionBody"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActionDone"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Not a simulator, or no such order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Act",
+        "tags": [
+          "simulator"
+        ]
+      }
+    },
     "/api/simulator/purchases": {
       "post": {
-        "description": "A fake buyer checks out: a paid receipt in the fake Etsy, then intake at once, which\nstarts the order's photo check.",
+        "description": "A fake buyer checks out: a paid receipt in the fake Etsy, then intake and the follow-ups\nsync at once. A custom order starts its photo check, or with ``skip_design`` is approved\nwith a stand-in design and goes on to its print file; a stock order gets the Printify order\nPrintify's Etsy sync would make.",
         "operationId": "purchase_api_simulator_purchases_post",
         "requestBody": {
           "content": {

@@ -9,7 +9,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.application.buyer_messages import copy_default_buyer_messages
+from etsy_listings.core.application.buyer_messages import BUYER_MESSAGES
+from etsy_listings.core.application.message_files import write_missing_defaults
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -30,7 +31,7 @@ def client(workspace_root: Path) -> TestClient:
         kind="custom",
         custom={"questions": QUESTIONS, "messages": {"proof": {"text": "Hi {name}"}}},
     )
-    copy_default_buyer_messages(workspace_root)
+    write_missing_defaults(BUYER_MESSAGES, workspace_root)
     return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
 
 

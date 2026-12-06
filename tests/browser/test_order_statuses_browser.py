@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
+from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -70,11 +71,11 @@ def workspace_root(workspace_root: Path) -> Path:
     _order(store, EXTRA, "Ines", at)
     for _ in range(3):
         _revise(store, EXTRA, at)
-    store.append(EXTRA, new_event("buyer_message", at, message_id="m4", text=ASKED))
-    store.append(
-        EXTRA,
-        new_event("app", at, classified=["m4"], classification="changes", change_notes=NOTES),
+    said = Message(message_id="m4", sender="buyer", text=ASKED, at=at, recorded_at=at)
+    read = CustomRead(
+        at=at, recorded_at=at, messages=["m4"], by="ai", value="changes", change_notes=NOTES
     )
+    ConversationStore(workspace).append(EXTRA, said, read)
     transitions.reply_classified(store, EXTRA, classification="changes", at=at, settings=SETTINGS)
     _order(store, PREPARING, "Tomas", at)
     transitions.reply_classified(

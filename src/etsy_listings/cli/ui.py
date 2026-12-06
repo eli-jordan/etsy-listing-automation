@@ -38,7 +38,11 @@ def ui(
         serve,
     )
 
-    serve(open_workspace(root), host=host, port=port)
+    try:
+        serve(open_workspace(root), host=host, port=port)
+    except UserFacingError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
 
 
 def simulator(
@@ -50,6 +54,11 @@ def simulator(
         metavar="PATH",
     ),
     port: int = typer.Option(8100, "--port", help="Port to listen on; never 8000."),
+    host: str = typer.Option(
+        "127.0.0.1",
+        "--host",
+        help="Address to listen on: 0.0.0.0 lets a phone on the network open it.",
+    ),
     *,
     reset: Annotated[
         bool,
@@ -58,11 +67,11 @@ def simulator(
         ),
     ] = False,
 ) -> None:
-    """Serve a buyer simulator: fake Etsy conversations for testing custom orders by hand.
+    """Serve a buyer simulator: fake Etsy and Printify for testing orders and follow-ups by hand.
 
     The first run copies the workspace (--root) into the simulator's own, caches included,
-    leaving out orders, the server's state, the Etsy sign-in and backups; later runs reuse
-    that copy.
+    leaving out orders, follow-ups, buyer conversations, the server's state, the Etsy sign-in
+    and backups; later runs reuse that copy.
     Purchases, Etsy and Printify are faked and kept there; design runs are real. Open the
     printed URL in the Chrome with Studio assist installed, and buy as a fake buyer.
     """
@@ -89,4 +98,8 @@ def simulator(
     typer.echo(f"Simulator workspace: {prepared.root} (copied {copied})")
     typer.echo(f"Fake Etsy inbox:     http://localhost:{port}/messages")
     typer.echo(f"Test app:            http://localhost:{port}/orders")
-    serve_simulator(Workspace.discover(root_override=prepared.root), port=port)
+    try:
+        serve_simulator(Workspace.discover(root_override=prepared.root), port=port, host=host)
+    except UserFacingError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc

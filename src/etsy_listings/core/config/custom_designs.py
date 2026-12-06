@@ -24,6 +24,12 @@ BuyerMessageKind = Literal[
 
 BUYER_MESSAGE_KINDS: Final[tuple[BuyerMessageKind, ...]] = get_args(BuyerMessageKind)
 
+
+def as_buyer_message_kind(kind: str | None) -> BuyerMessageKind | None:
+    """``kind`` when it names a custom order's message, else ``None``."""
+    return next((known for known in BUYER_MESSAGE_KINDS if known == kind), None)
+
+
 DEFAULT_MESSAGE_REFS: Final[dict[BuyerMessageKind, str]] = {
     kind: f"common-copy/buyer_messages/default-{kind}.md" for kind in BUYER_MESSAGE_KINDS
 }

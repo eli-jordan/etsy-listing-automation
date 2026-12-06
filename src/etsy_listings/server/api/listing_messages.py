@@ -9,14 +9,14 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from etsy_listings.core.application import listing_messages, workspace_settings
+from etsy_listings.core.application import listing_messages, message_files, workspace_settings
 from etsy_listings.core.application.buyer_messages import (
+    BUYER_MESSAGES,
     MESSAGE_TITLES,
-    Filled,
     message_text,
-    placeholders_for,
 )
-from etsy_listings.core.application.listing_messages import MessageFile, PreviewRequest
+from etsy_listings.core.application.listing_messages import PreviewRequest, listing_family
+from etsy_listings.core.application.message_files import MessageFile
 from etsy_listings.core.config.custom_designs import (
     BUYER_MESSAGE_KINDS,
     DEFAULT_MESSAGE_REFS,
@@ -27,6 +27,7 @@ from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.server.api.listings import Target, target
+from etsy_listings.server.api.message_previews import MessagePreview, message_preview
 from etsy_listings.server.api.refusal_status import refusals
 
 router = APIRouter(tags=["listing-messages"])
@@ -102,18 +103,6 @@ class PreviewBody(BaseModel):
     sample: str | None = None
 
 
-class FilledSegment(BaseModel):
-    text: str
-    placeholder: str | None
-    """The placeholder this text filled; ``None`` for the message's own words."""
-
-
-class MessagePreview(BaseModel):
-    lines: list[list[FilledSegment]]
-    dropped: int
-    """Lines left out because a placeholder on them had no value for this order."""
-
-
 class FileSave(BaseModel):
     ref: str
     revision: str
@@ -144,19 +133,19 @@ def _custom(target: Target) -> CustomListing | None:
         raise HTTPException(422, detail=str(exc)) from exc
 
 
-def _file_body(file: MessageFile) -> MessageFileBody:
+def _file_body(file: MessageFile[BuyerMessageKind], used_by_others: int) -> MessageFileBody:
     document = file.document
     return MessageFileBody(
         ref=file.ref,
         title=document.title,
         summary=document.summary,
         targets=list(document.targets),
-        kinds=list(document.kinds),
+        kinds=list(file.kinds),
         body=document.body,
         revision=file.revision,
         default_body=file.default_body,
         edited=file.default_body is not None and document.body != file.default_body,
-        used_by_others=file.used_by_others,
+        used_by_others=used_by_others,
     )
 
 
@@ -185,14 +174,15 @@ def read_listing_messages(target: Annotated[Target, Depends(target)]) -> Listing
     use, the placeholders they may name, and the samples the preview fills them from."""
     custom = _custom(target)
     labels = listing_messages.listing_placeholders(custom)
-    files = listing_messages.message_files(target.workspace, listing=target.name)
+    usage = listing_messages.file_usage(target.workspace, excluding=target.name)
+    files = message_files.list_files(BUYER_MESSAGES, target.workspace)
     return ListingBuyerMessages(
         kinds=[
             MessageKindInfo(kind=k, title=MESSAGE_TITLES[k], default_ref=DEFAULT_MESSAGE_REFS[k])
             for k in MESSAGE_TITLES
         ],
         messages=[_message(target, k, custom) for k in BUYER_MESSAGE_KINDS],
-        files=[_file_body(f) for f in files],
+        files=[_file_body(f, usage[f.ref]) for f in files],
         placeholders=PlaceholderGroups(
             order=[PlaceholderInfo(key=k, label=v) for k, v in labels.order.items()],
             questions=[PlaceholderInfo(key=k, label=v) for k, v in labels.questions.items()],
@@ -220,17 +210,7 @@ def preview_listing_message(
         PreviewRequest(kind=body.kind, text=body.text, sample=body.sample),
         settings=_settings(target),
     )
-    return _preview(filled)
-
-
-def _preview(filled: Filled) -> MessagePreview:
-    return MessagePreview(
-        lines=[
-            [FilledSegment(text=s.text, placeholder=s.placeholder) for s in line]
-            for line in filled.lines
-        ],
-        dropped=filled.dropped,
-    )
+    return message_preview(filled)
 
 
 _FILE_REFUSALS = refusals(
@@ -242,9 +222,9 @@ _FILE_REFUSALS = refusals(
 )
 
 
-def _with_usage(target: Target, file: MessageFile) -> MessageFileBody:
+def _with_usage(target: Target, file: MessageFile[BuyerMessageKind]) -> MessageFileBody:
     usage = listing_messages.file_usage(target.workspace, excluding=target.name)
-    return _file_body(file).model_copy(update={"used_by_others": usage[file.ref]})
+    return _file_body(file, usage[file.ref])
 
 
 @router.post(
@@ -256,12 +236,12 @@ def save_message_file(
     target: Annotated[Target, Depends(target)], body: FileSave
 ) -> MessageFileBody:
     """The file's text, its front matter kept. Every listing using the file gets the new text."""
-    saved = listing_messages.save_message_file(
+    saved = message_files.save_file(
+        listing_family(_custom(target)),
         target.workspace,
         body.ref,
         body=body.body,
         expected_revision=body.revision,
-        known=placeholders_for(_custom(target)),
     )
     return _with_usage(target, saved)
 
@@ -276,7 +256,7 @@ def create_message_file(
 ) -> MessageFileBody:
     """A new ``common-copy/buyer_messages/<kind>-<n>.md`` holding ``body``. The editor then
     points the message at it."""
-    created = listing_messages.create_message_file(
-        target.workspace, body.kind, body=body.body, known=placeholders_for(_custom(target))
+    created = message_files.create_file(
+        listing_family(_custom(target)), target.workspace, body.kind, body=body.body
     )
-    return _file_body(created)
+    return _file_body(created, 0)

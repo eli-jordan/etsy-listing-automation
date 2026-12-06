@@ -13,13 +13,13 @@ import logging
 import threading
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
-from typing import BinaryIO, Final
 
 from pydantic import ValidationError
 
 from etsy_listings.core.errors import MissingError
 from etsy_listings.core.orders.events import StatusChanged
 from etsy_listings.core.orders.model import SCHEMA, Event, Order
+from etsy_listings.core.workspace import jsonl
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -27,8 +27,6 @@ _log = logging.getLogger(__name__)
 
 _GUARD = threading.Lock()
 _LOCKS: dict[str, threading.RLock] = {}
-
-_NEWLINE: Final = b"\n"
 
 
 class OrderNotFoundError(MissingError):
@@ -126,25 +124,15 @@ class OrderStore:
 
     def append(self, receipt: int, event: Event, *more: Event) -> None:
         """One write for every event given, so a crash keeps all of them or none whole."""
-        lines = b"".join(e.model_dump_json().encode("utf-8") + _NEWLINE for e in (event, *more))
-        events_file = self._workspace.order_events_file(receipt)
-        with self.lock(receipt), events_file.open("a+b") as stream:
-            _drop_torn_tail(stream)
-            stream.write(lines)
+        lines = (e.model_dump_json().encode("utf-8") for e in (event, *more))
+        with self.lock(receipt):
+            jsonl.append_lines(self._workspace.order_events_file(receipt), lines)
 
     def events(self, receipt: int) -> list[Event]:
-        """Under the lock, so an append in progress never reads as torn; only a crash leaves
-        a torn last line."""
-        try:
-            with self.lock(receipt):
-                data = read_bytes_retrying(self._workspace.order_events_file(receipt))
-        except FileNotFoundError:
-            return []
-        lines = data.split(_NEWLINE)
-        complete, tail = lines[:-1], lines[-1]
-        if tail:
-            _log.warning("order %s: skipping a torn last line in its events", receipt)
-        return [Event.model_validate_json(line) for line in complete if line.strip()]
+        """Under the lock, so an append in progress never reads as torn."""
+        with self.lock(receipt):
+            lines = jsonl.read_lines(self._workspace.order_events_file(receipt))
+        return [Event.model_validate_json(line) for line in lines]
 
     def _save(self, order: Order) -> None:
         write_json_atomic(
@@ -159,18 +147,3 @@ def _check_status_event(order: Order, event: Event) -> None:
         raise StatusWriteError(
             f"order {order.receipt}: a {order.status} snapshot needs a status event to it"
         )
-
-
-def _drop_torn_tail(stream: BinaryIO) -> None:
-    """A crash mid-append leaves a last line with no newline. It never held a whole event, so
-    it is cut before the next append rather than left in the middle of the log."""
-    size = stream.seek(0, 2)
-    if size == 0:
-        return
-    stream.seek(size - 1)
-    if stream.read(1) == _NEWLINE:
-        return
-    stream.seek(0)
-    data = stream.read()
-    stream.truncate(data.rfind(_NEWLINE) + 1)
-    stream.seek(0, 2)

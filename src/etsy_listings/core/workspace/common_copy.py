@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Final, Literal, get_args
 
 import yaml
@@ -8,14 +10,15 @@ import yaml
 from etsy_listings.core.config.custom_designs import BUYER_MESSAGE_KINDS, BuyerMessageKind
 
 FRONT_MATTER_DELIMITER = "---"
-CommonCopyTarget = Literal["description", "buyer-message"]
-"""What a file can be used as: a listing's description body, or a buyer
+CommonCopyTarget = Literal["description", "buyer-message", "follow-up-message"]
+"""What a file can be used as: a listing's description body, a custom order's buyer
 message template (customizable designs technical design, *Buyer message
-templates*). A file is usable only as the targets it names. A buyer message
-file also names the message kinds it serves, such as ``proof``, among its
-targets."""
+templates*), or an order follow-up's template. A file is usable only as the targets it names.
+A buyer message file also names the message kinds it serves, such as ``proof``, among its
+targets; a follow-up's names its follow-up, such as ``shipped``."""
 DESCRIPTION_TARGET: Final = "description"
 BUYER_MESSAGE_TARGET: Final = "buyer-message"
+FOLLOW_UP_MESSAGE_TARGET: Final = "follow-up-message"
 TARGETS: Final[tuple[CommonCopyTarget, ...]] = get_args(CommonCopyTarget)
 
 
@@ -57,7 +60,7 @@ def _targets(ref: str, raw_targets: object) -> tuple[str, ...]:
     targets = tuple(str(target) for target in raw_targets)
     if not any(target in TARGETS for target in targets):
         raise CommonCopyError(
-            f"{ref!r}: does not target {DESCRIPTION_TARGET!r} or {BUYER_MESSAGE_TARGET!r} "
+            f"{ref!r}: does not target {', '.join(repr(t) for t in TARGETS)} "
             f"(targets: {', '.join(targets) or 'none'})"
         )
     return targets
@@ -102,3 +105,19 @@ def parse_common_copy(ref: str, raw: str) -> CommonCopyDocument:
     kinds = _kinds(ref, targets)
     body = "\n".join(lines[end + 1 :]).strip("\n")
     return CommonCopyDocument(title=title, targets=targets, summary=summary, body=body, kinds=kinds)
+
+
+def write_missing(root: Path, files: Iterable[tuple[str, str]]) -> tuple[str, ...]:
+    """Write each ``(ref, text)`` file the workspace at ``root`` lacks, and name the ones
+    written. A file already there is the seller's and is never touched."""
+    written: list[str] = []
+    for ref, text in files:
+        path = root / ref
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with path.open("xb") as file:
+                file.write(text.encode("utf-8"))
+        except FileExistsError:
+            continue
+        written.append(ref)
+    return tuple(written)

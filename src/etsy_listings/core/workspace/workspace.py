@@ -436,6 +436,39 @@ class Workspace:
             return []
         return sorted(int(p.name) for p in parent.iterdir() if p.is_dir() and p.name.isdigit())
 
+    def follow_ups_dir(self) -> Path:
+        return self.root / layout.FOLLOW_UPS_DIR
+
+    def follow_up_file(self, receipt: int | str) -> Path:
+        return self.follow_ups_dir() / f"{_segment(str(receipt))}.json"
+
+    def conversations_dir(self) -> Path:
+        return self.root / layout.CONVERSATIONS_DIR
+
+    def conversation_file(self, receipt: int | str) -> Path:
+        return self.conversations_dir() / f"{_segment(str(receipt))}.jsonl"
+
+    def migrations_dir(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.MIGRATIONS_DIR
+
+    def conversation_migration_copies(self, receipt: int) -> list[tuple[Path, Path]]:
+        originals = (
+            self.order_events_file(receipt),
+            self.follow_up_file(receipt),
+            self.conversation_file(receipt),
+        )
+        folders = sorted(self.migrations_dir().glob("conversations-*"))
+        return [
+            (source, copy)
+            for source in originals
+            for folder in folders
+            if (copy := folder / source.relative_to(self.root)).is_file()
+            and copy.resolve().is_relative_to(self.migrations_dir())
+        ]
+
+    def follow_ups_sync_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.FOLLOW_UPS_SYNC_FILE
+
     def schedule_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.SCHEDULE_FILE
 
@@ -626,17 +659,12 @@ class Workspace:
             raise PathEscapesWorkspaceError(ref, self.root) from exc
         return candidate
 
-    def common_copy_files(self) -> list[Path]:
-        shared = self.common_copy_dir()
-        if not shared.is_dir():
+    def common_copy_files(self, folder: str = layout.COMMON_COPY_DIR) -> list[Path]:
+        """The ``.md`` files directly in ``folder``: ``common-copy/`` or one of its folders."""
+        directory = self.root / folder
+        if not directory.is_dir():
             return []
-        return sorted(p for p in shared.glob("*.md") if p.is_file())
-
-    def buyer_message_files(self) -> list[Path]:
-        folder = self.root / layout.BUYER_MESSAGES_DIR
-        if not folder.is_dir():
-            return []
-        return sorted(p for p in folder.glob("*.md") if p.is_file())
+        return sorted(p for p in directory.glob("*.md") if p.is_file())
 
     def load_common_copy(
         self, ref: str, *, target: CommonCopyTarget = DESCRIPTION_TARGET

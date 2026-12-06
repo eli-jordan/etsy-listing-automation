@@ -1,0 +1,158 @@
+# Order follow-ups
+
+Status: built 2026-12-04. Every Etsy order, stock or custom, gets three messages after it
+ships: a shipped note with its tracking, a check-in once it arrives, and a review request if
+the buyer says they're happy. The text started from the seller's SOP templates (sections 1.1
+to 1.3) and the drafts in the *Customer order message drafts* thread, with the emoji taken
+out.
+
+## What the seller sees
+
+There is no Follow-ups page: every order lives on **Orders** (the nav entry that was *Custom
+orders*), whose count is everything that needs the seller. Design: the marver board *Orders
+with follow-ups* (`src/ui/design/scenes/orders-follow-ups/`).
+
+**Orders tab.** One table for every order, in the groups it always had:
+
+| Group | Holds |
+|---|---|
+| Needs you | A custom order's decision, a follow-up message due now, or a reply the app couldn't read |
+| Waiting | A custom order on the buyer or Printify; a regular order not shipped, on its way, waiting out the check-in delay or waiting for a reply |
+| Done | Shipped and closed custom orders, reviewed, review requested, happy, closed (a reply that isn't happy), no reply, cancelled. The latest 8 show; the rest fold away |
+
+A custom order shows its buyer's photo and a *Custom* tag; a regular order its listing's
+design. Status and Next say where each stands ("Send shipped note", "Shipped 2 Dec with
+UPS"). A row with a message due has **Send** in its Next cell: it opens the order on Etsy with
+the message handed to Studio assist, without opening the order here. **Show** filters to all,
+custom or regular orders, or one custom listing (the Listings page's orders link opens on it).
+**Sync orders** runs the custom-order intake and the follow-ups sync at once.
+
+**Order page.** `/orders/<receipt>` for both kinds:
+
+- A regular order: what was bought (the design, title, colour and size, quantity), the
+  parcel and its tracking, and the delivery on the left; on the right the follow-up Next card
+  and the timeline. The timeline is the custom order's: each message the seller sent in a
+  bubble tagged with its name (*Shipped note*, *Check-in*, *Review request*), each reply in a
+  bubble with a chip for how it reads and what that did (*→ Ask for a review*, *→ Order
+  closed, no review request*). A message sent before the app kept its words shows as sent.
+- A custom order keeps its proof steps and Next card until it ships; then the follow-up Next
+  card takes the Next card's place, and its timeline gains the follow-ups: the shipped note
+  and the other messages, the delivery, the replies' readings and the review. Each Etsy message
+  shows once: the receipt keeps one record of its conversation (ADR-0069).
+
+The follow-up Next card shows the message due, filled for the order, with **Send on Etsy**
+and **Copy**, and *Mark as sent* and *Skip this message* below; a reply the app couldn't read,
+with **They're happy** / **Not happy**; or where things stand, with **Track** or *Undo
+skipping*. A closed order shows the reply and how it read, with *They're happy after all*.
+The words that went out are kept with each message: the extension's report of the send, or the
+message as drafted when the seller marks it sent.
+
+**Phone.** **Copy & open in Etsy** copies the message and opens the buyer's conversation:
+`etsy.com/messages/<id>` once the extension has captured it, else the order. Both are paths the
+Sell on Etsy app claims in Etsy's app-link file, so the app opens. The seller pastes, sends,
+and taps **Mark as sent**: a phone has no extension to see the send. Copying falls back to a
+selection copy because the app on the local network is plain http, where browsers withhold the
+clipboard API.
+
+**Follow-up messages tab.** Each message's text comes from a common-copy file, as the custom
+orders' buyer messages do. A file serves a follow-up when its front matter targets
+`follow-up-message` and the follow-up's kind (`shipped`, `delivered`, `review-request`); the
+shop defaults are `common-copy/follow_up_messages/<kind>.md`, which `setup` copies in, and a
+workspace without one drafts from the packaged default. **Text from** picks the file for each
+message from every file that serves it (`settings.yaml`'s `follow_ups.<kind>.ref`; the shop
+default when unset), and *New common-copy file from this text* makes
+`follow_up_messages/<kind>-<n>.md` and picks it. The tab shows the chosen file's text beside a
+preview filled for a sample order, with placeholder chips that insert at the cursor, and saves
+edits to that file (refused if it changed on disk since it was read); *Reset to the default*
+puts the packaged text back in the shop default, *Use the shop default* goes back to it from
+another file. `settings.yaml`'s `follow_ups` section also keeps each message on or off, the
+check-in's delay in days (0 to 7, default 1), and the name the messages are signed with.
+
+## When each message is due
+
+- **Shipped**: once Etsy reports the receipt shipped, until the parcel is delivered. A
+  shipment the app first sees more than 3 days late is skipped as too late.
+- **Delivered check-in**: the set number of days after Printify reports every package
+  delivered, unless the buyer has already reviewed. A delivery first seen more than 10 days
+  late is skipped as too late.
+- **Review request**: after the check-in went out, when the buyer's latest reply reads
+  *happy* and no review exists for any of the receipt's transactions. A reply that reads
+  unhappy, a question or unclear closes the order ("Closed"): nobody is asked, and the seller
+  answers the buyer on Etsy as with any message. A review found later cancels it; a later
+  reply that reads happy, or the seller's *They're happy after all*, makes it due.
+
+Only one message is due at a time. A check-in with no reply for 14 days is done ("No
+reply"); a parcel never reported delivered stops waiting after 45 days. The first sync reads
+30 days of receipts, so day one records history without messaging anyone about old orders.
+
+Sending stays the seller's click (ADR-0066): *Send on Etsy* opens the order on Etsy with
+`#studio-assist=<kind>`, the extension fills the reply box in the buyer's conversation, and
+the next capture after the seller presses Send reports it to `/api/extension/sent`.
+
+## Replies
+
+The extension's hourly inbox check, and opening a conversation, post its messages to
+`/api/extension/messages` as before. Every message goes into the receipt's conversation once;
+the follow-up points at each buyer message dated at or after the check-in's minute as a reply,
+and records the conversation's id. The `follow_up_replies` job
+(every minute) sends each open reply to T3 Code as a turn: into a custom order's design thread,
+else into a thread of the follow-up's own ("Order <receipt> follow-ups"), started with its
+first reply. The turn quotes the check-in and the buyer's words and asks for one of *happy*,
+*unhappy*, *question* or *unclear*, leaning away from *happy*; the agent records it with
+`etsy-listings design reply-reading <receipt> --message <id> --reading <reading> --note
+"<why>"`. A turn that records nothing in 20 minutes, or that T3 Code doesn't take, is sent
+again, three times at most; then the reply waits on the seller. The order page's timeline links
+the reply to its thread. The seller's reading always wins.
+
+## Testing in the simulator
+
+`etsy-listings simulator` drives every order through these states without the real shop. A
+purchase can be a stock listing (Printify gets the order in production, as its Etsy sync
+would) or a custom one, whose design can be skipped: a stand-in proof is approved at once, so
+the real print-file job and the fake Printify take it on with no design run or credits. The
+conversation's *Printify and Etsy* card then offers what can happen next: **Approve in
+Printify**, **Ship**, **Deliver**, **Leave a review**, **Cancel on Etsy**, and **Skip** the
+follow-ups' running wait (the check-in delay, the 14 days for a reply, the 45 days for a
+delivery). Each runs the jobs that notice it, so the Orders page shows the result at once. The
+buyer's replies are written in the conversation and read by the shop's AI providers as on the
+real shop. The simulator's copy of the workspace leaves out the live follow-ups and the buyers'
+conversations, as it leaves out the orders.
+
+## Sync
+
+The `follow_ups` job (hourly, and **Sync orders**), `core/application/follow_ups/sync.py`:
+
+1. Etsy receipts changed since an hour before the last full read: each paid one becomes or
+   updates `follow-ups/<receipt>.json` (buyer's first name, items with their titles, colour and
+   size, quantity and the workspace listing deployed as their Etsy listing, the ship-by date,
+   parcels with a carrier tracking link, shipped time, cancellation).
+2. Printify orders since the oldest order still on the way (`orders_since`, newest first,
+   matched by `metadata.shop_order_id`): delivered once every Printify order for the receipt
+   has every package delivered; Printify's tracking page fills a parcel with no carrier link.
+3. Etsy reviews since the oldest order that may still be reviewed (120 days), matched by
+   transaction id. `getReviewsByShop` needs only the app key.
+
+A step that fails is recorded in `.state/follow-ups-sync.json` and shown on the page; the
+others still run.
+
+## Custom orders
+
+A receipt that is also a custom order is followed up too (`custom: true`), and lists by its
+follow-ups once it ships. On its Etsy
+conversation the extension shows the custom order's panel, unless a follow-up was handed off,
+or one is due and the custom order has nothing to send or read. Buyer messages go to both.
+
+## Placeholders
+
+`{buyer_first_name}`, `{product}` (the first item's title before its keywords, "and N more"),
+`{tracking_url}`, `{tracking_number}`, `{carrier}`, `{review_url}` (the buyer's Purchases
+page, where Etsy takes reviews), `{shop_name}`, `{signature}`. A line whose placeholder has
+nothing to fill it is left out, as in custom orders' messages. A template naming anything
+else is refused when saved.
+
+## Not done
+
+- No automatic send: Etsy has no messaging API, and the extension never presses Send.
+- The common-issue templates (delivered but not received, damaged, bad reviews, wrong size)
+  stay manual.
+- The buyer simulator runs the jobs, but its fake Printify never reports a delivery.

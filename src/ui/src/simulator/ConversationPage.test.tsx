@@ -33,22 +33,24 @@ const conversation: api.Conversation = {
   ],
 };
 
+const summary: api.Summary = {
+  receipt: RECEIPT,
+  buyer: "Maya R.",
+  place: "Leeds, United Kingdom",
+  unread: true,
+  last_message: "This is Biscuit",
+  last_sender: "buyer",
+  last_at: AT,
+  order: { status: "proof_sent", reminder: null, print_anyway: null },
+  phase: "custom",
+  follow_up: null,
+};
+
 const overview: api.Overview = {
   workspace: "C:/sim",
   copied_from: "C:/live",
   copied_at: AT,
-  conversations: [
-    {
-      receipt: RECEIPT,
-      buyer: "Maya R.",
-      place: "Leeds, United Kingdom",
-      unread: true,
-      last_message: "This is Biscuit",
-      last_sender: "buyer",
-      last_at: AT,
-      order: { status: "proof_sent", reminder: null, print_anyway: null },
-    },
-  ],
+  conversations: [summary],
 };
 
 beforeEach(() => {
@@ -144,6 +146,29 @@ describe("the inbox", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Mark Unread" })));
 
     expect(mark).toHaveBeenCalledWith([RECEIPT], true);
+  });
+
+  it("labels an order by its follow-ups once they own it, and by its status before", () => {
+    const shipped = {
+      ...summary,
+      order: { status: "shipped", reminder: null, print_anyway: null },
+      phase: "follow_ups" as const,
+      follow_up: "Send shipped note",
+    };
+    const conversations = [
+      { ...summary, follow_up: "Waiting to ship" },
+      { ...shipped, receipt: 2 },
+    ];
+    render(
+      <InboxPage
+        overview={{ ...overview, conversations }}
+        refresh={() => Promise.resolve()}
+        say={vi.fn()}
+      />,
+    );
+
+    expect(found('a[href="/messages/9000000001"] .sim-status').textContent).toBe("Proof sent");
+    expect(found('a[href="/messages/2"] .sim-status').textContent).toBe("Send shipped note");
   });
 
   it("starts with a purchase when there are no buyers", () => {

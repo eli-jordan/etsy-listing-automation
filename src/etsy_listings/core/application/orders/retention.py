@@ -3,10 +3,11 @@ designs technical design, *Retention and backups*; design.md, *Data retention*; 
 
 The buyer's photo, the versions and the proofs are deleted, and so are the design runs' own
 files (the photo crop, candidate designs, briefs quoting the buyer) and the one-off product
-Printify made when the app created the order (spike 3). ``order.json``, ``events.jsonl``, each
-run's record, budget and ledger, and ``print/`` stay, so the approved print file is there for a
-reprint. The backup is asked to rewrite the deleted paths out of every snapshot before its next
-prune.
+Printify made when the app created the order (spike 3). The receipt's conversation keeps who
+wrote when and how each reply read, with every word emptied (ADR-0069). ``order.json``,
+``events.jsonl``, each run's record, budget and ledger, and ``print/`` stay, so the approved
+print file is there for a reprint. The backup is asked to rewrite the deleted paths and the
+conversation out of every snapshot before its next prune.
 
 A cancelled order never delivers, so its clock starts at cancellation; design.md keeps no buyer
 data for good. Its Printify product goes only once fulfilment has cancelled the Printify order.
@@ -19,7 +20,6 @@ product for the next day's run; the buyer's files never wait on it.
 from __future__ import annotations
 
 import logging
-import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
@@ -27,11 +27,13 @@ from typing import Final
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
 from etsy_listings.core.orders.events import AppNote
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.runs import BUDGET_FILE, LEDGER_FILE, RUN_FILE
 from etsy_listings.core.workspace import layout
+from etsy_listings.core.workspace.trees import remove_tree
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -62,13 +64,13 @@ def clear_finished_orders(
     store = OrderStore(workspace)
     close_unreported(store, now=now)
     for order in store.all():
-        if order.buyer_data_deleted_at is not None:
-            continue
-        finished = _finished_at(store, order)
-        if finished is None or now - finished < KEEP_FOR:
-            continue
         try:
-            _clear(store, order, orders, products, now=now)
+            if order.buyer_data_deleted_at is not None:
+                _clear_conversation(workspace, order.receipt, now)
+            elif (
+                finished := _finished_at(store, order)
+            ) is not None and now - finished >= KEEP_FOR:
+                _clear(store, order, orders, products, now=now)
         except Exception:
             logger.exception("order %s: clearing its buyer data failed", order.receipt)
 
@@ -123,13 +125,32 @@ def _clear(
         paths = [*present, *run_files]
         BackupRewrites(workspace).request(path.relative_to(root).as_posix() for path in paths)
     for path in present:
-        shutil.rmtree(path)
+        remove_tree(path)
     for path in run_files:
         _remove(path)
+    _clear_conversation(workspace, order.receipt, now)
     if not _delete_product(workspace, order, orders, products):
         return
     store.update(order.receipt, lambda o: o.model_copy(update={"buyer_data_deleted_at": now}))
     store.append(order.receipt, new_event(AppNote(note=_note(order)), now))
+
+
+def _clear_conversation(workspace: Workspace, receipt: int, now: datetime) -> None:
+    store = ConversationStore(workspace)
+    copies = workspace.conversation_migration_copies(receipt)
+    with store.lock(receipt):
+        entries = store.load(receipt).entries
+        paths = [source for source, _ in copies]
+        if entries and entries[-1].type != "redacted":
+            paths.append(workspace.conversation_file(receipt))
+        if paths:
+            # Restic matches a relative path at any depth, including its migration copies.
+            BackupRewrites(workspace).request(
+                p.relative_to(workspace.root).as_posix() for p in paths
+            )
+            store.redact(receipt, at=now)
+        for _, copy in copies:
+            copy.unlink()
 
 
 def _run_buyer_files(runs: Path) -> list[Path]:
@@ -145,7 +166,7 @@ def _run_buyer_files(runs: Path) -> list[Path]:
 
 def _remove(path: Path) -> None:
     if path.is_dir():
-        shutil.rmtree(path)
+        remove_tree(path)
     else:
         path.unlink(missing_ok=True)
 
@@ -154,8 +175,8 @@ def _note(order: Order) -> str:
     after = "cancellation" if order.status == "cancelled" else "delivery"
     product = " and the order's product in Printify" if order.printify_order_id else ""
     return (
-        f"Deleted the buyer's photo, the designs and the proofs{product} 90 days after {after}. "
-        "The print file is kept for reprints."
+        f"Deleted the buyer's photo, the designs, the proofs and the words of the Etsy "
+        f"messages{product} 90 days after {after}. The print file is kept for reprints."
     )
 
 

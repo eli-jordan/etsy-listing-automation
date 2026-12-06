@@ -16,8 +16,8 @@ from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.orders.agent_api import open_session
 from etsy_listings.core.application.orders.design_runs import request_run
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
-from etsy_listings.core.orders.events import BuyerMessage
+from etsy_listings.core.conversations import CHECKOUT_NOTE, ConversationStore, Message
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import (
     RunCaps,
     RunRecord,
@@ -485,17 +485,27 @@ def test_session_opens_a_seller_session_and_answers_its_run(
 def test_context_carries_the_buyers_messages_checkout_note_first(
     workspace: Workspace, client: TestClient
 ) -> None:
-    store = OrderStore(workspace)
     later = datetime(2026, 12, 2, 13, 0, tzinfo=UTC)
-    store.append(RECEIPT, new_event(BuyerMessage(message_id="1", text="Any news?"), later))
-    store.append(RECEIPT, new_event(BuyerMessage(text="Keep the glasses", at_checkout=True), NOW))
+    ConversationStore(workspace).append(
+        RECEIPT,
+        Message(message_id="1", sender="buyer", text="Any news?", at=later, recorded_at=later),
+        Message(message_id="s1", sender="seller", text="Soon!", at=later, recorded_at=later),
+        Message(
+            message_id=CHECKOUT_NOTE,
+            sender="buyer",
+            text="Keep the glasses",
+            at_checkout=True,
+            at=NOW,
+            recorded_at=later,
+        ),
+    )
     run = _run(workspace)
 
     said = client.get(f"/api/design-runs/{run.id}/context").json()["buyer_messages"]
 
-    assert [(m["text"], m["at_checkout"]) for m in said] == [
-        ("Keep the glasses", True),
-        ("Any news?", False),
+    assert [(m["id"], m["text"], m["at_checkout"]) for m in said] == [
+        (CHECKOUT_NOTE, "Keep the glasses", True),
+        ("1", "Any news?", False),
     ]
 
 

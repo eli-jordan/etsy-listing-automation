@@ -20,8 +20,18 @@ export const CUSTOM_DESIGNS: WorkspaceSettings["custom_designs"] = {
   kittl_reserve_per_day: 10,
 };
 
-/** The settings response's custom designs fields, for a fixture that doesn't look at them. */
+/** settings.yaml's `follow_ups:` defaults as the settings API answers them. */
+export const FOLLOW_UPS = {
+  shipped: { send: true, ref: null },
+  delivered: { send: true, ref: null, after_days: 1 },
+  review_request: { send: true, ref: null },
+  signature: null,
+};
+
+/** The settings response's custom designs and follow-ups fields, for a fixture that doesn't
+ * look at them. */
 export const CUSTOM_DESIGNS_FIELDS = {
   custom_designs: CUSTOM_DESIGNS,
+  follow_ups: FOLLOW_UPS,
   custom_processing: { min_days: 3, max_days: 7 },
 };

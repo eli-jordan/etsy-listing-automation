@@ -1,10 +1,9 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
-import { type RefObject, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type {
   ListingBuyerMessages,
   MessageFile,
@@ -12,7 +11,8 @@ import type {
   Placeholder,
 } from "../../../api/listingMessages";
 import { CommonCopyPicker } from "../CommonCopyPicker";
-import { isEdited, isShopDefault, pickerItems, WHEN } from "./model";
+import { insertAtCaret, isEdited, isShopDefault, pickerItems, WHEN } from "./model";
+import { MessageHead } from "./MessageParts";
 import { MessagePreview } from "./MessagePreview";
 import type { BuyerMessages, SaveState } from "./useBuyerMessages";
 
@@ -22,7 +22,7 @@ const OWN_TEXT = {
   meta: "Saved with this listing only",
 };
 
-type Mode = "preview" | "edit";
+export type Mode = "preview" | "edit";
 
 /** One message: where its text comes from, the text (Preview or Edit), and its placeholders. */
 export function MessageDetail({
@@ -67,20 +67,14 @@ export function MessageDetail({
 
   return (
     <div className="bm-detail">
-      {onBack && (
-        <button type="button" className="btn btn-ghost bm-link" onClick={onBack}>
-          <CaretLeftIcon size={14} /> All messages
-        </button>
-      )}
-      <div className="bm-detail__head">
-        <div>
-          <h3 className="bm-detail__title">
-            {info.title} {edited && <span className="bm-edited">Edited</span>}
-          </h3>
-          <span className="bm-muted">{`Drafted when ${lowerFirst(WHEN[kind])}`}</span>
-        </div>
-        <ModeSwitch mode={mode} onMode={setMode} />
-      </div>
+      <MessageHead
+        title={info.title}
+        edited={edited}
+        subtitle={`Drafted when ${lowerFirst(WHEN[kind])}`}
+        mode={mode}
+        onMode={setMode}
+        onBack={onBack}
+      />
 
       <div className="bm-source">
         <span className="bm-source__label">Text from</span>
@@ -182,48 +176,13 @@ function lowerFirst(text: string): string {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
-function insertAtCaret(
-  textarea: RefObject<HTMLTextAreaElement | null>,
-  text: string,
-  token: string,
-  onText: (next: string) => void,
-) {
-  const el = textarea.current;
-  const start = el?.selectionStart ?? text.length;
-  const end = el?.selectionEnd ?? start;
-  onText(text.slice(0, start) + token + text.slice(end));
-  requestAnimationFrame(() => {
-    el?.focus();
-    el?.setSelectionRange(start + token.length, start + token.length);
-  });
-}
-
-function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
-  return (
-    <div className="seg bm-seg" role="radiogroup" aria-label="View">
-      {(["preview", "edit"] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          role="radio"
-          aria-checked={mode === m}
-          className={`seg-opt${mode === m ? " seg-opt--on" : ""}`}
-          onClick={() => onMode(m)}
-        >
-          {m === "preview" ? "Preview" : "Edit"}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function PlaceholderChips({
+export function PlaceholderChips({
   order,
   questions,
   onInsert,
 }: {
-  order: Placeholder[];
-  questions: Placeholder[];
+  order: readonly Placeholder[];
+  questions: readonly Placeholder[];
   onInsert: (key: string) => void;
 }) {
   const chip = (p: Placeholder, question: boolean) => (

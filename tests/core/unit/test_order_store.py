@@ -170,7 +170,7 @@ def test_an_update_writes_the_snapshot_but_never_the_status(store: OrderStore) -
 
 
 def test_an_event_round_trips_through_json() -> None:
-    event = new_event("buyer_message", ORDERED, etsy_message_id="m1", text="Love it!")
+    event = new_event("warning", ORDERED, title="Etsy refused tracking", detail="Try again.")
 
     assert Event.model_validate_json(event.model_dump_json()) == event
     assert event.id

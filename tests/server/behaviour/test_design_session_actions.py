@@ -152,11 +152,9 @@ def test_a_session_reads_a_buyer_message_again(
     _proof_sent(store)
     said = CapturedMessage(id="1302", sender="buyer", text="Love it!")
     buyer_replies.capture(workspace, RECEIPT, [said], QueuedReplyRuns(workspace), at=_now())
-    [message] = [e for e in store.events(RECEIPT) if e.kind == "buyer_message"]
-
     read = client.post(
         f"/api/design-runs/{_session(workspace)}/reclassify",
-        json={"message": message.id, "classification": "approval"},
+        json={"message": "1302", "classification": "approval"},
     )
 
     assert read.status_code == 200, read.text

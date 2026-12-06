@@ -23,8 +23,8 @@ _TIMEOUT_SECONDS: Final = 120.0
 
 app = typer.Typer(
     no_args_is_help=True,
-    help="What the design agent calls: read a design run, add to its order and end its turn "
-    "through the running server.",
+    help="What the design agent calls: read a design run, add to its order and end its turn, "
+    "or record a buyer reply's reading, through the running server.",
 )
 
 Server = Annotated[
@@ -211,7 +211,9 @@ def pick(
 @app.command()
 def reclassify(
     run: Run,
-    message: Annotated[str, typer.Argument(help="The buyer message's event id.")],
+    message: Annotated[
+        str, typer.Argument(help="The buyer message's id, from design context's buyer_messages.")
+    ],
     classification: Annotated[str, typer.Argument(help="approval, changes, question or note.")],
     server: Server = DEFAULT_SERVER,
 ) -> None:
@@ -239,6 +241,21 @@ def session(
     """Open a seller session for changes the seller asks for in this thread (or answer the
     open one), and print its run id."""
     _request(server, "POST", "/api/design-runs/sessions", json={"owner": owner})
+
+
+@app.command("reply-reading")
+def reply_reading(
+    receipt: Annotated[int, typer.Argument(help="The order's receipt.", metavar="RECEIPT")],
+    *,
+    message: Annotated[str, typer.Option("--message", help="The reply's message id.")],
+    reading: Annotated[str, typer.Option("--reading", help="happy, unhappy, question or unclear.")],
+    note: Annotated[str, typer.Option("--note", help="Why, in a few words.")] = "",
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """Record how a buyer's reply to the shop's check-in reads: happy asks them for a review,
+    any other reading closes the order."""
+    body = {"message_id": message, "reading": reading, "note": note}
+    _request(server, "POST", f"/api/follow-ups/{receipt}/agent-reading", json=body)
 
 
 def _image(path: str) -> dict[str, tuple[str, bytes, str]]:

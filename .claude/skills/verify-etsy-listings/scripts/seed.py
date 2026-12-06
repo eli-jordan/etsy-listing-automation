@@ -16,12 +16,12 @@ from runs import FIXTURE, REPO
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from etsy_listings.core.conversations import ConversationStore, CustomRead, CustomReading, Message
 from etsy_listings.core.orders import (
     Order,
     OrderStore,
     Variant,
     Version,
-    new_event,
     transitions,
 )
 from etsy_listings.core.orders.model import Tracking
@@ -127,24 +127,48 @@ def _proofed_order(store: OrderStore, status: str, at: datetime) -> int:
     store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, receipt, at=at, current="v1")
     transitions.proof_sent(store, receipt, at=at, settings=orders.SETTINGS)
-    store.append(receipt, new_event("seller_message", at, text="Here is your proof."))
+    proof = Message(
+        message_id="proof-1", sender="seller", text="Here is your proof.", at=at, recorded_at=at
+    )
+    ConversationStore(store.workspace).append(receipt, proof)
     return receipt
 
 
-def _reply(store: OrderStore, receipt: int, at: datetime, text: str, kind: str) -> None:
-    store.append(receipt, new_event("buyer_message", at, text=text, classification=kind))
+def _buyer(text: str, at: datetime, message_id: str = "reply") -> Message:
+    return Message(message_id=message_id, sender="buyer", text=text, at=at, recorded_at=at)
+
+
+def _reply(
+    store: OrderStore,
+    receipt: int,
+    message: Message,
+    kind: CustomReading,
+    *,
+    notes: str | None = None,
+) -> None:
+    read = CustomRead(
+        at=message.at,
+        recorded_at=message.recorded_at,
+        messages=[message.message_id],
+        by="ai",
+        value=kind,
+        change_notes=notes,
+    )
+    ConversationStore(store.workspace).append(receipt, message, read)
     transitions.reply_classified(
         store,
         receipt,
-        classification=kind,  # type: ignore[arg-type]  # -- one of the Classification literals
-        at=at,
+        classification=kind,
+        at=message.at,
         settings=orders.SETTINGS,
     )
 
 
 def _question(store: OrderStore, at: datetime) -> None:
     receipt = _proofed_order(store, "Buyer asked a question", at)
-    _reply(store, receipt, at, "Will the colours look the same on a white shirt?", "question")
+    _reply(
+        store, receipt, _buyer("Will the colours look the same on a white shirt?", at), "question"
+    )
 
 
 def _extra_revision(store: OrderStore, at: datetime) -> None:
@@ -157,20 +181,13 @@ def _extra_revision(store: OrderStore, at: datetime) -> None:
         transitions.run_finished(store, receipt, at=at)
         transitions.proof_sent(store, receipt, at=at, settings=orders.SETTINGS)
     asked = "Could the collar be red after all? Sorry, last one!"
-    store.append(receipt, new_event("buyer_message", at, message_id="m4", text=asked))
     notes = "Recolour the collar red; change nothing else."
-    store.append(
-        receipt,
-        new_event("app", at, classified=["m4"], classification="changes", change_notes=notes),
-    )
-    transitions.reply_classified(
-        store, receipt, classification="changes", at=at, settings=orders.SETTINGS
-    )
+    _reply(store, receipt, _buyer(asked, at, "m4"), "changes", notes=notes)
 
 
 def _approved(store: OrderStore, status: str, at: datetime) -> int:
     receipt = _proofed_order(store, status, at)
-    _reply(store, receipt, at, "Love it, go ahead!", "approval")
+    _reply(store, receipt, _buyer("Love it, go ahead!", at), "approval")
     return receipt
 
 
