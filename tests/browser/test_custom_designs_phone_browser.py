@@ -154,7 +154,12 @@ def test_a_row_opens_its_order_and_the_design_editor_sheet_runs_an_edit(
     order = OrderStore(Workspace.discover(root_override=workspace_root)).require(orders.REVISION)
     assert (order.status, order.current_version) == ("awaiting_review", "v4")
     sheet.get_by_role("button", name="Done").tap()
-    page.get_by_text("Eyes greener; the rest kept.", exact=False).wait_for()
+    # Upright, the timeline is a drawer from the right; on its side it is beside the design.
+    timeline = page
+    if viewport["width"] < viewport["height"]:
+        page.get_by_role("button", name="Timeline").tap()
+        timeline = page.get_by_role("dialog", name="Timeline")
+    timeline.get_by_text("Eyes greener; the rest kept.", exact=False).wait_for()
 
 
 def test_the_add_sample_sheet_saves_a_sample(
