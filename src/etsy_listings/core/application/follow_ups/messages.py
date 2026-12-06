@@ -11,6 +11,7 @@ from etsy_listings.core.application.buyer_messages import (
     Value,
     fill_segments,
 )
+from etsy_listings.core.application.follow_ups.templates import template_text
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_PLACEHOLDERS,
     FollowUpKind,
@@ -80,4 +81,4 @@ def fill(text: str, values: dict[str, Value]) -> Filled:
 def draft(
     workspace: Workspace, f: FollowUp, kind: FollowUpKind, settings: FollowUpsSettings
 ) -> str:
-    return fill(settings.text(kind), values_for(workspace, f, settings)).text
+    return fill(template_text(workspace, kind), values_for(workspace, f, settings)).text

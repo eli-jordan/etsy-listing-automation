@@ -1,11 +1,11 @@
-"""``settings.yaml``'s ``follow_ups:`` section: the three messages every Etsy order gets after it
-ships, whether each is sent, and its text (order follow-ups spec, *Settings*)."""
+"""``settings.yaml``'s ``follow_ups:`` section: whether each of the three messages every Etsy
+order gets after it ships is sent, the check-in's delay and the signature (order follow-ups spec,
+*Settings*). Their text is in ``common-copy/follow_up_messages/`` (``follow_ups.templates``)."""
 
 from __future__ import annotations
 
 import re
 from datetime import timedelta
-from importlib import resources
 from typing import Final, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -50,7 +50,7 @@ FOLLOW_UP_PLACEHOLDERS: Final[dict[str, str]] = {
 }
 """Every placeholder a follow-up may use, with the label the Messages tab shows."""
 
-_PLACEHOLDER: Final = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
+PLACEHOLDER_PATTERN: Final = re.compile(r"\{([a-z_][a-z0-9_]*)\}")
 
 
 def _absent_is_empty(value: object) -> object:
@@ -62,17 +62,6 @@ class FollowUpMessage(BaseModel):
 
     send: bool = True
     """Off, the message is never offered."""
-    text: str | None = None
-    """The template; ``None`` uses the packaged default."""
-
-    @field_validator("text")
-    @classmethod
-    def _known_placeholders(cls, text: str | None) -> str | None:
-        unknown = sorted(set(_PLACEHOLDER.findall(text or "")) - set(FOLLOW_UP_PLACEHOLDERS))
-        if unknown:
-            names = ", ".join(f"{{{name}}}" for name in unknown)
-            raise ValueError(f"no follow-up fills {names}")
-        return text
 
 
 class DeliveredMessage(FollowUpMessage):
@@ -99,17 +88,3 @@ class FollowUpsSettings(BaseModel):
         if kind == "delivered":
             return self.delivered
         return self.review_request
-
-    def text(self, kind: FollowUpKind) -> str:
-        """``kind``'s template: the seller's, else the packaged default."""
-        own = self.message(kind).text
-        return own if own is not None and own.strip() else default_follow_up_text(kind)
-
-
-def default_follow_up_text(kind: FollowUpKind) -> str:
-    return (
-        resources.files("etsy_listings.core.config")
-        .joinpath("follow_up_messages", f"{kind}.txt")
-        .read_text(encoding="utf-8")
-        .strip("\n")
-    )

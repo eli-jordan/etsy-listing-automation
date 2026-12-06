@@ -4070,18 +4070,6 @@
             "description": "Off, the message is never offered.",
             "title": "Send",
             "type": "boolean"
-          },
-          "text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The template; ``None`` uses the packaged default.",
-            "title": "Text"
           }
         },
         "title": "DeliveredMessage",
@@ -6207,25 +6195,13 @@
             "description": "Off, the message is never offered.",
             "title": "Send",
             "type": "boolean"
-          },
-          "text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The template; ``None`` uses the packaged default.",
-            "title": "Text"
           }
         },
         "title": "FollowUpMessage",
         "type": "object"
       },
       "FollowUpMessages": {
-        "description": "What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section.",
+        "description": "What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section:\nthe templates, from ``common-copy/follow_up_messages/``.",
         "properties": {
           "placeholders": {
             "items": {
@@ -6745,6 +6721,18 @@
             "title": "Kind",
             "type": "string"
           },
+          "ref": {
+            "title": "Ref",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -6753,7 +6741,10 @@
         "required": [
           "kind",
           "title",
-          "default_text"
+          "ref",
+          "text",
+          "default_text",
+          "revision"
         ],
         "title": "FollowUpTemplate",
         "type": "object"
@@ -15892,6 +15883,24 @@
         "title": "TemplateRenameResponse",
         "type": "object"
       },
+      "TemplateSave": {
+        "properties": {
+          "revision": {
+            "title": "Revision",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "revision"
+        ],
+        "title": "TemplateSave",
+        "type": "object"
+      },
       "TemplateSummary": {
         "properties": {
           "colours": {
@@ -20036,6 +20045,74 @@
           }
         },
         "summary": "Follow Up Messages",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/messages/{kind}": {
+      "put": {
+        "description": "The template's text, written to its common-copy file.",
+        "operationId": "save_follow_up_template_api_follow_ups_messages__kind__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "shipped",
+                "delivered",
+                "review-request"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TemplateSave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpTemplate"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Changed on disk since it was read"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Save Follow Up Template",
         "tags": [
           "follow-ups"
         ]

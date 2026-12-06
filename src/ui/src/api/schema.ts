@@ -1259,6 +1259,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/follow-ups/messages/{kind}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Save Follow Up Template
+     * @description The template's text, written to its common-copy file.
+     */
+    put: operations["save_follow_up_template_api_follow_ups_messages__kind__put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/follow-ups/{receipt}": {
     parameters: {
       query?: never;
@@ -5413,11 +5433,6 @@ export interface components {
        * @default true
        */
       send: boolean;
-      /**
-       * Text
-       * @description The template; ``None`` uses the packaged default.
-       */
-      text?: string | null;
     };
     /** DescriptionConfig */
     DescriptionConfig: {
@@ -6317,15 +6332,11 @@ export interface components {
        * @default true
        */
       send: boolean;
-      /**
-       * Text
-       * @description The template; ``None`` uses the packaged default.
-       */
-      text?: string | null;
     };
     /**
      * FollowUpMessages
-     * @description What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section.
+     * @description What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section:
+     *     the templates, from ``common-copy/follow_up_messages/``.
      */
     FollowUpMessages: {
       /** Placeholders */
@@ -6472,6 +6483,12 @@ export interface components {
        * @enum {string}
        */
       kind: "shipped" | "delivered" | "review-request";
+      /** Ref */
+      ref: string;
+      /** Revision */
+      revision: string;
+      /** Text */
+      text: string;
       /** Title */
       title: string;
     };
@@ -10400,6 +10417,13 @@ export interface components {
       /** Updated */
       updated: string[];
     };
+    /** TemplateSave */
+    TemplateSave: {
+      /** Revision */
+      revision: string;
+      /** Text */
+      text: string;
+    };
     /** TemplateSummary */
     TemplateSummary: {
       /** Colours */
@@ -13249,6 +13273,50 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["FollowUpMessages"];
+        };
+      };
+    };
+  };
+  save_follow_up_template_api_follow_ups_messages__kind__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: "shipped" | "delivered" | "review-request";
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TemplateSave"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FollowUpTemplate"];
+        };
+      };
+      /** @description Changed on disk since it was read */
+      412: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Refused, with the reason */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

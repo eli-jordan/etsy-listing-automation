@@ -62,3 +62,20 @@ export async function readAs(receipt: number, reading: Reading): Promise<FollowU
     throw new FollowUpsApiError(detailMessage(error, "The reading wasn't saved."));
   return data;
 }
+
+export type FollowUpTemplate = FollowUpMessages["templates"][number];
+
+/** A follow-up's template, written to its common-copy file. */
+export async function saveFollowUpTemplate(
+  kind: FollowUpKind,
+  text: string,
+  revision: string,
+): Promise<FollowUpTemplate> {
+  const { data, error } = await api.PUT("/api/follow-ups/messages/{kind}", {
+    params: { path: { kind } },
+    body: { text, revision },
+  });
+  if (error || !data)
+    throw new FollowUpsApiError(detailMessage(error, "The message wasn't saved."));
+  return data;
+}

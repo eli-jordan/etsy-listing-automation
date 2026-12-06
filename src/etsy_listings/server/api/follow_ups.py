@@ -15,13 +15,17 @@ from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.listing import follow_up_status
 from etsy_listings.core.application.follow_ups.messages import draft, product_name, sample_values
 from etsy_listings.core.application.follow_ups.reading_turns import record_reading
+from etsy_listings.core.application.follow_ups.templates import (
+    Template,
+    save_template,
+    template,
+)
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
     FOLLOW_UP_TITLES,
     FollowUpKind,
-    default_follow_up_text,
 )
 from etsy_listings.core.follow_ups.history import Who, history
 from etsy_listings.core.follow_ups.model import FollowUp, ReadBy, Reading, SentOrSkipped
@@ -148,7 +152,18 @@ class AgentReadingBody(BaseModel):
 class FollowUpTemplate(BaseModel):
     kind: FollowUpKind
     title: str
+    ref: str
+    """The common-copy file the template lives in."""
+    text: str
+    """The template: the file's, or the packaged default's until the seller saves one."""
     default_text: str
+    revision: str
+    """What a save names, so it never overwrites an edit made meanwhile."""
+
+
+class TemplateSave(BaseModel):
+    text: str
+    revision: str
 
 
 class FollowUpPlaceholder(BaseModel):
@@ -157,7 +172,8 @@ class FollowUpPlaceholder(BaseModel):
 
 
 class FollowUpMessages(BaseModel):
-    """What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section."""
+    """What the Follow-up messages tab needs beside ``settings.yaml``'s ``follow_ups`` section:
+    the templates, from ``common-copy/follow_up_messages/``."""
 
     templates: list[FollowUpTemplate]
     placeholders: list[FollowUpPlaceholder]
@@ -170,16 +186,36 @@ def follow_up_messages(request: Request) -> FollowUpMessages:
     workspace = app_state.workspace(request)
     settings = workspace.capture_settings().follow_ups
     return FollowUpMessages(
-        templates=[
-            FollowUpTemplate(
-                kind=k, title=FOLLOW_UP_TITLES[k], default_text=default_follow_up_text(k)
-            )
-            for k in FOLLOW_UP_KINDS
-        ],
+        templates=[_template(template(workspace, k)) for k in FOLLOW_UP_KINDS],
         placeholders=[
             FollowUpPlaceholder(name=n, label=label) for n, label in FOLLOW_UP_PLACEHOLDERS.items()
         ],
         sample=sample_values(workspace, settings),
+    )
+
+
+@router.put(
+    "/messages/{kind}",
+    responses=refusals({412: "Changed on disk since it was read", 422: "Refused, with the reason"}),
+)
+def save_follow_up_template(
+    request: Request, kind: FollowUpKind, body: TemplateSave
+) -> FollowUpTemplate:
+    """The template's text, written to its common-copy file."""
+    saved = save_template(
+        app_state.workspace(request), kind, text=body.text, expected_revision=body.revision
+    )
+    return _template(saved)
+
+
+def _template(t: Template) -> FollowUpTemplate:
+    return FollowUpTemplate(
+        kind=t.kind,
+        title=FOLLOW_UP_TITLES[t.kind],
+        ref=t.ref,
+        text=t.text,
+        default_text=t.default_text,
+        revision=t.revision,
     )
 
 

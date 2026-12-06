@@ -7,7 +7,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from etsy_listings.core.application.follow_ups.messages import (
     REVIEW_URL,
@@ -15,7 +14,14 @@ from etsy_listings.core.application.follow_ups.messages import (
     product_name,
     short_title,
 )
-from etsy_listings.core.config.follow_ups import FollowUpMessage, FollowUpsSettings
+from etsy_listings.core.application.follow_ups.templates import (
+    TemplateError,
+    TemplateStaleError,
+    copy_default_follow_up_messages,
+    save_template,
+    template,
+)
+from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.follow_ups import FollowUp, Item, Parcel
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.workspace.workspace import Workspace
@@ -66,30 +72,57 @@ def test_the_review_request_links_to_the_buyers_purchases(workspace: Workspace) 
     assert REVIEW_URL in text
 
 
-def test_the_sellers_own_text_wins(workspace: Workspace) -> None:
-    settings = FollowUpsSettings(
-        delivered={"text": "Hey {buyer_first_name}! How's the {product}?"},
+def test_a_workspace_without_the_files_drafts_from_the_packaged_defaults(
+    workspace: Workspace,
+) -> None:
+    shown = template(workspace, "delivered")
+
+    assert (shown.ref, shown.revision) == ("common-copy/follow_up_messages/delivered.md", "absent")
+    assert shown.text == shown.default_text
+    assert "How do you like it?" in draft(workspace, _order(), "delivered", FollowUpsSettings())
+
+
+def test_the_sellers_file_is_the_text_and_a_save_keeps_its_front_matter(
+    workspace: Workspace,
+) -> None:
+    first = save_template(
+        workspace,
+        "delivered",
+        text="Hey {buyer_first_name}! How's the {product}?",
+        expected_revision="absent",
     )
     order = _order(
         buyer_first_name="Ana",
         items=[Item(transaction_id=1, title="Rubber Duck Debugging Tee, Programmer Gift")],
     )
 
+    file = workspace.root / "common-copy" / "follow_up_messages" / "delivered.md"
+    assert file.read_text(encoding="utf-8").startswith("---\ntitle: Delivered check-in\n")
+    assert first.text == "Hey {buyer_first_name}! How's the {product}?"
     assert (
-        draft(workspace, order, "delivered", settings)
+        draft(workspace, order, "delivered", FollowUpsSettings())
         == "Hey Ana! How's the Rubber Duck Debugging Tee?"
     )
+    with pytest.raises(TemplateStaleError):
+        save_template(workspace, "delivered", text="Hi", expected_revision="absent")
 
 
-def test_blank_text_falls_back_to_the_default(workspace: Workspace) -> None:
-    settings = FollowUpsSettings(delivered={"text": "  \n"})
+def test_a_placeholder_no_follow_up_fills_is_refused(workspace: Workspace) -> None:
+    with pytest.raises(TemplateError, match=r"no follow-up fills \{pet_name\}"):
+        save_template(workspace, "shipped", text="Hi {pet_name}", expected_revision="absent")
 
-    assert "How do you like it?" in draft(workspace, _order(), "delivered", settings)
 
+def test_setup_copies_the_defaults_once(workspace: Workspace) -> None:
+    first = copy_default_follow_up_messages(workspace.root)
+    again = copy_default_follow_up_messages(workspace.root)
 
-def test_a_placeholder_no_follow_up_fills_is_refused() -> None:
-    with pytest.raises(ValidationError, match=r"no follow-up fills \{pet_name\}"):
-        FollowUpMessage(text="Hi {pet_name}")
+    assert first == (
+        "common-copy/follow_up_messages/shipped.md",
+        "common-copy/follow_up_messages/delivered.md",
+        "common-copy/follow_up_messages/review-request.md",
+    )
+    assert again == ()
+    assert template(workspace, "shipped").revision != "absent"
 
 
 @pytest.mark.parametrize(

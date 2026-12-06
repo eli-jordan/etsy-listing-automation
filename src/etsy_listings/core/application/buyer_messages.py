@@ -30,6 +30,7 @@ from etsy_listings.core.workspace.common_copy import (
     CommonCopyDocument,
     CommonCopyError,
     parse_common_copy,
+    write_missing,
 )
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -260,15 +261,6 @@ def copy_default_buyer_messages(root: Path) -> tuple[str, ...]:
     """Write each default template the workspace at ``root`` lacks, and name
     the ones written. A template already there is the seller's and is never
     touched."""
-    copied: list[str] = []
-    for kind in BUYER_MESSAGE_KINDS:
-        ref = DEFAULT_MESSAGE_REFS[kind]
-        path = root / ref
-        path.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            with path.open("xb") as file:
-                file.write(default_template_text(kind).encode("utf-8"))
-        except FileExistsError:
-            continue
-        copied.append(ref)
-    return tuple(copied)
+    return write_missing(
+        root, ((DEFAULT_MESSAGE_REFS[k], default_template_text(k)) for k in BUYER_MESSAGE_KINDS)
+    )

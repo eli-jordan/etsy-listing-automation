@@ -1,3 +1,8 @@
+---
+title: Shipped
+targets: [follow-up-message, shipped]
+summary: Offered when Etsy reports the order shipped, with its tracking.
+---
 Hi {buyer_first_name},
 
 Thanks for your order! It's on its way to you.

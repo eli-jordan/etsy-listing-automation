@@ -54,10 +54,15 @@ and taps **Mark as sent**: a phone has no extension to see the send. Copying fal
 selection copy because the app on the local network is plain http, where browsers withhold the
 clipboard API.
 
-**Follow-up messages tab.** Edits `settings.yaml`'s `follow_ups` section: each message on or
-off, its text beside a preview filled for a sample order, placeholder chips that insert at the
-cursor, *Reset to the default*, the check-in's delay in days (0 to 7, default 1), and the name
-the messages are signed with. Every field saves on its own through the settings API.
+**Follow-up messages tab.** Each message's text is a common-copy file, as the custom orders'
+buyer messages are: `common-copy/follow_up_messages/shipped.md`, `delivered.md` and
+`review-request.md`, with `targets: [follow-up-message, <kind>]` in their front matter.
+`setup` copies the defaults in; a workspace without a file uses the packaged default until the
+seller saves one. The tab shows each text beside a preview filled for a sample order, with
+placeholder chips that insert at the cursor and *Reset to the default*, and saves it to its file
+(refused if the file changed on disk since it was read). `settings.yaml`'s `follow_ups`
+section keeps each message on or off, the check-in's delay in days (0 to 7, default 1), and the
+name the messages are signed with, each saved on its own through the settings API.
 
 ## When each message is due
 

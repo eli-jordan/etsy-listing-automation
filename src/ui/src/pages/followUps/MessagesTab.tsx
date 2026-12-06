@@ -1,7 +1,13 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect, useRef, useState } from "react";
-import { getFollowUpMessages, type FollowUpKind, type FollowUpMessages } from "../../api/followUps";
+import {
+  getFollowUpMessages,
+  saveFollowUpTemplate,
+  type FollowUpKind,
+  type FollowUpMessages,
+  type FollowUpTemplate,
+} from "../../api/followUps";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { mergeChanges, type Changes } from "../admin/settingsChanges";
 import { useWorkspaceSettings } from "../admin/useWorkspaceSettings";
@@ -35,10 +41,11 @@ const DETAIL: Record<FollowUpKind, string> = {
     "Offered when the buyer answers the check-in happily and hasn't left a review. Nobody unhappy is ever asked.",
 };
 
-type Template = FollowUpMessages["templates"][number];
+type Template = FollowUpTemplate;
 
 /** The three messages: each on or off, when it goes, and its text beside a preview. Every
- * field saves on its own, through `settings.yaml`'s `follow_ups` section. */
+ * field saves on its own: the switches, the delay and the signature through `settings.yaml`'s
+ * `follow_ups` section, each message's text to its file in `common-copy/follow_up_messages/`. */
 export function MessagesTab() {
   const state = useWorkspaceSettings();
   const [catalog, setCatalog] = useState<FollowUpMessages | null>(null);
@@ -112,6 +119,13 @@ export function MessagesTab() {
         catalog={catalog}
         settings={settings}
         onSave={(kind, changes) => save({ [KEY[kind]]: changes })}
+        onTemplate={(saved) =>
+          setCatalog((now) =>
+            now
+              ? { ...now, templates: now.templates.map((t) => (t.kind === saved.kind ? saved : t)) }
+              : now,
+          )
+        }
       />
     </fieldset>
   );
@@ -149,10 +163,12 @@ function Messages({
   catalog,
   settings,
   onSave,
+  onTemplate,
 }: {
   catalog: FollowUpMessages;
   settings: Settings;
   onSave: (kind: FollowUpKind, changes: Changes) => void;
+  onTemplate: (saved: Template) => void;
 }) {
   const isPhone = useIsPhone();
   const [selected, setSelected] = useState<FollowUpKind>("shipped");
@@ -166,19 +182,20 @@ function Messages({
       settings={settings}
       catalog={catalog}
       onSave={(changes) => onSave(template.kind, changes)}
+      onTemplate={onTemplate}
       onBack={isPhone ? () => setPhoneDetail(false) : undefined}
     />
   );
   const list = (
     <ol className="bm-list" aria-label="Follow-up messages">
       {catalog.templates.map((t, index) => {
-        const message = settings[KEY[t.kind]] ?? { send: true, text: null };
+        const message = settings[KEY[t.kind]] ?? { send: true };
         return (
           <MessageListItem
             key={t.kind}
             step={index + 1}
             title={t.title}
-            edited={Boolean(message.text?.trim())}
+            edited={t.text.trim() !== t.default_text.trim()}
             when={WHEN[t.kind]}
             tag={
               message.send ? (
@@ -213,18 +230,20 @@ function MessagePane({
   settings,
   catalog,
   onSave,
+  onTemplate,
   onBack,
 }: {
   template: Template;
   settings: Settings;
   catalog: FollowUpMessages;
   onSave: (changes: Changes) => void;
+  onTemplate: (saved: Template) => void;
   onBack: (() => void) | undefined;
 }) {
   const { kind, title, default_text: defaultText } = template;
-  const message = settings[KEY[kind]] ?? { send: true, text: null };
-  const saved = message.text?.trim() ? message.text : null;
-  const [text, setText] = useState(saved ?? defaultText);
+  const message = settings[KEY[kind]] ?? { send: true };
+  const [text, setText] = useState(template.text);
+  const [fileError, setFileError] = useState("");
   const [send, setSend] = useState(message.send);
   const [mode, setMode] = useState<Mode>("preview");
   const area = useRef<HTMLTextAreaElement>(null);
@@ -233,9 +252,13 @@ function MessagePane({
   const edited = text.trim() !== defaultText.trim();
 
   function commit(next: string) {
-    if (unknownPlaceholders(next, known).length) return;
-    const value = next.trim() === defaultText.trim() ? null : next;
-    if (value !== saved) onSave({ text: value });
+    if (unknownPlaceholders(next, known).length || next === template.text) return;
+    setFileError("");
+    saveFollowUpTemplate(kind, next, template.revision)
+      .then(onTemplate)
+      .catch((failure: unknown) =>
+        setFileError(failure instanceof Error ? failure.message : "The message wasn't saved."),
+      );
   }
 
   const preview = (label: string) => (
@@ -306,15 +329,20 @@ function MessagePane({
                 won't save until it's fixed.
               </p>
             )}
+            {fileError && (
+              <p className="bm-preview__error" role="alert">
+                {fileError}
+              </p>
+            )}
             <div className="bm-editor__foot">
-              <span className="bm-file bm-file--plain">Saved in settings.yaml</span>
+              <span className="bm-file bm-file--plain">Saved in {template.ref}</span>
               {edited && (
                 <button
                   type="button"
                   className="btn btn-ghost bm-link"
                   onClick={() => {
                     setText(defaultText);
-                    if (saved !== null) onSave({ text: null });
+                    commit(defaultText);
                   }}
                 >
                   <ArrowCounterClockwiseIcon size={14} /> Reset to the default

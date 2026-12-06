@@ -299,36 +299,46 @@ def test_the_messages_tab_gets_defaults_placeholders_and_a_sample(client: TestCl
     assert shown["sample"]["shop_name"] == "TakeAHikeTees"
 
 
-def test_the_messages_are_saved_through_settings(client: TestClient) -> None:
+def test_the_templates_are_saved_to_their_common_copy_files(
+    client: TestClient, workspace: Workspace
+) -> None:
+    [shipped, *_] = client.get("/api/follow-ups/messages").json()["templates"]
+
+    saved = client.put(
+        "/api/follow-ups/messages/shipped",
+        json={"text": "On its way: {tracking_url}", "revision": shipped["revision"]},
+    )
+    stale = client.put(
+        "/api/follow-ups/messages/shipped",
+        json={"text": "Again", "revision": shipped["revision"]},
+    )
+    unknown = client.put(
+        "/api/follow-ups/messages/shipped",
+        json={"text": "{oops}", "revision": saved.json()["revision"]},
+    )
+
+    assert shipped["ref"] == "common-copy/follow_up_messages/shipped.md"
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["text"] == "On its way: {tracking_url}"
+    file = workspace.root / "common-copy" / "follow_up_messages" / "shipped.md"
+    assert file.read_text(encoding="utf-8").endswith("---\nOn its way: {tracking_url}\n")
+    assert stale.status_code == 412
+    assert unknown.status_code == 422
+
+
+def test_the_send_switches_and_the_delay_are_saved_through_settings(client: TestClient) -> None:
     revision = client.get("/api/admin/settings").json()["revision"]
 
     saved = client.patch(
         "/api/admin/settings",
         json={
             "revision": revision,
-            "changes": {
-                "follow_ups": {
-                    "signature": "Eli",
-                    "delivered": {"after_days": 2, "text": "Hi {buyer_first_name}"},
-                }
-            },
-        },
-    )
-    refused = client.patch(
-        "/api/admin/settings",
-        json={
-            "revision": saved.json()["revision"],
-            "changes": {"follow_ups": {"shipped": {"text": "{oops}"}}},
+            "changes": {"follow_ups": {"signature": "Eli", "delivered": {"after_days": 2}}},
         },
     )
 
     assert saved.status_code == 200, saved.text
-    assert saved.json()["follow_ups"]["delivered"] == {
-        "send": True,
-        "text": "Hi {buyer_first_name}",
-        "after_days": 2,
-    }
-    assert refused.status_code == 422
+    assert saved.json()["follow_ups"]["delivered"] == {"send": True, "after_days": 2}
 
 
 # ---------------------------------------------------------------------------

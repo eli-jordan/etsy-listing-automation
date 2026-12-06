@@ -35,19 +35,28 @@ function settings(followUps: Partial<WorkspaceSettings["follow_ups"]> = {}): Wor
   };
 }
 
+const SHIPPED = "Hi {buyer_first_name},\nTrack it here: {tracking_url}\n{signature}";
+
+function template(
+  kind: FollowUpMessages["templates"][number]["kind"],
+  title: string,
+  text: string,
+): FollowUpMessages["templates"][number] {
+  return {
+    kind,
+    title,
+    ref: `common-copy/follow_up_messages/${kind}.md`,
+    text,
+    default_text: text,
+    revision: "absent",
+  };
+}
+
 const CATALOG: FollowUpMessages = {
   templates: [
-    {
-      kind: "shipped",
-      title: "Shipped",
-      default_text: "Hi {buyer_first_name},\nTrack it here: {tracking_url}\n{signature}",
-    },
-    {
-      kind: "delivered",
-      title: "Delivered check-in",
-      default_text: "Hi {buyer_first_name}, like it?",
-    },
-    { kind: "review-request", title: "Review request", default_text: "A review? {review_url}" },
+    template("shipped", "Shipped", SHIPPED),
+    template("delivered", "Delivered check-in", "Hi {buyer_first_name}, like it?"),
+    template("review-request", "Review request", "A review? {review_url}"),
   ],
   placeholders: [
     { name: "buyer_first_name", label: "Buyer's first name" },
@@ -78,7 +87,7 @@ function lastFollowUps() {
 
 describe("MessagesTab", () => {
   it("lists the three messages in order, each on or off", async () => {
-    const list = await open(settings({ delivered: { send: false, text: null, after_days: 1 } }));
+    const list = await open(settings({ delivered: { send: false, after_days: 1 } }));
 
     const items = within(list).getAllByRole("button");
     expect(items.map((item) => item.textContent)).toEqual([
@@ -100,7 +109,12 @@ describe("MessagesTab", () => {
     expect(screen.getByText(/1 line left out/)).toBeInTheDocument();
   });
 
-  it("edits the text with placeholder chips and saves it on leaving", async () => {
+  it("edits the text with placeholder chips and saves it to its common-copy file", async () => {
+    const file = vi.spyOn(followUpsApi, "saveFollowUpTemplate").mockResolvedValue({
+      ...template("shipped", "Shipped", "Hello {buyer_first_name}"),
+      default_text: SHIPPED,
+      revision: "r2",
+    });
     await open();
     await userEvent.click(screen.getByRole("radio", { name: "Edit" }));
     const text = screen.getByRole("textbox", { name: "Shipped text" });
@@ -109,9 +123,27 @@ describe("MessagesTab", () => {
     await userEvent.click(screen.getByRole("button", { name: "Buyer's first name" }));
 
     await waitFor(() =>
-      expect(lastFollowUps()).toEqual({ shipped: { text: "Hello {buyer_first_name}" } }),
+      expect(file).toHaveBeenCalledWith("shipped", "Hello {buyer_first_name}", "absent"),
     );
+    expect(save).not.toHaveBeenCalled();
+    expect(
+      screen.getByText("Saved in common-copy/follow_up_messages/shipped.md"),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Reset to the default" })).toBeInTheDocument();
+  });
+
+  it("says why a save to the file was refused", async () => {
+    vi.spyOn(followUpsApi, "saveFollowUpTemplate").mockRejectedValue(
+      new Error("common-copy/follow_up_messages/shipped.md changed on disk"),
+    );
+    await open();
+    await userEvent.click(screen.getByRole("radio", { name: "Edit" }));
+    const text = screen.getByRole("textbox", { name: "Shipped text" });
+
+    fireEvent.change(text, { target: { value: "Hello" } });
+    fireEvent.blur(text);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("changed on disk");
   });
 
   it("refuses a placeholder the app can't fill", async () => {

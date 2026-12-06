@@ -47,6 +47,9 @@ content shared across listings -- but never confused with it: this directory
 holds text a `description.ref` resolves to, not pictures a listing's `media:`
 uploads."""
 BUYER_MESSAGES_DIR = f"{COMMON_COPY_DIR}/buyer_messages"
+FOLLOW_UP_MESSAGES_DIR = f"{COMMON_COPY_DIR}/follow_up_messages"
+"""The shipped note, the delivered check-in and the review request every order gets, one file
+each."""
 """Buyer message templates for custom listings: the shop's ``default-<kind>.md`` file for each
 message, which `setup` copies in, and any the seller adds."""
 LISTINGS_DIR = "listings"
