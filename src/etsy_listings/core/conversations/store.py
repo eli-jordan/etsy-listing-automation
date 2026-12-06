@@ -106,17 +106,18 @@ def _merge_observation(before: Conversation, observation: ThreadOrder) -> Thread
         sent_at = observation.times[message_id]
         if sent_at is not None or message_id not in times:
             times[message_id] = sent_at
+    message_ids = merge_message_order(known, ids)
     was_verified = (
         previous is not None
         and previous.verified
         and observation.conversation_id in (None, previous.conversation_id)
-        and known_ids <= set(previous.message_ids)
+        and message_ids == previous.message_ids
     )
     return observation.model_copy(
         update={
             "conversation_id": observation.conversation_id
             or (previous and previous.conversation_id),
-            "message_ids": merge_message_order(known, ids),
+            "message_ids": message_ids,
             "times": times,
             "verified": (observation.verified and known_ids <= set(ids)) or was_verified,
         }

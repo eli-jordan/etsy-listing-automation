@@ -149,6 +149,28 @@ afterEach(() => {
 });
 
 describe("a regular order", () => {
+  it("keeps the server's message order across date headings", async () => {
+    renderOrder(
+      followUp({
+        entries: [
+          timelineEntry(
+            "seller_message",
+            { id: "a", message: "First", time_known: false },
+            "2026-12-01T14:00:00Z",
+          ),
+          timelineEntry("buyer_message", { id: "b", message: "Second" }, "2026-12-02T14:00:00Z"),
+          timelineEntry("seller_message", { id: "c", message: "Third" }, "2026-12-01T14:00:00Z"),
+        ],
+      }),
+    );
+
+    const timeline = within(await screen.findByTestId("timeline-scroll"));
+    expect(
+      timeline.getAllByText(/^(First|Second|Third)$/).map((message) => message.textContent),
+    ).toEqual(["First", "Second", "Third"]);
+    expect(timeline.getByText("Time unavailable")).toBeInTheDocument();
+  });
+
   it("shows what was bought, the message due, the three messages and the timeline", async () => {
     renderOrder(followUp());
 

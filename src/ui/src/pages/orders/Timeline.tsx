@@ -246,6 +246,17 @@ function olderHidden(scroller: HTMLElement): boolean {
   return first.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
 }
 
+function groupDays(entries: TimelineEntry[]) {
+  const groups: { day: string; id: string; entries: TimelineEntry[] }[] = [];
+  for (const entry of entries) {
+    const day = dayHeading(entry.at);
+    const previous = groups.at(-1);
+    if (previous?.day === day) previous.entries.push(entry);
+    else groups.push({ day, id: entry.id, entries: [entry] });
+  }
+  return groups;
+}
+
 /** A custom order's timeline: the receipt's one timeline, as the server merged it. */
 export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderActions }) {
   return <Timeline entries={page.entries} receipt={page.order.receipt} act={act} />;
@@ -268,7 +279,7 @@ export function Timeline({
   const events = entries.filter(
     (e) => !e.hidden && (filter === "all" || (filter === "messages") === isMessage(e)),
   );
-  const days = [...new Set(events.map((e) => dayHeading(e.at)))];
+  const days = groupDays(events);
 
   useLayoutEffect(() => {
     const element = scroller.current;
@@ -313,15 +324,13 @@ export function Timeline({
       >
         {older && <span className="ox-tl-older">Scroll up for older</span>}
         <ol className="ox-tl">
-          {days.map((day) => (
-            <li key={day} className="ox-tl__day">
+          {days.map(({ day, id, entries }) => (
+            <li key={id} className="ox-tl__day">
               <span className="ox-tl__date">{day}</span>
               <ol>
-                {events
-                  .filter((e) => dayHeading(e.at) === day)
-                  .map((e) => (
-                    <TimelineItem key={e.id} entry={e} receipt={receipt} act={act} />
-                  ))}
+                {entries.map((entry) => (
+                  <TimelineItem key={entry.id} entry={entry} receipt={receipt} act={act} />
+                ))}
               </ol>
             </li>
           ))}

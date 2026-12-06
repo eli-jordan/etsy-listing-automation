@@ -116,15 +116,20 @@ interface Day {
  * no words is a message of its own, carrying its attachments. */
 export function readThread(doc: Document, now: Date): CapturedMessage[] | null {
   const list = doc.querySelector(SEL.messageList);
-  if (!list) return null;
-  const messages: CapturedMessage[] = [];
+  return list ? readRows(list, now).map(({ message }) => message) : null;
+}
+
+function readRows(list: Element, now: Date) {
+  const messages: { part: Element; message: CapturedMessage }[] = [];
   const repeats = new Map<string, number>();
   let when: Day = { day: null, label: null };
   for (const row of list.children) {
     const labels = [...row.querySelectorAll(SEL.srOnly)];
     const date = labels.find((l) => text(l) === LABEL.date)?.nextElementSibling;
     if (date) when = { label: text(date), day: dayOf(text(date), now) };
-    for (const part of messageParts(row, labels)) messages.push(readMessage(row, part, when, repeats));
+    for (const part of messageParts(row, labels)) {
+      messages.push({ part, message: readMessage(row, part, when, repeats) });
+    }
   }
   return messages;
 }
@@ -148,21 +153,26 @@ export async function readOrderHistory(
   const order = doc.querySelector(SEL.orderLink);
   const start = order && dayOf(text(order), now)?.getTime();
   const deadline = Date.now() + timeoutMs;
-  let messages = readThread(doc, now) ?? [];
+  let rows = readRows(list, now);
   while (scroller && Date.now() < deadline) {
-    if (start && messages.some((message) => message.at && Date.parse(message.at) < start)) break;
+    if (start && rows.some(({ message }) => message.at && Date.parse(message.at) < start)) break;
     const first = list.firstElementChild;
     scroller.scrollTop = 0;
     const older = await waitFor(
       () => list.firstElementChild !== first,
       { stepMs, timeoutMs: Math.min(pauseMs, Math.max(0, deadline - Date.now())) },
     );
-    if (!older) return { messages, historyPending: Date.now() >= deadline };
-    const rendered = readThread(doc, now) ?? [];
-    const ids = new Set(rendered.map((message) => message.id));
-    messages = [...rendered, ...messages.filter((message) => !ids.has(message.id))];
+    if (!older) return { messages: rows.map(({ message }) => message), historyPending: true };
+    const rendered = readRows(list, now);
+    const ids = new Set(rendered.map(({ message }) => message.id));
+    const parts = new Map(rendered.map(({ part, message }) => [part, message]));
+    rows = [...rendered, ...rows.filter(({ message, part }) => !ids.has(message.id) && !datedRow(message, parts.get(part)))];
   }
-  return { messages, historyPending: Boolean(scroller && Date.now() >= deadline) };
+  return { messages: rows.map(({ message }) => message), historyPending: Boolean(scroller && Date.now() >= deadline) };
+}
+
+function datedRow(before: CapturedMessage, after: CapturedMessage | undefined): boolean {
+  return before.at === null && after?.at != null && before.sender === after.sender && before.text === after.text;
 }
 
 function messageParts(row: Element, labels: Element[]): Element[] {

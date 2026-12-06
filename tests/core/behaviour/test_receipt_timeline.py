@@ -27,6 +27,7 @@ from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.conversations import ConversationStore, FollowUpRead, Message
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, Review, SentOrSkipped
 from etsy_listings.core.follow_ups.model import ReadingThread
+from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, Version, transitions
 from etsy_listings.core.orders.presentation import present
 from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry
@@ -200,6 +201,27 @@ def test_a_capture_without_overlap_cannot_verify_saved_history(workspace: Worksp
     assert result is not None
     assert result.history_verified is False
     assert [entry.id for entry in _timeline(workspace) if entry.message] == ["m1", "m2"]
+
+
+def test_a_backfilled_check_in_reply_does_not_replace_the_latest_reply(
+    workspace: Workspace,
+) -> None:
+    _follow_up(workspace)
+    sent = NOW - timedelta(days=1)
+    check_in = _said("s1", "Did it arrive?", "seller", sent)
+    reports.record_sent(
+        workspace,
+        SentReport(receipt=RECEIPT, message_id="s1", kind="delivered", text=check_in.text, at=sent),
+        now=sent,
+    )
+    late = _said("late", "It shrank after the wash", "buyer", None)
+    early = _said("early", "It arrived", "buyer", None)
+    reports.record_captured(workspace, RECEIPT, [check_in, late], NoRuns(), at=NOW)
+    reports.record_captured(workspace, RECEIPT, [check_in, early, late], NoRuns(), at=NOW)
+
+    follow_up = FollowUpStore(workspace).require(RECEIPT)
+    conversation = ConversationStore(workspace).load(RECEIPT)
+    assert [reply.message_id for reply in replies(follow_up, conversation)] == ["early", "late"]
 
 
 def test_a_custom_order_shows_its_log_and_its_conversation_in_time_order(
