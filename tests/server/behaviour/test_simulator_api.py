@@ -87,8 +87,13 @@ def _buy(client: TestClient, **fields: str) -> int:
     return int(body["receipt"])
 
 
-def test_the_app_points_its_etsy_links_at_the_simulator(client: TestClient) -> None:
-    assert client.get("/api/app-config").json() == {"etsy_url": BASE, "simulator": True}
+def test_the_app_points_its_etsy_links_at_the_simulator_where_it_was_opened(
+    client: TestClient,
+) -> None:
+    """A phone on the network opens the simulator by the computer's address, not localhost."""
+    shown = client.get("/api/app-config", headers={"host": "192.168.1.20:8100"}).json()
+
+    assert shown == {"etsy_url": "http://192.168.1.20:8100", "simulator": True}
 
 
 def test_lists_the_deployed_custom_listings_a_buyer_can_buy(client: TestClient) -> None:

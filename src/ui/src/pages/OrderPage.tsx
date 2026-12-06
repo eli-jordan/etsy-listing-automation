@@ -11,6 +11,7 @@ import { NextCard } from "./orders/NextCard";
 import { OrderHead, PhoneSteps, Stepper } from "./orders/OrderHead";
 import { RegularOrder } from "./orders/RegularOrder";
 import { TimelinePanel } from "./orders/Timeline";
+import { TimelineDrawer } from "./orders/TimelineDrawer";
 import { ToolDialog } from "./orders/ToolDialog";
 import type { Tool } from "./orders/tools";
 import { useOrderPage } from "./orders/useOrderPage";
@@ -21,8 +22,8 @@ import "./orders/orders.css";
 const AFTER_SHIPPING = new Set(["shipped", "closed"]);
 
 /** One layout for every status: the design and the buyer on the left; the Next card, then
- * the timeline, on the right. A phone held upright stacks them in one column, the Next card
- * and the timeline before the buyer (interactions, *Phone*). */
+ * the timeline, on the right. A phone held upright stacks the Next card, the design and the
+ * buyer in one column, the timeline in a drawer from the right (interactions, *Phone*). */
 function CustomOrder({
   receipt,
   followUp,
@@ -63,12 +64,16 @@ function CustomOrder({
       <div className="ox-top">
         <OrderHead page={page} status={followed} />
         {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
+        {upright && (
+          <TimelineDrawer count={shown.entries.filter((e) => !e.hidden).length}>
+            {timeline}
+          </TimelineDrawer>
+        )}
       </div>
       {upright ? (
         <div className="ox-column">
-          {design}
           {next}
-          {timeline}
+          {design}
           {buyer}
         </div>
       ) : (

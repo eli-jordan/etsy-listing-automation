@@ -114,11 +114,72 @@
     flex-wrap: wrap;
     row-gap: 6px;
   }
-  /* The timeline keeps its own scroll area, opened at the newest. */
-  .ox-column .ox-tl-scroll {
-    flex: none;
-    height: 380px;
+  /* Upright, the timeline is a drawer from the right, opened from the head. */
+  .ox-tl-open {
+    align-self: flex-end;
+    gap: var(--space-1);
+  }
+  .ox-tl-open__count {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--color-neutral-200);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ox-drawer {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: color-mix(in srgb, var(--color-text) 35%, transparent);
+    animation: ox-drawer-fade 0.18s ease-out;
+  }
+  .ox-drawer__panel {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(92vw, 420px);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4) var(--space-3) var(--space-3);
+    background: var(--color-bg);
+    box-shadow: var(--shadow-lg);
+    animation: ox-drawer-in 0.22s ease-out;
+  }
+  .ox-drawer__panel .ox-tl-bar {
+    padding-right: var(--space-8);
+  }
+  .ox-drawer__panel .ox-tl-scroll {
+    flex: 1;
+    min-height: 0;
     border-top: 1px solid var(--color-divider);
+  }
+  .ox-drawer__close {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-neutral-100);
+    color: var(--color-text);
+    font-size: 18px;
+  }
+  @keyframes ox-drawer-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes ox-drawer-fade {
+    from {
+      opacity: 0;
+    }
   }
   .ox-page--phone .ox-versions {
     gap: 6px;

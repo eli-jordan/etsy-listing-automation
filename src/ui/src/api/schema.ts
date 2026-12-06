@@ -260,7 +260,8 @@ export interface paths {
     };
     /**
      * App Config
-     * @description What the web UI needs to know about the server it runs on.
+     * @description What the web UI needs to know about the server it runs on. A simulator's Etsy links
+     *     point at the address the page was opened on, so a phone on the network follows them.
      */
     get: operations["app_config_api_app_config_get"];
     put?: never;

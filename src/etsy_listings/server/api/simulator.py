@@ -74,9 +74,12 @@ class AppConfig(BaseModel):
 
 @config_router.get("/api/app-config")
 def app_config(request: Request) -> AppConfig:
-    """What the web UI needs to know about the server it runs on."""
+    """What the web UI needs to know about the server it runs on. A simulator's Etsy links
+    point at the address the page was opened on, so a phone on the network follows them."""
     mode = app_state.simulator(request)
-    return AppConfig(etsy_url=mode.base_url if mode else ETSY_URL, simulator=mode is not None)
+    if mode is None:
+        return AppConfig(etsy_url=ETSY_URL, simulator=False)
+    return AppConfig(etsy_url=str(request.base_url).rstrip("/"), simulator=True)
 
 
 class OrderState(BaseModel):

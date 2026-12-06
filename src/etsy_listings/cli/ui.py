@@ -50,6 +50,11 @@ def simulator(
         metavar="PATH",
     ),
     port: int = typer.Option(8100, "--port", help="Port to listen on; never 8000."),
+    host: str = typer.Option(
+        "127.0.0.1",
+        "--host",
+        help="Address to listen on: 0.0.0.0 lets a phone on the network open it.",
+    ),
     *,
     reset: Annotated[
         bool,
@@ -89,4 +94,4 @@ def simulator(
     typer.echo(f"Simulator workspace: {prepared.root} (copied {copied})")
     typer.echo(f"Fake Etsy inbox:     http://localhost:{port}/messages")
     typer.echo(f"Test app:            http://localhost:{port}/orders")
-    serve_simulator(Workspace.discover(root_override=prepared.root), port=port)
+    serve_simulator(Workspace.discover(root_override=prepared.root), port=port, host=host)

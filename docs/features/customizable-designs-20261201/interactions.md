@@ -561,11 +561,15 @@ and [extension-updates.md](extension-updates.md); this section covers what the s
 
 **Upright**, the order page is one column:
 
-- the head and a compact progress line ("Step 2 of 5 · Proof");
-- the design and mockup with Edit pills, and the version strip;
+- the head, a compact progress line ("Step 2 of 5 · Proof") and a **Timeline**
+  button with the entry count;
 - the Next card, with its main button full width;
-- the timeline, in a fixed-height area opened at the newest;
+- the design and mockup with Edit pills, and the version strip;
 - the buyer.
+
+**Timeline** slides the timeline in from the right over the page, opened at the
+newest; the backdrop, Escape, the close button or a swipe to the right puts it
+away. A regular order's page on a phone does the same.
 
 The Design editor and Mockup open as full-screen sheets with **Done**.
 
