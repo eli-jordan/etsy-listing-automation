@@ -20,14 +20,16 @@ from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.application.message_files import MessageFile
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import Receipt
+from etsy_listings.core.application.receipts.stages import Stage, follow_up_stages
+from etsy_listings.core.application.receipts.timeline import receipt_timeline, reply_thread_link
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
     FOLLOW_UP_TITLES,
     FollowUpKind,
 )
-from etsy_listings.core.follow_ups.history import Who, history
-from etsy_listings.core.follow_ups.model import FollowUp, ReadBy, Reading, SentOrSkipped
+from etsy_listings.core.conversations.model import ReadBy
+from etsy_listings.core.follow_ups.model import Reading
 from etsy_listings.core.follow_ups.progress import (
     Group,
     ReplyAction,
@@ -37,7 +39,7 @@ from etsy_listings.core.follow_ups.progress import (
 )
 from etsy_listings.core.follow_ups.store import FollowUpNotFoundError, FollowUpStore
 from etsy_listings.core.orders.presentation import Tone
-from etsy_listings.core.orders.runs import order_thread
+from etsy_listings.core.orders.timeline import TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.message_previews import MessagePreview, message_preview
@@ -90,21 +92,6 @@ class FollowUpItem(BaseModel):
     """The workspace listing it was bought from, whose design is its picture."""
 
 
-class FollowUpEvent(BaseModel):
-    at: datetime
-    who: Who
-    title: str | None
-    """What happened; ``None`` on a message shown with its words."""
-    detail: str | None
-    message: str | None
-    """What the seller sent or the buyer wrote."""
-    reading: Reading | None
-    """How a reply to the check-in reads."""
-    read_by: ReadBy | None
-    kind: FollowUpKind | None
-    """Which message the seller sent."""
-
-
 class FollowUpRow(BaseModel):
     """One order's follow-ups, as its order page shows them."""
 
@@ -137,8 +124,11 @@ class FollowUpRow(BaseModel):
     reply_action: ReplyAction | None
     review: FollowUpReview | None
     steps: list[FollowUpStep]
-    events: list[FollowUpEvent]
-    """The order's timeline, oldest first."""
+    stages: list[Stage]
+    """A regular order's stepper: ordered to the review."""
+    entries: list[TimelineEntry]
+    """The receipt's timeline, oldest first: what the follow-up knows happened and the
+    conversation, each message once."""
     thread_link: str | None
     """The T3 Code thread its replies are read in, once one is."""
 
@@ -289,11 +279,11 @@ def get_follow_up(request: Request, receipt: int) -> FollowUpRow:
 @router.post("/{receipt}/sent", responses=refusals(_MISSING))
 def mark_sent(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRow:
     """**Mark as sent**: the seller sent it some other way than through the extension. The
-    timeline keeps the message as drafted now."""
+    timeline keeps the message as drafted now, until the extension reads it on Etsy."""
     workspace = app_state.workspace(request)
     f = FollowUpStore(workspace).require(receipt)
     text = draft(workspace, f, body.kind, workspace.capture_settings().follow_ups)
-    actions.mark_sent(workspace, receipt, body.kind, SentOrSkipped(sent_at=_now(), text=text))
+    actions.mark_sent_by_hand(workspace, receipt, body.kind, text=text, at=_now())
     return _detail(request, receipt)
 
 
@@ -314,7 +304,7 @@ def unskip(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRo
 def read_as(request: Request, receipt: int, body: ReadingBody) -> FollowUpRow:
     """The seller's reading of the buyer's reply: *happy* queues the review request, and any
     other closes the order."""
-    actions.read_as(app_state.workspace(request), receipt, body.reading)
+    actions.read_as(app_state.workspace(request), receipt, body.reading, at=_now())
     return _detail(request, receipt)
 
 
@@ -327,6 +317,7 @@ def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> Fol
         message=body.message_id,
         reading=body.reading,
         note=body.note,
+        at=_now(),
     )
     return _detail(request, receipt)
 
@@ -336,20 +327,17 @@ def _detail(request: Request, receipt: int) -> FollowUpRow:
     found = receipts.load(workspace, receipt)
     if found is None or found.follow_up is None:
         raise FollowUpNotFoundError(receipt)
-    f = found.follow_up
-    shown = view(workspace, f, workspace.capture_settings().follow_ups, _now())
-    return _row(shown, custom=found.custom, thread_link=_thread_link(workspace, found, f))
+    shown = view(
+        workspace,
+        found.follow_up,
+        found.conversation,
+        workspace.capture_settings().follow_ups,
+        _now(),
+    )
+    return _row(workspace, shown, found)
 
 
-def _thread_link(workspace: Workspace, found: Receipt, f: FollowUp) -> str | None:
-    """The follow-up's own thread, else a custom order's design thread it reads replies in."""
-    if f.thread is not None:
-        return f.thread.link
-    design = order_thread(workspace, f.receipt) if found.custom and f.replies else None
-    return design.link if design else None
-
-
-def _row(v: FollowUpView, *, custom: bool, thread_link: str | None) -> FollowUpRow:
+def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
     f, shown = v.follow_up, v.progress
     return FollowUpRow(
         receipt=f.receipt,
@@ -364,7 +352,7 @@ def _row(v: FollowUpView, *, custom: bool, thread_link: str | None) -> FollowUpR
         shipped_at=f.shipped_at,
         delivered_at=f.delivered_at,
         parcels=[FollowUpParcel(number=p.number, carrier=p.carrier, url=p.url) for p in f.parcels],
-        custom=custom,
+        custom=found.custom,
         conversation_id=f.conversation_id,
         standing=shown.standing,
         group=shown.group,
@@ -390,20 +378,9 @@ def _row(v: FollowUpView, *, custom: bool, thread_link: str | None) -> FollowUpR
             )
             for s in shown.steps
         ],
-        events=[
-            FollowUpEvent(
-                at=e.at,
-                who=e.who,
-                title=e.title,
-                detail=e.detail,
-                message=e.message,
-                reading=e.reading,
-                read_by=e.read_by,
-                kind=e.kind,
-            )
-            for e in history(f)
-        ],
-        thread_link=thread_link,
+        stages=follow_up_stages(f, shown),
+        entries=receipt_timeline(workspace, found),
+        thread_link=reply_thread_link(workspace, found),
     )
 
 

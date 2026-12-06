@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from functools import partial
 
 from etsy_listings.core.config.follow_ups import FollowUpKind
+from etsy_listings.core.conversations.model import FollowUpRead, Sent
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp, Reading, SentOrSkipped
+from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -20,6 +24,21 @@ def mark_sent(
     """The message went out: the extension saw the seller press Send, or the seller says so.
     Sent once; a second report of the same message changes nothing."""
     return FollowUpStore(workspace).update(receipt, partial(_sent, kind=kind, sent=sent))
+
+
+def mark_sent_by_hand(
+    workspace: Workspace, receipt: int, kind: FollowUpKind, *, text: str | None, at: datetime
+) -> FollowUp:
+    """**Mark as sent**: the seller sent it some other way than through the extension. The
+    conversation keeps the message as drafted, until the extension reads it on Etsy."""
+    store = FollowUpStore(workspace)
+    with store.lock(receipt):
+        before = store.require(receipt)
+        if before.message(kind).sent_at is not None:
+            return before
+        marked = Sent(at=at, recorded_at=at, kind=kind, text=text, how="marked")
+        ConversationStore(workspace).append(receipt, marked)
+        return mark_sent(workspace, receipt, kind, SentOrSkipped(sent_at=at))
 
 
 def _sent(f: FollowUp, *, kind: FollowUpKind, sent: SentOrSkipped) -> FollowUp:
@@ -49,14 +68,21 @@ def _unskip(f: FollowUp, *, kind: FollowUpKind) -> FollowUp:
     return f.with_message(kind, SentOrSkipped())
 
 
-def read_as(workspace: Workspace, receipt: int, reading: Reading) -> FollowUp:
+def read_as(workspace: Workspace, receipt: int, reading: Reading, *, at: datetime) -> FollowUp:
     """The seller's reading of the latest reply, over the AI's."""
-    return FollowUpStore(workspace).update(receipt, partial(_read_as, reading=reading))
+    store = FollowUpStore(workspace)
+    conversations = ConversationStore(workspace)
+    with store.lock(receipt):
+        f = store.require(receipt)
+        said = replies(f, conversations.load(receipt))
+        if not said:
+            raise FollowUpRefusedError("The buyer hasn't replied yet.")
+        latest = said[-1].message_id
+        read = FollowUpRead(at=at, recorded_at=at, messages=[latest], by="seller", value=reading)
+        conversations.append(receipt, read)
+        return store.update(receipt, partial(_read_as, message_id=latest))
 
 
-def _read_as(f: FollowUp, *, reading: Reading) -> FollowUp:
-    reply = f.latest_reply
-    if reply is None:
-        raise FollowUpRefusedError("The buyer hasn't replied yet.")
-    read = reply.model_copy(update={"reading": reading, "read_by": "seller", "read_error": None})
-    return f.model_copy(update={"replies": [*f.replies[:-1], read], "handled_at": None})
+def _read_as(f: FollowUp, *, message_id: str) -> FollowUp:
+    cleared = f.with_turn(message_id, lambda t: t.model_copy(update={"read_error": None}))
+    return cleared.model_copy(update={"handled_at": None})

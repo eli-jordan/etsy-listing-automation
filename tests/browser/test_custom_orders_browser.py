@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from etsy_listings.core.orders import OrderStore, new_event
+from etsy_listings.core.conversations import ConversationStore, Message
+from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
@@ -55,9 +56,9 @@ def test_at_half_a_laptop_s_width_the_order_page_stacks_and_long_words_wrap(
     stacks above it; a pasted tracking link wraps instead of scrolling the timeline sideways."""
     store = OrderStore(Workspace.discover(root_override=workspace_root))
     link = "https://tools.usps.com/go/TrackConfirmAction?tLabels=" + "9400111202555842" * 4
-    store.append(
-        orders.PICK, new_event("buyer_message", datetime.now(UTC), message_id="tl-1", text=link)
-    )
+    now = datetime.now(UTC)
+    said = Message(message_id="tl-1", sender="buyer", text=link, at=now, recorded_at=now)
+    ConversationStore(store.workspace).append(orders.PICK, said)
     page.set_viewport_size({"width": 900, "height": 800})
     page.goto(f"{calibrator_server}/orders/{orders.PICK}")
     page.get_by_role("heading", name="#4271093384").wait_for()

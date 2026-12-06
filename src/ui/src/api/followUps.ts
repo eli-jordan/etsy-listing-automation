@@ -4,7 +4,6 @@ import type { components } from "./schema";
 export type FollowUpRow = components["schemas"]["FollowUpRow"];
 export type FollowUpStep = components["schemas"]["FollowUpStep"];
 export type FollowUpReply = components["schemas"]["FollowUpReply"];
-export type FollowUpEvent = components["schemas"]["FollowUpEvent"];
 export type FollowUpMessages = components["schemas"]["FollowUpMessages"];
 export type FollowUpPreview = components["schemas"]["MessagePreview"];
 export type FollowUpKind = FollowUpRow["steps"][number]["kind"];

@@ -1,6 +1,8 @@
 """Every ``events.jsonl`` line the stack has written reads as its typed variant (ADR-0063: the
-log is append-only, so old lines are never rewritten). The shapes are the ones the test
-fixtures and seeders write, which include those earlier versions left."""
+log is append-only, so old lines are never rewritten, except once by the conversation migration,
+ADR-0069). The shapes are the ones the test fixtures and seeders write, which include those
+earlier versions left; the message and reading lines the migration moves are in
+``tests/support/old_records.py``."""
 
 from __future__ import annotations
 
@@ -16,14 +18,10 @@ from etsy_listings.core.orders.events import (
     AgentRunStep,
     AppNote,
     AttachmentSaved,
-    BuyerMessage,
     Changed,
     Drafted,
     OrderPlaced,
-    ReplyRead,
-    ReplyReclassified,
     RunProgress,
-    SellerMessage,
     StatusChanged,
     Unreadable,
     Warned,
@@ -38,25 +36,6 @@ OLD_LINES: list[tuple[str, dict[str, JsonValue], type[EventBody]]] = [
         "order",
         {"title": "Order placed", "colour": "Ivory", "size": "L", "photos": 2, "answers": {}},
         OrderPlaced,
-    ),
-    ("buyer_message", {"text": "He's called Biscuit!", "at_checkout": True}, BuyerMessage),
-    ("buyer_message", {"message_id": "m4", "text": "Greener eyes?"}, BuyerMessage),
-    ("buyer_message", {"etsy_message_id": "m1", "text": "Love it!"}, BuyerMessage),
-    (
-        "buyer_message",
-        {"text": "Greener eyes?", "classification": "changes", "action": "Revision 0 edited"},
-        BuyerMessage,
-    ),
-    (
-        "buyer_message",
-        {"message_id": "m5", "text": "", "attachments": ["https://i/1.jpg"]},
-        BuyerMessage,
-    ),
-    ("seller_message", {"text": "Here is your proof. Does it look right?"}, SellerMessage),
-    (
-        "seller_message",
-        {"message_id": "1", "text": "Proof", "message": "proof", "proof": 1, "versions": ["v1"]},
-        SellerMessage,
     ),
     (
         "agent_run",
@@ -105,32 +84,6 @@ OLD_LINES: list[tuple[str, dict[str, JsonValue], type[EventBody]]] = [
         "app",
         {"title": "Reminder drafted", "detail": "No reply.", "drafted": "reminder", "text": None},
         Drafted,
-    ),
-    (
-        "app",
-        {"classified": ["m4"], "classification": "changes", "change_notes": "Greener"},
-        ReplyRead,
-    ),
-    (
-        "app",
-        {"classified": ["130219"], "classification": "note", "summary": None, "action": "Logged"},
-        ReplyRead,
-    ),
-    (
-        "app",
-        {"reclassified": "ask", "classification": "question", "note": "Re-run as Question."},
-        ReplyReclassified,
-    ),
-    (
-        "app",
-        {
-            "reclassified": "e1",
-            "classification": "changes",
-            "previous": None,
-            "note": "x",
-            "change_notes": "y",
-        },
-        ReplyReclassified,
     ),
     (
         "app",

@@ -37,8 +37,8 @@ custom or regular orders, or one custom listing (the Listings page's orders link
   closed, no review request*). A message sent before the app kept its words shows as sent.
 - A custom order keeps its proof steps and Next card until it ships; then the follow-up Next
   card takes the Next card's place, and its timeline gains the follow-ups: the shipped note
-  and the other messages, the delivery, the replies' readings and the review. A message the
-  order also captured from the Etsy conversation shows once, matched by its words.
+  and the other messages, the delivery, the replies' readings and the review. Each Etsy message
+  shows once: the receipt keeps one record of its conversation (ADR-0069).
 
 The follow-up Next card shows the message due, filled for the order, with **Send on Etsy**
 and **Copy**, and *Mark as sent* and *Skip this message* below; a reply the app couldn't read,
@@ -92,8 +92,9 @@ the next capture after the seller presses Send reports it to `/api/extension/sen
 ## Replies
 
 The extension's hourly inbox check, and opening a conversation, post its messages to
-`/api/extension/messages` as before. A buyer message dated at or after the check-in's minute
-is recorded on the follow-up, and so is the conversation's id. The `follow_up_replies` job
+`/api/extension/messages` as before. Every message goes into the receipt's conversation once;
+the follow-up points at each buyer message dated at or after the check-in's minute as a reply,
+and records the conversation's id. The `follow_up_replies` job
 (every minute) sends each open reply to T3 Code as a turn: into a custom order's design thread,
 else into a thread of the follow-up's own ("Order <receipt> follow-ups"), started with its
 first reply. The turn quotes the check-in and the buyer's words and asks for one of *happy*,
@@ -114,8 +115,8 @@ Printify**, **Ship**, **Deliver**, **Leave a review**, **Cancel on Etsy**, and *
 follow-ups' running wait (the check-in delay, the 14 days for a reply, the 45 days for a
 delivery). Each runs the jobs that notice it, so the Orders page shows the result at once. The
 buyer's replies are written in the conversation and read by the shop's AI providers as on the
-real shop. The simulator's copy of the workspace leaves out the live follow-ups, as it leaves
-out the orders.
+real shop. The simulator's copy of the workspace leaves out the live follow-ups and the buyers'
+conversations, as it leaves out the orders.
 
 ## Sync
 

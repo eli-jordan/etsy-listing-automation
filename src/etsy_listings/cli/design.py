@@ -211,7 +211,9 @@ def pick(
 @app.command()
 def reclassify(
     run: Run,
-    message: Annotated[str, typer.Argument(help="The buyer message's event id.")],
+    message: Annotated[
+        str, typer.Argument(help="The buyer message's id, from design context's buyer_messages.")
+    ],
     classification: Annotated[str, typer.Argument(help="approval, changes, question or note.")],
     server: Server = DEFAULT_SERVER,
 ) -> None:

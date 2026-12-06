@@ -10,12 +10,14 @@ import type { ExtensionOrder } from "../api";
 import { AppMark, Icon, clock } from "../shared";
 import { useAssist, type AssistState } from "./useAssist";
 
-const CLASSIFIED: Record<string, string> = {
+// The reply's reading in either record's vocabulary: the custom order's before it ships, the
+// follow-up's check-in after.
+type Reading = NonNullable<NonNullable<ExtensionOrder["reply"]>["classification"]>;
+const CLASSIFIED: Record<Reading, string> = {
   approval: "Approval",
   changes: "Changes requested",
   question: "Question",
   note: "Note",
-  // How a reply to a follow-up's check-in reads
   happy: "Happy",
   unhappy: "Not happy",
   unclear: "Unclear",
@@ -156,7 +158,7 @@ function Tray({ a, order, close }: { a: AssistState; order: ExtensionOrder; clos
           <div className="sa-read">
             <div>
               <span className="sa-muted">Read as </span>
-              {order.reply.classification ? <span className="tag">{CLASSIFIED[order.reply.classification] ?? order.reply.classification}</span> : <span className="sa-muted">being read…</span>}
+              {order.reply.classification ? <span className="tag">{CLASSIFIED[order.reply.classification]}</span> : <span className="sa-muted">being read…</span>}
             </div>
             {order.reply.action && <div className="sa-strong">{order.reply.action}</div>}
             <div className="sa-muted">

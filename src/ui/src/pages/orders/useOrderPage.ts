@@ -100,7 +100,7 @@ export function useOrderPage(receipt: number) {
     [reload],
   );
 
-  return { page, error, refusal, act };
+  return { page, error, refusal, act, reload };
 }
 
 const STREAM_RETRY_MS = 3000;

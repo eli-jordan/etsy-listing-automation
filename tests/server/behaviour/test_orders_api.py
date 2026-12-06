@@ -23,7 +23,8 @@ from etsy_listings.core.application.orders import agent_api
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
+from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
+from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunRecord,
@@ -130,10 +131,32 @@ def _proof_sent(store: OrderStore, receipt: int = RECEIPT) -> None:
     transitions.proof_sent(store, receipt, at=NOW, settings=CustomDesignsSettings())
 
 
-def _message(store: OrderStore, kind: Any, **payload: Any) -> str:
-    event = new_event(kind, NOW, **payload)
-    store.append(RECEIPT, event)
-    return event.id
+def _message(
+    store: OrderStore,
+    sender: Any,
+    text: str,
+    *,
+    message_id: str = "130219",
+    classification: Any = None,
+) -> str:
+    """A message in the receipt's conversation, with the classify run's reading when given."""
+    said: list[Entry] = [
+        Message(message_id=message_id, sender=sender, text=text, at=NOW, recorded_at=NOW)
+    ]
+    if classification is not None:
+        said.append(
+            CustomRead(
+                at=NOW, recorded_at=NOW, messages=[message_id], by="ai", value=classification
+            )
+        )
+    ConversationStore(store.workspace).append(RECEIPT, *said)
+    return message_id
+
+
+def _rerun(store: OrderStore) -> CustomRead:
+    """The seller's latest *Not right?*."""
+    readings = ConversationStore(store.workspace).load(RECEIPT).custom_readings()
+    return [r for r in readings if r.by == "seller"][-1]
 
 
 def _stopped(store: OrderStore, run: str, state: RunState, cause: Any) -> None:
@@ -210,7 +233,13 @@ def test_the_order_page_carries_its_versions_timeline_and_next_card(
         "message": "proof",
         "url": None,
     }
-    assert body["stages"] == ["Photo", "Proof", "Buyer approval", "Printing", "Shipped"]
+    assert [(s["name"], s["state"]) for s in body["stages"]] == [
+        ("Photo", "done"),
+        ("Proof", "now"),
+        ("Buyer approval", "todo"),
+        ("Printing", "todo"),
+        ("Shipped", "todo"),
+    ]
     triggers = [e["payload"]["trigger"] for e in body["timeline"] if e["kind"] == "status"]
     assert triggers == ["intake", "run_requested", "photo_checked", "run_finished"]
 
@@ -490,9 +519,7 @@ def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
 ) -> None:
     _order(store)
     _proof_sent(store)
-    message = _message(
-        store, "buyer_message", text="Could her eyes be greener?", classification="note"
-    )
+    message = _message(store, "buyer", "Could her eyes be greener?", classification="note")
 
     response = client.post(
         f"/api/orders/{RECEIPT}/messages/{message}/classification",
@@ -504,35 +531,34 @@ def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
     assert store.require(RECEIPT).status == "generating"
     [run] = order_runs(store.workspace, RECEIPT)
     assert (run.job, run.notes) == ("edit", "Could her eyes be greener?")
-    [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("reclassified")]
-    assert note == {
-        "reclassified": message,
-        "classification": "changes",
-        "previous": "note",
-        "note": "Re-run as Changes requested.",
-        "change_notes": "Could her eyes be greener?",
-    }
+    note = _rerun(store)
+    assert (note.messages, note.value, note.previous, note.note, note.change_notes) == (
+        [message],
+        "changes",
+        "note",
+        "Re-run as Changes requested.",
+        "Could her eyes be greener?",
+    )
+    entries = response.json()["entries"]
+    [shown] = [e for e in entries if e["id"] == message]
+    assert shown["reading"] == {"classification": "changes", "action": None}
+    assert entries[-1]["title"] == "Re-run as Changes requested."
 
 
 def test_not_right_names_the_agents_classification_as_the_previous_one(
     store: OrderStore, client: TestClient
 ) -> None:
-    """A classify run's reading is an ``app`` event naming the message (plan PR 14)."""
+    """A classify run's reading is a conversation entry naming the message (ADR-0069)."""
     _order(store)
     _proof_sent(store)
-    message = _message(store, "buyer_message", text="Thanks!", message_id="130219")
-    store.append(
-        RECEIPT,
-        new_event("app", NOW, classified=["130219"], classification="note", action="Logged"),
-    )
+    message = _message(store, "buyer", "Thanks!", classification="note")
 
     client.post(
         f"/api/orders/{RECEIPT}/messages/{message}/classification",
         json={"classification": "question"},
     )
 
-    [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("reclassified")]
-    assert note["previous"] == "note"
+    assert _rerun(store).previous == "note"
 
 
 def test_not_right_after_the_order_moved_on_records_the_reading_and_changes_nothing(
@@ -542,7 +568,7 @@ def test_not_right_after_the_order_moved_on_records_the_reading_and_changes_noth
     the seller never sees a raw transition refusal."""
     _order(store)
     _proof_sent(store)
-    message = _message(store, "buyer_message", text="Can her eyes be greener?")
+    message = _message(store, "buyer", "Can her eyes be greener?")
     transitions.reply_classified(
         store, RECEIPT, classification="changes", at=NOW, settings=CustomDesignsSettings()
     )
@@ -555,15 +581,15 @@ def test_not_right_after_the_order_moved_on_records_the_reading_and_changes_noth
 
     assert response.status_code == 200
     assert store.require(RECEIPT).status == before
-    [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("reclassified")]
-    assert note["classification"] == "question"
-    assert "Nothing changed" in str(note["note"])
+    note = _rerun(store)
+    assert note.value == "question"
+    assert "Nothing changed" in str(note.note)
 
 
 def test_a_seller_message_cannot_be_reclassified(store: OrderStore, client: TestClient) -> None:
     _order(store)
     _proof_sent(store)
-    message = _message(store, "seller_message", text="Here is your proof!")
+    message = _message(store, "seller", "Here is your proof!")
 
     response = client.post(
         f"/api/orders/{RECEIPT}/messages/{message}/classification",
@@ -592,7 +618,7 @@ def test_not_right_on_an_approved_order_only_corrects_the_reading(
 ) -> None:
     _order(store)
     _approved(store)
-    message = _message(store, "buyer_message", text="Love it!", classification="approval")
+    message = _message(store, "buyer", "Love it!", classification="approval")
 
     response = client.post(
         f"/api/orders/{RECEIPT}/messages/{message}/classification",
@@ -913,6 +939,23 @@ def test_the_order_stream_replays_what_came_after_last_event_id(
 
     assert [f["id"] for f in replayed] == ["1", "2", "3"]
     assert [f["data"]["payload"]["to"] for f in after] == ["cancelled"]
+
+
+def test_the_order_stream_says_when_the_conversation_grows(store: OrderStore) -> None:
+    """A captured message goes into the receipt's conversation, not the log: the stream sends a
+    silent ``changed`` frame at the log's position so the page reloads."""
+    _order(store)
+    seen = len(store.events(RECEIPT))
+    log = OrderEventLog(store, RECEIPT)
+    _message(store, "buyer", "Is it ready?")
+
+    grew, done = log.wait_for_events(seen, timeout=1)
+    quiet, _ = log.wait_for_events(seen, timeout=0)
+
+    assert [(e.seq, e.kind, e.payload) for e in grew] == [
+        (seen, "changed", {"what": "conversation"})
+    ]
+    assert (done, quiet) == (False, [])
 
 
 def test_streaming_an_unknown_order_is_404(client: TestClient) -> None:

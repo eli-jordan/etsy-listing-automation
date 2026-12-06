@@ -7,11 +7,12 @@ from __future__ import annotations
 
 from datetime import datetime
 
+from etsy_listings.core.application.orders.buyer_replies import change_notes
 from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Changed
-from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.model import Order, OrderMockup, new_event
 from etsy_listings.core.orders.runs import RunRecord
 from etsy_listings.core.orders.store import OrderStore
@@ -58,5 +59,5 @@ def make_extra_revision(store: OrderStore, receipt: int, *, at: datetime) -> Run
             raise transitions.TransitionRefusedError(
                 receipt, "make_it_anyway", order.status, "no extra revision is waiting"
             )
-        notes = OrderLog(store.events(receipt)).change_notes()
+        notes = change_notes(ConversationStore(store.workspace).load(receipt))
         return request_run(store.workspace, receipt, job="edit", notes=notes, at=at)

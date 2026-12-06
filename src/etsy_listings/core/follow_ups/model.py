@@ -1,25 +1,25 @@
 """One Etsy order's follow-ups: what the app knows of its shipping, delivery, the buyer's reply
 and review, and which of the three messages went out (order follow-ups spec, *Model*).
 
-``FollowUp`` is the snapshot in ``follow-ups/<receipt>.json``. Everything the seller sees is
-derived from it by ``progress``.
+``FollowUp`` is the snapshot in ``follow-ups/<receipt>.json``. The buyer's replies and the
+messages' words are the receipt's conversation's (``core/conversations``), which the follow-up
+points into by Etsy message id.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from etsy_listings.core.config.follow_ups import FollowUpKind
+from etsy_listings.core.conversations.model import FollowUpReading
 
-SCHEMA = 1
+SCHEMA = 2
 
-Reading = Literal["happy", "unhappy", "question", "unclear"]
-"""How a reply to the check-in reads. Only ``happy`` leads to a review request."""
-
-ReadBy = Literal["ai", "seller"]
+Reading = FollowUpReading
 
 SkipReason = Literal["seller", "late"]
 """Why a message was never sent: the seller skipped it, or the app learned of the shipment or
@@ -51,10 +51,8 @@ class Parcel(_Frozen):
 class SentOrSkipped(_Frozen):
     sent_at: datetime | None = None
     message_id: str | None = None
-    """Etsy's id for the sent message, when the extension saw it go."""
-    text: str | None = None
-    """What went out: the words the extension saw sent, else the message as drafted when the
-    seller marked it sent. The order's timeline shows it."""
+    """Etsy's id for the sent message, when the extension saw it go; its words are the
+    conversation's."""
     skipped: SkipReason | None = None
 
     @property
@@ -62,16 +60,11 @@ class SentOrSkipped(_Frozen):
         return self.sent_at is not None or self.skipped is not None
 
 
-class Reply(_Frozen):
-    """A buyer message after the check-in went out."""
+class ReplyTurn(_Frozen):
+    """A buyer message after the check-in went out, by its id in the conversation, and the
+    T3 Code turns sent to read it."""
 
     message_id: str
-    text: str
-    at: datetime
-    reading: Reading | None = None
-    read_by: ReadBy | None = None
-    note: str | None = None
-    """The reader's few words on why it reads so."""
     read_attempts: int = 0
     read_error: str | None = None
     sent_at: datetime | None = None
@@ -106,15 +99,12 @@ class FollowUp(BaseModel):
     conversation_id: int | None = None
     """The buyer's Etsy conversation, once the extension has read it: a phone opens it in the
     Sell on Etsy app."""
-    custom: bool = False
-    """The receipt had a custom order when the sync last read it. Nothing decides by this copy:
-    the custom order's own record makes a receipt custom (``core/application/receipts``)."""
     shipped_at: datetime | None = None
     parcels: list[Parcel] = []
     delivered_at: datetime | None = None
     cancelled_at: datetime | None = None
     messages: dict[FollowUpKind, SentOrSkipped] = {}
-    replies: list[Reply] = []
+    replies: list[ReplyTurn] = []
     review: Review | None = None
     thread: ReadingThread | None = None
     handled_at: datetime | None = None
@@ -127,9 +117,9 @@ class FollowUp(BaseModel):
     def with_message(self, kind: FollowUpKind, state: SentOrSkipped) -> FollowUp:
         return self.model_copy(update={"messages": {**self.messages, kind: state}})
 
-    @property
-    def latest_reply(self) -> Reply | None:
-        return self.replies[-1] if self.replies else None
+    def with_turn(self, message_id: str, change: Callable[[ReplyTurn], ReplyTurn]) -> FollowUp:
+        replies = [change(r) if r.message_id == message_id else r for r in self.replies]
+        return self.model_copy(update={"replies": replies})
 
     @property
     def transaction_ids(self) -> frozenset[int]:

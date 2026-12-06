@@ -18,6 +18,7 @@ from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.readiness import ProviderFactory, default_ai_providers
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator, BackupEnvironment
+from etsy_listings.core.application.conversation_migration import refuse_unmigrated
 from etsy_listings.core.application.dependencies import (
     DEFAULT_CLIENTS,
     ClientFactories,
@@ -89,6 +90,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     extension_dir: Path | None = None,
     simulator: SimulatorMode | None = None,
 ) -> FastAPI:
+    refuse_unmigrated(workspace)
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
     # listing and template locks by workspace root instead.)

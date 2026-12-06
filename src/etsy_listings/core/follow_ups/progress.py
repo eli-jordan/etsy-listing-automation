@@ -1,9 +1,10 @@
-"""Where an order's follow-ups stand, derived from its snapshot and the settings: the message
-due now, the standing with the group and tone the Orders page lists it under, and the three
-steps it shows (order follow-ups spec, *Progress*). Nothing here writes."""
+"""Where an order's follow-ups stand, derived from its snapshot, its replies and the settings:
+the message due now, the standing with the group and tone the Orders page lists it under, and
+the three steps it shows (order follow-ups spec, *Progress*). Nothing here writes."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Literal
@@ -14,7 +15,8 @@ from etsy_listings.core.config.follow_ups import (
     FollowUpKind,
     FollowUpsSettings,
 )
-from etsy_listings.core.follow_ups.model import FollowUp, Reading, Reply
+from etsy_listings.core.follow_ups.model import FollowUp, Reading
+from etsy_listings.core.follow_ups.replies import Reply
 from etsy_listings.core.orders.presentation import Tone
 
 Group = Literal["needs_you", "waiting", "done"]
@@ -120,12 +122,14 @@ class Progress:
         return "read" if self.standing == "reply_to_read" else None
 
 
-def due_message(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> FollowUpKind | None:
+def due_message(
+    f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSettings, now: datetime
+) -> FollowUpKind | None:
     """The one message to send now, if any. A shipped message no longer makes sense once the
     parcel is delivered, and a check-in none once the buyer has reviewed."""
     if f.cancelled_at is not None:
         return None
-    if _review_due(f, settings):
+    if _review_due(f, replies, settings):
         return "review-request"
     if _check_in_due(f, settings, now):
         return "delivered"
@@ -160,24 +164,24 @@ def _check_in_due(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> bo
     )
 
 
-def _review_due(f: FollowUp, settings: FollowUpsSettings) -> bool:
+def _review_due(f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSettings) -> bool:
     return (
         settings.review_request.send
         and f.review is None
         and not f.message("review-request").settled
-        and _happy(f)
+        and _happy(f, replies)
     )
 
 
-def _happy(f: FollowUp) -> bool:
-    reply = open_reply(f)
+def _happy(f: FollowUp, replies: Sequence[Reply]) -> bool:
+    reply = open_reply(f, replies)
     return reply is not None and reply.reading == "happy"
 
 
-def open_reply(f: FollowUp) -> Reply | None:
+def open_reply(f: FollowUp, replies: Sequence[Reply]) -> Reply | None:
     """The latest reply to the check-in, unless the seller dealt with it already or the review
     request went out after it."""
-    reply = f.latest_reply
+    reply = replies[-1] if replies else None
     if reply is None or f.message("delivered").sent_at is None:
         return None
     if f.handled_at is not None and f.handled_at >= reply.at:
@@ -185,13 +189,15 @@ def open_reply(f: FollowUp) -> Reply | None:
     return reply
 
 
-def progress(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> Progress:
-    steps = _steps(f, settings, now)
-    due = due_message(f, settings, now)
+def progress(
+    f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSettings, now: datetime
+) -> Progress:
+    steps = _steps(f, replies, settings, now)
+    due = due_message(f, replies, settings, now)
     if due is not None:
-        since = _due_since(f, settings, due)
+        since = _due_since(f, replies, settings, due)
         return Progress("due", SEND_LABELS[due], _due_next(f, due), due, since, steps)
-    shown = _standing(f, settings, now)
+    shown = _standing(f, replies, settings, now)
     return Progress(shown.standing, shown.label, shown.next, None, None, steps)
 
 
@@ -202,12 +208,14 @@ class _Shown:
     next: str
 
 
-def _due_since(f: FollowUp, settings: FollowUpsSettings, kind: FollowUpKind) -> datetime | None:
+def _due_since(
+    f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSettings, kind: FollowUpKind
+) -> datetime | None:
     if kind == "shipped":
         return f.shipped_at
     if kind == "delivered":
         return check_in_at(f, settings)
-    reply = open_reply(f)
+    reply = open_reply(f, replies)
     return reply.at if reply else None
 
 
@@ -225,20 +233,22 @@ def _shipped_line(f: FollowUp) -> str:
     return f"{shipped} with {carrier}" if carrier else shipped
 
 
-def _standing(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Shown:
+def _standing(
+    f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSettings, now: datetime
+) -> _Shown:
     if f.cancelled_at is not None:
         return _Shown("cancelled", "Cancelled", "Cancelled on Etsy")
-    reply = open_reply(f)
+    reply = open_reply(f, replies)
     review_sent = f.message("review-request").sent_at
     if reply is not None and review_sent is None and reply.reading != "happy":
         return _reply_standing(f, reply)
-    outcome = _outcome(f, reply)
+    outcome = _outcome(f, reply, replied=bool(replies))
     if outcome is not None:
         return outcome
     return _parcel_standing(f, settings, now)
 
 
-def _outcome(f: FollowUp, reply: Reply | None) -> _Shown | None:
+def _outcome(f: FollowUp, reply: Reply | None, *, replied: bool) -> _Shown | None:
     name = f.buyer_first_name or "The buyer"
     if f.review is not None:
         stars = "star" if f.review.rating == 1 else "stars"
@@ -249,7 +259,7 @@ def _outcome(f: FollowUp, reply: Reply | None) -> _Shown | None:
         return _Shown("review_requested", "Review requested", f"Review request sent {_day(asked)}")
     if reply is not None:
         return _Shown("happy", "Happy", f"{name} is happy")
-    if f.handled_at is not None and f.latest_reply is not None:
+    if f.handled_at is not None and replied:
         return _Shown("handled", "Handled", f"You answered {_possessive(name)} reply")
     return None
 
@@ -311,8 +321,14 @@ def _possessive(name: str) -> str:
     return f"{name}'" if name.endswith("s") else f"{name}'s"
 
 
-def _steps(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> tuple[Step, Step, Step]:
-    return (_shipped_step(f, settings), _check_in_step(f, settings, now), _review_step(f, settings))
+def _steps(
+    f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSettings, now: datetime
+) -> tuple[Step, Step, Step]:
+    return (
+        _shipped_step(f, settings),
+        _check_in_step(f, settings, now),
+        _review_step(f, replies, settings),
+    )
 
 
 def _sent_or_skipped(f: FollowUp, kind: FollowUpKind) -> Step | None:
@@ -357,7 +373,7 @@ def _check_in_step(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> S
     return Step("delivered", "now", "Delivered", f.delivered_at)
 
 
-def _review_step(f: FollowUp, settings: FollowUpsSettings) -> Step:
+def _review_step(f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSettings) -> Step:
     if f.review is not None:
         return Step("review-request", "done", "★" * f.review.rating)
     settled = _sent_or_skipped(f, "review-request")
@@ -365,9 +381,9 @@ def _review_step(f: FollowUp, settings: FollowUpsSettings) -> Step:
         return settled
     if not settings.review_request.send:
         return _skipped("review-request", "off")
-    if _happy(f):
+    if _happy(f, replies):
         return Step("review-request", "now", "They're happy")
-    reply = open_reply(f)
+    reply = open_reply(f, replies)
     if reply is not None and reply.reading is not None:
         return _skipped("review-request", "not_happy")
     return Step("review-request", "todo", "If they're happy")

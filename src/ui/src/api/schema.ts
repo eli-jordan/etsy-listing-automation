@@ -1376,7 +1376,7 @@ export interface paths {
     /**
      * Mark Sent
      * @description **Mark as sent**: the seller sent it some other way than through the extension. The
-     *     timeline keeps the message as drafted now.
+     *     timeline keeps the message as drafted now, until the extension reads it on Etsy.
      */
     post: operations["mark_sent_api_follow_ups__receipt__sent_post"];
     delete?: never;
@@ -4855,8 +4855,8 @@ export interface components {
     };
     /**
      * BuyerReading
-     * @description How a buyer message reads now: the seller's last *Not right?*, else the classify run's
-     *     reading.
+     * @description How a buyer message reads now in the custom order's vocabulary: the seller's last
+     *     *Not right?*, else the classify run's reading.
      */
     BuyerReading: {
       /** Action */
@@ -5551,7 +5551,7 @@ export interface components {
       classification: "approval" | "changes" | "question" | "note";
       /**
        * Message
-       * @description The buyer message's event id, as the timeline names it.
+       * @description The buyer message's id, as the timeline and `design context` name it.
        */
       message: string;
     };
@@ -6289,31 +6289,6 @@ export interface components {
       /** Text */
       text: string;
     };
-    /** FollowUpEvent */
-    FollowUpEvent: {
-      /**
-       * At
-       * Format: date-time
-       */
-      at: string;
-      /** Detail */
-      detail: string | null;
-      /** Kind */
-      kind: ("shipped" | "delivered" | "review-request") | null;
-      /** Message */
-      message: string | null;
-      /** Read By */
-      read_by: ("ai" | "seller") | null;
-      /** Reading */
-      reading: ("happy" | "unhappy" | "question" | "unclear") | null;
-      /** Title */
-      title: string | null;
-      /**
-       * Who
-       * @enum {string}
-       */
-      who: "buyer" | "you" | "app";
-    };
     /** FollowUpItem */
     FollowUpItem: {
       /** Listing */
@@ -6429,8 +6404,8 @@ export interface components {
       due: ("shipped" | "delivered" | "review-request") | null;
       /** Due Since */
       due_since: string | null;
-      /** Events */
-      events: components["schemas"]["FollowUpEvent"][];
+      /** Entries */
+      entries: components["schemas"]["TimelineEntry"][];
       /**
        * Group
        * @enum {string}
@@ -6463,6 +6438,8 @@ export interface components {
       ship_by: string | null;
       /** Shipped At */
       shipped_at: string | null;
+      /** Stages */
+      stages: components["schemas"]["Stage"][];
       /**
        * Standing
        * @enum {string}
@@ -7863,15 +7840,7 @@ export interface components {
        * Kind
        * @enum {string}
        */
-      kind:
-        | "order"
-        | "buyer_message"
-        | "seller_message"
-        | "app"
-        | "agent_run"
-        | "warning"
-        | "status"
-        | "changed";
+      kind: "order" | "app" | "agent_run" | "warning" | "status" | "changed";
       /**
        * Payload
        * @default {}
@@ -7967,7 +7936,7 @@ export interface components {
       /** Runs */
       runs: components["schemas"]["OrderRun"][];
       /** Stages */
-      stages: string[];
+      stages: components["schemas"]["Stage"][];
       thread: components["schemas"]["AgentThread"] | null;
       /** Timeline */
       timeline: components["schemas"]["OrderEvent"][];
@@ -8169,7 +8138,10 @@ export interface components {
       /** Action */
       action: string | null;
       /** Classification */
-      classification: string | null;
+      classification:
+        | ("approval" | "changes" | "question" | "note")
+        | ("happy" | "unhappy" | "question" | "unclear")
+        | null;
       /** Message Id */
       message_id: string | null;
       /** Text */
@@ -10054,6 +10026,16 @@ export interface components {
       renderer:
         components["schemas"]["PhotoWarpRenderer"] | components["schemas"]["MarigoldRenderer"];
     };
+    /** Stage */
+    Stage: {
+      /** Name */
+      name: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "done" | "now" | "warn" | "todo" | "skipped";
+    };
     /** StageAppliedEvent */
     StageAppliedEvent: {
       /** Id */
@@ -10603,6 +10585,10 @@ export interface components {
        */
       photos: components["schemas"]["EntryPhoto"][];
       reading?: components["schemas"]["BuyerReading"] | null;
+      /** Reply Reading */
+      reply_reading?: ("happy" | "unhappy" | "question" | "unclear") | null;
+      /** Tag */
+      tag?: string | null;
       /** Title */
       title?: string | null;
       /**

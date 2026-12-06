@@ -38,7 +38,11 @@ def ui(
         serve,
     )
 
-    serve(open_workspace(root), host=host, port=port)
+    try:
+        serve(open_workspace(root), host=host, port=port)
+    except UserFacingError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
 
 
 def simulator(
@@ -66,8 +70,8 @@ def simulator(
     """Serve a buyer simulator: fake Etsy and Printify for testing orders and follow-ups by hand.
 
     The first run copies the workspace (--root) into the simulator's own, caches included,
-    leaving out orders, follow-ups, the server's state, the Etsy sign-in and backups; later
-    runs reuse that copy.
+    leaving out orders, follow-ups, buyer conversations, the server's state, the Etsy sign-in
+    and backups; later runs reuse that copy.
     Purchases, Etsy and Printify are faked and kept there; design runs are real. Open the
     printed URL in the Chrome with Studio assist installed, and buy as a fake buyer.
     """
@@ -94,4 +98,8 @@ def simulator(
     typer.echo(f"Simulator workspace: {prepared.root} (copied {copied})")
     typer.echo(f"Fake Etsy inbox:     http://localhost:{port}/messages")
     typer.echo(f"Test app:            http://localhost:{port}/orders")
-    serve_simulator(Workspace.discover(root_override=prepared.root), port=port, host=host)
+    try:
+        serve_simulator(Workspace.discover(root_override=prepared.root), port=port, host=host)
+    except UserFacingError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc

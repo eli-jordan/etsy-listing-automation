@@ -14,7 +14,9 @@ from typing import Final
 
 from PIL import Image, UnidentifiedImageError
 
+from etsy_listings.core.application.orders.buyer_replies import missing_attachments
 from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.orders.events import AttachmentSaved
 from etsy_listings.core.orders.log import OrderLog
@@ -53,7 +55,8 @@ def save_attachment(  # noqa: PLR0913 -- the order, the message, the photo and w
     with store.lock(receipt):
         order = store.require(receipt)
         log = OrderLog(store.events(receipt))
-        if (message, url) not in log.missing_attachments():
+        conversation = ConversationStore(workspace).load(receipt)
+        if (message, url) not in missing_attachments(conversation, log):
             if (message, url) in log.saved_attachments():
                 return order
             raise AttachmentMessageMissingError(receipt, message)

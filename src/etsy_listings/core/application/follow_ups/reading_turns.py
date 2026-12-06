@@ -17,9 +17,12 @@ from etsy_listings.core.application.orders.design_runs import t3_project_of
 from etsy_listings.core.application.orders.t3_project import run_host_words
 from etsy_listings.core.application.receipts.receipt import is_custom
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
+from etsy_listings.core.conversations.model import FollowUpRead
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import MissingError, RefusedError
-from etsy_listings.core.follow_ups.model import FollowUp, Reading, ReadingThread, Reply
+from etsy_listings.core.follow_ups.model import FollowUp, Reading, ReadingThread, ReplyTurn
 from etsy_listings.core.follow_ups.progress import MAX_READ_ATTEMPTS, open_reply
+from etsy_listings.core.follow_ups.replies import Reply, replies
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.runs import order_thread
 from etsy_listings.core.workspace.workspace import Workspace
@@ -57,17 +60,18 @@ class _Job:
 
     def tend(self, found: FollowUp) -> bool:
         """``True`` when the reply went to T3 Code now."""
-        reply = _unread(found)
+        said = replies(found, ConversationStore(self.workspace).load(found.receipt))
+        reply = _unread(found, said)
         if reply is None or (reply.sent_at is not None and self.now - reply.sent_at < READ_WAIT):
             return False
         if reply.sent_at is not None:
             self._fail(found, reply, NO_READING)
             if reply.read_attempts + 1 >= MAX_READ_ATTEMPTS:
                 return False
-        return self._send(found, reply)
+        return self._send(found, reply, said)
 
-    def _send(self, found: FollowUp, reply: Reply) -> bool:
-        brief = reading_brief(self.workspace, found, reply)
+    def _send(self, found: FollowUp, reply: Reply, said: list[Reply]) -> bool:
+        brief = reading_brief(self.workspace, found, reply, said)
         try:
             thread, run = _deliver(self.workspace, self.threads, found, brief)
         except Exception as exc:
@@ -84,8 +88,8 @@ class _Job:
         self.store.update(found.receipt, partial(_failed, message=reply.message_id, why=why))
 
 
-def _unread(found: FollowUp) -> Reply | None:
-    reply = open_reply(found)
+def _unread(found: FollowUp, said: list[Reply]) -> Reply | None:
+    reply = open_reply(found, said)
     if reply is None or reply.reading is not None or reply.read_attempts >= MAX_READ_ATTEMPTS:
         return None
     return reply
@@ -116,25 +120,16 @@ def _deliver(
 
 
 def _sent(f: FollowUp, *, message: str, at: datetime, thread: ReadingThread | None) -> FollowUp:
-    replies = [
-        r.model_copy(update={"sent_at": at}) if r.message_id == message else r for r in f.replies
-    ]
-    update: dict[str, object] = {"replies": replies}
-    if thread is not None:
-        update["thread"] = thread
-    return f.model_copy(update=update)
+    sent = f.with_turn(message, lambda t: t.model_copy(update={"sent_at": at}))
+    return sent if thread is None else sent.model_copy(update={"thread": thread})
 
 
 def _failed(f: FollowUp, *, message: str, why: str) -> FollowUp:
-    replies = [
-        r.model_copy(
-            update={"read_attempts": r.read_attempts + 1, "read_error": why, "sent_at": None}
-        )
-        if r.message_id == message and r.reading is None
-        else r
-        for r in f.replies
-    ]
-    return f.model_copy(update={"replies": replies})
+    def failed(turn: ReplyTurn) -> ReplyTurn:
+        update = {"read_attempts": turn.read_attempts + 1, "read_error": why, "sent_at": None}
+        return turn.model_copy(update=update)
+
+    return f.with_turn(message, failed)
 
 
 _KINDS: Final = """\
@@ -145,13 +140,13 @@ _KINDS: Final = """\
 - "unclear": too short or vague to tell, such as "ok" or "got it"."""
 
 
-def reading_brief(workspace: Workspace, f: FollowUp, reply: Reply) -> str:
+def reading_brief(workspace: Workspace, f: FollowUp, reply: Reply, said: list[Reply]) -> str:
     """The turn: the check-in and the buyer's words quoted, the four readings, and the one
     command that records the answer. A happy reading asks the buyer for a review; any other
     closes the order, so the brief leans away from happy."""
     check_in = draft(workspace, f, "delivered", workspace.capture_settings().follow_ups)
     sent = f.message("delivered").sent_at
-    words = [r.text for r in f.replies if sent is None or r.at >= sent - _MINUTE]
+    words = [r.text for r in said if sent is None or r.at >= sent - _MINUTE]
     return (
         f"Read a buyer's reply for Etsy order {f.receipt}. Change nothing else.\n\n"
         "After the order was delivered, the shop sent this check-in:\n"
@@ -185,26 +180,31 @@ class AlreadyReadError(RefusedError):
         super().__init__("that reply is already read")
 
 
-def record_reading(
-    workspace: Workspace, receipt: int, *, message: str, reading: Reading, note: str
+def record_reading(  # noqa: PLR0913 -- the reply, its reading and when
+    workspace: Workspace, receipt: int, *, message: str, reading: Reading, note: str, at: datetime
 ) -> FollowUp:
     """The agent's reading of the reply its turn named. The seller's, or an earlier one,
     stands."""
-    read = partial(_read, receipt=receipt, message=message, reading=reading, note=note)
-    return FollowUpStore(workspace).update(receipt, read)
+    store = FollowUpStore(workspace)
+    conversations = ConversationStore(workspace)
+    with store.lock(receipt):
+        f = store.require(receipt)
+        if all(turn.message_id != message for turn in f.replies):
+            raise NoSuchReplyError(receipt, message)
+        if conversations.load(receipt).follow_up_reading(message) is not None:
+            raise AlreadyReadError
+        read = FollowUpRead(
+            at=at,
+            recorded_at=at,
+            messages=[message],
+            by="ai",
+            value=reading,
+            note=" ".join(note.split())[:200] or None,
+        )
+        conversations.append(receipt, read)
+        cleared = partial(_cleared, message=message)
+        return store.update(receipt, cleared)
 
 
-def _read(f: FollowUp, *, receipt: int, message: str, reading: Reading, note: str) -> FollowUp:
-    found = next((r for r in f.replies if r.message_id == message), None)
-    if found is None:
-        raise NoSuchReplyError(receipt, message)
-    if found.reading is not None:
-        raise AlreadyReadError
-    update = {
-        "reading": reading,
-        "read_by": "ai",
-        "note": " ".join(note.split())[:200] or None,
-        "read_error": None,
-    }
-    replies = [r.model_copy(update=update) if r is found else r for r in f.replies]
-    return f.model_copy(update={"replies": replies})
+def _cleared(f: FollowUp, *, message: str) -> FollowUp:
+    return f.with_turn(message, lambda t: t.model_copy(update={"read_error": None}))

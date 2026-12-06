@@ -1,5 +1,6 @@
 """A receipt's records, what it is (custom or regular), its phase and how it reads in a list:
-by its custom order until that ships, by its follow-up from then on and for a regular order."""
+by its custom order until that ships, by its follow-up from then on and for a regular order.
+Both records point into the receipt's one conversation, loaded with them."""
 
 from __future__ import annotations
 
@@ -9,6 +10,8 @@ from typing import ClassVar, Final, Literal
 
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.config.settings import Settings
+from etsy_listings.core.conversations.conversation import Conversation
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.model import Order, Status
@@ -29,6 +32,7 @@ class Receipt:
     order: Order | None
     """Its custom order: the one record that makes the receipt custom."""
     follow_up: FollowUp | None
+    conversation: Conversation
 
     @property
     def custom(self) -> bool:
@@ -60,14 +64,18 @@ def load(workspace: Workspace, receipt: int) -> Receipt | None:
     follow_up = FollowUpStore(workspace).load(receipt)
     if order is None and follow_up is None:
         return None
-    return Receipt(receipt, order, follow_up)
+    return Receipt(receipt, order, follow_up, ConversationStore(workspace).load(receipt))
 
 
 def load_all(workspace: Workspace) -> list[Receipt]:
     """Every receipt with a record, by receipt number."""
     orders = {o.receipt: o for o in OrderStore(workspace).all()}
     follow_ups = {f.receipt: f for f in FollowUpStore(workspace).all()}
-    return [Receipt(r, orders.get(r), follow_ups.get(r)) for r in sorted(orders | follow_ups)]
+    conversations = ConversationStore(workspace)
+    return [
+        Receipt(r, orders.get(r), follow_ups.get(r), conversations.load(r))
+        for r in sorted(orders | follow_ups)
+    ]
 
 
 @dataclass(frozen=True)
@@ -134,7 +142,7 @@ def _status(
     workspace: Workspace, settings: Settings, found: Receipt, now: datetime
 ) -> ReceiptStatus:
     if found.phase == "follow_ups" and found.follow_up is not None:
-        shown = view(workspace, found.follow_up, settings.follow_ups, now)
+        shown = view(workspace, found.follow_up, found.conversation, settings.follow_ups, now)
         return FollowUpStatus(found, shown)
     assert found.order is not None, "a receipt in its custom phase has its custom order"
     currency = workspace.defaults.etsy.currency

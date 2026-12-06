@@ -442,6 +442,30 @@ class Workspace:
     def follow_up_file(self, receipt: int | str) -> Path:
         return self.follow_ups_dir() / f"{_segment(str(receipt))}.json"
 
+    def conversations_dir(self) -> Path:
+        return self.root / layout.CONVERSATIONS_DIR
+
+    def conversation_file(self, receipt: int | str) -> Path:
+        return self.conversations_dir() / f"{_segment(str(receipt))}.jsonl"
+
+    def migrations_dir(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.MIGRATIONS_DIR
+
+    def conversation_migration_copies(self, receipt: int) -> list[tuple[Path, Path]]:
+        originals = (
+            self.order_events_file(receipt),
+            self.follow_up_file(receipt),
+            self.conversation_file(receipt),
+        )
+        folders = sorted(self.migrations_dir().glob("conversations-*"))
+        return [
+            (source, copy)
+            for source in originals
+            for folder in folders
+            if (copy := folder / source.relative_to(self.root)).is_file()
+            and copy.resolve().is_relative_to(self.migrations_dir())
+        ]
+
     def follow_ups_sync_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.FOLLOW_UPS_SYNC_FILE
 

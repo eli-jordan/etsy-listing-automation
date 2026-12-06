@@ -20,6 +20,8 @@ from etsy_listings.core.application.orders.proofs import PROOF_KINDS
 from etsy_listings.core.application.receipts.receipt import Phase, Receipt, load
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, FollowUpKind, as_follow_up_kind
+from etsy_listings.core.conversations.conversation import Conversation
+from etsy_listings.core.conversations.model import CustomReading, FollowUpReading
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.model import Order, Status
@@ -43,8 +45,9 @@ class PanelMessage(BaseModel):
 class PanelReply(BaseModel):
     message_id: str | None
     text: str
-    classification: str | None
-    """``None`` while the app reads it."""
+    classification: CustomReading | FollowUpReading | None
+    """In the custom order's vocabulary before shipping, the follow-up's after; ``None`` while
+    the app reads it."""
     action: str | None
 
 
@@ -84,7 +87,9 @@ def panel(
     if found.follow_up is not None and _shows_follow_up(found, requested):
         return _follow_up_panel(workspace, found, found.follow_up, requested, now)
     assert found.order is not None, "a receipt not shown by its follow-up has its custom order"
-    return _custom_panel(workspace, found.order, as_buyer_message_kind(requested))
+    return _custom_panel(
+        workspace, found.order, found.conversation, as_buyer_message_kind(requested)
+    )
 
 
 def _shows_follow_up(found: Receipt, requested: PanelKind | None) -> bool:
@@ -107,14 +112,19 @@ def _never_done(_: BuyerMessageKind) -> bool:
     return False
 
 
-def _custom_panel(workspace: Workspace, order: Order, requested: BuyerMessageKind | None) -> Panel:
+def _custom_panel(
+    workspace: Workspace,
+    order: Order,
+    conversation: Conversation,
+    requested: BuyerMessageKind | None,
+) -> Panel:
     """After the hand-off, a drafted reminder or printing notice not yet sent comes before the
     one the status suggests."""
     log = OrderLog(OrderStore(workspace).events(order.receipt))
     settings = workspace.capture_settings().custom_designs
     presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
     primary = presentation.next.primary
-    drafted = log.pending_draft(order.status)
+    drafted = log.pending_draft(order.status, conversation)
     due = (drafted.drafted if drafted else None) or (primary.message if primary else None)
     kind: BuyerMessageKind | None = _handed_off_or_due(requested, due, sent=_never_done)
     version = order.current_version if kind in PROOF_KINDS else None
@@ -122,7 +132,7 @@ def _custom_panel(workspace: Workspace, order: Order, requested: BuyerMessageKin
         kind = None
     text = order_messages.draft(workspace, order, kind, settings) if kind else None
     message = PanelMessage(kind=kind, text=text) if kind and text is not None else None
-    latest = buyer_replies.latest_reply(log)
+    latest = buyer_replies.latest_reply(conversation)
     return Panel(
         receipt=order.receipt,
         source="custom",
@@ -150,8 +160,8 @@ def _custom_state(
 def _custom_reply(latest: buyer_replies.LatestReply) -> PanelReply:
     reading = latest.reading
     return PanelReply(
-        message_id=latest.message.body.message_id,
-        text=latest.message.body.text,
+        message_id=latest.message.message_id,
+        text=latest.message.text,
         classification=reading.classification if reading else None,
         action=reading.action if reading else None,
     )
@@ -167,7 +177,7 @@ def _follow_up_panel(
     """A message to send, else a reply the app couldn't read, else where the follow-ups
     stand."""
     settings = workspace.capture_settings().follow_ups
-    shown = view(workspace, f, settings, now)
+    shown = view(workspace, f, found.conversation, settings, now)
     progress = shown.progress
     blank = Panel(
         receipt=f.receipt,

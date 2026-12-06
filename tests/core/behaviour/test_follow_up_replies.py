@@ -1,5 +1,6 @@
-"""Buyer replies to the delivered check-in: what a capture records, how the reader's answer or
-failure lands, and the seller's actions over it."""
+"""Buyer replies to the delivered check-in: which messages of the receipt's conversation the
+follow-up points at, how the reader's answer or failure lands, and the seller's actions over
+it."""
 
 from __future__ import annotations
 
@@ -20,9 +21,10 @@ from etsy_listings.core.application.follow_ups.reading_turns import (
     send_replies,
 )
 from etsy_listings.core.application.follow_ups.replies import capture_replies
-from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
+from etsy_listings.core.application.orders.buyer_replies import CapturedMessage, message_entry
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, SentOrSkipped
+from etsy_listings.core.conversations import ConversationStore
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Reply, SentOrSkipped, replies
 from etsy_listings.core.follow_ups.model import ReadingThread
 from etsy_listings.core.follow_ups.progress import MAX_READ_ATTEMPTS
 from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
@@ -86,6 +88,23 @@ def _message(
     )
 
 
+def _capture(
+    workspace: Workspace, messages: list[CapturedMessage], *, at: datetime, receipt: int = RECEIPT
+) -> list[str] | None:
+    """As a capture does: the conversation records the messages, then the follow-up points at
+    its replies."""
+    conversations = ConversationStore(workspace)
+    conversations.append(receipt, *(message_entry(m, at) for m in messages))
+    said = conversations.load(receipt)
+    recorded = [found for m in messages if (found := said.message(m.id)) is not None]
+    return capture_replies(workspace, receipt, recorded)
+
+
+def _replies(workspace: Workspace) -> list[Reply]:
+    f = FollowUpStore(workspace).require(RECEIPT)
+    return replies(f, ConversationStore(workspace).load(RECEIPT))
+
+
 def test_buyer_messages_after_the_check_in_are_recorded_once(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
@@ -98,12 +117,12 @@ def test_buyer_messages_after_the_check_in_are_recorded_once(
         _message("blank", "  ", CHECKED_IN + timedelta(hours=1)),
     ]
 
-    first = capture_replies(workspace, RECEIPT, messages, at=NOW)
-    again = capture_replies(workspace, RECEIPT, messages, at=NOW)
+    first = _capture(workspace, messages, at=NOW)
+    again = _capture(workspace, messages, at=NOW)
 
     assert (first, again) == (["same-minute", "later"], [])
-    replies = store.require(RECEIPT).replies
-    assert [(r.text, r.at) for r in replies] == [
+    assert [t.message_id for t in store.require(RECEIPT).replies] == ["same-minute", "later"]
+    assert [(r.text, r.at) for r in _replies(workspace)] == [
         ("Got it!", CHECKED_IN.replace(second=0)),
         ("Love it", NOW),
     ]
@@ -114,21 +133,18 @@ def test_before_the_check_in_nothing_is_recorded(
 ) -> None:
     store.update(RECEIPT, lambda f: f.model_copy(update={"messages": {}}))
 
-    assert capture_replies(workspace, RECEIPT, [_message("m1", "Hi", NOW)], at=NOW) == []
+    assert _capture(workspace, [_message("m1", "Hi", NOW)], at=NOW) == []
 
 
 def test_a_receipt_not_followed_up_is_none(workspace: Workspace) -> None:
-    assert capture_replies(workspace, 1, [_message("m1", "Hi", NOW)], at=NOW) is None
+    assert _capture(workspace, [_message("m1", "Hi", NOW)], at=NOW, receipt=1) is None
 
 
 def test_an_unread_reply_goes_to_a_thread_of_its_own_with_the_check_in_and_the_command(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
-    capture_replies(
-        workspace,
-        RECEIPT,
-        [_message("m1", "Arrived!", NOW), _message("m2", "Fits great", NOW)],
-        at=NOW,
+    _capture(
+        workspace, [_message("m1", "Arrived!", NOW), _message("m2", "Fits great", NOW)], at=NOW
     )
     threads = ScriptedThreads()
 
@@ -148,28 +164,30 @@ def test_an_unread_reply_goes_to_a_thread_of_its_own_with_the_check_in_and_the_c
 def test_the_agents_reading_lands_on_the_reply_it_named(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
-    capture_replies(workspace, RECEIPT, [_message("m1", "Love it", NOW)], at=NOW)
+    _capture(workspace, [_message("m1", "Love it", NOW)], at=NOW)
     send_replies(workspace, ScriptedThreads(), now=NOW)
 
-    record_reading(workspace, RECEIPT, message="m1", reading="happy", note=" loves   it ")
+    record_reading(workspace, RECEIPT, message="m1", reading="happy", note=" loves   it ", at=NOW)
 
-    reply = store.require(RECEIPT).replies[-1]
+    reply = _replies(workspace)[-1]
     assert (reply.reading, reply.read_by, reply.note) == ("happy", "ai", "loves it")
+    [read] = [e for e in ConversationStore(workspace).load(RECEIPT).entries if e.type == "reading"]
+    assert (read.vocabulary, read.messages, read.at) == ("follow_up", ["m1"], NOW)
     with pytest.raises(AlreadyReadError):
-        record_reading(workspace, RECEIPT, message="m1", reading="unhappy", note="")
+        record_reading(workspace, RECEIPT, message="m1", reading="unhappy", note="", at=NOW)
     with pytest.raises(NoSuchReplyError):
-        record_reading(workspace, RECEIPT, message="nope", reading="happy", note="")
+        record_reading(workspace, RECEIPT, message="nope", reading="happy", note="", at=NOW)
 
 
 def test_a_later_reply_goes_into_the_same_thread(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
-    capture_replies(workspace, RECEIPT, [_message("m1", "Hmm", NOW)], at=NOW)
+    _capture(workspace, [_message("m1", "Hmm", NOW)], at=NOW)
     threads = ScriptedThreads()
     send_replies(workspace, threads, now=NOW)
-    record_reading(workspace, RECEIPT, message="m1", reading="unclear", note="too short")
+    record_reading(workspace, RECEIPT, message="m1", reading="unclear", note="too short", at=NOW)
     later = NOW + timedelta(hours=1)
-    capture_replies(workspace, RECEIPT, [_message("m2", "Actually I love it", later)], at=later)
+    _capture(workspace, [_message("m2", "Actually I love it", later)], at=later)
 
     send_replies(workspace, threads, now=later)
 
@@ -191,7 +209,7 @@ def test_a_custom_orders_reply_goes_into_its_design_thread(
     transitions.intake(OrderStore(workspace), order, at=NOW)
     design = AgentThread(thread_id="design-7", started_at=NOW)
     save_thread(workspace, f"{RECEIPT}-1", design)
-    capture_replies(workspace, RECEIPT, [_message("m1", "Perfect", NOW)], at=NOW)
+    _capture(workspace, [_message("m1", "Perfect", NOW)], at=NOW)
     threads = ScriptedThreads()
 
     send_replies(workspace, threads, now=NOW)
@@ -204,7 +222,7 @@ def test_a_custom_orders_reply_goes_into_its_design_thread(
 def test_a_turn_that_records_nothing_is_sent_again_then_left_to_the_seller(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
-    capture_replies(workspace, RECEIPT, [_message("m1", "ok", NOW)], at=NOW)
+    _capture(workspace, [_message("m1", "ok", NOW)], at=NOW)
     threads = ScriptedThreads()
 
     at = NOW
@@ -212,7 +230,7 @@ def test_a_turn_that_records_nothing_is_sent_again_then_left_to_the_seller(
         send_replies(workspace, threads, now=at)
         at += READ_WAIT
 
-    reply = store.require(RECEIPT).replies[-1]
+    reply = _replies(workspace)[-1]
     assert len(threads.started) + len(threads.sent) == MAX_READ_ATTEMPTS
     assert (reply.reading, reply.read_attempts, reply.read_error) == (
         None,
@@ -224,11 +242,11 @@ def test_a_turn_that_records_nothing_is_sent_again_then_left_to_the_seller(
 def test_t3_code_not_running_counts_as_a_failed_attempt(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
-    capture_replies(workspace, RECEIPT, [_message("m1", "ok", NOW)], at=NOW)
+    _capture(workspace, [_message("m1", "ok", NOW)], at=NOW)
 
     send_replies(workspace, ScriptedThreads(outcomes=["not_running"]), now=NOW)
 
-    reply = store.require(RECEIPT).replies[-1]
+    reply = _replies(workspace)[-1]
     assert (reply.sent_at, reply.read_attempts, reply.read_error) == (
         None,
         1,
@@ -239,28 +257,28 @@ def test_t3_code_not_running_counts_as_a_failed_attempt(
 def test_the_sellers_reading_wins_over_the_agents(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
-    capture_replies(workspace, RECEIPT, [_message("m1", "Hmm, ok", NOW)], at=NOW)
+    _capture(workspace, [_message("m1", "Hmm, ok", NOW)], at=NOW)
     threads = ScriptedThreads()
     send_replies(workspace, threads, now=NOW)
 
-    actions.read_as(workspace, RECEIPT, "happy")
+    actions.read_as(workspace, RECEIPT, "happy", at=NOW)
 
     with pytest.raises(AlreadyReadError):
-        record_reading(workspace, RECEIPT, message="m1", reading="unclear", note="")
+        record_reading(workspace, RECEIPT, message="m1", reading="unclear", note="", at=NOW)
     assert send_replies(workspace, threads, now=NOW + READ_WAIT) == 0
-    reply = store.require(RECEIPT).replies[-1]
+    reply = _replies(workspace)[-1]
     assert (reply.reading, reply.read_by) == ("happy", "seller")
 
 
 def test_reading_without_a_reply_is_refused(workspace: Workspace, store: FollowUpStore) -> None:
     with pytest.raises(FollowUpRefusedError):
-        actions.read_as(workspace, RECEIPT, "happy")
+        actions.read_as(workspace, RECEIPT, "happy", at=NOW)
 
 
 def test_a_message_is_marked_sent_once(workspace: Workspace, store: FollowUpStore) -> None:
-    first = SentOrSkipped(sent_at=NOW, message_id="e1", text="On its way")
+    first = SentOrSkipped(sent_at=NOW, message_id="e1")
     actions.mark_sent(workspace, RECEIPT, "shipped", first)
-    later = SentOrSkipped(sent_at=NOW + timedelta(hours=1), message_id="e2", text="Again")
+    later = SentOrSkipped(sent_at=NOW + timedelta(hours=1), message_id="e2")
     actions.mark_sent(workspace, RECEIPT, "shipped", later)
 
     assert store.require(RECEIPT).message("shipped") == first

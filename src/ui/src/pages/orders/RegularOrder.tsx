@@ -5,14 +5,12 @@ import type { FollowUpRow } from "../../api/followUps";
 import { listingDesignThumbnailUrl } from "../../api/listings";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
 import { FollowUpNext } from "../followUps/FollowUpNext";
-import { followUpEntries } from "../followUps/timelineEntries";
 import { Timeline } from "./Timeline";
 import { TimelineDrawer } from "./TimelineDrawer";
 import { who } from "../followUps/followUpText";
 import { etsyOrderUrl } from "./links";
 import { OrderHeadRow, PhoneSteps, Stepper } from "./OrderHead";
 import { monthDay } from "./orderText";
-import { followUpStages } from "./stages";
 
 export function ItemPicture({ listing, className }: { listing: string | null; className: string }) {
   return listing ? (
@@ -127,14 +125,14 @@ export function RegularOrder({
   const phone = useIsPhone();
   const sideways = useIsPhoneLandscape();
   const upright = phone && !sideways;
-  const stages = followUpStages(row);
+  const stages = row.stages;
   const facts = [who(row), row.product, row.items[0]?.variant].filter((fact): fact is string =>
     Boolean(fact),
   );
   const item = <ItemStage row={row} />;
   const orderFacts = <OrderFacts row={row} />;
   const next = <FollowUpNext row={row} phone={phone} onChange={onChange} />;
-  const entries = followUpEntries(row);
+  const entries = row.entries;
   const timeline = <Timeline entries={entries} receipt={row.receipt} act={null} />;
   return (
     <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>

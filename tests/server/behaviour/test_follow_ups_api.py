@@ -13,10 +13,10 @@ from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
 from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Reply, SentOrSkipped
+from etsy_listings.core.conversations import ConversationStore, Entry, FollowUpRead, Message
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, SentOrSkipped
 from etsy_listings.core.follow_ups.model import ReadingThread
 from etsy_listings.core.orders import OrderStore, Tracking, transitions
-from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -69,20 +69,31 @@ def _shipped(store: FollowUpStore, receipt: int = RECEIPT, **fields: object) -> 
     return found
 
 
-def _checked_in(store: FollowUpStore, *replies: Reply) -> FollowUp:
+def _checked_in(store: FollowUpStore, *replies: list[Entry], receipt: int = RECEIPT) -> FollowUp:
+    for said in replies:
+        ConversationStore(store.workspace).append(receipt, *said)
     return _shipped(
         store,
+        receipt,
         delivered_at=NOW - timedelta(days=2),
         messages={
             "shipped": SentOrSkipped(sent_at=NOW - timedelta(days=3)),
             "delivered": SentOrSkipped(sent_at=NOW - timedelta(days=1)),
         },
-        replies=list(replies),
+        replies=[ReplyTurn(message_id="m1") for _ in replies],
     )
 
 
-def _reply(reading: str | None = None) -> Reply:
-    return Reply(message_id="m1", text="Love it!", at=NOW - timedelta(hours=1), reading=reading)
+def _reply(reading: str | None = None) -> list[Entry]:
+    """The buyer's reply in the conversation, with the AI's reading when it has one."""
+    at = NOW - timedelta(hours=1)
+    said: list[Entry] = [
+        Message(message_id="m1", sender="buyer", text="Love it!", at=at, recorded_at=at)
+    ]
+    if reading is not None:
+        read = {"at": at, "recorded_at": at, "messages": ["m1"], "by": "ai", "value": reading}
+        said.append(FollowUpRead.model_validate(read))
+    return said
 
 
 def _row(client: TestClient, receipt: int = RECEIPT) -> dict:
@@ -102,8 +113,7 @@ def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
 ) -> None:
     _shipped(store)
     _shipped(store, RECEIPT + 1, delivered_at=NOW - timedelta(days=2))
-    checked_in = _checked_in(store, _reply("unhappy"))
-    store.save(checked_in.model_copy(update={"receipt": RECEIPT + 2}))
+    _checked_in(store, _reply("unhappy"), receipt=RECEIPT + 2)
     _shipped(store)
     store.save(FollowUp(receipt=RECEIPT + 3, ordered_at=NOW, buyer_first_name="Lee"))
 
@@ -147,7 +157,7 @@ def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
     orders = OrderStore(workspace)
     finishing_order(orders, RECEIPT, key_design())
     transitions.printify_status(orders, RECEIPT, status="on_hold", printify_order_id="p1", at=NOW)
-    _shipped(store, custom=True)
+    _shipped(store)
     before = _listed(client)[RECEIPT]
     page_before = client.get(f"/api/orders/{RECEIPT}").json()
     tracking = Tracking(carrier="USPS", number="9400")
@@ -186,16 +196,21 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
         "Delivered check-in",
         "Review request",
     ]
-    assert [e["title"] for e in shown["events"]] == [
-        "Ordered",
-        "Shipped message sent",
-        "Delivered",
-        "Delivered check-in message sent",
-        "Shipped",
-        None,
+    assert [e["title"] for e in shown["entries"]] == ["Ordered", "Delivered", "Shipped", None]
+    reply = shown["entries"][-1]
+    assert (reply["id"], reply["who"], reply["message"], reply["reply_reading"]) == (
+        "m1",
+        "Sam",
+        "Love it!",
+        "unhappy",
+    )
+    assert [(s["name"], s["state"]) for s in shown["stages"]] == [
+        ("Ordered", "done"),
+        ("Shipped", "done"),
+        ("Delivered", "done"),
+        ("Check-in", "done"),
+        ("Review", "skipped"),
     ]
-    reply = shown["events"][-1]
-    assert (reply["who"], reply["message"], reply["reading"]) == ("buyer", "Love it!", "unhappy")
     assert client.get("/api/follow-ups/1").status_code == 404
 
 
@@ -262,8 +277,13 @@ def test_marking_sent_by_hand(client: TestClient, store: FollowUpStore) -> None:
 
     sent = store.require(RECEIPT).message("shipped")
     assert sent.sent_at is not None
-    assert (sent.text or "").startswith("Hi Sam,")
-    assert _row(client)["label"] == "On the way"
+    [marked] = ConversationStore(store.workspace).load(RECEIPT).sends()
+    assert (marked.kind, marked.how, marked.message_id) == ("shipped", "marked", None)
+    assert (marked.text or "").startswith("Hi Sam,")
+    row = _row(client)
+    assert row["label"] == "On the way"
+    [entry] = [e for e in row["entries"] if e["kind"] == "seller_message"]
+    assert (entry["tag"], entry["message"]) == ("Shipped note", marked.text)
 
 
 def test_the_sellers_reading_queues_the_review_request(
@@ -444,7 +464,8 @@ def test_a_reply_captured_on_a_stock_order_is_recorded(
     )
 
     assert captured.json()["recorded"] == ["m9"]
-    assert store.require(RECEIPT).replies[-1].text == "It's great"
+    assert store.require(RECEIPT).replies[-1].message_id == "m9"
+    assert ConversationStore(store.workspace).load(RECEIPT).messages()[-1].text == "It's great"
     assert store.require(RECEIPT).conversation_id == 1489203317
 
 
@@ -461,9 +482,10 @@ def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: Foll
     sent = client.post("/api/extension/sent", json=body)
 
     assert sent.json() == {"status": None, "proof": None, "duplicate": False}
-    assert store.require(RECEIPT).message("shipped") == SentOrSkipped(
-        sent_at=NOW, message_id="e1", text="Hi Sam"
-    )
+    assert store.require(RECEIPT).message("shipped") == SentOrSkipped(sent_at=NOW, message_id="e1")
+    said = ConversationStore(store.workspace).load(RECEIPT)
+    assert [(m.message_id, m.text) for m in said.messages()] == [("e1", "Hi Sam")]
+    assert [(s.kind, s.message_id) for s in said.sends()] == [("shipped", "e1")]
 
 
 def test_the_popup_lists_follow_ups_with_the_message_to_hand_off(
@@ -492,7 +514,6 @@ def test_a_reply_to_a_shipped_custom_orders_check_in_is_read_by_its_follow_up(
     transitions.shipment(orders, RECEIPT, tracking=Tracking(carrier="USPS", number="9400"), at=NOW)
     _shipped(
         store,
-        custom=True,
         delivered_at=NOW - timedelta(days=2),
         messages={
             "shipped": SentOrSkipped(sent_at=NOW - timedelta(days=3)),
@@ -509,6 +530,7 @@ def test_a_reply_to_a_shipped_custom_orders_check_in_is_read_by_its_follow_up(
     shown = client.get(f"/api/extension/orders/{RECEIPT}").json()
 
     assert (captured.json()["recorded"], captured.json()["classify_run"]) == (["m9"], None)
-    assert "m9" in OrderLog(orders.events(RECEIPT)).known_message_ids()
+    assert ConversationStore(workspace).load(RECEIPT).known("m9")
+    assert not [e for e in orders.events(RECEIPT) if "Love it!" in e.model_dump_json()]
     assert (shown["status"], shown["state"]) == ("shipped", "message_ready")
     assert shown["message"]["kind"] == "review-request"

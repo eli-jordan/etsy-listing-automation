@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from pydantic import ValidationError
 
-from etsy_listings.core.errors import MissingError
+from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.follow_ups.model import SCHEMA, FollowUp
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -23,6 +23,14 @@ class FollowUpNotFoundError(MissingError):
     def __init__(self, receipt: int) -> None:
         super().__init__(f"no follow-up for order {receipt}")
         self.receipt = receipt
+
+
+class UnreadableFollowUpError(RefusedError):
+    def __init__(self, receipt: int) -> None:
+        super().__init__(
+            f"follow-ups/{receipt}.json doesn't read as schema {SCHEMA}, so it is left as it is; "
+            "an older workspace needs `etsy-listings migrate conversations`"
+        )
 
 
 @dataclass(frozen=True)
@@ -81,9 +89,12 @@ class FollowUpStore:
         self, receipt: int, create: Callable[[], FollowUp], change: Callable[[FollowUp], FollowUp]
     ) -> FollowUp:
         """``change`` applied to the snapshot, or to ``create()`` when there is none; written only
-        when it differs, so a sync that learns nothing new writes nothing."""
+        when it differs, so a sync that learns nothing new writes nothing. A snapshot that is
+        there but doesn't read is refused, never written over."""
         with self.lock(receipt):
             before = self.load(receipt)
+            if before is None and self.workspace.follow_up_file(receipt).exists():
+                raise UnreadableFollowUpError(receipt)
             after = change(before if before is not None else create())
             if after != before:
                 self._save_locked(after)

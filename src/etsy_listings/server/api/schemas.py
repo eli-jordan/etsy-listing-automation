@@ -1378,7 +1378,7 @@ class DesignPickRequest(ApiModel):
 
 class DesignReclassifyRequest(ApiModel):
     message: str = Field(min_length=1)
-    """The buyer message's event id, as the timeline names it."""
+    """The buyer message's id, as the timeline and `design context` name it."""
     classification: Classification
 
 

@@ -17,8 +17,9 @@ from typer.testing import CliRunner
 from etsy_listings.cli import design
 from etsy_listings.cli.app import app
 from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, SentOrSkipped
-from etsy_listings.core.follow_ups.model import Reply
+from etsy_listings.core.follow_ups.model import ReplyTurn
 from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import load_run, new_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
@@ -253,9 +254,11 @@ def test_reply_reading_records_a_check_in_replys_reading(workspace: Workspace, r
             ordered_at=NOW,
             buyer_first_name="Sam",
             messages={"delivered": SentOrSkipped(sent_at=NOW)},
-            replies=[Reply(message_id="m1", text="Love it", at=NOW)],
+            replies=[ReplyTurn(message_id="m1")],
         )
     )
+    said = Message(message_id="m1", sender="buyer", text="Love it", at=NOW, recorded_at=NOW)
+    ConversationStore(workspace).append(RECEIPT, said)
 
     result = _design(
         "reply-reading", RECEIPT, "--message", "m1", "--reading", "happy", "--note", "loves it"

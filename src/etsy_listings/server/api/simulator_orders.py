@@ -15,7 +15,9 @@ from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
 from etsy_listings.core.application.simulator import order_controls
 from etsy_listings.core.application.simulator.order_controls import Action, Controls
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.progress import progress
+from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
@@ -88,7 +90,8 @@ def follow_up_status(request: Request, receipt: int, now: datetime) -> SimFollow
     found = FollowUpStore(workspace).load(receipt)
     if found is None:
         return None
-    shown = progress(found, workspace.capture_settings().follow_ups, now)
+    said = replies(found, ConversationStore(workspace).load(receipt))
+    shown = progress(found, said, workspace.capture_settings().follow_ups, now)
     return SimFollowUp(label=shown.label, next=shown.next)
 
 

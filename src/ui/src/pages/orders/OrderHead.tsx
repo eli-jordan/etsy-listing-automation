@@ -3,8 +3,7 @@ import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
-import type { OrderPage, OrderTone } from "../../api/orders";
-import type { Stage, StepState } from "./stages";
+import type { OrderPage, OrderTone, Stage } from "../../api/orders";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { buyerName, monthDay } from "./orderText";
 
@@ -64,7 +63,7 @@ export function OrderHeadRow({
   );
 }
 
-function StepDot({ state, index }: { state: StepState; index: number }) {
+function StepDot({ state, index }: { state: Stage["state"]; index: number }) {
   if (state === "done") return <CheckIcon weight="bold" size={10} />;
   if (state === "skipped") return <MinusIcon weight="bold" size={10} />;
   return <>{state === "warn" ? "!" : index + 1}</>;

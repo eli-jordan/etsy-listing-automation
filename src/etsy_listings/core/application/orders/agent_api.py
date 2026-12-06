@@ -40,6 +40,7 @@ from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.application.orders.samples import ContextSample
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
 from etsy_listings.core.orders import transitions
@@ -180,7 +181,7 @@ class ContextBuyerMessage(BaseModel):
     """What the buyer said: the note they left at checkout, then their Etsy messages."""
 
     id: str
-    """The event id ``design reclassify`` names the message by."""
+    """The message id ``design reclassify`` names the message by."""
     text: str
     at: datetime
     at_checkout: bool
@@ -242,19 +243,14 @@ def context(workspace: Workspace, run: str, *, at: datetime | None = None) -> Ru
         "ledger": folder / LEDGER_FILE,
     }
     context = _run_context(workspace, record, custom, budget, paths, order=order)
-    return context.model_copy(update={"buyer_messages": _buyer_messages(store, order.receipt)})
+    said = _buyer_messages(workspace, order.receipt)
+    return context.model_copy(update={"buyer_messages": said})
 
 
-def _buyer_messages(store: OrderStore, receipt: int) -> list[ContextBuyerMessage]:
+def _buyer_messages(workspace: Workspace, receipt: int) -> list[ContextBuyerMessage]:
     said = [
-        ContextBuyerMessage(
-            id=event.id,
-            text=str(event.payload.get("text") or ""),
-            at=event.at,
-            at_checkout=bool(event.payload.get("at_checkout")),
-        )
-        for event in store.events(receipt)
-        if event.kind == "buyer_message"
+        ContextBuyerMessage(id=m.message_id, text=m.text, at=m.at, at_checkout=m.at_checkout)
+        for m in ConversationStore(workspace).load(receipt).buyer_messages()
     ]
     return sorted(said, key=lambda m: (not m.at_checkout, m.at))
 
@@ -633,7 +629,7 @@ def reclassify(
     at: datetime | None = None,
 ) -> Order:
     """``design reclassify``: from a seller session, the order page's *Not right?* on a buyer
-    message (named by its event id) the classify run misread; the transition runs again."""
+    message (named by its message id) the classify run misread; the transition runs again."""
     at = at or datetime.now(UTC)
     store = OrderStore(workspace)
     with store.lock(receipt_of(run)):

@@ -284,7 +284,7 @@ def _wait(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Wait | No
         hint = "Moves the order back in time so the check-in is due now."
         return _Wait("Skip the check-in delay", hint, at - now + _JUST_PAST)
     sent = check_in.sent_at
-    if sent is not None and now - sent <= REPLY_WAIT and not any(r.at >= sent for r in f.replies):
+    if sent is not None and now - sent <= REPLY_WAIT and not f.replies:
         hint = (
             f"Moves the order back {REPLY_WAIT.days} days past the check-in, "
             "so the buyer never replied."
@@ -312,7 +312,6 @@ def _earlier(f: FollowUp, by: timedelta) -> FollowUp:
         kind: state.model_copy(update={"sent_at": back(state.sent_at)})
         for kind, state in f.messages.items()
     }
-    replies = [r.model_copy(update={"at": r.at - by}) for r in f.replies]
     return f.model_copy(
         update={
             "ordered_at": f.ordered_at - by,
@@ -321,7 +320,6 @@ def _earlier(f: FollowUp, by: timedelta) -> FollowUp:
             "delivered_at": back(f.delivered_at),
             "handled_at": back(f.handled_at),
             "messages": messages,
-            "replies": replies,
         }
     )
 

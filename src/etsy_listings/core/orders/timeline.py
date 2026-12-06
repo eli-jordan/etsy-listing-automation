@@ -1,6 +1,6 @@
-"""How an order's log reads on the order page's timeline (interactions, *Timeline*): who said
-or did each thing, its title and detail, the versions and photos it shows, and how a buyer
-message reads now. The page only lays the entries out."""
+"""How an order's log reads on the order page's timeline (interactions, *Timeline*): who did
+each thing, its title and detail, and the versions and photos it shows. The receipt's timeline
+(``core/application/receipts/timeline.py``) adds the conversation and the follow-up."""
 
 from __future__ import annotations
 
@@ -10,28 +10,28 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from etsy_listings.core.conversations.model import FollowUpReading
 from etsy_listings.core.orders.events import (
     AgentRunStep,
     AppNote,
     AttachmentSaved,
-    BuyerMessage,
     Changed,
     Classification,
     Drafted,
     EventBody,
-    EventKind,
     OrderPlaced,
-    ReplyRead,
-    ReplyReclassified,
     RunProgress,
-    SellerMessage,
     StatusChanged,
     Warned,
 )
-from etsy_listings.core.orders.log import Logged, OrderLog
+from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.model import Order
 
 Icon = Literal["buyer", "seller", "etsy", "app", "warning"]
+EntryKind = Literal[
+    "order", "buyer_message", "seller_message", "app", "agent_run", "warning", "status", "changed"
+]
+"""An order log line's kind, or a message either way."""
 
 
 class _Frozen(BaseModel):
@@ -39,8 +39,8 @@ class _Frozen(BaseModel):
 
 
 class BuyerReading(_Frozen):
-    """How a buyer message reads now: the seller's last *Not right?*, else the classify run's
-    reading."""
+    """How a buyer message reads now in the custom order's vocabulary: the seller's last
+    *Not right?*, else the classify run's reading."""
 
     classification: Classification
     action: str | None
@@ -55,9 +55,10 @@ class EntryPhoto(_Frozen):
 
 class TimelineEntry(_Frozen):
     id: str
-    """The event's id: *Not right?* names a buyer message by it."""
+    """The event's or the conversation entry's id; a message's is its ``message_id``, which
+    *Not right?* names it by."""
     at: datetime
-    kind: EventKind
+    kind: EntryKind
     who: str
     icon: Icon
     message: str | None = None
@@ -67,13 +68,17 @@ class TimelineEntry(_Frozen):
     link: str | None = None
     """An agent run's T3 thread: *Open agent session*."""
     at_checkout: bool = False
+    tag: str | None = None
+    """The follow-up message a seller message is: "Shipped note", "Check-in", "Review request"."""
     versions: list[str] = []
     """Versions to show as thumbnails; none once retention deleted them."""
     photos: list[EntryPhoto] = []
     reading: BuyerReading | None = None
+    reply_reading: FollowUpReading | None = None
+    """How a reply to the check-in reads: only a happy one leads to a review request."""
     hidden: bool = False
     """Status changes show in the head and silent changes nowhere; a finished run's progress
-    lines fold into its summary, and a classify run's reading shows under the message."""
+    lines fold into its summary."""
 
 
 _Draft = dict[str, object]
@@ -82,13 +87,10 @@ _Draft = dict[str, object]
 def timeline(order: Order, log: OrderLog) -> list[TimelineEntry]:
     """Every event, oldest first, as its entry."""
     ended = log.ended_runs()
-    buyer = order.buyer_first_name or "The buyer"
     entries = []
     for logged in log:
         shown = _SHOWN.get(type(logged.body), _app)(logged.body)
-        shown |= _who(logged.body, buyer)
-        if isinstance(logged.body, BuyerMessage):
-            shown["reading"] = _reading(log, Logged(logged.event, logged.body))
+        shown |= _who(logged.body)
         shown["hidden"] = _hidden(logged.body, ended)
         if order.buyer_data_deleted_at is not None:
             shown |= {"versions": [], "photos": []}
@@ -100,25 +102,14 @@ def timeline(order: Order, log: OrderLog) -> list[TimelineEntry]:
     return entries
 
 
-def _who(body: EventBody, buyer: str) -> _Draft:
-    if isinstance(body, BuyerMessage):
-        return {"who": buyer, "icon": "buyer"}
-    if isinstance(body, SellerMessage):
-        return {"who": "You", "icon": "seller"}
+def _who(body: EventBody) -> _Draft:
     if isinstance(body, OrderPlaced):
         return {"who": "Etsy", "icon": "etsy"}
     return {"who": "App", "icon": "warning" if isinstance(body, Warned) else "app"}
 
 
-def _reading(log: OrderLog, message: Logged[BuyerMessage]) -> BuyerReading | None:
-    reading = log.reading(message)
-    if reading is None:
-        return None
-    return BuyerReading(classification=reading.classification, action=reading.action)
-
-
 def _hidden(body: EventBody, ended: set[str]) -> bool:
-    if isinstance(body, StatusChanged | Changed | ReplyRead):
+    if isinstance(body, StatusChanged | Changed):
         return True
     return isinstance(body, RunProgress) and body.run in ended
 
@@ -129,16 +120,6 @@ def _text(value: object) -> str | None:
 
 def _plural(count: int, one: str) -> str:
     return f"{count} {one}{'' if count == 1 else 's'}"
-
-
-def _buyer_message(body: EventBody) -> _Draft:
-    assert isinstance(body, BuyerMessage)
-    return {"message": _text(body.text), "at_checkout": body.at_checkout}
-
-
-def _seller_message(body: EventBody) -> _Draft:
-    assert isinstance(body, SellerMessage)
-    return {"message": _text(body.text), "versions": body.versions}
 
 
 def _placed(body: EventBody) -> _Draft:
@@ -203,11 +184,6 @@ def _attachment(body: EventBody) -> _Draft:
     return {"title": _text(body.note), "photos": photos}
 
 
-def _rerun(body: EventBody) -> _Draft:
-    assert isinstance(body, ReplyReclassified)
-    return {"title": _text(body.note)}
-
-
 def _note(body: EventBody) -> _Draft:
     assert isinstance(body, AppNote)
     photos = [EntryPhoto(path=image.path, alt=image.alt) for image in body.images or []]
@@ -223,14 +199,11 @@ def _app(body: EventBody) -> _Draft:
 
 
 _SHOWN: Final[dict[type[EventBody], Callable[[EventBody], _Draft]]] = {
-    BuyerMessage: _buyer_message,
-    SellerMessage: _seller_message,
     OrderPlaced: _placed,
     AgentRunStep: _agent_run,
     Warned: _warned,
     RunProgress: _progress,
     Drafted: _drafted,
     AttachmentSaved: _attachment,
-    ReplyReclassified: _rerun,
     AppNote: _note,
 }

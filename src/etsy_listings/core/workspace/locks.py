@@ -1,4 +1,5 @@
-"""The process's locks for listings, mockup templates, listing templates and follow-ups.
+"""The process's locks for listings, mockup templates, listing templates, follow-ups and
+conversations.
 
 Keyed by the resolved, casefolded directory (Windows makes case variants one directory); no lock
 covers a second process such as the CLI beside the UI server."""
@@ -14,13 +15,14 @@ from typing import TYPE_CHECKING, Literal
 if TYPE_CHECKING:
     from etsy_listings.core.workspace.workspace import Workspace
 
-LockDomain = Literal["listing", "mockup-template", "listing-template", "follow-up"]
+LockDomain = Literal["listing", "mockup-template", "listing-template", "follow-up", "conversation"]
 
 _DIRECTORIES: dict[LockDomain, Callable[[Workspace, str], Path]] = {
     "listing": lambda workspace, name: workspace.listing_dir(name),
     "mockup-template": lambda workspace, name: workspace.template_dir(name),
     "listing-template": lambda workspace, name: workspace.listing_template_dir(name),
     "follow-up": lambda workspace, receipt: workspace.follow_up_file(receipt),
+    "conversation": lambda workspace, receipt: workspace.conversation_file(receipt),
 }
 
 _GUARD = threading.Lock()

@@ -24,6 +24,8 @@ from etsy_listings.core.clients.etsy.receipts import (
     Transaction,
     TransactionVariation,
 )
+from etsy_listings.core.conversations.model import CHECKOUT_NOTE, Message
+from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.engine.stages.etsy_personalization import (
     RecordedQuestion,
     recorded_questions,
@@ -31,7 +33,7 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
 from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.garment_shape.offerings import receipt_cell
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.events import BuyerMessage, OrderPlaced, Warned
+from etsy_listings.core.orders.events import OrderPlaced, Warned
 from etsy_listings.core.orders.model import Event, Order, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import intake_event
@@ -260,15 +262,30 @@ class _Intake:
         """``created`` when this call made the order. An order a crash left at ``paid`` gets
         what it is missing: its order event and the photo check's run."""
         created = False
+        self._checkout_note(receipt)
         if self.store.load(receipt.receipt_id) is None:
             created = self._create(receipt, items)
         order = self.store.require(receipt.receipt_id)
         if order.status == "paid":
-            self._repair(order, receipt, items)
+            self._repair(order, items)
             request_run(self.store.workspace, order.receipt, job="photo-check", at=self.at)
         return "created" if created else "unchanged"
 
-    def _repair(self, order: Order, receipt: Receipt, items: Sequence[_Item]) -> None:
+    def _checkout_note(self, receipt: Receipt) -> None:
+        """The note the buyer left at checkout opens the conversation, once."""
+        if not receipt.message_from_buyer:
+            return
+        note = Message(
+            message_id=CHECKOUT_NOTE,
+            sender="buyer",
+            text=receipt.message_from_buyer,
+            at_checkout=True,
+            at=_ordered_at(receipt, self.at),
+            recorded_at=self.at,
+        )
+        ConversationStore(self.store.workspace).append(receipt.receipt_id, note)
+
+    def _repair(self, order: Order, items: Sequence[_Item]) -> None:
         """A crash between ``order.json`` and its events left the order without them: they
         are made again from the receipt, with the photos already saved."""
         events = self.store.events(order.receipt)
@@ -279,9 +296,7 @@ class _Intake:
         status = (
             [] if any(e.kind == "status" for e in events) else [intake_event(order, at=self.at)]
         )
-        self.store.append(
-            order.receipt, *status, *self._intake_events(order, receipt, items, answers)
-        )
+        self.store.append(order.receipt, *status, *self._intake_events(order, items, answers))
 
     def _create(self, receipt: Receipt, items: Sequence[_Item]) -> bool:
         """An order is one receipt, so it designs the first custom item; the seller is
@@ -298,18 +313,15 @@ class _Intake:
             ship_by=_ship_by(transaction),
             answers=answers.matched,
         )
-        events = self._intake_events(order, receipt, items, answers)
+        events = self._intake_events(order, items, answers)
         return transitions.intake(self.store, order, at=self.at, events=events)
 
     def _intake_events(
-        self, order: Order, receipt: Receipt, items: Sequence[_Item], answers: _Answers
+        self, order: Order, items: Sequence[_Item], answers: _Answers
     ) -> list[Event]:
-        """Order placed, the buyer's checkout note, and the warnings about answers and items
-        this order doesn't design."""
+        """Order placed, and the warnings about answers and items this order doesn't
+        design."""
         events = [_placed(order, answers.photos)]
-        if receipt.message_from_buyer:
-            text = receipt.message_from_buyer
-            events.append(new_event(BuyerMessage(text=text, at_checkout=True), order.ordered_at))
         if answers.unmatched:
             title = "Answers that match none of the listing's questions"
             events.append(new_event(Warned(title=title, unmatched=[*answers.unmatched]), self.at))

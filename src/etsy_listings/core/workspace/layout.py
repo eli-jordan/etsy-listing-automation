@@ -66,6 +66,11 @@ FOLLOW_UPS_DIR = "follow-ups"
 """One ``<receipt_id>.json`` per Etsy order the app follows up after shipping: every order,
 stock or custom. Workspace data: the record of what each buyer was sent."""
 
+CONVERSATIONS_DIR = "conversations"
+"""ADR-0069: one append-only ``<receipt_id>.jsonl`` per Etsy receipt the app has heard the
+buyer's conversation of, custom or regular: each Etsy message once, each send the app recorded
+and each reading of a reply. Workspace data, and the buyer's words."""
+
 # Per custom order, inside ORDERS_DIR/<receipt_id>/
 ORDER_FILE = "order.json"
 """The snapshot, written atomically under the order's lock."""
@@ -118,6 +123,9 @@ EXTENSION_HEALTH_FILE = "extension-health.json"
 BACKUP_REWRITES_FILE = "backup-rewrites.json"
 """Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
 out of every snapshot (ADR-0063)."""
+MIGRATIONS_DIR = "migrations"
+"""Inside :data:`STATE_DIR`: a copy of every file a one-off ``etsy-listings migrate`` command
+rewrote, one folder per run, so the run can be undone by hand."""
 
 # Per listing, inside LISTINGS_DIR/<name>/
 LISTING_FILE = "listing.yaml"

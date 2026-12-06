@@ -3,28 +3,35 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
-import type { FollowUpEvent, FollowUpRow, FollowUpStep } from "../api/followUps";
+import type { FollowUpRow, FollowUpStep } from "../api/followUps";
 import * as ordersApi from "../api/orders";
-import { NOW, orderPage } from "../test/orders";
+import type { Stage } from "../api/orders";
+import { NOW, orderPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 import { OrderPage } from "./OrderPage";
 
 /** The order page once follow-ups have the order: a regular order's own page, and a shipped
- * custom order whose follow-ups take the Next card's place. */
+ * custom order whose follow-ups take the Next card's place. The server merges the timeline and
+ * says each stage's state; the page only lays them out. */
 
 const RECEIPT = 4238047463;
 
-function event(fields: Partial<FollowUpEvent> & Pick<FollowUpEvent, "at" | "who">): FollowUpEvent {
-  return {
-    title: null,
-    detail: null,
-    message: null,
-    reading: null,
-    read_by: null,
-    kind: null,
-    ...fields,
-  };
+const NAMES = ["Ordered", "Shipped", "Delivered", "Check-in", "Review"];
+
+function stagesAre(...states: Stage["state"][]): Stage[] {
+  return states.map((state, index) => ({ name: NAMES[index] ?? `Stage ${index}`, state }));
 }
+
+const ORDERED = timelineEntry(
+  "order",
+  { id: "follow-up-ordered", who: "Meagan", icon: "etsy", title: "Ordered", detail: "Crimson · M" },
+  "2026-11-18T23:09:14Z",
+);
+const SHIPPED = timelineEntry(
+  "status",
+  { id: "follow-up-shipped", title: "Shipped with UPS", detail: "1Z999" },
+  "2026-12-02T13:00:00Z",
+);
 
 function steps(states: [FollowUpStep["state"], FollowUpStep["state"], FollowUpStep["state"]]) {
   return [
@@ -87,10 +94,8 @@ function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
     reply_action: null,
     review: null,
     steps: steps(["now", "todo", "todo"]),
-    events: [
-      event({ at: "2026-11-18T23:09:14Z", who: "buyer", title: "Ordered", detail: "Crimson · M" }),
-      event({ at: "2026-12-02T13:00:00Z", who: "app", title: "Shipped with UPS", detail: "1Z999" }),
-    ],
+    stages: stagesAre("done", "done", "now", "todo", "todo"),
+    entries: [ORDERED, SHIPPED],
     thread_link: null,
     ...overrides,
   };
@@ -183,6 +188,7 @@ describe("a regular order", () => {
         next: "Cancelled on Etsy",
         due: null,
         message: null,
+        stages: stagesAre("done", "done", "todo", "todo", "todo"),
       }),
     );
 
@@ -278,7 +284,13 @@ describe("a regular order", () => {
         due: null,
         message: null,
         thread_link: link,
-        events: [event({ at: "2026-12-05T09:00:00Z", who: "buyer", message: "Love it, thanks!" })],
+        entries: [
+          timelineEntry(
+            "buyer_message",
+            { id: "m1", who: "Meagan", icon: "buyer", message: "Love it, thanks!", link },
+            "2026-12-05T09:00:00Z",
+          ),
+        ],
       }),
     );
 
@@ -295,22 +307,31 @@ describe("a regular order", () => {
   it("shows the messages and replies in the timeline, each reply with how it reads", async () => {
     renderOrder(
       followUp({
-        events: [
-          event({ at: "2026-11-18T23:09:14Z", who: "buyer", title: "Ordered" }),
-          event({
-            at: "2026-12-02T13:30:00Z",
-            who: "you",
-            kind: "shipped",
-            message: "Hi Meagan, it's on its way",
-          }),
-          event({
-            at: "2026-12-05T09:00:00Z",
-            who: "buyer",
-            message: "Love it, thanks!",
-            reading: "happy",
-            read_by: "ai",
-            detail: "says they love it",
-          }),
+        entries: [
+          ORDERED,
+          timelineEntry(
+            "seller_message",
+            {
+              id: "e1",
+              who: "You",
+              icon: "seller",
+              tag: "Shipped note",
+              message: "Hi Meagan, it's on its way",
+            },
+            "2026-12-02T13:30:00Z",
+          ),
+          timelineEntry(
+            "buyer_message",
+            {
+              id: "m1",
+              who: "Meagan",
+              icon: "buyer",
+              message: "Love it, thanks!",
+              reply_reading: "happy",
+              detail: "says they love it",
+            },
+            "2026-12-05T09:00:00Z",
+          ),
         ],
       }),
     );
@@ -416,15 +437,25 @@ describe("a custom order", () => {
   });
 
   it("hands its Next card to the follow-ups once it ships", async () => {
+    const carried = [
+      ...["Photo", "Proof", "Buyer approval", "Printing", "Shipped"].map((name) => ({
+        name,
+        state: "done" as const,
+      })),
+      ...stagesAre("done", "done", "now", "todo", "todo").slice(2),
+    ];
+    const sent = timelineEntry(
+      "seller_message",
+      { who: "You", icon: "seller", title: "Shipped message sent", tag: "Shipped note" },
+      "2026-12-02T13:30:00Z",
+    );
     vi.mocked(ordersApi.getOrder).mockResolvedValue(
-      orderPage({ receipt: RECEIPT, status: "shipped" }, { phase: "follow_ups" }),
+      orderPage(
+        { receipt: RECEIPT, status: "shipped" },
+        { phase: "follow_ups", stages: carried, entries: [sent] },
+      ),
     );
-    renderOrder(
-      followUp({
-        custom: true,
-        events: [event({ at: "2026-12-02T13:30:00Z", who: "you", title: "Shipped message sent" })],
-      }),
-    );
+    renderOrder(followUp({ custom: true }));
 
     expect(await screen.findByRole("button", { name: "Send on Etsy" })).toBeInTheDocument();
     const stages = within(screen.getByRole("list", { name: "Order progress" })).getAllByRole(
@@ -444,64 +475,41 @@ describe("a custom order", () => {
     expect(screen.getAllByText("Send shipped note")[0]).toHaveClass("co-state");
   });
 
-  it("shows the shipped note and the reply's reading once, beside the messages Etsy captured", async () => {
-    const captured = (
-      id: string,
-      kind: "seller_message" | "buyer_message",
-      message: string,
-      at: string,
-    ) => ({
-      id,
-      at,
-      kind,
-      who: kind === "seller_message" ? "You" : "Meagan",
-      icon: kind === "seller_message" ? ("seller" as const) : ("buyer" as const),
-      message,
-      at_checkout: false,
-      hidden: false,
-      versions: [],
-      photos: [],
-      reading: null,
-    });
-    vi.mocked(ordersApi.getOrder).mockResolvedValue(
-      orderPage(
-        { receipt: RECEIPT, status: "shipped" },
-        {
-          phase: "follow_ups",
-          entries: [
-            captured("e1", "seller_message", "Hi Meagan,  it's on its way", "2026-12-02T13:31:00Z"),
-            captured("e2", "buyer_message", "The sleeves are too short", "2026-12-05T09:00:00Z"),
-          ],
-        },
+  it("shows the receipt's timeline as the server merged it, and reloads it after a follow-up action", async () => {
+    const entries = [
+      timelineEntry(
+        "seller_message",
+        { id: "e1", who: "You", icon: "seller", tag: "Shipped note", message: "On its way" },
+        "2026-12-02T13:31:00Z",
       ),
+      timelineEntry(
+        "buyer_message",
+        {
+          id: "m9",
+          who: "Meagan",
+          icon: "buyer",
+          message: "The sleeves are too short",
+          reply_reading: "unhappy",
+        },
+        "2026-12-05T09:00:00Z",
+      ),
+    ];
+    vi.mocked(ordersApi.getOrder).mockResolvedValue(
+      orderPage({ receipt: RECEIPT, status: "shipped" }, { phase: "follow_ups", entries }),
     );
-    renderOrder(
-      followUp({
-        ...CLOSED,
-        custom: true,
-        events: [
-          event({
-            at: "2026-12-02T13:30:00Z",
-            who: "you",
-            kind: "shipped",
-            message: "Hi Meagan, it's on its way",
-          }),
-          event({
-            at: "2026-12-05T09:00:00Z",
-            who: "buyer",
-            message: "The sleeves are too short",
-            reading: "unhappy",
-            read_by: "ai",
-          }),
-        ],
-      }),
-    );
+    vi.spyOn(followUpsApi, "markSent").mockResolvedValue(followUp({ custom: true, due: null }));
+    renderOrder(followUp({ custom: true }));
 
     const timeline = await screen.findByTestId("timeline-scroll");
-    expect(within(timeline).getAllByText(/it's on its way/)).toHaveLength(1);
+    expect(within(timeline).getAllByText("On its way")).toHaveLength(1);
     expect(within(timeline).getByText("Shipped note")).toHaveClass("tag");
     expect(within(timeline).getAllByText("The sleeves are too short")).toHaveLength(1);
     expect(within(timeline).getByText("→ Order closed, no review request")).toBeInTheDocument();
+    const loads = vi.mocked(ordersApi.getOrder).mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Mark as sent" }));
+    await waitFor(() =>
+      expect(vi.mocked(ordersApi.getOrder).mock.calls.length).toBeGreaterThan(loads),
+    );
   });
 
   it("is shown as a custom order when follow-ups don't know it yet", async () => {

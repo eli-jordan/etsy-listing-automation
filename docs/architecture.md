@@ -967,9 +967,11 @@ placeholders, so the tab edits through `listing_family(custom)`, the family with
 **The orders store**. Each custom order is a folder in the workspace,
 `orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
 days and must survive restarts: `order.json` is the snapshot, `events.jsonl`
-the append-only history the timeline reads, beside the buyer's photo, the
+the append-only history of what happened to the order (status changes, design
+runs and their versions, warnings, the app's notes), beside the buyer's photo, the
 versions, the sent proofs, the print file and each design run's files
-(ADR-0063). `core/orders/store.py` reuses the batch record pattern: a pydantic
+(ADR-0063). What the buyer and the seller said, and how each reply read, is the
+receipt's conversation's, not the log's (ADR-0069, *The conversation* below). `core/orders/store.py` reuses the batch record pattern: a pydantic
 model with a schema version, a per-order lock and an atomic snapshot write;
 events append under the same lock and a reader tolerates a torn last line.
 Every status change goes through one transition table,
@@ -980,20 +982,63 @@ routes and the presentation ask it instead of keeping their own status sets.
 `core/orders/events.py` names each event kind as a typed variant: writers build
 one, and `Event.body` reads a stored line as one. Old lines keep reading because
 a variant keeps keys it doesn't name and a line no variant reads is kept as it
-is; nothing rewrites the log. `core/orders/log.py` (`OrderLog`) is the one place
-that asks the log (a message's reading, the pending draft, missing attachments,
-the last move to a status).
+is; nothing rewrites the log but the one-off conversation migration below.
+`core/orders/log.py` (`OrderLog`) is the one place that asks the log (the pending
+draft, against the conversation's sends; the saved attachments; the last move to a
+status; a warning given).
 `core/orders/presentation.py` maps the internal states to what the seller
 sees (label, tone, Needs you / Waiting / Done, the stepper stage, the Next card,
 the Design editor and Mockup dialog locks and the version labels), and
-`core/orders/timeline.py` turns the log into the timeline's entries, so the API
-and the UI agree and the UI keeps no rules of its own. The daily `retention` job
+`core/orders/timeline.py` turns the log into its timeline entries, which the receipt's
+timeline merges with the conversation and the follow-up (*One receipt* below), so the
+API and the UI agree and the UI keeps no rules of its own. The daily `retention` job
 (`core/application/orders/retention.py`) clears an order 90 days after it closed on
 delivery, or after it was cancelled: it deletes `photo/`, `versions/` and `proofs/` and the one-off product
-Printify made for the order, keeps `order.json`, `events.jsonl`, the run records and
-`print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
-`core/application/backup_rewrites.py` to have the backup rewrite those folders out of
-its snapshots; the requests wait in `.state/backup-rewrites.json` (ADR-0063).
+Printify made for the order, empties every word of the receipt's conversation
+(`ConversationStore.redact`: who wrote when, each send's kind and each reading stay, so
+a message read again on Etsy is still known), keeps `order.json`, `events.jsonl`, the
+run records and `print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
+`core/application/backup_rewrites.py` to have the backup rewrite those folders and
+`conversations/<receipt>.jsonl` out of its snapshots; the requests wait in
+`.state/backup-rewrites.json` (ADR-0063). The newest snapshot loses the emptied
+conversation with that rewrite, and the next backup takes it in again.
+The job also deletes this receipt's migration copies. It asks the backup to
+rewrite the corresponding paths so snapshots taken before migration release
+the original messages. This applies even if the order was cleared before migration.
+
+**The conversation** (`core/conversations/`, ADR-0069). The buyer's Etsy conversation is
+one record per receipt, custom or regular: `conversations/<receipt>.jsonl`, append-only,
+one typed entry a line, each carrying its schema version. A `message` is one Etsy message
+either way, kept once by Etsy's message id (the checkout note's id is `checkout`); a `sent`
+entry is a send the app recorded, with the kind it drafted, how it learned (the extension
+saw it go, or the seller marked it sent by hand with the drafted words) and, for a proof,
+the `proofs/<n>/` and versions; a `reading` names the messages it reads in one of two
+vocabularies, `custom` (approval, changes, question, note) or `follow_up` (happy,
+unhappy, question, unclear), by the AI or the seller. `ConversationStore` is the
+module's interface: `load` answers a `Conversation` to ask (a message by id, who spoke
+last, a message's latest reading in either vocabulary, the send a message is, the sends
+since a time), `append` writes in one write what the conversation lacks (a message
+already recorded, or a send the extension already reported, is dropped) and links a seller
+message read on Etsy to the hand-marked send whose words it is, and `redact` is the
+retention job's. It appends with the order log's torn-tail rule (`core/workspace/jsonl.py`)
+under the receipt's `conversation` lock in `core/workspace/locks.py`, which callers may
+take while holding the order's or the follow-up's lock, never the other way round. The
+custom order and the follow-up point into it by message id and keep only their own state,
+so neither record holds the buyer's words.
+
+**The conversation migration** (`core/application/conversation_migration.py`,
+`etsy-listings migrate conversations [--root] [--dry-run]`). A workspace an older app kept
+holds message and reading lines in `events.jsonl` and schema-1 follow-ups with the words.
+The migration reads both as raw JSON and keeps each buyer reply by its Etsy message id.
+A hand-marked send has no Etsy id, so its drafted words can link it to a captured seller
+message. The migration then rewrites the log without the
+moved lines and the follow-up as schema 2, under the locks the app takes. It copies every
+file it changes to `.state/migrations/conversations-<UTC time>/` first and writes the
+conversation before the other two, so a run cut short is finished by the next; a second run
+finds nothing. A line that doesn't convert stays in its log and is reported. `create_app`
+refuses a workspace that still needs it (`refuse_unmigrated`), and `ui` and `simulator`
+print the command, because the app reads conversations only from `conversations/`. The app
+keeps no lock another process can see, so the server must be stopped while it runs.
 
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
@@ -1148,14 +1193,17 @@ documented per-order page.
 the order page: `GET /api/orders` lists each order with its presentation, the
 needs-you count and when `etsy_receipts` last completed, `POST /api/orders/sync`
 (**Sync orders**) runs that job now and answers the same list, and
-`GET /api/orders/{receipt}` returns the snapshot, the presentation, the
-timeline (`events.jsonl`), the order's runs, and from the listing its
-questions and proof mockup. Intake keeps Etsy's expected ship date as
+`GET /api/orders/{receipt}` returns the snapshot, the presentation, the log as
+stored (`timeline`, which the event stream counts), the receipt's merged timeline
+(`entries`) and stepper (`stages`), the order's runs, and from the listing its
+questions and proof mockup. The event stream also sends a silent `changed` frame at the
+log's position whenever the receipt's conversation grows, so a captured message reloads
+the page though it writes no log line. Intake keeps Etsy's expected ship date as
 `ship_by`. A finished generate or edit run makes the first version it saved
 current. Its actions
 change status only through `transitions`: picking the current version
-(`version_picked`), *Not right?* on a buyer message (`reply_classified` again,
-recorded as an `app` event naming the message, since the log is append-only),
+(`version_picked`), *Not right?* on a buyer message, named by its message id
+(`reply_classified` again, recorded as a `custom` reading in the conversation),
 an edit or generate run with the seller's notes and budget
 (`design_runs.request_run`), **Retry now** (`design_runs.retry`, which the
 hourly `blocked_retry` shares: a run T3 never started is queued again, a
@@ -1220,15 +1268,15 @@ reloads instead of writing. CORS allows only the pinned extension origin.
 else a drafted reminder or printing notice not yet sent, else the status's),
 the design and proof-mockup URLs, and the buyer's latest reply as the app read
 it (`core/application/receipts/panel.py`, see *One receipt* below). `POST /messages` records captured
-messages once by Etsy message id and queues a `classify` run for new buyer
-messages on an order waiting on the buyer. `orders/buyer_replies.py` owns a
+messages in the receipt's conversation once by Etsy message id and queues a `classify`
+run for new buyer messages on an order waiting on the buyer. `orders/buyer_replies.py` owns a
 reply from there: capture, whether it is still unread (its classify run in
 hand), and applying a reading, the classify run's (design runs hand it the
 run's output) or the seller's *Not right?*: the reply transition and, for
 changes within the free revisions, an `edit` run on the change notes. It asks
 for runs through a small `ReplyRuns` port that `design_runs.QueuedReplyRuns`
-fills, so its tests need no T3 Code or queue threads. A reading is an `app`
-event naming the messages, since messages are never rewritten.
+fills, so its tests need no T3 Code or queue threads. A reading is a conversation
+entry naming the messages by id, since messages are never rewritten.
 `POST /sent` applies what the seller sent once: a proof runs `proof_sent` from
 Etsy's send time and keeps `proofs/<n>/` (`orders/proofs.py`). `POST /health`
 keeps the last capture report in `.state/extension-health.json` and raises an
@@ -1241,9 +1289,13 @@ approves the latest proof with a printing notice at the print-anyway time.
 
 Every paid Etsy receipt, stock or custom, is a `FollowUp` snapshot in
 `follow-ups/<receipt>.json` (`core/follow_ups/`: model, a per-receipt-locked
-store, `progress`, the pure rules for which message is due, the group, the
-status and its Next sentence and the three steps, and `history`, a regular
-order's timeline). `core/application/follow_ups/` holds the sync (Etsy receipts,
+store, `progress`, the pure rules over the follow-up and its replies for which message
+is due, the group, the status and its Next sentence and the three steps, `replies`, the
+replies to the check-in as the conversation holds them, and `history`, what the
+follow-up itself knows happened). The follow-up keeps the parcel, the review, each
+message's sent or skipped state with its Etsy message id, and for each reply to the
+check-in only its message id and the reading turns sent for it; the words and the
+readings are the conversation's (schema 2, ADR-0069). `core/application/follow_ups/` holds the sync (Etsy receipts,
 Printify `orders_since` for deliveries, Etsy reviews; each step fails alone and
 `.state/follow-ups-sync.json` keeps the last error), reply capture and the
 reading in T3 Code (`reading_turns.py`: each unread reply goes as a turn into the
@@ -1273,7 +1325,7 @@ a small interface (`load`, `is_custom`, `listed`, `waiting_on_seller`, `panel`,
 `record_sent`, `record_captured`) is the seam every adapter (the extension
 routes, the Orders page, the order page, the simulator's inbox) crosses instead
 of deciding, which keeps the handover rule in one place. `receipt.py` loads both records
-once: the receipt is custom exactly when its custom order's record exists, and
+and the receipt's conversation once: the receipt is custom exactly when its custom order's record exists, and
 its **phase** is `follow_ups` once its follow-up exists and the custom order, if
 any, is shipped or closed, else `custom`, so the record owning the phase always
 exists. A list status is the phase's record's (`present` or `progress`), and
@@ -1283,11 +1335,19 @@ the record, except that a handed-off follow-up kind shows the follow-up and a
 handed-off custom-order kind the custom order whenever the receipt has that
 record, and in either record the handed-off kind beats the one due until it is
 sent (a custom order's message can always go again). `reports.py` routes what
-the extension reports: a sent message to the record its kind belongs to (the
-seller's own words to the custom order), and a capture to the custom order's
-log whatever the phase (ADR-0063: the log is everything that happened), while
-only the phase's record acts on a buyer reply: the custom order classifies it
-before shipping, the follow-up reads it after. The HTTP rows carry the phase
+the extension reports: every message into the conversation once, whatever the phase,
+and a sent message also settles the record its kind belongs to (the seller's own words
+go on the custom order), while only the phase's record acts on a buyer reply: the custom
+order classifies it before shipping, the follow-up points at it and reads it after.
+`timeline.py` builds the receipt's one timeline: the custom order's log, the follow-up's
+facts (beside a custom order only Delivered, a handled reply and the review, which the log
+lacks) and the conversation, each message once by its id, tagged with the follow-up send
+it is, with its reading in either vocabulary and, for a reply the follow-up reads, the
+T3 Code thread; a hand-marked send shows its drafted words until the extension reads the
+message. `stages.py` builds the stepper: the custom order's five stages, then the
+follow-up's from Delivered on once the follow-up owns the receipt. `OrderPage.entries`,
+`OrderPage.stages`, `FollowUpRow.entries` and `FollowUpRow.stages` serve them, so the SPA
+only lays them out. The HTTP rows carry the phase
 (`OrderRow.phase`, `OrderPage.phase`, the simulator's `ConversationSummary.phase`)
 so the SPA never re-derives the handover from a status.
 
@@ -1825,8 +1885,8 @@ dependency instead of giving everything jsdom. Prototype tests stay required
 prototype frame exercising production components is not production coverage.
 Real-API E2E stays in its separate main/manual workflow.
 
-The CLI exposes `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `simulator`, `backup`
-and `marigold`. A persisted run-history recorder and a general persisted
+The CLI exposes `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `simulator`, `backup`,
+`design`, `migrate` and `marigold`. A persisted run-history recorder and a general persisted
 rate-budget module are absent.
 Current transports already share retries, and Etsy has a per-transport,
 header-driven `RateGate`; their existence does not imply those future modules.
@@ -1947,8 +2007,8 @@ recorded.
 server's `JobGate`, it pauses, waits for work in flight, and resumes jobs as
 soon as `restic backup` ends, whether it succeeded or not. `forget`, any rewrite the
 custom orders' retention asked for (`restic rewrite --forget --exclude`, drained from
-`.state/backup-rewrites.json` so deleted buyer data leaves the snapshots before the
-prune), and the weekly `prune` and `check`, run after the resume. A restore holding the
+`.state/backup-rewrites.json` so deleted buyer data and the conversations' words leave
+the snapshots before the prune), and the weekly `prune` and `check`, run after the resume. A restore holding the
 repository skips them all and leaves the requests for the next run. The CLI's `backup run`
 passes no gate. A failed or interrupted check blocks copying and repair until
 the repository passes a check. `EXCLUDES` leaves out the temporary names the app's own

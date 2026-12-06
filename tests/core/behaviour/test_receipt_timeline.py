@@ -1,0 +1,320 @@
+"""A receipt's one timeline and stepper, built in core from its custom order's log, its follow-up
+and its conversation (ADR-0069): each message once by its id, with the send it was and how it
+reads, so the pages only lay it out. The cases include the ones the order page once merged by
+comparing words."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from etsy_listings.core.application.follow_ups import actions
+from etsy_listings.core.application.follow_ups.views import view
+from etsy_listings.core.application.orders import buyer_replies
+from etsy_listings.core.application.orders.buyer_replies import AgentReading, CapturedMessage
+from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts import reports
+from etsy_listings.core.application.receipts.reports import SentReport
+from etsy_listings.core.application.receipts.stages import (
+    carried_on,
+    custom_stages,
+    follow_up_stages,
+)
+from etsy_listings.core.application.receipts.timeline import REDACTED, receipt_timeline
+from etsy_listings.core.config.follow_ups import FollowUpsSettings
+from etsy_listings.core.conversations import ConversationStore, FollowUpRead, Message
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, Review, SentOrSkipped
+from etsy_listings.core.follow_ups.model import ReadingThread
+from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, Version, transitions
+from etsy_listings.core.orders.presentation import present
+from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry
+from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support.builders import FIXTURE_LISTING, edit_listing
+
+RECEIPT = 4269902218
+NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+ORDERED = NOW - timedelta(days=8)
+MODEL = "nano-banana-2.1"
+
+
+class NoRuns:
+    def classify(self, receipt: int, *, messages: list[str], notes: str, at: datetime) -> str:
+        return f"{receipt}-9"
+
+    def edit(self, receipt: int, *, notes: str, at: datetime) -> None:
+        return None
+
+
+@pytest.fixture
+def workspace(workspace_root: Path) -> Workspace:
+    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
+    return Workspace.discover(root_override=workspace_root)
+
+
+def _custom(workspace: Workspace, *, buyer: str | None = "Lena") -> OrderStore:
+    store = OrderStore(workspace)
+    order = Order(
+        receipt=RECEIPT,
+        listing=FIXTURE_LISTING,
+        ordered_at=ORDERED,
+        buyer_first_name=buyer,
+        variant=Variant(colour="Ivory", size="M"),
+    )
+    transitions.intake(store, order, at=ORDERED)
+    transitions.run_requested(store, RECEIPT, job="photo-check", at=ORDERED)
+    transitions.photo_checked(store, RECEIPT, problem=None, at=ORDERED)
+    versions = [Version(id="v1", model=MODEL, made_at=ORDERED)]
+    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
+    transitions.run_finished(store, RECEIPT, at=ORDERED, current="v1")
+    return store
+
+
+def _ship(workspace: Workspace, store: OrderStore) -> None:
+    settings = workspace.capture_settings().custom_designs
+    at = NOW - timedelta(days=5)
+    transitions.proof_sent(store, RECEIPT, at=ORDERED, settings=settings)
+    transitions.reply_classified(
+        store, RECEIPT, classification="approval", at=at, settings=settings
+    )
+    transitions.print_file_ready(store, RECEIPT, at=at)
+    transitions.printify_status(store, RECEIPT, status="on_hold", printify_order_id="p1", at=at)
+    transitions.shipment(store, RECEIPT, tracking=Tracking(carrier="USPS", number="9400"), at=at)
+
+
+def _follow_up(workspace: Workspace, **fields: object) -> FollowUp:
+    found = FollowUp(
+        receipt=RECEIPT,
+        ordered_at=ORDERED,
+        shipped_at=NOW - timedelta(days=5),
+        delivered_at=NOW - timedelta(days=3),
+        **fields,
+    )
+    FollowUpStore(workspace).save(found)
+    return found
+
+
+def _said(message_id: str, text: str, sender: str, at: datetime) -> CapturedMessage:
+    return CapturedMessage.model_validate(
+        {"id": message_id, "sender": sender, "text": text, "at": at}
+    )
+
+
+def _timeline(workspace: Workspace) -> list[TimelineEntry]:
+    found = receipts.load(workspace, RECEIPT)
+    assert found is not None
+    return [e for e in receipt_timeline(workspace, found) if not e.hidden]
+
+
+def _messages(workspace: Workspace) -> list[tuple[str, str | None, str | None]]:
+    return [
+        (e.kind, e.message, e.tag)
+        for e in _timeline(workspace)
+        if e.kind in ("buyer_message", "seller_message")
+    ]
+
+
+def test_a_custom_order_shows_its_log_and_its_conversation_in_time_order(
+    workspace: Workspace,
+) -> None:
+    store = _custom(workspace)
+    proof = SentReport(
+        receipt=RECEIPT, message_id="s1", kind="proof", text="Here's your proof", at=ORDERED
+    )
+    reports.record_sent(workspace, proof, now=ORDERED + timedelta(minutes=1))
+    asked = _said("m1", "Could his collar be red?", "buyer", ORDERED + timedelta(hours=1))
+    buyer_replies.capture(workspace, RECEIPT, [asked], NoRuns(), at=ORDERED + timedelta(hours=1))
+    reading = AgentReading(["m1"], "changes", "Make it red", "Wants red")
+    buyer_replies.apply_reading(
+        workspace, RECEIPT, reading, NoRuns(), at=ORDERED + timedelta(hours=2)
+    )
+
+    shown = _timeline(workspace)
+
+    sent, reply = [e for e in shown if e.kind in ("buyer_message", "seller_message")]
+    assert (sent.id, sent.who, sent.message, sent.versions) == (
+        "s1",
+        "You",
+        "Here's your proof",
+        ["v1"],
+    )
+    assert (reply.id, reply.who, reply.message) == ("m1", "Lena", "Could his collar be red?")
+    assert reply.reading == BuyerReading(
+        classification="changes", action="Revision 1 of 2 free: the design agent edits it"
+    )
+    assert [e.at for e in shown] == sorted(e.at for e in shown)
+    assert store.require(RECEIPT).status == "changes_requested"
+
+
+def test_the_sellers_rerun_is_a_line_and_the_message_reads_as_it_now(
+    workspace: Workspace,
+) -> None:
+    _custom(workspace, buyer=None)
+    settings = workspace.capture_settings().custom_designs
+    transitions.proof_sent(OrderStore(workspace), RECEIPT, at=ORDERED, settings=settings)
+    asked = _said("m1", "Is it red?", "buyer", ORDERED + timedelta(hours=1))
+    buyer_replies.capture(workspace, RECEIPT, [asked], NoRuns(), at=ORDERED + timedelta(hours=1))
+    buyer_replies.apply_reading(
+        workspace, RECEIPT, AgentReading(["m1"], "note", "", None), NoRuns(), at=NOW
+    )
+    rerun = buyer_replies.SellerReading("m1", "question")
+    buyer_replies.apply_reading(workspace, RECEIPT, rerun, NoRuns(), at=NOW + timedelta(minutes=1))
+
+    shown = _timeline(workspace)
+
+    [message] = [e for e in shown if e.kind == "buyer_message"]
+    assert (message.who, message.reading) == (
+        "The buyer",
+        BuyerReading(classification="question", action=None),
+    )
+    assert shown[-1].title == "Re-run as Question."
+
+
+def test_a_message_edited_on_etsy_shows_once(workspace: Workspace) -> None:
+    """The extension read the message again after the buyer edited it: one Etsy id, one entry."""
+    _custom(workspace)
+    first = _said("m1", "Can his ears stay floppy?", "buyer", NOW)
+    edited = _said("m1", "Can his ears stay floppy please?", "buyer", NOW)
+    reports.record_captured(workspace, RECEIPT, [first], NoRuns(), at=NOW)
+    reports.record_captured(workspace, RECEIPT, [edited], NoRuns(), at=NOW + timedelta(hours=1))
+
+    assert _messages(workspace) == [("buyer_message", "Can his ears stay floppy?", None)]
+
+
+def test_two_messages_with_the_same_words_both_show(workspace: Workspace) -> None:
+    _custom(workspace)
+    said = [
+        _said("m1", "Thank you!", "buyer", NOW),
+        _said("m2", "Thank you!", "buyer", NOW + timedelta(days=1)),
+    ]
+    reports.record_captured(workspace, RECEIPT, said, NoRuns(), at=NOW + timedelta(days=1))
+
+    assert [e.id for e in _timeline(workspace) if e.kind == "buyer_message"] == ["m1", "m2"]
+
+
+def test_a_shipped_custom_order_carries_on_with_its_follow_up(workspace: Workspace) -> None:
+    store = _custom(workspace)
+    _ship(workspace, store)
+    thread = ReadingThread(thread_id="t1", link="http://t3/t1")
+    _follow_up(
+        workspace,
+        messages={"shipped": SentOrSkipped(skipped="seller")},
+        review=Review(rating=5, text="Lovely", at=NOW),
+        thread=thread,
+    )
+    check_in = SentReport(
+        receipt=RECEIPT,
+        message_id="s7",
+        kind="delivered",
+        text="Did it arrive?",
+        at=NOW - timedelta(days=1),
+    )
+    reports.record_sent(workspace, check_in, now=NOW - timedelta(days=1))
+    reply = _said("m8", "It's perfect", "buyer", NOW - timedelta(hours=20))
+    reports.record_captured(workspace, RECEIPT, [reply], NoRuns(), at=NOW - timedelta(hours=20))
+    read = FollowUpRead(
+        at=NOW, recorded_at=NOW, messages=["m8"], by="ai", value="happy", note="loves it"
+    )
+    ConversationStore(workspace).append(RECEIPT, read)
+
+    shown = _timeline(workspace)
+
+    assert _messages(workspace) == [
+        ("seller_message", "Did it arrive?", "Check-in"),
+        ("buyer_message", "It's perfect", None),
+        ("buyer_message", None, None),
+    ]
+    [reply_entry] = [e for e in shown if e.id == "m8"]
+    assert (reply_entry.reply_reading, reply_entry.detail, reply_entry.link) == (
+        "happy",
+        "loves it",
+        "http://t3/t1",
+    )
+    facts = [e.title for e in shown if e.id.startswith("follow-up-")]
+    assert facts == ["Delivered", "Left a review ★★★★★"]
+
+
+def test_a_check_in_marked_sent_shows_its_draft_until_the_extension_reads_it(
+    workspace: Workspace,
+) -> None:
+    _follow_up(workspace)
+    drafted = "Hi Sam, did your tee arrive safely?"
+    actions.mark_sent_by_hand(workspace, RECEIPT, "delivered", text=drafted, at=NOW)
+
+    assert _messages(workspace) == [("seller_message", drafted, "Check-in")]
+
+    seen = _said("s9", "Hi Sam, did your tee arrive safely? x", "seller", NOW)
+    reports.record_captured(workspace, RECEIPT, [seen], NoRuns(), at=NOW + timedelta(hours=1))
+
+    assert _messages(workspace) == [
+        ("seller_message", "Hi Sam, did your tee arrive safely? x", "Check-in")
+    ]
+
+
+def test_a_regular_order_shows_every_follow_up_fact(workspace: Workspace) -> None:
+    _follow_up(workspace, cancelled_at=NOW)
+
+    shown = [(e.id, e.who, e.kind, e.title) for e in _timeline(workspace)]
+
+    assert shown == [
+        ("follow-up-ordered", f"Order #{RECEIPT}", "order", "Ordered"),
+        ("follow-up-shipped", "App", "status", "Shipped"),
+        ("follow-up-delivered", "App", "status", "Delivered"),
+        ("follow-up-cancelled", "App", "status", "Cancelled on Etsy"),
+    ]
+
+
+def test_a_redacted_conversation_says_its_words_were_deleted(workspace: Workspace) -> None:
+    _follow_up(workspace)
+    said = Message(message_id="m1", sender="buyer", text="Hello", at=NOW, recorded_at=NOW)
+    conversations = ConversationStore(workspace)
+    conversations.append(RECEIPT, said)
+    conversations.redact(RECEIPT, at=NOW)
+
+    [entry] = [e for e in _timeline(workspace) if e.kind == "buyer_message"]
+    assert (entry.message, entry.title) == (None, REDACTED)
+
+
+def test_the_stepper_carries_a_shipped_order_on_from_delivered(workspace: Workspace) -> None:
+    store = _custom(workspace)
+    _ship(workspace, store)
+    f = _follow_up(workspace, messages={"delivered": SentOrSkipped(sent_at=NOW)})
+    found = receipts.load(workspace, RECEIPT)
+    assert found is not None
+    order = store.require(RECEIPT)
+    own = custom_stages(
+        order, present(order, workspace.capture_settings().custom_designs, shop_currency="USD")
+    )
+    shown = view(workspace, f, found.conversation, FollowUpsSettings(), NOW)
+
+    stages = carried_on(own, follow_up_stages(f, shown.progress))
+
+    assert [(s.name, s.state) for s in stages] == [
+        ("Photo", "done"),
+        ("Proof", "done"),
+        ("Buyer approval", "done"),
+        ("Printing", "done"),
+        ("Shipped", "done"),
+        ("Delivered", "done"),
+        ("Check-in", "done"),
+        ("Review", "todo"),
+    ]
+
+
+def test_a_cancelled_order_s_stepper_stops_where_it_was(workspace: Workspace) -> None:
+    f = FollowUp(receipt=RECEIPT, ordered_at=ORDERED, cancelled_at=NOW)
+    replies = [ReplyTurn(message_id="none")]
+    found = f.model_copy(update={"replies": replies})
+    shown = view(
+        workspace, found, ConversationStore(workspace).load(RECEIPT), FollowUpsSettings(), NOW
+    )
+
+    assert [s.state for s in follow_up_stages(found, shown.progress)] == [
+        "done",
+        "todo",
+        "todo",
+        "todo",
+        "todo",
+    ]

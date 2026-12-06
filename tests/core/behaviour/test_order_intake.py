@@ -18,6 +18,7 @@ from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
 from etsy_listings.core.clients.etsy.personalization import PersonalizationQuestion
 from etsy_listings.core.clients.etsy.receipts import Receipt
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
+from etsy_listings.core.conversations import CHECKOUT_NOTE, ConversationStore
 from etsy_listings.core.engine.stages.etsy_personalization import (
     AppliedQuestion,
     record_question_texts,
@@ -285,11 +286,15 @@ def test_the_buyer_s_note_at_checkout_is_the_first_buyer_message(workspace: Work
     receipt = _paid(message_from_buyer="It's Biscuit, our Frenchie!")
 
     _intake(workspace, _etsy(receipt))
+    _intake(workspace, _etsy(receipt))
 
-    [message] = [
-        e for e in OrderStore(workspace).events(receipt.receipt_id) if e.kind == "buyer_message"
-    ]
-    assert message.payload["text"] == "It's Biscuit, our Frenchie!"
+    [message] = ConversationStore(workspace).load(receipt.receipt_id).messages()
+    assert (message.message_id, message.sender, message.text, message.at_checkout) == (
+        CHECKOUT_NOTE,
+        "buyer",
+        "It's Biscuit, our Frenchie!",
+        True,
+    )
 
 
 def test_an_order_a_crash_left_at_paid_gets_its_order_event_and_photo_check(
@@ -487,7 +492,8 @@ def test_a_crash_before_the_events_landed_gets_them_all_back_on_the_next_run(
     workspace: Workspace,
 ) -> None:
     """``order.json`` was written and the process died before its events: the next run makes
-    the status, Order placed, the checkout note and the warnings again from the receipt."""
+    the status, Order placed and the warnings again from the receipt, and the conversation keeps
+    the checkout note once."""
     receipt = _paid(message_from_buyer="It's Biscuit!")
     _intake(workspace, _etsy(receipt))
     store = OrderStore(workspace)
@@ -501,7 +507,9 @@ def test_a_crash_before_the_events_landed_gets_them_all_back_on_the_next_run(
     _intake(workspace, _etsy(receipt), photos)
 
     kinds = [e.kind for e in store.events(receipt.receipt_id)]
-    assert kinds == ["status", "order", "buyer_message", "status"]
+    assert kinds == ["status", "order", "status"]
+    said = ConversationStore(workspace).load(receipt.receipt_id).messages()
+    assert [m.text for m in said] == ["It's Biscuit!"]
     assert photos.fetched == [], "the photos it already saved are kept"
 
 

@@ -61,7 +61,7 @@ describe("the head", () => {
     expect(screen.getByRole("link", { name: "Orders" })).toHaveAttribute("href", "/orders");
   });
 
-  it("marks the stage the order is in, and the stages before it done", async () => {
+  it("shows the stages as the server says the order stands", async () => {
     renderOrder();
 
     const steps = await screen.findByRole("list", { name: "Order progress" });
@@ -74,7 +74,10 @@ describe("the head", () => {
 
   it("marks a blocked order's stage as a warning", async () => {
     const page = orderPage({ status: "blocked" });
-    renderOrder({ ...page, presentation: { ...page.presentation, stage_warning: true } });
+    const stages = page.stages.map((s) =>
+      s.name === "Proof" ? { ...s, state: "warn" as const } : s,
+    );
+    renderOrder({ ...page, stages });
 
     const steps = await screen.findByRole("list", { name: "Order progress" });
     expect(within(steps).getAllByRole("listitem")[1]).toHaveClass("ox-step--warn");
@@ -560,8 +563,13 @@ const TIMELINE = [
   ),
 ];
 
-/** The stored log behind `TIMELINE`: the stream counts its lines. */
-const LOG = TIMELINE.map((e) => orderEvent(e.kind, {}, e.at, e.id));
+/** The stored log behind `TIMELINE`, whose messages are the conversation's: the stream counts
+ * its lines. */
+const LOG = TIMELINE.flatMap((e) =>
+  e.kind === "buyer_message" || e.kind === "seller_message"
+    ? []
+    : [orderEvent(e.kind, {}, e.at, e.id)],
+);
 
 describe("the timeline", () => {
   /** The first day's heading `top` px from the scroll area's top edge. */
@@ -752,7 +760,7 @@ describe("live updates", () => {
 
     await screen.findByText("Order placed");
     expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(RECEIPT, expect.anything());
-    expect(streamFrom).toBe(TIMELINE.length);
+    expect(streamFrom).toBe(LOG.length);
   });
 
   it("reopens the stream after it drops, from the events the page then holds", async () => {
@@ -764,7 +772,7 @@ describe("live updates", () => {
     await act(() => vi.advanceTimersByTimeAsync(3000));
 
     await waitFor(() => expect(ordersApi.openOrderEvents).toHaveBeenCalledTimes(2));
-    expect(streamFrom).toBe(TIMELINE.length);
+    expect(streamFrom).toBe(LOG.length);
   });
 
   it("loads the order again when the window regains focus", async () => {

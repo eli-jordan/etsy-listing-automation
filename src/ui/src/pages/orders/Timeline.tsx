@@ -14,7 +14,6 @@ import {
 } from "../../api/orders";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ReplyReading } from "../followUps/ReplyReading";
-import type { ShownEntry } from "../followUps/timelineEntries";
 import { etsyOrderUrl } from "./links";
 import { dayHeading, timeOfDay } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
@@ -58,7 +57,7 @@ function TimelineItem({
   receipt,
   act,
 }: {
-  entry: ShownEntry;
+  entry: TimelineEntry;
   receipt: number;
   act: OrderActions | null;
 }) {
@@ -128,7 +127,7 @@ function TimelineItem({
             />,
             document.body,
           )}
-        {entry.replyReading && <ReplyReading reading={entry.replyReading} />}
+        {entry.reply_reading && <ReplyReading reading={entry.reply_reading} />}
         {entry.reading && act && (
           <Classified
             classified={entry.reading.classification}
@@ -245,7 +244,7 @@ function olderHidden(scroller: HTMLElement): boolean {
   return first.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
 }
 
-/** A custom order's timeline: its log, and its follow-ups once it ships. */
+/** A custom order's timeline: the receipt's one timeline, as the server merged it. */
 export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderActions }) {
   return <Timeline entries={page.entries} receipt={page.order.receipt} act={act} />;
 }
@@ -257,7 +256,7 @@ export function Timeline({
   receipt,
   act,
 }: {
-  entries: ShownEntry[];
+  entries: TimelineEntry[];
   receipt: number;
   act: OrderActions | null;
 }) {

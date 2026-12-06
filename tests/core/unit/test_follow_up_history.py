@@ -1,11 +1,11 @@
-"""An order's follow-up timeline, from its follow-up alone: oldest first, each entry with who,
-the messages with their words and the replies with how they read."""
+"""What a follow-up alone knows happened to an order, oldest first, each entry with who and the
+fact it is; the messages either way are the conversation's."""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from etsy_listings.core.follow_ups import FollowUp, Item, Parcel, Reply, Review, SentOrSkipped
+from etsy_listings.core.follow_ups import FollowUp, Item, Parcel, ReplyTurn, Review, SentOrSkipped
 from etsy_listings.core.follow_ups.history import history
 
 ORDERED = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
@@ -21,36 +21,23 @@ def test_the_timeline_tells_the_order_from_purchase_to_review() -> None:
         parcels=[Parcel(number="1Z999", carrier="UPS")],
         delivered_at=ORDERED + timedelta(days=6),
         messages={
-            "shipped": SentOrSkipped(
-                sent_at=ORDERED + timedelta(days=2, hours=1), text="On its way"
-            ),
+            "shipped": SentOrSkipped(sent_at=ORDERED + timedelta(days=2, hours=1)),
             "delivered": SentOrSkipped(sent_at=ORDERED + timedelta(days=7)),
             "review-request": SentOrSkipped(skipped="seller"),
         },
-        replies=[
-            Reply(
-                message_id="m1",
-                text="Love it",
-                at=ORDERED + timedelta(days=8),
-                reading="happy",
-                note="says so",
-            )
-        ],
+        replies=[ReplyTurn(message_id="m1")],
         handled_at=ORDERED + timedelta(days=8, hours=1),
         review=Review(rating=4, text="Nice", at=ORDERED + timedelta(days=9)),
     )
 
-    shown = [(e.who, e.title, e.detail, e.message, e.reading) for e in history(f)]
+    shown = [(e.id, e.who, e.title, e.detail) for e in history(f)]
 
     assert shown == [
-        ("buyer", "Ordered", "Ivory · L · ×2", None, None),
-        ("app", "Shipped with UPS", "1Z999", None, None),
-        ("you", None, None, "On its way", None),
-        ("app", "Delivered", "Printify reported it delivered", None, None),
-        ("you", "Delivered check-in message sent", None, None, None),
-        ("buyer", None, "says so", "Love it", "happy"),
-        ("you", "Marked their reply handled", None, None, None),
-        ("buyer", "Left a review ★★★★", "Nice", None, None),
+        ("follow-up-ordered", "buyer", "Ordered", "Ivory · L · ×2"),
+        ("follow-up-shipped", "app", "Shipped with UPS", "1Z999"),
+        ("follow-up-delivered", "app", "Delivered", "Printify reported it delivered"),
+        ("follow-up-handled", "you", "Marked their reply handled", None),
+        ("follow-up-review", "buyer", "Left a review ★★★★", "Nice"),
     ]
 
 

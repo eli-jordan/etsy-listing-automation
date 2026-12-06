@@ -3,7 +3,6 @@ import { useParams } from "react-router-dom";
 import type { FollowUpRow } from "../api/followUps";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import { FollowUpNext } from "./followUps/FollowUpNext";
-import { carriedOn } from "./followUps/timelineEntries";
 import { useFollowUp } from "./followUps/useFollowUp";
 import { BuyerPanel } from "./orders/BuyerPanel";
 import { DesignStage } from "./orders/DesignStage";
@@ -30,7 +29,7 @@ function CustomOrder({
   followUp: FollowUpRow | null;
   onFollowUp: (row: FollowUpRow) => void;
 }) {
-  const { page, error, refusal, act } = useOrderPage(receipt);
+  const { page, error, refusal, act, reload } = useOrderPage(receipt);
   const [tool, setTool] = useState<Tool | null>(null);
   const phone = useIsPhone();
   const sideways = useIsPhoneLandscape();
@@ -50,20 +49,25 @@ function CustomOrder({
   );
   // Once the receipt's follow-ups own it, they take the Next card's place.
   const followed = page.phase === "follow_ups" ? followUp : null;
-  const { stages, shown } = carriedOn(page, followed);
+  const stages = page.stages;
+  // The follow-up's actions change the receipt's stepper and timeline, which the page carries.
+  const onFollowed = (row: FollowUpRow) => {
+    onFollowUp(row);
+    reload().catch(() => {});
+  };
   const next = followed ? (
-    <FollowUpNext row={followed} phone={phone} onChange={onFollowUp} />
+    <FollowUpNext row={followed} phone={phone} onChange={onFollowed} />
   ) : (
     <NextCard page={page} act={act} refusal={refusal} onTool={setTool} phone={phone} />
   );
-  const timeline = <TimelinePanel page={shown} act={act} />;
+  const timeline = <TimelinePanel page={page} act={act} />;
   return (
     <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
         <OrderHead page={page} status={followed} />
         {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
         {upright && (
-          <TimelineDrawer count={shown.entries.filter((e) => !e.hidden).length}>
+          <TimelineDrawer count={page.entries.filter((e) => !e.hidden).length}>
             {timeline}
           </TimelineDrawer>
         )}

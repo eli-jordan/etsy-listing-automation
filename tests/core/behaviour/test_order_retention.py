@@ -1,9 +1,10 @@
 """The ``retention`` job (customizable designs technical design, *Retention and backups*;
 design.md, *Data retention*; ADR-0063; plan PR 20). 90 days after delivery, which covers the
 return and case window, a custom order loses the buyer's photo, its versions and its proofs, and
-the one-off product Printify made for its order. ``order.json``, ``events.jsonl`` and the
-approved print file stay for reprints, and the next backup rewrites the deleted folders out of
-every snapshot before it prunes."""
+the one-off product Printify made for its order, and the receipt's conversation keeps no words
+(ADR-0069). ``order.json``, ``events.jsonl`` and the approved print file stay for reprints, and
+the next backup rewrites the deleted folders and the conversation out of every snapshot before
+it prunes."""
 
 from __future__ import annotations
 
@@ -29,6 +30,7 @@ from etsy_listings.core.clients.printify import (
 )
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
+from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
 from etsy_listings.core.orders import OrderStore, Tracking, transitions
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -234,18 +236,92 @@ def test_the_backup_rewrites_the_deleted_folders_before_its_next_prune(
     assert BackupRewrites(workspace).pending() == ()
 
 
+def _converse(workspace: Workspace) -> None:
+    said = Message(message_id="m1", sender="buyer", text="It's Biscuit", at=AT, recorded_at=AT)
+    read = CustomRead(
+        at=AT, recorded_at=AT, messages=["m1"], by="ai", value="changes", change_notes="Biscuit"
+    )
+    ConversationStore(workspace).append(RECEIPT, said, read)
+
+
+def test_the_conversation_keeps_who_wrote_when_but_no_words(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    _converse(workspace)
+
+    clear_finished_orders(workspace, printify, products, now=DUE)
+
+    conversation = ConversationStore(workspace).load(RECEIPT)
+    assert conversation.redacted
+    assert [(m.message_id, m.text) for m in conversation.messages()] == [("m1", "")]
+    reading = conversation.custom_reading("m1")
+    assert reading is not None
+    assert (reading.value, reading.change_notes) == ("changes", None)
+    assert b"Biscuit" not in workspace.conversation_file(RECEIPT).read_bytes()
+    assert BackupRewrites(workspace).pending() == (*DELETED, f"conversations/{RECEIPT}.jsonl")
+
+
+def test_the_backup_rewrites_the_conversation_out_of_every_snapshot(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+    tmp_path: Path,
+) -> None:
+    _converse(workspace)
+    clear_finished_orders(workspace, printify, products, now=DUE)
+    restic = InMemoryRestic(lambda: DUE)
+    home = tmp_path / "home"
+
+    BackupRunner(
+        workspace, ResticBinaries(home=home), home=home, restic=restic, now=lambda: DUE
+    ).run()
+
+    assert restic.rewritten == [(*DELETED, f"conversations/{RECEIPT}.jsonl")]
+    assert BackupRewrites(workspace).pending() == ()
+
+
 def test_a_second_sweep_asks_for_no_second_rewrite(
     workspace: Workspace,
     store: OrderStore,
     printify: FakePrintifyOrderClient,
     products: FakePrintifyClient,
 ) -> None:
+    _converse(workspace)
     clear_finished_orders(workspace, printify, products, now=DUE)
-    BackupRewrites(workspace).done(DELETED)
+    BackupRewrites(workspace).done(BackupRewrites(workspace).pending())
 
     clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
 
     assert BackupRewrites(workspace).pending() == ()
+
+
+def test_a_migration_after_retention_clears_only_this_receipts_copies(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    clear_finished_orders(workspace, printify, products, now=DUE)
+    _converse(workspace)
+    folder = workspace.migrations_dir() / "conversations-20261206T120000Z"
+    original = workspace.order_events_file(RECEIPT).relative_to(workspace.root)
+    copied = folder / original
+    copied.parent.mkdir(parents=True)
+    copied.write_text("buyer words", encoding="utf-8")
+    other = folder / workspace.order_events_file(123).relative_to(workspace.root)
+    other.parent.mkdir(parents=True)
+    other.write_text("keep", encoding="utf-8")
+
+    clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
+
+    assert not copied.exists()
+    assert other.read_text(encoding="utf-8") == "keep"
+    assert original.as_posix() in BackupRewrites(workspace).pending()
+    assert ConversationStore(workspace).load(RECEIPT).messages()[0].text == ""
 
 
 CANCELLED = AT + timedelta(days=2)

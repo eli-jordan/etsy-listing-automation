@@ -29,7 +29,7 @@ from etsy_listings.core.config.follow_ups import (
 )
 from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.follow_ups.model import FollowUp, Item, Parcel, Review, SentOrSkipped
-from etsy_listings.core.follow_ups.store import FollowUpStore
+from etsy_listings.core.follow_ups.store import FollowUpStore, UnreadableFollowUpError
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -112,23 +112,19 @@ def _take_in(
     since: datetime,
     now: datetime,
 ) -> bool:
-    custom = set(store.workspace.order_receipts())
     listings: dict[int, str] | None = None
     for receipt in receipts.receipts_changed_since(shop_id, int(since.timestamp())):
         if not receipt.is_paid and not receipt.is_cancelled:
             continue
         listings = listings if listings is not None else listing_names_by_id(store.workspace)
-        store.upsert(
-            receipt.receipt_id,
-            create=partial(_new, receipt, now),
-            change=partial(
-                _from_receipt,
-                receipt=receipt,
-                now=now,
-                custom=receipt.receipt_id in custom,
-                listings=listings,
-            ),
-        )
+        try:
+            store.upsert(
+                receipt.receipt_id,
+                create=partial(_new, receipt, now),
+                change=partial(_from_receipt, receipt=receipt, now=now, listings=listings),
+            )
+        except UnreadableFollowUpError:
+            logger.exception("follow-ups sync: receipt %s left as it is", receipt.receipt_id)
     return True
 
 
@@ -156,7 +152,6 @@ def _from_receipt(
     *,
     receipt: Receipt,
     now: datetime,
-    custom: bool,
     listings: dict[int, str],
 ) -> FollowUp:
     items = [
@@ -170,7 +165,7 @@ def _from_receipt(
         )
         for t in receipt.transactions
     ]
-    update: dict[str, object] = {"items": items or f.items, "custom": custom}
+    update: dict[str, object] = {"items": items or f.items}
     ship_by = min((s for t in receipt.transactions if (s := t.expected_ship_date)), default=None)
     if ship_by is not None:
         update["ship_by"] = _epoch(ship_by)

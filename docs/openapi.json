@@ -2705,7 +2705,7 @@
       },
       "BuyerReading": {
         "additionalProperties": false,
-        "description": "How a buyer message reads now: the seller's last *Not right?*, else the classify run's\nreading.",
+        "description": "How a buyer message reads now in the custom order's vocabulary: the seller's last\n*Not right?*, else the classify run's reading.",
         "properties": {
           "action": {
             "anyOf": [
@@ -4284,7 +4284,7 @@
             "type": "string"
           },
           "message": {
-            "description": "The buyer message's event id, as the timeline names it.",
+            "description": "The buyer message's id, as the timeline and `design context` name it.",
             "minLength": 1,
             "title": "Message",
             "type": "string"
@@ -5994,117 +5994,6 @@
         "title": "FilledSegment",
         "type": "object"
       },
-      "FollowUpEvent": {
-        "properties": {
-          "at": {
-            "format": "date-time",
-            "title": "At",
-            "type": "string"
-          },
-          "detail": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Detail"
-          },
-          "kind": {
-            "anyOf": [
-              {
-                "enum": [
-                  "shipped",
-                  "delivered",
-                  "review-request"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Kind"
-          },
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
-          },
-          "read_by": {
-            "anyOf": [
-              {
-                "enum": [
-                  "ai",
-                  "seller"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Read By"
-          },
-          "reading": {
-            "anyOf": [
-              {
-                "enum": [
-                  "happy",
-                  "unhappy",
-                  "question",
-                  "unclear"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reading"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "who": {
-            "enum": [
-              "buyer",
-              "you",
-              "app"
-            ],
-            "title": "Who",
-            "type": "string"
-          }
-        },
-        "required": [
-          "at",
-          "who",
-          "title",
-          "detail",
-          "message",
-          "reading",
-          "read_by",
-          "kind"
-        ],
-        "title": "FollowUpEvent",
-        "type": "object"
-      },
       "FollowUpItem": {
         "properties": {
           "listing": {
@@ -6461,11 +6350,11 @@
             ],
             "title": "Due Since"
           },
-          "events": {
+          "entries": {
             "items": {
-              "$ref": "#/components/schemas/FollowUpEvent"
+              "$ref": "#/components/schemas/TimelineEntry"
             },
-            "title": "Events",
+            "title": "Entries",
             "type": "array"
           },
           "group": {
@@ -6586,6 +6475,13 @@
             ],
             "title": "Shipped At"
           },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
           "standing": {
             "enum": [
               "due",
@@ -6663,7 +6559,8 @@
           "reply_action",
           "review",
           "steps",
-          "events",
+          "stages",
+          "entries",
           "thread_link"
         ],
         "title": "FollowUpRow",
@@ -9783,8 +9680,6 @@
           "kind": {
             "enum": [
               "order",
-              "buyer_message",
-              "seller_message",
               "app",
               "agent_run",
               "warning",
@@ -10056,7 +9951,7 @@
           },
           "stages": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/Stage"
             },
             "title": "Stages",
             "type": "array"
@@ -10582,6 +10477,21 @@
           "classification": {
             "anyOf": [
               {
+                "enum": [
+                  "approval",
+                  "changes",
+                  "question",
+                  "note"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "happy",
+                  "unhappy",
+                  "question",
+                  "unclear"
+                ],
                 "type": "string"
               },
               {
@@ -15024,6 +14934,32 @@
         "title": "SingleTemplate",
         "type": "object"
       },
+      "Stage": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "done",
+              "now",
+              "warn",
+              "todo",
+              "skipped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state"
+        ],
+        "title": "Stage",
+        "type": "object"
+      },
       "StageAppliedEvent": {
         "properties": {
           "id": {
@@ -16231,6 +16167,34 @@
                 "type": "null"
               }
             ]
+          },
+          "reply_reading": {
+            "anyOf": [
+              {
+                "enum": [
+                  "happy",
+                  "unhappy",
+                  "question",
+                  "unclear"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reply Reading"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
           },
           "title": {
             "anyOf": [
@@ -20573,7 +20537,7 @@
     },
     "/api/follow-ups/{receipt}/sent": {
       "post": {
-        "description": "**Mark as sent**: the seller sent it some other way than through the extension. The\ntimeline keeps the message as drafted now.",
+        "description": "**Mark as sent**: the seller sent it some other way than through the extension. The\ntimeline keeps the message as drafted now, until the extension reads it on Etsy.",
         "operationId": "mark_sent_api_follow_ups__receipt__sent_post",
         "parameters": [
           {
