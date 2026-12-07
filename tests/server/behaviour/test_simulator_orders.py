@@ -100,10 +100,15 @@ def test_a_stock_order_is_driven_from_purchase_to_review(
     store = FollowUpStore(workspace)
 
     shown = _controls(client, receipt)
-    assert (shown["custom"], shown["printify"], shown["etsy"]) == (False, "In production", "Paid")
+    assert shown["custom"] is False
+    assert shown["etsy"] == "Paid"
     assert shown["follow_up"]["label"] == "Waiting to ship"
-    assert _actions(client, receipt) == ["ship", "cancel"]
+    assert _actions(client, receipt) == ["approve", "cancel"]
     assert store.require(receipt).items[0].listing == STOCK_LISTING
+
+    assert client.post(f"/api/simulator/orders/{receipt}/ship").status_code == 422
+    _do(client, receipt, "approve")
+    assert _actions(client, receipt) == ["ship", "cancel"]
 
     shipped = _do(client, receipt, "ship")
     assert shipped["ran"] == ["printify_orders", "follow_ups"]
@@ -131,9 +136,11 @@ def test_the_reply_wait_and_the_delivery_wait_can_be_skipped(
     client: TestClient, workspace: Workspace
 ) -> None:
     lost = _buy(client, STOCK_LISTING)
+    _do(client, lost, "approve")
     _do(client, lost, "ship")
     client.post(f"/api/follow-ups/{lost}/sent", json={"kind": "shipped"})
     unanswered = _buy(client, STOCK_LISTING)
+    _do(client, unanswered, "approve")
     _do(client, unanswered, "ship")
     _do(client, unanswered, "deliver")
     _do(client, unanswered, "skip-wait")
@@ -148,6 +155,7 @@ def test_the_reply_wait_and_the_delivery_wait_can_be_skipped(
 
 def test_a_cancelled_stock_order_is_done(client: TestClient) -> None:
     receipt = _buy(client, STOCK_LISTING)
+    _do(client, receipt, "approve")
 
     cancelled = _do(client, receipt, "cancel")
 

@@ -154,13 +154,12 @@ class StoredPrintifyOrderClient(FakePrintifyOrderClient):
         return delivered
 
     def add_synced(self, shop_id: int, receipt: int, *, quantity: int) -> Order:
-        """The Printify order Printify's Etsy sync makes for a stock design: already in
-        production, as the shop's stock orders go."""
+        """A stock order imported into Printify with manual approval."""
         self._next += 1
         order = Order(
             id=f"fake-order-{self._next}",
             app_order_id=f"{shop_id}.{self._next}",
-            status="in-production",
+            status="on-hold",
             line_items=(
                 # The simulator never reads which garment a stock order is.
                 OrderLineItem(
@@ -169,7 +168,7 @@ class StoredPrintifyOrderClient(FakePrintifyOrderClient):
                     print_provider_id=0,
                     variant_id=0,
                     quantity=quantity,
-                    status="in-production",
+                    status="on-hold",
                 ),
             ),
             metadata=OrderMetadata(order_type="api", shop_order_id=str(receipt)),

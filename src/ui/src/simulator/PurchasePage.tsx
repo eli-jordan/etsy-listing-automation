@@ -24,8 +24,7 @@ export function PurchasePage({ say }: { say: Say }) {
         <h1 className="sim-h1">New buyer purchase</h1>
         <p className="sim-muted">
           Makes a fake Etsy receipt in the test app and takes it in straight away. Nothing is sold
-          or charged on Etsy. A stock listing's order goes straight to Printify, as Printify's Etsy
-          sync would send it.
+          or charged on Etsy. A stock order goes to Printify and waits for your approval.
         </p>
         {failed && <p className="sim-error">{failed}</p>}
         {listings && listings.length === 0 && (
@@ -242,7 +241,7 @@ function Checkout({ listings, say }: { listings: Listing[]; say: Say }) {
 }
 
 function startedText(listing: Listing, skipDesign: boolean): string {
-  if (!listing.custom) return "Printify has it in production";
+  if (!listing.custom) return "Printify is waiting for your approval";
   return skipDesign
     ? "a stand-in proof is approved and the print file is being made"
     : "the photo check has started";
