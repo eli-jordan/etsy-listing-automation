@@ -79,6 +79,7 @@ async function show(r: Route) {
   if (r.page === "order" && r.handoff) {
     await ask({ type: "handoff", receipt: r.receipt, kind: r.handoff });
   } else if (r.page === "conversation") {
+    const href = location.href;
     const receipt = await waitFor(() => receiptOnPage(document), { timeoutMs: 10000 });
     if (r.mode === "refresh") {
       await threadLoaded(document, { timeoutMs: 4000 });
@@ -86,7 +87,10 @@ async function show(r: Route) {
       const history = receipt ? await readOrderHistory(document, now) : { messages: readThread(document, now) ?? [] };
       await ask({ type: "refreshResult", kind: "thread", data: { receipt, ...history } });
     } else if (receipt) {
-      await mount(receipt);
+      if (r.handoff?.receipt === receipt) {
+        await ask({ type: "handoff", receipt, kind: r.handoff.kind });
+      }
+      if (location.href === href) await mount(receipt);
     }
   } else if (r.page === "inbox" && r.mode === "refresh") {
     await inboxLoaded(document);

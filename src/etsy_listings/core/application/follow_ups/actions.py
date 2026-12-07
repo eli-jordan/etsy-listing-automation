@@ -10,6 +10,7 @@ from etsy_listings.core.conversations.model import FollowUpRead, Sent
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp, Reading, SentOrSkipped
+from etsy_listings.core.follow_ups.progress import progress
 from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -45,6 +46,22 @@ def _sent(f: FollowUp, *, kind: FollowUpKind, sent: SentOrSkipped) -> FollowUp:
     if f.message(kind).sent_at is not None:
         return f
     return f.with_message(kind, sent)
+
+
+def prepare_review_request(workspace: Workspace, receipt: int, *, at: datetime) -> FollowUp:
+    settings = workspace.capture_settings().follow_ups
+    store = FollowUpStore(workspace)
+    with store.lock(receipt):
+        found = store.require(receipt)
+        conversation = ConversationStore(workspace).load(receipt)
+        shown = progress(found, replies(found, conversation), settings, at)
+        if shown.due == "review-request":
+            return found
+        if not shown.can_prepare_review_request:
+            raise FollowUpRefusedError("A review request is no longer available for this order.")
+        queued = found.model_copy(update={"review_request_queued_at": at})
+        store.save(queued)
+        return queued
 
 
 def skip(workspace: Workspace, receipt: int, kind: FollowUpKind) -> FollowUp:

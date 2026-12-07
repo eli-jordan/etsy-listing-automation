@@ -327,6 +327,31 @@ def test_the_sellers_reading_queues_the_review_request(
     assert "review" in row["message"]
 
 
+def test_the_seller_can_prepare_a_review_request_while_waiting(
+    client: TestClient, store: FollowUpStore
+) -> None:
+    _checked_in(store)
+    route = f"/api/follow-ups/{RECEIPT}/prepare-review-request"
+    panel = f"/api/extension/orders/{RECEIPT}?message=review-request"
+    assert _listed(client)[RECEIPT]["follow_up"]["can_prepare_review_request"] is True
+    assert client.get(panel).json()["message"] is None
+
+    prepared = client.post(route)
+    assert prepared.status_code == 200
+    assert prepared.json()["due"] == "review-request"
+    assert prepared.json()["message"].startswith("Hi Sam,")
+    assert prepared.json()["reply"] is None
+    assert client.get(panel).json()["message"]["kind"] == "review-request"
+    assert client.post(route).json()["due_since"] == prepared.json()["due_since"]
+    assert not store.require(RECEIPT).message("review-request").settled
+
+    message = {"id": "m9", "sender": "buyer", "text": "It hasn't arrived.", "at": NOW.isoformat()}
+    client.post("/api/extension/messages", json={"receipt": RECEIPT, "messages": [message]})
+    assert _row(client)["due"] is None
+    assert client.get(panel).json()["message"] is None
+    assert client.post(route).status_code == 422
+
+
 def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
     client: TestClient, store: FollowUpStore
 ) -> None:

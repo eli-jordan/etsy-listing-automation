@@ -93,6 +93,7 @@ function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
     message: "Hi Meagan,\n\nYour shirt is on its way!",
     reply: null,
     reply_action: null,
+    can_prepare_review_request: false,
     review: null,
     steps: steps(["now", "todo", "todo"]),
     stages: stagesAre("done", "done", "now", "todo", "todo"),
@@ -237,7 +238,39 @@ describe("a regular order", () => {
       "_blank",
       "noopener",
     );
-    expect(screen.getByRole("status")).toHaveTextContent("Studio assist fills in the message");
+    expect(screen.getByRole("status")).toHaveTextContent("use Studio assist to insert the message");
+  });
+
+  it("prepares the next message and opens the buyer's conversation for sending", async () => {
+    const conversation_id = 1489203317;
+    const prepare = vi
+      .spyOn(followUpsApi, "prepareReviewRequest")
+      .mockResolvedValue(
+        followUp({ conversation_id, due: "review-request", message: "Would you leave a review?" }),
+      );
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    renderOrder(
+      followUp({
+        conversation_id,
+        standing: "waiting_for_reply",
+        label: "Waiting for a reply",
+        due: null,
+        message: null,
+        can_prepare_review_request: true,
+      }),
+    );
+
+    await userEvent.click(await screen.findByRole("button", { name: "Prepare review request" }));
+    expect(prepare).toHaveBeenCalledWith(RECEIPT);
+    expect(await screen.findByText("Would you leave a review?")).toBeInTheDocument();
+    expect(open).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Send on Etsy" }));
+    expect(open).toHaveBeenCalledWith(
+      `https://www.etsy.com/messages/${conversation_id}#studio-assist=review-request&order_id=${RECEIPT}`,
+      "_blank",
+      "noopener",
+    );
   });
 
   it("marks a message sent or skips it, and shows the order as the server answers", async () => {
@@ -443,12 +476,12 @@ describe("on a phone", () => {
     expect(screen.queryByRole("button", { name: "Send on Etsy" })).not.toBeInTheDocument();
   });
 
-  it("opens the order when the conversation isn't known yet", async () => {
+  it("opens All Messages when the conversation isn't known yet", async () => {
     renderOrder(followUp());
 
     expect(await screen.findByRole("link", { name: "Copy & open in Etsy" })).toHaveAttribute(
       "href",
-      expect.stringContaining("/your/orders/sold?order_id=4238047463"),
+      "https://www.etsy.com/messages/all",
     );
   });
 });

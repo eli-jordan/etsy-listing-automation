@@ -108,6 +108,7 @@ class Progress:
     due: FollowUpKind | None
     due_since: datetime | None
     steps: tuple[Step, Step, Step]
+    can_prepare_review_request: bool = False
 
     @property
     def group(self) -> Group:
@@ -165,12 +166,19 @@ def _check_in_due(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> bo
 
 
 def _review_due(f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSettings) -> bool:
+    return _review_available(f, settings) and (_happy(f, replies) or _review_queued(f, replies))
+
+
+def _review_available(f: FollowUp, settings: FollowUpsSettings) -> bool:
     return (
         settings.review_request.send
         and f.review is None
         and not f.message("review-request").settled
-        and _happy(f, replies)
     )
+
+
+def _review_queued(f: FollowUp, replies: Sequence[Reply]) -> bool:
+    return f.review_request_queued_at is not None and not replies
 
 
 def _happy(f: FollowUp, replies: Sequence[Reply]) -> bool:
@@ -196,9 +204,18 @@ def progress(
     due = due_message(f, replies, settings, now)
     if due is not None:
         since = _due_since(f, replies, settings, due)
-        return Progress("due", SEND_LABELS[due], _due_next(f, due), due, since, steps)
+        return Progress("due", SEND_LABELS[due], _due_next(f, replies, due), due, since, steps)
     shown = _standing(f, replies, settings, now)
-    return Progress(shown.standing, shown.label, shown.next, None, None, steps)
+    prepare = shown.standing == "waiting_for_reply" and _review_available(f, settings)
+    return Progress(
+        shown.standing,
+        shown.label,
+        shown.next,
+        None,
+        None,
+        steps,
+        can_prepare_review_request=prepare,
+    )
 
 
 @dataclass(frozen=True)
@@ -216,14 +233,16 @@ def _due_since(
     if kind == "delivered":
         return check_in_at(f, settings)
     reply = open_reply(f, replies)
-    return reply.at if reply else None
+    return reply.at if reply else f.review_request_queued_at
 
 
-def _due_next(f: FollowUp, kind: FollowUpKind) -> str:
+def _due_next(f: FollowUp, replies: Sequence[Reply], kind: FollowUpKind) -> str:
     if kind == "shipped":
         return _shipped_line(f)
     if kind == "delivered":
         return f"Delivered {_day(f.delivered_at)}"
+    if _review_queued(f, replies):
+        return "You chose to ask for a review before the buyer replied"
     return f"{f.buyer_first_name or 'The buyer'} is happy and hasn't reviewed yet"
 
 
@@ -381,8 +400,9 @@ def _review_step(f: FollowUp, replies: Sequence[Reply], settings: FollowUpsSetti
         return settled
     if not settings.review_request.send:
         return _skipped("review-request", "off")
-    if _happy(f, replies):
-        return Step("review-request", "now", "They're happy")
+    if _review_due(f, replies, settings):
+        note = "Prepared by you" if _review_queued(f, replies) else "They're happy"
+        return Step("review-request", "now", note)
     reply = open_reply(f, replies)
     if reply is not None and reply.reading is not None:
         return _skipped("review-request", "not_happy")

@@ -23,8 +23,8 @@ with follow-ups* (`src/ui/design/scenes/orders-follow-ups/`).
 A custom order shows its buyer's photo and a *Custom* tag. A regular order shows the first
 image from the first item's Etsy listing. Status and Next say where each stands ("Send shipped
 note", "Shipped 2 Dec with UPS"). A row with a message due has **Send** in its Next cell. It
-opens the order on Etsy with the message handed to Studio assist, without opening the order
-here. **Show** filters to all, custom or regular orders, or one custom listing (the Listings
+opens Etsy with the message handed to Studio assist. **Show** filters to all, custom or
+regular orders, or one custom listing (the Listings
 page's orders link opens on it).
 **Sync orders** runs the custom-order intake and the follow-ups sync at once.
 
@@ -80,15 +80,19 @@ check-in's delay in days (0 to 7, default 1), and the name the messages are sign
   *happy* and no review exists for any of the receipt's transactions. A reply that reads
   unhappy, a question or unclear closes the order ("Closed"): nobody is asked, and the seller
   answers the buyer on Etsy as with any message. A review found later cancels it; a later
-  reply that reads happy, or the seller's *They're happy after all*, makes it due.
+  reply that reads happy, or the seller's *They're happy after all*, makes it due. While
+  waiting for a reply, **Prepare review request** makes the draft available for the seller
+  to send. A reply received before sending takes precedence over that choice.
 
 Only one message is due at a time. A check-in with no reply for 14 days is done ("No
 reply"); a parcel never reported delivered stops waiting after 45 days. The first sync reads
 30 days of receipts, so day one records history without messaging anyone about old orders.
 
-Sending stays the seller's click (ADR-0066): *Send on Etsy* opens the order on Etsy with
-`#studio-assist=<kind>`, the extension fills the reply box in the buyer's conversation, and
-the next capture after the seller presses Send reports it to `/api/extension/sent`.
+Sending stays the seller's click (ADR-0066). *Send on Etsy* opens the buyer's conversation
+when its link is known and hands the message to the extension. The extension offers to fill
+the reply box, and the next capture after the seller presses Send reports it to
+`/api/extension/sent`. On a phone, *Copy & open in Etsy* opens the known conversation or
+opens All Messages so the seller can find it.
 
 ## Replies
 

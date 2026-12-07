@@ -4,8 +4,9 @@ import { MESSAGE_KINDS, type CapturedMessage, type MessageKind } from "../api";
 import { LABEL, SEL, chipFor } from "./selectors";
 
 export type Mode = "assist" | "refresh" | "restore";
+type ConversationHandoff = { receipt: number; kind: MessageKind };
 export type Route =
-  | { page: "conversation"; conversationId: string; mode: Mode }
+  | { page: "conversation"; conversationId: string; mode: Mode; handoff?: ConversationHandoff }
   | { page: "inbox"; mode: Mode }
   | { page: "order"; receipt: number; handoff?: MessageKind; mode: Mode }
   | { page: "other"; mode: Mode };
@@ -14,19 +15,33 @@ export type Route =
 export const REFRESH_HASH = "#studio-assist-refresh";
 export const RESTORE_HASH = "#studio-assist-restore";
 
+function handoffKind(params: URLSearchParams): MessageKind | undefined {
+  const kind = params.get("studio-assist") as MessageKind | null;
+  return kind && MESSAGE_KINDS.includes(kind) ? kind : undefined;
+}
+
+function conversationHandoff(params: URLSearchParams): ConversationHandoff | undefined {
+  const kind = handoffKind(params);
+  const receipt = Number(params.get("order_id"));
+  return kind && receipt > 0 ? { receipt, kind } : undefined;
+}
+
 export function route(url: URL): Route {
   const hash = url.hash;
+  const params = new URLSearchParams(hash.slice(1));
   let mode: Mode = "assist";
   if (hash.startsWith(REFRESH_HASH)) mode = "refresh";
   else if (hash.startsWith(RESTORE_HASH)) mode = "restore";
   const conversation = /^\/messages\/(\d+)\/?$/.exec(url.pathname);
-  if (conversation?.[1]) return { page: "conversation", conversationId: conversation[1], mode };
+  if (conversation?.[1]) {
+    const handoff = conversationHandoff(params);
+    return { page: "conversation", conversationId: conversation[1], mode, ...(handoff && { handoff }) };
+  }
   if (/^\/messages(?:\/all)?\/?$/.test(url.pathname)) return { page: "inbox", mode };
   const receipt = Number(url.searchParams.get("order_id"));
   if (url.pathname.startsWith("/your/orders/sold") && receipt > 0) {
-    // The app's send buttons open the order with the message kind (PR 14).
-    const kind = /studio-assist=([a-z-]+)/.exec(hash)?.[1] as MessageKind | undefined;
-    const handoff = kind && MESSAGE_KINDS.includes(kind) ? { handoff: kind } : {};
+    const kind = handoffKind(params);
+    const handoff = kind ? { handoff: kind } : {};
     return { page: "order", receipt, ...handoff, mode };
   }
   return { page: "other", mode };

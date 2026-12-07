@@ -106,6 +106,7 @@ class FollowUp(BaseModel):
     messages: dict[FollowUpKind, SentOrSkipped] = {}
     replies: list[ReplyTurn] = []
     review: Review | None = None
+    review_request_queued_at: datetime | None = None
     thread: ReadingThread | None = None
     handled_at: datetime | None = None
     """When the seller marked a reply that needed them as dealt with. Kept for orders marked

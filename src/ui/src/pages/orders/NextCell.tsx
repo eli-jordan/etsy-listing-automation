@@ -6,7 +6,7 @@ import { SmileyIcon } from "@phosphor-icons/react/dist/csr/Smiley";
 import { SmileySadIcon } from "@phosphor-icons/react/dist/csr/SmileySad";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useState, type MouseEvent, type ReactNode } from "react";
-import { markSent, readAs, type FollowUpKind } from "../../api/followUps";
+import { markSent, prepareReviewRequest, readAs, type FollowUpKind } from "../../api/followUps";
 import type { NextAction, OrderRow } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { dueTitle } from "../followUps/followUpText";
@@ -79,9 +79,9 @@ function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; me
         type="button"
         className="btn btn-primary btn-sm"
         disabled={busy}
-        title="Opens the order on Etsy; Studio assist fills in the message"
+        title="Open Etsy and use Studio assist to insert the message"
         onClick={stopping(() => {
-          openOnEtsy(row.receipt, kind);
+          openOnEtsy(row.receipt, kind, row.follow_up?.conversation_id ?? null);
           setOpened(true);
         })}
       >
@@ -105,6 +105,22 @@ function DueMini({ row, kind, message }: { row: OrderRow; kind: FollowUpKind; me
         onClick={stopping(() => run(() => markSent(row.receipt, kind)))}
       >
         Mark as sent
+      </button>
+    </Mini>
+  );
+}
+
+function PrepareReviewMini({ row }: { row: OrderRow }) {
+  const { busy, refusal, run } = useRun();
+  return (
+    <Mini title={row.next} body={null} error={refusal}>
+      <button
+        type="button"
+        className="btn btn-secondary btn-sm"
+        disabled={busy}
+        onClick={stopping(() => run(() => prepareReviewRequest(row.receipt)))}
+      >
+        Prepare review request
       </button>
     </Mini>
   );
@@ -185,5 +201,6 @@ export function NextCell({ row }: { row: OrderRow }) {
   if (followUp?.due && followUp.message)
     return <DueMini row={row} kind={followUp.due} message={followUp.message} />;
   if (followUp?.reply_action) return <ReplyMini row={row} />;
+  if (followUp?.can_prepare_review_request) return <PrepareReviewMini row={row} />;
   return <Mini title={row.next} body={null} />;
 }

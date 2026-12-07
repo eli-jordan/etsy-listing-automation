@@ -9,6 +9,7 @@ import { TruckIcon } from "@phosphor-icons/react/dist/csr/Truck";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import {
   markSent,
+  prepareReviewRequest,
   readAs,
   skipMessage,
   unskipMessage,
@@ -25,18 +26,24 @@ function hint({
   opened,
   copied,
   name,
+  linked,
 }: {
   phone: boolean;
   opened: boolean;
   copied: boolean;
   name: string;
+  linked: boolean;
 }): string {
   if (phone && copied)
     return `Copied. Paste it into your conversation with ${name}, send it, then mark it sent here.`;
   if (phone)
-    return `Copies the message and opens your conversation with ${name} in the Sell on Etsy app. Paste it, send it, then mark it sent here.`;
+    return linked
+      ? `Copies the message and opens your conversation with ${name}. Paste it, send it, then mark it sent here.`
+      : `Copies the message and opens Etsy Messages. Find ${name}, then paste and send it.`;
   if (opened)
-    return `Opened the order on Etsy. Open the conversation with ${name}: Studio assist fills in the message, and this moves on once you press Send.`;
+    return linked
+      ? `Opened the conversation with ${name}. Use Studio assist to insert the message, then press Send.`
+      : `Opened the order on Etsy. Open the conversation with ${name} and use Studio assist to insert the message.`;
   return "Studio assist fills it into the Etsy conversation, and this moves on once you press Send there.";
 }
 
@@ -138,7 +145,7 @@ function DueMessage({
           <>
             <a
               className="btn btn-primary"
-              href={etsyAppUrl(row.receipt, row.conversation_id)}
+              href={etsyAppUrl(row.conversation_id)}
               target="_blank"
               rel="noreferrer"
               onClick={copy}
@@ -157,7 +164,7 @@ function DueMessage({
               className="btn btn-primary"
               disabled={busy}
               onClick={() => {
-                openOnEtsy(row.receipt, kind);
+                openOnEtsy(row.receipt, kind, row.conversation_id);
                 setOpened(true);
               }}
             >
@@ -172,7 +179,7 @@ function DueMessage({
         )}
       </div>
       <p className="fu-hint" role={opened || copied ? "status" : undefined}>
-        {hint({ phone, opened, copied, name })}
+        {hint({ phone, opened, copied, name, linked: row.conversation_id !== null })}
       </p>
       <div className="fu-quiet">
         {!phone && (
@@ -286,8 +293,13 @@ function Standing({ row }: { row: FollowUpRow }) {
           <ArrowSquareOutIcon aria-hidden="true" /> Open the reading in T3 Code
         </a>
       )}
-      {(tracking || skipped) && (
+      {(tracking || skipped || row.can_prepare_review_request) && (
         <div className="ox-next__actions">
+          {row.can_prepare_review_request && (
+            <Act look="secondary" action={() => prepareReviewRequest(row.receipt)}>
+              Prepare review request
+            </Act>
+          )}
           {tracking && parcel?.url && (
             <a className="btn btn-secondary" href={parcel.url} target="_blank" rel="noreferrer">
               <TruckIcon aria-hidden="true" />

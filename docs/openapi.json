@@ -6323,6 +6323,11 @@
             ],
             "title": "Buyer First Name"
           },
+          "can_prepare_review_request": {
+            "default": false,
+            "title": "Can Prepare Review Request",
+            "type": "boolean"
+          },
           "conversation_id": {
             "anyOf": [
               {
@@ -9737,6 +9742,11 @@
       "OrderFollowUp": {
         "description": "Where the row's follow-ups stand, and what its **Send** needs.",
         "properties": {
+          "can_prepare_review_request": {
+            "default": false,
+            "title": "Can Prepare Review Request",
+            "type": "boolean"
+          },
           "conversation_id": {
             "anyOf": [
               {
@@ -20511,6 +20521,59 @@
           }
         },
         "summary": "Agent Reading",
+        "tags": [
+          "follow-ups"
+        ]
+      }
+    },
+    "/api/follow-ups/{receipt}/prepare-review-request": {
+      "post": {
+        "description": "Prepare the review request while an order is waiting for a reply.",
+        "operationId": "prepare_review_request_api_follow_ups__receipt__prepare_review_request_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpRow"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The app doesn't follow up that order"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Refused, with the reason"
+          }
+        },
+        "summary": "Prepare Review Request",
         "tags": [
           "follow-ups"
         ]
