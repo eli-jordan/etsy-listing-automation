@@ -1,6 +1,6 @@
 """The follow-ups sync, run hourly by the ``follow_ups`` job and by **Check now**: every paid
-Etsy receipt becomes a follow-up, and each learns its shipment from Etsy, its delivery from
-Printify and its review from Etsy (order follow-ups spec, *Sync*).
+Etsy receipt becomes a follow-up. Etsy reports shipments and reviews. Printify reports held
+orders and deliveries.
 
 Every step only fills in what it learns, so running twice, or stopping halfway, changes
 nothing a third run wouldn't. A step that fails is recorded and the others still run.
@@ -32,6 +32,7 @@ from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.follow_ups.model import FollowUp, Item, Parcel, Review, SentOrSkipped
 from etsy_listings.core.follow_ups.store import FollowUpStore, UnreadableFollowUpError
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
+from etsy_listings.core.orders.presentation import printify_order_url
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -83,7 +84,7 @@ def sync_follow_ups(workspace: Workspace, sources: SyncSources, *, now: datetime
     take_in = partial(_take_in, store, sources.receipts, shop_id, since=since, now=now)
     if _step(errors, "Etsy orders", take_in):
         state = state.model_copy(update={"read_at": now})
-    _step(errors, "Printify deliveries", lambda: _deliveries(workspace, store, sources.orders, now))
+    _step(errors, "Printify orders", lambda: _sync_printify(workspace, store, sources.orders, now))
     _step(errors, "Etsy reviews", lambda: _reviews(store, sources.reviews, shop_id, now))
     if sources.listing_client is not None:
         read_images = partial(_listing_images, store, sources.listing_client, state.listing_images)
@@ -193,11 +194,12 @@ def _from_receipt(
         update["ship_by"] = _epoch(ship_by)
     if receipt.is_cancelled and f.cancelled_at is None:
         update["cancelled_at"] = now
+        update["printify_approval_url"] = None
     update["parcels"] = _parcels(f.parcels, receipt)
     found = f.model_copy(update=update)
     if receipt.is_shipped and f.shipped_at is None:
         shipped_at = _shipped_at(receipt) or now
-        found = found.model_copy(update={"shipped_at": shipped_at})
+        found = found.model_copy(update={"shipped_at": shipped_at, "printify_approval_url": None})
         found = _late(found, "shipped", shipped_at, SHIPPED_TOO_LATE, now)
     return found
 
@@ -243,19 +245,18 @@ def _epoch(stamp: int | None) -> datetime | None:
 
 
 # ---------------------------------------------------------------------------
-# Deliveries
+# Printify orders
 
 
-def _deliveries(
+def _sync_printify(
     workspace: Workspace, store: FollowUpStore, orders: PrintifyOrderClient, now: datetime
 ) -> None:
     waiting = [
         f
         for f in store.all()
-        if f.shipped_at is not None
-        and f.delivered_at is None
+        if f.delivered_at is None
         and f.cancelled_at is None
-        and now - f.shipped_at <= DELIVERY_WAIT
+        and (f.shipped_at is None or now - f.shipped_at <= DELIVERY_WAIT)
     ]
     shop_id = workspace.defaults.printify.shop_id
     if not waiting or shop_id is None:
@@ -263,9 +264,22 @@ def _deliveries(
     since = min(f.ordered_at for f in waiting) - _PRINTIFY_LEEWAY
     by_receipt = _by_receipt(orders.orders_since(shop_id, since))
     for f in waiting:
-        found = by_receipt.get(f.receipt)
-        if found:
-            store.update(f.receipt, partial(_delivered, orders=found, now=now))
+        _update_from_printify(store, f, by_receipt.get(f.receipt, []), now=now)
+
+
+def _update_from_printify(
+    store: FollowUpStore, f: FollowUp, orders: list[PrintifyOrder], *, now: datetime
+) -> None:
+    if f.shipped_at is not None:
+        if orders:
+            store.update(f.receipt, partial(_delivered, orders=orders, now=now))
+        return
+    held = next((o for o in orders if o.status == "on-hold" and not o.sent_to_production_at), None)
+    url = printify_order_url(held.app_order_id) if held is not None else None
+    if f.printify_approval_url != url:
+        store.update(
+            f.receipt, lambda current: current.model_copy(update={"printify_approval_url": url})
+        )
 
 
 def _by_receipt(orders: Iterable[PrintifyOrder]) -> dict[int, list[PrintifyOrder]]:

@@ -17,7 +17,7 @@ from etsy_listings.core.config.follow_ups import (
 )
 from etsy_listings.core.follow_ups.model import FollowUp, Reading
 from etsy_listings.core.follow_ups.replies import Reply
-from etsy_listings.core.orders.presentation import Tone
+from etsy_listings.core.orders.presentation import NextAction, Tone
 
 Group = Literal["needs_you", "waiting", "done"]
 StepState = Literal["done", "now", "skipped", "todo"]
@@ -28,6 +28,7 @@ happy reply queues the review request and any other closes the order."""
 Standing = Literal[
     "due",
     "reply_to_read",
+    "printify_approval",
     "waiting_to_ship",
     "on_the_way",
     "check_in_scheduled",
@@ -49,6 +50,7 @@ Standing = Literal[
 _PLACES: Final[dict[Standing, tuple[Group, Tone]]] = {
     "due": ("needs_you", "accent"),
     "reply_to_read": ("needs_you", "accent"),
+    "printify_approval": ("needs_you", "accent"),
     "waiting_to_ship": ("waiting", "neutral"),
     "on_the_way": ("waiting", "neutral"),
     "check_in_scheduled": ("waiting", "neutral"),
@@ -109,6 +111,7 @@ class Progress:
     due_since: datetime | None
     steps: tuple[Step, Step, Step]
     can_prepare_review_request: bool = False
+    action: NextAction | None = None
 
     @property
     def group(self) -> Group:
@@ -215,6 +218,7 @@ def progress(
         None,
         steps,
         can_prepare_review_request=prepare,
+        action=shown.action,
     )
 
 
@@ -223,6 +227,7 @@ class _Shown:
     standing: Standing
     label: str
     next: str
+    action: NextAction | None = None
 
 
 def _due_since(
@@ -297,8 +302,7 @@ def _reply_standing(f: FollowUp, reply: Reply) -> _Shown:
 
 def _parcel_standing(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Shown:
     if f.shipped_at is None:
-        ship_by = f" by {_day(f.ship_by)}" if f.ship_by else ""
-        return _Shown("waiting_to_ship", "Waiting to ship", f"Printify ships it{ship_by}")
+        return _before_shipping(f)
     if f.delivered_at is None:
         if now - f.shipped_at > DELIVERY_WAIT:
             return _Shown(
@@ -308,6 +312,19 @@ def _parcel_standing(f: FollowUp, settings: FollowUpsSettings, now: datetime) ->
             )
         return _Shown("on_the_way", "On the way", _shipped_line(f))
     return _after_delivery(f, settings, now)
+
+
+def _before_shipping(f: FollowUp) -> _Shown:
+    if f.printify_approval_url is not None:
+        label = "Approve in Printify"
+        return _Shown(
+            "printify_approval",
+            label,
+            "Approve this order to start production.",
+            NextAction(label=label, does="printify", url=f.printify_approval_url),
+        )
+    ship_by = f" by {_day(f.ship_by)}" if f.ship_by else ""
+    return _Shown("waiting_to_ship", "Waiting to ship", f"Printify ships it{ship_by}")
 
 
 def _after_delivery(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Shown:

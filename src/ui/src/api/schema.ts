@@ -6461,6 +6461,8 @@ export interface components {
       ordered_at: string;
       /** Parcels */
       parcels: components["schemas"]["FollowUpParcel"][];
+      /** Printify Approval Url */
+      printify_approval_url?: string | null;
       /** Product */
       product: string | null;
       /** Receipt */
@@ -6482,6 +6484,7 @@ export interface components {
       standing:
         | "due"
         | "reply_to_read"
+        | "printify_approval"
         | "waiting_to_ship"
         | "on_the_way"
         | "check_in_scheduled"
@@ -7909,6 +7912,7 @@ export interface components {
       standing:
         | "due"
         | "reply_to_read"
+        | "printify_approval"
         | "waiting_to_ship"
         | "on_the_way"
         | "check_in_scheduled"

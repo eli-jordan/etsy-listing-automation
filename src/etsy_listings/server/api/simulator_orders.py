@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/simulator/orders", tags=["simulator"])
 PRINTIFY_JOB: Final = "printify_orders"
 PRINT_FILES_JOB: Final = "print_files"
 _JOBS: Final[dict[Action, tuple[str, ...]]] = {
-    "approve": (PRINTIFY_JOB,),
+    "approve": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
     "ship": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
     "deliver": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
     "review": (FOLLOW_UPS_JOB,),

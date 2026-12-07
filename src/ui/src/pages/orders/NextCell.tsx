@@ -160,7 +160,7 @@ function ReplyMini({ row }: { row: OrderRow }) {
   );
 }
 
-/** A custom order's Next card button, where the list can press it: a send through the
+/** A Next card button the list can press: a send through the
  * extension, or the order in Printify. The rest open the order. */
 function actionUrl(receipt: number, action: NextAction): string | null {
   if (action.does === "etsy") return etsyOrderUrl(receipt, action.message);
@@ -168,7 +168,7 @@ function actionUrl(receipt: number, action: NextAction): string | null {
   return null;
 }
 
-function CustomMini({ row }: { row: OrderRow }) {
+function ActionMini({ row }: { row: OrderRow }) {
   const [opened, setOpened] = useState(false);
   const url = row.action ? actionUrl(row.receipt, row.action) : null;
   return (
@@ -193,10 +193,10 @@ function CustomMini({ row }: { row: OrderRow }) {
 }
 
 /** The Next column: a condensed Next card. A due follow-up shows its message and sends from
- * here; a reply the app couldn't read shows what they said; a custom order its card's title,
- * body and button. Anything else says where the order stands. */
+ * here; a reply the app couldn't read shows what they said; Printify approval opens the order
+ * there. A custom order shows its card's title, body and button. */
 export function NextCell({ row }: { row: OrderRow }) {
-  if (row.phase === "custom") return <CustomMini row={row} />;
+  if (row.phase === "custom" || row.action) return <ActionMini row={row} />;
   const followUp = row.follow_up;
   if (followUp?.due && followUp.message)
     return <DueMini row={row} kind={followUp.due} message={followUp.message} />;

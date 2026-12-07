@@ -455,12 +455,11 @@ def _preparing_print_card(order: Order, name: str, _settings: CustomDesignsSetti
 PRINTIFY_ORDERS_URL = "https://printify.com/app/orders"
 
 
-def printify_order_url(order: Order) -> str:
+def printify_order_url(label: str | None) -> str:
     """Printify documents no page per order. Its number, ``app_order_id``, is ``<store
     id>.<n>`` (spike 3: ``28877318.6`` in store 28877318), and the store's order list searches
     by it, so the link opens that list showing the one order. Before Printify has numbered
     the order, the plain order list."""
-    label = order.printify_order_label
     store, dot, _ = (label or "").partition(".")
     if not (dot and store.isdigit()):
         return PRINTIFY_ORDERS_URL
@@ -475,7 +474,9 @@ def _printify_card(order: Order, name: str, _settings: CustomDesignsSettings) ->
         body=f"{name} approved the proof. Printify order {number} is on hold "
         "until you approve it there, like every other order.",
         primary=NextAction(
-            label="Approve in Printify", does="printify", url=printify_order_url(order)
+            label="Approve in Printify",
+            does="printify",
+            url=printify_order_url(order.printify_order_label),
         ),
     )
 

@@ -153,6 +153,27 @@ afterEach(() => {
 });
 
 describe("a regular order", () => {
+  it("links to the held order from the Next card", async () => {
+    const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
+    renderOrder(
+      followUp({
+        shipped_at: null,
+        standing: "printify_approval",
+        label: "Approve in Printify",
+        next: "Approve this order to start production.",
+        printify_approval_url: url,
+        due: null,
+        message: null,
+      }),
+    );
+
+    const next = await screen.findByRole("region", { name: "Next step" });
+    expect(within(next).getByRole("link", { name: "Approve in Printify" })).toHaveAttribute(
+      "href",
+      url,
+    );
+  });
+
   it("shows the first workspace listing image when there is no Etsy photo", async () => {
     const gallery = vi.spyOn(listingsApi, "getListing").mockResolvedValue(
       listingDetail({

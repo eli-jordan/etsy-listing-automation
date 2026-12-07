@@ -1304,7 +1304,7 @@ follow-up itself knows happened). The follow-up keeps the parcel, the review, ea
 message's sent or skipped state with its Etsy message id, and for each reply to the
 check-in only its message id and the reading turns sent for it; the words and the
 readings are the conversation's (schema 2, ADR-0069). `core/application/follow_ups/` holds the sync (Etsy receipts,
-Printify `orders_since` for deliveries, Etsy reviews; each step fails alone and
+Printify `orders_since` for held orders and deliveries, Etsy reviews; each step fails alone and
 `.state/follow-ups-sync.json` keeps the last error), reply capture and the
 reading in T3 Code (`reading_turns.py`: each unread reply goes as a turn into the
 custom order's design thread, else the follow-up's own, and the agent records its

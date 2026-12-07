@@ -102,13 +102,25 @@ def test_a_stock_order_is_driven_from_purchase_to_review(
     shown = _controls(client, receipt)
     assert shown["custom"] is False
     assert shown["etsy"] == "Paid"
-    assert shown["follow_up"]["label"] == "Waiting to ship"
+    assert shown["follow_up"]["label"] == "Approve in Printify"
     assert _actions(client, receipt) == ["approve", "cancel"]
     assert store.require(receipt).items[0].listing == STOCK_LISTING
+
+    order = client.get(f"/api/follow-ups/{receipt}").json()
+    assert order["group"] == "needs_you"
+    assert order["printify_approval_url"].startswith(
+        f"https://printify.com/app/store/{PRINTIFY_SHOP}/"
+    )
+    listed = next(
+        row for row in client.get("/api/orders").json()["orders"] if row["receipt"] == receipt
+    )
+    assert listed["action"]["url"] == order["printify_approval_url"]
 
     assert client.post(f"/api/simulator/orders/{receipt}/ship").status_code == 422
     _do(client, receipt, "approve")
     assert _actions(client, receipt) == ["ship", "cancel"]
+    assert _controls(client, receipt)["follow_up"]["label"] == "Waiting to ship"
+    assert client.get(f"/api/follow-ups/{receipt}").json()["printify_approval_url"] is None
 
     shipped = _do(client, receipt, "ship")
     assert shipped["ran"] == ["printify_orders", "follow_ups"]

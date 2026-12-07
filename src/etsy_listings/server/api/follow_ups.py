@@ -119,6 +119,8 @@ class FollowUpRow(BaseModel):
     tone: Tone
     """The status tag's colour, as the Orders page shows it."""
     next: str
+    printify_approval_url: str | None = None
+    """Opens the held order in Printify for the seller to approve."""
     due: FollowUpKind | None
     due_since: datetime | None
     message: str | None
@@ -377,6 +379,7 @@ def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
         label=shown.label,
         tone=shown.tone,
         next=shown.next,
+        printify_approval_url=shown.action.url if shown.action else None,
         due=shown.due,
         due_since=shown.due_since,
         message=v.message,
