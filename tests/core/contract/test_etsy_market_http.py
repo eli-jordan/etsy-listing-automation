@@ -232,6 +232,7 @@ def test_the_thumbnail_is_the_first_ranked_image_whatever_order_they_arrive_in()
     [listing] = _client(handler).listings_by_ids([1406100023])
 
     assert listing.thumbnail_url == "https://i.etsystatic.com/il_170x135.3908130649.jpg"
+    assert listing.image_url == "https://i.etsystatic.com/il_570xN.3908130649.jpg"
 
 
 def test_a_listing_with_no_images_and_a_shop_with_no_reviews_still_decodes() -> None:

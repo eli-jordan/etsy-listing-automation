@@ -6301,6 +6301,8 @@ export interface components {
     FollowUpItem: {
       /** Listing */
       listing: string | null;
+      /** Listing Image Url */
+      listing_image_url?: string | null;
       /** Quantity */
       quantity: number;
       /** Title */
@@ -7993,6 +7995,8 @@ export interface components {
       label: string;
       /** Listing */
       listing: string;
+      /** Listing Image Url */
+      listing_image_url?: string | null;
       /** Next */
       next: string;
       /** Next Body */

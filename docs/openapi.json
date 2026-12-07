@@ -6024,6 +6024,17 @@
             ],
             "title": "Listing"
           },
+          "listing_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Image Url"
+          },
           "quantity": {
             "title": "Quantity",
             "type": "integer"
@@ -10111,6 +10122,17 @@
           "listing": {
             "title": "Listing",
             "type": "string"
+          },
+          "listing_image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listing Image Url"
           },
           "next": {
             "title": "Next",

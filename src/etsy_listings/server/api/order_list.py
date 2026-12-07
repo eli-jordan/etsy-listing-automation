@@ -86,6 +86,8 @@ class OrderRow(BaseModel):
     else the buyer's first photo."""
     design: str | None
     """A regular order's workspace listing, whose design is its picture."""
+    listing_image_url: str | None = None
+    """The first Etsy image of the first item on a regular order."""
     follow_up: OrderFollowUp | None
     """Set in the follow-ups phase."""
 
@@ -109,10 +111,13 @@ class OrderList(BaseModel):
 @router.get("")
 def list_orders(request: Request) -> OrderList:
     workspace = app_state.workspace(request)
-    rows = [_row(workspace, shown) for shown in receipts.listed(workspace, now=_now())]
+    synced = sync_state(workspace)
+    rows = [
+        _row(workspace, shown, synced.listing_images)
+        for shown in receipts.listed(workspace, now=_now())
+    ]
     rows.sort(key=lambda row: row.ordered_at, reverse=True)
     rows.sort(key=lambda row: _GROUP_ORDER[row.group])
-    synced = sync_state(workspace)
     return OrderList(
         orders=rows,
         needs_you=sum(row.group == "needs_you" for row in rows),
@@ -147,12 +152,12 @@ def sync_orders(request: Request) -> OrderList:
     return list_orders(request)
 
 
-def _row(workspace: Workspace, shown: ReceiptStatus) -> OrderRow:
+def _row(workspace: Workspace, shown: ReceiptStatus, images: dict[int, str]) -> OrderRow:
     found = shown.receipt
     if found.order is not None:
         return _custom_row(workspace, found.order, shown)
     assert found.follow_up is not None, "a receipt with no custom order has its follow-up"
-    return _regular_row(found.follow_up, shown)
+    return _regular_row(found.follow_up, shown, images)
 
 
 def _custom_row(workspace: Workspace, order: Order, shown: ReceiptStatus) -> OrderRow:
@@ -180,7 +185,7 @@ def _custom_row(workspace: Workspace, order: Order, shown: ReceiptStatus) -> Ord
     )
 
 
-def _regular_row(f: FollowUp, shown: ReceiptStatus) -> OrderRow:
+def _regular_row(f: FollowUp, shown: ReceiptStatus, images: dict[int, str]) -> OrderRow:
     first = f.items[0] if f.items else None
     return OrderRow(
         receipt=f.receipt,
@@ -198,6 +203,7 @@ def _regular_row(f: FollowUp, shown: ReceiptStatus) -> OrderRow:
         next=shown.next,
         photo=None,
         design=first.listing if first else None,
+        listing_image_url=images.get(first.listing_id) if first and first.listing_id else None,
         follow_up=_followed(shown),
     )
 

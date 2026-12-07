@@ -73,6 +73,7 @@ function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
         variant: "Crimson · M",
         quantity: 1,
         listing: "accountant-christmas",
+        listing_image_url: "https://i.etsystatic.com/il_570xN.123.jpg",
       },
     ],
     ordered_at: "2026-11-18T23:09:14Z",
@@ -179,6 +180,11 @@ describe("a regular order", () => {
     expect(
       screen.getByRole("link", { name: "Accountant Christmas Shirt, Funny CPA Tee" }),
     ).toHaveAttribute("href", "/listings/accountant-christmas");
+    const item = screen.getByRole("region", { name: "What they bought" });
+    expect(item.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://i.etsystatic.com/il_570xN.123.jpg",
+    );
     const next = screen.getByRole("region", { name: "Next step" });
     expect(
       within(next).getByRole("heading", { name: "Send Meagan the shipped note" }),

@@ -53,7 +53,14 @@ function Thumb({ row }: { row: OrderRow }) {
     return (
       <img className="co-thumb" src={orderImageUrl(row.receipt, row.photo, "thumbnail")} alt="" />
     );
-  if (!row.custom) return <ItemPicture listing={row.design} className="co-thumb fu-thumb" />;
+  if (!row.custom)
+    return (
+      <ItemPicture
+        listing={row.design}
+        imageUrl={row.listing_image_url}
+        className="co-thumb fu-thumb"
+      />
+    );
   return <span className="co-thumb" aria-hidden="true" />;
 }
 

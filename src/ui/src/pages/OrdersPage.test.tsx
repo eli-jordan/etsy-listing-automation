@@ -95,6 +95,18 @@ afterEach(() => {
 });
 
 describe("OrdersPage", () => {
+  it("uses the first Etsy listing image for a regular order", async () => {
+    const image = "https://i.etsystatic.com/il_570xN.123.jpg";
+    vi.mocked(ordersApi.listOrders).mockResolvedValueOnce({
+      ...LIST,
+      orders: [{ ...REGULAR, listing_image_url: image }],
+    });
+    renderPage();
+
+    const row = (await screen.findByText("#4238047463")).closest("tr");
+    expect(row?.querySelector("img")).toHaveAttribute("src", image);
+  });
+
   it("groups the orders by what they need next", async () => {
     renderPage();
 

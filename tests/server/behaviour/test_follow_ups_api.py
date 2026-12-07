@@ -12,10 +12,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
+from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
+from etsy_listings.core.clients.etsy.models import MarketListing
 from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
+from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.conversations import ConversationStore, Entry, FollowUpRead, Message
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, SentOrSkipped
-from etsy_listings.core.follow_ups.model import ReadingThread
+from etsy_listings.core.follow_ups.model import Item, ReadingThread
 from etsy_listings.core.orders import OrderStore, Tracking, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -37,8 +40,13 @@ def workspace(workspace_root: Path) -> Workspace:
 
 
 @pytest.fixture
-def fakes() -> FakeClients:
-    return FakeClients()
+def market() -> FakeEtsyMarketClient:
+    return FakeEtsyMarketClient()
+
+
+@pytest.fixture
+def fakes(market: FakeEtsyMarketClient) -> FakeClients:
+    return FakeClients(etsy_market=market)
 
 
 @pytest.fixture
@@ -256,6 +264,27 @@ def test_a_server_without_the_order_jobs_cannot_sync(workspace: Workspace) -> No
     client = TestClient(create_app(workspace, clients=FakeClients().factories()))
 
     assert client.post("/api/orders/sync").status_code == 503
+
+
+def test_sync_backfills_listing_images_for_existing_orders(
+    client: TestClient, store: FollowUpStore, market: FakeEtsyMarketClient
+) -> None:
+    image = "https://i.etsystatic.com/il_570xN.123.jpg"
+    market.seed_listing(MarketListing(listing_id=555, shop_id=ETSY_SHOP, image_url=image))
+    first = Item(transaction_id=1, listing_id=555)
+    missing = Item(transaction_id=2, listing_id=999)
+    _shipped(store, items=[first, missing])
+    _shipped(store, RECEIPT + 1, items=[first])
+
+    shown = client.post("/api/orders/sync").json()
+
+    assert [row["listing_image_url"] for row in shown["orders"]] == [image, image]
+    assert [item["listing_image_url"] for item in _row(client)["items"]] == [image, None]
+    assert market.count("listings_by_ids") == 1
+
+    market.fail("listings_by_ids", EtsyApiError(503, error="temporarily unavailable"))
+    assert client.post("/api/orders/sync").status_code == 200
+    assert _listed(client)[RECEIPT]["listing_image_url"] == image
 
 
 def test_skipping_and_undoing(client: TestClient, store: FollowUpStore) -> None:
