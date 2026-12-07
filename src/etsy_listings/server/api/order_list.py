@@ -50,6 +50,7 @@ class OrderFollowUp(BaseModel):
     """The buyer's Etsy conversation, once the extension has read it."""
     reply_action: ReplyAction | None
     """What the buyer's reply needs: reading, confirming, or an answer."""
+    can_prepare_review_request: bool = False
 
 
 class OrderRow(BaseModel):
@@ -219,6 +220,7 @@ def _follow_up(v: FollowUpView) -> OrderFollowUp:
         message=v.message,
         conversation_id=v.follow_up.conversation_id,
         reply_action=v.progress.reply_action,
+        can_prepare_review_request=v.progress.can_prepare_review_request,
     )
 
 

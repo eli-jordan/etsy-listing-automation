@@ -125,6 +125,7 @@ class FollowUpRow(BaseModel):
     """The due message, filled for this order: what *Send on Etsy* puts in the reply box."""
     reply: FollowUpReply | None
     reply_action: ReplyAction | None
+    can_prepare_review_request: bool = False
     review: FollowUpReview | None
     steps: list[FollowUpStep]
     stages: list[Stage]
@@ -296,6 +297,13 @@ def skip(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRow:
     return _detail(request, receipt)
 
 
+@router.post("/{receipt}/prepare-review-request", responses=refusals(_REFUSED))
+def prepare_review_request(request: Request, receipt: int) -> FollowUpRow:
+    """Prepare the review request while an order is waiting for a reply."""
+    actions.prepare_review_request(app_state.workspace(request), receipt, at=_now())
+    return _detail(request, receipt)
+
+
 @router.post("/{receipt}/unskip", responses=refusals(_MISSING))
 def unskip(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRow:
     """Undo a skip."""
@@ -374,6 +382,7 @@ def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
         message=v.message,
         reply=_reply(v),
         reply_action=shown.reply_action,
+        can_prepare_review_request=shown.can_prepare_review_request,
         review=FollowUpReview(rating=f.review.rating, text=f.review.text, at=f.review.at)
         if f.review
         else None,

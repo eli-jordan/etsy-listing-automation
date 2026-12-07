@@ -29,6 +29,16 @@ function load(html: string) {
 }
 
 describe("route", () => {
+  it("takes a follow-up hand-off on the buyer's conversation", () => {
+    const url = new URL("https://www.etsy.com/messages/1489203317#studio-assist=review-request&order_id=42");
+    expect(route(url)).toEqual({
+      page: "conversation",
+      conversationId: "1489203317",
+      mode: "assist",
+      handoff: { receipt: 42, kind: "review-request" },
+    });
+  });
+
   it("reads the conversation, the inbox and the order page the app hands off to", () => {
     expect(route(new URL("https://www.etsy.com/messages/1489203317"))).toEqual({
       page: "conversation",

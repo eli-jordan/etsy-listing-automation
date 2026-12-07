@@ -191,9 +191,7 @@ def _follow_up_panel(
         proof=None,
         reply=None,
     )
-    kind: FollowUpKind | None = _handed_off_or_due(
-        as_follow_up_kind(requested), progress.due, sent=lambda k: f.message(k).sent_at is not None
-    )
+    kind = _follow_up_kind(f, requested, progress.due)
     text = shown.message if kind == progress.due else None
     if kind is not None and kind != progress.due:
         text = follow_up_messages.draft(workspace, f, kind, settings)
@@ -213,3 +211,12 @@ def _follow_up_panel(
         message_id=reply.message_id, text=reply.text, classification=reply.reading, action=READ_IT
     )
     return replace(blank, state="reply_captured", reply=read)
+
+
+def _follow_up_kind(
+    f: FollowUp, requested: PanelKind | None, due: FollowUpKind | None
+) -> FollowUpKind | None:
+    kind = as_follow_up_kind(requested)
+    if kind == "review-request":
+        return due
+    return _handed_off_or_due(kind, due, sent=lambda k: f.message(k).sent_at is not None)

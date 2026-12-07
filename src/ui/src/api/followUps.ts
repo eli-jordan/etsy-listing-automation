@@ -61,6 +61,15 @@ export const skipMessage = (receipt: number, kind: FollowUpKind) =>
 export const unskipMessage = (receipt: number, kind: FollowUpKind) =>
   withKind("/api/follow-ups/{receipt}/unskip", receipt, kind, "The skip wasn't undone.");
 
+export async function prepareReviewRequest(receipt: number): Promise<FollowUpRow> {
+  const { data, error } = await api.POST("/api/follow-ups/{receipt}/prepare-review-request", {
+    params: { path: { receipt } },
+  });
+  if (error || !data)
+    throw new FollowUpsApiError(detailMessage(error, "The review request couldn't be prepared."));
+  return data;
+}
+
 export async function readAs(receipt: number, reading: Reading): Promise<FollowUpRow> {
   const { data, error } = await api.POST("/api/follow-ups/{receipt}/reading", {
     params: { path: { receipt } },

@@ -29,6 +29,7 @@ const REGULAR = orderRow({
     message: "Hi Meagan,",
     conversation_id: null,
     reply_action: null,
+    can_prepare_review_request: false,
   },
 });
 
@@ -248,6 +249,7 @@ describe("OrdersPage", () => {
             message: null,
             conversation_id: null,
             reply_action: "read",
+            can_prepare_review_request: false,
           },
         },
       ],
@@ -257,6 +259,34 @@ describe("OrdersPage", () => {
     expect(await screen.findByText("Is Meagan happy?")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "They're happy" }));
     expect(read).toHaveBeenCalledWith(4238047463, "happy");
+  });
+
+  it("can prepare a review request from the order row", async () => {
+    const prepare = vi.spyOn(followUpsApi, "prepareReviewRequest").mockResolvedValue({} as never);
+    vi.mocked(ordersApi.listOrders).mockResolvedValueOnce({
+      ...LIST,
+      orders: [
+        {
+          ...REGULAR,
+          group: "waiting",
+          label: "Waiting for a reply",
+          follow_up: {
+            standing: "waiting_for_reply",
+            due: null,
+            message: null,
+            conversation_id: 1489203317,
+            reply_action: null,
+            can_prepare_review_request: true,
+          },
+        },
+      ],
+    });
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Prepare review request" }));
+
+    expect(prepare).toHaveBeenCalledWith(4238047463);
+    expect(screen.queryByText("order page")).not.toBeInTheDocument();
   });
 
   it("presses a custom order's Next card button from the row", async () => {

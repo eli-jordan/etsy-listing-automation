@@ -1343,6 +1343,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/follow-ups/{receipt}/prepare-review-request": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Prepare Review Request
+     * @description Prepare the review request while an order is waiting for a reply.
+     */
+    post: operations["prepare_review_request_api_follow_ups__receipt__prepare_review_request_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/follow-ups/{receipt}/reading": {
     parameters: {
       query?: never;
@@ -6404,6 +6424,11 @@ export interface components {
     FollowUpRow: {
       /** Buyer First Name */
       buyer_first_name: string | null;
+      /**
+       * Can Prepare Review Request
+       * @default false
+       */
+      can_prepare_review_request: boolean;
       /** Conversation Id */
       conversation_id: number | null;
       /** Custom */
@@ -7864,6 +7889,11 @@ export interface components {
      * @description Where the row's follow-ups stand, and what its **Send** needs.
      */
     OrderFollowUp: {
+      /**
+       * Can Prepare Review Request
+       * @default false
+       */
+      can_prepare_review_request: boolean;
       /** Conversation Id */
       conversation_id: number | null;
       /** Due */
@@ -13579,6 +13609,46 @@ export interface operations {
         "application/json": components["schemas"]["AgentReadingBody"];
       };
     };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FollowUpRow"];
+        };
+      };
+      /** @description The app doesn't follow up that order */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Refused, with the reason */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  prepare_review_request_api_follow_ups__receipt__prepare_review_request_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
     responses: {
       /** @description Successful Response */
       200: {
