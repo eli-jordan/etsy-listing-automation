@@ -17,6 +17,7 @@ from typing import Final
 
 from pydantic import BaseModel, ValidationError
 
+from etsy_listings.core.clients.etsy.market import EtsyMarketClient
 from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, Receipt, Transaction
 from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient, ShopReview
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
@@ -51,6 +52,7 @@ class SyncSources:
     receipts: EtsyReceiptClient
     orders: PrintifyOrderClient
     reviews: EtsyReviewClient
+    listing_client: Callable[[Workspace], EtsyMarketClient | None] | None = None
 
 
 class SyncState(BaseModel):
@@ -60,6 +62,7 @@ class SyncState(BaseModel):
     synced_at: datetime | None = None
     error: str | None = None
     """What the last sync couldn't do, if anything."""
+    listing_images: dict[int, str] = {}
 
 
 def sync_state(workspace: Workspace) -> SyncState:
@@ -82,6 +85,10 @@ def sync_follow_ups(workspace: Workspace, sources: SyncSources, *, now: datetime
         state = state.model_copy(update={"read_at": now})
     _step(errors, "Printify deliveries", lambda: _deliveries(workspace, store, sources.orders, now))
     _step(errors, "Etsy reviews", lambda: _reviews(store, sources.reviews, shop_id, now))
+    if sources.listing_client is not None:
+        read_images = partial(_listing_images, store, sources.listing_client, state.listing_images)
+        if (images := _step(errors, "Etsy listing images", read_images)) is not None:
+            state = state.model_copy(update={"listing_images": images})
     return _record(workspace, state, now, errors)
 
 
@@ -136,6 +143,21 @@ def listing_names_by_id(workspace: Workspace) -> dict[int, str]:
         if etsy_id is not None:
             found[etsy_id] = name
     return found
+
+
+def _listing_images(
+    store: FollowUpStore,
+    client_for: Callable[[Workspace], EtsyMarketClient | None],
+    previous: dict[int, str],
+) -> dict[int, str]:
+    ids = {item.listing_id for order in store.all() for item in order.items if item.listing_id}
+    images = {listing_id: url for listing_id, url in previous.items() if listing_id in ids}
+    if not ids or (listings := client_for(store.workspace)) is None:
+        return images
+    for listing in listings.listings_by_ids(sorted(ids)):
+        if url := listing.image_url or listing.thumbnail_url:
+            images[listing.listing_id] = url
+    return images
 
 
 def _new(receipt: Receipt, now: datetime) -> FollowUp:

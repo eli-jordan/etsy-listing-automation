@@ -1,5 +1,6 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
 import { listingDesignThumbnailUrl } from "../../api/listings";
@@ -12,9 +13,19 @@ import { etsyOrderUrl } from "./links";
 import { OrderHeadRow, PhoneSteps, Stepper } from "./OrderHead";
 import { monthDay } from "./orderText";
 
-export function ItemPicture({ listing, className }: { listing: string | null; className: string }) {
-  return listing ? (
-    <img className={className} src={listingDesignThumbnailUrl(listing)} alt="" />
+export function ItemPicture({
+  listing,
+  imageUrl,
+  className,
+}: {
+  listing: string | null;
+  imageUrl: string | null | undefined;
+  className: string;
+}) {
+  const source = imageUrl ?? (listing ? listingDesignThumbnailUrl(listing) : null);
+  const [failed, setFailed] = useState<string | null>(null);
+  return source && failed !== source ? (
+    <img className={className} src={source} alt="" onError={() => setFailed(source)} />
   ) : (
     <span className={`${className} fu-picture--none`} aria-hidden="true">
       <TShirtIcon />
@@ -26,7 +37,6 @@ function variantLine(item: FollowUpRow["items"][number]): string {
   return [item.variant, item.quantity > 1 ? `×${item.quantity}` : null].filter(Boolean).join(" · ");
 }
 
-/** Where the custom order shows its design: the design of what they bought, large. */
 function ItemStage({ row }: { row: FollowUpRow }) {
   const [first, ...more] = row.items;
   if (!first) return null;
@@ -34,7 +44,11 @@ function ItemStage({ row }: { row: FollowUpRow }) {
     <section className="ox-stage fu-stage" aria-label="What they bought">
       <figure className="ox-stage__fig">
         <div className="ox-stage__art fu-stage__art">
-          <ItemPicture listing={first.listing} className="fu-stage__img" />
+          <ItemPicture
+            listing={first.listing}
+            imageUrl={first.listing_image_url}
+            className="fu-stage__img"
+          />
         </div>
         <figcaption>
           {first.listing ? (
@@ -51,7 +65,11 @@ function ItemStage({ row }: { row: FollowUpRow }) {
         <ul className="fu-items__list" aria-label="Also in this order">
           {more.map((item, index) => (
             <li key={`${item.title}-${index}`} className="fu-item">
-              <ItemPicture listing={item.listing} className="fu-item__picture" />
+              <ItemPicture
+                listing={item.listing}
+                imageUrl={item.listing_image_url}
+                className="fu-item__picture"
+              />
               <span className="fu-item__text">
                 {item.title}
                 <span className="co-muted co-small">{variantLine(item)}</span>

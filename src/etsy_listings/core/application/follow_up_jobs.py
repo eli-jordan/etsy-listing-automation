@@ -22,6 +22,7 @@ def follow_up_sources(workspace: Workspace, clients: ClientFactories) -> SyncSou
         receipts=clients.etsy_receipts(workspace.root),
         orders=clients.printify_orders(workspace),
         reviews=clients.etsy_reviews(workspace.root),
+        listing_client=clients.etsy_market,
     )
 
 

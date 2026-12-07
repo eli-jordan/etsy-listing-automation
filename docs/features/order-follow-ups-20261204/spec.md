@@ -20,20 +20,21 @@ with follow-ups* (`src/ui/design/scenes/orders-follow-ups/`).
 | Waiting | A custom order on the buyer or Printify; a regular order not shipped, on its way, waiting out the check-in delay or waiting for a reply |
 | Done | Shipped and closed custom orders, reviewed, review requested, happy, closed (a reply that isn't happy), no reply, cancelled. The latest 8 show; the rest fold away |
 
-A custom order shows its buyer's photo and a *Custom* tag; a regular order its listing's
-design. Status and Next say where each stands ("Send shipped note", "Shipped 2 Dec with
-UPS"). A row with a message due has **Send** in its Next cell: it opens the order on Etsy with
-the message handed to Studio assist, without opening the order here. **Show** filters to all,
-custom or regular orders, or one custom listing (the Listings page's orders link opens on it).
+A custom order shows its buyer's photo and a *Custom* tag. A regular order shows the first
+image from the first item's Etsy listing. Status and Next say where each stands ("Send shipped
+note", "Shipped 2 Dec with UPS"). A row with a message due has **Send** in its Next cell. It
+opens the order on Etsy with the message handed to Studio assist, without opening the order
+here. **Show** filters to all, custom or regular orders, or one custom listing (the Listings
+page's orders link opens on it).
 **Sync orders** runs the custom-order intake and the follow-ups sync at once.
 
 **Order page.** `/orders/<receipt>` for both kinds:
 
-- A regular order: what was bought (the design, title, colour and size, quantity), the
-  parcel and its tracking, and the delivery on the left; on the right the follow-up Next card
-  and the timeline. The timeline is the custom order's: each message the seller sent in a
-  bubble tagged with its name (*Shipped note*, *Check-in*, *Review request*), each reply in a
-  bubble with a chip for how it reads and what that did (*→ Ask for a review*, *→ Order
+- A regular order: what was bought (the first Etsy listing image, title, colour and size,
+  quantity), the parcel and its tracking, and the delivery on the left, with the follow-up
+  Next card and timeline on the right. The timeline is the custom order's: each message the
+  seller sent in a bubble tagged with its name (*Shipped note*, *Check-in*, *Review request*),
+  each reply in a bubble with a chip for how it reads and what that did (*→ Ask for a review*, *→ Order
   closed, no review request*). A message sent before the app kept its words shows as sent.
 - A custom order keeps its proof steps and Next card until it ships; then the follow-up Next
   card takes the Next card's place, and its timeline gains the follow-ups: the shipped note

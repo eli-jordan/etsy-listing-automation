@@ -15,6 +15,7 @@ from etsy_listings.core.application import message_files
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.messages import draft, preview, product_name
 from etsy_listings.core.application.follow_ups.reading_turns import record_reading
+from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.application.message_files import MessageFile
@@ -89,7 +90,9 @@ class FollowUpItem(BaseModel):
     variant: str | None
     quantity: int
     listing: str | None
-    """The workspace listing it was bought from, whose design is its picture."""
+    """The workspace listing it was bought from."""
+    listing_image_url: str | None = None
+    """The first image Etsy lists for this item."""
 
 
 class FollowUpRow(BaseModel):
@@ -339,12 +342,19 @@ def _detail(request: Request, receipt: int) -> FollowUpRow:
 
 def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
     f, shown = v.follow_up, v.progress
+    images = sync_state(workspace).listing_images
     return FollowUpRow(
         receipt=f.receipt,
         buyer_first_name=f.buyer_first_name,
         product=product_name(f),
         items=[
-            FollowUpItem(title=i.title, variant=i.variant, quantity=i.quantity, listing=i.listing)
+            FollowUpItem(
+                title=i.title,
+                variant=i.variant,
+                quantity=i.quantity,
+                listing=i.listing,
+                listing_image_url=images.get(i.listing_id) if i.listing_id else None,
+            )
             for i in f.items
         ],
         ordered_at=f.ordered_at,

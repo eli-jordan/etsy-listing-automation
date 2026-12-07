@@ -306,14 +306,20 @@ class MarketListing(MarketCandidate):
     thumbnail_url: str | None = None
     """``url_170x135`` of the listing's first image by rank -- Etsy's
     170px thumbnail, the size the panel's 40px tile needs at any density."""
+    image_url: str | None = None
+    """The first image's 570px version."""
 
     @model_validator(mode="before")
     @classmethod
     def _thumbnail(cls, value: Any) -> Any:
-        if not isinstance(value, dict) or "thumbnail_url" in value:
+        if not isinstance(value, dict):
             return value
         images = [image for image in value.get("images") or () if isinstance(image, dict)]
         if not images:
             return value
         first = min(images, key=lambda image: image.get("rank") or 0)
-        return {**value, "thumbnail_url": first.get("url_170x135")}
+        return {
+            "thumbnail_url": first.get("url_170x135"),
+            "image_url": first.get("url_570xN"),
+            **value,
+        }
