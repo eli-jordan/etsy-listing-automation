@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import datetime
+from html import unescape
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -36,9 +37,14 @@ class Item(_Frozen):
     listing: str | None = None
     """The workspace listing deployed as ``listing_id``, for the order's picture."""
     title: str = ""
+    """Etsy sends this title HTML-escaped."""
     variant: str | None = None
     """The buyer's choices, as Etsy formats them: "Crimson · M"."""
     quantity: int = 1
+
+    @property
+    def display_title(self) -> str:
+        return unescape(self.title)
 
 
 class Parcel(_Frozen):

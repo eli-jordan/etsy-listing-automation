@@ -185,6 +185,27 @@ def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
     assert len(_listed(client)) == 1
 
 
+@pytest.mark.parametrize(
+    ("etsy_title", "title"),
+    [
+        (
+            "In The End It Doesn&#39;t Even Compile T-Shirt",
+            "In The End It Doesn't Even Compile T-Shirt",
+        ),
+        ("R&amp;D &amp;amp; Debugging Tee", "R&D &amp; Debugging Tee"),
+    ],
+)
+def test_saved_order_titles_show_as_plain_text(
+    client: TestClient, store: FollowUpStore, etsy_title: str, title: str
+) -> None:
+    _shipped(store, items=[Item(transaction_id=1, title=f"{etsy_title}, Gift")])
+
+    assert _listed(client)[RECEIPT]["listing"] == title
+    shown = _row(client)
+    assert shown["product"] == title
+    assert shown["items"][0]["title"] == f"{title}, Gift"
+
+
 def test_the_order_page_gets_the_follow_up_with_its_timeline(
     client: TestClient, store: FollowUpStore
 ) -> None:
