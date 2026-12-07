@@ -55,6 +55,9 @@ and taps **Mark as sent**: a phone has no extension to see the send. Copying fal
 selection copy because the app on the local network is plain http, where browsers withhold the
 clipboard API.
 
+On an upright phone, swipe left across an order to open the timeline and swipe right within
+the timeline to close it. The **Timeline** button also opens it.
+
 **Follow-up messages tab.** Each message's text comes from a common-copy file, as the custom
 orders' buyer messages do. A file serves a follow-up when its front matter targets
 `follow-up-message` and the follow-up's kind (`shipped`, `delivered`, `review-request`); the

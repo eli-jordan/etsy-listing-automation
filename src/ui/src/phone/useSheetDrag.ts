@@ -16,6 +16,7 @@ export interface SheetGrow {
 
 export interface SheetDragOptions {
   onDismiss: () => void;
+  direction?: "down" | "right";
   enabled?: boolean;
   /** The element that moves, when it is not `zone` itself. */
   moves?: RefObject<HTMLElement | null>;
@@ -34,7 +35,9 @@ function fadeAt(down: number): string {
 }
 
 export function useSheetDrag(zone: RefObject<HTMLElement | null>, options: SheetDragOptions): void {
-  const { onDismiss, fade = false, grow } = options;
+  const { onDismiss, direction = "down", fade = false, grow } = options;
+  const axis = direction === "right" ? "x" : "y";
+  const translate = axis === "x" ? "translateX" : "translateY";
   const isPhone = useIsPhone();
   const enabled = isPhone && (options.enabled ?? true);
   const moves = options.moves ?? zone;
@@ -51,25 +54,30 @@ export function useSheetDrag(zone: RefObject<HTMLElement | null>, options: Sheet
 
   const leave = (element: HTMLElement) => {
     const opacity = element.style.opacity;
-    pose(element, "translateY(100%)", `transform ${OUT_MS}ms ease-in`, opacity);
+    pose(element, `${translate}(100%)`, `transform ${OUT_MS}ms ease-in`, opacity);
     timer.current = window.setTimeout(onDismiss, OUT_MS);
   };
 
   useSwipe(zone, {
-    axis: "y",
+    axis,
     enabled,
     onDrag: (offset) => {
       const element = moves.current;
       if (element === null) return;
-      const down = Math.max(offset, 0);
-      pose(element, down ? `translateY(${down}px)` : "", "none", fade && down ? fadeAt(down) : "");
+      const distance = Math.max(offset, 0);
+      pose(
+        element,
+        distance ? `${translate}(${distance}px)` : "",
+        "none",
+        fade && distance ? fadeAt(distance) : "",
+      );
       if (offset < 0) grow?.onDrag(-offset);
     },
-    onEnd: (direction) => {
+    onEnd: (swipe) => {
       const element = moves.current;
-      grow?.onRelease(direction === "up");
+      grow?.onRelease(swipe === "up");
       if (element === null) return;
-      if (direction !== "down") {
+      if (swipe !== direction) {
         springBack(element);
       } else if (prefersReducedMotion()) {
         pose(element, "", "");
@@ -77,6 +85,22 @@ export function useSheetDrag(zone: RefObject<HTMLElement | null>, options: Sheet
       } else {
         leave(element);
       }
+    },
+  });
+}
+
+export function useSwipeToOpenSheet(
+  zone: RefObject<HTMLElement | null>,
+  onOpen: () => void,
+  enabled: boolean,
+): void {
+  const phone = useIsPhone();
+  useSwipe(zone, {
+    axis: "x",
+    enabled: phone && enabled,
+    onDrag: () => undefined,
+    onEnd: (direction) => {
+      if (direction === "left") onOpen();
     },
   });
 }

@@ -101,7 +101,8 @@ class Restic:
         raise ResticError("restic init reported no repository id")
 
     def snapshots(self, *, lock: bool = True) -> tuple[Snapshot, ...]:
-        args = ("snapshots",) if lock else ("--no-lock", "snapshots")
+        # Status reads can overlap the first backup while restic writes the cache version.
+        args = ("snapshots",) if lock else ("--no-lock", "--no-cache", "snapshots")
         found = [
             _snapshot(raw) for line in self.run(*args) if isinstance(line, list) for raw in line
         ]
