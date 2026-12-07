@@ -181,10 +181,30 @@ describe("the hourly check", () => {
   }
 
   const INBOX = "https://www.etsy.com/messages";
+  const ALL_MESSAGES = `${INBOX}/all`;
 
-  it("captures the inbox and restores the original unread marks", async () => {
+  it("finds a conversation listed only under All Messages", async () => {
+    const { deps } = fakeEtsy({
+      [`${INBOX}#studio-assist-refresh`]: { kind: "inbox", rows: [] },
+      [`${ALL_MESSAGES}#studio-assist-refresh`]: {
+        kind: "inbox",
+        rows: [{ conversationId: "12", unread: true }],
+      },
+      [`${INBOX}/12#studio-assist-refresh`]: {
+        kind: "thread", receipt: RECEIPT, messages: [buyer("2")], historyPending: false,
+      },
+      [`${ALL_MESSAGES}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+    });
+
+    const result = await runHourly(deps);
+
+    expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("2")], "12", true);
+    expect(result).toMatchObject({ opened: 1, unread: 1, restored: true });
+  });
+
+  it("captures All Messages and restores the original unread marks", async () => {
     const { deps, visits } = fakeEtsy({
-      [`${INBOX}#studio-assist-refresh`]: {
+      [`${ALL_MESSAGES}#studio-assist-refresh`]: {
         kind: "inbox",
         rows: [
           { conversationId: "11", unread: true },
@@ -199,17 +219,17 @@ describe("the hourly check", () => {
       },
       [`${INBOX}/12#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [seller("s2")] },
       [`${INBOX}/13#studio-assist-refresh`]: { kind: "thread", receipt: null, messages: [buyer("9")] },
-      [`${INBOX}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+      [`${ALL_MESSAGES}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
     });
 
     const result = await runHourly(deps);
 
     expect(visits).toEqual([
-      `${INBOX}#studio-assist-refresh`,
+      `${ALL_MESSAGES}#studio-assist-refresh`,
       `${INBOX}/11#studio-assist-refresh`,
       `${INBOX}/12#studio-assist-refresh`,
       `${INBOX}/13#studio-assist-refresh`,
-      `${INBOX}#studio-assist-restore`,
+      `${ALL_MESSAGES}#studio-assist-restore`,
     ]);
     expect(deps.health).toHaveBeenCalledWith({ page: "inbox", messages: 0, conversations: 3 });
     expect(deps.capture).toHaveBeenCalledWith(RECEIPT, [buyer("1"), seller("s1"), buyer("2")], "11", false);
@@ -240,7 +260,7 @@ describe("the hourly check", () => {
 
   it("checks already-read conversations on schedule even after the seller opened Etsy", async () => {
     const { deps } = fakeEtsy({
-      [`${INBOX}#studio-assist-refresh`]: {
+      [`${ALL_MESSAGES}#studio-assist-refresh`]: {
         kind: "inbox",
         rows: [
           { conversationId: "11", unread: true },
@@ -251,7 +271,7 @@ describe("the hourly check", () => {
       [`${INBOX}/12#studio-assist-refresh`]: {
         kind: "thread", receipt: RECEIPT, messages: [seller("2")], historyPending: false,
       },
-      [`${INBOX}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+      [`${ALL_MESSAGES}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
     });
 
     await deps.store.set("lastEtsySeen", 10 * HOUR - 5 * 60_000);
@@ -263,14 +283,14 @@ describe("the hourly check", () => {
     expect(result).toMatchObject({ opened: 2, unread: 1, restored: true });
   });
 
-  it("captures the next inbox page and restores its unread marks on that page", async () => {
-    const nextPage = `${INBOX}?page=2`;
+  it("captures the next All Messages page and restores unread marks there", async () => {
+    const nextPage = `${ALL_MESSAGES}?page=2`;
     const { deps, visits } = fakeEtsy({
-      [`${INBOX}#studio-assist-refresh`]: { kind: "inbox", rows: [], nextPage },
+      [`${ALL_MESSAGES}#studio-assist-refresh`]: { kind: "inbox", rows: [], nextPage },
       [`${nextPage}#studio-assist-refresh`]: {
         kind: "inbox",
         rows: [{ conversationId: "12", unread: true }],
-        nextPage: INBOX,
+        nextPage: ALL_MESSAGES,
       },
       [`${INBOX}/12#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [buyer("2")] },
       [`${nextPage}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
@@ -285,7 +305,7 @@ describe("the hourly check", () => {
 
   it("marks the conversations unread again when a capture fails, and carries on", async () => {
     const { deps, visits } = fakeEtsy({
-      [`${INBOX}#studio-assist-refresh`]: {
+      [`${ALL_MESSAGES}#studio-assist-refresh`]: {
         kind: "inbox",
         rows: [
           { conversationId: "11", unread: true },
@@ -294,13 +314,13 @@ describe("the hourly check", () => {
       },
       [`${INBOX}/11#studio-assist-refresh`]: { kind: "thread", receipt: RECEIPT, messages: [buyer("1")] },
       [`${INBOX}/13#studio-assist-refresh`]: { kind: "thread", receipt: null, messages: [buyer("9")] },
-      [`${INBOX}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
+      [`${ALL_MESSAGES}#studio-assist-restore`]: { kind: "restore", ok: true, results: {} },
     });
     vi.mocked(deps.capture).mockRejectedValueOnce(new Error("The app isn't reachable"));
 
     const result = await runHourly(deps);
 
-    expect(visits.at(-1)).toBe(`${INBOX}#studio-assist-restore`);
+    expect(visits.at(-1)).toBe(`${ALL_MESSAGES}#studio-assist-restore`);
     expect(deps.capture).toHaveBeenCalledTimes(2);
     expect(await restoreIds(deps.store)).toEqual(["11", "13"]);
     expect(result).toMatchObject({ opened: 2, restored: true, error: "The app isn't reachable" });

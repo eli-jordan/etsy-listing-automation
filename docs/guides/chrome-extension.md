@@ -38,7 +38,7 @@ click on `chrome://extensions`.
   and fills the reply box. Read it, edit it if you like, and press Etsy's **Send**. The app
   logs the proof once it appears in the thread.
 - **Buyer and seller messages** are captured when you open a conversation. The **hourly
-  check** opens the inbox in a background tab and checks read and unread conversations.
+  check** opens Etsy's **All Messages** in a background tab and checks read and unread conversations.
   It loads earlier messages through the latest order date Etsy shows and restores the
   unread marks it found.
 - **The popup** shows the app connection, the last hourly check and what it did,

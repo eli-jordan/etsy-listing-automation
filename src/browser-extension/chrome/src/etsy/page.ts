@@ -21,7 +21,7 @@ export function route(url: URL): Route {
   else if (hash.startsWith(RESTORE_HASH)) mode = "restore";
   const conversation = /^\/messages\/(\d+)\/?$/.exec(url.pathname);
   if (conversation?.[1]) return { page: "conversation", conversationId: conversation[1], mode };
-  if (/^\/messages\/?$/.test(url.pathname)) return { page: "inbox", mode };
+  if (/^\/messages(?:\/all)?\/?$/.test(url.pathname)) return { page: "inbox", mode };
   const receipt = Number(url.searchParams.get("order_id"));
   if (url.pathname.startsWith("/your/orders/sold") && receipt > 0) {
     // The app's send buttons open the order with the message kind (PR 14).
