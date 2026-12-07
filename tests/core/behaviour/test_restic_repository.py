@@ -42,13 +42,18 @@ def test_a_second_init_is_refused(restic: Restic) -> None:
         restic.init()
 
 
-def test_snapshots_lists_a_backup_with_its_size(restic: Restic, tmp_path: Path) -> None:
+def test_lockless_snapshot_reads_bypass_a_cache_being_created(
+    restic: Restic, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = tmp_path / "restic-cache"
+    monkeypatch.setenv("RESTIC_CACHE_DIR", str(cache))
     source = tmp_path / "workspace"
     source.mkdir()
     (source / "shop.yaml").write_bytes(b"shop: naturally inked\n")
-    restic.init()
+    repository_id = restic.init()
 
     restic.run("backup", str(source), "--host", "test")
+    (cache / repository_id / "version").write_bytes(b"")
     snapshots = restic.snapshots(lock=False)
 
     assert len(snapshots) == 1

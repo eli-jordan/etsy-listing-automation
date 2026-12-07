@@ -380,7 +380,7 @@ def test_snapshots_can_be_read_without_taking_a_lock() -> None:
     restic, launcher = _restic(Reply(stdout=[[]]))
 
     assert restic.snapshots(lock=False) == ()
-    assert launcher.commands == [["--no-lock", "snapshots"]]
+    assert launcher.commands == [["--no-lock", "--no-cache", "snapshots"]]
 
 
 # -------------------------------------------------------- the operations
