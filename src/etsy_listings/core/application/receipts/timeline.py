@@ -14,6 +14,8 @@ from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, as_follow_up_kind
 from etsy_listings.core.conversations.model import CustomRead, Message, Sent
 from etsy_listings.core.follow_ups.history import Fact, HistoryEntry, history
+from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
+from etsy_listings.core.orders.events import tracking_sent_note
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.runs import order_thread
 from etsy_listings.core.orders.store import OrderStore
@@ -73,10 +75,20 @@ def reply_thread_link(workspace: Workspace, found: Receipt) -> str | None:
     return design.link if design else None
 
 
-def _order_entries(workspace: Workspace, found: Receipt) -> list[TimelineEntry]:
+def _order_entries(workspace: Workspace, found: Receipt) -> Iterator[TimelineEntry]:
     if found.order is None:
-        return []
-    return timeline(found.order, OrderLog(OrderStore(workspace).events(found.receipt)))
+        return
+    log = OrderLog(OrderStore(workspace).events(found.receipt))
+    parcels = found.follow_up.parcels if found.follow_up else []
+    urls = {parcel.number: parcel.url for parcel in parcels if parcel.url}
+    links = {
+        tracking_sent_note(t.number, t.carrier): url
+        for t in found.order.tracking
+        if (url := urls.get(t.number) or carrier_tracking_url(t.carrier, t.number))
+    }
+    for entry in timeline(found.order, log):
+        url = links.get(entry.title) if entry.kind == "app" and entry.title else None
+        yield entry.model_copy(update={"title_link": url}) if url else entry
 
 
 def _follow_up_entries(context: _Context) -> Iterator[TimelineEntry]:

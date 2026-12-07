@@ -65,6 +65,7 @@ class TimelineEntry(_Frozen):
     message: str | None = None
     """What the buyer or the seller wrote."""
     title: str | None = None
+    title_link: str | None = None
     detail: str | None = None
     link: str | None = None
     """An agent run's T3 thread: *Open agent session*."""

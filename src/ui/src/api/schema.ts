@@ -10638,6 +10638,8 @@ export interface components {
       time_known: boolean;
       /** Title */
       title?: string | null;
+      /** Title Link */
+      title_link?: string | null;
       /**
        * Versions
        * @default []
