@@ -7,7 +7,7 @@ import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import type { OrderList } from "../api/orders";
 import { NOW, orderRow } from "../test/orders";
-import { listingDetail } from "../test/listings";
+import { listingDetail, listingEtsy } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 
 /** A regular order with its shipped note due. */
@@ -121,6 +121,28 @@ describe("OrdersPage", () => {
     expect(within(needsYou).getByText("#4271402275")).toBeInTheDocument();
     expect(within(group("Waiting")).getByText("#4269902218")).toBeInTheDocument();
     expect(within(group("Done")).getByText("#4268000001")).toBeInTheDocument();
+  });
+
+  it("uses the purchased colour from the listing's variation mockups", async () => {
+    vi.mocked(listingsApi.getListing).mockResolvedValueOnce(
+      listingDetail({
+        etsy: listingEtsy({ variation_images: "folded" }),
+        media: [
+          { template: "cover", colour: "ivory" },
+          { template: "cover", colour: "crimson" },
+          { template: "folded", colour: "crimson" },
+        ],
+      }),
+    );
+    renderPage();
+
+    const row = (await screen.findByText("#4238047463")).closest("tr");
+    await waitFor(() =>
+      expect(row?.querySelector("img")).toHaveAttribute(
+        "src",
+        expect.stringContaining("template=folded&colour=crimson"),
+      ),
+    );
   });
 
   it("shows each row's listing, variant, status, next step and ship-by date", async () => {

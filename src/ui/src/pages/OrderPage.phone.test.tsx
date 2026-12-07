@@ -171,7 +171,9 @@ describe("sending on a phone", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens Printify as on the computer", async () => {
+  it.each(["Android", "iPhone"])("links to Printify on %s", async (platform) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(platform);
+    const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
     const page = orderPage({ status: "on_hold_in_printify" });
     renderOrder({
       ...page,
@@ -180,20 +182,19 @@ describe("sending on a phone", () => {
         next: {
           title: "Approve the order in Printify",
           body: "It is on hold.",
-          primary: { label: "Approve in Printify", does: "printify" },
+          primary: { label: "Approve in Printify", does: "printify", url },
           secondary: [],
           make_anyway: false,
         },
       },
     });
 
-    await userEvent.click(await screen.findByRole("button", { name: "Approve in Printify" }));
-
-    expect(window.open).toHaveBeenCalledWith(
-      "https://printify.com/app/orders",
-      "_blank",
-      "noopener",
-    );
+    const link = await screen.findByRole("link", { name: "Approve in Printify" });
+    const href =
+      platform === "Android"
+        ? `intent://printify.com/app/store/123/orders/1?searchKey=123.4#Intent;scheme=https;package=com.printify.printify;S.browser_fallback_url=${encodeURIComponent(url)};end`
+        : url;
+    expect(link).toHaveAttribute("href", href);
   });
 
   it("links to the Etsy conversation from the timeline drawer", async () => {

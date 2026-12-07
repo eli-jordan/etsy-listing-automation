@@ -198,6 +198,38 @@ describe("a regular order", () => {
     expect(gallery).toHaveBeenCalledWith("accountant-christmas");
   });
 
+  it("prefers the purchased colour to the Etsy cover photo for each item", async () => {
+    vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+      listingDetail({
+        media: [
+          { template: "cover", colour: "ivory" },
+          { template: "folded", colour: "blue-jean" },
+          { template: "folded", colour: "grey" },
+        ],
+      }),
+    );
+    const [base] = followUp().items;
+    if (!base) throw new Error("Expected an item in the order fixture");
+    renderOrder(
+      followUp({
+        items: [
+          { ...base, variant: "Blue Jean · S" },
+          { ...base, variant: "3XL · Grey" },
+        ],
+      }),
+    );
+
+    const items = await screen.findByRole("region", { name: "What they bought" });
+    await waitFor(() =>
+      expect(
+        Array.from(items.querySelectorAll("img"), (image) => image.getAttribute("src")),
+      ).toEqual([
+        expect.stringContaining("template=folded&colour=blue-jean"),
+        expect.stringContaining("template=folded&colour=grey"),
+      ]),
+    );
+  });
+
   it("links separately to the Etsy order and buyer conversation", async () => {
     renderOrder(followUp({ conversation_id: 1489203317 }));
 
