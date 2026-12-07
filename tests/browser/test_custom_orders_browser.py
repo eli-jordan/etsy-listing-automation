@@ -16,6 +16,7 @@ from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
+from tests.support.mobile import swipe
 from tests.support.orders import BOARD, seed_custom_orders, use_folded_shirt_photos
 
 pytestmark = pytest.mark.browser
@@ -138,6 +139,48 @@ def test_regular_order_items_have_equal_picture_sizes(
     first, second = sizes
     assert first == second
     assert first[0] == first[1] > 0
+
+
+@pytest.mark.parametrize("receipt", [orders.PICK, 4271555003], ids=["custom", "regular"])
+def test_phone_timeline_opens_with_a_left_swipe_and_closes_with_a_right_swipe(
+    phone_page, calibrator_server: str, workspace_root: Path, receipt: int
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    now = datetime.now(UTC)
+    if receipt != orders.PICK:
+        FollowUpStore(workspace).save(FollowUp(receipt=receipt, ordered_at=now))
+    ConversationStore(workspace).append(
+        receipt,
+        *(
+            Message(
+                message_id=f"swipe-{i}",
+                sender="buyer",
+                text=f"Message {i}",
+                at=now,
+                recorded_at=now,
+            )
+            for i in range(24)
+        ),
+    )
+    page = phone_page
+    page.goto(f"{calibrator_server}/orders/{receipt}")
+    trigger = page.get_by_role("button", name="Timeline")
+    trigger.wait_for()
+
+    swipe(page, (325, 290), (65, 290))
+    timeline = page.get_by_role("dialog", name="Timeline")
+    timeline.wait_for(timeout=5000)
+    timeline.evaluate("panel => Promise.all(panel.getAnimations().map(a => a.finished))")
+
+    scroller = timeline.get_by_test_id("timeline-scroll")
+    initial = scroller.evaluate("scroll => scroll.scrollTop")
+    assert initial > 0
+    swipe(page, (145, 370), (145, 575))
+    assert scroller.evaluate("scroll => scroll.scrollTop") < initial
+
+    swipe(page, (80, 390), (330, 390))
+    timeline.wait_for(state="detached", timeout=5000)
+    assert trigger.evaluate("button => button === document.activeElement")
 
 
 SHOTS = {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import type { FollowUpRow } from "../api/followUps";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
@@ -31,6 +31,7 @@ function CustomOrder({
 }) {
   const { page, error, refusal, act, reload } = useOrderPage(receipt);
   const [tool, setTool] = useState<Tool | null>(null);
+  const orderPage = useRef<HTMLDivElement>(null);
   const phone = useIsPhone();
   const sideways = useIsPhoneLandscape();
   const upright = phone && !sideways;
@@ -62,12 +63,15 @@ function CustomOrder({
   );
   const timeline = <TimelinePanel page={page} act={act} />;
   return (
-    <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>
+    <div ref={orderPage} className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
         <OrderHead page={page} status={followed} />
         {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
         {upright && (
-          <TimelineDrawer count={page.entries.filter((e) => !e.hidden).length}>
+          <TimelineDrawer
+            count={page.entries.filter((e) => !e.hidden).length}
+            orderPage={orderPage}
+          >
             {timeline}
           </TimelineDrawer>
         )}

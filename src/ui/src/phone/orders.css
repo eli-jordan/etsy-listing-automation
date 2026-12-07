@@ -110,11 +110,11 @@
     font-size: 12.5px;
     color: color-mix(in srgb, var(--color-text) 65%, transparent);
   }
-  .ox-page--phone .ox-tl-bar {
+  .ox-page--phone .ox-tl-bar,
+  .ox-drawer__panel .ox-tl-bar {
     flex-wrap: wrap;
     row-gap: 6px;
   }
-  /* Upright, the timeline is a drawer from the right, opened from the head. */
   .ox-tl-open {
     align-self: flex-end;
     gap: var(--space-1);
@@ -155,6 +155,8 @@
     flex: 1;
     min-height: 0;
     border-top: 1px solid var(--color-divider);
+    /* The browser checks touch-action only up to the scroll container. */
+    touch-action: inherit;
   }
   .ox-drawer__close {
     position: absolute;
@@ -179,6 +181,12 @@
   @keyframes ox-drawer-fade {
     from {
       opacity: 0;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ox-drawer,
+    .ox-drawer__panel {
+      animation: none;
     }
   }
   .ox-page--phone .ox-versions {

@@ -1,5 +1,5 @@
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
 import { getListing, listingScenePreviewUrl } from "../../api/listings";
@@ -166,6 +166,7 @@ export function RegularOrder({
   row: FollowUpRow;
   onChange: (row: FollowUpRow) => void;
 }) {
+  const orderPage = useRef<HTMLDivElement>(null);
   const phone = useIsPhone();
   const sideways = useIsPhoneLandscape();
   const upright = phone && !sideways;
@@ -186,11 +187,15 @@ export function RegularOrder({
     />
   );
   return (
-    <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>
+    <div ref={orderPage} className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
         <OrderHeadRow receipt={row.receipt} tone={row.tone} label={row.label} facts={facts} />
         {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
-        {upright && <TimelineDrawer count={entries.length}>{timeline}</TimelineDrawer>}
+        {upright && (
+          <TimelineDrawer count={entries.length} orderPage={orderPage}>
+            {timeline}
+          </TimelineDrawer>
+        )}
       </div>
       {upright ? (
         <div className="ox-column">
