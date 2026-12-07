@@ -94,14 +94,14 @@ def test_the_shop_default_file_is_the_text_and_a_save_writes_it_from_the_package
     )
     order = _order(
         buyer_first_name="Ana",
-        items=[Item(transaction_id=1, title="Rubber Duck Debugging Tee, Programmer Gift")],
+        items=[Item(transaction_id=1, title="Duck&#39;s Debugging Tee, Programmer Gift")],
     )
 
     file = workspace.root / "common-copy" / "follow_up_messages" / "delivered.md"
     assert file.read_text(encoding="utf-8").startswith("---\ntitle: Delivered check-in\n")
     assert (
         draft(workspace, order, "delivered", FollowUpsSettings())
-        == "Hey Ana! How's the Rubber Duck Debugging Tee?"
+        == "Hey Ana! How's the Duck's Debugging Tee?"
     )
     with pytest.raises(MessageFileStaleError):
         save_file(

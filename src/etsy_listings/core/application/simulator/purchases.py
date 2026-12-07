@@ -7,6 +7,7 @@ from __future__ import annotations
 import io
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from html import escape
 from typing import Final, Literal
 
 from PIL import Image, UnidentifiedImageError
@@ -102,7 +103,7 @@ def place(
         transaction = Transaction(
             transaction_id=receipt_id * 10 + 1,
             listing_id=listing.etsy_listing_id,
-            title=listing.title,
+            title=escape(listing.title),
             quantity=1,
             expected_ship_date=int((now + SHIP_WITHIN).timestamp()),
             variations=variations,

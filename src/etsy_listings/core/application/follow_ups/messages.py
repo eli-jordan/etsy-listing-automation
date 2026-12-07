@@ -71,7 +71,7 @@ def preview(workspace: Workspace, text: str) -> Filled:
 
 def product_name(f: FollowUp) -> str | None:
     """The first item's lead title phrase, "and N more" for the rest."""
-    titles = [short_title(item.title) for item in f.items if item.title.strip()]
+    titles = [short_title(title) for item in f.items if (title := item.display_title).strip()]
     if not titles:
         return None
     more = len(f.items) - 1

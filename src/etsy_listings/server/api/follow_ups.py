@@ -357,7 +357,7 @@ def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
         product=product_name(f),
         items=[
             FollowUpItem(
-                title=i.title,
+                title=i.display_title,
                 variant=i.variant,
                 quantity=i.quantity,
                 listing=i.listing,
