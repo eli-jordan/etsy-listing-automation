@@ -160,6 +160,10 @@ class AppNote(EventBody):
     """What the step made, such as the upscaled design and the print file, to look at."""
 
 
+def tracking_sent_note(number: str, carrier: str) -> str:
+    return f"Sent tracking {number} ({carrier}) to Etsy, which emailed the buyer."
+
+
 class Unreadable(EventBody):
     """A line no variant reads: shown as it is, and asked nothing."""
 

@@ -22,7 +22,7 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import BEFORE_ON_HOLD, PrintifyOrderClient
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.orders import Order, OrderStore, Tracking, new_event, transitions
-from etsy_listings.core.orders.events import AppNote, Warned
+from etsy_listings.core.orders.events import AppNote, Warned, tracking_sent_note
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -102,7 +102,7 @@ class _Follow:
                 continue
             tracking = Tracking(number=shipment.number, carrier=carrier)
             order = transitions.shipment(self.store, order.receipt, tracking=tracking, at=self.at)
-            note = f"Sent tracking {shipment.number} ({carrier}) to Etsy, which emailed the buyer."
+            note = tracking_sent_note(shipment.number, carrier)
             self.store.append(order.receipt, new_event(AppNote(note=note), self.at))
         return order
 

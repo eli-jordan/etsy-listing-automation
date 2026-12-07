@@ -52,6 +52,20 @@ function Icon({ entry }: { entry: TimelineEntry }) {
   }
 }
 
+function TimelineTitle({ entry }: { entry: TimelineEntry }) {
+  return (
+    <p className="ox-tl__title">
+      {entry.title_link ? (
+        <a className="ox-link" href={entry.title_link} target="_blank" rel="noreferrer">
+          {entry.title}
+        </a>
+      ) : (
+        entry.title
+      )}
+    </p>
+  );
+}
+
 function TimelineItem({
   entry,
   receipt,
@@ -90,7 +104,7 @@ function TimelineItem({
           {entry.tag && <span className="tag">{entry.tag}</span>}
         </div>
         {entry.message && <p className="ox-tl__msg">{entry.message}</p>}
-        {entry.title && <p className="ox-tl__title">{entry.title}</p>}
+        {entry.title && <TimelineTitle entry={entry} />}
         {entry.detail && <p className="ox-tl__detail">{entry.detail}</p>}
         {entry.link && (
           <a className="ox-link ox-tl__session" href={entry.link} target="_blank" rel="noreferrer">

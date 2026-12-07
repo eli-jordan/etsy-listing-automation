@@ -26,9 +26,18 @@ from etsy_listings.core.application.receipts.timeline import REDACTED, receipt_t
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.conversations import ConversationStore, FollowUpRead, Message
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, Review, SentOrSkipped
-from etsy_listings.core.follow_ups.model import ReadingThread
+from etsy_listings.core.follow_ups.model import Parcel, ReadingThread
 from etsy_listings.core.follow_ups.replies import replies
-from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, Version, transitions
+from etsy_listings.core.orders import (
+    Order,
+    OrderStore,
+    Tracking,
+    Variant,
+    Version,
+    new_event,
+    transitions,
+)
+from etsy_listings.core.orders.events import AppNote
 from etsy_listings.core.orders.presentation import present
 from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
@@ -115,6 +124,30 @@ def _messages(workspace: Workspace) -> list[tuple[str, str | None, str | None]]:
         for e in _timeline(workspace)
         if e.kind in ("buyer_message", "seller_message")
     ]
+
+
+@pytest.mark.parametrize(
+    ("parcel_url", "expected"),
+    [
+        (None, "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400"),
+        (
+            "https://easyordertracking.aftership.com/9400",
+            "https://easyordertracking.aftership.com/9400",
+        ),
+    ],
+)
+def test_a_saved_tracking_note_links_to_its_parcel(
+    workspace: Workspace, parcel_url: str | None, expected: str
+) -> None:
+    store = _custom(workspace)
+    _ship(workspace, store)
+    _follow_up(workspace, parcels=[Parcel(number="9400", carrier="USPS", url=parcel_url)])
+    title = "Sent tracking 9400 (USPS) to Etsy, which emailed the buyer."
+    event = new_event(AppNote(note=title), NOW)
+    store.append(RECEIPT, event)
+
+    [entry] = [entry for entry in _timeline(workspace) if entry.id == event.id]
+    assert (entry.title, entry.title_link) == (title, expected)
 
 
 def test_an_undated_opening_message_stays_before_the_dated_check_in(workspace: Workspace) -> None:

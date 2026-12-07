@@ -151,6 +151,18 @@ afterEach(() => {
 });
 
 describe("a regular order", () => {
+  it("opens the tracking page from the tracking update", async () => {
+    const title = "Sent tracking 9400 (USPS) to Etsy, which emailed the buyer.";
+    const tracking = "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400";
+    renderOrder(
+      followUp({
+        entries: [timelineEntry("app", { title, title_link: tracking }, "2026-12-02T14:00:00Z")],
+      }),
+    );
+
+    expect(await screen.findByRole("link", { name: title })).toHaveAttribute("href", tracking);
+  });
+
   it("keeps the server's message order across date headings", async () => {
     renderOrder(
       followUp({
