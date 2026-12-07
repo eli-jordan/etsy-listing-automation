@@ -1,16 +1,13 @@
 // The hourly check (design.md, *Hourly refresh*). The inbox shows no order numbers, so the
-// check opens each unread conversation in a background tab to read its order and capture it,
-// which clears Etsy's unread mark; it then marks them unread again from the inbox (seller
-// decision 1, spike report). Skipped when the seller had Etsy open in the last hour.
+// check opens conversations in a background tab to read their orders and messages. Opening a
+// thread clears its Etsy unread mark, so the check restores the marks it found.
 import type { CaptureReport, CapturedMessage } from "../api";
 import { REFRESH_HASH, RESTORE_HASH, type Restored } from "../etsy/page";
 import type { Report } from "./send-flow";
 import type { Store } from "./store";
 
 export const INBOX_URL = "https://www.etsy.com/messages";
-const HOUR = 3_600_000;
 const LOCK_MS = 10 * 60_000;
-const MAX_CONVERSATIONS = 10;
 const RESTORE_IDS = "restoreIds";
 
 /** The conversations whose unread marks the check is putting back: the background tab's
@@ -19,8 +16,8 @@ export const restoreIds = async (store: Store) => (await store.get<string[]>(RES
 
 /** What the content script in the background tab reports from each page. */
 export interface TabResults {
-  inbox: { rows: { conversationId: string; unread: boolean }[] };
-  thread: { receipt: number | null; messages: CapturedMessage[] };
+  inbox: { rows: { conversationId: string; unread: boolean }[]; nextPage?: string | null };
+  thread: { receipt: number | null; messages: CapturedMessage[]; historyPending?: boolean };
   restore: Restored;
 }
 
@@ -34,7 +31,9 @@ export interface HourlyDeps {
   };
   /** The tab's next report of this kind; null when it didn't come in time. */
   next<K extends keyof TabResults>(tab: number, kind: K): Promise<TabResults[K] | null>;
-  capture(receipt: number | null, messages: CapturedMessage[], conversation: string | null): Promise<Report>;
+  capture(
+    receipt: number | null, messages: CapturedMessage[], conversation: string | null, historyComplete: boolean,
+  ): Promise<Report>;
   health(report: CaptureReport): Promise<unknown>;
   /** Throws when the app can't take a capture (down, or a build without these routes). */
   ready(): Promise<unknown>;
@@ -42,23 +41,22 @@ export interface HourlyDeps {
   inboxUrl?: string;
 }
 
-export interface HourlyResult {
-  at: number;
-  skipped?: string;
-  unread?: number;
-  opened?: number;
-  replies?: number;
-  restored?: boolean;
+interface InboxScan {
+  unread: number;
+  opened: number;
+  replies: number;
+  restored: boolean;
   error?: string;
 }
 
-export async function runHourly(deps: HourlyDeps, { force }: { force: boolean }): Promise<HourlyResult> {
+export interface HourlyResult extends Partial<InboxScan> {
+  at: number;
+  skipped?: string;
+}
+
+export async function runHourly(deps: HourlyDeps): Promise<HourlyResult> {
   const { store, tabs } = deps;
   const at = deps.now();
-  const lastSeen = (await store.get<number>("lastEtsySeen")) ?? 0;
-  if (!force && at - lastSeen < HOUR) {
-    return finish(store, { at, skipped: "Etsy was open in the last hour" });
-  }
   if (at - ((await store.get<number>("hourlyRunning")) ?? 0) < LOCK_MS) {
     return { at, skipped: "A check is already running" };
   }
@@ -70,8 +68,10 @@ export async function runHourly(deps: HourlyDeps, { force }: { force: boolean })
   await store.set("hourlyRunning", at);
   let tab: number | null = null;
   try {
-    tab = await tabs.open((deps.inboxUrl ?? INBOX_URL) + REFRESH_HASH);
-    return await finish(store, await check(deps, tab, at));
+    const url = deps.inboxUrl ?? INBOX_URL;
+    tab = await tabs.open(url + REFRESH_HASH);
+    const first = await deps.next(tab, "inbox");
+    return await finish(store, await check(deps, tab, at, url, first));
   } catch (error) {
     return finish(store, { at, error: describe(error) });
   } finally {
@@ -80,22 +80,55 @@ export async function runHourly(deps: HourlyDeps, { force }: { force: boolean })
   }
 }
 
-async function check(deps: HourlyDeps, tab: number, at: number): Promise<HourlyResult> {
-  const inbox = await deps.next(tab, "inbox");
-  if (!inbox) throw new Error("The Etsy inbox didn't load: signed out, or Etsy changed its page.");
-  await deps.health({ page: "inbox", messages: 0, conversations: inbox.rows.length });
-  const unread = inbox.rows.filter((row) => row.unread).slice(0, MAX_CONVERSATIONS);
-  const opened: string[] = [];
+async function check(
+  deps: HourlyDeps, tab: number, at: number, url: string, inbox: TabResults["inbox"] | null,
+): Promise<HourlyResult> {
+  const result: InboxScan = { unread: 0, opened: 0, replies: 0, restored: true };
+  const pages = new Set<string>();
+  const seen = new Set<string>();
+  while (url && !pages.has(url)) {
+    if (!inbox) throw new Error("The Etsy inbox didn't load: signed out, or Etsy changed its page.");
+    pages.add(url);
+    await deps.health({ page: "inbox", messages: 0, conversations: inbox.rows.length });
+    const rows = inbox.rows.filter((row) => row.conversationId && !seen.has(row.conversationId));
+    for (const row of rows) seen.add(row.conversationId);
+    const page = await checkPage(deps, tab, url, rows);
+    result.unread += page.unread;
+    result.opened += page.opened;
+    result.replies += page.replies;
+    result.restored = result.restored && page.restored;
+    if (page.error) result.error ??= page.error;
+    url = inbox.nextPage ?? "";
+    if (url && !pages.has(url)) inbox = await visit(deps, tab, url + REFRESH_HASH, "inbox");
+  }
+  return { at, ...result };
+}
+
+async function checkPage(
+  deps: HourlyDeps, tab: number, url: string, rows: TabResults["inbox"]["rows"],
+): Promise<InboxScan> {
+  const unread: string[] = [];
+  let opened = 0;
   let replies = 0;
   let failed: string | undefined;
   let restored = true;
   try {
-    for (const row of unread) {
+    for (const row of rows) {
+      await deps.store.set("hourlyRunning", deps.now());
+      if (row.unread) unread.push(row.conversationId);
       const thread = await visit(deps, tab, `${deps.inboxUrl ?? INBOX_URL}/${row.conversationId}${REFRESH_HASH}`, "thread");
-      opened.push(row.conversationId);
-      if (!thread) continue;
+      opened++;
+      if (!thread) {
+        failed ??= "An Etsy conversation didn't load. Open it on Etsy and try again.";
+        continue;
+      }
       try {
-        const report = await deps.capture(thread.receipt, thread.messages, row.conversationId);
+        const report = await deps.capture(
+          thread.receipt, thread.messages, row.conversationId, thread.historyPending === false,
+        );
+        if (thread.receipt && !report.notCustom && (thread.historyPending || report.historyVerified === false)) {
+          failed ??= `Could not verify the full Etsy conversation for order #${thread.receipt}. The next sync will retry.`;
+        }
         const buyers = new Set(thread.messages.filter((m) => m.sender === "buyer").map((m) => m.id));
         replies += report.recorded.filter((id) => buyers.has(id)).length;
       } catch (error) {
@@ -104,15 +137,15 @@ async function check(deps: HourlyDeps, tab: number, at: number): Promise<HourlyR
     }
   } finally {
     // Opening a conversation cleared its unread mark, so the marks go back whatever failed.
-    if (opened.length) restored = await restore(deps, tab, opened);
+    if (unread.length) restored = await restore(deps, tab, url, unread);
   }
-  const result = { at, unread: unread.length, opened: opened.length, replies, restored };
+  const result = { unread: unread.length, opened, replies, restored };
   return failed ? { ...result, error: failed } : result;
 }
 
-async function restore(deps: HourlyDeps, tab: number, opened: string[]): Promise<boolean> {
+async function restore(deps: HourlyDeps, tab: number, url: string, opened: string[]): Promise<boolean> {
   await deps.store.set(RESTORE_IDS, opened);
-  return Boolean((await visit(deps, tab, (deps.inboxUrl ?? INBOX_URL) + RESTORE_HASH, "restore"))?.ok);
+  return Boolean((await visit(deps, tab, url + RESTORE_HASH, "restore"))?.ok);
 }
 
 function describe(error: unknown): string {

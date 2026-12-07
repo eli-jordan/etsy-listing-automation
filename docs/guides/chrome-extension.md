@@ -37,12 +37,14 @@ click on `chrome://extensions`.
   order's state. When a proof is ready, **Insert proof** attaches the design and the mockup
   and fills the reply box. Read it, edit it if you like, and press Etsy's **Send**. The app
   logs the proof once it appears in the thread.
-- **Replies** are captured when you open a conversation, and by the **hourly check**: if
-  you haven't had Etsy open in the last hour, the extension opens your inbox in a
-  background tab, reads each unread conversation, and marks them unread again.
+- **Buyer and seller messages** are captured when you open a conversation. The **hourly
+  check** opens the inbox in a background tab and checks read and unread conversations.
+  It loads earlier messages through the latest order date Etsy shows and restores the
+  unread marks it found.
 - **The popup** shows the app connection, the last hourly check and what it did,
   **Check now**, **Open app**, and the **App URL** setting (default
-  `http://localhost:8000`).
+  `http://localhost:8000`). If **Check now** reports that older messages were still loading,
+  open that conversation and scroll up. The extension captures messages as Etsy shows them.
 
 ## Trying it without the shop's workspace
 

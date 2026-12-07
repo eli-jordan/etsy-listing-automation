@@ -54,9 +54,18 @@ export function useAssist(receipt: number) {
     return settle(await ask({ type: "captured", receipt, messages: read(), conversation }));
   }, [receipt, settle, read]);
 
-  // Opening the page captures the buyer's latest messages (design.md, *Assist mode*).
   useEffect(() => {
-    void threadLoaded(document).then(capture);
+    let active = true;
+    let stop: (() => void) | undefined;
+    void threadLoaded(document).then(() => {
+      if (!active) return;
+      stop = watchThread(document, () => void capture());
+      void capture();
+    });
+    return () => {
+      active = false;
+      stop?.();
+    };
   }, [capture]);
 
   // Etsy's page can't load the app's http://localhost images, so they come as data URLs.
@@ -69,12 +78,6 @@ export function useAssist(receipt: number) {
       else setError(reply.error);
     });
   }, [receipt, attachments]);
-
-  // After an insert, a new message in the thread is the seller's Send.
-  useEffect(() => {
-    if (!inserted) return;
-    return watchThread(document, () => void capture());
-  }, [inserted, capture]);
 
   async function insert(order: ExtensionOrder) {
     setBusy(true);

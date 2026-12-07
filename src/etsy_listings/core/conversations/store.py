@@ -12,7 +12,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 
-from etsy_listings.core.conversations.conversation import Conversation
+from etsy_listings.core.conversations.conversation import Conversation, merge_message_order
 from etsy_listings.core.conversations.model import (
     ENTRY,
     CustomRead,
@@ -21,6 +21,7 @@ from etsy_listings.core.conversations.model import (
     Message,
     Redacted,
     Sent,
+    ThreadOrder,
 )
 from etsy_listings.core.workspace import jsonl, locks
 from etsy_listings.core.workspace.workspace import Workspace
@@ -77,6 +78,50 @@ class ConversationStore:
                 (ENTRY.dump_json(e, by_alias=True) for e in (*emptied, marker)),
             )
             return True
+
+    def observe(self, receipt: int, observation: ThreadOrder) -> Conversation:
+        with self.lock(receipt):
+            before = self.load(receipt)
+            previous = before.thread_order
+            order = _merge_observation(before, observation)
+            if previous is not None and _thread_state(previous) == _thread_state(order):
+                return before
+            jsonl.append_lines(
+                self.workspace.conversation_file(receipt), (ENTRY.dump_json(order, by_alias=True),)
+            )
+            return Conversation([*before.entries, order])
+
+
+def _thread_state(order: ThreadOrder) -> tuple[object, ...]:
+    return order.conversation_id, order.message_ids, order.times, order.verified
+
+
+def _merge_observation(before: Conversation, observation: ThreadOrder) -> ThreadOrder:
+    known = [message.message_id for message in before.messages() if not message.at_checkout]
+    known_ids = set(known)
+    ids = [message_id for message_id in observation.message_ids if message_id in known_ids]
+    previous = before.thread_order
+    times = dict(previous.times) if previous else {}
+    for message_id in ids:
+        sent_at = observation.times[message_id]
+        if sent_at is not None or message_id not in times:
+            times[message_id] = sent_at
+    message_ids = merge_message_order(known, ids)
+    was_verified = (
+        previous is not None
+        and previous.verified
+        and observation.conversation_id in (None, previous.conversation_id)
+        and message_ids == previous.message_ids
+    )
+    return observation.model_copy(
+        update={
+            "conversation_id": observation.conversation_id
+            or (previous and previous.conversation_id),
+            "message_ids": message_ids,
+            "times": times,
+            "verified": (observation.verified and known_ids <= set(ids)) or was_verified,
+        }
+    )
 
 
 def _new(before: Conversation, entries: tuple[Entry, ...]) -> list[Entry]:

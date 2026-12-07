@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Final
 
 from etsy_listings.core.application.orders.buyer_replies import reading_of
@@ -54,9 +55,10 @@ def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry
         else frozenset(),
         designs_deleted=found.order is not None and found.order.buyer_data_deleted_at is not None,
     )
-    entries = [*_order_entries(workspace, found), *_follow_up_entries(context)]
-    entries += _conversation_entries(context)
-    return sorted(entries, key=lambda e: e.at)
+    events = [*_order_entries(workspace, found), *_follow_up_entries(context)]
+    entries = [(event.at, event) for event in events]
+    entries.extend(_conversation_entries(context))
+    return [entry for _, entry in sorted(entries, key=lambda pair: pair[0])]
 
 
 def reply_thread_link(workspace: Workspace, found: Receipt) -> str | None:
@@ -100,12 +102,34 @@ def _fact(fact: HistoryEntry, buyer: str) -> TimelineEntry:
     return TimelineEntry.model_validate(shown)
 
 
-def _conversation_entries(context: _Context) -> list[TimelineEntry]:
+def _conversation_entries(context: _Context) -> Iterator[tuple[datetime, TimelineEntry]]:
     conversation = context.found.conversation
-    shown = [_message(m, context) for m in conversation.messages()]
-    shown += [_unmatched(s, context) for s in conversation.unmatched_sends()]
-    shown += [_rerun(r) for r in conversation.custom_readings() if r.by == "seller" and r.note]
-    return shown
+    yield from _message_entries(context)
+    for send in conversation.unmatched_sends():
+        yield send.at, _unmatched(send, context)
+    for reading in conversation.custom_readings():
+        if reading.by == "seller" and reading.note:
+            yield reading.at, _rerun(reading)
+
+
+def _message_entries(context: _Context) -> Iterator[tuple[datetime, TimelineEntry]]:
+    found = context.found
+    conversation = found.conversation
+    messages = conversation.messages()
+    if conversation.thread_order is None:
+        yield from ((message.at, _message(message, context)) for message in messages)
+        return
+    record = found.order or found.follow_up
+    assert record is not None
+    times = [conversation.message_time(message) for message in messages]
+    first_known = next((at for at in times if at is not None), record.ordered_at)
+    position = min(record.ordered_at, first_known)
+    for message, at in zip(messages, times, strict=True):
+        position = max(position, at) if at is not None else position
+        shown = _message(message, context).model_copy(
+            update={"at": at or position, "time_known": at is not None}
+        )
+        yield position, shown
 
 
 def _message(m: Message, context: _Context) -> TimelineEntry:
@@ -133,7 +157,7 @@ def _buyer(m: Message, context: _Context) -> TimelineEntry:
     }
     if custom is not None:
         shown["reading"] = BuyerReading(classification=custom.classification, action=custom.action)
-    if followed is not None:
+    if followed is not None and m.message_id in context.replies:
         shown |= {"reply_reading": followed.value, "detail": followed.note}
     if m.message_id in context.replies and context.thread_link:
         shown["link"] = context.thread_link

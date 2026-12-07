@@ -46,6 +46,7 @@ export function timelineEntry(
   return {
     id: overrides.id ?? `${kind}-${at}`,
     at,
+    time_known: true,
     kind,
     who: "App",
     icon: "app",

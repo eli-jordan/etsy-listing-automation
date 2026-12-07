@@ -345,14 +345,13 @@ and Local Network Access.
   id. *Insert proof* sets the proof images on the reply box's file input and
   fills the message text; the seller presses Send. The tray shows the filled
   message before *Insert*, so the seller reads it before it lands in the reply box. Etsy uploads an attachment as soon as it is
-  attached, before Send. Opening the page captures the buyer's latest messages
-  and posts them to the app, deduplicated by message id.
-- **Hourly refresh.** If no Etsy tab has been opened in the last hour, the
-  extension opens the Etsy inbox in a background tab. The inbox shows no order
-  numbers, so it opens each unread conversation to find its order, captures new
-  buyer messages from custom orders, and then marks the conversation unread
-  again from the inbox (ticking each row and pressing Etsy's bulk *Mark Unread*
-  button), so the seller's inbox looks untouched. When Chrome is closed, updates wait.
+  attached, before Send. Opening a conversation and loading older messages
+  captures both sides of the thread. The app deduplicates by message id.
+- **Hourly refresh.** The extension opens the Etsy inbox in a background tab.
+  It follows inbox pages and opens read and unread conversations to find the order
+  shown on each thread. It loads correspondence back through the date of that
+  latest order and restores any unread marks it found. **Check now** runs the
+  same scan on demand. When Chrome is closed, updates wait.
 
 Sending always stays a seller click. Background capture reads pages the seller
 is signed in to, which is closer to a seller tool than to an unattended bot;

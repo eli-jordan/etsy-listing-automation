@@ -4908,6 +4908,8 @@ export interface components {
       classify_run: string | null;
       /** Duplicates */
       duplicates: string[];
+      /** History Verified */
+      history_verified?: boolean | null;
       /** Recorded */
       recorded: string[];
     };
@@ -4938,6 +4940,12 @@ export interface components {
        *     Sell on Etsy app.
        */
       conversation_id?: number | null;
+      /**
+       * History Complete
+       * @description The extension reached the order date or the beginning of the conversation.
+       * @default false
+       */
+      history_complete: boolean;
       /** Messages */
       messages: components["schemas"]["CapturedMessage"][];
       /**
@@ -10589,6 +10597,11 @@ export interface components {
       reply_reading?: ("happy" | "unhappy" | "question" | "unclear") | null;
       /** Tag */
       tag?: string | null;
+      /**
+       * Time Known
+       * @default true
+       */
+      time_known: boolean;
       /** Title */
       title?: string | null;
       /**

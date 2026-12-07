@@ -27,6 +27,7 @@ from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.conversations import ConversationStore, FollowUpRead, Message
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, Review, SentOrSkipped
 from etsy_listings.core.follow_ups.model import ReadingThread
+from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, Version, transitions
 from etsy_listings.core.orders.presentation import present
 from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry
@@ -96,7 +97,7 @@ def _follow_up(workspace: Workspace, **fields: object) -> FollowUp:
     return found
 
 
-def _said(message_id: str, text: str, sender: str, at: datetime) -> CapturedMessage:
+def _said(message_id: str, text: str, sender: str, at: datetime | None) -> CapturedMessage:
     return CapturedMessage.model_validate(
         {"id": message_id, "sender": sender, "text": text, "at": at}
     )
@@ -114,6 +115,113 @@ def _messages(workspace: Workspace) -> list[tuple[str, str | None, str | None]]:
         for e in _timeline(workspace)
         if e.kind in ("buyer_message", "seller_message")
     ]
+
+
+def test_an_undated_opening_message_stays_before_the_dated_check_in(workspace: Workspace) -> None:
+    _follow_up(workspace)
+    check_in = NOW - timedelta(days=2)
+    reports.record_sent(
+        workspace,
+        SentReport(
+            receipt=RECEIPT, message_id="s1", kind="delivered", text="Did it arrive?", at=check_in
+        ),
+        now=NOW,
+    )
+    captured = [
+        _said("m1", "Thanks!", "buyer", None),
+        _said("s1", "Did it arrive?", "seller", check_in),
+    ]
+
+    reports.record_captured(workspace, RECEIPT, captured, NoRuns(), at=NOW)
+
+    assert _messages(workspace) == [
+        ("buyer_message", "Thanks!", None),
+        ("seller_message", "Did it arrive?", "Check-in"),
+    ]
+    assert not FollowUpStore(workspace).require(RECEIPT).replies
+
+
+def test_a_late_capture_inserts_older_messages_and_keeps_the_etsy_sequence(
+    workspace: Workspace,
+) -> None:
+    _follow_up(workspace)
+    shipped = _said("shipped", "On its way", "seller", NOW - timedelta(days=4))
+    delivered = _said("delivered", "Did it arrive?", "seller", NOW - timedelta(days=1))
+    thanks = _said("early", "Thanks!", "buyer", None)
+    later = _said("late", "It fits", "buyer", None)
+    reports.record_captured(workspace, RECEIPT, [shipped, delivered, later], NoRuns(), at=NOW)
+
+    for _ in range(2):
+        reports.record_captured(workspace, RECEIPT, [thanks, shipped], NoRuns(), at=NOW)
+
+    correspondence = [entry for entry in _timeline(workspace) if entry.message]
+    assert [entry.id for entry in correspondence] == ["early", "shipped", "delivered", "late"]
+    assert [entry.time_known for entry in correspondence] == [False, True, True, False]
+
+
+def test_backfill_repairs_a_reply_assigned_to_the_wrong_side_of_the_check_in(
+    workspace: Workspace,
+) -> None:
+    _follow_up(workspace, replies=[ReplyTurn(message_id="early")], handled_at=NOW)
+    sent = NOW - timedelta(days=1)
+    reports.record_sent(
+        workspace,
+        SentReport(
+            receipt=RECEIPT, message_id="s1", kind="delivered", text="Did it arrive?", at=sent
+        ),
+        now=sent,
+    )
+    observed = [
+        _said("early", "Thanks for shipping", "buyer", None),
+        _said("s1", "Did it arrive?", "seller", sent),
+        _said("late", "It fits!", "buyer", None),
+    ]
+
+    result = reports.record_captured(
+        workspace, RECEIPT, observed, NoRuns(), at=NOW, history_complete=True
+    )
+
+    assert result is not None
+    assert result.history_verified is True
+    follow_up = FollowUpStore(workspace).require(RECEIPT)
+    assert [turn.message_id for turn in follow_up.replies] == ["late"]
+    assert follow_up.handled_at is None
+
+
+def test_a_capture_without_overlap_cannot_verify_saved_history(workspace: Workspace) -> None:
+    _follow_up(workspace)
+    original = _said("m1", "The first message", "buyer", ORDERED)
+    later = _said("m2", "A later message", "buyer", NOW)
+    reports.record_captured(workspace, RECEIPT, [original], NoRuns(), at=NOW)
+
+    result = reports.record_captured(
+        workspace, RECEIPT, [later], NoRuns(), at=NOW, history_complete=True
+    )
+
+    assert result is not None
+    assert result.history_verified is False
+    assert [entry.id for entry in _timeline(workspace) if entry.message] == ["m1", "m2"]
+
+
+def test_a_backfilled_check_in_reply_does_not_replace_the_latest_reply(
+    workspace: Workspace,
+) -> None:
+    _follow_up(workspace)
+    sent = NOW - timedelta(days=1)
+    check_in = _said("s1", "Did it arrive?", "seller", sent)
+    reports.record_sent(
+        workspace,
+        SentReport(receipt=RECEIPT, message_id="s1", kind="delivered", text=check_in.text, at=sent),
+        now=sent,
+    )
+    late = _said("late", "It shrank after the wash", "buyer", None)
+    early = _said("early", "It arrived", "buyer", None)
+    reports.record_captured(workspace, RECEIPT, [check_in, late], NoRuns(), at=NOW)
+    reports.record_captured(workspace, RECEIPT, [check_in, early, late], NoRuns(), at=NOW)
+
+    follow_up = FollowUpStore(workspace).require(RECEIPT)
+    conversation = ConversationStore(workspace).load(RECEIPT)
+    assert [reply.message_id for reply in replies(follow_up, conversation)] == ["early", "late"]
 
 
 def test_a_custom_order_shows_its_log_and_its_conversation_in_time_order(

@@ -58,6 +58,7 @@ class TimelineEntry(_Frozen):
     """The event's or the conversation entry's id; a message's is its ``message_id``, which
     *Not right?* names it by."""
     at: datetime
+    time_known: bool = True
     kind: EntryKind
     who: str
     icon: Icon

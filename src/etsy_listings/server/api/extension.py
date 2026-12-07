@@ -170,6 +170,7 @@ def capture_messages(request: Request, body: CapturedMessages) -> Captured:
         QueuedReplyRuns(workspace),
         at=_now(),
         conversation_id=body.conversation_id,
+        history_complete=body.history_complete,
     )
     if captured is None:
         raise HTTPException(status_code=404, detail=_NO_RECORD)

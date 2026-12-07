@@ -237,6 +237,7 @@ def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
         "recorded": [],
         "duplicates": ["13021991552"],
         "classify_run": None,
+        "history_verified": False,
         "attachments": [],
     }
     messages = _conversation(store).buyer_messages()
