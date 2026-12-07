@@ -1,10 +1,11 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
+import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { Link } from "react-router-dom";
-import type { ReactNode } from "react";
 import type { OrderPage, OrderTone, Stage } from "../../api/orders";
 import { OrderStatusTag } from "./OrderStatusTag";
+import { etsyOrderUrl } from "./links";
 import { buyerName, monthDay } from "./orderText";
 
 /** `status` overrides the order's own once follow-ups have it. */
@@ -39,13 +40,11 @@ export function OrderHeadRow({
   tone,
   label,
   facts,
-  children,
 }: {
   receipt: number;
   tone: OrderTone;
   label: string;
   facts: string[];
-  children?: ReactNode;
 }) {
   return (
     <div className="ox-headrow">
@@ -57,7 +56,11 @@ export function OrderHeadRow({
         <h1 className="page-head__title co-num">#{receipt}</h1>
         <OrderStatusTag tone={tone} label={label} />
         <span className="page-head__meta">{facts.join(" · ")}</span>
-        {children}
+        <div className="page-head__actions">
+          <a className="ox-link" href={etsyOrderUrl(receipt)} target="_blank" rel="noreferrer">
+            <ArrowSquareOutIcon aria-hidden="true" /> Open order on Etsy
+          </a>
+        </div>
       </div>
     </div>
   );

@@ -9939,6 +9939,17 @@
             "title": "Colour Slug",
             "type": "string"
           },
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
           "editor": {
             "$ref": "#/components/schemas/DesignEditorFacts"
           },

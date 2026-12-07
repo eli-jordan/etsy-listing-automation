@@ -1,17 +1,46 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
-import { listingDesignThumbnailUrl } from "../../api/listings";
+import { getListing, listingScenePreviewUrl } from "../../api/listings";
+import { mediaKind, pictureFor } from "../../media";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
 import { FollowUpNext } from "../followUps/FollowUpNext";
 import { Timeline } from "./Timeline";
 import { TimelineDrawer } from "./TimelineDrawer";
 import { who } from "../followUps/followUpText";
-import { etsyOrderUrl } from "./links";
 import { OrderHeadRow, PhoneSteps, Stepper } from "./OrderHead";
 import { monthDay } from "./orderText";
+
+function useGalleryImage(listing: string | null) {
+  const [resolved, setResolved] = useState<{ listing: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!listing) return;
+    let active = true;
+    void getListing(listing)
+      .then((detail) => {
+        const cover = detail.media.find((entry) => mediaKind(entry) === "image");
+        if (!active || cover === undefined) return;
+        const version = detail.modified_at ?? detail.design_content_hash ?? "";
+        const url =
+          typeof cover === "string"
+            ? pictureFor(cover, null, "full", listing)
+            : listingScenePreviewUrl(
+                listing,
+                cover.template,
+                cover.colour ?? null,
+                version,
+                "editor",
+              );
+        setResolved({ listing, url });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [listing]);
+  return resolved?.listing === listing ? resolved.url : null;
+}
 
 export function ItemPicture({
   listing,
@@ -22,10 +51,18 @@ export function ItemPicture({
   imageUrl: string | null | undefined;
   className: string;
 }) {
-  const source = imageUrl ?? (listing ? listingDesignThumbnailUrl(listing) : null);
-  const [failed, setFailed] = useState<string | null>(null);
-  return source && failed !== source ? (
-    <img className={className} src={source} alt="" onError={() => setFailed(source)} />
+  const [failed, setFailed] = useState<string[]>([]);
+  const remote = imageUrl && !failed.includes(imageUrl) ? imageUrl : null;
+  const gallery = useGalleryImage(remote ? null : listing);
+  const source = remote ?? gallery;
+  return source && !failed.includes(source) ? (
+    <img
+      className={className}
+      src={source}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed((previous) => [...previous, source])}
+    />
   ) : (
     <span className={`${className} fu-picture--none`} aria-hidden="true">
       <TShirtIcon />
@@ -151,23 +188,18 @@ export function RegularOrder({
   const orderFacts = <OrderFacts row={row} />;
   const next = <FollowUpNext row={row} phone={phone} onChange={onChange} />;
   const entries = row.entries;
-  const timeline = <Timeline entries={entries} receipt={row.receipt} act={null} />;
+  const timeline = (
+    <Timeline
+      entries={entries}
+      receipt={row.receipt}
+      conversationId={row.conversation_id}
+      act={null}
+    />
+  );
   return (
     <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
-        <OrderHeadRow receipt={row.receipt} tone={row.tone} label={row.label} facts={facts}>
-          <div className="page-head__actions">
-            <a
-              className="ox-link"
-              href={etsyOrderUrl(row.receipt)}
-              target="_blank"
-              rel="noreferrer"
-              title="Open the order on Etsy"
-            >
-              <ArrowSquareOutIcon aria-hidden="true" /> Etsy
-            </a>
-          </div>
-        </OrderHeadRow>
+        <OrderHeadRow receipt={row.receipt} tone={row.tone} label={row.label} facts={facts} />
         {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
         {upright && <TimelineDrawer count={entries.length}>{timeline}</TimelineDrawer>}
       </div>

@@ -1,6 +1,6 @@
 import { currentEtsyUrl, ETSY_URL } from "../../api/appConfig";
 import type { FollowUpKind } from "../../api/followUps";
-import { etsyOrderUrl } from "../orders/links";
+import { etsyConversationUrl, etsyOrderUrl } from "../orders/links";
 
 export function openOnEtsy(
   receipt: number,
@@ -14,8 +14,7 @@ export function openOnEtsy(
 }
 
 export function etsyAppUrl(conversationId: number | null): string {
+  if (conversationId !== null) return etsyConversationUrl(conversationId);
   const base = currentEtsyUrl();
-  const folder = base === ETSY_URL ? "/all" : "";
-  const path = conversationId ? `/${conversationId}` : folder;
-  return `${base}/messages${path}`;
+  return `${base}/messages${base === ETSY_URL ? "/all" : ""}`;
 }

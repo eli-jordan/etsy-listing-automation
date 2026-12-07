@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.conversations import ConversationStore, Message
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -82,6 +83,35 @@ def test_at_800_px_the_orders_table_wraps_its_cells_instead_of_overlapping(
         "cells => cells.filter(c => c.scrollWidth > c.clientWidth).map(c => c.textContent)"
     )
     assert overflowing == []
+
+
+@pytest.mark.parametrize("message_count", [0, 30])
+def test_order_timeline_starts_at_the_top_until_messages_overflow(
+    page, calibrator_server: str, workspace_root: Path, message_count: int
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    receipt = 4271555001
+    now = datetime.now(UTC)
+    FollowUpStore(workspace).save(FollowUp(receipt=receipt, ordered_at=now))
+    messages = [
+        Message(message_id=f"m{i}", sender="buyer", text=f"Message {i}", at=now, recorded_at=now)
+        for i in range(message_count)
+    ]
+    ConversationStore(workspace).append(receipt, *messages)
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"{calibrator_server}/orders/{receipt}")
+    newest = f"Message {message_count - 1}" if message_count else "Ordered"
+    scroller = page.get_by_test_id("timeline-scroll")
+    scroller.get_by_text(newest, exact=True).wait_for()
+
+    assert scroller.evaluate("e => e.scrollTop === e.scrollHeight - e.clientHeight")
+    if message_count:
+        assert scroller.evaluate("e => e.scrollTop > 0")
+    else:
+        assert scroller.evaluate(
+            """e => e.querySelector('.ox-tl__item').getBoundingClientRect().top
+                    < e.getBoundingClientRect().top + 80"""
+        )
 
 
 SHOTS = {

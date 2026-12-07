@@ -151,9 +151,11 @@ export function listingScenePreviewUrl(
   template: string,
   colour: string | null,
   cacheKey: string,
+  scale: "editor" | "full" = "full",
 ): string {
   const params = new URLSearchParams({ template });
   if (colour) params.set("colour", colour);
+  if (scale === "editor") params.set("scale", scale);
   params.set("v", cacheKey);
   return `/api/listings/${encodeURIComponent(listing)}/scene-preview?${params.toString()}`;
 }

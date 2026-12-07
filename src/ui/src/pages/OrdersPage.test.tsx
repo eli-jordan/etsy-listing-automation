@@ -3,9 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
+import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import type { OrderList } from "../api/orders";
 import { NOW, orderRow } from "../test/orders";
+import { listingDetail } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
 
 /** A regular order with its shipped note due. */
@@ -88,6 +90,9 @@ function group(name: string) {
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "listOrders").mockResolvedValue(LIST);
+  vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+    listingDetail({ media: ["common-media/cover.png"] }),
+  );
 });
 
 afterEach(() => {
@@ -195,9 +200,11 @@ describe("OrdersPage", () => {
     const regular = screen.getByText("#4238047463").closest("tr") as HTMLElement;
     expect(within(custom).getByText("Custom")).toBeInTheDocument();
     expect(within(regular).getByText("Regular")).toBeInTheDocument();
-    expect(regular.querySelector("img")).toHaveAttribute(
-      "src",
-      "/api/listing-designs/accountant-christmas/thumbnail",
+    await waitFor(() =>
+      expect(regular.querySelector("img")).toHaveAttribute(
+        "src",
+        "/api/common-media/cover.png/file",
+      ),
     );
   });
 

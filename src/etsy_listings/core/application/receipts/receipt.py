@@ -53,6 +53,13 @@ class Receipt:
         record = self.order or self.follow_up
         return record.buyer_first_name if record else None
 
+    @property
+    def conversation_id(self) -> int | None:
+        if self.follow_up and self.follow_up.conversation_id is not None:
+            return self.follow_up.conversation_id
+        thread = self.conversation.thread_order
+        return thread.conversation_id if thread else None
+
 
 def is_custom(workspace: Workspace, receipt: int) -> bool:
     return OrderStore(workspace).load(receipt) is not None

@@ -4,8 +4,10 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
 import type { FollowUpRow, FollowUpStep } from "../api/followUps";
+import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import type { Stage } from "../api/orders";
+import { listingDetail } from "../test/listings";
 import { NOW, orderPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 import { OrderPage } from "./OrderPage";
@@ -151,6 +153,43 @@ afterEach(() => {
 });
 
 describe("a regular order", () => {
+  it("shows the first workspace listing image when there is no Etsy photo", async () => {
+    const gallery = vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+      listingDetail({
+        media: ["./intro.mp4", { template: "cover", colour: "white" }, "./second.png"],
+      }),
+    );
+    renderOrder(
+      followUp({
+        items: [{ title: "Shirt", variant: "White", quantity: 1, listing: "accountant-christmas" }],
+      }),
+    );
+
+    const item = await screen.findByRole("region", { name: "What they bought" });
+    await waitFor(() =>
+      expect(item.querySelector("img")).toHaveAttribute(
+        "src",
+        expect.stringContaining(
+          "/api/listings/accountant-christmas/scene-preview?template=cover&colour=white",
+        ),
+      ),
+    );
+    expect(gallery).toHaveBeenCalledWith("accountant-christmas");
+  });
+
+  it("links separately to the Etsy order and buyer conversation", async () => {
+    renderOrder(followUp({ conversation_id: 1489203317 }));
+
+    expect(await screen.findByRole("link", { name: "Open order on Etsy" })).toHaveAttribute(
+      "href",
+      `https://www.etsy.com/your/orders/sold?order_id=${RECEIPT}`,
+    );
+    expect(screen.getByRole("link", { name: "Open conversation on Etsy" })).toHaveAttribute(
+      "href",
+      "https://www.etsy.com/messages/1489203317",
+    );
+  });
+
   it("opens the tracking page from the tracking update", async () => {
     const title = "Sent tracking 9400 (USPS) to Etsy, which emailed the buyer.";
     const tracking = "https://tools.usps.com/go/TrackConfirmAction?tLabels=9400";
