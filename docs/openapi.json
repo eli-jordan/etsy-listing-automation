@@ -16261,6 +16261,17 @@
             ],
             "title": "Title"
           },
+          "title_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title Link"
+          },
           "versions": {
             "default": [],
             "items": {
