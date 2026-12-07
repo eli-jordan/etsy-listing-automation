@@ -112,8 +112,8 @@ the reply to its thread. The seller's reading always wins.
 ## Testing in the simulator
 
 `etsy-listings simulator` drives every order through these states without the real shop. A
-purchase can be a stock listing (Printify gets the order in production, as its Etsy sync
-would) or a custom one, whose design can be skipped: a stand-in proof is approved at once, so
+purchase can be a stock listing (Printify imports the order on hold for manual approval)
+or a custom one, whose design can be skipped: a stand-in proof is approved at once, so
 the real print-file job and the fake Printify take it on with no design run or credits. The
 conversation's *Printify and Etsy* card then offers what can happen next: **Approve in
 Printify**, **Ship**, **Deliver**, **Leave a review**, **Cancel on Etsy**, and **Skip** the
