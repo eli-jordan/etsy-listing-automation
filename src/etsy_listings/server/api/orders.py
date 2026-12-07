@@ -150,6 +150,8 @@ class OrderPage(BaseModel):
     (oldest first) and the order's design runs (oldest first)."""
 
     order: Order
+    conversation_id: int | None = None
+    """The buyer's Etsy conversation, once the extension has read it."""
     questions: list[OrderQuestion]
     """The listing's questions now; empty once the listing is gone."""
     listing_mockup: ProofMockup | None
@@ -476,6 +478,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
     presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
     return OrderPage(
         order=order,
+        conversation_id=found.conversation_id,
         questions=[
             OrderQuestion(id=q.id, type=q.type, label=q.label)
             for q in (custom.questions if custom else [])

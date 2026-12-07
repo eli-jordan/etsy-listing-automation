@@ -744,13 +744,14 @@ describe("the timeline", () => {
     );
   });
 
-  it("opens the order on Etsy from its bar", async () => {
+  it("links to the Etsy order when the conversation is unknown", async () => {
     renderOrder();
 
-    expect(await screen.findByRole("link", { name: "Etsy" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Open order on Etsy" })).toHaveAttribute(
       "href",
       "https://www.etsy.com/your/orders/sold?order_id=4271093384",
     );
+    expect(screen.queryByRole("link", { name: "Open conversation on Etsy" })).toBeNull();
   });
 });
 

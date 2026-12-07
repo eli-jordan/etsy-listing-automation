@@ -444,12 +444,18 @@ def test_a_stuck_run_is_stopped_at_its_timeout(
 ) -> None:
     _design_runs(workspace.root, timeout_minutes=20)
     clock = Clock()
-    queue = _queue(DesignAgent(workspace, {"photo-check": lambda _run: turn_busy()}), clock=clock)
+    polled = threading.Event()
+
+    def busy_turn(_run: str) -> Turn:
+        polled.set()
+        return turn_busy()
+
+    queue = _queue(DesignAgent(workspace, {"photo-check": busy_turn}), clock=clock)
     started.append(queue)
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
 
     queue.tick()
-    _until_sent(workspace)
+    assert polled.wait(timeout=10)
     clock.now += 19 * 60
     assert not queue.wait(timeout=0.3)
     clock.now += 60

@@ -14,7 +14,8 @@ import {
 } from "../../api/orders";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ReplyReading } from "../followUps/ReplyReading";
-import { etsyOrderUrl } from "./links";
+import { useAppConfig } from "../../api/appConfig";
+import { etsyConversationUrl } from "./links";
 import { dayHeading, timeOfDay } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
 
@@ -273,7 +274,14 @@ function groupDays(entries: TimelineEntry[]) {
 
 /** A custom order's timeline: the receipt's one timeline, as the server merged it. */
 export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderActions }) {
-  return <Timeline entries={page.entries} receipt={page.order.receipt} act={act} />;
+  return (
+    <Timeline
+      entries={page.entries}
+      receipt={page.order.receipt}
+      conversationId={page.conversation_id}
+      act={act}
+    />
+  );
 }
 
 /** Etsy messages and the app's steps in time order, in their own scroll area that opens at
@@ -281,15 +289,19 @@ export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderAction
 export function Timeline({
   entries,
   receipt,
+  conversationId,
   act,
 }: {
   entries: TimelineEntry[];
   receipt: number;
+  conversationId: number | null | undefined;
   act: OrderActions | null;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [older, setOlder] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const { simulator } = useAppConfig();
+  const thread = conversationId ?? (simulator ? receipt : null);
   const events = entries.filter(
     (e) => !e.hidden && (filter === "all" || (filter === "messages") === isMessage(e)),
   );
@@ -320,15 +332,16 @@ export function Timeline({
             </button>
           ))}
         </div>
-        <a
-          className="ox-link"
-          href={etsyOrderUrl(receipt)}
-          target="_blank"
-          rel="noreferrer"
-          title="Open the order on Etsy"
-        >
-          <ArrowSquareOutIcon aria-hidden="true" /> Etsy
-        </a>
+        {thread !== null && (
+          <a
+            className="ox-link"
+            href={etsyConversationUrl(thread)}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <ArrowSquareOutIcon aria-hidden="true" /> Open conversation on Etsy
+          </a>
+        )}
       </div>
       <div
         className="ox-tl-scroll"

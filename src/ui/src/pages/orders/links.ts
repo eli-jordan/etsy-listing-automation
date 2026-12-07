@@ -13,6 +13,10 @@ export function etsyOrderUrl(receipt: number, message?: MessageKind | null): str
   return message ? `${url}#studio-assist=${message}` : url;
 }
 
+export function etsyConversationUrl(conversation: number): string {
+  return `${currentEtsyUrl()}/messages/${conversation}`;
+}
+
 export const PRINTIFY_ORDERS_URL = "https://printify.com/app/orders";
 
 /** Keyed by the carrier names the app gives Etsy. */

@@ -1,17 +1,46 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
-import { listingDesignThumbnailUrl } from "../../api/listings";
+import { getListing, listingScenePreviewUrl } from "../../api/listings";
+import { mediaKind, pictureFor } from "../../media";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
 import { FollowUpNext } from "../followUps/FollowUpNext";
 import { Timeline } from "./Timeline";
 import { TimelineDrawer } from "./TimelineDrawer";
 import { who } from "../followUps/followUpText";
-import { etsyOrderUrl } from "./links";
 import { OrderHeadRow, PhoneSteps, Stepper } from "./OrderHead";
 import { monthDay } from "./orderText";
+
+function useGalleryImage(listing: string | null) {
+  const [resolved, setResolved] = useState<{ listing: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!listing) return;
+    let active = true;
+    void getListing(listing)
+      .then((detail) => {
+        const cover = detail.media.find((entry) => mediaKind(entry) === "image");
+        if (!active || cover === undefined) return;
+        const version = detail.modified_at ?? detail.design_content_hash ?? "";
+        const url =
+          typeof cover === "string"
+            ? pictureFor(cover, null, "full", listing)
+            : listingScenePreviewUrl(
+                listing,
+                cover.template,
+                cover.colour ?? null,
+                version,
+                "editor",
+              );
+        setResolved({ listing, url });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [listing]);
+  return resolved?.listing === listing ? resolved.url : null;
+}
 
 export function ItemPicture({
   listing,
@@ -22,10 +51,18 @@ export function ItemPicture({
   imageUrl: string | null | undefined;
   className: string;
 }) {
-  const source = imageUrl ?? (listing ? listingDesignThumbnailUrl(listing) : null);
-  const [failed, setFailed] = useState<string | null>(null);
-  return source && failed !== source ? (
-    <img className={className} src={source} alt="" onError={() => setFailed(source)} />
+  const [failed, setFailed] = useState<string[]>([]);
+  const remote = imageUrl && !failed.includes(imageUrl) ? imageUrl : null;
+  const gallery = useGalleryImage(remote ? null : listing);
+  const source = remote ?? gallery;
+  return source && !failed.includes(source) ? (
+    <img
+      className={className}
+      src={source}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed((previous) => [...previous, source])}
+    />
   ) : (
     <span className={`${className} fu-picture--none`} aria-hidden="true">
       <TShirtIcon />
@@ -38,46 +75,35 @@ function variantLine(item: FollowUpRow["items"][number]): string {
 }
 
 function ItemStage({ row }: { row: FollowUpRow }) {
-  const [first, ...more] = row.items;
-  if (!first) return null;
+  if (row.items.length === 0) return null;
   return (
-    <section className="ox-stage fu-stage" aria-label="What they bought">
-      <figure className="ox-stage__fig">
-        <div className="ox-stage__art fu-stage__art">
-          <ItemPicture
-            listing={first.listing}
-            imageUrl={first.listing_image_url}
-            className="fu-stage__img"
-          />
-        </div>
-        <figcaption>
-          {first.listing ? (
-            <Link className="ox-link" to={`/listings/${encodeURIComponent(first.listing)}`}>
-              <strong>{first.title}</strong>
-            </Link>
-          ) : (
-            <strong>{first.title}</strong>
-          )}
-          {variantLine(first) && ` · ${variantLine(first)}`}
-        </figcaption>
-      </figure>
-      {more.length > 0 && (
-        <ul className="fu-items__list" aria-label="Also in this order">
-          {more.map((item, index) => (
+    <section aria-label="What they bought">
+      <ul className="fu-items__list">
+        {row.items.map((item, index) => {
+          const variant = variantLine(item);
+          return (
             <li key={`${item.title}-${index}`} className="fu-item">
-              <ItemPicture
-                listing={item.listing}
-                imageUrl={item.listing_image_url}
-                className="fu-item__picture"
-              />
-              <span className="fu-item__text">
-                {item.title}
-                <span className="co-muted co-small">{variantLine(item)}</span>
-              </span>
+              <figure className="ox-stage__fig">
+                <ItemPicture
+                  listing={item.listing}
+                  imageUrl={item.listing_image_url}
+                  className="fu-item__picture"
+                />
+                <figcaption>
+                  {item.listing ? (
+                    <Link className="ox-link" to={`/listings/${encodeURIComponent(item.listing)}`}>
+                      <strong>{item.title}</strong>
+                    </Link>
+                  ) : (
+                    <strong>{item.title}</strong>
+                  )}
+                  {variant && <span className="fu-item__variant">{variant}</span>}
+                </figcaption>
+              </figure>
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -151,23 +177,18 @@ export function RegularOrder({
   const orderFacts = <OrderFacts row={row} />;
   const next = <FollowUpNext row={row} phone={phone} onChange={onChange} />;
   const entries = row.entries;
-  const timeline = <Timeline entries={entries} receipt={row.receipt} act={null} />;
+  const timeline = (
+    <Timeline
+      entries={entries}
+      receipt={row.receipt}
+      conversationId={row.conversation_id}
+      act={null}
+    />
+  );
   return (
     <div className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
-        <OrderHeadRow receipt={row.receipt} tone={row.tone} label={row.label} facts={facts}>
-          <div className="page-head__actions">
-            <a
-              className="ox-link"
-              href={etsyOrderUrl(row.receipt)}
-              target="_blank"
-              rel="noreferrer"
-              title="Open the order on Etsy"
-            >
-              <ArrowSquareOutIcon aria-hidden="true" /> Etsy
-            </a>
-          </div>
-        </OrderHeadRow>
+        <OrderHeadRow receipt={row.receipt} tone={row.tone} label={row.label} facts={facts} />
         {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
         {upright && <TimelineDrawer count={entries.length}>{timeline}</TimelineDrawer>}
       </div>

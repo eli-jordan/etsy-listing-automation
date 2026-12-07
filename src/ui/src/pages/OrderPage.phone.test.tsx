@@ -196,13 +196,14 @@ describe("sending on a phone", () => {
     );
   });
 
-  it("opens the order on Etsy from the timeline, naming no message for the extension", async () => {
-    renderOrder();
+  it("links to the Etsy conversation from the timeline drawer", async () => {
+    renderOrder(orderPage({}, { conversation_id: 1489203317 }));
 
     await userEvent.click(await screen.findByRole("button", { name: /Timeline/ }));
-    expect(screen.getByRole("link", { name: "Etsy" })).toHaveAttribute(
+    const drawer = screen.getByRole("dialog", { name: "Timeline" });
+    expect(within(drawer).getByRole("link", { name: "Open conversation on Etsy" })).toHaveAttribute(
       "href",
-      "https://www.etsy.com/your/orders/sold?order_id=4271093384",
+      "https://www.etsy.com/messages/1489203317",
     );
   });
 });

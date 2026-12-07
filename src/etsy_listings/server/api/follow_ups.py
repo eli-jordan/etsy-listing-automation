@@ -371,7 +371,7 @@ def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
         delivered_at=f.delivered_at,
         parcels=[FollowUpParcel(number=p.number, carrier=p.carrier, url=p.url) for p in f.parcels],
         custom=found.custom,
-        conversation_id=f.conversation_id,
+        conversation_id=found.conversation_id,
         standing=shown.standing,
         group=shown.group,
         label=shown.label,

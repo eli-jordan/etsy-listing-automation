@@ -7960,6 +7960,8 @@ export interface components {
       change_request: string;
       /** Colour Slug */
       colour_slug: string;
+      /** Conversation Id */
+      conversation_id?: number | null;
       editor: components["schemas"]["DesignEditorFacts"];
       /** Entries */
       entries: components["schemas"]["TimelineEntry"][];
