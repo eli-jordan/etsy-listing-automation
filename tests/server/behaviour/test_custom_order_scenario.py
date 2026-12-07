@@ -29,7 +29,7 @@ from etsy_listings.core.clients.printify import ShippingAddress
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.models import Shop
 from etsy_listings.core.clients.printify.orders import STANDARD_SHIPPING
-from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead, Message
+from etsy_listings.core.conversations import Conversation, ConversationStore
 from etsy_listings.core.garment_shape.facts import COLOUR_PROPERTY, SIZE_PROPERTY
 from etsy_listings.core.imaging.cutout import CANVAS
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
@@ -569,17 +569,12 @@ def _assert_history(events: list[Event]) -> None:
 def _assert_conversation(conversation: Conversation) -> None:
     """The proofs went out and the buyer answered each: the receipt's conversation, not the log,
     keeps both and how each answer read (ADR-0069)."""
-    said = [
-        (e.sender, e.message_id) if isinstance(e, Message) else (e.type, getattr(e, "kind", None))
-        for e in conversation.entries
-        if not isinstance(e, CustomRead)
-    ]
-    assert said == [
-        ("seller", said[0][1]),
-        ("sent", "proof"),
+    first, revised = conversation.sends()
+    assert (first.kind, revised.kind) == ("proof", "revised-proof")
+    assert [(message.sender, message.message_id) for message in conversation.messages()] == [
+        ("seller", first.message_id),
         ("buyer", "13021991552"),
-        ("seller", said[3][1]),
-        ("sent", "revised-proof"),
+        ("seller", revised.message_id),
         ("buyer", "13021991553"),
     ]
     readings = [(r.messages, r.value, r.action) for r in conversation.custom_readings()]
