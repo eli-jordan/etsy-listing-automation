@@ -16,8 +16,8 @@ with follow-ups* (`src/ui/design/scenes/orders-follow-ups/`).
 
 | Group | Holds |
 |---|---|
-| Needs you | A custom order's decision, a follow-up message due now, or a reply the app couldn't read |
-| Waiting | A custom order on the buyer or Printify; a regular order not shipped, on its way, waiting out the check-in delay or waiting for a reply |
+| Needs you | An order awaiting Printify approval, a custom order's decision, a follow-up message due now, or a reply the app couldn't read |
+| Waiting | A custom order on the buyer or Printify, or a regular order awaiting shipment, delivery, its check-in date or a reply |
 | Done | Shipped and closed custom orders, reviewed, review requested, happy, closed (a reply that isn't happy), no reply, cancelled. The latest 8 show; the rest fold away |
 
 A custom order shows its buyer's photo and a *Custom* tag. A regular order shows the first
@@ -32,7 +32,8 @@ page's orders link opens on it).
 
 - A regular order: what was bought (the first Etsy listing image, title, colour and size,
   quantity), the parcel and its tracking, and the delivery on the left, with the follow-up
-  Next card and timeline on the right. The timeline is the custom order's: each message the
+  Next card and timeline on the right. While Printify holds the order for approval, **Approve
+  in Printify** opens the order there. The timeline is the custom order's: each message the
   seller sent in a bubble tagged with its name (*Shipped note*, *Check-in*, *Review request*),
   each reply in a bubble with a chip for how it reads and what that did (*→ Ask for a review*, *→ Order
   closed, no review request*). A message sent before the app kept its words shows as sent.
@@ -126,6 +127,9 @@ buyer's replies are written in the conversation and read by the shop's AI provid
 real shop. The simulator's copy of the workspace leaves out the live follow-ups and the buyers'
 conversations, as it leaves out the orders.
 
+The Orders page and its sync use the same code in both modes. The simulator supplies Etsy and
+Printify responses through their test clients and runs the same jobs to read them.
+
 ## Sync
 
 The `follow_ups` job (hourly, and **Sync orders**), `core/application/follow_ups/sync.py`:
@@ -134,9 +138,10 @@ The `follow_ups` job (hourly, and **Sync orders**), `core/application/follow_ups
    updates `follow-ups/<receipt>.json` (buyer's first name, items with their titles, colour and
    size, quantity and the workspace listing deployed as their Etsy listing, the ship-by date,
    parcels with a carrier tracking link, shipped time, cancellation).
-2. Printify orders since the oldest order still on the way (`orders_since`, newest first,
-   matched by `metadata.shop_order_id`): delivered once every Printify order for the receipt
-   has every package delivered; Printify's tracking page fills a parcel with no carrier link.
+2. Printify orders since the oldest receipt still awaiting shipment or delivery, matched by
+   `metadata.shop_order_id`. An unshipped receipt with an order held for approval needs the
+   seller. A receipt is delivered once every Printify order for it has every package delivered.
+   Printify's tracking page fills a parcel with no carrier link.
 3. Etsy reviews since the oldest order that may still be reviewed (120 days), matched by
    transaction id. `getReviewsByShop` needs only the app key.
 

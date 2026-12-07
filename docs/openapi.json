@@ -6437,6 +6437,17 @@
             "title": "Parcels",
             "type": "array"
           },
+          "printify_approval_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Approval Url"
+          },
           "product": {
             "anyOf": [
               {
@@ -6519,6 +6530,7 @@
             "enum": [
               "due",
               "reply_to_read",
+              "printify_approval",
               "waiting_to_ship",
               "on_the_way",
               "check_in_scheduled",
@@ -9801,6 +9813,7 @@
             "enum": [
               "due",
               "reply_to_read",
+              "printify_approval",
               "waiting_to_ship",
               "on_the_way",
               "check_in_scheduled",

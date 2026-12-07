@@ -106,6 +106,7 @@ class FollowUp(BaseModel):
     """The buyer's Etsy conversation, once the extension has read it: a phone opens it in the
     Sell on Etsy app."""
     shipped_at: datetime | None = None
+    printify_approval_url: str | None = None
     parcels: list[Parcel] = []
     delivered_at: datetime | None = None
     cancelled_at: datetime | None = None

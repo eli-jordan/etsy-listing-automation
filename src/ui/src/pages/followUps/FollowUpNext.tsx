@@ -98,7 +98,9 @@ export function FollowUpNext({
 }) {
   const { busy, refusal, run } = useRun(onChange);
   let body;
-  if (row.due && row.message)
+  if (row.printify_approval_url)
+    body = <PrintifyApproval url={row.printify_approval_url} next={row.next} />;
+  else if (row.due && row.message)
     body = <DueMessage row={row} kind={row.due} message={row.message} phone={phone} />;
   else if (row.reply_action && row.reply) body = <ReplyNeeds row={row} />;
   else body = <Standing row={row} />;
@@ -114,6 +116,23 @@ export function FollowUpNext({
         </p>
       )}
     </section>
+  );
+}
+
+function PrintifyApproval({ url, next }: { url: string; next: string }) {
+  return (
+    <>
+      <div>
+        <span className="ox-next__eyebrow">Next</span>
+        <h2 className="ox-next__title">Approve the order in Printify</h2>
+      </div>
+      <p className="ox-next__body">{next}</p>
+      <div className="ox-next__actions">
+        <a className="btn btn-primary" href={url} target="_blank" rel="noreferrer">
+          <ArrowSquareOutIcon aria-hidden="true" /> Approve in Printify
+        </a>
+      </div>
+    </>
   );
 }
 

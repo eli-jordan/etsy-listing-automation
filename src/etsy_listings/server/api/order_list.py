@@ -24,7 +24,6 @@ from etsy_listings.core.application.receipts.receipt import (
 )
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.follow_ups import FollowUpKind
-from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
 from etsy_listings.core.orders import Order, Status
 from etsy_listings.core.orders.presentation import Group, NextAction, Tone
@@ -81,7 +80,7 @@ class OrderRow(BaseModel):
     next_body: str | None = None
     """A custom order's Next card body, under the heading."""
     action: NextAction | None = None
-    """A custom order's Next card button."""
+    """The Next card's action, when the row offers one."""
     photo: str | None
     """A custom order's picture under ``/images/``: the photo check's crop once there is one,
     else the buyer's first photo."""
@@ -157,8 +156,8 @@ def _row(workspace: Workspace, shown: ReceiptStatus, images: dict[int, str]) -> 
     found = shown.receipt
     if found.order is not None:
         return _custom_row(workspace, found.order, shown)
-    assert found.follow_up is not None, "a receipt with no custom order has its follow-up"
-    return _regular_row(found.follow_up, shown, images)
+    assert isinstance(shown, FollowUpStatus)
+    return _regular_row(shown, images)
 
 
 def _custom_row(workspace: Workspace, order: Order, shown: ReceiptStatus) -> OrderRow:
@@ -186,7 +185,8 @@ def _custom_row(workspace: Workspace, order: Order, shown: ReceiptStatus) -> Ord
     )
 
 
-def _regular_row(f: FollowUp, shown: ReceiptStatus, images: dict[int, str]) -> OrderRow:
+def _regular_row(shown: FollowUpStatus, images: dict[int, str]) -> OrderRow:
+    f = shown.view.follow_up
     first = f.items[0] if f.items else None
     return OrderRow(
         receipt=f.receipt,
@@ -202,6 +202,7 @@ def _regular_row(f: FollowUp, shown: ReceiptStatus, images: dict[int, str]) -> O
         tone=shown.tone,
         group=shown.group,
         next=shown.next,
+        action=shown.view.progress.action,
         photo=None,
         design=first.listing if first else None,
         listing_image_url=images.get(first.listing_id) if first and first.listing_id else None,
