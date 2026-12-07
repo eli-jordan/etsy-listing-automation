@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.conversations import ConversationStore, Message
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Item
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -112,6 +112,32 @@ def test_order_timeline_starts_at_the_top_until_messages_overflow(
             """e => e.querySelector('.ox-tl__item').getBoundingClientRect().top
                     < e.getBoundingClientRect().top + 80"""
         )
+
+
+@pytest.mark.parametrize("viewport_width", [1440, 390])
+def test_regular_order_items_have_equal_picture_sizes(
+    page, calibrator_server: str, workspace_root: Path, viewport_width: int
+) -> None:
+    workspace = Workspace.discover(root_override=workspace_root)
+    receipt = 4271555002
+    items = [
+        Item(transaction_id=1, title="First shirt", variant="Ivory · L"),
+        Item(transaction_id=2, title="Second shirt", variant="Black · M", quantity=2),
+    ]
+    FollowUpStore(workspace).save(
+        FollowUp(receipt=receipt, ordered_at=datetime.now(UTC), items=items)
+    )
+    page.set_viewport_size({"width": viewport_width, "height": 900})
+    page.goto(f"{calibrator_server}/orders/{receipt}")
+    bought = page.get_by_role("region", name="What they bought")
+    bought.get_by_text("First shirt").wait_for()
+    bought.get_by_text("Second shirt").wait_for()
+
+    pictures = bought.locator(".fu-picture--none")
+    sizes = pictures.evaluate_all("els => els.map(e => [e.offsetWidth, e.offsetHeight])")
+    first, second = sizes
+    assert first == second
+    assert first[0] == first[1] > 0
 
 
 SHOTS = {

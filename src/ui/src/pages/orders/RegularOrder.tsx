@@ -75,46 +75,35 @@ function variantLine(item: FollowUpRow["items"][number]): string {
 }
 
 function ItemStage({ row }: { row: FollowUpRow }) {
-  const [first, ...more] = row.items;
-  if (!first) return null;
+  if (row.items.length === 0) return null;
   return (
-    <section className="ox-stage fu-stage" aria-label="What they bought">
-      <figure className="ox-stage__fig">
-        <div className="ox-stage__art fu-stage__art">
-          <ItemPicture
-            listing={first.listing}
-            imageUrl={first.listing_image_url}
-            className="fu-stage__img"
-          />
-        </div>
-        <figcaption>
-          {first.listing ? (
-            <Link className="ox-link" to={`/listings/${encodeURIComponent(first.listing)}`}>
-              <strong>{first.title}</strong>
-            </Link>
-          ) : (
-            <strong>{first.title}</strong>
-          )}
-          {variantLine(first) && ` · ${variantLine(first)}`}
-        </figcaption>
-      </figure>
-      {more.length > 0 && (
-        <ul className="fu-items__list" aria-label="Also in this order">
-          {more.map((item, index) => (
+    <section aria-label="What they bought">
+      <ul className="fu-items__list">
+        {row.items.map((item, index) => {
+          const variant = variantLine(item);
+          return (
             <li key={`${item.title}-${index}`} className="fu-item">
-              <ItemPicture
-                listing={item.listing}
-                imageUrl={item.listing_image_url}
-                className="fu-item__picture"
-              />
-              <span className="fu-item__text">
-                {item.title}
-                <span className="co-muted co-small">{variantLine(item)}</span>
-              </span>
+              <figure className="ox-stage__fig">
+                <ItemPicture
+                  listing={item.listing}
+                  imageUrl={item.listing_image_url}
+                  className="fu-item__picture"
+                />
+                <figcaption>
+                  {item.listing ? (
+                    <Link className="ox-link" to={`/listings/${encodeURIComponent(item.listing)}`}>
+                      <strong>{item.title}</strong>
+                    </Link>
+                  ) : (
+                    <strong>{item.title}</strong>
+                  )}
+                  {variant && <span className="fu-item__variant">{variant}</span>}
+                </figcaption>
+              </figure>
             </li>
-          ))}
-        </ul>
-      )}
+          );
+        })}
+      </ul>
     </section>
   );
 }
