@@ -39,7 +39,7 @@ describe("route", () => {
       page: "inbox",
       mode: "refresh",
     });
-    expect(route(new URL("https://www.etsy.com/messages?ref=hdr#studio-assist-restore"))).toEqual({
+    expect(route(new URL("https://www.etsy.com/messages/all?page=2#studio-assist-restore"))).toEqual({
       page: "inbox",
       mode: "restore",
     });
@@ -82,9 +82,9 @@ describe("inbox", () => {
   });
 
   it("follows the inbox's next page on Etsy", () => {
-    const url = new URL("https://www.etsy.com/messages#studio-assist-refresh");
+    const url = new URL("https://www.etsy.com/messages/all#studio-assist-refresh");
     document.querySelector("main")!.insertAdjacentHTML("beforeend", '<a rel="next" href="?page=2">Next</a>');
-    expect(nextInboxPage(document, url)).toBe("https://www.etsy.com/messages?page=2");
+    expect(nextInboxPage(document, url)).toBe("https://www.etsy.com/messages/all?page=2");
     document.querySelector("a[rel=next]")!.setAttribute("href", "https://example.com/messages?page=2");
     expect(nextInboxPage(document, url)).toBeNull();
   });

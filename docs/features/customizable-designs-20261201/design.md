@@ -347,8 +347,8 @@ and Local Network Access.
   message before *Insert*, so the seller reads it before it lands in the reply box. Etsy uploads an attachment as soon as it is
   attached, before Send. Opening a conversation and loading older messages
   captures both sides of the thread. The app deduplicates by message id.
-- **Hourly refresh.** The extension opens the Etsy inbox in a background tab.
-  It follows inbox pages and opens read and unread conversations to find the order
+- **Hourly refresh.** The extension opens Etsy's All Messages in a background tab.
+  It follows the list's pages and opens read and unread conversations to find the order
   shown on each thread. It loads correspondence back through the date of that
   latest order and restores any unread marks it found. **Check now** runs the
   same scan on demand. When Chrome is closed, updates wait.

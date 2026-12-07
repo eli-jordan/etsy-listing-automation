@@ -1,4 +1,4 @@
-// The hourly check (design.md, *Hourly refresh*). The inbox shows no order numbers, so the
+// The hourly check (design.md, *Hourly refresh*). The message list shows no order numbers, so the
 // check opens conversations in a background tab to read their orders and messages. Opening a
 // thread clears its Etsy unread mark, so the check restores the marks it found.
 import type { CaptureReport, CapturedMessage } from "../api";
@@ -6,7 +6,8 @@ import { REFRESH_HASH, RESTORE_HASH, type Restored } from "../etsy/page";
 import type { Report } from "./send-flow";
 import type { Store } from "./store";
 
-export const INBOX_URL = "https://www.etsy.com/messages";
+const MESSAGES_URL = "https://www.etsy.com/messages";
+const ALL_MESSAGES_URL = `${MESSAGES_URL}/all`;
 const LOCK_MS = 10 * 60_000;
 const RESTORE_IDS = "restoreIds";
 
@@ -68,7 +69,7 @@ export async function runHourly(deps: HourlyDeps): Promise<HourlyResult> {
   await store.set("hourlyRunning", at);
   let tab: number | null = null;
   try {
-    const url = deps.inboxUrl ?? INBOX_URL;
+    const url = deps.inboxUrl ?? ALL_MESSAGES_URL;
     tab = await tabs.open(url + REFRESH_HASH);
     const first = await deps.next(tab, "inbox");
     return await finish(store, await check(deps, tab, at, url, first));
@@ -116,7 +117,7 @@ async function checkPage(
     for (const row of rows) {
       await deps.store.set("hourlyRunning", deps.now());
       if (row.unread) unread.push(row.conversationId);
-      const thread = await visit(deps, tab, `${deps.inboxUrl ?? INBOX_URL}/${row.conversationId}${REFRESH_HASH}`, "thread");
+      const thread = await visit(deps, tab, `${deps.inboxUrl ?? MESSAGES_URL}/${row.conversationId}${REFRESH_HASH}`, "thread");
       opened++;
       if (!thread) {
         failed ??= "An Etsy conversation didn't load. Open it on Etsy and try again.";
