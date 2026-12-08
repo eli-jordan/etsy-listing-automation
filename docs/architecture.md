@@ -964,9 +964,10 @@ unwritten shop default as its packaged copy, saves with a revision check, create
 writes missing defaults at `setup`. A buyer message file also fills its listing's question
 placeholders, so the tab edits through `listing_family(custom)`, the family with those added.
 
-**The orders store**. Every paid receipt is an order, a folder in the workspace,
-`orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
-days and must survive restarts (ADR-0063, ADR-0070). `order.json` is the snapshot,
+**The orders store**. Every paid receipt is an order, a folder among the app's records,
+`.state/orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
+days and must survive restarts (ADR-0063, ADR-0070). It sat at the workspace's top level
+before 2026-12-08. `order.json` is the snapshot,
 `core/orders/model.py` `Order` (schema 2): the receipt's own fields at the top level
 (buyer, items, ship-by, parcels, the Printify order, shipped, delivered and cancelled),
 `follow_up` (each follow-up message's state, the replies to the check-in and their reading
@@ -1011,7 +1012,9 @@ Printify made for the order, empties every word of the receipt's conversation
 a message read again on Etsy is still known), keeps `order.json`, `events.jsonl`, the
 run records and `print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
 `core/application/backup_rewrites.py` to have the backup rewrite those folders and
-`conversations/<receipt>.jsonl` out of its snapshots; the requests wait in
+the conversation out of its snapshots, each named from `.state/` (`orders/<receipt>/photo`,
+`conversations/<receipt>.jsonl`, `records_move.record_name`) so the pattern also matches
+snapshots taken before orders moved there; the requests wait in
 `.state/backup-rewrites.json` (ADR-0063). The newest snapshot loses the emptied
 conversation with that rewrite, and the next backup takes it in again.
 The job also deletes this receipt's migration copies. It asks the backup to
@@ -1019,7 +1022,7 @@ rewrite the corresponding paths so snapshots taken before migration release
 the original messages. This applies even if the order was cleared before migration.
 
 **The conversation** (`core/conversations/`, ADR-0069). The buyer's Etsy conversation is
-one record per receipt, custom or regular: `conversations/<receipt>.jsonl`, append-only,
+one record per receipt, custom or regular: `.state/conversations/<receipt>.jsonl`, append-only,
 one typed entry a line, each carrying its schema version. A `message` is one Etsy message
 either way, kept once by Etsy's message id (the checkout note's id is `checkout`); a `sent`
 entry is a send the app recorded, with the kind it drafted, how it learned (the extension
@@ -1048,15 +1051,21 @@ file it changes to `.state/migrations/conversations-<UTC time>/` first and write
 conversation before the other two, so a run cut short is finished by the next; a second run
 finds nothing. A line that doesn't convert stays in its log and is reported. `create_app`
 refuses a workspace that still needs it (`refuse_unmigrated`), and `ui` and `simulator`
-print the command, because the app reads conversations only from `conversations/`. The app
+print the command, because the app reads conversations only from their own record. It works on
+each record where it is, at the top level if `migrate orders` hasn't moved it yet. The app
 keeps no lock another process can see, so the server must be stopped while it runs.
 
 **The orders migration** (`core/application/order_migration.py`,
 `etsy-listings migrate orders [--root] [--dry-run]`, ADR-0070). A workspace an older app kept
-holds a schema-1 `order.json` for each custom order alone and a `follow-ups/<receipt>.json` for
-every receipt. The migration reads both as raw JSON, makes the custom order the order's custom
-part, merges the follow-up's fields and follow-up part in (creating `orders/<receipt>/` for a
-regular order), copies every file it changes to `.state/migrations/orders-<UTC time>/` first,
+holds `orders/` and `conversations/` at its top level, a schema-1 `order.json` for each custom
+order alone and a `follow-ups/<receipt>.json` for every receipt. The migration first renames
+the two folders' entries under `.state/` (`core/application/records_move.py`), merging into
+what a run cut short left there: a file with the same bytes on both sides is kept once, one that
+differs stops the run before anything moves, and `moves.json` in the run's migrations folder
+lists each rename instead of copying the photos and proofs. It then reads the old records as
+raw JSON, makes the custom order the order's custom
+part, merges the follow-up's fields and follow-up part in (creating `.state/orders/<receipt>/`
+for a regular order), copies every file it changes to `.state/migrations/orders-<UTC time>/` first,
 and removes the follow-up file only after the order is written. A file that doesn't convert
 stays with its reason. It refuses to run until the conversations migration has, since that
 reads the follow-up files, and `create_app` refuses a workspace that still needs it. The
@@ -1089,7 +1098,7 @@ answers whether it completed. The backup coordinator keeps its own loop.
 **Intake**. The `etsy_receipts` job runs `core/application/orders/intake.py`.
 It lists the shop's receipts changed since `.state/receipts-sync.json` records
 (less an hour's overlap; 30 days on the first run) and takes each paid or
-cancelled one in as `orders/<receipt>/order.json` with its items, ship-by date,
+cancelled one in as `.state/orders/<receipt>/order.json` with its items, ship-by date,
 parcels, shipment and cancellation (ADR-0070, *One intake*). It finds the
 `kind: custom` listings by the Etsy id in their lockfile; a paid receipt with a
 transaction on one of them gains the order's custom part: each photo answer is

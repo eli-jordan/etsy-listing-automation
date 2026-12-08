@@ -59,4 +59,9 @@ notes the correction with the order left where the first type moved it.
 ## Migration
 
 After the stack merges, the seller stops the server and runs `etsy-listings migrate orders`
-once (ADR-0070). The app refuses to start until then, with a message naming the command.
+once (ADR-0070). It moves `orders/` and `conversations/` under `.state/`, then folds each
+`follow-ups/<receipt>.json` into `.state/orders/<receipt>/order.json`. `--dry-run` lists every
+move and rewrite. A workspace that still keeps conversations in its order logs runs
+`etsy-listings migrate conversations` first; the command says so. The app refuses to start
+while `follow-ups/`, a top-level `orders/` or a top-level `conversations/` is left, with a
+message naming the command.

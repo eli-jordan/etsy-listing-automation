@@ -1,6 +1,8 @@
 # ADR-0070: Keep one order record per receipt
 
-Status: accepted. First recorded 2026-12-08. Amends ADR-0063 and ADR-0069.
+Status: accepted. First recorded 2026-12-08. Amends ADR-0063 and ADR-0069. Amended
+2026-12-08: orders and conversations move under `.state/` in the same migration (see
+*Where the records live*).
 
 ADR-0063 gave each custom order an `orders/<receipt>/` folder. Follow-ups came later, for
 every paid receipt, as `follow-ups/<receipt>.json`, because a regular order had no folder and
@@ -47,6 +49,18 @@ for a regular order, merging into a custom order's), after copying every file it
 place with the reason printed. The app refuses to start on a workspace that still has
 follow-up files, as it does for ADR-0069's migration, for the same reasons.
 
+**Where the records live (amendment, 2026-12-08).** Orders are `.state/orders/<receipt>/` and
+conversations `.state/conversations/<receipt>.jsonl`. The app writes them, the seller doesn't
+edit them, and the workspace's top level is for the files the seller does edit (`listings/`,
+the templates, pricing plans). `.state/` is backed up and gitignored, so a repository around
+the workspace no longer picks up buyers' photos and messages. `migrate orders` renames the two
+old folders under `.state/` before it folds the follow-ups in, so the seller still runs one
+command. It renames instead of copying: a proof image's bytes don't change, and the run's
+`moves.json` lists every rename. A file on both sides with the same bytes is kept once; one
+that differs stops the run before anything moves. Backup rewrites and migration copies name
+these files from `.state/` (`orders/<receipt>/photo`), and restic matches a relative pattern at
+any depth, so one pattern covers snapshots taken before and after the move.
+
 **Considered options.** Keeping two records with a shared core module (rejected: the duplicate
 fields and the two intakes stay, and each new rule still has to be written twice). Making the
 follow-up the record and the custom part its extension (rejected: the order folder already
@@ -57,5 +71,5 @@ no gain). SQLite stays rejected for ADR-0063's reasons.
 runs, fulfilment, shipping, retention, provider balances) filters on the custom part. Retention
 still deletes only a custom order's buyer data; a regular order's conversation is still kept.
 Regular orders gain an `events.jsonl`, so the order page builds every timeline the same way.
-The buyer simulator copies `orders/` as before; it no longer has a `follow-ups/` folder to
-leave out.
+The buyer simulator's copy leaves out `.state/`, and so the real orders and conversations, as it
+left out `orders/`, `follow-ups/` and `conversations/` before.

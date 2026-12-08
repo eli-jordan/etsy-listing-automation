@@ -153,8 +153,8 @@ Printify responses through their test clients and runs the same jobs to read the
 The `follow_ups` job (hourly, and **Sync orders**), `core/application/follow_ups/sync.py`:
 
 1. The receipts job (`etsy_receipts`) reads Etsy receipts changed since an hour before the
-   last full read first: each paid one becomes or updates its order, `orders/<receipt>/
-   order.json` (buyer's first name, items with their titles, colour and size, quantity and the
+   last full read first: each paid one becomes or updates its order, `.state/orders/
+   <receipt>/order.json` (buyer's first name, items with their titles, colour and size, quantity and the
    workspace listing deployed as their Etsy listing, the ship-by date, parcels with a carrier
    tracking link, shipped time, cancellation; ADR-0070). The follow-up is part of that order.
 2. Printify orders since the oldest receipt still awaiting shipment or delivery, matched by
@@ -187,9 +187,10 @@ else is refused when saved.
 A workspace from before 2026-12-08 keeps each follow-up in `follow-ups/<receipt>.json`, apart
 from its order. The app refuses to start on it and names the command. Stop the app, then run
 `etsy-listings migrate conversations` if it hasn't run, then `etsy-listings migrate orders`
-(add `--dry-run` first to see what it would change). It moves each follow-up into its order,
-`orders/<receipt>/order.json`, creating the folder for a regular order, and copies every file
-it changes to `.state/migrations/orders-<time>/` first. Running it twice changes nothing.
+(add `--dry-run` first to see what it would change). It moves `orders/` and `conversations/`
+under `.state/`, then each follow-up into its order, `.state/orders/<receipt>/order.json`,
+creating the folder for a regular order. It lists the renames in
+`.state/migrations/orders-<time>/moves.json` and copies there every file it rewrites first. Running it twice changes nothing.
 
 ## Not done
 

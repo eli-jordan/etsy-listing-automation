@@ -139,7 +139,7 @@ _Avoid_: variant (Printify's word for the blank alone), offering (Etsy's word
 for the priced row)
 
 **Order**:
-One paid Etsy receipt, stock or custom, kept as `orders/<receipt_id>/` in the workspace.
+One paid Etsy receipt, stock or custom, kept as `.state/orders/<receipt_id>/` in the workspace.
 The receipt's own facts (buyer, items, ship-by, parcels, Printify order, shipped,
 delivered and cancelled) belong to the order, which also holds its **follow-up** and, for
 a custom listing, its **custom order**. One order per receipt, whatever it sells.
@@ -190,7 +190,7 @@ _Avoid_: session (a run), conversation (the buyer's Etsy messages)
 
 **Conversation**:
 One receipt's Etsy messages as the app knows them, custom or regular, kept as
-`conversations/<receipt>.jsonl`: each message once by Etsy's id, each send the app
+`.state/conversations/<receipt>.jsonl`: each message once by Etsy's id, each send the app
 recorded (the message it drafted, and whether the extension saw it go or the seller
 marked it sent), and each **reading** of a reply. It is only appended to, except that
 the retention job empties its words. The custom order and the follow-up point into it
