@@ -29,6 +29,23 @@ regular orders, or one custom listing (the Listings
 page's orders link opens on it).
 **Sync orders** runs the custom-order intake and the follow-ups sync at once.
 
+**Progress.** Every order shows its stages as a chain of linked icons, the order page's
+stepper and the list's alike (design: the marver board *Order list progress*, direction B,
+`src/ui/design/scenes/order-list-progress/`). A custom order runs Photo, Proof, Buyer
+approval, Printing and Shipped, then Delivered, Check-in and Review once it ships; a regular
+order runs Ordered, Shipped, Delivered, Check-in and Review. Stages behind the order are sage,
+the current one is solid clay when it is the seller's move and a clay ring while it waits on
+the buyer, Printify or the parcel, and yellow when it needs a look; a skipped stage is dashed.
+Hovering or focusing a stage opens a card: what the stage is, where the order stands with it,
+and what happened, when the record knows (*Proof 2 sent · 27 Nov*, *USPS · 5 Dec*, *★★★★★*).
+On the list the chain sits in the Status cell under the status tag and the current stage's
+name, and the item moves under the buyer in the Order cell. On a phone each order is a card:
+the chain heads it with the current stage named (a picture only, since the card is one button),
+then the buyer and ship-by date, the item, the Next sentence and the status tag; a badge on the
+picture says custom or regular. A message due now adds a **Send** button that opens the order,
+where it is copied and opened in Etsy. The order page's chain drops the names and says
+"Step 5 of 8 · Shipped" under it; tapping a stage there opens its card.
+
 **Order page.** `/orders/<receipt>` for both kinds:
 
 - A regular order: what was bought (each item's mockup or listing photo, title, colour and size,

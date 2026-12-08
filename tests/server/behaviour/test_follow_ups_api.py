@@ -127,6 +127,31 @@ def _listed(client: TestClient) -> dict[int, dict]:
 # The Orders page
 
 
+def _stage(row: dict, name: str) -> tuple[str, str | None, datetime | None]:
+    [found] = [s for s in row["stages"] if s["name"] == name]
+    at = datetime.fromisoformat(found["at"]) if found["at"] else None
+    return found["state"], found["note"], at
+
+
+def test_a_regular_row_carries_its_stages_with_what_happened_and_when(
+    client: TestClient, store: FollowUps
+) -> None:
+    shipped = _shipped(store, parcels=[Parcel(number="1Z9", carrier="UPS")])
+
+    row = _listed(client)[RECEIPT]
+
+    assert [s["name"] for s in row["stages"]] == [
+        "Ordered",
+        "Shipped",
+        "Delivered",
+        "Check-in",
+        "Review",
+    ]
+    assert _stage(row, "Ordered") == ("done", "Paid", shipped.ordered_at)
+    assert _stage(row, "Shipped") == ("done", "UPS", shipped.shipped_at)
+    assert _stage(row, "Delivered") == ("now", None, None)
+
+
 def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
     client: TestClient, store: FollowUps
 ) -> None:
@@ -193,6 +218,15 @@ def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
     )
     assert (page_before["phase"], page_after["phase"]) == ("custom", "follow_ups")
     assert after["follow_up"]["due"] == "shipped"
+    assert [s["name"] for s in before["stages"]][-1] == "Shipped"
+    assert after["stages"] == page_after["stages"]
+    assert [s["name"] for s in after["stages"]][4:] == [
+        "Shipped",
+        "Delivered",
+        "Check-in",
+        "Review",
+    ]
+    assert _stage(after, "Shipped")[:2] == ("done", "USPS")
     assert len(_listed(client)) == 1
 
 

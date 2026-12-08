@@ -1,0 +1,287 @@
+/* Order list phone layouts: the three row treatments. */
+.oll-list .m-row__main {
+  align-items: flex-start;
+}
+.oll-thumb {
+  position: relative;
+  flex: none;
+}
+.oll-kind {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--color-neutral-200);
+  color: var(--color-text);
+}
+.oll-kind--custom {
+  background: color-mix(in srgb, var(--color-accent-2) 25%, var(--color-bg));
+  color: var(--color-accent-2-800);
+}
+.oll-kind > svg {
+  width: 11px;
+  height: 11px;
+}
+.oll-ship {
+  flex: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-text) 75%, transparent);
+}
+
+/* A */
+.oll-a__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.oll-a__top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.oll-a__who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 14.5px;
+}
+.oll-a__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.oll-send {
+  width: 15px;
+  height: 15px;
+  color: var(--color-accent);
+}
+.oll-a .olp-chain__label {
+  font-size: 12px;
+}
+
+/* B */
+.oll-list .oll-b {
+  align-items: center;
+}
+.oll-ring {
+  position: relative;
+  flex: none;
+  width: 58px;
+  height: 58px;
+}
+.oll-ring svg {
+  position: absolute;
+  inset: 0;
+}
+.oll-ring .co-thumb {
+  position: absolute;
+  inset: 7px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.oll-ring__seg {
+  fill: none;
+  stroke-width: 4;
+  stroke: var(--color-divider);
+}
+.oll-ring__seg--done {
+  stroke: var(--color-accent-2);
+}
+.oll-ring__seg--now {
+  stroke: var(--color-accent);
+}
+.oll-ring__seg--wait {
+  stroke: color-mix(in srgb, var(--color-accent) 45%, var(--color-bg));
+}
+.oll-ring__seg--warn {
+  stroke: var(--color-warning);
+}
+.oll-ring__seg--skipped {
+  stroke-dasharray: 2 3;
+}
+.oll-b__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.oll-b__top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.oll-b__label {
+  flex: 1;
+  font-weight: 650;
+  font-size: 15px;
+}
+.oll-b__label--accent {
+  color: var(--color-accent-700);
+}
+.oll-b__label--warn {
+  color: var(--color-warning-ink);
+}
+.oll-b__who {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+}
+.oll-b__step {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.oll-b__step > svg {
+  width: 11px;
+  height: 11px;
+  color: var(--color-accent-2-800);
+}
+.oll-b__quote {
+  flex-basis: 100%;
+  font-style: italic;
+  color: var(--color-warning-ink);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.oll-b__send {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+
+/* C */
+.oll-list:has(.oll-c) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 12px;
+}
+.oll-list:has(.oll-c) .m-row {
+  border: 0;
+}
+.oll-c {
+  border: 1px solid var(--color-divider);
+  border-radius: 12px;
+  background: var(--color-bg);
+  overflow: hidden;
+}
+.oll-c__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: color-mix(in srgb, var(--color-text) 4%, transparent);
+  border-bottom: 1px solid var(--color-divider);
+}
+.oll-c--now .oll-c__head {
+  background: color-mix(in srgb, var(--color-accent) 9%, var(--color-bg));
+}
+.oll-c--warn .oll-c__head {
+  background: color-mix(in srgb, var(--color-warning) 16%, var(--color-bg));
+}
+.oll-c__stage {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.oll-c__stage > svg {
+  width: 13px;
+  height: 13px;
+}
+.oll-c__body {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px 6px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.oll-c__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.oll-c__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.oll-c__item {
+  font-size: 13px;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+}
+.oll-c__next {
+  margin-top: 3px;
+  font-size: 13.5px;
+}
+.oll-c__next--quote {
+  font-style: italic;
+  color: var(--color-warning-ink);
+}
+.oll-c__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 12px 10px 76px;
+}
+.oll-c__send {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.oll-c {
+  background: var(--color-surface);
+}
+.oll-c__send {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.oll-list:has(.oll-c) {
+  padding: 4px 16px 12px;
+}
+.oll-list:has(.oll-c) .m-row {
+  display: block;
+  padding: 0;
+  background: none;
+}
+.oll-c__foot {
+  padding: 4px 12px 10px;
+}
+.oll-c__send {
+  font-family: inherit;
+  font-weight: 600;
+}
