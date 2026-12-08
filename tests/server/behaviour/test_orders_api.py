@@ -24,6 +24,7 @@ from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
@@ -966,6 +967,37 @@ def test_the_order_stream_says_when_the_conversation_grows(store: OrderStore) ->
         (seen, "changed", {"what": "conversation"})
     ]
     assert (done, quiet) == (False, [])
+
+
+def test_a_regular_order_s_stream_tells_its_page_of_a_new_fact(store: OrderStore) -> None:
+    """Every order has a log (ADR-0070): a regular order's page hears its delivery."""
+    follow_ups = FollowUpStore(store.workspace)
+    follow_ups.save(FollowUp(receipt=RECEIPT, ordered_at=NOW, shipped_at=NOW))
+    seen = len(store.events(RECEIPT))
+    log = OrderEventLog(store, RECEIPT)
+    delivered = NOW + timedelta(days=3)
+    follow_ups.update(RECEIPT, lambda f: f.model_copy(update={"delivered_at": delivered}))
+
+    told, done = log.wait_for_events(seen, timeout=1)
+
+    assert [(e.seq, e.id, e.at) for e in told] == [(seen + 1, "follow-up-delivered", delivered)]
+    assert done is False
+
+
+def test_a_cancelled_regular_order_s_stream_replays_its_log_and_ends(
+    store: OrderStore, client: TestClient
+) -> None:
+    FollowUpStore(store.workspace).save(
+        FollowUp(receipt=RECEIPT, ordered_at=NOW, cancelled_at=NOW + timedelta(hours=1))
+    )
+
+    response = client.get(f"/api/orders/{RECEIPT}/events")
+
+    assert response.status_code == 200
+    assert [f["data"]["id"] for f in _frames(response.text)] == [
+        "follow-up-ordered",
+        "follow-up-cancelled",
+    ]
 
 
 def test_streaming_an_unknown_order_is_404(client: TestClient) -> None:

@@ -211,7 +211,8 @@ class OrderStreamEvent(Event):
 class OrderEventLog:
     """``events.jsonl`` as the blocking log ``sse.event_stream`` reads. Events are only
     appended and a torn last line is never counted, so a position names one event for good.
-    The log is done once the order is closed or cancelled; nothing it shows happens after.
+    Every order has a log (ADR-0070): a custom order's is done once it is closed or cancelled,
+    a regular order's once it is cancelled; nothing it shows happens after.
 
     The receipt's conversation grows beside it: each time it does, a silent ``changed`` frame
     carrying the log's position tells the page to reload, and a reconnect reloads anyway."""
@@ -232,12 +233,18 @@ class OrderEventLog:
         changed = new_event(Changed(what="conversation"), datetime.now(UTC))
         return [OrderStreamEvent(seq=after, **changed.model_dump())]
 
+    def _done(self) -> bool:
+        order = self._store.require_order(self._receipt)
+        if order.custom is None:
+            return order.cancelled_at is not None
+        return order.custom.status in _STREAM_ENDS
+
     def wait_for_events(
         self, after: int, /, *, timeout: float
     ) -> tuple[list[OrderStreamEvent], bool]:
         end = time.monotonic() + timeout
         while True:
-            done = self._store.require(self._receipt).status in _STREAM_ENDS
+            done = self._done()
             events = self._store.events(self._receipt)[after:]
             grew = [] if events else self._conversation_grew(after)
             if events or grew or done or time.monotonic() >= end:
@@ -424,9 +431,10 @@ def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
 def stream_events(request: Request, receipt: int) -> StreamingResponse:
     """``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
     as it is appended (status changes, agent runs, messages), until the order is closed or
-    cancelled (technical design, *UI › Live updates*)."""
+    cancelled (technical design, *UI › Live updates*). A regular order's log holds its facts,
+    so its page hears them too (ADR-0070)."""
     store = OrderStore(app_state.workspace(request))
-    store.require(receipt)
+    store.require_order(receipt)
     return event_stream(request, OrderEventLog(store, receipt), lambda event: event.seq)
 
 
