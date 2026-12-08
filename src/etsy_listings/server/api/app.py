@@ -34,6 +34,8 @@ from etsy_listings.core.application.scene_warming import SceneWarmer
 from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.batches import BatchStore, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
+from etsy_listings.core.push.devices import DeviceStore
+from etsy_listings.core.push.sender import NoSender, PushSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
 from etsy_listings.server.api.backup import router as backup_router
@@ -53,6 +55,7 @@ from etsy_listings.server.api.mockup_previews import router as mockup_previews_r
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
+from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
@@ -90,7 +93,9 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     timed_jobs: TimedJobFactory | None = None,
     extension_dir: Path | None = None,
     simulator: SimulatorMode | None = None,
+    push_sender: PushSender | None = None,
 ) -> FastAPI:
+    """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple."""
     refuse_unmigrated(workspace)
     order_migration.refuse_unmigrated(workspace)
     cache_records_migration.refuse_unmigrated(workspace)
@@ -158,6 +163,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         scheduler=scheduler,
         extension_dir=install_dir() if extension_dir is None else extension_dir,
         simulator=simulator,
+        push_devices=DeviceStore(workspace),
+        push_sender=NoSender() if push_sender is None else push_sender,
     )
 
     register_refusals(app)
@@ -207,6 +214,7 @@ API_ROUTERS = (
     order_list_router,
     orders_router,
     follow_ups_router,
+    push_router,
     extension_router,
     simulator_router,
     simulator_orders_router,

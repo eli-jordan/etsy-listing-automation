@@ -4941,6 +4941,19 @@
         "title": "DestinationOverview",
         "type": "object"
       },
+      "DeviceLookup": {
+        "properties": {
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          }
+        },
+        "required": [
+          "endpoint"
+        ],
+        "title": "DeviceLookup",
+        "type": "object"
+      },
       "DisplaceConfig": {
         "additionalProperties": false,
         "properties": {
@@ -9535,6 +9548,27 @@
         "title": "NeedsYouOrder",
         "type": "object"
       },
+      "NewDevice": {
+        "properties": {
+          "name": {
+            "default": "Device",
+            "description": "What the device list calls it, such as \"iPhone\".",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/Subscription",
+            "description": "``PushSubscription.toJSON()``; its ``expirationTime`` is ignored."
+          }
+        },
+        "required": [
+          "subscription"
+        ],
+        "title": "NewDevice",
+        "type": "object"
+      },
       "NextAction": {
         "additionalProperties": false,
         "description": "The Next card's main button: open the Etsy conversation through the extension (with the\nmessage it fills, if any), open the order in Printify, track the parcel, retry, or wait.",
@@ -12771,6 +12805,104 @@
           "taken_in"
         ],
         "title": "Purchased",
+        "type": "object"
+      },
+      "PushDelivery": {
+        "properties": {
+          "gone": {
+            "description": "The push service no longer knows the subscription, so the device was removed.",
+            "title": "Gone",
+            "type": "boolean"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "reason": {
+            "description": "Why it failed, short enough to show; empty when ``ok``.",
+            "title": "Reason",
+            "type": "string"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The push service's HTTP status; ``None`` when it wasn't reached.",
+            "title": "Status"
+          }
+        },
+        "required": [
+          "ok",
+          "status",
+          "gone",
+          "reason"
+        ],
+        "title": "PushDelivery",
+        "type": "object"
+      },
+      "PushDevice": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_reached_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the push service last accepted a push for it.",
+            "title": "Last Reached At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "created_at",
+          "last_reached_at"
+        ],
+        "title": "PushDevice",
+        "type": "object"
+      },
+      "PushOverview": {
+        "properties": {
+          "devices": {
+            "items": {
+              "$ref": "#/components/schemas/PushDevice"
+            },
+            "title": "Devices",
+            "type": "array"
+          },
+          "public_key": {
+            "description": "The server's VAPID public key: ``PushManager.subscribe``'s ``applicationServerKey``.",
+            "title": "Public Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "public_key",
+          "devices"
+        ],
+        "title": "PushOverview",
         "type": "object"
       },
       "ReadingBody": {
@@ -16056,6 +16188,42 @@
           "ref"
         ],
         "title": "StyleReferenceSaved",
+        "type": "object"
+      },
+      "Subscription": {
+        "description": "``PushSubscription.toJSON()``'s endpoint and keys.",
+        "properties": {
+          "endpoint": {
+            "title": "Endpoint",
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/SubscriptionKeys"
+          }
+        },
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "title": "Subscription",
+        "type": "object"
+      },
+      "SubscriptionKeys": {
+        "properties": {
+          "auth": {
+            "title": "Auth",
+            "type": "string"
+          },
+          "p256dh": {
+            "title": "P256Dh",
+            "type": "string"
+          }
+        },
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "title": "SubscriptionKeys",
         "type": "object"
       },
       "SwatchResponse": {
@@ -25784,6 +25952,230 @@
         "summary": "Proof Models",
         "tags": [
           "custom-listings"
+        ]
+      }
+    },
+    "/api/push": {
+      "get": {
+        "description": "The VAPID public key, made on first use, and the devices with notifications on.",
+        "operationId": "push_overview_api_push_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushOverview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Push Overview",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/push/devices": {
+      "post": {
+        "description": "Keep this browser's subscription; one with the same endpoint is replaced.",
+        "operationId": "add_device_api_push_devices_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDevice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDevice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "The request didn't come from an HTTPS origin"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Device",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/push/devices/lookup": {
+      "post": {
+        "description": "Whether this browser's subscription is still registered, asked at start.",
+        "operationId": "lookup_device_api_push_devices_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceLookup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDevice"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No device with that id has notifications on"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Device",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/push/devices/{device_id}": {
+      "delete": {
+        "operationId": "remove_device_api_push_devices__device_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No device with that id has notifications on"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Device",
+        "tags": [
+          "push"
+        ]
+      }
+    },
+    "/api/push/devices/{device_id}/test": {
+      "post": {
+        "description": "Send **Notifications are on** to that device alone, with the needs-you count as its\nbadge. A device the push service reports gone is removed.",
+        "operationId": "send_test_api_push_devices__device_id__test_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device_id",
+            "required": true,
+            "schema": {
+              "title": "Device Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushDelivery"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No device with that id has notifications on"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send Test",
+        "tags": [
+          "push"
         ]
       }
     },

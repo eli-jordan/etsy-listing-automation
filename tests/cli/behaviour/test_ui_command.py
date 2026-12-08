@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from etsy_listings.cli.app import app
+from etsy_listings.core.push.sender import WebPushSender
 from etsy_listings.core.workspace.atomic import read_bytes_retrying
 
 from tests.support.ai_runs import wait_for
@@ -61,6 +62,7 @@ def test_bare_ui_serves_http_without_a_gui_toolkit(
     # or another machine on the LAN, which is the point of serving it at all.
     assert seen["host"] == "0.0.0.0"
     assert seen["port"] == 8000
+    assert isinstance(served.state.push_sender, WebPushSender)
 
 
 def test_ui_passes_host_and_port_to_the_server(

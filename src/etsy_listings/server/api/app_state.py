@@ -18,6 +18,8 @@ from etsy_listings.core.application.position_coverage import (
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.scheduler import Scheduler
 from etsy_listings.core.batches import BatchStore, StagingStore
+from etsy_listings.core.push.devices import DeviceStore
+from etsy_listings.core.push.sender import PushSender
 from etsy_listings.core.render.positions import PositionLimits
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -58,6 +60,16 @@ def scheduler(request: Request) -> Scheduler:
 def simulator(request: Request) -> SimulatorMode | None:
     """Set only on a server ``etsy-listings simulator`` started."""
     value: SimulatorMode | None = request.app.state.simulator
+    return value
+
+
+def push_devices(request: Request) -> DeviceStore:
+    value: DeviceStore = request.app.state.push_devices
+    return value
+
+
+def push_sender(request: Request) -> PushSender:
+    value: PushSender = request.app.state.push_sender
     return value
 
 
