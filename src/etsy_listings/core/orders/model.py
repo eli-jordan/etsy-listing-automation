@@ -9,7 +9,7 @@ state in ``custom`` (``CustomPart``). ``Event`` is one line of ``events.jsonl``.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from html import unescape
 from typing import Final, Literal, Self, get_args, overload
@@ -211,7 +211,7 @@ question, unclear); a seller message the classifier couldn't place, in the kinds
 
 
 MAX_READ_ATTEMPTS: Final = 3
-"""Turns sent to read one reply before it waits on the seller, in either vocabulary."""
+"""Turns sent to read one message before it waits on the seller, in any vocabulary."""
 
 
 class ReplyTurn(_Frozen):
@@ -274,14 +274,44 @@ class ReceiptFields(BaseModel):
     delivered_at: datetime | None = None
     cancelled_at: datetime | None = None
     replies: list[ReplyTurn] = []
-    """The buyer replies being read, in both vocabularies, in the order they came."""
+    """The messages being read, in every vocabulary, in the order they came. Changed only
+    through :meth:`with_turns_added`, :meth:`with_turns_replaced` and :meth:`with_turn`."""
 
     def turns(self, vocabulary: ReadingVocabulary) -> list[ReplyTurn]:
         return [turn for turn in self.replies if turn.vocabulary == vocabulary]
 
+    def with_turns_added(self, turns: Iterable[ReplyTurn]) -> Self:
+        """Each turn for a message no turn reads yet, after the turns there are."""
+        known = {turn.message_id for turn in self.replies}
+        added: list[ReplyTurn] = []
+        for turn in turns:
+            if turn.message_id not in known:
+                known.add(turn.message_id)
+                added.append(turn)
+        return self.model_copy(update={"replies": [*self.replies, *added]})
+
+    def with_turns_replaced(self, vocabulary: ReadingVocabulary, turns: list[ReplyTurn]) -> Self:
+        """``vocabulary``'s turns become ``turns``: a turn kept stays where it was, a new one
+        goes last, and every other vocabulary's turns stay as they are."""
+        if any(turn.vocabulary != vocabulary for turn in turns):
+            raise ValueError(f"every turn replacing the {vocabulary} turns must be one")
+        wanted = {turn.message_id: turn for turn in turns}
+        kept = [_kept(turn, vocabulary, wanted) for turn in self.replies]
+        had = {turn.message_id for turn in self.turns(vocabulary)}
+        new = [turn for turn in wanted.values() if turn.message_id not in had]
+        return self.model_copy(update={"replies": [*filter(None, kept), *new]})
+
     def with_turn(self, message_id: str, change: Callable[[ReplyTurn], ReplyTurn]) -> Self:
         replies = [change(r) if r.message_id == message_id else r for r in self.replies]
         return self.model_copy(update={"replies": replies})
+
+
+def _kept(
+    turn: ReplyTurn, vocabulary: ReadingVocabulary, wanted: dict[str, ReplyTurn]
+) -> ReplyTurn | None:
+    if turn.vocabulary != vocabulary:
+        return turn
+    return wanted.get(turn.message_id)
 
 
 class Order(ReceiptFields):

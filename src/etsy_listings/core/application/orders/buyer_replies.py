@@ -27,7 +27,7 @@ from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart, ReplyTurn
+from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart
 from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -102,12 +102,6 @@ def fresh(messages: list[CapturedMessage], before: Conversation) -> list[Capture
     """The messages the conversation lacks, each once (the first time a capture names it)."""
     firsts = {m.id: m for m in reversed(messages)}
     return [m for m in messages if not before.known(m.id) and firsts[m.id] is m]
-
-
-def to_read(store: OrderStore, receipt: int, from_buyer: list[CapturedMessage]) -> None:
-    order = store.require(receipt)
-    turns = [ReplyTurn(message_id=m.id, vocabulary="custom") for m in from_buyer]
-    store.save(order.model_copy(update={"replies": [*order.replies, *turns]}))
 
 
 _UNREAD: Final[frozenset[RunState]] = ACTIVE | {"blocked"}
