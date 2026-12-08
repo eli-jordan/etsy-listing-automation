@@ -621,7 +621,13 @@ SENT_AT = "2026-12-02T18:30:00Z"
 
 
 def _sent(client: TestClient, kind: str | None, message: str, **extra: Any) -> Any:
-    body = {"receipt": RECEIPT, "message_id": message, "kind": kind, "text": "Hi Marco"}
+    """The seller sends what the panel inserted for ``kind``: the app checks the words against
+    the kind's draft (ADR-0070)."""
+    text = "Hi Marco"
+    if kind is not None:
+        shown = _panel(client, f"?message={kind}")["message"]
+        text = shown["text"] if shown and shown["kind"] == kind else text
+    body = {"receipt": RECEIPT, "message_id": message, "kind": kind, "text": text}
     return client.post("/api/extension/sent", json={**body, "at": SENT_AT, **extra})
 
 
@@ -665,7 +671,9 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
         "Black",
     )
     said = _conversation(store)
-    assert [(m.message_id, m.text) for m in said.messages()] == [("13021990001", "Hi Marco")]
+    [message] = said.messages()
+    assert message.message_id == "13021990001"
+    assert message.text.startswith("Hi Marco,\n\nHere is the proof")
     assert [(s.message_id, s.kind, s.proof, s.versions) for s in said.sends()] == [
         ("13021990001", "proof", 1, ["v1"])
     ]

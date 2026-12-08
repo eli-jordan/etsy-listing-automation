@@ -1211,10 +1211,11 @@ export interface paths {
     put?: never;
     /**
      * Message Sent
-     * @description The seller pressed Send on Etsy: a follow-up is marked sent; on a custom order a proof
-     *     moves it to Proof sent and starts the reply clock, a reminder or an answer moves it on,
-     *     anything else is logged. A message the order's status doesn't take is logged with a
-     *     warning.
+     * @description The seller pressed Send on Etsy. The message's kind is the panel's while the words read
+     *     alike its draft, else the draft of what the order could send now that they read alike
+     *     (ADR-0070): a follow-up is marked sent; on a custom order a proof moves it to Proof sent
+     *     and starts the reply clock, a reminder or an answer moves it on, anything else is logged.
+     *     A message the order's status doesn't take is logged with a warning.
      */
     post: operations["message_sent_api_extension_sent_post"];
     delete?: never;
@@ -4899,7 +4900,7 @@ export interface components {
     /**
      * BuyerReading
      * @description How a buyer message reads now in the custom order's vocabulary: the seller's last
-     *     *Not right?*, else the classify run's reading.
+     *     *Not right?*, else the reading turn's.
      */
     BuyerReading: {
       /** Action */

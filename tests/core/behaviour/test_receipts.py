@@ -13,10 +13,12 @@ import pytest
 
 from etsy_listings.core.application.follow_ups.messages import draft
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
+from etsy_listings.core.application.orders.messages import draft as order_draft
 from etsy_listings.core.application.receipts import panel, reports
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import CustomStatus, FollowUpStatus, Phase
 from etsy_listings.core.application.receipts.reports import SentReport
+from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.follow_ups import FollowUpKind, FollowUpsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, Message
 from etsy_listings.core.follow_ups import (
@@ -327,8 +329,16 @@ def test_a_custom_order_needing_the_seller_comes_first(workspace: Workspace) -> 
 # What the extension reports
 
 
-def _sent(kind: str | None, message_id: str = "e1") -> SentReport:
-    return SentReport(receipt=RECEIPT, message_id=message_id, kind=kind, text="Hi Lena", at=NOW)
+def _sent(kind: str | None, message_id: str = "e1", text: str = "Hi Lena") -> SentReport:
+    return SentReport(receipt=RECEIPT, message_id=message_id, kind=kind, text=text, at=NOW)
+
+
+def _custom_draft(workspace: Workspace, kind: BuyerMessageKind) -> str:
+    order = OrderStore(workspace).require(RECEIPT)
+    settings = workspace.capture_settings().custom_designs
+    drafted = order_draft(workspace, order, kind, settings, buyer_first_name="Lena")
+    assert drafted is not None
+    return drafted
 
 
 def test_a_sent_follow_up_marks_the_follow_up_and_leaves_the_custom_order(
@@ -337,17 +347,16 @@ def test_a_sent_follow_up_marks_the_follow_up_and_leaves_the_custom_order(
     orders = _shipped(workspace)
     _follow_up(workspace)
     logged = len(orders.events(RECEIPT))
+    words = _drafted(workspace, "shipped")
 
-    sent = reports.record_sent(workspace, _sent("shipped"), now=NOW)
+    sent = reports.record_sent(workspace, _sent("shipped", text=words), now=NOW)
 
     assert sent is not None
     assert (sent.status, sent.duplicate) == (None, False)
     assert FollowUpStore(workspace).require(RECEIPT).message("shipped").message_id == "e1"
     assert len(orders.events(RECEIPT)) == logged
     said = _conversation(workspace)
-    assert [(m.message_id, m.sender, m.text) for m in said.messages()] == [
-        ("e1", "seller", "Hi Lena")
-    ]
+    assert [(m.message_id, m.sender, m.text) for m in said.messages()] == [("e1", "seller", words)]
     assert [(s.kind, s.message_id, s.how) for s in said.sends()] == [("shipped", "e1", "extension")]
 
 
@@ -356,14 +365,15 @@ def test_a_sent_custom_message_goes_on_the_custom_order_whatever_the_phase(
 ) -> None:
     orders = _shipped(workspace)
     before = _follow_up(workspace)
+    words = _custom_draft(workspace, BUYER_KIND)
 
-    sent = reports.record_sent(workspace, _sent(BUYER_KIND), now=NOW)
+    sent = reports.record_sent(workspace, _sent(BUYER_KIND, text=words), now=NOW)
 
     assert sent is not None
     assert sent.status == "shipped"
     [send] = _conversation(workspace).sends()
     assert (send.message_id, send.kind) == ("e1", BUYER_KIND)
-    assert not [e for e in orders.events(RECEIPT) if "Hi Lena" in e.model_dump_json()]
+    assert not [e for e in orders.events(RECEIPT) if words in e.model_dump_json()]
     assert FollowUpStore(workspace).require(RECEIPT) == before
 
 
@@ -502,8 +512,9 @@ def test_a_sent_check_in_captured_later_is_one_message_neither_record_holds(
     the conversation: one message, one send, and no words in the order log or the follow-up."""
     orders = _shipped(workspace)
     _follow_up(workspace, delivered_at=NOW - timedelta(days=2))
-    reports.record_sent(workspace, _sent(FOLLOW_UP_KIND, "e7"), now=NOW)
-    seen = CapturedMessage(id="e7", sender="seller", text="Hi Lena", at=NOW)
+    words = _drafted(workspace, FOLLOW_UP_KIND)
+    reports.record_sent(workspace, _sent(FOLLOW_UP_KIND, "e7", words), now=NOW)
+    seen = CapturedMessage(id="e7", sender="seller", text=words, at=NOW)
 
     captured = reports.record_captured(workspace, RECEIPT, [seen], at=NOW)
 
@@ -511,5 +522,5 @@ def test_a_sent_check_in_captured_later_is_one_message_neither_record_holds(
     assert (captured.recorded, captured.duplicates) == ([], ["e7"])
     said = _conversation(workspace)
     assert ([m.message_id for m in said.messages()], len(said.sends())) == (["e7"], 1)
-    assert b"Hi Lena" not in workspace.order_file(RECEIPT).read_bytes()
-    assert not [e for e in orders.events(RECEIPT) if "Hi Lena" in e.model_dump_json()]
+    assert words.encode() not in workspace.order_file(RECEIPT).read_bytes()
+    assert not [e for e in orders.events(RECEIPT) if words in e.model_dump_json()]

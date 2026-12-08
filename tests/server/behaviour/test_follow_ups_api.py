@@ -557,11 +557,12 @@ def test_a_reply_captured_on_a_stock_order_is_recorded(
 
 def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: FollowUpStore) -> None:
     _shipped(store)
+    inserted = client.get(f"/api/extension/orders/{RECEIPT}?message=shipped").json()["message"]
     body = {
         "receipt": RECEIPT,
         "message_id": "e1",
         "kind": "shipped",
-        "text": "Hi Sam",
+        "text": inserted["text"],
         "at": NOW.isoformat(),
     }
 
@@ -570,8 +571,8 @@ def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: Foll
     assert sent.json() == {"status": None, "proof": None, "duplicate": False}
     assert store.require(RECEIPT).message("shipped") == SentOrSkipped(sent_at=NOW, message_id="e1")
     said = ConversationStore(store.workspace).load(RECEIPT)
-    assert [(m.message_id, m.text) for m in said.messages()] == [("e1", "Hi Sam")]
-    assert [(s.kind, s.message_id) for s in said.sends()] == [("shipped", "e1")]
+    assert [(m.message_id, m.text) for m in said.messages()] == [("e1", inserted["text"])]
+    assert [(s.kind, s.message_id, s.how) for s in said.sends()] == [("shipped", "e1", "extension")]
 
 
 def test_the_popup_lists_follow_ups_with_the_message_to_hand_off(

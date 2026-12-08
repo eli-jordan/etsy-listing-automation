@@ -1,12 +1,6 @@
-"""What the seller sent the buyer on Etsy, as the Chrome extension saw it go (technical
-design, *Sending through the extension*; design.md, *Buyer messages*).
-
-The app never sends: the seller presses Etsy's Send, and the extension reports it. A sent
-proof moves the order to ``proof_sent``, starts the reply clock and is kept in
-``proofs/<n>/``; a reminder or an answer to the buyer's question moves the order as the
-transition table says; anything else is only recorded. The message and its send go into the
-receipt's conversation.
-"""
+"""A seller message's kind applied to the custom order: a proof moves it to ``proof_sent``,
+starts the reply clock and is kept in ``proofs/<n>/``, a reminder or an answer moves it as the
+transition table says, and the message and its send go into the receipt's conversation."""
 
 from __future__ import annotations
 
@@ -18,7 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.custom_listing import ProofMockup
 from etsy_listings.core.config.slug import slugify
-from etsy_listings.core.conversations.model import Message, aware
+from etsy_listings.core.conversations.model import Message, SentHow, aware
 from etsy_listings.core.conversations.model import Sent as SendEntry
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
@@ -42,7 +36,7 @@ class SentMessage(BaseModel):
     message_id: str = Field(min_length=1)
     """Etsy's id for the sent message: the same message is applied once."""
     kind: BuyerMessageKind | None
-    """The template the panel filled, or ``None`` for the seller's own words."""
+    """The message the classifier placed it as, or ``None`` for the seller's own words."""
     text: str
     at: datetime | None = None
     """When Etsy shows it sent; the reply clock starts there."""
@@ -57,15 +51,14 @@ class Sent(BaseModel):
     """The message was already on the order, so nothing changed."""
 
 
-def record_sent(workspace: Workspace, sent: SentMessage, *, at: datetime) -> Sent:
+def record_sent(workspace: Workspace, sent: SentMessage, *, how: SentHow, at: datetime) -> Sent:
+    """Move the custom order as ``sent``'s kind says and record the message with its send."""
     store = OrderStore(workspace)
     conversations = ConversationStore(workspace)
     receipt = sent.receipt
     when = aware(sent.at or at)
     with store.lock(receipt):
         order = store.require(receipt)
-        if conversations.load(receipt).known(sent.message_id):
-            return Sent(status=order.status, proof=None, duplicate=True)
         try:
             order, proof = _apply(workspace, store, order, sent, when=when)
         except transitions.TransitionRefusedError as refused:
@@ -73,12 +66,18 @@ def record_sent(workspace: Workspace, sent: SentMessage, *, at: datetime) -> Sen
             # refusing it would leave the extension re-reporting it on every capture.
             proof = None
             store.append(receipt, new_event(Warned(title=_UNEXPECTED, detail=str(refused)), when))
-        conversations.append(receipt, *_said(sent, order, proof, when=when, at=at))
+        conversations.append(receipt, *_said(sent, order, proof, how=how, when=when, at=at))
         return Sent(status=order.status, proof=proof, duplicate=False)
 
 
-def _said(
-    sent: SentMessage, order: CustomPart, proof: int | None, *, when: datetime, at: datetime
+def _said(  # noqa: PLR0913 -- the message, the order, and how and when it went
+    sent: SentMessage,
+    order: CustomPart,
+    proof: int | None,
+    *,
+    how: SentHow,
+    when: datetime,
+    at: datetime,
 ) -> tuple[Message, SendEntry]:
     """The message as Etsy shows it, and the send: the template it filled, and the proof it
     recorded."""
@@ -91,7 +90,7 @@ def _said(
         recorded_at=at,
         kind=sent.kind,
         message_id=sent.message_id,
-        how="extension",
+        how=how,
         proof=proof,
         versions=versions,
     )

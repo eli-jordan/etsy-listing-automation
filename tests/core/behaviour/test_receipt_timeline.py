@@ -43,7 +43,7 @@ from etsy_listings.core.orders.runs import AgentThread, save_order_thread
 from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.builders import FIXTURE_LISTING, edit_listing, set_follow_up_message
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -58,7 +58,13 @@ class NoRuns:
 
 @pytest.fixture
 def workspace(workspace_root: Path) -> Workspace:
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
+    messages = {"proof": {"text": "Here's your proof"}}
+    edit_listing(
+        workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}], "messages": messages}
+    )
+    set_follow_up_message(workspace_root, "shipped", "It's on its way")
+    set_follow_up_message(workspace_root, "delivered", "Did it arrive?")
+    set_follow_up_message(workspace_root, "review-request", "Would you leave a review?")
     return Workspace.discover(root_override=workspace_root)
 
 
@@ -263,7 +269,7 @@ def test_a_custom_order_shows_its_log_and_its_conversation_in_time_order(
     )
     reports.record_sent(workspace, proof, now=ORDERED + timedelta(minutes=1))
     asked = _said("m1", "Could his collar be red?", "buyer", ORDERED + timedelta(hours=1))
-    buyer_replies.capture(workspace, RECEIPT, [asked], read=True, at=ORDERED + timedelta(hours=1))
+    reports.record_captured(workspace, RECEIPT, [asked], at=ORDERED + timedelta(hours=1))
     reading = AgentReading(["m1"], "changes", "Make it red", "Wants red")
     buyer_replies.apply_reading(
         workspace, RECEIPT, reading, NoRuns(), at=ORDERED + timedelta(hours=2)
@@ -293,7 +299,7 @@ def test_the_sellers_rerun_is_a_line_and_the_message_reads_as_it_now(
     settings = workspace.capture_settings().custom_designs
     transitions.proof_sent(OrderStore(workspace), RECEIPT, at=ORDERED, settings=settings)
     asked = _said("m1", "Is it red?", "buyer", ORDERED + timedelta(hours=1))
-    buyer_replies.capture(workspace, RECEIPT, [asked], read=True, at=ORDERED + timedelta(hours=1))
+    reports.record_captured(workspace, RECEIPT, [asked], at=ORDERED + timedelta(hours=1))
     buyer_replies.apply_reading(
         workspace, RECEIPT, AgentReading(["m1"], "note", "", None), NoRuns(), at=NOW
     )

@@ -12,9 +12,10 @@ from typing import Any
 import pytest
 import yaml
 
-from etsy_listings.core.application.orders import buyer_replies, deadlines
+from etsy_listings.core.application.orders import deadlines
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.orders.deadlines import check_deadlines
+from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import (
     CustomPart,
@@ -185,7 +186,7 @@ def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, atte
     (ADR-0070). The old proof mustn't print meanwhile."""
     _send_proof(store)
     said = CapturedMessage(id="m1", sender="buyer", text="please change the ears")
-    buyer_replies.capture(store.workspace, RECEIPT, [said], read=True, at=_after(47))
+    reports.record_captured(store.workspace, RECEIPT, [said], at=_after(47))
     order = store.require_order(RECEIPT)
     tried = order.with_turn("m1", lambda t: t.model_copy(update={"read_attempts": attempts}))
     store.save_order(tried)

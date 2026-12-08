@@ -2705,7 +2705,7 @@
       },
       "BuyerReading": {
         "additionalProperties": false,
-        "description": "How a buyer message reads now in the custom order's vocabulary: the seller's last\n*Not right?*, else the classify run's reading.",
+        "description": "How a buyer message reads now in the custom order's vocabulary: the seller's last\n*Not right?*, else the reading turn's.",
         "properties": {
           "action": {
             "anyOf": [
@@ -20372,7 +20372,7 @@
     },
     "/api/extension/sent": {
       "post": {
-        "description": "The seller pressed Send on Etsy: a follow-up is marked sent; on a custom order a proof\nmoves it to Proof sent and starts the reply clock, a reminder or an answer moves it on,\nanything else is logged. A message the order's status doesn't take is logged with a\nwarning.",
+        "description": "The seller pressed Send on Etsy. The message's kind is the panel's while the words read\nalike its draft, else the draft of what the order could send now that they read alike\n(ADR-0070): a follow-up is marked sent; on a custom order a proof moves it to Proof sent\nand starts the reply clock, a reminder or an answer moves it on, anything else is logged.\nA message the order's status doesn't take is logged with a warning.",
         "operationId": "message_sent_api_extension_sent_post",
         "parameters": [
           {

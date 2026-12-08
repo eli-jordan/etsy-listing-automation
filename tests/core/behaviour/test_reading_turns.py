@@ -48,7 +48,7 @@ from etsy_listings.core.orders.runs import (
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import edit_listing
+from tests.support.builders import edit_listing, set_follow_up_message
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -84,6 +84,7 @@ class ScriptedThreads:
 @pytest.fixture
 def workspace(workspace_root: Path) -> Workspace:
     edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
+    set_follow_up_message(workspace_root, "delivered", "Did it arrive?")
     return Workspace.discover(root_override=workspace_root)
 
 

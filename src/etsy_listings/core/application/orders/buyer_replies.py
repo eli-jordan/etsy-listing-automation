@@ -19,10 +19,8 @@ from typing import Final, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from etsy_listings.core.application.orders.messages import draft
-from etsy_listings.core.application.orders.proofs import PROOF_KINDS, SentMessage, record_sent
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.conversations.conversation import Conversation, alike
+from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.model import CustomRead, Message, aware
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import ConflictError, MissingError
@@ -88,45 +86,6 @@ def message_entry(message: CapturedMessage, at: datetime) -> Message:
     )
 
 
-def capture(
-    workspace: Workspace,
-    receipt: int,
-    messages: list[CapturedMessage],
-    *,
-    read: bool,
-    at: datetime,
-) -> Captured:
-    """Record the messages the conversation lacks, in the thread's order; with ``read``, new
-    buyer messages on an order waiting on the buyer become reading turns in the custom
-    vocabulary. Without it the messages are only recorded: the follow-up reads the replies.
-
-    A new seller message that is the order's proof message, sent while the order could send a
-    proof, is recorded as that proof's send, as ``/sent`` would have recorded it: a capture
-    can be the first the app hears of a send, together with the buyer's reply to it."""
-    store = OrderStore(workspace)
-    conversations = ConversationStore(workspace)
-    with store.lock(receipt):
-        store.require(receipt)
-        before = conversations.load(receipt)
-        fresh = _fresh(messages, before)
-        replies: list[CapturedMessage] = []
-        for message in fresh:
-            if message.sender == "buyer":
-                replies.append(message)
-            elif _record_as_proof(workspace, store.require(receipt), message, at=at):
-                replies = []
-                continue
-            conversations.append(receipt, message_entry(message, at))
-        if replies and read and transitions.allows(store.require(receipt), "reply_classified"):
-            _to_read(store, receipt, replies)
-        missing = missing_attachments(conversations.load(receipt), OrderLog(store.events(receipt)))
-        return Captured(
-            recorded=[m.id for m in fresh],
-            duplicates=[m.id for m in messages if before.known(m.id)],
-            attachments=[WantedAttachment(message_id=m, url=url) for m, url in missing],
-        )
-
-
 def missing_attachments(conversation: Conversation, log: OrderLog) -> list[tuple[str, str]]:
     """``(message id, url)`` of each attachment a buyer message carries that the order hasn't
     saved yet."""
@@ -139,36 +98,13 @@ def missing_attachments(conversation: Conversation, log: OrderLog) -> list[tuple
     ]
 
 
-def _record_as_proof(
-    workspace: Workspace, order: CustomPart, message: CapturedMessage, *, at: datetime
-) -> bool:
-    """Whether ``message`` was the proof's send, now recorded through ``/sent``'s path."""
-    if not transitions.allows(order, "proof_sent"):
-        return False
-    settings = workspace.capture_settings().custom_designs
-    name = OrderStore(workspace).require_order(order.receipt).buyer_first_name
-    for kind in sorted(PROOF_KINDS):
-        drafted = draft(workspace, order, kind, settings, buyer_first_name=name)
-        if drafted and alike(message.text, drafted):
-            sent = SentMessage(
-                receipt=order.receipt,
-                message_id=message.id,
-                kind=kind,
-                text=message.text,
-                at=message.at,
-            )
-            record_sent(workspace, sent, at=at)
-            return True
-    return False
-
-
-def _fresh(messages: list[CapturedMessage], before: Conversation) -> list[CapturedMessage]:
+def fresh(messages: list[CapturedMessage], before: Conversation) -> list[CapturedMessage]:
     """The messages the conversation lacks, each once (the first time a capture names it)."""
     firsts = {m.id: m for m in reversed(messages)}
     return [m for m in messages if not before.known(m.id) and firsts[m.id] is m]
 
 
-def _to_read(store: OrderStore, receipt: int, from_buyer: list[CapturedMessage]) -> None:
+def to_read(store: OrderStore, receipt: int, from_buyer: list[CapturedMessage]) -> None:
     order = store.require_order(receipt)
     turns = [ReplyTurn(message_id=m.id, vocabulary="custom") for m in from_buyer]
     store.save_order(order.model_copy(update={"replies": [*order.replies, *turns]}))

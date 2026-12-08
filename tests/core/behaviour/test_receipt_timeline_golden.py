@@ -34,7 +34,13 @@ from etsy_listings.core.orders.events import OrderPlaced
 from etsy_listings.core.orders.model import Item, Parcel, new_event
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.builders import FIXTURE_LISTING, edit_listing, set_etsy_shop_id, set_shop_id
+from tests.support.builders import (
+    FIXTURE_LISTING,
+    edit_listing,
+    set_etsy_shop_id,
+    set_follow_up_message,
+    set_shop_id,
+)
 
 ETSY_SHOP = 67961328
 PRINTIFY_SHOP = 28877318
@@ -59,7 +65,13 @@ def _at(days: float) -> datetime:
 def workspace(workspace_root: Path) -> Workspace:
     set_etsy_shop_id(workspace_root, ETSY_SHOP)
     set_shop_id(workspace_root, PRINTIFY_SHOP)
-    edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
+    messages = {"proof": {"text": "Here's your proof"}}
+    edit_listing(
+        workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}], "messages": messages}
+    )
+    set_follow_up_message(workspace_root, "shipped", "It's on its way")
+    set_follow_up_message(workspace_root, "delivered", "Did it arrive?")
+    set_follow_up_message(workspace_root, "review-request", "Would you leave a review?")
     return Workspace.discover(root_override=workspace_root)
 
 
@@ -189,7 +201,7 @@ def _seed_custom(workspace: Workspace) -> None:
     transitions.print_file_ready(store, CUSTOM, at=_at(2))
     transitions.printify_status(store, CUSTOM, status="on_hold", printify_order_id="p1", at=_at(2))
     transitions.shipment(store, CUSTOM, parcel=Parcel(carrier="USPS", number="9400"), at=_at(4))
-    _send(workspace, CUSTOM, "s2", kind="shipped", text="It shipped!", at=_at(4.1))
+    _send(workspace, CUSTOM, "s2", kind="shipped", text="It's on its way", at=_at(4.1))
     printify = FakePrintifyOrderClient()
     printify.seed_order(PRINTIFY_SHOP, _printify(CUSTOM, _at(7)))
     reviews = FakeEtsyReviewClient()
@@ -245,7 +257,16 @@ def test_a_custom_order_shipped_with_follow_ups_shows_the_same_entries(
         (ORDERED, "order", "Etsy", "etsy", "Order placed", "Ivory · M · 1 photo", None, None),
         (_at(1), "seller_message", "You", "seller", None, None, "Here's your proof", None),
         (_at(1.5), "buyer_message", "Lena", "buyer", None, None, "Love it, print it", None),
-        (_at(4.1), "seller_message", "You", "seller", None, None, "It shipped!", "Shipped note"),
+        (
+            _at(4.1),
+            "seller_message",
+            "You",
+            "seller",
+            None,
+            None,
+            "It's on its way",
+            "Shipped note",
+        ),
         (_at(7), "status", "App", "app", "Delivered", DELIVERED, None, None),
         (_at(8), "seller_message", "You", "seller", None, None, "Did it arrive?", "Check-in"),
         (_at(8.5), "buyer_message", "Lena", "buyer", None, None, "It's perfect", None),
