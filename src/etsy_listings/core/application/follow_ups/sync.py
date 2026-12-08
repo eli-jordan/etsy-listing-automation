@@ -1,7 +1,9 @@
 """The follow-ups sync, run hourly by the ``follow_ups`` job and by **Check now**: Printify
-reports held orders and deliveries, Etsy reports reviews. The receipts job takes every paid
-receipt in as an order first (``orders/intake.py``, ADR-0070 *One intake*), with the receipt's
-own facts :func:`record_receipt` keeps: items, ship-by, shipment, parcels and cancellation.
+reports held orders and deliveries, Etsy reports reviews. Printify's delivery is learned here
+only: it sets the order's ``delivered_at``, which closes a shipped custom part (plan PR 4b).
+The receipts job takes every paid receipt in as an order first (``orders/intake.py``, ADR-0070
+*One intake*), with the receipt's own facts :func:`record_receipt` keeps: items, ship-by,
+shipment, parcels and cancellation.
 
 Every step only fills in what it learns, so running twice, or stopping halfway, changes
 nothing a third run wouldn't. A step that fails is recorded and the others still run.
@@ -18,6 +20,7 @@ from typing import Final
 
 from pydantic import BaseModel, ValidationError
 
+from etsy_listings.core.application.orders.shipping import close_delivered
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient
 from etsy_listings.core.clients.etsy.receipts import Receipt, Transaction
 from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient, ShopReview
@@ -34,6 +37,7 @@ from etsy_listings.core.follow_ups.model import FollowUp, Item, Parcel, Review, 
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders.presentation import printify_order_url
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -249,7 +253,7 @@ def _update_from_printify(
 ) -> None:
     if f.shipped_at is not None:
         if orders:
-            store.update(f.receipt, partial(_delivered, orders=orders, now=now))
+            _delivery(store, f.receipt, orders, now)
         return
     held = next((o for o in orders if o.status == "on-hold" and not o.sent_to_production_at), None)
     url = printify_order_url(held.app_order_id) if held is not None else None
@@ -257,6 +261,14 @@ def _update_from_printify(
         store.update(
             f.receipt, lambda current: current.model_copy(update={"printify_approval_url": url})
         )
+
+
+def _delivery(
+    store: FollowUpStore, receipt: int, orders: list[PrintifyOrder], now: datetime
+) -> None:
+    found = store.update(receipt, partial(_delivered, orders=orders, now=now))
+    if found.delivered_at is not None:
+        close_delivered(OrderStore(store.workspace), receipt, at=now)
 
 
 def _by_receipt(orders: Iterable[PrintifyOrder]) -> dict[int, list[PrintifyOrder]]:

@@ -32,7 +32,17 @@ logger = logging.getLogger(__name__)
 
 _NOT_YET_APPROVED: Final = BEFORE_ON_HOLD | {"on-hold", "payment-not-received", "canceled"}
 """Printify's statuses before the seller's approval (or instead of it)."""
-_FULFILLED = "fulfilled"
+
+
+def close_delivered(store: OrderStore, receipt: int, *, at: datetime) -> None:
+    """A shipped custom order closes once its order has ``delivered_at``. Only the follow-ups
+    sync learns delivery from Printify (plan PR 4b); it calls this when it sets the date, and
+    this job calls it after a shipment, for a delivery learned before the order shipped here."""
+    order = store.load_order(receipt)
+    if order is None or order.custom is None or order.delivered_at is None:
+        return
+    if order.custom.status == "shipped":
+        transitions.closed(store, receipt, at=at)
 
 
 def follow_printify_orders(
@@ -75,9 +85,8 @@ class _Follow:
             gone = "has no such order" if live is None else "was cancelled in Printify"
             self._warn_once(order.receipt, f"Printify order {_name(order, live)} {gone}")
             return
-        custom = self._push(self._approval(_custom(order), live), live)
-        if custom.status == "shipped" and _delivered(live):
-            transitions.closed(self.store, order.receipt, at=self.at)
+        self._push(self._approval(_custom(order), live), live)
+        close_delivered(self.store, order.receipt, at=self.at)
 
     def _approval(self, order: CustomPart, live: PrintifyOrder) -> CustomPart:
         """The seller approved the order in Printify, which design.md leaves to them."""
@@ -147,12 +156,6 @@ _HTTP_SERVER_ERROR: Final = 500
 
 def _approved(live: PrintifyOrder) -> bool:
     return live.status not in _NOT_YET_APPROVED or live.sent_to_production_at is not None
-
-
-def _delivered(live: PrintifyOrder) -> bool:
-    """Printify fills ``delivered_at`` from the carrier (spike 3)."""
-    shipments = live.shipments
-    return live.status == _FULFILLED and bool(shipments) and all(s.delivered_at for s in shipments)
 
 
 def _unpushed(parcel: Parcel | None) -> bool:

@@ -6,21 +6,24 @@ repeating the number (spike 3), and each push emails the buyer, so a repeat is n
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
+from etsy_listings.core.application.follow_ups.sync import SyncSources, sync_follow_ups
 from etsy_listings.core.application.orders.intake import take_in_receipts
 from etsy_listings.core.application.orders.shipping import follow_printify_orders
-from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
+from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient, FakeEtsyReviewClient
 from etsy_listings.core.clients.etsy.receipts import Receipt, ShipmentRequest
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import OrderLineItem
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
+from etsy_listings.core.clients.printify.orders import OrderMetadata
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.follow_ups import FollowUpStore
-from etsy_listings.core.follow_ups.progress import due_message
+from etsy_listings.core.follow_ups.progress import check_in_at, due_message
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders import OrderStore, transitions
 from etsy_listings.core.orders.model import Parcel
@@ -72,7 +75,11 @@ def printify() -> FakePrintifyOrderClient:
         for n in (2, 3)
     )
     order = PrintifyOrder(
-        id=PRINTIFY_ORDER, app_order_id="28877318.5", status="on-hold", line_items=items
+        id=PRINTIFY_ORDER,
+        app_order_id="28877318.5",
+        status="on-hold",
+        line_items=items,
+        metadata=OrderMetadata(shop_order_id=str(RECEIPT)),
     )
     printify.seed_order(SHOP_ID, order)
     return printify
@@ -206,10 +213,12 @@ def test_tracking_etsy_already_has_is_recorded_not_pushed_again(
     ]
 
 
-def test_an_order_is_closed_once_printify_reports_every_package_delivered(
+def test_a_delivery_printify_reports_closes_the_order_once_from_the_order_s_delivered_at(
     store: OrderStore, printify: FakePrintifyOrderClient, etsy: FakeEtsyReceiptClient
 ) -> None:
-    """design.md, *Flow*: Etsy completes the order on delivery; following stops there."""
+    """design.md, *Flow*: Etsy completes the order on delivery; following stops there. The
+    follow-ups sync is the one place that learns delivery from Printify: it sets the order's
+    ``delivered_at``, which closes the custom part and times the check-in (plan PR 4b)."""
     printify.submit(SHOP_ID, PRINTIFY_ORDER)
     shipped = printify.ship(SHOP_ID, PRINTIFY_ORDER, carrier="UPS_MAIL_INNOVATIONS", number=UPS_MI)
     _follow(store, printify, etsy)
@@ -218,10 +227,23 @@ def test_an_order_is_closed_once_printify_reports_every_package_delivered(
         for s in shipped.shipments
     )
     printify.seed_order(SHOP_ID, shipped.model_copy(update={"shipments": delivered}))
+    later = AT + timedelta(days=3)
 
     _follow(store, printify, etsy)
+    assert store.require(RECEIPT).status == "shipped"
+    for _ in range(2):
+        sync_follow_ups(store.workspace, SyncSources(printify, FakeEtsyReviewClient()), now=later)
+        _follow(store, printify, etsy)
 
+    arrived = datetime(2026, 12, 9, 15, 2, 11, tzinfo=UTC)
+    assert store.require_order(RECEIPT).delivered_at == arrived
     assert store.require(RECEIPT).status == "closed"
+    assert [to for _, to in _statuses(store)].count("closed") == 1
+    settings = FollowUpsSettings()
+    follow_up = FollowUpStore(store.workspace).require(RECEIPT)
+    assert check_in_at(follow_up, settings) == arrived + timedelta(
+        days=settings.delivered.after_days
+    )
 
 
 def test_an_order_cancelled_in_printify_is_flagged_to_the_seller_once(
