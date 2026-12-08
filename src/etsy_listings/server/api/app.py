@@ -124,7 +124,12 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     discovery = ModelDiscovery() if model_discovery is None else model_discovery
     push_devices = DeviceStore(workspace)
     sender = NoSender() if push_sender is None else push_sender
-    jobs = _timed_jobs(workspace, clients, timed_jobs, push_devices, push_sender)
+    notifying = (
+        ()
+        if push_sender is None
+        else push_jobs(workspace, push_devices, push_sender, backup=backups.overview)
+    )
+    jobs = _timed_jobs(workspace, clients, timed_jobs, notifying)
     scheduler = Scheduler(workspace, jobs, gate=job_gate)
 
     @asynccontextmanager
@@ -200,12 +205,11 @@ def _timed_jobs(
     workspace: Workspace,
     clients: ClientFactories,
     timed_jobs: TimedJobFactory | None,
-    devices: DeviceStore,
-    sender: PushSender | None,
+    notifying: tuple[TimedJob, ...],
 ) -> tuple[TimedJob, ...]:
+    """The host's jobs and the ``push`` job, or none when the host runs no timed jobs."""
     if timed_jobs is None:
         return ()
-    notifying = () if sender is None else push_jobs(workspace, devices, sender)
     return (*timed_jobs(workspace, clients), *notifying)
 
 

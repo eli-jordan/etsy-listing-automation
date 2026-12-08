@@ -8,7 +8,7 @@ from typing import Final
 
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.push.devices import DeviceStore
-from etsy_listings.core.push.notifier import Notifier
+from etsy_listings.core.push.notifier import BackupView, Notifier
 from etsy_listings.core.push.sender import PushSender
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -18,8 +18,13 @@ EVERY: Final = timedelta(minutes=1)
 
 
 def push_jobs(
-    workspace: Workspace, devices: DeviceStore, sender: PushSender
+    workspace: Workspace,
+    devices: DeviceStore,
+    sender: PushSender,
+    *,
+    backup: BackupView | None = None,
 ) -> tuple[TimedJob, ...]:
-    """With the app's own device store, whose lock the push API shares."""
-    notifier = Notifier(workspace, devices, sender)
+    """With the app's own device store, whose lock the push API shares, and its backup
+    coordinator's overview for the backup alert."""
+    notifier = Notifier(workspace, devices, sender, backup=backup)
     return (TimedJob(PUSH_JOB, EVERY, notifier.check, label="Checking what to notify"),)
