@@ -236,6 +236,8 @@
    ring when it waits on someone else, yellow when it needs a look. */
 .stage-chain {
   display: flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
   align-items: center;
   list-style: none;
   margin: 0;
@@ -350,7 +352,6 @@
   z-index: 30;
   top: calc(100% + 10px);
   left: -8px;
-  display: grid;
   gap: 5px;
   width: 250px;
   padding: 10px 12px;
@@ -364,13 +365,8 @@
   line-height: 1.4;
   text-align: left;
   white-space: normal;
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(-4px);
-  transition:
-    opacity 120ms ease-out,
-    transform 120ms ease-out,
-    visibility 120ms ease-out;
+  /* Not visibility: a hidden card still widens its table cell. */
+  display: none;
   pointer-events: none;
 }
 .stage-chain__tip--end {
@@ -379,9 +375,7 @@
 }
 .stage-chain__node:hover .stage-chain__tip,
 .stage-chain__node:focus .stage-chain__tip {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
+  display: grid;
 }
 .stage-chain__tip-head {
   display: flex;
