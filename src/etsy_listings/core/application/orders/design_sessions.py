@@ -69,7 +69,7 @@ def open_session(workspace: Workspace, owner: str, *, at: datetime) -> RunRecord
 def _open_order_session(workspace: Workspace, receipt: int, at: datetime) -> RunRecord:
     store = OrderStore(workspace)
     with store.lock(receipt):
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         if _settled_for_session(order):
             raise SessionRefusedError(
                 f"order {receipt} is settled (approved or cancelled), so it takes no more design "
@@ -205,7 +205,7 @@ def close_open(workspace: Workspace, run_id: str, *, at: datetime) -> None:
 def close_finished(workspace: Workspace, *, now: datetime) -> None:
     """The ``design_runs`` job: close the sessions whose buyer approved or that sat idle an
     hour."""
-    for order in OrderStore(workspace).all():
+    for order in OrderStore(workspace).all_custom():
         _close_finished(workspace, order_runs(workspace, order.receipt), order, now)
     for name in workspace.listing_directory_names():
         _close_finished(workspace, listing_runs(workspace, name), None, now)

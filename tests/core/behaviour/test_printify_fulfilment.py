@@ -121,7 +121,7 @@ def test_a_finishing_order_is_created_on_hold_with_the_receipt_s_address(
         )
     ]
     assert order.status == "on_hold_in_printify"
-    assert store.require_order(order.receipt).printify_order_id == "fake-order-1"
+    assert store.require(order.receipt).printify_order_id == "fake-order-1"
     live = printify.orders.get_order(SHOP_ID, "fake-order-1")
     assert live is not None
     assert live.status == "on-hold"
@@ -131,7 +131,7 @@ def test_the_order_prints_as_many_shirts_as_the_buyer_paid_for(
     store: OrderStore, printify: Printify
 ) -> None:
     finishing_order(store, RECEIPT, key_design())
-    store.update(RECEIPT, lambda o: o.model_copy(update={"quantity": 2}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"quantity": 2}))
 
     _place(store, printify)
 
@@ -160,7 +160,7 @@ def test_a_create_that_timed_out_after_landing_is_found_by_external_id(
     order = _place(store, printify)
 
     assert order.status == "on_hold_in_printify"
-    assert store.require_order(order.receipt).printify_order_id == "fake-order-1"
+    assert store.require(order.receipt).printify_order_id == "fake-order-1"
     assert len(printify.orders.created) == 1
 
 
@@ -181,7 +181,7 @@ def test_a_create_that_timed_out_before_landing_is_looked_up_then_made_on_the_ne
     warnings = [e.payload["title"] for e in store.events(RECEIPT) if e.kind == "warning"]
     assert warnings == ["Printify didn't answer the create; the app looks it up before retrying"]
     assert order.status == "on_hold_in_printify"
-    assert store.require_order(order.receipt).printify_order_id == "fake-order-1"
+    assert store.require(order.receipt).printify_order_id == "fake-order-1"
     assert len(printify.orders.created) == 1
 
 
@@ -192,12 +192,12 @@ def test_a_create_that_landed_before_a_crash_is_adopted_not_made_again(
     started first, so the next run looks before it creates."""
     finishing_order(store, RECEIPT, key_design())
     printify.orders.create_order(SHOP_ID, _spec())
-    store.update(RECEIPT, lambda o: o.model_copy(update={"printify_create_started": AT}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"printify_create_started": AT}))
 
     order = _place(store, printify)
 
     assert order.status == "on_hold_in_printify"
-    assert store.require_order(order.receipt).printify_order_id == "fake-order-1"
+    assert store.require(order.receipt).printify_order_id == "fake-order-1"
     assert len(printify.orders.created) == 1
 
 
@@ -267,7 +267,7 @@ def test_a_colour_the_provider_does_not_make_blocks_the_order(
     store: OrderStore, printify: Printify
 ) -> None:
     finishing_order(store, RECEIPT, key_design())
-    store.update(
+    store.update_custom(
         RECEIPT,
         lambda o: o.model_copy(update={"variant": o.variant.model_copy(update={"colour": "Pink"})}),
     )
@@ -305,7 +305,7 @@ def test_a_cancellation_during_an_unresolved_create_cancels_what_the_lookup_find
 ) -> None:
     finishing_order(store, RECEIPT, key_design())
     printify.orders.create_order(SHOP_ID, _spec())
-    store.update(RECEIPT, lambda o: o.model_copy(update={"printify_create_started": AT}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"printify_create_started": AT}))
     transitions.cancelled(store, RECEIPT, at=AT)
 
     _cancel(store, printify)

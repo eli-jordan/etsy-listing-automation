@@ -61,11 +61,11 @@ class FollowUpStore:
         return [found.receipt for found in self.all()]
 
     def all(self) -> list[FollowUp]:
-        return [follow_up_of(order) for order in self._orders.all_orders()]
+        return [follow_up_of(order) for order in self._orders.all()]
 
     def load(self, receipt: int) -> FollowUp | None:
         """``None`` for no order, and for an order that doesn't read, which is logged."""
-        order = self._orders.load_order(receipt)
+        order = self._orders.load(receipt)
         return follow_up_of(order) if order is not None else None
 
     def require(self, receipt: int) -> FollowUp:
@@ -99,7 +99,7 @@ class FollowUpStore:
             return after
 
     def _readable(self, receipt: int) -> Order | None:
-        order = self._orders.load_order(receipt)
+        order = self._orders.load(receipt)
         if order is None and self.workspace.order_file(receipt).exists():
             raise UnreadableOrderError(receipt)
         return order
@@ -108,4 +108,4 @@ class FollowUpStore:
         """Reads the order again, so a custom part a transition wrote inside the change is
         kept."""
         order = self._readable(follow_up.receipt)
-        self._orders.save_order(_onto(follow_up, order))
+        self._orders.save(_onto(follow_up, order))

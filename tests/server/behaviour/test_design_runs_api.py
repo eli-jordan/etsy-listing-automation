@@ -89,7 +89,9 @@ def _run(workspace: Workspace, job: Any = "photo-check", state: RunState = "runn
 def _with_version(workspace: Workspace) -> None:
     """A print file is made for the order's newest version."""
     version = Version(id="v1", model=MODEL, made_at=NOW)
-    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
+    OrderStore(workspace).update_custom(
+        RECEIPT, lambda o: o.model_copy(update={"versions": [version]})
+    )
 
 
 @pytest.fixture
@@ -128,7 +130,7 @@ def test_add_version_refuses_a_model_the_listing_does_not_allow(
 
     assert response.status_code == 422
     assert "gpt-image-2" in response.json()["detail"]
-    assert OrderStore(workspace).require(RECEIPT).versions == []
+    assert OrderStore(workspace).require_custom(RECEIPT).versions == []
 
 
 def test_add_version_refuses_a_run_past_its_version_cap(
@@ -142,7 +144,7 @@ def test_add_version_refuses_a_run_past_its_version_cap(
 
     assert response.status_code == 409
     assert "1 version" in response.json()["detail"]
-    assert len(OrderStore(workspace).require(RECEIPT).versions) == 1
+    assert len(OrderStore(workspace).require_custom(RECEIPT).versions) == 1
 
 
 def test_the_caps_come_from_run_json_not_the_budget_the_agent_can_write(
@@ -159,7 +161,7 @@ def test_the_caps_come_from_run_json_not_the_budget_the_agent_can_write(
     other_model = _add(client, run.id, key_design(), model="gpt-image-2")
 
     assert (past_cap.status_code, other_model.status_code) == (409, 422)
-    assert len(OrderStore(workspace).require(RECEIPT).versions) == 1
+    assert len(OrderStore(workspace).require_custom(RECEIPT).versions) == 1
 
 
 def test_an_image_that_fails_the_checks_keeps_its_warning(
@@ -172,7 +174,7 @@ def test_an_image_that_fails_the_checks_keeps_its_warning(
     )
 
     assert response.status_code == 201
-    [version] = OrderStore(workspace).require(RECEIPT).versions
+    [version] = OrderStore(workspace).require_custom(RECEIPT).versions
     assert version.warning == (
         "The markings are approximate. 928x1152 is below 2K: the short side needs at least 1536 px."
     )
@@ -251,7 +253,7 @@ def test_a_run_that_makes_no_designs_adds_no_version_or_print_file(
     printed = client.post(f"/api/design-runs/{run.id}/print-file", files=image)
 
     assert (added.status_code, printed.status_code) == (409, 409)
-    assert OrderStore(workspace).require(RECEIPT).versions == []
+    assert OrderStore(workspace).require_custom(RECEIPT).versions == []
 
 
 def test_context_points_at_the_style_reference_uploaded_beside_the_listing(
@@ -368,7 +370,7 @@ def test_no_write_but_a_run_s_first_version_changes_status(
     store = OrderStore(workspace)
     check = new_run(store.workspace, RECEIPT, job="photo-check", notes="", at=NOW, state="running")
     before = (
-        store.require(RECEIPT).status,
+        store.require_custom(RECEIPT).status,
         [e for e in store.events(RECEIPT) if e.kind == "status"],
     )
     image = {"image": ("design.png", key_design(), "image/png")}
@@ -387,7 +389,7 @@ def test_no_write_but_a_run_s_first_version_changes_status(
 
     assert [a.status_code for a in answers] == [200, 200, 201, 201, 201, 201]
     after = (
-        store.require(RECEIPT).status,
+        store.require_custom(RECEIPT).status,
         [e for e in store.events(RECEIPT) if e.kind == "status"],
     )
     assert after == before
@@ -422,7 +424,7 @@ def test_a_run_s_first_version_moves_the_order_to_proof_ready(
 
     assert _add(client, run.id, key_design()).status_code == 201
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert (order.status, order.current_version) == ("awaiting_review", "v1")
     assert load_run(workspace, run.id).state == "running", "the run carries on"
 
@@ -437,7 +439,7 @@ def test_finish_ends_the_turn_and_moves_the_order_on(
     response = client.post(f"{base}/finish", json={"summary": "Too dark to use.", "spend": 0})
 
     assert response.status_code == 204
-    assert OrderStore(workspace).require(RECEIPT).status == "needs_photo"
+    assert OrderStore(workspace).require_custom(RECEIPT).status == "needs_photo"
     ended = load_run(workspace, run.id)
     assert (ended.state, ended.summary) == ("finished", "Too dark to use.")
     again = client.post(f"{base}/finish", json={"summary": "Again."})
@@ -524,7 +526,7 @@ def test_a_seller_session_generates_anyway_past_a_failed_photo_check(
     assert queued.status_code == 201, queued.text
     run = load_run(workspace, queued.json()["run"])
     assert (run.job, run.state, run.notes) == ("generate", "queued", "The buyer wants the glasses.")
-    assert OrderStore(workspace).require(RECEIPT).status == "generating"
+    assert OrderStore(workspace).require_custom(RECEIPT).status == "generating"
 
 
 def test_only_a_seller_session_queues_a_generate_run(
@@ -553,7 +555,7 @@ def test_a_seller_session_saves_the_crop_of_an_order_that_needs_a_photo(
 
     assert saved.status_code == 201, saved.text
     assert (workspace.order_dir(RECEIPT) / "photo" / "crop.png").read_bytes() == key_design()
-    assert OrderStore(workspace).require(RECEIPT).status == "generating"
+    assert OrderStore(workspace).require_custom(RECEIPT).status == "generating"
     queued = [r for r in order_runs(workspace, RECEIPT) if r.job == "generate"]
     assert [r.state for r in queued] == ["queued"]
 
@@ -568,7 +570,7 @@ def test_a_seller_session_rewrites_the_photo_request(
         f"/api/design-runs/{session.id}/photo-crop", data={"problem": "Please send a side view."}
     )
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert (order.status, order.photo_problem) == ("needs_photo", "Please send a side view.")
 
 

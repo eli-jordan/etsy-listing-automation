@@ -53,7 +53,7 @@ def save_attachment(  # noqa: PLR0913 -- the order, the message, the photo and w
     suffix = _suffix(image)
     store = OrderStore(workspace)
     with store.lock(receipt):
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         log = OrderLog(store.events(receipt))
         conversation = ConversationStore(workspace).load(receipt)
         if (message, url) not in missing_attachments(conversation, log):
@@ -73,13 +73,13 @@ def save_attachment(  # noqa: PLR0913 -- the order, the message, the photo and w
         question = _photo_question(order)
         replaced = order.answers.get(question)
         answers = {**order.answers, question: photo}
-        store.update(receipt, lambda o: o.model_copy(update={"answers": answers}))
+        store.update_custom(receipt, lambda o: o.model_copy(update={"answers": answers}))
         taken = AttachmentSaved(
             message=message, attachment=url, photo=photo, note=REPLACED, replaced=replaced
         )
         store.append(receipt, new_event(taken, at))
         request_run(workspace, receipt, job="photo-check", at=at)
-        return store.require(receipt)
+        return store.require_custom(receipt)
 
 
 def _photo_question(order: CustomPart) -> str:

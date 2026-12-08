@@ -60,7 +60,7 @@ def record_sent(workspace: Workspace, sent: SentMessage, *, how: SentHow, at: da
     receipt = sent.receipt
     when = aware(sent.at or at)
     with store.lock(receipt):
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         try:
             order, proof = _apply(workspace, store, order, sent, when=when)
         except transitions.TransitionRefusedError as refused:

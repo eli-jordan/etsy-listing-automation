@@ -105,9 +105,9 @@ def fresh(messages: list[CapturedMessage], before: Conversation) -> list[Capture
 
 
 def to_read(store: OrderStore, receipt: int, from_buyer: list[CapturedMessage]) -> None:
-    order = store.require_order(receipt)
+    order = store.require(receipt)
     turns = [ReplyTurn(message_id=m.id, vocabulary="custom") for m in from_buyer]
-    store.save_order(order.model_copy(update={"replies": [*order.replies, *turns]}))
+    store.save(order.model_copy(update={"replies": [*order.replies, *turns]}))
 
 
 _UNREAD: Final[frozenset[RunState]] = ACTIVE | {"blocked"}
@@ -118,7 +118,7 @@ def unread(workspace: Workspace, receipt: int) -> bool:
     with attempts left), so nothing that answers for the buyer (the reply clock) may act
     before it is read. A ``classify`` run left from before reading turns counts until the
     reading job takes it over."""
-    order = OrderStore(workspace).load_order(receipt)
+    order = OrderStore(workspace).load(receipt)
     if order is None or order.custom is None:
         return False
     if any(r.job == "classify" and r.state in _UNREAD for r in order_runs(workspace, receipt)):
@@ -214,7 +214,7 @@ def apply_reading(
             )
         )
         ConversationStore(workspace).append(receipt, read)
-        return store.require(receipt)
+        return store.require_custom(receipt)
 
 
 def _read_by_seller(
@@ -252,7 +252,7 @@ def _reply(  # noqa: PLR0913 -- the reply, its reading and the runs it may ask f
             store, receipt, classification=classification, at=at, settings=settings
         )
     except transitions.TransitionRefusedError:
-        return _Moved(None, store.require(receipt).status.replace("_", " "))
+        return _Moved(None, store.require_custom(receipt).status.replace("_", " "))
     return _Moved(_follow_up(order, classification, notes, runs, settings, at=at), None)
 
 

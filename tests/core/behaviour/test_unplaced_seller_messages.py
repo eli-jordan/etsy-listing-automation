@@ -80,7 +80,7 @@ def _proof_ready(workspace: Workspace) -> OrderStore:
     transitions.run_requested(store, RECEIPT, job="photo-check", at=ORDERED)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ORDERED)
     version = Version(id="v1", model=MODEL, made_at=ORDERED)
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, RECEIPT, at=ORDERED, current="v1")
     return store
 
@@ -94,7 +94,7 @@ def _delivered(workspace: Workspace) -> OrderStore:
         shipped_at=ORDERED - timedelta(days=5),
         delivered_at=ORDERED - timedelta(days=1),
     )
-    store.save_order(Order(**dict(fields)))
+    store.save(Order(**dict(fields)))
     return store
 
 
@@ -104,7 +104,7 @@ def _seller_sends(workspace: Workspace, text: str, message_id: str = "s1") -> No
 
 
 def _turn(store: OrderStore, message_id: str = "s1") -> ReplyTurn:
-    return next(t for t in store.require_order(RECEIPT).replies if t.message_id == message_id)
+    return next(t for t in store.require(RECEIPT).replies if t.message_id == message_id)
 
 
 def _silent_turns(workspace: Workspace, threads: ScriptedThreads) -> None:
@@ -113,7 +113,7 @@ def _silent_turns(workspace: Workspace, threads: ScriptedThreads) -> None:
 
 
 def _status(store: OrderStore) -> str:
-    return store.require(RECEIPT).status
+    return store.require_custom(RECEIPT).status
 
 
 def test_a_rewritten_message_gets_a_turn_whose_answer_moves_the_order(

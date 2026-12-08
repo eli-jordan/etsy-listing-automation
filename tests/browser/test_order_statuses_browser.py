@@ -55,7 +55,7 @@ def _order(store: OrderStore, receipt: int, buyer: str, at: datetime) -> None:
         Image.new("RGB", (64, 64), colour).save(folder / name)
     transitions.run_requested(store, receipt, job="photo-check", at=at)
     transitions.photo_checked(store, receipt, problem=None, at=at)
-    store.update(
+    store.update_custom(
         receipt,
         lambda o: o.model_copy(
             update={"versions": [Version(id="v1", model="nano-banana-2.1", made_at=at)]}
@@ -130,7 +130,7 @@ def test_make_it_anyway_runs_the_edit_on_the_stored_change_notes(
 
     card.get_by_role("heading", name="The design agent is working").wait_for()
     store = _store(workspace_root)
-    assert store.require(EXTRA).status == "generating"
+    assert store.require_custom(EXTRA).status == "generating"
     run = order_runs(store.workspace, EXTRA)[-1]
     assert (run.job, run.notes) == ("edit", NOTES)
 
@@ -149,4 +149,4 @@ def test_on_a_phone_reply_with_price_waits_for_the_computer_and_make_it_anyway_w
     card.get_by_role("button", name="Make it anyway").tap()
 
     card.get_by_role("heading", name="The design agent is working").wait_for()
-    assert _store(workspace_root).require(EXTRA).status == "generating"
+    assert _store(workspace_root).require_custom(EXTRA).status == "generating"

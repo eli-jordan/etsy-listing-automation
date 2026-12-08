@@ -44,7 +44,7 @@ def approved_order(store: OrderStore, receipt: int, design: bytes) -> None:
     transitions.run_requested(store, receipt, job="photo-check", at=ordered)
     transitions.photo_checked(store, receipt, problem=None, at=ordered)
     version = Version(id="v1", model="nano-banana-2.1", made_at=ordered)
-    store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": [version]}))
     folder = store.workspace.order_dir(receipt) / layout.ORDER_VERSIONS_DIR
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "v1.png").write_bytes(design)

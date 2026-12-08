@@ -122,7 +122,7 @@ def request_run(  # noqa: PLR0913 -- the run's job, notes and budget
     them. The ``design_runs`` job starts it."""
     store = OrderStore(workspace)
     with store.lock(receipt):
-        allowed = _chosen_models(workspace, store.require(receipt), models)
+        allowed = _chosen_models(workspace, store.require_custom(receipt), models)
         transitions.run_requested(store, receipt, job=job, at=at)
         return _queue_run(
             store, receipt, job=job, notes=notes, at=at, budget=budget, models=allowed
@@ -158,7 +158,7 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes and budget
     models: list[str] | None = None,
     words: str = "",
 ) -> RunRecord:
-    order = store.require(receipt)
+    order = store.require_custom(receipt)
     planned = run_budget(store.workspace, order, budget, models)
     record = new_run(
         store.workspace,
@@ -237,7 +237,7 @@ def request_print_file(workspace: Workspace, receipt: int, *, at: datetime) -> R
     other, on an approved order blocked on its print file. It only supplies a print file."""
     store = OrderStore(workspace)
     with store.lock(receipt):
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         if transitions.blocked_on(order) != "print_file":
             raise TransitionRefusedError(
                 receipt, "print_file_run", order.status, "its print file isn't what's blocking it"
@@ -365,7 +365,7 @@ class DesignRuns:
         back to its step and its run is queued again."""
         at = self._clock()
         with self._lock:
-            for order in self._store.all():
+            for order in self._store.all_custom():
                 if transitions.blocked_on(order) == "t3_not_running":
                     retry(self._workspace, order.receipt, at=at)
             self._fill()
@@ -375,7 +375,9 @@ class DesignRuns:
         answer ends as timed out, so its order is blocked with Retry rather than left waiting
         on nobody. ``t3`` cannot stop its thread."""
         now = self._clock()
-        orders = [r for o in self._store.all() for r in order_runs(self._workspace, o.receipt)]
+        orders = [
+            r for o in self._store.all_custom() for r in order_runs(self._workspace, o.receipt)
+        ]
         for record in [*orders, *all_listing_runs(self._workspace)]:
             if _unanswered(record, now):
                 logger.info("design run %s: its question went unanswered; stopped", record.id)
@@ -399,7 +401,7 @@ class DesignRuns:
     def _fill(self) -> None:
         """Under ``_lock``."""
         settings = self._workspace.capture_settings().custom_designs.design_runs
-        tended = [r for order in self._store.all() for r in self._tend(order)]
+        tended = [r for order in self._store.all_custom() for r in self._tend(order)]
         tended += self._tend_samples()
         self._watch_again(tended, settings)
         # A classify run left from before reading turns is never sent (ADR-0070).
@@ -422,7 +424,7 @@ class DesignRuns:
         """Under the order's lock, so a transition or a run's write can't land between what
         the queue reads and what it writes."""
         with self._store.lock(order.receipt):
-            order = self._store.load(order.receipt) or order
+            order = self._store.load_custom(order.receipt) or order
             runs = order_runs(self._workspace, order.receipt)
             tended = [self._tended(record, order) for record in runs]
             job = _JOB_FOR.get(order.status)
@@ -807,7 +809,7 @@ def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> CustomPar
         summary = "Finished from the order page after it resumed in its T3 thread."
         result = ThreadRun("completed", output={"summary": summary})
         _end_run(store, record, result, at, ending=_ASKING)
-        return store.require(receipt)
+        return store.require_custom(receipt)
 
 
 class RunNotFinishableError(ConflictError):

@@ -122,7 +122,7 @@ def _capture(
         )
         if found.order is None:
             return captured
-        custom = store.require(receipt)
+        custom = store.require_custom(receipt)
         if replies and found.phase == "custom" and transitions.allows(custom, "reply_classified"):
             buyer_replies.to_read(store, receipt, replies)
         log = OrderLog(store.events(receipt))

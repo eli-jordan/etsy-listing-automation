@@ -212,7 +212,7 @@ def _wait_for(app: CustomOrderApp, wanted: set[str], step: str, timings: dict[st
     deadline = began + STEP_MINUTES * 60
     status = ""
     while time.monotonic() < deadline:
-        status = app.store.require(app.receipt).status
+        status = app.store.require_custom(app.receipt).status
         if status in wanted:
             timings[step] = time.monotonic() - began
             return status
@@ -239,7 +239,7 @@ def test_real_t3_runs_take_an_order_from_photo_to_print_file(real_t3: RealT3) ->
     assert app.api.post("/api/orders/sync").status_code == 200
 
     _wait_for(app, {"awaiting_review"}, "photo check and design", timings)
-    order = app.store.require(app.receipt)
+    order = app.store.require_custom(app.receipt)
     assert order.versions, "the generate run added a version"
     assert real_t3.kie.tasks, "the skill's helper called the fake Kie"
 

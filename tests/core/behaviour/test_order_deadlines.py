@@ -73,7 +73,7 @@ def store(workspace: Workspace) -> OrderStore:
     transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
     versions = [Version(id=f"v{n}", model=MODEL, made_at=ordered) for n in (1, 2)]
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, RECEIPT, at=ordered, current="v2")
     return store
 
@@ -95,12 +95,12 @@ def test_a_reminder_is_drafted_once_the_stated_reply_time_passes(store: OrderSto
     _send_proof(store)
 
     check_deadlines(store.workspace, now=_after(23.9))
-    assert (store.require(RECEIPT).status, _drafts(store)) == ("proof_sent", [])
+    assert (store.require_custom(RECEIPT).status, _drafts(store)) == ("proof_sent", [])
 
     check_deadlines(store.workspace, now=_after(24))
     check_deadlines(store.workspace, now=_after(24.2))
 
-    assert store.require(RECEIPT).status == "silent"
+    assert store.require_custom(RECEIPT).status == "silent"
     (draft,) = _drafts(store)
     assert draft["drafted"] == "reminder"
     assert draft["text"].startswith("Hi Lena,")
@@ -113,11 +113,11 @@ def test_the_latest_proof_prints_once_the_print_anyway_time_passes(store: OrderS
     transitions.reminder_sent(store, RECEIPT, at=_after(25))
 
     check_deadlines(store.workspace, now=_after(47.9))
-    assert store.require(RECEIPT).status == "reminder_sent"
+    assert store.require_custom(RECEIPT).status == "reminder_sent"
 
     check_deadlines(store.workspace, now=_after(48))
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.status, order.current_version, order.deadlines) == ("approved", "v2", None)
     assert order.version("v2").role == "approved"
     assert [d["drafted"] for d in _drafts(store)] == ["reminder", "printing-notice"]
@@ -129,10 +129,10 @@ def test_both_times_come_from_the_settings(store: OrderStore) -> None:
     _send_proof(store)
 
     check_deadlines(store.workspace, now=_after(6))
-    assert store.require(RECEIPT).status == "silent"
+    assert store.require_custom(RECEIPT).status == "silent"
 
     check_deadlines(store.workspace, now=_after(10))
-    assert store.require(RECEIPT).status == "approved"
+    assert store.require_custom(RECEIPT).status == "approved"
 
 
 def test_a_server_down_past_both_times_prints_and_drafts_only_the_notice(
@@ -144,7 +144,7 @@ def test_a_server_down_past_both_times_prints_and_drafts_only_the_notice(
     check_deadlines(store.workspace, now=_after(60))
     check_deadlines(store.workspace, now=_after(61))
 
-    assert store.require(RECEIPT).status == "approved"
+    assert store.require_custom(RECEIPT).status == "approved"
     assert [d["drafted"] for d in _drafts(store)] == ["printing-notice"]
 
 
@@ -158,12 +158,12 @@ def test_a_reply_before_the_reminder_cancels_both(store: OrderStore, classificat
         at=_after(2),
         settings=CustomDesignsSettings(),
     )
-    before = store.require(RECEIPT)
+    before = store.require_custom(RECEIPT)
 
     check_deadlines(store.workspace, now=_after(24))
     check_deadlines(store.workspace, now=_after(48))
 
-    assert store.require(RECEIPT) == before
+    assert store.require_custom(RECEIPT) == before
     assert _drafts(store) == []
 
 
@@ -176,7 +176,7 @@ def test_a_reply_after_the_reminder_cancels_the_print_anyway(store: OrderStore) 
 
     check_deadlines(store.workspace, now=_after(48))
 
-    assert store.require(RECEIPT).status == "question"
+    assert store.require_custom(RECEIPT).status == "question"
     assert [d["drafted"] for d in _drafts(store)] == ["reminder"]
 
 
@@ -187,13 +187,13 @@ def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, atte
     _send_proof(store)
     said = CapturedMessage(id="m1", sender="buyer", text="please change the ears")
     reports.record_captured(store.workspace, RECEIPT, [said], at=_after(47))
-    order = store.require_order(RECEIPT)
+    order = store.require(RECEIPT)
     tried = order.with_turn("m1", lambda t: t.model_copy(update={"read_attempts": attempts}))
-    store.save_order(tried)
+    store.save(tried)
 
     check_deadlines(store.workspace, now=_after(48))
 
-    assert store.require(RECEIPT).status == "proof_sent"
+    assert store.require_custom(RECEIPT).status == "proof_sent"
     assert _drafts(store) == []
 
 
@@ -214,7 +214,7 @@ def test_a_classify_run_left_from_before_holds_the_print_anyway(
 
     check_deadlines(store.workspace, now=_after(48))
 
-    assert store.require(RECEIPT).status == "proof_sent"
+    assert store.require_custom(RECEIPT).status == "proof_sent"
     assert _drafts(store) == []
 
 
@@ -241,5 +241,5 @@ def test_a_regular_order_has_no_reply_clock(store: OrderStore) -> None:
 
     check_deadlines(store.workspace, now=_after(24))
 
-    assert store.require(RECEIPT).status == "silent"
+    assert store.require_custom(RECEIPT).status == "silent"
     assert_regular_order_untouched(store.workspace, before)

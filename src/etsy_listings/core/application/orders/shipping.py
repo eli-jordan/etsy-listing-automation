@@ -38,7 +38,7 @@ def close_delivered(store: OrderStore, receipt: int, *, at: datetime) -> None:
     """A shipped custom order closes once its order has ``delivered_at``. Only the follow-ups
     sync learns delivery from Printify (plan PR 4b); it calls this when it sets the date, and
     this job calls it after a shipment, for a delivery learned before the order shipped here."""
-    order = store.load_order(receipt)
+    order = store.load(receipt)
     if order is None or order.custom is None or order.delivered_at is None:
         return
     if order.custom.status == "shipped":
@@ -59,7 +59,7 @@ def follow_printify_orders(
     if shop_id is None or etsy_shop_id is None:
         return
     store = OrderStore(workspace)
-    for order in store.all_orders():
+    for order in store.all():
         if order.custom is None or order.printify_order_id is None:
             continue
         if not transitions.allows(order.custom, "shipment"):
@@ -104,7 +104,7 @@ class _Follow:
     def _push(self, order: CustomPart, live: PrintifyOrder) -> CustomPart:
         """Each number not yet pushed: one Etsy reported (a parcel without ``pushed_at``)
         moves the order without a post, and so does one the receipt already shows."""
-        parcels = {p.number: p for p in self.store.require_order(order.receipt).parcels}
+        parcels = {p.number: p for p in self.store.require(order.receipt).parcels}
         shipments = [s for s in live.distinct_shipments if _unpushed(parcels.get(s.number))]
         on_etsy = self._on_etsy(order) if any(s.number not in parcels for s in shipments) else set()
         for shipment in shipments:

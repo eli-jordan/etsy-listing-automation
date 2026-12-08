@@ -99,7 +99,7 @@ def _picked(store: OrderStore, receipt: int = RECEIPT) -> None:
     transitions.run_requested(store, receipt, job="photo-check", at=NOW)
     transitions.photo_checked(store, receipt, problem=None, at=NOW)
     versions = [Version(id=f"v{n}", model=MODEL, made_at=NOW) for n in (1, 2)]
-    store.update(receipt, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, receipt, at=NOW)
     transitions.version_picked(store, receipt, version="v1", at=NOW)
 
@@ -259,7 +259,7 @@ def test_a_buyer_reply_is_recorded_once_and_read_in_a_turn_of_the_orders_thread(
     send_readings(store.workspace, threads, now=NOW)
     [brief] = threads.briefs
     assert f"\n> {REPLY}\n" in brief
-    assert store.require(RECEIPT).status == "proof_sent"
+    assert store.require_custom(RECEIPT).status == "proof_sent"
 
 
 def test_a_capture_that_brings_the_proof_and_the_reply_together_moves_the_order_on(
@@ -276,13 +276,13 @@ def test_a_capture_that_brings_the_proof_and_the_reply_together_moves_the_order_
 
     captured = _capture(client, proof, reply).json()
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.status == "proof_sent"
     assert [p.version for p in order.proofs_sent] == ["v1"]
     said = _conversation(store).sends()
     assert [(s.message_id, s.kind, s.proof) for s in said] == [("seller-abc", "proof", 1)]
     assert captured["classify_run"] is None
-    turns = store.require_order(RECEIPT).turns("custom")
+    turns = store.require(RECEIPT).turns("custom")
     assert [t.message_id for t in turns] == ["13021991552"]
     assert _capture(client, proof, reply).json()["duplicates"] == ["seller-abc", "13021991552"]
 
@@ -295,7 +295,7 @@ def test_a_seller_message_unlike_the_proof_is_only_a_message(
 
     _capture(client, note)
 
-    assert store.require(RECEIPT).status == "proof_ready"
+    assert store.require_custom(RECEIPT).status == "proof_ready"
 
 
 def test_the_sellers_own_messages_are_recorded_and_classify_nothing(
@@ -421,7 +421,7 @@ def test_an_approval_approves_the_proof_the_buyer_saw(
 
     _reply_and_classify(client, workspace, "approval")
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.status, order.current_version, order.deadlines) == ("approved", "v1", None)
     assert order.version("v1").role == "approved"
     assert _classified(store)["classification"] == "approval"
@@ -451,18 +451,18 @@ def test_a_question_waits_on_the_seller(
     _reply_and_classify(client, workspace, "question")
 
     assert _shown(client) == ("question", "Buyer asked a question")
-    assert store.require(RECEIPT).deadlines is None
+    assert store.require_custom(RECEIPT).deadlines is None
 
 
 def test_a_note_is_logged_and_changes_nothing(
     client: TestClient, workspace: Workspace, store: OrderStore
 ) -> None:
     _proof_sent(store)
-    before = store.require(RECEIPT)
+    before = store.require_custom(RECEIPT)
 
     _reply_and_classify(client, workspace, "note")
 
-    assert store.require(RECEIPT) == before
+    assert store.require_custom(RECEIPT) == before
     assert _classified(store)["classification"] == "note"
 
 
@@ -476,7 +476,7 @@ def _revised(store: OrderStore, times: int) -> None:
         transitions.run_requested(store, RECEIPT, job="edit", at=NOW)
         transitions.run_finished(store, RECEIPT, at=NOW)
         transitions.proof_sent(store, RECEIPT, at=NOW, settings=SETTINGS)
-        assert store.require(RECEIPT).revisions_used == revision
+        assert store.require_custom(RECEIPT).revisions_used == revision
 
 
 def test_the_first_change_request_past_the_free_revisions_is_still_made(
@@ -611,7 +611,7 @@ def test_no_revision_path_changes_a_message_already_on_the_order(
     assert after_price.startswith(after_revision)
     assert after_making.startswith(after_price)
     assert _message_lines(store)[: len(messages)] == messages
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
 
 
 SETTINGS_REMINDER = timedelta(hours=24)
@@ -657,7 +657,7 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
 
     assert answer.status_code == 200
     assert answer.json() == {"status": "proof_sent", "proof": 1, "duplicate": False}
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.deadlines is not None
     assert order.deadlines.reminder.isoformat() == "2026-12-03T06:30:00+00:00"
     assert order.deadlines.print_anyway.isoformat() == "2026-12-04T00:30:00+00:00"
@@ -687,7 +687,7 @@ def test_a_sent_message_is_applied_once(client: TestClient, store: OrderStore) -
     again = _sent(client, "proof", "13021990001").json()
 
     assert again == {"status": "proof_sent", "proof": None, "duplicate": True}
-    assert len(store.require(RECEIPT).proofs_sent) == 1
+    assert len(store.require_custom(RECEIPT).proofs_sent) == 1
 
 
 def test_a_revision_is_the_next_proof_and_uses_a_free_revision(
@@ -704,7 +704,7 @@ def test_a_revision_is_the_next_proof_and_uses_a_free_revision(
     answer = _sent(client, "revised-proof", "13021990002").json()
 
     assert answer["proof"] == 2
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.revisions_used, [p.version for p in order.proofs_sent]) == (1, ["v1", "v2"])
 
 
@@ -727,7 +727,7 @@ def test_answering_the_buyers_question_waits_on_them_again(
     answer = _sent(client, None, "13021990004", text="It's screen printed, so it lasts.")
 
     assert answer.json()["status"] == "proof_sent"
-    deadlines = store.require(RECEIPT).deadlines
+    deadlines = store.require_custom(RECEIPT).deadlines
     assert deadlines is not None
     assert deadlines.reminder.isoformat() == "2026-12-03T18:30:00+00:00"
 
@@ -744,7 +744,7 @@ def test_a_proof_sent_while_none_is_being_picked_is_recorded_with_a_warning(
     assert answer.status_code == 200
     assert answer.json() == {"status": "proof_sent", "proof": None, "duplicate": False}
     assert again.json()["duplicate"] is True
-    assert len(store.require(RECEIPT).proofs_sent) == 1
+    assert len(store.require_custom(RECEIPT).proofs_sent) == 1
     assert store.events(RECEIPT)[-1].kind == "warning"
     assert [s.message_id for s in _conversation(store).sends()] == ["13021990005"]
 
@@ -940,7 +940,7 @@ def test_a_new_photo_from_the_buyer_replaces_the_one_that_needed_a_clearer_photo
     saved = _attach(client, "13021991600")
     assert saved.status_code == 200
     assert saved.json() == {"status": "photo_check"}
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.answers["photo"] == "photo/message-1.jpg"
     folder = store.workspace.order_dir(RECEIPT)
     assert (folder / "photo" / "message-1.jpg").read_bytes() == _jpeg()
@@ -963,7 +963,7 @@ def test_a_photo_on_an_order_that_has_its_photo_is_only_recorded(
 
     _attach(client, "13021991601")
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.answers["photo"] == "photo/1.jpg"
     assert order.status == "proof_sent"
     [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("attachment")]
@@ -979,4 +979,4 @@ def test_an_attachment_no_captured_message_named_is_refused(
     assert _attach(client, "13021999999").status_code == 404
     _capture(client, {"id": "1302", "sender": "buyer", "text": "", "attachments": [PHOTO_URL]})
     assert _attach(client, "1302", image=b"not an image").status_code == 422
-    assert store.require(RECEIPT).status == "needs_photo"
+    assert store.require_custom(RECEIPT).status == "needs_photo"

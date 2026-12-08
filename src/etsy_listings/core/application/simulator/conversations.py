@@ -62,7 +62,7 @@ def _latest(conversation: SimConversation) -> datetime:
 
 
 def _order(store: OrderStore, receipt: int) -> OrderView | None:
-    order = store.load(receipt)
+    order = store.load_custom(receipt)
     if order is None:
         return None
     clock = order.deadlines
@@ -113,7 +113,7 @@ def skip_to_next_deadline(workspace: Workspace, receipt: int, *, now: datetime) 
     """Moves the order's next reply deadline to just before ``now``; the deadlines job then
     acts on it as if the time had passed."""
     store = OrderStore(workspace)
-    order = store.require(receipt)
+    order = store.require_custom(receipt)
     clock = order.deadlines
     if clock is None:
         raise NoDeadlineError(receipt)
@@ -128,7 +128,7 @@ def skip_to_next_deadline(workspace: Workspace, receipt: int, *, now: datetime) 
         )
     else:
         raise NoDeadlineError(receipt)
-    store.update(receipt, lambda o: o.model_copy(update={"deadlines": moved}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"deadlines": moved}))
     return due
 
 

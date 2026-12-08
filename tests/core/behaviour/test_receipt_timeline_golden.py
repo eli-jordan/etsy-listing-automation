@@ -190,7 +190,7 @@ def _seed_custom(workspace: Workspace) -> None:
     transitions.run_requested(store, CUSTOM, job="photo-check", at=ORDERED)
     transitions.photo_checked(store, CUSTOM, problem=None, at=ORDERED)
     versions = [Version(id="v1", model=MODEL, made_at=ORDERED)]
-    store.update(CUSTOM, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(CUSTOM, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, CUSTOM, at=ORDERED, current="v1")
     settings = workspace.capture_settings().custom_designs
     _send(workspace, CUSTOM, "s1", kind="proof", text="Here's your proof", at=_at(1))

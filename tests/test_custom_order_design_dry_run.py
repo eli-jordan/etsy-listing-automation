@@ -136,5 +136,5 @@ def test_a_generate_run_ends_with_design_finish(
         "Two proofs, both checked.",
         pytest.approx(0.08),
     )
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert (order.status, order.current_version) == ("awaiting_review", "v1")

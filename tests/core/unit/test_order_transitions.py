@@ -188,7 +188,9 @@ def _at(store: OrderStore, status: Status, **fields: object) -> CustomPart:
     order = _order(status, **{k: v for k, v in fields.items() if k not in shared})
     receipt = {"receipt": RECEIPT, "ordered_at": ORDERED, "buyer_first_name": "Marco"}
     start = ReceiptFields.model_validate(receipt | shared)
-    store.create(order, new_event("status", ORDERED, to=status, trigger="test"), fields=start)
+    store.create_custom(
+        order, new_event("status", ORDERED, to=status, trigger="test"), fields=start
+    )
     return order
 
 
@@ -204,13 +206,13 @@ def test_each_trigger_moves_only_from_its_source_states(
     if target is None:
         with pytest.raises(TransitionRefusedError):
             TRIGGERS[trigger](store)
-        assert store.require(RECEIPT) == before
+        assert store.require_custom(RECEIPT) == before
         assert store.events(RECEIPT) == events_before
         return
 
     after = TRIGGERS[trigger](store)
     assert after.status == target
-    assert store.require(RECEIPT) == after
+    assert store.require_custom(RECEIPT) == after
     status_events = [e for e in store.events(RECEIPT)[len(events_before) :] if e.kind == "status"]
     if target == status:
         assert status_events == []
@@ -225,15 +227,15 @@ def test_intake_creates_a_paid_order_once(store: OrderStore) -> None:
     assert transitions.intake(store, placed, at=ORDERED)
     assert not transitions.intake(store, placed.model_copy(update={"listing": "x"}), at=NOW)
 
-    assert store.require(RECEIPT).status == "paid"
-    assert store.require(RECEIPT).listing == "metal-pet-portrait-tee"
+    assert store.require_custom(RECEIPT).status == "paid"
+    assert store.require_custom(RECEIPT).listing == "metal-pet-portrait-tee"
     assert [(e.kind, e.payload["to"]) for e in store.events(RECEIPT)] == [("status", "paid")]
 
 
 def test_intake_refuses_an_order_past_paid(store: OrderStore) -> None:
     with pytest.raises(TransitionRefusedError):
         transitions.intake(store, _order("generating"), at=ORDERED)
-    assert store.load(RECEIPT) is None
+    assert store.load_custom(RECEIPT) is None
 
 
 def test_a_failed_photo_check_keeps_its_sentence_and_a_passing_one_clears_it(
@@ -412,7 +414,7 @@ def test_a_deadline_not_yet_due_is_refused(store: OrderStore, deadline: str) -> 
 
     with pytest.raises(TransitionRefusedError):
         transitions.deadline_passed(store, RECEIPT, deadline=deadline, now=early)  # type: ignore[arg-type]  # -- the parametrised literal
-    assert store.require(RECEIPT).status == "proof_sent"
+    assert store.require_custom(RECEIPT).status == "proof_sent"
 
 
 def test_print_anyway_approves_the_latest_proof(store: OrderStore) -> None:
@@ -451,7 +453,7 @@ def test_printify_on_hold_records_the_printify_order(store: OrderStore) -> None:
         store, RECEIPT, status="on_hold", printify_order_id="6748F2C1", label="28877318.6", at=NOW
     )
 
-    order = store.require_order(RECEIPT)
+    order = store.require(RECEIPT)
     assert (order.printify_order_id, order.printify_order_label) == ("6748F2C1", "28877318.6")
 
 
@@ -465,7 +467,7 @@ def test_each_parcel_is_recorded_once_on_the_order(store: OrderStore) -> None:
     shipped = transitions.shipment(store, RECEIPT, parcel=second, at=LATER)
 
     assert shipped.status == "shipped"
-    order = store.require_order(RECEIPT)
+    order = store.require(RECEIPT)
     assert order.parcels == [first, second]
     assert (order.shipped_at, order.printify_approval_url) == (NOW, None)
     assert [e.payload["to"] for e in store.events(RECEIPT) if e.kind == "status"] == [

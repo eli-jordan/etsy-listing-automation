@@ -82,12 +82,12 @@ class Receipt:
 
 
 def is_custom(workspace: Workspace, receipt: int) -> bool:
-    return OrderStore(workspace).load(receipt) is not None
+    return OrderStore(workspace).load_custom(receipt) is not None
 
 
 def load(workspace: Workspace, receipt: int) -> Receipt | None:
     """``None`` when the workspace has no order for the receipt."""
-    order = OrderStore(workspace).load_order(receipt)
+    order = OrderStore(workspace).load(receipt)
     if order is None:
         return None
     return _receipt(order, ConversationStore(workspace))
@@ -96,7 +96,7 @@ def load(workspace: Workspace, receipt: int) -> Receipt | None:
 def load_all(workspace: Workspace) -> list[Receipt]:
     """Every order, by receipt number."""
     conversations = ConversationStore(workspace)
-    return [_receipt(order, conversations) for order in OrderStore(workspace).all_orders()]
+    return [_receipt(order, conversations) for order in OrderStore(workspace).all()]
 
 
 def _receipt(order: Order, conversations: ConversationStore) -> Receipt:

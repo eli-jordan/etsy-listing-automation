@@ -248,10 +248,10 @@ def intake(
     """A paid receipt on a custom listing becomes an order, once: ``False`` when its folder
     already exists (*Idempotency*). ``events`` (Order placed and its warnings) are written
     with its status event. ``fields`` start the order when the receipts job has not taken the
-    receipt in yet (:meth:`OrderStore.create`)."""
+    receipt in yet (:meth:`OrderStore.create_custom`)."""
     if order.status != "paid":
         raise TransitionRefusedError(order.receipt, "intake", order.status)
-    return store.create(order, intake_event(order, at=at), events, fields=fields)
+    return store.create_custom(order, intake_event(order, at=at), events, fields=fields)
 
 
 def intake_event(order: CustomPart, *, at: datetime) -> Event:
@@ -389,7 +389,7 @@ def reply_classified(
     is made while :attr:`Revisions.change_is_made` says so; a later one waits on the seller as
     an extra revision request (design.md, *Revise*)."""
     if classification == "note":
-        return store.require(receipt)
+        return store.require_custom(receipt)
 
     def decide(order: CustomPart) -> CustomPart:
         if classification == "approval":
@@ -527,7 +527,7 @@ def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
 
     def decide(order: CustomPart) -> CustomPart:
         in_printify = (
-            store.require_order(receipt).printify_order_id is not None
+            store.require(receipt).printify_order_id is not None
             or order.printify_create_started is not None
             or order.status == "finishing"
         )
@@ -579,16 +579,16 @@ def _move(  # noqa: PLR0913 -- the order, the rule, and what it changes on both 
     changes with it (plan P2), written in the same snapshot."""
     trigger = rule.split()[0]
     with store.lock(receipt):
-        before = store.require(receipt)
+        before = store.require_custom(receipt)
         require(before, rule)
         # Revalidated: model_copy(update=...) skips validation.
         after = CustomPart.model_validate(decide(before).model_dump(by_alias=True))
-        updates = _changed(store.require_order(receipt), shared)
+        updates = _changed(store.require(receipt), shared)
         if after.status == before.status:
             if after == before and not updates:
                 return before
-            return store.update(receipt, lambda _: after, shared=updates)
-        store.commit(
+            return store.update_custom(receipt, lambda _: after, shared=updates)
+        store.commit_custom(
             after, _status_event(at, before.status, after, trigger, detail), shared=updates
         )
         return after

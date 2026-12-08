@@ -123,7 +123,7 @@ def _custom_panel(
     store = OrderStore(workspace)
     log = OrderLog(store.events(order.receipt))
     settings = workspace.capture_settings().custom_designs
-    shared = store.require_order(order.receipt)
+    shared = store.require(order.receipt)
     presentation = present(
         order, settings, shop_currency=workspace.defaults.etsy.currency, shared=shared
     )

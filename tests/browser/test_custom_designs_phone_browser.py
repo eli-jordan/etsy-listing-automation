@@ -151,7 +151,9 @@ def test_a_row_opens_its_order_and_the_design_editor_sheet_runs_an_edit(
     sheet.get_by_role("button", name="Run design agent").tap()
 
     sheet.get_by_role("img", name="Revision 2", exact=True).wait_for()
-    order = OrderStore(Workspace.discover(root_override=workspace_root)).require(orders.REVISION)
+    order = OrderStore(Workspace.discover(root_override=workspace_root)).require_custom(
+        orders.REVISION
+    )
     assert (order.status, order.current_version) == ("awaiting_review", "v4")
     sheet.get_by_role("button", name="Done").tap()
     # Upright, the timeline is a drawer from the right; on its side it is beside the design.

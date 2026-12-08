@@ -50,7 +50,7 @@ class Threads(Protocol):
 
 def send_readings(workspace: Workspace, threads: Threads, *, now: datetime) -> int:
     """Sends each order's unread reply, one order at a time; answers how many went."""
-    for order in OrderStore(workspace).all():
+    for order in OrderStore(workspace).all_custom():
         _adopt_classify_runs(workspace, order.receipt, now)
     job = _Job(workspace, threads, now)
     return sum(job.tend(found) for found in load_all(workspace))
@@ -64,11 +64,11 @@ def _adopt_classify_runs(workspace: Workspace, receipt: int, at: datetime) -> No
         left = [r for r in order_runs(workspace, receipt) if _left_from_before(r)]
         if not left:
             return
-        order = store.require_order(receipt)
+        order = store.require(receipt)
         known = {t.message_id for t in order.replies}
         new = dict.fromkeys(m for r in left for m in r.messages if m not in known)
         turns = [ReplyTurn(message_id=m, vocabulary="custom") for m in new]
-        store.save_order(order.model_copy(update={"replies": [*order.replies, *turns]}))
+        store.save(order.model_copy(update={"replies": [*order.replies, *turns]}))
         for record in left:
             save_run(workspace, record.model_copy(update={"state": "cancelled", "ended_at": at}))
 
@@ -134,7 +134,7 @@ def _change_turn(workspace: Workspace, receipt: int, message: str, **changes: ob
         return turn.model_copy(update=changes)
 
     with store.lock(receipt):
-        store.save_order(store.require_order(receipt).with_turn(message, change))
+        store.save(store.require(receipt).with_turn(message, change))
 
 
 def _deliver(

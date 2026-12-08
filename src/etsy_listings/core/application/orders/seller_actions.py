@@ -43,8 +43,8 @@ def set_mockup(
         return order.model_copy(update={"mockup": mockup})
 
     with store.lock(receipt):
-        before = store.require(receipt)
-        after = store.update(receipt, change)
+        before = store.require_custom(receipt)
+        after = store.update_custom(receipt, change)
         if after.mockup != before.mockup:
             store.append(receipt, new_event(Changed(what="mockup"), at))
         return after
@@ -54,7 +54,7 @@ def make_extra_revision(store: OrderStore, receipt: int, *, at: datetime) -> Run
     """**Make it anyway** on an extra revision request: the edit run an automatic revision would
     have started, on the same change notes."""
     with store.lock(receipt):
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         if order.status != "extra_revision_requested":
             raise transitions.TransitionRefusedError(
                 receipt, "make_it_anyway", order.status, "no extra revision is waiting"

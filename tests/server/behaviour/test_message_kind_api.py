@@ -58,7 +58,7 @@ def _unplaced(workspace: Workspace) -> None:
             )
         ],
     )
-    OrderStore(workspace).save_order(Order(**dict(fields)))
+    OrderStore(workspace).save(Order(**dict(fields)))
     said = Message(message_id="s1", sender="seller", text=SAID, at=NOW, recorded_at=NOW)
     ConversationStore(workspace).append(RECEIPT, said)
 

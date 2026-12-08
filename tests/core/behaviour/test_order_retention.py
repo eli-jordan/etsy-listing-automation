@@ -122,7 +122,7 @@ def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
 
     folder = workspace.order_dir(RECEIPT)
     assert _files(folder) == {"order.json", "events.jsonl", "print/print.png"}
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.status, order.buyer_data_deleted_at) == ("closed", DUE)
     [note] = [e for e in store.events(RECEIPT) if e.at == DUE]
     assert note.kind == "app"
@@ -159,7 +159,7 @@ def test_an_order_delivered_less_than_ninety_days_ago_keeps_everything(
     clear_finished_orders(workspace, printify, products, now=DUE - timedelta(minutes=1))
 
     assert _files(workspace.order_dir(RECEIPT)) == before
-    assert store.require(RECEIPT).buyer_data_deleted_at is None
+    assert store.require_custom(RECEIPT).buyer_data_deleted_at is None
     assert BackupRewrites(workspace).pending() == ()
     assert products.deleted == []
 
@@ -173,7 +173,7 @@ def test_orders_not_yet_delivered_are_left_alone(
     clear_finished_orders(workspace, printify, products, now=AT + timedelta(days=365))
 
     assert (workspace.order_dir(1) / layout.ORDER_VERSIONS_DIR / "v1.png").is_file()
-    assert store.require(1).buyer_data_deleted_at is None
+    assert store.require_custom(1).buyer_data_deleted_at is None
 
 
 def test_the_one_off_printify_product_is_deleted_once(
@@ -208,12 +208,12 @@ def test_a_product_delete_that_fails_still_deletes_the_buyer_s_data_and_retries_
     clear_finished_orders(workspace, printify, products, now=DUE)
 
     assert _files(workspace.order_dir(RECEIPT)) == {"order.json", "events.jsonl", "print/print.png"}
-    assert store.require(RECEIPT).buyer_data_deleted_at is None
+    assert store.require_custom(RECEIPT).buyer_data_deleted_at is None
     monkeypatch.setattr(products, "delete_product", working)
     clear_finished_orders(workspace, printify, products, now=DUE + timedelta(days=1))
 
     assert products.deleted == [product]
-    assert store.require(RECEIPT).buyer_data_deleted_at == DUE + timedelta(days=1)
+    assert store.require_custom(RECEIPT).buyer_data_deleted_at == DUE + timedelta(days=1)
 
 
 def test_the_backup_rewrites_the_deleted_folders_before_its_next_prune(
@@ -377,7 +377,7 @@ def test_a_cancelled_order_s_buyer_data_goes_90_days_after_cancellation(
 
     clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
     assert not versions.exists()
-    assert store.require(2).buyer_data_deleted_at == CANCELLED + KEEP_FOR
+    assert store.require_custom(2).buyer_data_deleted_at == CANCELLED + KEEP_FOR
     assert products.deleted == []
     assert BackupRewrites(workspace).pending() == ("orders/2/versions",)
 
@@ -394,12 +394,12 @@ def test_a_cancelled_order_s_printify_product_goes_once_its_printify_order_is_ca
 
     clear_finished_orders(workspace, printify, products, now=due)
     assert not (workspace.order_dir(2) / layout.ORDER_VERSIONS_DIR).exists()
-    assert (products.deleted, store.require(2).buyer_data_deleted_at) == ([], None)
+    assert (products.deleted, store.require_custom(2).buyer_data_deleted_at) == ([], None)
 
-    store.update(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
+    store.update_custom(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
     clear_finished_orders(workspace, printify, products, now=due + DAY)
     assert products.deleted == [product]
-    assert store.require(2).buyer_data_deleted_at == due + DAY
+    assert store.require_custom(2).buyer_data_deleted_at == due + DAY
 
 
 def test_an_order_cancelled_while_its_printify_create_timed_out_loses_its_product(
@@ -409,12 +409,12 @@ def test_an_order_cancelled_while_its_printify_create_timed_out_loses_its_produc
     (*Idempotency*); its product is found by the receipt as external id."""
     store = OrderStore(workspace)
     finishing_order(store, 2, key_design())
-    store.update(2, lambda o: o.model_copy(update={"printify_create_started": AT}))
+    store.update_custom(2, lambda o: o.model_copy(update={"printify_create_started": AT}))
     printify.create_times_out = "landed"
     with pytest.raises(OrderCreateUncertainError):
         printify.create_order(SHOP_ID, _spec(receipt=2))
     transitions.cancelled(store, 2, at=CANCELLED)
-    store.update(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
+    store.update_custom(2, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
     [product] = list(products.products)
 
     clear_finished_orders(workspace, printify, products, now=CANCELLED + KEEP_FOR)
@@ -428,7 +428,9 @@ def test_a_listing_s_samples_are_not_buyer_data_and_stay(
     printify: FakePrintifyOrderClient,
     products: FakePrintifyClient,
 ) -> None:
-    sample = workspace.listing_samples_dir(store.require(RECEIPT).listing) / "s1" / "photo.png"
+    sample = (
+        workspace.listing_samples_dir(store.require_custom(RECEIPT).listing) / "s1" / "photo.png"
+    )
     sample.parent.mkdir(parents=True)
     sample.write_bytes(b"the seller's sample")
 
@@ -458,12 +460,12 @@ def test_a_shipped_order_with_no_delivery_report_closes_60_days_after_its_last_s
     shipped = _shipped_never_delivered(store, printify)
 
     clear_finished_orders(workspace, printify, products, now=shipped + timedelta(days=59))
-    assert store.require(2).status == "shipped"
+    assert store.require_custom(2).status == "shipped"
 
     closed_at = shipped + CLOSE_UNREPORTED_AFTER
     clear_finished_orders(workspace, printify, products, now=closed_at)
 
-    assert store.require(2).status == "closed"
+    assert store.require_custom(2).status == "closed"
     [closing] = [e.payload for e in store.events(2) if e.payload.get("to") == "closed"]
     assert closing["unreported"] is True
     notes = [str(e.payload.get("note")) for e in store.events(2) if e.kind == "app"]
@@ -471,7 +473,7 @@ def test_a_shipped_order_with_no_delivery_report_closes_60_days_after_its_last_s
 
     clear_finished_orders(workspace, printify, products, now=closed_at + KEEP_FOR)
 
-    assert store.require(2).buyer_data_deleted_at == closed_at + KEEP_FOR
+    assert store.require_custom(2).buyer_data_deleted_at == closed_at + KEEP_FOR
 
 
 def test_a_later_shipment_restarts_the_60_days(
@@ -487,7 +489,7 @@ def test_a_later_shipment_restarts_the_60_days(
 
     clear_finished_orders(workspace, printify, products, now=shipped + timedelta(days=61))
 
-    assert store.require(2).status == "shipped"
+    assert store.require_custom(2).status == "shipped"
 
 
 def test_a_regular_order_is_never_cleared(
@@ -501,5 +503,5 @@ def test_a_regular_order_is_never_cleared(
 
     clear_finished_orders(workspace, printify, products, now=DUE)
 
-    assert store.require(RECEIPT).buyer_data_deleted_at == DUE
+    assert store.require_custom(RECEIPT).buyer_data_deleted_at == DUE
     assert_regular_order_untouched(workspace, before)

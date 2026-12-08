@@ -245,7 +245,7 @@ def test_the_seed_has_two_orders_blocked_on_their_print_file(tmp_path: Path) -> 
     store = OrderStore(workspace)
     for status in ("supply", "print anyway"):
         receipt = seed.RECEIPTS[f"Blocked on its print file ({status})"]
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         assert (order.status, order.blocked_reason.cause) == ("blocked", "print_file")
         assert (workspace.order_dir(receipt) / "print" / "cut.png").is_file()
 

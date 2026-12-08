@@ -152,7 +152,7 @@ def _saves_a_version(workspace: Workspace) -> JobAnswer:
 
 
 def _status(workspace: Workspace) -> str:
-    return OrderStore(workspace).require(RECEIPT).status
+    return OrderStore(workspace).require_custom(RECEIPT).status
 
 
 def _agent_runs(workspace: Workspace) -> list[dict[str, Any]]:
@@ -181,7 +181,7 @@ def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "awaiting_review"
     assert [(v.model, v.verdict, v.warning) for v in order.versions] == [
         ("nano-banana-2.1", "Likeness ok", None)
@@ -253,7 +253,7 @@ def test_an_edit_run_makes_the_version_it_saved_current(
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     _run_until_idle(queue)
     store = OrderStore(workspace)
-    sent = store.require(RECEIPT).versions[0].id
+    sent = store.require_custom(RECEIPT).versions[0].id
     settings = CustomDesignsSettings()
     transitions.proof_sent(store, RECEIPT, at=NOW, settings=settings)
     transitions.reply_classified(
@@ -263,7 +263,7 @@ def test_an_edit_run_makes_the_version_it_saved_current(
     request_run(workspace, RECEIPT, job="edit", at=NOW, notes="Greener eyes")
     _run_until_idle(queue)
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.status == "awaiting_review"
     assert order.current_version not in (None, sent)
     assert order.current_version == order.versions[-1].id
@@ -287,7 +287,7 @@ def test_the_first_version_moves_the_order_to_proof_ready_while_the_run_works(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert seen == ["awaiting_review"]
     assert (order.status, order.current_version) == ("awaiting_review", "v1")
     assert [v.id for v in order.versions] == ["v1", "v2"]
@@ -308,7 +308,7 @@ def test_t3_not_running_blocks_the_order_and_blocked_retry_runs_it_once_t3_is_up
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     assert order.blocked_reason.cause == "t3_not_running"
@@ -405,7 +405,7 @@ def test_a_stuck_run_is_stopped_at_its_timeout(
     clock.now += 60
     assert queue.wait(timeout=10)
 
-    reason = OrderStore(workspace).require(RECEIPT).blocked_reason
+    reason = OrderStore(workspace).require_custom(RECEIPT).blocked_reason
     assert reason is not None
     assert reason.cause == "run_failed"
     assert "20 minutes" in reason.detail
@@ -502,7 +502,7 @@ def test_a_generate_run_that_saved_no_version_blocks_the_order(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     assert order.blocked_reason.detail == "The design run ended without saving a version."
@@ -598,7 +598,7 @@ def test_a_photo_check_that_passed_the_photo_without_a_crop_blocks_the_order(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     assert (order.blocked_reason.cause, order.blocked_reason.resume) == (
@@ -645,7 +645,7 @@ def test_a_question_unanswered_for_four_hours_stops_the_run_and_blocks_the_order
 
     [record] = order_runs(workspace, RECEIPT)
     assert (record.state, record.thread_id) == ("timed_out", THREAD)
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     reason = order.blocked_reason
@@ -780,7 +780,7 @@ def test_a_photo_check_ends_on_the_sentence_photo_crop_saved_with_its_log_lines(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert (order.status, order.photo_problem) == ("needs_photo", sentence)
     assert _agent_runs(workspace)[0]["log"] == ["Two subjects found."]
 

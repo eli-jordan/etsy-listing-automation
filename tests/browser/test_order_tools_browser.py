@@ -104,7 +104,9 @@ def test_the_design_editor_runs_an_edit_and_its_version_becomes_current(
 
     editor.get_by_role("img", name="Revision 2", exact=True).wait_for()
     editor.get_by_role("button", name="Run design agent").wait_for()
-    order = OrderStore(Workspace.discover(root_override=workspace_root)).require(orders.REVISION)
+    order = OrderStore(Workspace.discover(root_override=workspace_root)).require_custom(
+        orders.REVISION
+    )
     assert (order.status, order.current_version) == ("awaiting_review", "v4")
     editor.get_by_role("button", name="Done").click()
     page.get_by_text("Eyes greener; the rest kept.", exact=False).wait_for()

@@ -71,7 +71,7 @@ def _proof_sent(workspace: Workspace) -> OrderStore:
     )
     transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
-    store.update(
+    store.update_custom(
         RECEIPT,
         lambda o: o.model_copy(
             update={"versions": [Version(id="v1", model=MODEL, made_at=ordered)]}
@@ -334,7 +334,7 @@ def _sent(kind: str | None, message_id: str = "e1", text: str = "Hi Lena") -> Se
 
 
 def _custom_draft(workspace: Workspace, kind: BuyerMessageKind) -> str:
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     settings = workspace.capture_settings().custom_designs
     drafted = order_draft(workspace, order, kind, settings, buyer_first_name="Lena")
     assert drafted is not None

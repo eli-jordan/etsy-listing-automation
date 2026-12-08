@@ -82,7 +82,7 @@ def _proof_ready(workspace: Workspace) -> OrderStore:
     store = _taken_in(workspace)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ORDERED)
     version = Version(id="v1", model=MODEL, made_at=ORDERED)
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, RECEIPT, at=ORDERED, current="v1")
     return store
 
@@ -119,7 +119,9 @@ def _revised(store: OrderStore, workspace: Workspace, n: int) -> CustomPart:
         return order
     transitions.run_requested(store, RECEIPT, job="edit", at=ORDERED)
     version = Version(id=f"v{n + 1}", model=MODEL, made_at=ORDERED)
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": [*o.versions, version]}))
+    store.update_custom(
+        RECEIPT, lambda o: o.model_copy(update={"versions": [*o.versions, version]})
+    )
     return transitions.run_finished(store, RECEIPT, at=ORDERED, current=version.id)
 
 
@@ -226,7 +228,7 @@ def _draft(workspace: Workspace, kind: PanelKind) -> str:
         return follow_up_messages.draft(workspace, f, follow_up, settings)
     custom = as_buyer_message_kind(kind)
     assert custom is not None
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     drafted = order_messages.draft(
         workspace, order, custom, _settings(workspace), buyer_first_name="Lena"
     )
@@ -340,7 +342,7 @@ def test_a_proof_sent_from_the_phone_moves_the_order_and_keeps_the_proof(
     else:
         _capture(workspace, ("e1", "seller", words))
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.status == "proof_sent"
     assert [p.version for p in order.proofs_sent] == ["v1"]
     assert order.deadlines is not None
@@ -361,7 +363,7 @@ def test_a_reminder_sent_from_the_phone_moves_the_order_to_reminder_sent(
     else:
         _capture(workspace, ("e1", "seller", words))
 
-    assert store.require(RECEIPT).status == "reminder_sent"
+    assert store.require_custom(RECEIPT).status == "reminder_sent"
 
 
 def test_a_captured_proof_reads_only_the_buyer_replies_after_it(workspace: Workspace) -> None:
@@ -374,7 +376,7 @@ def test_a_captured_proof_reads_only_the_buyer_replies_after_it(workspace: Works
         ("m2", "buyer", "Love it!"),
     )
 
-    assert [t.message_id for t in store.require_order(RECEIPT).turns("custom")] == ["m2"]
+    assert [t.message_id for t in store.require(RECEIPT).turns("custom")] == ["m2"]
 
 
 @pytest.mark.parametrize("path", ["report", "capture"])
@@ -386,7 +388,7 @@ def test_the_sellers_own_words_answer_a_pending_question(workspace: Workspace, p
     else:
         _capture(workspace, ("e1", "seller", OWN))
 
-    assert OrderStore(workspace).require(RECEIPT).status == "proof_sent"
+    assert OrderStore(workspace).require_custom(RECEIPT).status == "proof_sent"
 
 
 @pytest.mark.parametrize("path", ["report", "capture"])
@@ -405,11 +407,11 @@ def test_a_follow_up_is_marked_sent_at_the_time_etsy_shows(workspace: Workspace,
 
 def test_an_undecided_message_moves_nothing_and_waits_for_a_kind(workspace: Workspace) -> None:
     store = _proof_sent(workspace)
-    before = store.require(RECEIPT)
+    before = store.require_custom(RECEIPT)
 
     _report(workspace, OWN, kind="reminder")
 
-    assert store.require(RECEIPT) == before
+    assert store.require_custom(RECEIPT) == before
     conversation = ConversationStore(workspace).load(RECEIPT)
     assert [m.message_id for m in sent.undecided(conversation)] == ["e1"]
 
@@ -424,7 +426,7 @@ def test_a_message_read_undecided_is_applied_when_the_extension_reports_it(
 
     _report(workspace, words + "\n\nAlso, I love the colours you chose!", kind="reminder")
 
-    assert store.require(RECEIPT).status == "reminder_sent"
+    assert store.require_custom(RECEIPT).status == "reminder_sent"
     assert len(ConversationStore(workspace).load(RECEIPT).sends()) == 1
 
 
@@ -432,11 +434,11 @@ def test_a_message_already_applied_is_never_applied_again(workspace: Workspace) 
     store = _proof_ready(workspace)
     words = _draft(workspace, "proof")
     _capture(workspace, ("e1", "seller", words))
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
 
     _report(workspace, words, kind="proof")
 
-    assert store.require(RECEIPT) == order
+    assert store.require_custom(RECEIPT) == order
     assert len(ConversationStore(workspace).load(RECEIPT).sends()) == 1
 
 

@@ -118,11 +118,11 @@ def test_a_purchase_is_taken_in_at_once_with_its_photo_answers_and_note(
     receipt = _buy(client)
 
     assert receipt == FIRST
-    order = OrderStore(workspace).require(receipt)
+    order = OrderStore(workspace).require_custom(receipt)
     assert order.listing == FIXTURE_LISTING
     assert (order.variant.colour, order.variant.size) == ("Black", "M")
     assert order.answers == {"photo": "photo/1.jpg", "name": "Biscuit"}
-    assert OrderStore(workspace).require_order(receipt).buyer_first_name == "Maya"
+    assert OrderStore(workspace).require(receipt).buyer_first_name == "Maya"
     assert order.status == "photo_check"
     photo = workspace.order_dir(receipt) / "photo" / "1.jpg"
     assert Image.open(photo).format == "JPEG"
@@ -196,11 +196,11 @@ def test_skipping_ahead_drafts_the_reminder_then_prints_anyway(
     _send_a_proof(workspace, receipt)
     first = client.post(url).json()
     assert first == {"deadline": "reminder", "ran": True}
-    assert OrderStore(workspace).require(receipt).status == "silent"
+    assert OrderStore(workspace).require_custom(receipt).status == "silent"
 
     second = client.post(url).json()
     assert second == {"deadline": "print_anyway", "ran": True}
-    assert OrderStore(workspace).require(receipt).status == "approved"
+    assert OrderStore(workspace).require_custom(receipt).status == "approved"
 
 
 def _send_a_proof(workspace: Workspace, receipt: int) -> None:
@@ -208,7 +208,7 @@ def _send_a_proof(workspace: Workspace, receipt: int) -> None:
     now = datetime.now(UTC)
     transitions.photo_checked(store, receipt, problem=None, at=now)
     version = Version(id="v1", model="nano-banana-2.1", made_at=now)
-    store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, receipt, at=now)
     transitions.version_picked(store, receipt, version="v1", at=now)
     transitions.proof_sent(store, receipt, at=now, settings=CustomDesignsSettings())

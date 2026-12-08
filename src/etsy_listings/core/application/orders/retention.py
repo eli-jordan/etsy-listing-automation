@@ -63,7 +63,7 @@ def clear_finished_orders(
     one that fails is logged and tried again on the next run."""
     store = OrderStore(workspace)
     close_unreported(store, now=now)
-    for order in store.all():
+    for order in store.all_custom():
         try:
             if order.buyer_data_deleted_at is not None:
                 _clear_conversation(workspace, order.receipt, now)
@@ -78,7 +78,7 @@ def clear_finished_orders(
 def close_unreported(store: OrderStore, *, now: datetime) -> None:
     """Each shipped order whose last shipment is :data:`CLOSE_UNREPORTED_AFTER` old with no
     delivery reported closes, with a timeline line saying why."""
-    for order in store.all():
+    for order in store.all_custom():
         shipped = _last_shipment(store, order) if order.status == "shipped" else None
         if shipped is None or now - shipped < CLOSE_UNREPORTED_AFTER:
             continue
@@ -94,7 +94,7 @@ def close_unreported(store: OrderStore, *, now: datetime) -> None:
 def _last_shipment(store: OrderStore, order: CustomPart) -> datetime | None:
     """The last parcel the app pushed to Etsy; with none (a parcel Etsy reported itself, or
     one recorded without its time), the order's move to shipped."""
-    parcels = store.require_order(order.receipt).parcels
+    parcels = store.require(order.receipt).parcels
     pushed = [p.pushed_at for p in parcels if p.pushed_at is not None]
     if pushed:
         return max(pushed)
@@ -130,10 +130,12 @@ def _clear(
     for path in run_files:
         _remove(path)
     _clear_conversation(workspace, order.receipt, now)
-    printify_order = store.require_order(order.receipt).printify_order_id
+    printify_order = store.require(order.receipt).printify_order_id
     if not _delete_product(workspace, order, printify_order, orders, products):
         return
-    store.update(order.receipt, lambda o: o.model_copy(update={"buyer_data_deleted_at": now}))
+    store.update_custom(
+        order.receipt, lambda o: o.model_copy(update={"buyer_data_deleted_at": now})
+    )
     note = _note(order, printify_order)
     store.append(order.receipt, new_event(AppNote(note=note), now))
 

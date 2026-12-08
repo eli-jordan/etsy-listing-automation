@@ -240,7 +240,7 @@ class OrderEventLog:
         return [OrderStreamEvent(seq=after, **changed.model_dump())]
 
     def _done(self) -> bool:
-        order = self._store.require_order(self._receipt)
+        order = self._store.require(self._receipt)
         if order.custom is None:
             return order.cancelled_at is not None
         return order.custom.status in _STREAM_ENDS
@@ -484,7 +484,7 @@ def stream_events(request: Request, receipt: int) -> StreamingResponse:
     cancelled (technical design, *UI › Live updates*). A regular order's log holds its facts,
     so its page hears them too (ADR-0070)."""
     store = OrderStore(app_state.workspace(request))
-    store.require_order(receipt)
+    store.require(receipt)
     return event_stream(request, OrderEventLog(store, receipt), lambda event: event.seq)
 
 
@@ -520,7 +520,7 @@ def order_image_thumbnail(request: Request, receipt: int, path: str) -> Response
 def style_reference(request: Request, receipt: int) -> FileResponse:
     """The listing's style reference, which the Design editor shows beside the buyer's photo."""
     workspace = app_state.workspace(request)
-    listing = OrderStore(workspace).require(receipt).listing
+    listing = OrderStore(workspace).require_custom(receipt).listing
     found = style_reference_file(workspace, listing, _custom_listing(workspace, listing))
     if found is None:
         raise HTTPException(status_code=404, detail=f"order {receipt}'s listing has no reference")
@@ -546,7 +546,7 @@ def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
 
 
 def _page(store: OrderStore, receipt: int) -> OrderPage:
-    order = store.require(receipt)
+    order = store.require_custom(receipt)
     workspace = store.workspace
     found = receipts.load(workspace, receipt)
     assert found is not None, "an order's receipt has its custom order"

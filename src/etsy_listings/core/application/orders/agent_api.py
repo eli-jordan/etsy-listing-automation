@@ -227,7 +227,7 @@ def context(workspace: Workspace, run: str, *, at: datetime | None = None) -> Ru
         return _samples_context(workspace, run)
     store = OrderStore(workspace)
     record = load_run(workspace, run)
-    order = store.require(record.order_receipt)
+    order = store.require_custom(record.order_receipt)
     folder = run_dir(workspace, record)
     budget = _shown_budget(workspace, record, _budget(store, record, order))
     try:
@@ -318,7 +318,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _designing(store, run, at)
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         if transitions.design_settled(order):
             raise DesignSettledError(record)
         warning = _within_budget(record, _budget(store, record, order), said, problems)
@@ -335,7 +335,9 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         write_json_atomic(
             folder / f"{version.id}.json", {**version.model_dump(mode="json"), "run": run}
         )
-        store.update(receipt, lambda o: o.model_copy(update={"versions": [*o.versions, version]}))
+        store.update_custom(
+            receipt, lambda o: o.model_copy(update={"versions": [*o.versions, version]})
+        )
         save_run(workspace, record.model_copy(update={"versions": [*record.versions, version.id]}))
         step = f"Saved version {version.id} with {version.model}."
         store.append(receipt, new_event(RunProgress(run=run, step=step, version=version.id), at))
@@ -443,7 +445,7 @@ def print_file(
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _supplying(store, run, at)
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         if record.job == "session" and transitions.blocked_on(order) == "print_file":
             supply_print_file(workspace, receipt, image, at=at)
             path = (
@@ -515,12 +517,14 @@ def _session_photo_check(
     problem: str | None,
     at: datetime,
 ) -> PhotoCheckSaved:
-    order = store.require(record.order_receipt)
+    order = store.require_custom(record.order_receipt)
     if order.status != "needs_photo":
         raise NotWaitingForPhotoError(record, order)
     crop = _save_crop(store.workspace, order.receipt, image)
     if problem is not None:
-        store.update(order.receipt, lambda o: o.model_copy(update={"photo_problem": problem}))
+        store.update_custom(
+            order.receipt, lambda o: o.model_copy(update={"photo_problem": problem})
+        )
     else:
         store.append(order.receipt, new_event(AppNote(run=record.id, note=PHOTO_ACCEPTED), at))
         design_runs.request_run(
@@ -537,7 +541,7 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
         raise SessionClosedError(record, record.summary or record.state)
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
-    order = store.require(record.order_receipt)
+    order = store.require_custom(record.order_receipt)
     if record.state == "interactive":
         _check_session(store.workspace, record, order, at)
     if record.state == "asking" and record.resumed_at is None:
@@ -603,7 +607,7 @@ def request_edit(
         record = _session(store, run, at)
         receipt = record.order_receipt
         notes = notes.strip()
-        if not notes and store.require(receipt).status == "extra_revision_requested":
+        if not notes and store.require_custom(receipt).status == "extra_revision_requested":
             return seller_actions.make_extra_revision(store, receipt, at=at)
         return design_runs.request_run(workspace, receipt, job="edit", notes=notes, at=at)
 
@@ -636,7 +640,7 @@ def reclassify(
         record = _session(store, run, at)
     receipt = record.order_receipt
     readings.read_as_seller(workspace, receipt, "custom", classification, message=message, at=at)
-    return store.require(receipt)
+    return store.require_custom(receipt)
 
 
 def _session(store: OrderStore, run: str, at: datetime) -> RunRecord:

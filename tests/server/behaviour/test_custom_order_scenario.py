@@ -335,7 +335,7 @@ def test_a_custom_listing_goes_from_the_editor_to_tracking_on_etsy(loop: Loop) -
     loop.buy(ETSY_SHOP_ID, listing_id, cell=("Black", "S"), quantity=2)
     sync = loop.api.post("/api/orders/sync")
     assert sync.status_code == 200, sync.text
-    order = loop.store.require(RECEIPT)
+    order = loop.store.require_custom(RECEIPT)
     assert (order.listing, order.variant.colour, order.variant.size, order.quantity) == (
         LISTING,
         "Black",
@@ -360,7 +360,7 @@ def _design(loop: Loop) -> str:
     """Step 4: the photo check, then one version per proof slot."""
     loop.design_runs()
     assert loop.shown() == ("awaiting_review", "Pick a proof")
-    order = loop.store.require(RECEIPT)
+    order = loop.store.require_custom(RECEIPT)
     assert [v.id for v in order.versions] == ["v1"]
     assert order.current_version == "v1"
     [running] = loop.running_runs
@@ -383,7 +383,7 @@ def _refine(loop: Loop, generated: str) -> str:
     assert loop.shown() == ("generating", "Generating")
     loop.design_runs()
     assert loop.shown() == ("awaiting_review", "Pick a proof")
-    order = loop.store.require(RECEIPT)
+    order = loop.store.require_custom(RECEIPT)
     assert [v.id for v in order.versions] == [generated, "v2"]
     assert (order.current_version, order.revisions_used) == ("v2", 0)
     assert SELLER_NOTES in loop.agent.briefs[-1]
@@ -395,7 +395,7 @@ def _proofs(loop: Loop, refined: str) -> str:
     itself; proof 2 is the revision, which the buyer approves."""
     assert loop.sent("proof", "13021990001")["proof"] == 1
     assert loop.shown() == ("proof_sent", "Proof sent")
-    order = loop.store.require(RECEIPT)
+    order = loop.store.require_custom(RECEIPT)
     assert [p.version for p in order.proofs_sent] == [refined]
     proof = loop.workspace.order_dir(RECEIPT) / "proofs" / "1"
     with (
@@ -409,7 +409,7 @@ def _proofs(loop: Loop, refined: str) -> str:
     loop.read_replies()
     loop.design_runs()
     assert loop.shown() == ("awaiting_review", "Review revision")
-    revised = loop.store.require(RECEIPT).current_version
+    revised = loop.store.require_custom(RECEIPT).current_version
     assert revised == "v3"
     assert CHANGES in loop.agent.briefs[-1]
 
@@ -418,7 +418,7 @@ def _proofs(loop: Loop, refined: str) -> str:
     loop.reply("13021991553", "Perfect, thank you!")
     loop.read_replies()
     loop.design_runs()
-    order = loop.store.require(RECEIPT)
+    order = loop.store.require_custom(RECEIPT)
     assert (order.status, order.current_version, order.revisions_used) == ("approved", revised, 1)
     assert [p.version for p in order.proofs_sent] == [refined, revised]
     assert loop.shown() == ("approved", "Preparing print")
@@ -434,9 +434,9 @@ def _finish(loop: Loop, approved: str) -> None:
     """Step 10, the ``print_files`` job: upscale, cut out and check the approved version, then
     upload it and create the Printify order on hold."""
     loop.jobs["print_files"].run()
-    order = loop.store.require(RECEIPT)
+    order = loop.store.require_custom(RECEIPT)
     assert order.status == "on_hold_in_printify"
-    assert loop.store.require_order(RECEIPT).printify_order_id == "fake-order-1"
+    assert loop.store.require(RECEIPT).printify_order_id == "fake-order-1"
     assert loop.shown() == ("on_hold_in_printify", "Approve in Printify")
     card = loop.api.get(f"/api/orders/{RECEIPT}").json()["presentation"]["next"]
     assert card["primary"]["url"] == (

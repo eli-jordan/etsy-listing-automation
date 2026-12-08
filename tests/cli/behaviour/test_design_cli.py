@@ -102,7 +102,7 @@ def test_add_version_uploads_the_image_with_what_the_agent_says(
     )
 
     assert result.exit_code == 0, result.output
-    [version] = OrderStore(workspace).require(RECEIPT).versions
+    [version] = OrderStore(workspace).require_custom(RECEIPT).versions
     assert (version.model, version.verdict, version.warning) == (MODEL, "Likeness ok", "Ears")
     assert json.loads(result.stdout)["id"] == "v1"
 
@@ -133,7 +133,9 @@ def test_print_file_reaches_its_endpoint(
     workspace: Workspace, design_run: str, image: Path
 ) -> None:
     version = Version(id="v1", model=MODEL, made_at=NOW)
-    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
+    OrderStore(workspace).update_custom(
+        RECEIPT, lambda o: o.model_copy(update={"versions": [version]})
+    )
 
     assert _design("print-file", design_run, image).exit_code == 0
     assert (workspace.order_dir(RECEIPT) / "print" / "supplied.png").exists()
@@ -225,7 +227,7 @@ def test_finish_ends_the_turn_and_prints_nothing(workspace: Workspace, run: str)
     assert result.exit_code == 0, result.output
     assert result.stdout.strip() == ""
     assert load_run(workspace, run).state == "finished"
-    assert OrderStore(workspace).require(RECEIPT).status == "needs_photo"
+    assert OrderStore(workspace).require_custom(RECEIPT).status == "needs_photo"
 
 
 def test_finish_says_why_the_server_refused(run: str) -> None:

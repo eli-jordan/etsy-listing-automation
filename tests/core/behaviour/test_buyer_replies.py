@@ -77,7 +77,7 @@ def store(workspace: Workspace) -> OrderStore:
     transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
     versions = [Version(id="v1", model=MODEL, made_at=ordered)]
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, RECEIPT, at=ordered, current="v1")
     settings = workspace.capture_settings().custom_designs
     transitions.proof_sent(store, RECEIPT, at=SENT, settings=settings)
@@ -91,7 +91,7 @@ def _buyer(message_id: str, text: str, **fields: object) -> CapturedMessage:
 
 
 def _status(store: OrderStore) -> Status:
-    return store.require(RECEIPT).status
+    return store.require_custom(RECEIPT).status
 
 
 def _conversation(workspace: Workspace) -> Conversation:
@@ -117,7 +117,7 @@ def test_new_buyer_messages_are_recorded_once_and_wait_to_be_read(
 
     assert (captured.recorded, captured.classify_run) == (["m1", "m2"], None)
     assert (again.recorded, again.duplicates) == ([], ["m1", "m2"])
-    turns = store.require_order(RECEIPT).turns("custom")
+    turns = store.require(RECEIPT).turns("custom")
     assert [t.message_id for t in turns] == ["m1", "m2"]
     assert buyer_replies.unread(workspace, RECEIPT)
     said = _conversation(workspace).messages()
@@ -139,7 +139,7 @@ def test_a_message_on_an_order_not_waiting_on_the_buyer_is_only_recorded(
     captured = reports.record_captured(workspace, RECEIPT, [_buyer("m1", "Thanks!")], at=NOW)
 
     assert (captured.recorded, runs.asked) == (["m1"], [])
-    assert store.require_order(RECEIPT).replies == []
+    assert store.require(RECEIPT).replies == []
 
 
 def test_a_capture_asks_for_the_attachments_not_yet_saved(

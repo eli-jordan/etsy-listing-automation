@@ -146,7 +146,7 @@ def test_a_session_s_first_version_moves_the_order_to_proof_ready(
 
     _add(workspace, record.id)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert (order.status, order.current_version) == ("awaiting_review", "v1")
 
 

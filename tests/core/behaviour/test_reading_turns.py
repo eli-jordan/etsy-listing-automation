@@ -101,7 +101,7 @@ def _proof_sent(workspace: Workspace) -> OrderStore:
     transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
     versions = [Version(id="v1", model=MODEL, made_at=ordered)]
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, RECEIPT, at=ordered, current="v1")
     settings = workspace.capture_settings().custom_designs
     transitions.proof_sent(store, RECEIPT, at=SENT, settings=settings)
@@ -119,7 +119,7 @@ def _checked_in(workspace: Workspace) -> OrderStore:
         shipped_at=SENT - timedelta(days=5),
         delivered_at=SENT - timedelta(days=1),
     )
-    store.save_order(Order(**dict(fields)))
+    store.save(Order(**dict(fields)))
     check_in = SentReport(
         receipt=RECEIPT, message_id="s1", kind="delivered", text="Did it arrive?", at=SENT
     )
@@ -133,7 +133,7 @@ def _reply(workspace: Workspace, message_id: str, text: str, at: datetime = NOW)
 
 
 def _turn(store: OrderStore, message_id: str) -> ReplyTurn:
-    return next(t for t in store.require_order(RECEIPT).replies if t.message_id == message_id)
+    return next(t for t in store.require(RECEIPT).replies if t.message_id == message_id)
 
 
 def test_a_custom_reply_is_a_turn_in_the_design_thread_and_its_reading_moves_the_order(
@@ -156,7 +156,7 @@ def test_a_custom_reply_is_a_turn_in_the_design_thread_and_its_reading_moves_the
 
     record_reading(workspace, RECEIPT, message="m1", value="changes", note="Red collar", at=NOW)
 
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
     [edit] = [r for r in order_runs(workspace, RECEIPT) if r.job == "edit"]
     assert edit.notes == "Red collar"
     read = ConversationStore(workspace).load(RECEIPT).custom_readings()[-1]

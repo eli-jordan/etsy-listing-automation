@@ -312,7 +312,7 @@ class _Intake:
         """The one cancellation path: :func:`record_receipt` has marked the order cancelled,
         and its custom part follows design.md, *Flow*: a cancellation reaches any state before
         in production; an order already there is flagged to the seller, once."""
-        order = self.store.load(receipt.receipt_id)
+        order = self.store.load_custom(receipt.receipt_id)
         if order is None or order.status == "cancelled":
             return "unchanged"
         if order.status in transitions.RULES["cancelled"]:
@@ -328,9 +328,9 @@ class _Intake:
         what it is missing: its order event and the photo check's run."""
         created = False
         self._checkout_note(receipt)
-        if self.store.load(receipt.receipt_id) is None:
+        if self.store.load_custom(receipt.receipt_id) is None:
             created = self._create(receipt, items)
-        order = self.store.require(receipt.receipt_id)
+        order = self.store.require_custom(receipt.receipt_id)
         if order.status == "paid":
             self._repair(order, items)
             request_run(self.store.workspace, order.receipt, job="photo-check", at=self.at)
@@ -361,7 +361,7 @@ class _Intake:
         status = (
             [] if any(e.kind == "status" for e in events) else [intake_event(order, at=self.at)]
         )
-        ordered_at = self.store.require_order(order.receipt).ordered_at
+        ordered_at = self.store.require(order.receipt).ordered_at
         later = self._intake_events(order, items, answers, ordered_at)
         self.store.append(order.receipt, *status, *later)
 

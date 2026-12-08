@@ -84,7 +84,7 @@ def _custom(workspace: Workspace, *, buyer: str | None = "Lena") -> OrderStore:
     transitions.run_requested(store, RECEIPT, job="photo-check", at=ORDERED)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ORDERED)
     versions = [Version(id="v1", model=MODEL, made_at=ORDERED)]
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, RECEIPT, at=ORDERED, current="v1")
     return store
 
@@ -289,7 +289,7 @@ def test_a_custom_order_shows_its_log_and_its_conversation_in_time_order(
         classification="changes", action="Revision 1 of 2 free: the design agent edits it"
     )
     assert [e.at for e in shown] == sorted(e.at for e in shown)
-    assert store.require(RECEIPT).status == "changes_requested"
+    assert store.require_custom(RECEIPT).status == "changes_requested"
 
 
 def test_the_sellers_rerun_is_a_line_and_the_message_reads_as_it_now(
@@ -426,9 +426,9 @@ def test_the_stepper_carries_a_shipped_order_on_from_delivered(workspace: Worksp
     f = _follow_up(workspace, messages={"delivered": SentOrSkipped(sent_at=NOW)})
     found = receipts.load(workspace, RECEIPT)
     assert found is not None
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     settings = workspace.capture_settings().custom_designs
-    shared = store.require_order(RECEIPT)
+    shared = store.require(RECEIPT)
     own = custom_stages(order, present(order, settings, shop_currency="USD", shared=shared))
     shown = view(workspace, f, found.conversation, FollowUpsSettings(), NOW)
 

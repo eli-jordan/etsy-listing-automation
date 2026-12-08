@@ -108,13 +108,13 @@ def test_an_order_the_seller_approved_in_printify_moves_to_in_production(
     store: OrderStore, printify: FakePrintifyOrderClient, etsy: FakeEtsyReceiptClient
 ) -> None:
     _follow(store, printify, etsy)
-    assert store.require(RECEIPT).status == "on_hold_in_printify"
+    assert store.require_custom(RECEIPT).status == "on_hold_in_printify"
 
     printify.submit(SHOP_ID, PRINTIFY_ORDER)
     _follow(store, printify, etsy)
     _follow(store, printify, etsy)
 
-    order = store.require_order(RECEIPT)
+    order = store.require(RECEIPT)
     assert order.custom is not None
     assert (order.custom.status, order.printify_order_label) == ("in_production", "28877318.5")
     assert _statuses(store)[-1] == ("on_hold_in_printify", "in_production")
@@ -132,7 +132,7 @@ def test_an_order_printify_is_still_costing_stays_on_hold(
 
     _follow(store, printify, etsy)
 
-    assert store.require(RECEIPT).status == "on_hold_in_printify"
+    assert store.require_custom(RECEIPT).status == "on_hold_in_printify"
 
 
 def test_tracking_is_pushed_once_per_distinct_number_when_printify_repeats_it(
@@ -148,8 +148,8 @@ def test_tracking_is_pushed_once_per_distinct_number_when_printify_repeats_it(
     assert etsy.shipments_sent == [
         (RECEIPT, ShipmentRequest(tracking_code=UPS_MI, carrier_name="UPS"))
     ]
-    assert store.require(RECEIPT).status == "shipped"
-    parcels = store.require_order(RECEIPT).parcels
+    assert store.require_custom(RECEIPT).status == "shipped"
+    parcels = store.require(RECEIPT).parcels
     assert [(p.number, p.carrier, p.pushed_at) for p in parcels] == [(UPS_MI, "UPS", AT)]
     assert _statuses(store)[-2:] == [
         ("on_hold_in_printify", "in_production"),
@@ -175,7 +175,7 @@ def test_tracking_etsy_refuses_is_flagged_to_the_seller_once(
     warnings = [e.payload["title"] for e in store.events(RECEIPT) if e.kind == "warning"]
     assert len(warnings) == 1
     assert UPS_MI in str(warnings[0])
-    assert store.require_order(RECEIPT).parcels == []
+    assert store.require(RECEIPT).parcels == []
 
 
 def test_a_second_package_is_pushed_once_as_well(
@@ -193,7 +193,7 @@ def test_a_second_package_is_pushed_once_as_well(
         (UPS_MI, "UPS"),
         ("GM6045", "DHL"),
     ]
-    assert [p.number for p in store.require_order(RECEIPT).parcels] == [UPS_MI, "GM6045"]
+    assert [p.number for p in store.require(RECEIPT).parcels] == [UPS_MI, "GM6045"]
 
 
 def test_tracking_etsy_already_has_is_recorded_not_pushed_again(
@@ -208,9 +208,7 @@ def test_tracking_etsy_already_has_is_recorded_not_pushed_again(
     _follow(store, printify, etsy)
 
     assert etsy.shipments_sent == [(RECEIPT, earlier)]
-    assert [(p.number, p.carrier) for p in store.require_order(RECEIPT).parcels] == [
-        (UPS_MI, "UPS")
-    ]
+    assert [(p.number, p.carrier) for p in store.require(RECEIPT).parcels] == [(UPS_MI, "UPS")]
 
 
 def test_a_delivery_printify_reports_closes_the_order_once_from_the_order_s_delivered_at(
@@ -230,14 +228,14 @@ def test_a_delivery_printify_reports_closes_the_order_once_from_the_order_s_deli
     later = AT + timedelta(days=3)
 
     _follow(store, printify, etsy)
-    assert store.require(RECEIPT).status == "shipped"
+    assert store.require_custom(RECEIPT).status == "shipped"
     for _ in range(2):
         sync_follow_ups(store.workspace, SyncSources(printify, FakeEtsyReviewClient()), now=later)
         _follow(store, printify, etsy)
 
     arrived = datetime(2026, 12, 9, 15, 2, 11, tzinfo=UTC)
-    assert store.require_order(RECEIPT).delivered_at == arrived
-    assert store.require(RECEIPT).status == "closed"
+    assert store.require(RECEIPT).delivered_at == arrived
+    assert store.require_custom(RECEIPT).status == "closed"
     assert [to for _, to in _statuses(store)].count("closed") == 1
     settings = FollowUpsSettings()
     follow_up = FollowUpStore(store.workspace).require(RECEIPT)
@@ -254,7 +252,7 @@ def test_an_order_cancelled_in_printify_is_flagged_to_the_seller_once(
     _follow(store, printify, etsy)
     _follow(store, printify, etsy)
 
-    assert store.require(RECEIPT).status == "on_hold_in_printify"
+    assert store.require_custom(RECEIPT).status == "on_hold_in_printify"
     warnings = [e.payload["title"] for e in store.events(RECEIPT) if e.kind == "warning"]
     assert warnings == ["Printify order 28877318.5 was cancelled in Printify"]
 
@@ -281,7 +279,7 @@ def test_shipping_a_custom_order_fills_the_order_the_follow_up_reads(
     take_in_receipts(store.workspace, etsy, fetch_photo=_no_photo, now=lambda: AT)
     _follow(store, printify, etsy)
 
-    order = store.require_order(RECEIPT)
+    order = store.require(RECEIPT)
     assert order.custom is not None
     assert order.custom.status == "shipped"
     assert order.shipped_at == AT
@@ -308,13 +306,13 @@ def test_a_parcel_etsy_reported_moves_the_order_to_shipped_without_a_second_push
     by_seller = ShipmentRequest(tracking_code=UPS_MI, carrier_name="UPS")
     etsy.create_receipt_shipment(ETSY_SHOP_ID, RECEIPT, by_seller)
     take_in_receipts(store.workspace, etsy, fetch_photo=_no_photo, now=lambda: AT)
-    assert [p.pushed_at for p in store.require_order(RECEIPT).parcels] == [None]
+    assert [p.pushed_at for p in store.require(RECEIPT).parcels] == [None]
 
     _follow(store, printify, etsy)
     _follow(store, printify, etsy)
 
     assert etsy.shipments_sent == [(RECEIPT, by_seller)]
-    order = store.require_order(RECEIPT)
+    order = store.require(RECEIPT)
     assert order.custom is not None
     assert order.custom.status == "shipped"
     assert [(p.number, p.pushed_at) for p in order.parcels] == [(UPS_MI, None)]

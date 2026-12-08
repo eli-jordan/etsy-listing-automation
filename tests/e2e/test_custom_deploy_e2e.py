@@ -726,7 +726,7 @@ def _order_and_approve(shops: Shops, etsy_shop: int, listing_id: int) -> None:
     app.buy(etsy_shop, listing_id, cell=CELL, quantity=QUANTITY_BOUGHT, **TEST_BUYER)
     sync = app.api.post("/api/orders/sync")
     assert sync.status_code == 200, sync.text
-    order = app.store.require(app.receipt)
+    order = app.store.require_custom(app.receipt)
     assert (order.listing, order.variant.colour, order.variant.size) == (LISTING, *CELL)
     assert order.quantity == QUANTITY_BOUGHT
     assert order.answers == {"photo": "photo/1.jpg", "name": BUYER_TEXT}
@@ -735,7 +735,7 @@ def _order_and_approve(shops: Shops, etsy_shop: int, listing_id: int) -> None:
     assert app.sent("proof", "1302199000101")["proof"] == 1
     app.reply("1302199155201", "Perfect, thank you!")
     app.design_runs()
-    assert app.store.require(app.receipt).status == "approved"
+    assert app.store.require_custom(app.receipt).status == "approved"
 
 
 def _expected_address() -> ShippingAddress:
@@ -848,7 +848,7 @@ def _real_order_product(
 ) -> str:
     """The order the app created on hold: read back, asserted, cancelled at once. Answers the
     product Printify made for it."""
-    order = shops.app.store.require_order(shops.app.receipt)
+    order = shops.app.store.require(shops.app.receipt)
     assert order.printify_order_id is not None
     live = _order_json(leftovers.printify_api, leftovers.printify_shop, order.printify_order_id)
     leftovers.report.append(f"Printify order {order.printify_order_id} created: {live['status']}")
@@ -875,8 +875,8 @@ def _finish(shops: Shops, leftovers: Leftovers, garment: Garment, prices: dict[s
     upload, and the order (real only when asked)."""
     app = shops.app
     app.jobs["print_files"].run()
-    order = app.store.require(app.receipt)
-    printify_order = app.store.require_order(app.receipt).printify_order_id
+    order = app.store.require_custom(app.receipt)
+    printify_order = app.store.require(app.receipt).printify_order_id
     if _real_order() and printify_order is not None:
         leftovers.orders.append(printify_order)
     assert order.status == "on_hold_in_printify", order

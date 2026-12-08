@@ -173,7 +173,7 @@ def test_the_print_files_job_creates_the_printify_order_on_hold_through_the_app_
 
     jobs["print_files"].run()
 
-    order = store.require_order(1)
+    order = store.require(1)
     assert order.custom is not None
     assert (order.custom.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
     assert [spec.external_id for spec in clients.printify_orders.created] == ["1"]
@@ -195,7 +195,7 @@ def test_the_printify_orders_job_pushes_tracking_through_the_app_s_clients(
 
     jobs["printify_orders"].run()
 
-    assert store.require(1).status == "shipped"
+    assert store.require_custom(1).status == "shipped"
     assert [(r, s.carrier_name) for r, s in clients.etsy_receipts.shipments_sent] == [(1, "USPS")]
 
 

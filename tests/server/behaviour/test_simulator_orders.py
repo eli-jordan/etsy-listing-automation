@@ -181,7 +181,7 @@ def test_a_cancelled_stock_order_is_done(client: TestClient) -> None:
 def test_a_custom_order_can_skip_its_design(client: TestClient, workspace: Workspace) -> None:
     receipt = _buy(client, FIXTURE_LISTING, skip_design="true")
 
-    order = OrderStore(workspace).require(receipt)
+    order = OrderStore(workspace).require_custom(receipt)
     assert (order.status, order.current_version) == ("approved", "v1")
     assert (workspace.order_dir(receipt) / "versions" / "v1.png").is_file()
     assert _controls(client, receipt)["custom"] is True
@@ -192,17 +192,17 @@ def test_a_custom_order_is_approved_in_printify_and_ships_through_the_app(
 ) -> None:
     receipt = _buy(client, FIXTURE_LISTING, skip_design="true")
     orders = OrderStore(workspace)
-    transitions.print_file_ready(orders, receipt, at=orders.require_order(receipt).ordered_at)
+    transitions.print_file_ready(orders, receipt, at=orders.require(receipt).ordered_at)
     _place_on_hold(client, workspace, receipt)
 
     assert _actions(client, receipt) == ["approve", "cancel"]
     _do(client, receipt, "approve")
-    assert orders.require(receipt).status == "in_production"
+    assert orders.require_custom(receipt).status == "in_production"
     _do(client, receipt, "ship")
-    assert orders.require(receipt).status == "shipped"
+    assert orders.require_custom(receipt).status == "shipped"
     assert _controls(client, receipt)["follow_up"]["label"] == "Send shipped note"
     _do(client, receipt, "deliver")
-    assert orders.require(receipt).status == "closed"
+    assert orders.require_custom(receipt).status == "closed"
 
 
 def _place_on_hold(client: TestClient, workspace: Workspace, receipt: int) -> None:
@@ -220,7 +220,7 @@ def _place_on_hold(client: TestClient, workspace: Workspace, receipt: int) -> No
     )
     printify.seed_order(PRINTIFY_SHOP, order)
     orders = OrderStore(workspace)
-    at = orders.require_order(receipt).ordered_at
+    at = orders.require(receipt).ordered_at
     transitions.printify_status(
         orders, receipt, status="on_hold", printify_order_id="custom-1", at=at
     )

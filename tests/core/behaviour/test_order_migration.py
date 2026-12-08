@@ -168,7 +168,7 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
         "2026-11-20T09:00:00Z",
     )
 
-    shipped = OrderStore(workspace).require_order(SHIPPED)
+    shipped = OrderStore(workspace).require(SHIPPED)
     assert shipped.custom is not None
     assert shipped.custom.status == "shipped"
     assert shipped.parcels == [
@@ -186,7 +186,7 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
     assert (shipped.buyer_user_id, shipped.conversation_id) == (77, 901)
     assert [i.transaction_id for i in shipped.items] == [11]
 
-    cancelled = OrderStore(workspace).require_order(CANCELLED)
+    cancelled = OrderStore(workspace).require(CANCELLED)
     assert cancelled.cancelled_at == AT
     assert cancelled.custom is not None
     assert cancelled.custom.status == "cancelled"
@@ -225,7 +225,7 @@ def test_the_stores_read_the_migrated_orders(workspace: Workspace) -> None:
     migrate(workspace, dry_run=False, now=NOW)
 
     orders = OrderStore(workspace)
-    assert [o.receipt for o in orders.all()] == [BEFORE_SHIPPING, SHIPPED, CANCELLED]
+    assert [o.receipt for o in orders.all_custom()] == [BEFORE_SHIPPING, SHIPPED, CANCELLED]
     follow_ups = FollowUpStore(workspace)
     assert follow_ups.receipts() == [REGULAR, BEFORE_SHIPPING, SHIPPED, CANCELLED]
     assert follow_ups.require(REGULAR).message("shipped").message_id == "e1"

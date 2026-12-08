@@ -55,7 +55,7 @@ def _regular(workspace: Workspace) -> None:
         delivered_at=AT - timedelta(days=1),
         replies=_turn(["delivered", "review-request", "own_words"]),
     )
-    OrderStore(workspace).save_order(Order(**dict(fields)))
+    OrderStore(workspace).save(Order(**dict(fields)))
     _said(workspace, REGULAR, CHECKED_IN)
 
 
@@ -70,11 +70,11 @@ def _custom(workspace: Workspace) -> None:
     transitions.run_requested(store, CUSTOM, job="photo-check", at=ordered)
     transitions.photo_checked(store, CUSTOM, problem=None, at=ordered)
     version = Version(id="v1", model="nano-banana-2.1", made_at=ordered)
-    store.update(CUSTOM, lambda o: o.model_copy(update={"versions": [version]}))
+    store.update_custom(CUSTOM, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, CUSTOM, at=ordered, current="v1")
     with store.lock(CUSTOM):
-        found = store.require_order(CUSTOM)
-        store.save_order(found.model_copy(update={"replies": _turn(["proof", "own_words"])}))
+        found = store.require(CUSTOM)
+        store.save(found.model_copy(update={"replies": _turn(["proof", "own_words"])}))
     _said(workspace, CUSTOM, PROOF)
 
 
@@ -117,4 +117,4 @@ def test_on_a_phone_the_answer_moves_the_custom_order_to_proof_sent(
 
     card.wait_for(state="detached")
     workspace = Workspace.discover(root_override=workspace_root)
-    assert OrderStore(workspace).require(CUSTOM).status == "proof_sent"
+    assert OrderStore(workspace).require_custom(CUSTOM).status == "proof_sent"

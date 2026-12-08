@@ -235,7 +235,7 @@ class _Seeder:
         made = [Version(id=i, model=m, made_at=at, warning=w) for i, m, w in specs]
         for n, version in enumerate(made, start=1):
             (folder / f"{version.id}.png").write_bytes(self.pictures.design(receipt, n))
-        self.store.update(
+        self.store.update_custom(
             receipt, lambda o: o.model_copy(update={"versions": [*o.versions, *made]})
         )
         self.event(
@@ -259,7 +259,7 @@ class _Seeder:
         message_id = f"proof-{receipt}-{version}"
         text = "Here is your proof. Does it look right?"
         said = Message(message_id=message_id, sender="seller", text=text, at=at, recorded_at=at)
-        n = len(self.store.require(receipt).proofs_sent)
+        n = len(self.store.require_custom(receipt).proofs_sent)
         sent = Sent(
             at=at,
             recorded_at=at,

@@ -60,7 +60,7 @@ def approve_with_stand_in(  # noqa: PLR0913 -- the order as the receipt describe
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{VERSION}.png").write_bytes(stand_in_design())
     version = Version(id=VERSION, model="stand-in", made_at=now)
-    store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, receipt, at=now, current=VERSION)
     settings = workspace.capture_settings().custom_designs
     transitions.proof_sent(store, receipt, at=now, settings=settings)
