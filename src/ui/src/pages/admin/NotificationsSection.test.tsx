@@ -213,10 +213,10 @@ describe("the devices", () => {
       ],
     });
     const panel = await section();
-    const rows = await within(panel).findAllByTestId("push-device");
-    expect(rows[0]).toHaveTextContent("This iPhone");
-    expect(within(rows[0]).queryByRole("button", { name: "Remove" })).toBeNull();
-    expect(rows[1]).toHaveTextContent("Turned on November 12 · last reached November 30");
+    const [mine, other] = await within(panel).findAllByTestId("push-device");
+    expect(mine).toHaveTextContent("This iPhone");
+    expect(within(mine as HTMLElement).queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(other).toHaveTextContent("Turned on November 12 · last reached November 30");
   });
 
   it("says when no iPhone has them on", async () => {

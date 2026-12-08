@@ -105,7 +105,7 @@ describe("turning on", () => {
     );
     expect(result.current.state).toBe("on");
     expect(result.current.thisDevice).toBe("new");
-    expect(result.current.devices?.[0].id).toBe("new");
+    expect(result.current.devices?.[0]?.id).toBe("new");
     expect(changed).toHaveBeenCalled();
     stop();
   });
