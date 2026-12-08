@@ -50,17 +50,8 @@
   .co-card--warn .co-card__head {
     background: color-mix(in srgb, var(--color-warning) 16%, var(--color-bg));
   }
-  .co-card__stage {
-    display: flex;
+  .co-card__head > .co-state {
     flex: none;
-    align-items: center;
-    gap: 4px;
-    font-size: 12.5px;
-    font-weight: 600;
-  }
-  .co-card__stage > svg {
-    width: 13px;
-    height: 13px;
   }
   .co-card__body {
     display: flex;
@@ -129,12 +120,10 @@
     font-style: italic;
     color: var(--color-warning-ink);
   }
-  /* Room on the right for the Send button, which can't sit inside the card's own button. */
+  /* Room under the body for the Send button, which can't sit inside the card's own button. */
   .co-card__foot {
-    display: flex;
-    align-items: center;
+    display: block;
     min-height: 44px;
-    padding: 4px 96px 6px 12px;
   }
   .co-card__send {
     position: absolute;
@@ -174,9 +163,6 @@
   .ox-stage-caption {
     font-size: 12.5px;
     color: color-mix(in srgb, var(--color-text) 70%, transparent);
-  }
-  .ox-stage-caption strong {
-    color: var(--color-text);
   }
   .ox-column {
     display: flex;

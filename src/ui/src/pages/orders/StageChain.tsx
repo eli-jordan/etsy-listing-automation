@@ -159,11 +159,6 @@ export function StageChain({
   );
 }
 
-/** A stage's icon, as its node in the chain draws it. */
-export function StageIcon({ name }: { name: string }) {
-  return <>{ICON[name] ?? <CircleIcon weight="bold" />}</>;
-}
-
 /** The phone list's chain: a picture only, since the whole row is one button that opens the
  * order, whose own chain has the cards. */
 export function CompactStageChain({ stages, waiting }: { stages: Stage[]; waiting: boolean }) {

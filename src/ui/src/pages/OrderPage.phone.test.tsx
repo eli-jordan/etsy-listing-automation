@@ -81,11 +81,10 @@ describe("upright", () => {
     expect(within(design).getByRole("button", { name: "Edit mockup" })).toBeInTheDocument();
   });
 
-  it("shows the stage chain without names, and names the current step under it", async () => {
+  it("shows the stage chain without names, and which step the order is at under it", async () => {
     renderOrder();
 
-    expect(await screen.findByText("Step 2 of 5 ·")).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: "Step 2 of 5: Proof" })).toBeInTheDocument();
+    expect(await screen.findByText("Step 2 of 5")).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Order progress" })).toBeInTheDocument();
   });
 
@@ -243,7 +242,7 @@ describe("on its side", () => {
     expect(before(design, buyer)).toBe(true);
     expect(before(buyer, side)).toBe(true);
     expect(within(side).getByRole("region", { name: "Next step" })).toBeInTheDocument();
-    expect(screen.getByText("Step 2 of 5 ·")).toBeInTheDocument();
+    expect(screen.getByText("Step 2 of 5")).toBeInTheDocument();
   });
 
   it("still sends from the computer", async () => {

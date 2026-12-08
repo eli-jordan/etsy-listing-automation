@@ -10,8 +10,7 @@ import { useIsPhone } from "../phone/usePhone";
 import { MessagesTab } from "./followUps/MessagesTab";
 import { NextCell, OrderKind } from "./orders/NextCell";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
-import { CompactStageChain, StageChain, StageIcon } from "./orders/StageChain";
-import { stageName } from "./orders/stages";
+import { CompactStageChain, StageChain } from "./orders/StageChain";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
 import { ItemPicture } from "./orders/RegularOrder";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
@@ -119,10 +118,7 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
             </td>
             <td>
               <span className="co-status">
-                <span className="co-status__line">
-                  <OrderStatusTag tone={row.tone} label={row.label} />
-                  <span className="co-status__stage">{stageName(row.stages)}</span>
-                </span>
+                <OrderStatusTag tone={row.tone} label={row.label} />
                 <StageChain stages={row.stages} waiting={row.group === "waiting"} />
               </span>
             </td>
@@ -156,8 +152,9 @@ function KindBadge({ custom }: { custom: boolean }) {
   );
 }
 
-/** One order on the phone as a card: the stage chain heads it with the current stage named,
- * then who, what and what's next, then the status. A message due now has its own Send button,
+/** One order on the phone as a card: the stage chain and the status head it, then who, what
+ * and what's next. The status, not the current stage's name: that names the step still to
+ * come, so "Shipped" would head an order Printify hasn't shipped yet. A message due now has its own Send button,
  * which opens the order, where the message is copied and opened in the Sell on Etsy app. */
 function cardTint(row: OrderRow): "warn" | "now" | "quiet" {
   if (row.tone === "warn") return "warn";
@@ -167,16 +164,12 @@ function cardTint(row: OrderRow): "warn" | "now" | "quiet" {
 function OrderCard({ row }: { row: OrderRow }) {
   const navigate = useNavigate();
   const open = () => navigate(`/orders/${row.receipt}`);
-  const stage = stageName(row.stages);
   return (
     <li className={`co-card co-card--${cardTint(row)}`}>
       <button type="button" className="co-card__open" onClick={open}>
         <span className="co-card__head">
           <CompactStageChain stages={row.stages} waiting={row.group === "waiting"} />
-          <span className="co-card__stage">
-            {stage !== "Complete" && <StageIcon name={stage} />}
-            {stage}
-          </span>
+          <OrderStatusTag tone={row.tone} label={row.label} />
         </span>
         <span className="co-card__body">
           <span className="co-card__thumb">
@@ -202,9 +195,7 @@ function OrderCard({ row }: { row: OrderRow }) {
             </span>
           </span>
         </span>
-        <span className="co-card__foot">
-          <OrderStatusTag tone={row.tone} label={row.label} />
-        </span>
+        {row.follow_up?.due && <span className="co-card__foot" aria-hidden="true" />}
       </button>
       {row.follow_up?.due && (
         <button type="button" className="btn btn-primary btn-sm co-card__send" onClick={open}>

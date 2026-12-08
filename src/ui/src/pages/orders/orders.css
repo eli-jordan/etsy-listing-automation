@@ -292,8 +292,9 @@
   color: var(--color-bg);
   animation: stage-chain-glow 1.5s ease-in-out infinite;
 }
+/* Dashed: the step hasn't happened yet, someone else is on it. */
 .stage-chain__step--wait .stage-chain__node {
-  border: 1.5px solid var(--color-accent);
+  border: 1.5px dashed var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg));
   color: var(--color-accent-700);
 }
@@ -488,19 +489,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 7px;
-}
-.co-status__line {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.co-status__stage {
-  font-size: 11.5px;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
-}
-.co-status__stage::before {
-  content: "·";
-  margin-right: 8px;
 }
 .co-order-cell > span:last-child {
   min-width: 0;
