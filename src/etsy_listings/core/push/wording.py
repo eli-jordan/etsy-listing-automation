@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Final
 
+from etsy_listings.core.push.alerts import Alert
 from etsy_listings.core.push.needs import Need, Reason
 from etsy_listings.core.push.sender import Push
 
@@ -62,6 +63,11 @@ def summary(needs: Sequence[Need], *, badge: int) -> Push:
         named.append(f"{rest} more")
     body = named[0] if len(named) == 1 else f"{', '.join(named[:-1])} and {named[-1]}"
     return Push(title=f"{len(needs)} orders need you", body=body, path=ORDERS_PATH, badge=badge)
+
+
+def alert_push(alert: Alert, *, badge: int) -> Push:
+    """A shop alert that just opened; the tap opens what fixes it."""
+    return Push(title=alert.title, body=alert.body, path=alert.path, badge=badge)
 
 
 def _fill(template: str, need: Need) -> str:

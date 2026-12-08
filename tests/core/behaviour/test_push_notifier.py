@@ -11,12 +11,13 @@ import pytest
 
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.orders.model import Order
+from etsy_listings.core.push.alerts import AlertId
 from etsy_listings.core.push.devices import Device, DeviceStore, Subscription
 from etsy_listings.core.push.needs import Reason
 from etsy_listings.core.push.notifier import Notifier
 from etsy_listings.core.push.sender import Delivery, Push, RecordingSender
 
-from tests.support.push import ITEM, Orders, push_workspace
+from tests.support.push import ITEM, Orders, ShopAlerts, push_workspace
 
 NOW = datetime(2026, 12, 8, 9, 30, tzinfo=UTC)
 ORIGIN = "https://studio.tailnet.ts.net"
@@ -31,6 +32,10 @@ class Shop:
         self.devices = DeviceStore(self.workspace)
         self.sender = RecordingSender()
         self.now = NOW
+        self.alerts = ShopAlerts(self.workspace, lambda: self.now)
+        self.settings: dict[str, bool | str] = {"rollup": False}
+        """The roll-up has its own tests: off here, so other pushes are the only ones."""
+        self._write_settings()
 
     def phone(self, endpoint: str = "https://web.push.apple.com/QAbc") -> Device:
         subscription = Subscription.model_validate(
@@ -40,7 +45,13 @@ class Shop:
 
     def notifier(self) -> Notifier:
         """A new one each time, as after a restart: it knows only what it wrote down."""
-        return Notifier(self.workspace, self.devices, self.sender, clock=lambda: self.now)
+        return Notifier(
+            self.workspace,
+            self.devices,
+            self.sender,
+            backup=self.alerts.overview,
+            clock=lambda: self.now,
+        )
 
     def check(self) -> list[Push]:
         """The pushes this check sent, once per push whatever the number of devices."""
@@ -52,9 +63,20 @@ class Shop:
                 pushes.append(push)
         return pushes
 
-    def mute(self, **kinds: bool) -> None:
-        lines = "".join(f"  {kind}: {'true' if on else 'false'}\n" for kind, on in kinds.items())
+    def mute(self, **kinds: bool | str) -> None:
+        """Admin → Notifications: each kind on or off, or the roll-up's time."""
+        self.settings.update(kinds)
+        self._write_settings()
+
+    def _write_settings(self) -> None:
+        lines = "".join(f"  {key}: {_yaml(value)}\n" for key, value in self.settings.items())
         self.workspace.settings_file().write_bytes(f"notifications:\n{lines}".encode())
+
+
+def _yaml(value: object) -> str:
+    if isinstance(value, str):
+        return f'"{value}"'
+    return "true" if value else "false"
 
 
 @pytest.fixture
@@ -227,3 +249,97 @@ def test_a_device_the_push_service_says_is_gone_is_forgotten(seeded: Shop) -> No
 
     assert len(seeded.check()) == 1
     assert seeded.devices.all() == []
+
+
+ALERTS: list[tuple[AlertId, Push]] = [
+    (
+        "etsy_sync",
+        Push(
+            title="Etsy orders aren't syncing",
+            body="New orders may be missing. Sync now from Orders.",
+            path="/orders",
+            badge=0,
+        ),
+    ),
+    (
+        "messages",
+        Push(
+            title="Buyer messages aren't reaching the app",
+            body="Etsy may have changed its page. The Orders page says what to fix.",
+            path="/orders",
+            badge=0,
+        ),
+    ),
+    (
+        "etsy_sign_in",
+        Push(
+            title="Etsy sign-in ends in 12 days",
+            body="Sign in again before December 20, or orders stop syncing.",
+            path="/admin?section=connected",
+            badge=0,
+        ),
+    ),
+    (
+        "backup",
+        Push(
+            title="Backups need attention",
+            body="Open Backup in Admin to see what's wrong.",
+            path="/admin?section=backup",
+            badge=0,
+        ),
+    ),
+]
+
+
+@pytest.mark.parametrize(("alert", "pushed"), ALERTS, ids=[alert for alert, _ in ALERTS])
+def test_a_shop_alert_pushes_once_when_it_opens_and_again_only_after_it_clears(
+    seeded: Shop, alert: AlertId, pushed: Push
+) -> None:
+    seeded.alerts.open(alert)
+    assert seeded.check() == [pushed]
+    seeded.now += timedelta(hours=1)
+    assert seeded.check() == [], "still open: the roll-up repeats it, not another push"
+
+    seeded.alerts.clear(alert)
+    assert seeded.check() == [], "no push says it was fixed"
+    seeded.alerts.open(alert)
+    assert seeded.check() == [pushed]
+
+
+def test_the_sign_in_alert_counting_down_does_not_push_again(seeded: Shop) -> None:
+    seeded.alerts.open("etsy_sign_in", sign_in_days=12)
+    assert [push.title for push in seeded.check()] == ["Etsy sign-in ends in 12 days"]
+
+    seeded.alerts.open("etsy_sign_in", sign_in_days=11)
+    seeded.now += timedelta(days=1)
+    assert seeded.check() == []
+
+
+def test_a_sign_in_further_off_than_two_weeks_raises_no_alert(seeded: Shop) -> None:
+    seeded.alerts.open("etsy_sign_in", sign_in_days=15)
+    assert seeded.check() == []
+
+
+def test_shop_alerts_switched_off_push_nothing(seeded: Shop) -> None:
+    seeded.mute(alerts=False)
+    seeded.alerts.open("backup")
+    assert seeded.check() == []
+
+    seeded.mute(alerts=True)
+    assert seeded.check() == [], "an alert that opened while muted was recorded"
+
+
+def test_alerts_open_before_the_first_check_are_not_announced(shop: Shop) -> None:
+    shop.phone()
+    shop.alerts.open("etsy_sync")
+    assert shop.check() == []
+
+
+def test_an_alert_comes_after_the_orders_and_carries_the_badge(seeded: Shop) -> None:
+    sarah = seeded.orders.add("question", "Sarah")
+    seeded.alerts.open("backup")
+
+    assert [(push.path, push.badge) for push in seeded.check()] == [
+        (f"/orders/{sarah}", 1),
+        ("/admin?section=backup", 1),
+    ]

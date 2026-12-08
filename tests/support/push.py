@@ -8,11 +8,17 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+from etsy_listings.core import connections
+from etsy_listings.core.application.backup_overview import BackupOverview, BackupWarning
+from etsy_listings.core.browser_extension import CaptureReport, report_health
+from etsy_listings.core.clients.etsy.tokens import StoredTokens
 from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.follow_ups import FollowUp, Item, SentOrSkipped
 from etsy_listings.core.orders import CustomPart, OrderStore, ReceiptFields, Variant, transitions
 from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, Order, ReplyTurn, Status
+from etsy_listings.core.push.alerts import AlertId
 from etsy_listings.core.push.needs import Reason
+from etsy_listings.core.workspace.atomic import write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing, set_follow_up_message
@@ -176,3 +182,58 @@ class Orders:
 
 def _sent(at: datetime) -> SentOrSkipped:
     return SentOrSkipped(sent_at=at)
+
+
+class ShopAlerts:
+    """The four problems behind the shop alerts (technical design, *Alerts*), opened and cleared
+    the way the app records them. Backups come from the overview the notifier is handed."""
+
+    def __init__(self, workspace: Workspace, now: Callable[[], datetime]) -> None:
+        self.workspace = workspace
+        self.now = now
+        self.backup = BackupOverview(enabled=True)
+
+    def overview(self) -> BackupOverview:
+        return self.backup
+
+    def open(self, alert: AlertId, *, sign_in_days: int = 12) -> None:
+        if alert == "etsy_sync":
+            self._syncs(failures=3)
+        elif alert == "messages":
+            self._capture(messages=0)
+        elif alert == "etsy_sign_in":
+            self.sign_in_ends(self.now() + timedelta(days=sign_in_days, hours=1))
+        else:
+            stale = BackupWarning(kind="stale", message="The last backup is more than a day old.")
+            self.backup = BackupOverview(enabled=True, warnings=[stale])
+
+    def clear(self, alert: AlertId) -> None:
+        if alert == "etsy_sync":
+            self._syncs(failures=0)
+        elif alert == "messages":
+            self._capture(messages=4)
+        elif alert == "etsy_sign_in":
+            self.sign_in_ends(self.now() + timedelta(days=90))
+        else:
+            self.backup = BackupOverview(enabled=True)
+
+    def sign_in_ends(self, at: datetime) -> None:
+        connections.etsy_token_store(self.workspace.root).save(
+            StoredTokens(
+                access_token="access",
+                refresh_token="refresh",
+                expires_at=at - timedelta(days=89),
+                refresh_expires_at=at,
+                scope="shops_r",
+                user_id=81120455,
+            )
+        )
+
+    def _syncs(self, failures: int) -> None:
+        """As ``orders.intake`` records the syncs it ran: three failures in a row raise it."""
+        health = {"failures": failures, "error": "Etsy is down" if failures else None}
+        write_json_atomic(self.workspace.intake_health_file(), health)
+
+    def _capture(self, messages: int) -> None:
+        report = CaptureReport(page="conversation", messages=messages)
+        report_health(self.workspace, report, version=None, at=self.now())
