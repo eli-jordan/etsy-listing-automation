@@ -28,8 +28,15 @@ def normalised(text: str) -> str:
     return " ".join(text.split()).casefold()
 
 
+def similarity(said: str, drafted: str) -> float:
+    """How alike the two read, from 0 to 1, words and spacing normalised. ``autojunk`` stays
+    off: past 200 characters it would drop every common letter and space as junk, so a long
+    draft touched up by one word would read as a different message."""
+    return SequenceMatcher(None, normalised(said), normalised(drafted), autojunk=False).ratio()
+
+
 def alike(said: str, drafted: str) -> bool:
-    return SequenceMatcher(None, normalised(said), normalised(drafted)).ratio() >= SAME_MESSAGE
+    return similarity(said, drafted) >= SAME_MESSAGE
 
 
 def merge_message_order(previous: Sequence[str], observed: Sequence[str]) -> list[str]:
