@@ -114,7 +114,6 @@ export function orderPage(
   const receipt = order.receipt ?? 4271093384;
   return {
     order: {
-      schema: 1,
       receipt,
       listing: "Western Pet Portrait Tee",
       ordered_at: "2026-12-01T10:00:00Z",

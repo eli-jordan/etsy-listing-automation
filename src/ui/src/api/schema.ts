@@ -5421,6 +5421,110 @@ export interface components {
       style_reference?: string | null;
     };
     /**
+     * CustomPart
+     * @description A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.
+     *
+     *     ``receipt`` is the order's, filled in when the order is read and not written twice.
+     *     ``ordered_at``, ``buyer_first_name``, ``ship_by``, ``tracking`` and the Printify ids
+     *     still duplicate the order's own fields until the one intake writes them once (plan P2,
+     *     PR 4).
+     */
+    CustomPart: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: {
+        [key: string]: string;
+      };
+      blocked_reason?: components["schemas"]["BlockedReason"] | null;
+      /** Buyer Data Deleted At */
+      buyer_data_deleted_at?: string | null;
+      /** Buyer First Name */
+      buyer_first_name?: string | null;
+      /** Current Version */
+      current_version?: string | null;
+      deadlines?: components["schemas"]["Deadlines"] | null;
+      /** Listing */
+      listing: string;
+      mockup?: components["schemas"]["OrderMockup"] | null;
+      /**
+       * Ordered At
+       * Format: date-time
+       */
+      ordered_at: string;
+      /** Photo Problem */
+      photo_problem?: string | null;
+      /**
+       * Printify Cancel Needed
+       * @default false
+       */
+      printify_cancel_needed: boolean;
+      /** Printify Create Started */
+      printify_create_started?: string | null;
+      /** Printify Order Id */
+      printify_order_id?: string | null;
+      /** Printify Order Label */
+      printify_order_label?: string | null;
+      /**
+       * Proofs Sent
+       * @default []
+       */
+      proofs_sent: components["schemas"]["ProofSent"][];
+      /**
+       * Quantity
+       * @default 1
+       */
+      quantity: number;
+      /** Receipt */
+      receipt: number;
+      /**
+       * Revisions Used
+       * @default 0
+       */
+      revisions_used: number;
+      /** Ship By */
+      ship_by?: string | null;
+      /**
+       * Status
+       * @default paid
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+      /**
+       * Tracking
+       * @default []
+       */
+      tracking: components["schemas"]["Tracking"][];
+      variant: components["schemas"]["Variant"];
+      /**
+       * Versions
+       * @default []
+       */
+      versions: components["schemas"]["Version"][];
+    };
+    /**
      * CustomQuestion
      * @description One Etsy personalization question and the brief variable it fills.
      */
@@ -7760,107 +7864,6 @@ export interface components {
        */
       tool: "design" | "mockup";
     };
-    /** Order */
-    Order: {
-      /**
-       * Answers
-       * @default {}
-       */
-      answers: {
-        [key: string]: string;
-      };
-      blocked_reason?: components["schemas"]["BlockedReason"] | null;
-      /** Buyer Data Deleted At */
-      buyer_data_deleted_at?: string | null;
-      /** Buyer First Name */
-      buyer_first_name?: string | null;
-      /** Current Version */
-      current_version?: string | null;
-      deadlines?: components["schemas"]["Deadlines"] | null;
-      /** Listing */
-      listing: string;
-      mockup?: components["schemas"]["OrderMockup"] | null;
-      /**
-       * Ordered At
-       * Format: date-time
-       */
-      ordered_at: string;
-      /** Photo Problem */
-      photo_problem?: string | null;
-      /**
-       * Printify Cancel Needed
-       * @default false
-       */
-      printify_cancel_needed: boolean;
-      /** Printify Create Started */
-      printify_create_started?: string | null;
-      /** Printify Order Id */
-      printify_order_id?: string | null;
-      /** Printify Order Label */
-      printify_order_label?: string | null;
-      /**
-       * Proofs Sent
-       * @default []
-       */
-      proofs_sent: components["schemas"]["ProofSent"][];
-      /**
-       * Quantity
-       * @default 1
-       */
-      quantity: number;
-      /** Receipt */
-      receipt: number;
-      /**
-       * Revisions Used
-       * @default 0
-       */
-      revisions_used: number;
-      /**
-       * Schema
-       * @default 1
-       */
-      schema: number;
-      /** Ship By */
-      ship_by?: string | null;
-      /**
-       * Status
-       * @default paid
-       * @enum {string}
-       */
-      status:
-        | "paid"
-        | "photo_check"
-        | "needs_photo"
-        | "generating"
-        | "awaiting_review"
-        | "proof_ready"
-        | "proof_sent"
-        | "changes_requested"
-        | "question"
-        | "awaiting_seller"
-        | "extra_revision_requested"
-        | "silent"
-        | "reminder_sent"
-        | "approved"
-        | "finishing"
-        | "on_hold_in_printify"
-        | "in_production"
-        | "shipped"
-        | "closed"
-        | "cancelled"
-        | "blocked";
-      /**
-       * Tracking
-       * @default []
-       */
-      tracking: components["schemas"]["Tracking"][];
-      variant: components["schemas"]["Variant"];
-      /**
-       * Versions
-       * @default []
-       */
-      versions: components["schemas"]["Version"][];
-    };
     /**
      * OrderEvent
      * @description A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
@@ -7970,7 +7973,7 @@ export interface components {
       /** Entries */
       entries: components["schemas"]["TimelineEntry"][];
       listing_mockup: components["schemas"]["ProofMockup"] | null;
-      order: components["schemas"]["Order"];
+      order: components["schemas"]["CustomPart"];
       /**
        * Phase
        * @enum {string}
@@ -9308,7 +9311,7 @@ export interface components {
        */
       buyer_messages: components["schemas"]["ContextBuyerMessage"][];
       custom: components["schemas"]["CustomListing"] | null;
-      order: components["schemas"]["Order"] | null;
+      order: components["schemas"]["CustomPart"] | null;
       /** Paths */
       paths: {
         [key: string]: string;

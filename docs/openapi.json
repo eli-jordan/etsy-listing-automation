@@ -3982,6 +3982,233 @@
         "title": "CustomListing",
         "type": "object"
       },
+      "CustomPart": {
+        "additionalProperties": false,
+        "description": "A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.\n\n``receipt`` is the order's, filled in when the order is read and not written twice.\n``ordered_at``, ``buyer_first_name``, ``ship_by``, ``tracking`` and the Printify ids\nstill duplicate the order's own fields until the one intake writes them once (plan P2,\nPR 4).",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buyer_data_deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Data Deleted At"
+          },
+          "buyer_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer First Name"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "deadlines": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deadlines"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ordered_at": {
+            "format": "date-time",
+            "title": "Ordered At",
+            "type": "string"
+          },
+          "photo_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Problem"
+          },
+          "printify_cancel_needed": {
+            "default": false,
+            "title": "Printify Cancel Needed",
+            "type": "boolean"
+          },
+          "printify_create_started": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Create Started"
+          },
+          "printify_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Order Id"
+          },
+          "printify_order_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Order Label"
+          },
+          "proofs_sent": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofSent"
+            },
+            "title": "Proofs Sent",
+            "type": "array"
+          },
+          "quantity": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "revisions_used": {
+            "default": 0,
+            "title": "Revisions Used",
+            "type": "integer"
+          },
+          "ship_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By"
+          },
+          "status": {
+            "default": "paid",
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "extra_revision_requested",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tracking": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Tracking"
+            },
+            "title": "Tracking",
+            "type": "array"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/Variant"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "receipt",
+          "listing",
+          "ordered_at",
+          "variant"
+        ],
+        "title": "CustomPart",
+        "type": "object"
+      },
       "CustomQuestion": {
         "additionalProperties": false,
         "description": "One Etsy personalization question and the brief variable it fills.",
@@ -9478,237 +9705,6 @@
         "title": "NextTool",
         "type": "object"
       },
-      "Order": {
-        "additionalProperties": false,
-        "properties": {
-          "answers": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "default": {},
-            "title": "Answers",
-            "type": "object"
-          },
-          "blocked_reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BlockedReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "buyer_data_deleted_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Buyer Data Deleted At"
-          },
-          "buyer_first_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Buyer First Name"
-          },
-          "current_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Version"
-          },
-          "deadlines": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Deadlines"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "mockup": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OrderMockup"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ordered_at": {
-            "format": "date-time",
-            "title": "Ordered At",
-            "type": "string"
-          },
-          "photo_problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Photo Problem"
-          },
-          "printify_cancel_needed": {
-            "default": false,
-            "title": "Printify Cancel Needed",
-            "type": "boolean"
-          },
-          "printify_create_started": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printify Create Started"
-          },
-          "printify_order_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printify Order Id"
-          },
-          "printify_order_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printify Order Label"
-          },
-          "proofs_sent": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ProofSent"
-            },
-            "title": "Proofs Sent",
-            "type": "array"
-          },
-          "quantity": {
-            "default": 1,
-            "minimum": 1.0,
-            "title": "Quantity",
-            "type": "integer"
-          },
-          "receipt": {
-            "title": "Receipt",
-            "type": "integer"
-          },
-          "revisions_used": {
-            "default": 0,
-            "title": "Revisions Used",
-            "type": "integer"
-          },
-          "schema": {
-            "default": 1,
-            "title": "Schema",
-            "type": "integer"
-          },
-          "ship_by": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ship By"
-          },
-          "status": {
-            "default": "paid",
-            "enum": [
-              "paid",
-              "photo_check",
-              "needs_photo",
-              "generating",
-              "awaiting_review",
-              "proof_ready",
-              "proof_sent",
-              "changes_requested",
-              "question",
-              "awaiting_seller",
-              "extra_revision_requested",
-              "silent",
-              "reminder_sent",
-              "approved",
-              "finishing",
-              "on_hold_in_printify",
-              "in_production",
-              "shipped",
-              "closed",
-              "cancelled",
-              "blocked"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "tracking": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Tracking"
-            },
-            "title": "Tracking",
-            "type": "array"
-          },
-          "variant": {
-            "$ref": "#/components/schemas/Variant"
-          },
-          "versions": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Version"
-            },
-            "title": "Versions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "receipt",
-          "listing",
-          "ordered_at",
-          "variant"
-        ],
-        "title": "Order",
-        "type": "object"
-      },
       "OrderEvent": {
         "additionalProperties": false,
         "description": "A timeline entry: one line of ``events.jsonl``. Named apart from the preparation\njob's ``Event`` in the contract.",
@@ -9984,7 +9980,7 @@
             ]
           },
           "order": {
-            "$ref": "#/components/schemas/Order"
+            "$ref": "#/components/schemas/CustomPart"
           },
           "phase": {
             "enum": [
@@ -13150,7 +13146,7 @@
           "order": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Order"
+                "$ref": "#/components/schemas/CustomPart"
               },
               {
                 "type": "null"
