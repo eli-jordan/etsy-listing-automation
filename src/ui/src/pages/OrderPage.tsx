@@ -14,6 +14,7 @@ import { TimelineDrawer } from "./orders/TimelineDrawer";
 import { ToolDialog } from "./orders/ToolDialog";
 import type { Tool } from "./orders/tools";
 import { useOrderPage } from "./orders/useOrderPage";
+import { useOrderStream } from "./orders/useOrderStream";
 import "./followUps/followUps.css";
 import "./orders/orders.css";
 
@@ -101,10 +102,18 @@ function CustomOrder({
   );
 }
 
-/** A regular order shows its follow-ups; a custom order its proof steps, then its follow-ups
- * once it ships. An order the follow-ups don't know yet is taken for a custom one. */
+/** A regular order shows its follow-ups, loaded again as its log hears each fact; a custom
+ * order its proof steps, then its follow-ups once it ships. An order the follow-ups don't know
+ * yet is taken for a custom one. */
 function OrderView({ receipt }: { receipt: number }) {
   const followUp = useFollowUp(receipt);
+  const regular = followUp.row && !followUp.row.custom ? followUp.row : null;
+  useOrderStream(
+    receipt,
+    regular ? regular.logged : null,
+    regular?.standing === "cancelled",
+    followUp.reload,
+  );
   if (!followUp.loaded) return null;
   if (followUp.row && !followUp.row.custom)
     return <RegularOrder row={followUp.row} onChange={followUp.show} />;

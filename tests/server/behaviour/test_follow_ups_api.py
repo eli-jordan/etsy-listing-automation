@@ -235,6 +235,7 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
         "Review request",
     ]
     assert [e["title"] for e in shown["entries"]] == ["Ordered", "Delivered", "Shipped", None]
+    assert shown["logged"] == 3, "the order page's event stream picks up after its facts"
     reply = shown["entries"][-1]
     assert (reply["id"], reply["who"], reply["message"], reply["reply_reading"]) == (
         "m1",
