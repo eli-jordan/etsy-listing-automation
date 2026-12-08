@@ -355,7 +355,7 @@ describe("a regular order", () => {
       expect.stringContaining("Check-in"),
       expect.stringContaining("Review"),
     ]);
-    expect(stages[1]).toHaveClass("ox-step--done");
+    expect(stages[1]).toHaveClass("stage-chain__step--done");
     expect(stages[2]).toHaveAttribute("aria-current", "step");
     expect(screen.getByText("Shipped with UPS")).toBeInTheDocument();
     expect(ordersApi.getOrder).not.toHaveBeenCalled();
@@ -377,8 +377,8 @@ describe("a regular order", () => {
 
     const progress = await screen.findByRole("list", { name: "Order progress" });
     const stages = within(progress).getAllByRole("listitem");
-    expect(stages[1]).toHaveClass("ox-step--done");
-    expect(stages[2]).toHaveClass("ox-step--todo");
+    expect(stages[1]).toHaveClass("stage-chain__step--done");
+    expect(stages[2]).toHaveClass("stage-chain__step--todo");
   });
 
   it("sends on Etsy through Studio assist and says what happens next", async () => {

@@ -107,9 +107,9 @@ There is no action column. The whole row opens the order, and the order page's
 Next card carries the action. Search matches order, buyer and pet. **Listing**
 filters to one custom listing.
 
-**Phone.** One stacked row per order. The All / Needs you / Waiting / Done
-chips filter the list, **Sync orders** sits under the title, and any row opens
-its order.
+**Phone.** One card per order (see the follow-ups spec's *Progress*). The All /
+Needs you / Waiting / Done chips filter the list, **Sync orders** sits under the
+title, and any card opens its order.
 
 ![Custom orders on a phone](screenshots/phone-custom-orders.png)
 
