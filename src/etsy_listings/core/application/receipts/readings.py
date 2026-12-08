@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Protocol
 
-from etsy_listings.core.application.orders.design_runs import t3_project_of
+from etsy_listings.core.application.orders.design_runs import owner_lock, t3_project_of
 from etsy_listings.core.application.receipts.receipt import Receipt, load, load_all
 from etsy_listings.core.application.receipts.vocabularies import VOCABULARIES, Answer, Vocabulary
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
@@ -140,10 +140,18 @@ def _change_turn(workspace: Workspace, receipt: int, message: str, **changes: ob
 def _deliver(
     workspace: Workspace, threads: Threads, found: Receipt, brief: str, now: datetime
 ) -> ThreadRun:
-    """Into the order's one thread, started now when it has none."""
-    thread = order_thread(workspace, found.receipt)
-    if thread is not None:
-        return threads.send(thread.thread_id, brief)
+    """Into the order's one thread, started now when it has none: under the owner's lock the
+    design runs take too, so the two never start two threads for one order."""
+    with owner_lock(workspace, str(found.receipt)):
+        thread = order_thread(workspace, found.receipt)
+        if thread is not None:
+            return threads.send(thread.thread_id, brief)
+        return _start(workspace, threads, found, brief, now)
+
+
+def _start(
+    workspace: Workspace, threads: Threads, found: Receipt, brief: str, now: datetime
+) -> ThreadRun:
     settings = workspace.capture_settings().custom_designs.design_runs
     kind = "Custom order" if found.custom else "Order"
     start = ThreadStart(

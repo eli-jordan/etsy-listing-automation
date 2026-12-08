@@ -350,8 +350,6 @@ class DesignRuns:
         self._idle_grace = idle_grace
         self._lock = threading.Lock()
         self._running: dict[str, _Running] = {}
-        self._owners: dict[str, threading.Lock] = {}
-        self._owners_guard = threading.Lock()
 
     def tick(self) -> None:
         """The ``design_runs`` job: stops runs whose question went unanswered too long,
@@ -535,7 +533,7 @@ class DesignRuns:
         one at a time, so its first two jobs never start two threads."""
         brief = read_bytes_retrying(run_dir(self._workspace, record) / BRIEF_FILE).decode("utf-8")
         message = brief + run_host_words()
-        with self._owner_lock(record.id):
+        with owner_lock(self._workspace, owner_of(record.id)):
             thread = self._owner_thread(record)
             if thread is None:
                 start = ThreadStart(
@@ -560,10 +558,6 @@ class DesignRuns:
             self._sent(record, thread)
         design_sessions.close_open(self._workspace, record.id, at=self._clock())
         return None
-
-    def _owner_lock(self, run_id: str) -> threading.Lock:
-        with self._owners_guard:
-            return self._owners.setdefault(owner_of(run_id), threading.Lock())
 
     def _owner_thread(self, record: RunRecord) -> AgentThread | None:
         """The owner's saved thread, or the one an owner from before 2026-12-04 adopts from
@@ -669,6 +663,18 @@ class DesignRuns:
             error=result.error,
             ending=ending,
         )
+
+
+_OWNER_LOCKS: dict[tuple[str, str], threading.Lock] = {}
+_OWNER_LOCKS_GUARD = threading.Lock()
+
+
+def owner_lock(workspace: Workspace, owner: str) -> threading.Lock:
+    """The process's lock on one owner's T3 thread (``owner_of``): whoever finds the owner
+    without a thread starts it under this lock, so a design run and a reading turn never start
+    two (ADR-0070). Held across the ``t3`` call only, never across a file lock's wait."""
+    with _OWNER_LOCKS_GUARD:
+        return _OWNER_LOCKS.setdefault((str(workspace.root), owner), threading.Lock())
 
 
 def owner_of(run_id: str) -> str:

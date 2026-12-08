@@ -4,6 +4,8 @@ vocabularies share the retries and the fall to the seller. T3 Code is a scripted
 
 from __future__ import annotations
 
+import threading
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -12,6 +14,7 @@ import pytest
 
 from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
+from etsy_listings.core.application.orders.design_runs import owner_lock
 from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.receipts.readings import (
     NO_READING,
@@ -287,3 +290,39 @@ def test_the_sellers_reading_goes_through_one_action_and_wins(
     assert send_readings(workspace, threads, now=NOW + READ_WAIT) == 0
     with pytest.raises(AlreadyReadError):
         record_reading(workspace, RECEIPT, message="m1", value=value, note="", at=NOW)
+
+
+@dataclass
+class SlowThreads(ScriptedThreads):
+    """A start that takes a moment, as ``t3 thread start`` does, and names a new thread."""
+
+    def start_thread(self, start: ThreadStart) -> ThreadRun:
+        self.started.append(start)
+        time.sleep(0.2)
+        return ThreadRun("started", f"thread-{len(self.started)}", None)
+
+
+def test_two_starters_for_one_order_start_one_thread(workspace: Workspace) -> None:
+    """A design run and a reading turn (or two reading jobs) that find the order without a
+    thread take the design runs' owner lock, so only the first starts one (ADR-0070)."""
+    _checked_in(workspace)
+    _reply(workspace, "m1", "Fits great")
+    threads = SlowThreads()
+    jobs = [
+        threading.Thread(target=send_readings, args=(workspace, threads), kwargs={"now": NOW})
+        for _ in range(2)
+    ]
+
+    with owner_lock(workspace, str(RECEIPT)):
+        for job in jobs:
+            job.start()
+        time.sleep(0.1)
+        assert threads.started == []
+    for job in jobs:
+        job.join(timeout=10)
+
+    assert len(threads.started) == 1
+    assert [thread for thread, _ in threads.sent] in ([], ["thread-1"])
+    saved = order_thread(workspace, RECEIPT)
+    assert saved is not None
+    assert saved.thread_id == "thread-1"
