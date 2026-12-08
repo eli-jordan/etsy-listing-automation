@@ -32,7 +32,7 @@ from etsy_listings.core.application.receipts.stages import (
     custom_stages,
     follow_up_stages,
 )
-from etsy_listings.core.application.receipts.timeline import receipt_timeline
+from etsy_listings.core.application.receipts.timeline import asking_card, receipt_timeline
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.custom_listing import (
@@ -67,13 +67,14 @@ from etsy_listings.core.orders.runs import (
     order_thread,
     receipt_of,
 )
-from etsy_listings.core.orders.timeline import TimelineEntry
+from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.media_files import serve_file
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
+    MessageKindRequest,
     PickVersionRequest,
     ReadingRequest,
     ReclassifyRequest,
@@ -198,6 +199,8 @@ class OrderPage(BaseModel):
     thread: AgentThread | None
     """The order's one T3 thread, which **Open agent session** links to once it exists."""
     editor: DesignEditorFacts
+    asking: AskingCard | None = None
+    """A message the seller sent that no T3 Code turn could place."""
 
 
 class OrderStreamEvent(Event):
@@ -316,6 +319,26 @@ def reclassify_message(
     value = body.classification
     readings.read_as_seller(workspace, receipt, "custom", value, message=message, at=_now())
     return _page(OrderStore(workspace), receipt)
+
+
+@router.post(
+    "/{receipt}/messages/{message}/kind",
+    status_code=204,
+    responses=refusals(
+        {
+            404: "No such order, or no seller message with that id",
+            422: "A kind the message couldn't be",
+        }
+    ),
+)
+def set_message_kind(
+    request: Request, receipt: int, message: str, body: MessageKindRequest
+) -> None:
+    """*What was this message?* or *Not right?* on a seller message, for any order: applied as
+    any send. A re-tag makes a follow-up the message marked sent due again; a custom message's
+    move stays and the timeline says so (ADR-0070)."""
+    workspace = app_state.workspace(request)
+    readings.read_as_seller(workspace, receipt, "sent", body.kind, message=message, at=_now())
 
 
 @router.post(
@@ -553,6 +576,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
         thread=order_thread(workspace, receipt),
         editor=_editor(workspace, order, custom, settings),
+        asking=asking_card(found),
     )
 
 

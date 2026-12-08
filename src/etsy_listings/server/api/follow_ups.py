@@ -22,7 +22,11 @@ from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.application.receipts.stages import Stage, follow_up_stages
-from etsy_listings.core.application.receipts.timeline import receipt_timeline, reply_thread_link
+from etsy_listings.core.application.receipts.timeline import (
+    asking_card,
+    receipt_timeline,
+    reply_thread_link,
+)
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
@@ -41,7 +45,7 @@ from etsy_listings.core.follow_ups.progress import (
 from etsy_listings.core.follow_ups.store import FollowUpNotFoundError, FollowUpStore
 from etsy_listings.core.orders.presentation import Tone
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.orders.timeline import TimelineEntry
+from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.message_previews import MessagePreview, message_preview
@@ -140,6 +144,8 @@ class FollowUpRow(BaseModel):
     """The T3 Code thread its replies are read in, once one is."""
     logged: int
     """Lines in the order's log: where the order page's event stream picks up (ADR-0070)."""
+    asking: AskingCard | None = None
+    """A message the seller sent that no T3 Code turn could place."""
 
 
 class FollowUpKindBody(BaseModel):
@@ -408,6 +414,7 @@ def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
         stages=follow_up_stages(f, shown),
         entries=receipt_timeline(workspace, found),
         thread_link=reply_thread_link(workspace, found),
+        asking=asking_card(found),
         logged=len(OrderStore(workspace).events(f.receipt)),
     )
 

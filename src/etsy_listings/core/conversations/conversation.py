@@ -78,7 +78,10 @@ class Conversation:
         return message.at
 
     def sends(self) -> list[Sent]:
-        return [e for e in self.entries if isinstance(e, Sent)]
+        """Every send no later send corrects."""
+        sends = [e for e in self.entries if isinstance(e, Sent)]
+        replaced = {s.replaces for s in sends}
+        return [s for s in sends if s.id not in replaced]
 
     def message(self, message_id: str) -> Message | None:
         return next((m for m in self.messages() if m.message_id == message_id), None)

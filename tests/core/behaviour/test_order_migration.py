@@ -141,6 +141,7 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
             "read_attempts": 1,
             "read_error": None,
             "sent_at": None,
+            "kinds": [],
         }
     ]
     assert order_thread(workspace, REGULAR) == AgentThread(thread_id="t-9", link="http://t3/t-9")

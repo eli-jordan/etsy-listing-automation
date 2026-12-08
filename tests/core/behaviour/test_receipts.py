@@ -378,7 +378,7 @@ def test_a_sent_custom_message_goes_on_the_custom_order_whatever_the_phase(
 
 
 @pytest.mark.parametrize("kind", [None, BUYER_KIND])
-def test_the_sellers_own_words_or_a_custom_kind_on_a_regular_order_change_nothing(
+def test_words_unlike_any_draft_on_a_regular_order_wait_for_a_reading_and_move_nothing(
     workspace: Workspace, kind: str | None
 ) -> None:
     before = _follow_up(workspace)
@@ -387,7 +387,9 @@ def test_the_sellers_own_words_or_a_custom_kind_on_a_regular_order_change_nothin
 
     assert sent is not None
     assert sent.status is None
-    assert FollowUpStore(workspace).require(RECEIPT) == before
+    after = FollowUpStore(workspace).require(RECEIPT)
+    assert after.model_copy(update={"replies": []}) == before
+    assert [(t.message_id, t.vocabulary) for t in after.replies] == [("e1", "sent")]
     assert [m.text for m in _conversation(workspace).messages()] == ["Hi Lena"]
 
 

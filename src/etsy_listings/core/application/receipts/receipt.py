@@ -14,7 +14,7 @@ from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.store import follow_up_of
-from etsy_listings.core.orders.model import CustomPart, Order, Status
+from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart, Order, Status
 from etsy_listings.core.orders.presentation import Group, Presentation, Tone, present
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -24,6 +24,18 @@ Phase = Literal["custom", "follow_ups"]
 
 _AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
 """A custom order in one of these hands the receipt to its follow-up."""
+
+ASKING: Final = "What was this message?"
+
+
+@dataclass(frozen=True)
+class Asking:
+    """A seller message no turn could place: the Next card asks the seller what it was."""
+
+    message_id: str
+    text: str
+    kinds: list[str]
+    """What it could be, the seller's own words last."""
 
 
 @dataclass(frozen=True)
@@ -49,6 +61,17 @@ class Receipt:
     @property
     def buyer_first_name(self) -> str | None:
         return self.follow_up.buyer_first_name
+
+    @property
+    def asking(self) -> Asking | None:
+        """The oldest seller message still unplaced after its last reading turn."""
+        for turn in self.follow_up.turns("sent"):
+            message = self.conversation.message(turn.message_id)
+            if message is None or self.conversation.send_of(message) is not None:
+                continue
+            if turn.read_attempts >= MAX_READ_ATTEMPTS:
+                return Asking(turn.message_id, message.text, turn.kinds)
+        return None
 
     @property
     def conversation_id(self) -> int | None:
@@ -93,7 +116,7 @@ class CustomStatus:
 
     @property
     def group(self) -> Group:
-        return self.presentation.group
+        return "needs_you" if self.receipt.asking else self.presentation.group
 
     @property
     def tone(self) -> Tone:
@@ -101,7 +124,7 @@ class CustomStatus:
 
     @property
     def label(self) -> str:
-        return self.presentation.label
+        return ASKING if self.receipt.asking else self.presentation.label
 
     @property
     def next(self) -> str:
@@ -118,7 +141,7 @@ class FollowUpStatus:
 
     @property
     def group(self) -> Group:
-        return self.view.progress.group
+        return "needs_you" if self.receipt.asking else self.view.progress.group
 
     @property
     def tone(self) -> Tone:
@@ -126,7 +149,7 @@ class FollowUpStatus:
 
     @property
     def label(self) -> str:
-        return self.view.progress.label
+        return ASKING if self.receipt.asking else self.view.progress.label
 
     @property
     def next(self) -> str:

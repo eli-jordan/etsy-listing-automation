@@ -40,6 +40,8 @@ class SentMessage(BaseModel):
     text: str
     at: datetime | None = None
     """When Etsy shows it sent; the reply clock starts there."""
+    replaces: str | None = None
+    """The send this one corrects, when the seller re-tags the message."""
 
 
 class Sent(BaseModel):
@@ -93,6 +95,7 @@ def _said(  # noqa: PLR0913 -- the message, the order, and how and when it went
         how=how,
         proof=proof,
         versions=versions,
+        replaces=sent.replaces,
     )
     return message, send
 

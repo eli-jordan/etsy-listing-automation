@@ -181,9 +181,9 @@ class AlreadyReadError(RefusedError):
 
 
 class NotThisVocabularyError(RefusedError):
-    def __init__(self, vocabulary: Vocabulary, value: str) -> None:
+    def __init__(self, choices: tuple[str, ...], value: str) -> None:
         super().__init__(
-            f"{value!r} isn't a reading of this reply: use one of {', '.join(vocabulary.values)}"
+            f"{value!r} isn't a reading of this message: use one of {', '.join(choices)}"
         )
 
 
@@ -201,7 +201,7 @@ def record_reading(  # noqa: PLR0913 -- the reply, its reading and when
             raise NoSuchReplyError(receipt, message)
         vocabulary = VOCABULARIES[turn.vocabulary]
         if value not in vocabulary.values:
-            raise NotThisVocabularyError(vocabulary, value)
+            raise NotThisVocabularyError(vocabulary.values, value)
         if vocabulary.is_read(found.conversation, message):
             raise AlreadyReadError
         answer = Answer(_covered(vocabulary, found, message), value, note, at)
@@ -230,6 +230,6 @@ def read_as_seller(  # noqa: PLR0913 -- the reply, its reading and when
     *They're happy* / *Not happy* on the latest reply to the check-in."""
     words = VOCABULARIES[vocabulary]
     if value not in words.values:
-        raise NotThisVocabularyError(words, value)
+        raise NotThisVocabularyError(words.values, value)
     with OrderStore(workspace).lock(receipt):
         words.seller(workspace, receipt, value, message, at)

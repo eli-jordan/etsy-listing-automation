@@ -136,7 +136,7 @@ def _new(before: Conversation, entries: tuple[Entry, ...]) -> list[Entry]:
 def _recorded(seen: Conversation, entry: Entry) -> bool:
     if isinstance(entry, Message):
         return seen.known(entry.message_id)
-    if isinstance(entry, Sent) and entry.message_id is not None:
+    if isinstance(entry, Sent) and entry.message_id is not None and entry.replaces is None:
         return any(s.message_id == entry.message_id for s in seen.sends())
     return False
 

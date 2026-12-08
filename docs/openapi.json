@@ -955,6 +955,34 @@
         "title": "ApplyRunSummary",
         "type": "object"
       },
+      "AskingCard": {
+        "additionalProperties": false,
+        "description": "*What was this message?* on the Next card: a seller message no T3 Code turn placed.",
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/MessageKind"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "text",
+          "kinds"
+        ],
+        "title": "AskingCard",
+        "type": "object"
+      },
       "AssignKindRequest": {
         "properties": {
           "kind": {
@@ -6449,6 +6477,16 @@
       "FollowUpRow": {
         "description": "One order's follow-ups, as its order page shows them.",
         "properties": {
+          "asking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskingCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "buyer_first_name": {
             "anyOf": [
               {
@@ -9121,6 +9159,26 @@
         "title": "MessageFileBody",
         "type": "object"
       },
+      "MessageKind": {
+        "additionalProperties": false,
+        "description": "A kind a seller message may be tagged with, as the seller picks it.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "MessageKind",
+        "type": "object"
+      },
       "MessageKindInfo": {
         "properties": {
           "default_ref": {
@@ -9151,6 +9209,21 @@
           "default_ref"
         ],
         "title": "MessageKindInfo",
+        "type": "object"
+      },
+      "MessageKindRequest": {
+        "properties": {
+          "kind": {
+            "description": "A message the app drafts, as the seller's choices name it, or ``own_words``.",
+            "minLength": 1,
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "MessageKindRequest",
         "type": "object"
       },
       "MessagePreview": {
@@ -9855,6 +9928,16 @@
       "OrderPage": {
         "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
         "properties": {
+          "asking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskingCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "change_request": {
             "title": "Change Request",
             "type": "string"
@@ -12751,7 +12834,8 @@
           "vocabulary": {
             "enum": [
               "custom",
-              "follow_up"
+              "follow_up",
+              "sent"
             ],
             "title": "Vocabulary",
             "type": "string"
@@ -14073,6 +14157,44 @@
           "lead"
         ],
         "title": "ScoredListing",
+        "type": "object"
+      },
+      "SellerTag": {
+        "additionalProperties": false,
+        "description": "What the app took a seller message for, and the kinds *Not right?* offers instead.",
+        "properties": {
+          "by": {
+            "enum": [
+              "classifier",
+              "ai",
+              "seller"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/MessageKind"
+            },
+            "title": "Others",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "by",
+          "others"
+        ],
+        "title": "SellerTag",
         "type": "object"
       },
       "Sent": {
@@ -16453,6 +16575,16 @@
             },
             "title": "Photos",
             "type": "array"
+          },
+          "placed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SellerTag"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "reading": {
             "anyOf": [
@@ -24469,6 +24601,71 @@
           }
         },
         "summary": "Reclassify Message",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/messages/{message}/kind": {
+      "post": {
+        "description": "*What was this message?* or *Not right?* on a seller message, for any order: applied as\nany send. A re-tag makes a follow-up the message marked sent due again; a custom message's\nmove stays and the timeline says so (ADR-0070).",
+        "operationId": "set_message_kind_api_orders__receipt__messages__message__kind_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message",
+            "required": true,
+            "schema": {
+              "title": "Message",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageKindRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order, or no seller message with that id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A kind the message couldn't be"
+          }
+        },
+        "summary": "Set Message Kind",
         "tags": [
           "orders"
         ]

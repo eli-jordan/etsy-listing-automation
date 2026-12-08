@@ -204,10 +204,10 @@ class SentOrSkipped(_Frozen):
         return self.sent_at is not None or self.skipped is not None
 
 
-ReadingVocabulary = Literal["custom", "follow_up"]
-"""Which words a buyer reply is read in (ADR-0069): a custom order's before it ships
-(approval, changes, question, note), the follow-up's after (happy, unhappy, question,
-unclear)."""
+ReadingVocabulary = Literal["custom", "follow_up", "sent"]
+"""Which words a message is read in (ADR-0069, ADR-0070): a buyer reply in a custom order's
+before it ships (approval, changes, question, note) or the follow-up's after (happy, unhappy,
+question, unclear); a seller message the classifier couldn't place, in the kinds it could be."""
 
 
 MAX_READ_ATTEMPTS: Final = 3
@@ -215,9 +215,9 @@ MAX_READ_ATTEMPTS: Final = 3
 
 
 class ReplyTurn(_Frozen):
-    """A buyer message the app reads, by its id in the conversation, and the T3 Code turns
-    sent to read it (ADR-0070, *One way to read a buyer's reply*): a reply to a custom
-    order's proof, or to the follow-up's check-in."""
+    """A message the app reads, by its id in the conversation, and the T3 Code turns sent to
+    read it (ADR-0070): a reply to a custom order's proof or to the follow-up's check-in, or a
+    seller message the classifier couldn't place."""
 
     message_id: str
     vocabulary: ReadingVocabulary = "follow_up"
@@ -225,6 +225,9 @@ class ReplyTurn(_Frozen):
     read_error: str | None = None
     sent_at: datetime | None = None
     """When the reply went to a T3 Code thread to be read; the agent records its reading."""
+    kinds: list[str] = []
+    """A seller message's: the kinds it could be when it was sent, then the seller's own
+    words, which the turn and the seller choose from."""
 
 
 class Review(_Frozen):

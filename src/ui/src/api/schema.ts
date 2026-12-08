@@ -2536,6 +2536,28 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/orders/{receipt}/messages/{message}/kind": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set Message Kind
+     * @description *What was this message?* or *Not right?* on a seller message, for any order: applied as
+     *     any send. A re-tag makes a follow-up the message marked sent due again; a custom message's
+     *     move stays and the timeline says so (ADR-0070).
+     */
+    post: operations["set_message_kind_api_orders__receipt__messages__message__kind_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/orders/{receipt}/messages/{message}/reading": {
     parameters: {
       query?: never;
@@ -4023,6 +4045,18 @@ export interface components {
        * @default false
        */
       waiting_for_backup: boolean;
+    };
+    /**
+     * AskingCard
+     * @description *What was this message?* on the Next card: a seller message no T3 Code turn placed.
+     */
+    AskingCard: {
+      /** Kinds */
+      kinds: components["schemas"]["MessageKind"][];
+      /** Message Id */
+      message_id: string;
+      /** Text */
+      text: string;
     };
     /** AssignKindRequest */
     AssignKindRequest: {
@@ -6520,6 +6554,7 @@ export interface components {
      * @description One order's follow-ups, as its order page shows them.
      */
     FollowUpRow: {
+      asking?: components["schemas"]["AskingCard"] | null;
       /** Buyer First Name */
       buyer_first_name: string | null;
       /**
@@ -7642,6 +7677,16 @@ export interface components {
       /** Used By Others */
       used_by_others: number;
     };
+    /**
+     * MessageKind
+     * @description A kind a seller message may be tagged with, as the seller picks it.
+     */
+    MessageKind: {
+      /** Kind */
+      kind: string;
+      /** Label */
+      label: string;
+    };
     /** MessageKindInfo */
     MessageKindInfo: {
       /** Default Ref */
@@ -7660,6 +7705,14 @@ export interface components {
         | "printing-notice";
       /** Title */
       title: string;
+    };
+    /** MessageKindRequest */
+    MessageKindRequest: {
+      /**
+       * Kind
+       * @description A message the app drafts, as the seller's choices name it, or ``own_words``.
+       */
+      kind: string;
     };
     /** MessagePreview */
     MessagePreview: {
@@ -7959,6 +8012,7 @@ export interface components {
      *     (oldest first) and the order's design runs (oldest first).
      */
     OrderPage: {
+      asking?: components["schemas"]["AskingCard"] | null;
       /** Change Request */
       change_request: string;
       /** Colour Slug */
@@ -9157,7 +9211,7 @@ export interface components {
        * Vocabulary
        * @enum {string}
        */
-      vocabulary: "custom" | "follow_up";
+      vocabulary: "custom" | "follow_up" | "sent";
     };
     /**
      * Refusal
@@ -9751,6 +9805,23 @@ export interface components {
       url: string | null;
       /** Views Per Day */
       views_per_day: number | null;
+    };
+    /**
+     * SellerTag
+     * @description What the app took a seller message for, and the kinds *Not right?* offers instead.
+     */
+    SellerTag: {
+      /**
+       * By
+       * @enum {string}
+       */
+      by: "classifier" | "ai" | "seller";
+      /** Kind */
+      kind: string;
+      /** Label */
+      label: string;
+      /** Others */
+      others: components["schemas"]["MessageKind"][];
     };
     /** Sent */
     Sent: {
@@ -10767,6 +10838,7 @@ export interface components {
        * @default []
        */
       photos: components["schemas"]["EntryPhoto"][];
+      placed?: components["schemas"]["SellerTag"] | null;
       reading?: components["schemas"]["BuyerReading"] | null;
       /** Reply Reading */
       reply_reading?: ("happy" | "unhappy" | "question" | "unclear") | null;
@@ -16309,6 +16381,49 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_message_kind_api_orders__receipt__messages__message__kind_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        message: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessageKindRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such order, or no seller message with that id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A kind the message couldn't be */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

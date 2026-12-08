@@ -1393,6 +1393,11 @@ class ReclassifyRequest(ApiModel):
     """What the buyer's message really was; the order updates as if it had been classified so."""
 
 
+class MessageKindRequest(ApiModel):
+    kind: str = Field(min_length=1)
+    """A message the app drafts, as the seller's choices name it, or ``own_words``."""
+
+
 class ReadingRequest(ApiModel):
     value: str = Field(min_length=1)
     """Before shipping: approval, changes, question or note; after: happy, unhappy, question
@@ -1402,7 +1407,7 @@ class ReadingRequest(ApiModel):
 
 
 class RecordedReading(ApiModel):
-    vocabulary: Literal["custom", "follow_up"]
+    vocabulary: Literal["custom", "follow_up", "sent"]
     value: str
 
 

@@ -10,6 +10,7 @@ from datetime import datetime
 from typing import Final
 
 from etsy_listings.core.application.orders.buyer_replies import reading_of
+from etsy_listings.core.application.receipts import sent
 from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, as_follow_up_kind
 from etsy_listings.core.conversations.model import CustomRead, Message, Sent
@@ -18,7 +19,15 @@ from etsy_listings.core.orders.events import tracking_sent_note
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.runs import order_thread
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry, timeline
+from etsy_listings.core.orders.timeline import (
+    AskingCard,
+    BuyerReading,
+    MessageKind,
+    PlacedBy,
+    SellerTag,
+    TimelineEntry,
+    timeline,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 
 TAGS: Final = {
@@ -30,9 +39,16 @@ TAGS: Final = {
 
 REDACTED: Final = "Words deleted with the buyer's data"
 
+_PLACED_BY: Final[dict[str, PlacedBy]] = {
+    "recognised": "classifier",
+    "ai": "ai",
+    "seller": "seller",
+}
+
 
 @dataclass(frozen=True)
 class _Context:
+    workspace: Workspace
     found: Receipt
     buyer: str
     thread_link: str | None
@@ -43,6 +59,7 @@ class _Context:
 
 def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry]:
     context = _Context(
+        workspace=workspace,
         found=found,
         buyer=found.buyer_first_name
         or ("The buyer" if found.custom else f"Order #{found.receipt}"),
@@ -53,6 +70,15 @@ def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry
     entries = [(event.at, event) for event in _order_entries(workspace, context)]
     entries.extend(_conversation_entries(context))
     return [entry for _, entry in sorted(entries, key=lambda pair: pair[0])]
+
+
+def asking_card(found: Receipt) -> AskingCard | None:
+    asking = found.asking
+    if asking is None:
+        return None
+    kinds = [sent.as_placed(k) for k in asking.kinds]
+    shown = [MessageKind(kind=k, label=sent.label(k)) for k in kinds]
+    return AskingCard(message_id=asking.message_id, text=asking.text, kinds=shown)
 
 
 def reply_thread_link(workspace: Workspace, found: Receipt) -> str | None:
@@ -147,7 +173,19 @@ def _seller(m: Message, context: _Context) -> TimelineEntry:
         "icon": "seller",
         **_words(m.text, context),
     }
-    return TimelineEntry.model_validate(shown | _sent(send, context))
+    placed = _placed(m, send, context) if send is not None else None
+    return TimelineEntry.model_validate(shown | _sent(send, context) | {"placed": placed})
+
+
+def _placed(m: Message, send: Sent, context: _Context) -> SellerTag | None:
+    """The tag *Not right?* corrects: the classifier's, a turn's or the seller's own."""
+    by = _PLACED_BY.get(send.how)
+    if by is None:
+        return None
+    kind = sent.as_placed(send.kind)
+    choices = sent.choices(context.workspace, context.found, m.message_id)
+    others = [MessageKind(kind=k, label=sent.label(k)) for k in choices if k != kind]
+    return SellerTag(kind=kind, label=sent.label(kind), by=by, others=others)
 
 
 def _unmatched(send: Sent, context: _Context) -> TimelineEntry:

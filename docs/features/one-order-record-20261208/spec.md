@@ -50,6 +50,12 @@ seller's answer is applied as in step 3's. A message the classifier or the AI pl
 tag in the timeline with a quiet *Not right?* that offers the same choice, as a buyer reply's
 reading does today.
 
+*Not right?* re-tags the message and applies the new type as any send. It undoes the old type
+only where an undo is defined: a follow-up the message marked sent is due again. A custom
+message's move is not reversed, because the custom status has no way back (ADR-0070, *One way
+to know what the seller sent*): a proof's reply clock already started stays, and the timeline
+notes the correction with the order left where the first type moved it.
+
 ## Migration
 
 After the stack merges, the seller stops the server and runs `etsy-listings migrate orders`

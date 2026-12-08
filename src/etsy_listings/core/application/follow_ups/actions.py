@@ -27,6 +27,11 @@ def mark_sent(
     return FollowUpStore(workspace).update(receipt, partial(_sent, kind=kind, sent=sent))
 
 
+def mark_unsent(workspace: Workspace, receipt: int, kind: FollowUpKind) -> FollowUp:
+    """The message that marked ``kind`` sent was another: ``kind`` is due again."""
+    return FollowUpStore(workspace).update(receipt, lambda f: f.with_message(kind, SentOrSkipped()))
+
+
 def mark_sent_by_hand(
     workspace: Workspace, receipt: int, kind: FollowUpKind, *, text: str | None, at: datetime
 ) -> FollowUp:

@@ -49,6 +49,35 @@ class BuyerReading(_Frozen):
     """What the reading did to the order; ``None`` once the seller re-ran it."""
 
 
+class MessageKind(_Frozen):
+    """A kind a seller message may be tagged with, as the seller picks it."""
+
+    kind: str
+    """A message the app drafts, or ``own_words``."""
+    label: str
+
+
+PlacedBy = Literal["classifier", "ai", "seller"]
+
+
+class SellerTag(_Frozen):
+    """What the app took a seller message for, and the kinds *Not right?* offers instead."""
+
+    kind: str
+    label: str
+    by: PlacedBy
+    others: list[MessageKind]
+
+
+class AskingCard(_Frozen):
+    """*What was this message?* on the Next card: a seller message no T3 Code turn placed."""
+
+    message_id: str
+    text: str
+    kinds: list[MessageKind]
+    """One button each, the seller's own words last."""
+
+
 class EntryPhoto(_Frozen):
     path: str
     """In the order folder, as the order's images route serves it."""
@@ -80,6 +109,8 @@ class TimelineEntry(_Frozen):
     reading: BuyerReading | None = None
     reply_reading: FollowUpReading | None = None
     """How a reply to the check-in reads: only a happy one leads to a review request."""
+    placed: SellerTag | None = None
+    """A seller message the classifier, a T3 Code turn or the seller placed."""
     hidden: bool = False
     """Status changes show in the head and silent changes nowhere; a finished run's progress
     lines fold into its summary."""
