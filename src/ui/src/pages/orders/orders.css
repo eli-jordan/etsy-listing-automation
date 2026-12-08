@@ -232,69 +232,288 @@
   border-top: 1px solid var(--color-divider);
 }
 
-.ox-steps {
+/* An order's stages as linked icons: sage behind the order, clay for the seller's move, a clay
+   ring when it waits on someone else, yellow when it needs a look. */
+.stage-chain {
   display: flex;
+  align-items: center;
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.ox-step {
-  flex: 1;
+.stage-chain__step {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
 }
-.ox-step:not(:last-child)::after {
-  content: "";
-  flex: 1;
-  height: 2px;
-  margin: 0 6px;
-  background: var(--color-divider);
-  border-radius: 2px;
+.stage-chain__link {
+  width: 9px;
+  height: 1px;
+  margin: 0 2px;
+  background: repeating-linear-gradient(90deg, var(--color-divider) 0 2px, transparent 2px 4px);
 }
-.ox-step--done:not(:last-child)::after {
-  background: var(--color-accent-2);
+.stage-chain__link--done {
+  height: 1.5px;
+  background: color-mix(in srgb, var(--color-accent-2) 70%, transparent);
 }
-.ox-step__dot {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
+.stage-chain__node {
+  position: relative;
   display: grid;
   place-items: center;
-  font-size: 10px;
-  font-weight: 700;
-  border: 1.5px solid var(--color-divider);
-  background: var(--color-neutral-100);
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-divider);
+  border-radius: 50%;
+  background: var(--color-bg);
+  color: color-mix(in srgb, var(--color-text) 32%, transparent);
 }
-.ox-step--done {
-  color: var(--color-text);
+.stage-chain__node > svg {
+  width: 12px;
+  height: 12px;
 }
-.ox-step--done .ox-step__dot {
-  background: var(--color-accent-2);
-  border-color: var(--color-accent-2);
-  color: var(--color-bg);
+.stage-chain__node:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
-.ox-step--now,
-.ox-step--warn {
-  color: var(--color-text);
-  font-weight: 600;
+.stage-chain__node:hover,
+.stage-chain__node:focus {
+  z-index: 30;
 }
-.ox-step--now .ox-step__dot {
-  background: var(--color-accent);
+.stage-chain__step--done .stage-chain__node {
+  border-color: color-mix(in srgb, var(--color-accent-2) 45%, transparent);
+  background: color-mix(in srgb, var(--color-accent-2) 15%, var(--color-bg));
+  color: var(--color-accent-2-800);
+}
+.stage-chain__step--now .stage-chain__node {
   border-color: var(--color-accent);
+  background: var(--color-accent);
   color: var(--color-bg);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  animation: stage-chain-glow 1.5s ease-in-out infinite;
 }
-.ox-step--warn .ox-step__dot {
-  background: var(--color-warning);
+.stage-chain__step--wait .stage-chain__node {
+  border: 1.5px solid var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg));
+  color: var(--color-accent-700);
+}
+.stage-chain__step--warn .stage-chain__node {
   border-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 22%, var(--color-bg));
   color: var(--color-warning-ink);
 }
-.ox-step__name {
+.stage-chain__step--skipped .stage-chain__node {
+  border-style: dashed;
+}
+@keyframes stage-chain-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 0%, transparent);
+  }
+}
+/* Slower, not frozen, under reduced motion: a still "your move" glow reads as a hang. */
+@media (prefers-reduced-motion: reduce) {
+  .stage-chain__step--now .stage-chain__node {
+    animation-duration: 3s;
+  }
+}
+.stage-chain__badge {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--color-bg);
+  border-radius: 50%;
+  font-size: 8px;
+  font-weight: 800;
+}
+.stage-chain__badge svg {
+  width: 7px;
+  height: 7px;
+}
+.stage-chain__badge--warn {
+  background: var(--color-warning);
+  color: var(--color-warning-ink);
+}
+.stage-chain__badge--skipped {
+  background: var(--color-neutral-400);
+  color: var(--color-bg);
+}
+
+/* The hover card, built like AI Mode's: under the node, opening towards the chain's middle. */
+.stage-chain__tip {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 10px);
+  left: -8px;
+  display: grid;
+  gap: 5px;
+  width: 250px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-100);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-size: 11.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition:
+    opacity 120ms ease-out,
+    transform 120ms ease-out,
+    visibility 120ms ease-out;
+  pointer-events: none;
+}
+.stage-chain__tip--end {
+  left: auto;
+  right: -8px;
+}
+.stage-chain__node:hover .stage-chain__tip,
+.stage-chain__node:focus .stage-chain__tip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.stage-chain__tip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.stage-chain__tip-head strong {
+  font-size: 12.5px;
+}
+.stage-chain__tip-state {
+  font-size: 11px;
+  font-weight: 600;
   white-space: nowrap;
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.stage-chain__tip-state--done {
+  color: var(--color-accent-2-800);
+}
+.stage-chain__tip-state--now,
+.stage-chain__tip-state--wait {
+  color: var(--color-accent-700);
+}
+.stage-chain__tip-state--warn {
+  color: var(--color-warning-ink);
+}
+.stage-chain__tip-about {
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+}
+.stage-chain__tip-detail {
+  padding-top: 5px;
+  border-top: 1px solid var(--color-divider);
+  font-weight: 500;
+}
+
+/* The order page's: across the page, each stage named under its node. */
+.stage-chain--page {
+  align-items: flex-start;
+  padding: var(--space-2) 0;
+}
+.stage-chain--page .stage-chain__step {
+  position: relative;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.stage-chain--page .stage-chain__link {
+  position: absolute;
+  top: 15px;
+  right: 50%;
+  width: 100%;
+  margin: 0;
+  background: repeating-linear-gradient(90deg, var(--color-divider) 0 3px, transparent 3px 6px);
+}
+.stage-chain--page .stage-chain__link--done {
+  top: 14.5px;
+  height: 2px;
+  background: color-mix(in srgb, var(--color-accent-2) 70%, transparent);
+}
+.stage-chain--page .stage-chain__node {
+  z-index: 1;
+  width: 31px;
+  height: 31px;
+}
+.stage-chain--page .stage-chain__node:hover,
+.stage-chain--page .stage-chain__node:focus {
+  z-index: 30;
+}
+.stage-chain--page .stage-chain__node > svg {
+  width: 15px;
+  height: 15px;
+}
+.stage-chain--page .stage-chain__badge {
+  width: 13px;
+  height: 13px;
+}
+.stage-chain__name {
+  font-size: 12px;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.stage-chain__step--done .stage-chain__name {
+  color: var(--color-text);
+}
+.stage-chain__step--now .stage-chain__name,
+.stage-chain__step--wait .stage-chain__name,
+.stage-chain__step--warn .stage-chain__name {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+/* The phone list's: smaller, links shortened. */
+.stage-chain--compact .stage-chain__node {
+  width: 19px;
+  height: 19px;
+}
+.stage-chain--compact .stage-chain__node > svg {
+  width: 10.5px;
+  height: 10.5px;
+}
+.stage-chain--compact .stage-chain__link {
+  width: 5px;
+  margin: 0 1px;
+}
+
+/* A list row's Status cell: the tag and the stage, the chain under them. */
+.co-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+}
+.co-status__line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.co-status__stage {
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--color-text) 55%, transparent);
+}
+.co-status__stage::before {
+  content: "·";
+  margin-right: 8px;
+}
+.co-order-cell > span:last-child {
+  min-width: 0;
+}
+.co-order-cell__item {
+  display: block;
+  overflow-wrap: anywhere;
 }
 
 .ox-next {

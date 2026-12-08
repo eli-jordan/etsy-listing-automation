@@ -1,0 +1,521 @@
+/* Order list progress (olp-): four ways to show an order's stage in the Orders list.
+   Shared colour logic: done = sage, now (seller's move) = clay, wait (someone else's move) =
+   clay outline, warn = warning yellow, todo = divider, skipped = dashed divider. */
+
+/* ---------------------------------------------------------------- A · Dot track */
+.olp-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+}
+.olp-dots__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.olp-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-divider);
+}
+.olp-dot--done {
+  background: var(--color-accent-2);
+}
+.olp-dot--now {
+  width: 9px;
+  height: 9px;
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--color-accent) 25%, transparent);
+  margin: 0 2px;
+}
+.olp-dot--wait {
+  width: 9px;
+  height: 9px;
+  background: var(--color-bg);
+  border: 2px solid var(--color-accent);
+  margin: 0 2px;
+}
+.olp-dot--warn {
+  width: 9px;
+  height: 9px;
+  background: var(--color-warning);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--color-warning) 30%, transparent);
+  margin: 0 2px;
+}
+.olp-dot--skipped {
+  background: transparent;
+  border: 1.5px dashed var(--color-divider);
+}
+.olp-a-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* ---------------------------------------------------------------- B · Icon chain */
+.olp-chain {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.olp-chain__nodes {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.olp-chain__step {
+  display: flex;
+  align-items: center;
+}
+.olp-chain__link {
+  width: 9px;
+  height: 1px;
+  margin: 0 2px;
+  background: repeating-linear-gradient(90deg, var(--color-divider) 0 2px, transparent 2px 4px);
+}
+.olp-chain__link--done {
+  height: 1.5px;
+  background: color-mix(in srgb, var(--color-accent-2) 70%, transparent);
+}
+.olp-chain__node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--color-divider);
+  border-radius: 50%;
+  color: color-mix(in srgb, var(--color-text) 32%, transparent);
+}
+.olp-chain__node > svg {
+  width: 12px;
+  height: 12px;
+}
+.olp-chain__node--done {
+  border-color: color-mix(in srgb, var(--color-accent-2) 45%, transparent);
+  background: color-mix(in srgb, var(--color-accent-2) 13%, transparent);
+  color: var(--color-accent-2-800);
+}
+.olp-chain__node--now {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-bg);
+  animation: olp-glow 1.5s ease-in-out infinite;
+}
+.olp-chain__node--wait {
+  border: 1.5px solid var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-bg));
+  color: var(--color-accent-700);
+}
+.olp-chain__node--warn {
+  border-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 22%, var(--color-bg));
+  color: var(--color-warning-ink);
+}
+.olp-chain__node--skipped {
+  border-style: dashed;
+}
+@keyframes olp-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 0%, transparent);
+  }
+}
+.olp-chain__badge {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  display: grid;
+  place-items: center;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  font-size: 8px;
+  font-weight: 800;
+  border: 1.5px solid var(--color-bg);
+}
+.olp-chain__badge svg {
+  width: 7px;
+  height: 7px;
+}
+.olp-chain__badge--done {
+  display: none; /* done nodes are tinted; the badge only marks exceptions */
+}
+.olp-chain__badge--warn {
+  background: var(--color-warning);
+  color: var(--color-warning-ink);
+}
+.olp-chain__badge--skipped {
+  background: var(--color-neutral-300, var(--color-divider));
+  color: var(--color-text);
+}
+.olp-chain__label {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.olp-chain--compact .olp-chain__node {
+  width: 19px;
+  height: 19px;
+}
+.olp-chain--compact .olp-chain__node > svg {
+  width: 10.5px;
+  height: 10.5px;
+}
+.olp-chain--compact .olp-chain__link {
+  width: 5px;
+  margin: 0 1px;
+}
+.olp-chain--compact .olp-chain__label {
+  font-size: 12px;
+}
+.olp-b-next {
+  display: block;
+  margin-top: 4px;
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+}
+
+/* ---------------------------------------------------------------- C · Edge bar */
+.olp-c-table tbody tr.co-row > td {
+  border-bottom: none;
+}
+.olp-c-table tbody tr.olp-c-edge-row > td {
+  padding: 0 0 2px;
+  height: auto;
+  border-bottom: none;
+}
+.olp-edge {
+  display: flex;
+  gap: 3px;
+  width: 100%;
+}
+.olp-edge__seg {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-divider);
+}
+.olp-edge__seg--done {
+  background: var(--color-accent-2);
+}
+.olp-edge__seg--now {
+  background: var(--color-accent);
+}
+.olp-edge__seg--wait {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-accent) 0 4px,
+    color-mix(in srgb, var(--color-accent) 35%, transparent) 4px 8px
+  );
+}
+.olp-edge__seg--warn {
+  background: var(--color-warning);
+}
+.olp-edge__seg--skipped {
+  background: transparent;
+  outline: 1px dashed var(--color-divider);
+  outline-offset: -1px;
+}
+.olp-count {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.olp-c-phone .m-row {
+  position: relative;
+  padding-bottom: 0;
+}
+.olp-c-phone .olp-edge {
+  padding: 0 var(--space-4) var(--space-2);
+  box-sizing: border-box;
+}
+.olp-c-phone .olp-edge__seg {
+  height: 3px;
+}
+.olp-c-phone-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+/* ---------------------------------------------------------------- D · Stage lanes */
+.olp-lanes {
+  table-layout: fixed;
+}
+.olp-lanes th.olp-lane-head {
+  text-align: center;
+  padding-left: 0;
+  padding-right: 0;
+  font-size: 11px;
+  line-height: 1.2;
+}
+.olp-lane-head__icon {
+  display: block;
+  margin: 0 auto 2px;
+  width: 14px;
+  height: 14px;
+  opacity: 0.7;
+}
+.olp-lanes td.olp-lane {
+  position: relative;
+  padding: 0;
+  text-align: center;
+}
+/* The track through each lane: a line through the middle, sage behind the order. */
+.olp-lane__track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--color-divider);
+}
+.olp-lane--first .olp-lane__track {
+  left: 50%;
+}
+.olp-lane--last .olp-lane__track {
+  right: 50%;
+}
+.olp-lane--done .olp-lane__track {
+  background: var(--color-accent-2);
+}
+.olp-lane--at .olp-lane__track {
+  background: linear-gradient(90deg, var(--color-accent-2) 50%, var(--color-divider) 50%);
+}
+.olp-lane--at.olp-lane--first .olp-lane__track {
+  background: var(--color-divider);
+}
+.olp-lane--none .olp-lane__track {
+  display: none;
+}
+.olp-lane__pip {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  border: 2px solid var(--color-divider);
+  vertical-align: middle;
+}
+.olp-lane--done .olp-lane__pip {
+  background: var(--color-accent-2);
+  border-color: var(--color-accent-2);
+}
+.olp-lane--none .olp-lane__pip {
+  width: 4px;
+  height: 4px;
+  border: none;
+  background: var(--color-divider);
+}
+.olp-lane__marker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+.olp-lane__marker svg {
+  width: 14px;
+  height: 14px;
+}
+.olp-lane__marker--now {
+  background: var(--color-accent);
+  color: var(--color-bg);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+.olp-lane__marker--wait {
+  background: var(--color-bg);
+  color: var(--color-accent-700);
+  border: 2px solid var(--color-accent);
+}
+.olp-lane__marker--warn {
+  background: var(--color-warning);
+  color: var(--color-warning-ink);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-warning) 25%, transparent);
+}
+.olp-lane__marker--complete {
+  background: var(--color-accent-2);
+  color: var(--color-bg);
+}
+.olp-lane__marker--skipped {
+  background: var(--color-bg);
+  color: color-mix(in srgb, var(--color-text) 40%, transparent);
+  border: 1.5px dashed var(--color-divider);
+}
+.olp-d-next {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--color-text) 70%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.olp-d-next strong {
+  color: var(--color-accent-700);
+  font-weight: 600;
+}
+
+/* Phone D: the lanes become a stage strip with a count per stage, and the list groups by stage. */
+.olp-strip {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  margin: 0 var(--space-4) var(--space-3);
+  position: relative;
+}
+.olp-strip::before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 15px;
+  height: 2px;
+  background: var(--color-divider);
+}
+.olp-strip__stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 9.5px;
+  line-height: 1.1;
+  text-align: center;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  background: none;
+  border: none;
+  padding: 0;
+}
+.olp-strip__icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--color-bg);
+  border: 1px solid var(--color-divider);
+}
+.olp-strip__icon svg {
+  width: 14px;
+  height: 14px;
+}
+.olp-strip__stage--busy .olp-strip__icon {
+  border-color: var(--color-accent);
+  color: var(--color-accent-700);
+}
+.olp-strip__stage--hot .olp-strip__icon {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-bg);
+}
+.olp-strip__n {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.olp-stage-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--space-4) var(--space-1);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--color-text) 65%, transparent);
+}
+.olp-stage-group svg {
+  width: 14px;
+  height: 14px;
+}
+.olp-mini-lanes {
+  display: flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+.olp-mini-lanes span {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--color-divider);
+}
+.olp-mini-lanes .is-done {
+  background: var(--color-accent-2);
+}
+.olp-mini-lanes .is-at {
+  background: var(--color-accent);
+}
+.olp-mini-lanes .is-none {
+  background: transparent;
+}
+
+.olp-b-item {
+  display: block;
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 230px;
+}
+.co-order-cell__id + .ofu-custom {
+  white-space: nowrap;
+}
+
+/* Phone D: the strip's buttons and stage headings take the working voice, not the app's button/heading style. */
+button.olp-strip__stage {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-body, inherit);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+  color: color-mix(in srgb, var(--color-text) 60%, transparent);
+  cursor: pointer;
+}
+button.olp-strip__stage .olp-strip__icon {
+  background: var(--color-bg);
+  color: color-mix(in srgb, var(--color-text) 40%, transparent);
+}
+button.olp-strip__stage--busy .olp-strip__icon {
+  border-color: var(--color-accent);
+  color: var(--color-accent-700);
+}
+button.olp-strip__stage--hot .olp-strip__icon {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}
+h2.olp-stage-group {
+  font-family: var(--font-body, inherit);
+}
