@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "order-list-phone-layouts",
+  "title": "Order list phone layouts",
+  "description": "Three calmer phone Orders rows beside the old six-line row; C (stage cards) won and is built in the app.",
+  "auto": false,
+  "layout": {
+    "rows": [["order-list-phone-layouts"]],
+    "scenes": {
+      "order-list-phone-layouts": {
+        "rows": [["today", "a-tidy-stack", "b-ring", "c-cards"]]
+      }
+    }
+  }
+}
