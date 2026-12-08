@@ -9,10 +9,12 @@ import { getWorkspace } from "../api/listings";
 import "../pages/admin/backup/backup.css";
 import { useOrderList } from "../pages/orders/useOrderList";
 import "../pages/orders/orders.css";
+import { PullToRefresh } from "../phone/PullToRefresh";
 import { useIsPhone } from "../phone/usePhone";
 import { useBackupStatus } from "./backupStatus";
 import { BackupStatusProvider } from "./BackupStatusProvider";
 import { pageTitle } from "./pageTitle";
+import { refreshNow, useRefreshable } from "./refresh";
 import { ShellSidebar } from "./ShellSidebar";
 import { SimulatorBanner } from "./SimulatorBanner";
 
@@ -40,7 +42,8 @@ function Shell() {
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
   const mockupTemplates = navLabel(isPhone, "Mockup Templates", "Mockups");
-  const needsYou = useOrderList().list?.needs_you ?? 0;
+  const needsYou = useOrderList({ page: false }).list?.needs_you ?? 0;
+  const refreshable = useRefreshable();
 
   useEffect(() => {
     document.title = pageTitle(pathname);
@@ -136,6 +139,7 @@ function Shell() {
       </ShellSidebar>
 
       <main className="shell__main">
+        <PullToRefresh enabled={refreshable} onRefresh={refreshNow} />
         <SimulatorBanner />
         {warning && !pathname.startsWith("/admin") && (
           <div className="adm-warn bk-global" role="alert">

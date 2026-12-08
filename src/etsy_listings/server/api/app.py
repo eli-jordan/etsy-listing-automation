@@ -232,13 +232,24 @@ def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Re
     return answer
 
 
+_ROOT_FILE_TYPES = {".webmanifest": "application/manifest+json"}
+
+
 def _serve_frontend(app: FastAPI, dist: Path) -> None:
-    """Built assets under /assets; everything else falls back to index.html
-    so client-side routing survives a hard refresh. Needs `npm run build`."""
+    """Built assets under /assets; the files Vite copies from public/ (the web
+    app manifest, the Home Screen icons) at the root; everything else falls back
+    to index.html so client-side routing survives a hard refresh. Needs
+    `npm run build`. Root HTML pages are never served by name: index.html is the
+    fallback, and simulator.html belongs to the simulator alone."""
     app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+    root_files = {
+        path.name: path for path in dist.iterdir() if path.is_file() and path.suffix != ".html"
+    }
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa_fallback(full_path: str) -> Response:
         if full_path.startswith("api/"):
             return JSONResponse(status_code=404, content={"detail": "not found"})
+        if (root_file := root_files.get(full_path)) is not None:
+            return FileResponse(root_file, media_type=_ROOT_FILE_TYPES.get(root_file.suffix))
         return FileResponse(dist / "index.html")
