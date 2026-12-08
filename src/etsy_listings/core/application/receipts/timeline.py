@@ -63,7 +63,7 @@ def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry
         found=found,
         buyer=found.buyer_first_name
         or ("The buyer" if found.custom else f"Order #{found.receipt}"),
-        thread_link=reply_thread_link(workspace, found),
+        thread_link=order_thread_link(workspace, found),
         replies=frozenset(t.message_id for t in found.follow_up.turns("follow_up")),
         designs_deleted=found.order is not None and found.order.buyer_data_deleted_at is not None,
     )
@@ -81,9 +81,9 @@ def asking_card(found: Receipt) -> AskingCard | None:
     return AskingCard(message_id=asking.message_id, text=asking.text, kinds=shown)
 
 
-def reply_thread_link(workspace: Workspace, found: Receipt) -> str | None:
-    """The order's one T3 Code thread, which reads the replies to the check-in, once it has
-    some to read."""
+def order_thread_link(workspace: Workspace, found: Receipt) -> str | None:
+    """The order's one T3 Code thread, where every reading of the order's messages happens;
+    shown once the buyer has replied to the check-in, the reading the follow-up page waits on."""
     f = found.follow_up
     thread = order_thread(workspace, f.receipt) if f.turns("follow_up") else None
     return thread.link if thread else None

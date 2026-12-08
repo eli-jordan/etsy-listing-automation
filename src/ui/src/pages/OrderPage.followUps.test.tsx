@@ -510,7 +510,7 @@ describe("a regular order", () => {
     );
 
     expect(
-      await screen.findByRole("link", { name: "Open the reading in T3 Code" }),
+      await screen.findByRole("link", { name: "Open the order's thread in T3 Code" }),
     ).toHaveAttribute("href", link);
     const timeline = screen.getByTestId("timeline-scroll");
     expect(within(timeline).getByRole("link", { name: "Open agent session" })).toHaveAttribute(

@@ -320,7 +320,7 @@ function Standing({ row }: { row: FollowUpRow }) {
       )}
       {row.standing === "reading" && row.thread_link && (
         <a className="ox-link" href={row.thread_link} target="_blank" rel="noreferrer">
-          <ArrowSquareOutIcon aria-hidden="true" /> Open the reading in T3 Code
+          <ArrowSquareOutIcon aria-hidden="true" /> Open the order's thread in T3 Code
         </a>
       )}
       {(tracking || skipped || row.can_prepare_review_request) && (

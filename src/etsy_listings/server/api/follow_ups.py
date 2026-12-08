@@ -24,8 +24,8 @@ from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.application.receipts.stages import Stage, follow_up_stages
 from etsy_listings.core.application.receipts.timeline import (
     asking_card,
+    order_thread_link,
     receipt_timeline,
-    reply_thread_link,
 )
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
@@ -140,7 +140,7 @@ class FollowUpRow(BaseModel):
     """The receipt's timeline, oldest first: what the order's log says happened and the
     conversation, each message once."""
     thread_link: str | None
-    """The T3 Code thread its replies are read in, once one is."""
+    """The order's one T3 Code thread, once a reply to the check-in is read there."""
     logged: int
     """Lines in the order's log: where the order page's event stream picks up (ADR-0070)."""
     asking: AskingCard | None = None
@@ -412,7 +412,7 @@ def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
         ],
         stages=follow_up_stages(f, shown),
         entries=receipt_timeline(workspace, found),
-        thread_link=reply_thread_link(workspace, found),
+        thread_link=order_thread_link(workspace, found),
         asking=asking_card(found),
         logged=len(OrderStore(workspace).events(f.receipt)),
     )
