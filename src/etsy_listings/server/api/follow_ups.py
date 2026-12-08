@@ -134,7 +134,7 @@ class FollowUpRow(BaseModel):
     stages: list[Stage]
     """A regular order's stepper: ordered to the review."""
     entries: list[TimelineEntry]
-    """The receipt's timeline, oldest first: what the follow-up knows happened and the
+    """The receipt's timeline, oldest first: what the order's log says happened and the
     conversation, each message once."""
     thread_link: str | None
     """The T3 Code thread its replies are read in, once one is."""
