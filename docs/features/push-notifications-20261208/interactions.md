@@ -42,7 +42,8 @@ Buyers, receipt numbers and dates in the frames are fixtures.
   Orders screens to match them.
 - **The Admin chips in the mockup are simplified.** The real phone Admin keeps its chips and
   their order; the new **Notifications** chip goes after **Connected shops**. On the desktop,
-  Notifications is a new item in Admin's section list in the same place.
+  Notifications is the first item under **Settings** (before AI): its switches live in
+  settings.yaml, and the desktop list groups sections by the file they save to.
 
 ## The one-time card
 
@@ -84,7 +85,8 @@ stays.
 
 ## Admin → Notifications
 
-A new Admin section, `notifications`, between Connected shops and Listing defaults. Its title is
+A new Admin section, `notifications`: on the phone its chip sits between Connected shops and
+Listing defaults; on the desktop it is the first Settings item. Its title is
 **Notifications** with the lede "A notification when an order or follow-up needs you, and the
 count on the Listings icon. Each iPhone turns them on for itself."
 
