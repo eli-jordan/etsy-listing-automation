@@ -155,6 +155,16 @@
       "description": "Three directions for a custom listing's proof mockup row; A (summary row + dialog, with the real MockupPicker inside) won and is built."
     },
     {
+      "name": "push-notifications",
+      "title": "Push notifications and badge",
+      "description": "Clickable phone mockup of push notifications, the Home Screen badge, turning them on, and Admin settings; agreed design, not built yet."
+    },
+    {
+      "name": "pwa-icon",
+      "title": "Home Screen icon and name",
+      "description": "Icon and name directions for the app as an iPhone Home Screen web app: six Kittl icons, five drawn ones, a name shortlist. D (stamped shirt, Listings) won and ships as the Home Screen icon and favicon."
+    },
+    {
       "name": "workspace-backup",
       "title": "Admin · Workspace backup",
       "description": "Clickable Backup prototype: Backup as its own Admin section, storage diagram, failures warned on every page, and restore with progress."
@@ -645,6 +655,20 @@
       "brief": "design/scenes/proof-mockup/_brief.md",
       "description": "Three directions for a custom listing's proof mockup row. A won (2026-12-04) and is built, but the dialog holds the real MockupPicker (the Listing Images locator), not this grid.",
       "note": "**Proof mockup: three directions.** On the left, [today's tab](goto:proof-mockup/current) (a screenshot of `foo`). Every frame is clickable, and every pick updates the sample proofs in the dock.\n\n| | Where you pick | Page height | Trade-off |\n|---|---|---|---|\n| [A · Dialog](goto:proof-mockup/a-dialog) | **Change mockup…** opens a large dialog: a grid of proofs on every template, with preview, colours and size | Shortest: one row like the others | One more click; the order page's Mockup tool already uses a dialog like this, so both match |\n| [B · Strip](goto:proof-mockup/b-strip) | Inline: a scrolling strip of proof thumbnails, and a click picks one | About 330px; position opens inline only when asked | Always visible, but only about 7 templates show at once |\n| [C · Samples](goto:proof-mockup/c-samples) | In the Samples dock: **Proofs shown on ▾** opens a grid showing the sample's own proof | Setup row shrinks to a pointer | You pick where the result shows, but setup lives in two places |\n\nThumbnails print a real proof, not the style reference, because the reference has a solid background."
+    },
+    {
+      "name": "push-notifications",
+      "frames": 11,
+      "brief": "design/scenes/push-notifications/_brief.md",
+      "description": "Clickable phone mockup of the agreed push notifications and Home Screen badge (design settled with the seller 2026-12-08; not built).",
+      "note": "**Start in play mode (P)** at the lock screen or the Home Screen.\n\n- Lock screen: tap any notification to see where it opens.\n- Home Screen: the badge, then the Dashboard.\n- Turning on: Dashboard card → iPhone asks → Admin (Allow) or the blocked state (Don't Allow).\n\nThe tab bar works too: Dashboard, Orders and Admin."
+    },
+    {
+      "name": "pwa-icon",
+      "frames": 7,
+      "brief": "design/scenes/pwa-icon/_brief.md",
+      "title": "Home Screen icon and name",
+      "description": "Home Screen icon and name - the seller picked D (the stamped shirt, name stays Listings) on 2026-12-08; it is the app's Home Screen icon and favicon"
     },
     {
       "name": "template-cards",
@@ -5923,6 +5947,180 @@
       "title": "Today · Customisation tab",
       "viewport": "monitor",
       "description": "Screenshot of the live Customisation tab (listing foo, 2026-12-04): the full template locator makes the page 3,500px tall."
+    },
+    {
+      "id": "push-notifications/admin-alert",
+      "file": "design/scenes/push-notifications/admin-alert.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Alert opens what fixes it",
+      "viewport": "mobile",
+      "description": "The Etsy sign-in alert opens Connected shops. The other alerts open their own fix: Sync now for a failing sync, Backup for backups."
+    },
+    {
+      "id": "push-notifications/admin-denied",
+      "file": "design/scenes/push-notifications/admin-denied.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Admin · Notifications, blocked",
+      "viewport": "mobile",
+      "description": "After Don't Allow: iOS won't ask again, so this says where to allow it, and Check again picks it up."
+    },
+    {
+      "id": "push-notifications/admin-off",
+      "file": "design/scenes/push-notifications/admin-off.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Admin · Notifications, off",
+      "viewport": "mobile",
+      "description": "Notifications are off on this iPhone. Each device turns them on for itself, from the Home Screen app."
+    },
+    {
+      "id": "push-notifications/admin-on",
+      "file": "design/scenes/push-notifications/admin-on.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Admin · Notifications, on",
+      "viewport": "mobile",
+      "description": "On for this iPhone: send a test, choose the kinds and the roll-up time, and remove an old device. A muted kind still counts on the badge."
+    },
+    {
+      "id": "push-notifications/dashboard",
+      "file": "design/scenes/push-notifications/dashboard.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Dashboard",
+      "viewport": "mobile",
+      "description": "Where the Home Screen app opens, once the card has been answered: nothing about notifications here."
+    },
+    {
+      "id": "push-notifications/dashboard-card",
+      "file": "design/scenes/push-notifications/dashboard-card.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Dashboard with the one-time card",
+      "viewport": "mobile",
+      "description": "Shown once, only in the Home Screen app, while notifications are off on this iPhone. Not now hides it for good; Admin still has the switch."
+    },
+    {
+      "id": "push-notifications/home-badge",
+      "file": "design/scenes/push-notifications/home-badge.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Home Screen badge",
+      "viewport": "mobile",
+      "description": "The Listings icon counts orders that need you, muted kinds included. Pushes and opening the app keep it current. Tap it to open the app."
+    },
+    {
+      "id": "push-notifications/lock-screen",
+      "file": "design/scenes/push-notifications/lock-screen.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Lock screen at 10:00",
+      "viewport": "mobile",
+      "description": "Each kind of push: the morning roll-up, a summary of several at once, one order, and a shop alert. Tap one to see where it opens."
+    },
+    {
+      "id": "push-notifications/order",
+      "file": "design/scenes/push-notifications/order.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "One order opens its page",
+      "viewport": "mobile",
+      "description": "A push about one order opens that order. The push said only who and what; the question itself is here."
+    },
+    {
+      "id": "push-notifications/orders",
+      "file": "design/scenes/push-notifications/orders.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "Orders · Needs you",
+      "viewport": "mobile",
+      "description": "Where a summary or the roll-up opens: Orders on Needs you. Its count is the badge's count."
+    },
+    {
+      "id": "push-notifications/permission",
+      "file": "design/scenes/push-notifications/permission.tsx",
+      "kind": "tsx",
+      "scene": "push-notifications",
+      "title": "iPhone asks",
+      "viewport": "mobile",
+      "description": "iOS's own question, asked once. Allow opens Admin → Notifications so a test can be sent; Don't Allow shows how to undo it."
+    },
+    {
+      "id": "pwa-icon/a-print-run",
+      "file": "design/scenes/pwa-icon/a-print-run.tsx",
+      "kind": "tsx",
+      "scene": "pwa-icon",
+      "title": "A · Print Run (squeegee)",
+      "viewport": "mobile",
+      "description": "The squeegee pulling clay ink, a shirt showing through; paired with the name Print Run.",
+      "variantGroup": "pwa-icon",
+      "variant": "a"
+    },
+    {
+      "id": "pwa-icon/b-inkwell",
+      "file": "design/scenes/pwa-icon/b-inkwell.tsx",
+      "kind": "tsx",
+      "scene": "pwa-icon",
+      "title": "B · Inkwell (bottle)",
+      "viewport": "mobile",
+      "description": "A clay inkwell with a shirt label and sage leaves on ink black; paired with Inkwell.",
+      "variantGroup": "pwa-icon",
+      "variant": "b"
+    },
+    {
+      "id": "pwa-icon/c-ni-studio",
+      "file": "design/scenes/pwa-icon/c-ni-studio.tsx",
+      "kind": "tsx",
+      "scene": "pwa-icon",
+      "title": "C · NI Studio (monogram)",
+      "viewport": "mobile",
+      "description": "A letterpress NI monogram in cream on clay; paired with NI Studio.",
+      "variantGroup": "pwa-icon",
+      "variant": "c"
+    },
+    {
+      "id": "pwa-icon/compare",
+      "file": "design/scenes/pwa-icon/compare.tsx",
+      "kind": "tsx",
+      "scene": "pwa-icon",
+      "title": "All icons and names side by side",
+      "viewport": "laptop",
+      "description": "Six Kittl icons (A-F) and five hand-drawn ones, big and at true Home Screen size on light and dark wallpapers, with the name shortlist."
+    },
+    {
+      "id": "pwa-icon/d-listings",
+      "file": "design/scenes/pwa-icon/d-listings.tsx",
+      "kind": "tsx",
+      "scene": "pwa-icon",
+      "title": "D · Listings (stamp)",
+      "viewport": "mobile",
+      "description": "Chosen. A rubber-stamped shirt in clay ink; keeps today's name, Listings. Built from scripts/make_app_icons.py.",
+      "variantGroup": "pwa-icon",
+      "variant": "d"
+    },
+    {
+      "id": "pwa-icon/e-inked",
+      "file": "design/scenes/pwa-icon/e-inked.tsx",
+      "kind": "tsx",
+      "scene": "pwa-icon",
+      "title": "E · Inked (ink drop)",
+      "viewport": "mobile",
+      "description": "A linocut ink drop with the shirt unprinted inside; paired with Inked.",
+      "variantGroup": "pwa-icon",
+      "variant": "e"
+    },
+    {
+      "id": "pwa-icon/f-naturally",
+      "file": "design/scenes/pwa-icon/f-naturally.tsx",
+      "kind": "tsx",
+      "scene": "pwa-icon",
+      "title": "F · Naturally (leaf)",
+      "viewport": "mobile",
+      "description": "A leaf dipped in ink; paired with Naturally.",
+      "variantGroup": "pwa-icon",
+      "variant": "f"
     },
     {
       "id": "template-cards/card",

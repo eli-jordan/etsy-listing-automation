@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "name": "push-notifications",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "push-notifications"
+      ]
+    ],
+    "scenes": {
+      "push-notifications": {
+        "rows": [
+          [
+            "dashboard-card",
+            "permission",
+            "admin-on",
+            "admin-off",
+            "admin-denied"
+          ],
+          [
+            "lock-screen",
+            "home-badge",
+            "order",
+            "orders",
+            "admin-alert",
+            "dashboard"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "key": "n_l4sbbb1fonin9",
+      "frame": "push-notifications/dashboard-card",
+      "x": 404,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1kuekk1125lvcj",
+      "frame": "push-notifications/permission",
+      "x": 934,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1u7z1axoqdovv",
+      "frame": "push-notifications/admin-on",
+      "x": 1446,
+      "y": 41,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1idwyonyuhfud",
+      "frame": "push-notifications/admin-off",
+      "x": 1994,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_bpbtcv1nfuj3x",
+      "frame": "push-notifications/admin-denied",
+      "x": 2524,
+      "y": 0,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1fa6qkw1xtibxu",
+      "frame": "push-notifications/lock-screen",
+      "x": 404,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_1hudmnx89kcpr",
+      "frame": "push-notifications/home-badge",
+      "x": 934,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_sdrdh0192z9ee",
+      "frame": "push-notifications/order",
+      "x": 1464,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_d7msnb1v42l45",
+      "frame": "push-notifications/orders",
+      "x": 1994,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_btlic6zkwf78",
+      "frame": "push-notifications/admin-alert",
+      "x": 2524,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    },
+    {
+      "key": "n_8tuztq13uw9j0",
+      "frame": "push-notifications/dashboard",
+      "x": 3054,
+      "y": 1012,
+      "w": 390,
+      "h": 844
+    }
+  ],
+  "title": "Push notifications and badge",
+  "description": "Clickable phone mockup of push notifications, the Home Screen badge, turning them on, and Admin settings; agreed design, not built yet."
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "pwa-icon",
+  "auto": false,
+  "title": "Home Screen icon and name",
+  "description": "Icon and name directions for the app as an iPhone Home Screen web app: six Kittl icons, five drawn ones, a name shortlist. D (stamped shirt, Listings) won and ships as the Home Screen icon and favicon.",
+  "layout": {
+    "rows": [["pwa-icon"]],
+    "scenes": {
+      "pwa-icon": {
+        "rows": [["compare", { "space": 3 }, "a-print-run", "b-inkwell", "c-ni-studio", "d-listings", "e-inked", "f-naturally"]]
+      }
+    }
+  },
+  "nodes": [
+    { "frame": "pwa-icon/compare" },
+    { "frame": "pwa-icon/a-print-run" },
+    { "frame": "pwa-icon/b-inkwell" },
+    { "frame": "pwa-icon/c-ni-studio" },
+    { "frame": "pwa-icon/d-listings" },
+    { "frame": "pwa-icon/e-inked" },
+    { "frame": "pwa-icon/f-naturally" }
+  ]
+}
