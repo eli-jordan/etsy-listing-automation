@@ -23,6 +23,7 @@ import {
   SECTIONS,
 } from "./adminSections";
 import { PhoneSections } from "./PhoneSections";
+import { signInWarns } from "./signIn";
 import { usePager } from "../../phone/usePager";
 import { useIsPhone } from "../../phone/usePhone";
 import { useShopLookups } from "./useShopLookups";
@@ -124,7 +125,12 @@ export function AdminPage() {
       )}
       <div className="adm-body">
         {isPhone ? (
-          <PhoneSections section={section} backupPage={backupPage} onPick={pick} />
+          <PhoneSections
+            section={section}
+            backupPage={backupPage}
+            signInWarns={signInWarns(connections)}
+            onPick={pick}
+          />
         ) : (
           <Nav section={section} backupPage={backupPage} onPick={pick} />
         )}

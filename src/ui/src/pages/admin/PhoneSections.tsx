@@ -22,13 +22,13 @@ function Chip({
   id,
   current,
   backupOn,
-  backupWarn,
+  warn,
   onPick,
 }: {
   id: Section;
   current: boolean;
   backupOn: boolean;
-  backupWarn: boolean;
+  warn: boolean;
   onPick: Pick;
 }) {
   const backup = id === "backup";
@@ -45,7 +45,7 @@ function Chip({
     >
       {SECTION_LABELS[id]}
       {backup && !backupOn && <span className="adm-chip__hint">off</span>}
-      {backup && backupWarn && (
+      {warn && (
         <span className="adm-chip__warn" role="img" aria-label="Needs attention">
           <WarningIcon size={14} weight="fill" />
         </span>
@@ -54,13 +54,16 @@ function Chip({
   );
 }
 
+/** `signInWarns`: the Etsy sign-in ends within two weeks, so Connected shops carries the dot. */
 export function PhoneSections({
   section,
   backupPage,
+  signInWarns = false,
   onPick,
 }: {
   section: Section;
   backupPage: BackupPage;
+  signInWarns?: boolean;
   onPick: Pick;
 }) {
   const { view } = useBackupStatus();
@@ -86,7 +89,7 @@ export function PhoneSections({
             id={id}
             current={id === section}
             backupOn={on}
-            backupWarn={view.banner !== null}
+            warn={(id === "backup" && view.banner !== null) || (id === "connected" && signInWarns)}
             onPick={onPick}
           />
         ))}

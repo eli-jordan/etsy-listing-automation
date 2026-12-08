@@ -19,6 +19,7 @@ import { BackupStatusProvider } from "../../shell/BackupStatusProvider";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
 import { AdminPage } from "./AdminPage";
 import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
+import { onPhone } from "../../test/touch";
 
 /** Its slowest tests take about 2.5 s alone, past vitest's 5 s default under
  * `test:coverage` on a busy machine. */
@@ -382,6 +383,73 @@ describe("Connected shops", () => {
     expect(within(etsy).getByText("NaturallyInkedStudio")).toBeInTheDocument();
     expect(within(etsy).getByText(/Could not reach Etsy/)).toBeInTheDocument();
     expect(within(etsy).queryByText("Not connected")).not.toBeInTheDocument();
+  });
+});
+
+describe("The Etsy sign-in warning", () => {
+  function signInEnds(days: number | null) {
+    vi.spyOn(shopApi, "getShopConnections").mockResolvedValue({
+      ...CONNECTED,
+      etsy: {
+        ...CONNECTED.etsy,
+        sign_in_ends_at: "2026-12-20T12:00:00Z",
+        sign_in_ending_in_days: days,
+      },
+    });
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says when the sign-in ends and how to renew it, within two weeks of the end", async () => {
+    signInEnds(11);
+    renderAdmin();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Your Etsy sign-in ends on December 20, in 11 days. Orders stop syncing after that. " +
+        "Sign in again on the computer with etsy-listings auth.",
+    );
+    const etsy = screen.getByTestId("connection-etsy");
+    expect(within(etsy).getByText("Sign-in ends December 20")).toBeInTheDocument();
+  });
+
+  it.each([
+    [1, "in 1 day"],
+    [0, "today"],
+  ])("counts the last days: %i is %s", async (days, words) => {
+    signInEnds(days);
+    renderAdmin();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      `Your Etsy sign-in ends on December 20, ${words}.`,
+    );
+  });
+
+  it("says nothing further off", async () => {
+    signInEnds(null);
+    renderAdmin();
+
+    const etsy = await screen.findByTestId("connection-etsy");
+    expect(within(etsy).getByText("Signed in as Etsy user #81120455")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("puts the warning dot on the phone's Connected shops chip", async () => {
+    onPhone();
+    signInEnds(11);
+    renderAdmin("?section=ai");
+
+    const chip = await screen.findByRole("link", { name: /Connected shops/ });
+    expect(await within(chip).findByRole("img", { name: "Needs attention" })).toBeInTheDocument();
+  });
+
+  it("puts no dot on the chip further off", async () => {
+    onPhone();
+    signInEnds(null);
+    renderAdmin("?section=ai");
+
+    await screen.findByTestId("connection-etsy");
+    const chip = screen.getByRole("link", { name: /Connected shops/ });
+    expect(within(chip).queryByRole("img", { name: "Needs attention" })).toBeNull();
   });
 });
 
