@@ -38,6 +38,8 @@ it and only the leaves it changes are written."""
 FOLLOW_UPS = "follow_ups"
 """The Follow-ups page's Messages tab: a save names part of the section, like
 :data:`CUSTOM_DESIGNS`."""
+NOTIFICATIONS = "notifications"
+"""Admin → Notifications: a save names part of the section, like :data:`FOLLOW_UPS`."""
 BACKUP = "backup"
 BACKUP_REPOSITORY = "backup.repository"
 """Not editable from Setup; written by the missing-repository actions."""
@@ -59,6 +61,7 @@ EDITABLE_KEYS: tuple[str, ...] = (
     TEMPLATE_POSITIONS,
     CUSTOM_DESIGNS,
     FOLLOW_UPS,
+    NOTIFICATIONS,
     BACKUP_DESTINATIONS,
     BACKUP_INTERVAL,
     BACKUP_RETENTION,
@@ -141,10 +144,17 @@ def _refuse_shape(changes: Mapping[str, object], editable: tuple[str, ...]) -> N
         refused[TEMPLATE_POSITIONS] = "give the limits as scale, offset and rotation"
     if CUSTOM_DESIGNS in changes:
         refused.update(_custom_designs_shape(changes[CUSTOM_DESIGNS]))
-    if FOLLOW_UPS in changes and not isinstance(changes[FOLLOW_UPS], Mapping):
-        refused[FOLLOW_UPS] = "give the follow_ups values to change"
+    refused.update(_partial_sections_shape(changes))
     if refused:
         raise InvalidSettingsEditError(refused)
+
+
+def _partial_sections_shape(changes: Mapping[str, object]) -> dict[str, str]:
+    return {
+        name: f"give the {name} values to change"
+        for name in (FOLLOW_UPS, NOTIFICATIONS)
+        if name in changes and not isinstance(changes[name], Mapping)
+    }
 
 
 def _custom_designs_shape(custom: object) -> dict[str, str]:
@@ -180,7 +190,7 @@ _SEQUENCE_KEYS: dict[tuple[str, ...], str] = {
 }
 
 
-_SECTIONS = (TEMPLATE_POSITIONS, CUSTOM_DESIGNS, FOLLOW_UPS)
+_SECTIONS = (TEMPLATE_POSITIONS, CUSTOM_DESIGNS, FOLLOW_UPS, NOTIFICATIONS)
 
 
 def _leaf_changes(changes: Mapping[str, object], original: Settings) -> dict[str, object]:

@@ -5,6 +5,7 @@ import {
   type Preparation,
   type PreparationEvent,
 } from "../api/preparation";
+import { onRefresh } from "../shell/refresh";
 
 /** CPU checkpoints arrive in bursts; reading masks and map readiness for each
  * one would compete with interactive composition. */
@@ -73,11 +74,10 @@ export function usePreparation(name: string | null, version: number, previewPend
         reading = false;
       }
     }
-    const onFocus = () => void read();
-    window.addEventListener("focus", onFocus);
+    const stopRefreshing = onRefresh(read);
     void read();
     return () => {
-      window.removeEventListener("focus", onFocus);
+      stopRefreshing();
       cancelled = true;
       stream?.close();
       if (timer) clearTimeout(timer);

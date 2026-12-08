@@ -2888,6 +2888,104 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/push": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Push Overview
+     * @description The VAPID public key, made on first use, and the devices with notifications on.
+     */
+    get: operations["push_overview_api_push_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/push/devices": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Device
+     * @description Keep this browser's subscription; one with the same endpoint is replaced.
+     */
+    post: operations["add_device_api_push_devices_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/push/devices/lookup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Lookup Device
+     * @description Whether this browser's subscription is still registered, asked at start.
+     */
+    post: operations["lookup_device_api_push_devices_lookup_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/push/devices/{device_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Remove Device */
+    delete: operations["remove_device_api_push_devices__device_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/push/devices/{device_id}/test": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send Test
+     * @description Send **Notifications are on** to that device alone, with the needs-you count as its
+     *     badge. A device the push service reports gone is removed.
+     */
+    post: operations["send_test_api_push_devices__device_id__test_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/runs": {
     parameters: {
       query?: never;
@@ -5181,6 +5279,16 @@ export interface components {
       shop_id: number | null;
       /** Shop Name */
       shop_name: string | null;
+      /**
+       * Sign In Ending In Days
+       * @description Etsy only, within two weeks of that end: the days left, for the warning.
+       */
+      sign_in_ending_in_days: number | null;
+      /**
+       * Sign In Ends At
+       * @description Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it.
+       */
+      sign_in_ends_at: string | null;
       /** Signed In User Id */
       signed_in_user_id: number | null;
       /**
@@ -5933,6 +6041,11 @@ export interface components {
        * @default []
        */
       unexpected: string[];
+    };
+    /** DeviceLookup */
+    DeviceLookup: {
+      /** Endpoint */
+      endpoint: string;
     };
     /** DisplaceConfig */
     DisplaceConfig: {
@@ -7849,6 +7962,17 @@ export interface components {
       /** Receipt */
       receipt: number;
     };
+    /** NewDevice */
+    NewDevice: {
+      /**
+       * Name
+       * @description What the device list calls it, such as "iPhone".
+       * @default Device
+       */
+      name: string;
+      /** @description ``PushSubscription.toJSON()``; its ``expirationTime`` is ignored. */
+      subscription: components["schemas"]["Subscription"];
+    };
     /**
      * NextAction
      * @description The Next card's main button: open the Etsy conversation through the extension (with the
@@ -7912,6 +8036,42 @@ export interface components {
        * @enum {string}
        */
       tool: "design" | "mockup";
+    };
+    /**
+     * NotificationsSettings
+     * @description Every device gets the same pushes. A kind switched off still counts in the badge.
+     */
+    NotificationsSettings: {
+      /**
+       * Alerts
+       * @description Shop alerts: syncing, messages, the Etsy sign-in and backups.
+       * @default true
+       */
+      alerts: boolean;
+      /**
+       * Follow Ups
+       * @description Follow-up messages that are due.
+       * @default true
+       */
+      follow_ups: boolean;
+      /**
+       * Orders
+       * @description Orders that need the seller.
+       * @default true
+       */
+      orders: boolean;
+      /**
+       * Rollup
+       * @description The morning roll-up.
+       * @default true
+       */
+      rollup: boolean;
+      /**
+       * Rollup Time
+       * @description When the roll-up goes, as 24-hour ``HH:MM`` in the PC's time zone.
+       * @default 10:00
+       */
+      rollup_time: string;
     };
     /**
      * OrderEvent
@@ -9172,6 +9332,53 @@ export interface components {
       receipt: number;
       /** Taken In */
       taken_in: boolean;
+    };
+    /** PushDelivery */
+    PushDelivery: {
+      /**
+       * Gone
+       * @description The push service no longer knows the subscription, so the device was removed.
+       */
+      gone: boolean;
+      /** Ok */
+      ok: boolean;
+      /**
+       * Reason
+       * @description Why it failed, short enough to show; empty when ``ok``.
+       */
+      reason: string;
+      /**
+       * Status
+       * @description The push service's HTTP status; ``None`` when it wasn't reached.
+       */
+      status: number | null;
+    };
+    /** PushDevice */
+    PushDevice: {
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Id */
+      id: string;
+      /**
+       * Last Reached At
+       * @description When the push service last accepted a push for it.
+       */
+      last_reached_at: string | null;
+      /** Name */
+      name: string;
+    };
+    /** PushOverview */
+    PushOverview: {
+      /** Devices */
+      devices: components["schemas"]["PushDevice"][];
+      /**
+       * Public Key
+       * @description The server's VAPID public key: ``PushManager.subscribe``'s ``applicationServerKey``.
+       */
+      public_key: string;
     };
     /** ReadingBody */
     ReadingBody: {
@@ -10588,6 +10795,22 @@ export interface components {
       ref: string;
     };
     /**
+     * Subscription
+     * @description ``PushSubscription.toJSON()``'s endpoint and keys.
+     */
+    Subscription: {
+      /** Endpoint */
+      endpoint: string;
+      keys: components["schemas"]["SubscriptionKeys"];
+    };
+    /** SubscriptionKeys */
+    SubscriptionKeys: {
+      /** Auth */
+      auth: string;
+      /** P256Dh */
+      p256dh: string;
+    };
+    /**
      * SwatchResponse
      * @description A colour-matrix colour's real garment shade, sampled off its own scene
      *     photo; nothing in the domain model stores one.
@@ -11049,6 +11272,13 @@ export interface components {
       follow_ups?: {
         [key: string]: unknown;
       } | null;
+      /**
+       * Notifications
+       * @description Part of the section; only the leaves it changes are written.
+       */
+      notifications?: {
+        [key: string]: unknown;
+      } | null;
       /** Providers */
       providers?:
         | {
@@ -11095,6 +11325,8 @@ export interface components {
       };
       /** @description The Follow-ups page's Messages tab: each message on or off, its text and the signature. */
       follow_ups: components["schemas"]["FollowUpsSettings"];
+      /** @description Admin → Notifications: the pushes each kind sends, and the roll-up's time. */
+      notifications: components["schemas"]["NotificationsSettings"];
       /** Providers */
       providers: components["schemas"]["AiProviderSettings"][];
       /** Revision */
@@ -17204,6 +17436,188 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ProofModel"][];
+        };
+      };
+    };
+  };
+  push_overview_api_push_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PushOverview"];
+        };
+      };
+    };
+  };
+  add_device_api_push_devices_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewDevice"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PushDevice"];
+        };
+      };
+      /** @description The request didn't come from an HTTPS origin */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  lookup_device_api_push_devices_lookup_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["DeviceLookup"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PushDevice"];
+        };
+      };
+      /** @description No device with that id has notifications on */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  remove_device_api_push_devices__device_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        device_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No device with that id has notifications on */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  send_test_api_push_devices__device_id__test_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        device_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PushDelivery"];
+        };
+      };
+      /** @description No device with that id has notifications on */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

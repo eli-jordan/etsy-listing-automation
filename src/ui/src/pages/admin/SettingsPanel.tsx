@@ -7,11 +7,15 @@ import { MarketWeights } from "./MarketWeights";
 import { AiSettingsSections } from "./AiTimeLimits";
 import { TemplatePositions } from "./TemplatePositions";
 import { CustomDesignsSettings } from "./CustomDesigns";
+import { NotificationsSection } from "./NotificationsSection";
 import { type BackupPage, BackupSection } from "./backup/BackupSection";
 import type { BackupConnected } from "../../api/backup";
+import type { SettingsChanges } from "../../api/workspaceSettings";
 import "./settings.css";
 
-export type SettingsSection = "ai" | "rendering" | "custom" | "backup";
+export type SettingsSection = "notifications" | "ai" | "rendering" | "custom" | "backup";
+
+type MergedKey = "custom_designs" | "notifications";
 
 export function SettingsPanel({
   section = "ai",
@@ -24,16 +28,17 @@ export function SettingsPanel({
 }) {
   const state = useWorkspaceSettings();
   const { settings, status } = state;
-  // Every Custom designs field saves under the one `custom_designs` key, and the save queue
-  // keeps only the newest save per key: each save carries every field changed since the panel
-  // loaded, so a failed earlier one rides along and Retry replays it too.
-  const customChanges = useRef<{ version: number; changes: Changes }>({ version: -1, changes: {} });
-  const saveCustom = (changes: Changes) => {
-    const held = customChanges.current;
-    const since = held.version === state.loadedVersion ? held.changes : {};
+  // Every Custom designs (or Notifications) field saves under its section's one key, and the
+  // save queue keeps only the newest save per key: each save carries every field of that
+  // section changed since the panel loaded, so a failed earlier one rides along and Retry
+  // replays it too.
+  const held = useRef<Partial<Record<MergedKey, { version: number; changes: Changes }>>>({});
+  const saveMerged = (key: MergedKey, changes: Changes) => {
+    const prior = held.current[key];
+    const since = prior?.version === state.loadedVersion ? prior.changes : {};
     const merged = mergeChanges(since, changes);
-    customChanges.current = { version: state.loadedVersion, changes: merged };
-    state.save({ custom_designs: merged });
+    held.current[key] = { version: state.loadedVersion, changes: merged };
+    state.save({ [key]: merged } as SettingsChanges);
   };
   // Outlives BackupSection, which the reload after set-up remounts.
   const [connected, setConnected] = useState<BackupConnected | null>(null);
@@ -125,6 +130,14 @@ export function SettingsPanel({
           onConfirm={state.confirmSave}
         />
       </fieldset>
+      {section === "notifications" && (
+        <NotificationsSection
+          key={`notifications-${state.loadedVersion}`}
+          settings={settings.notifications}
+          locked={state.locked}
+          onSave={(changes) => saveMerged("notifications", changes)}
+        />
+      )}
       {section === "custom" && (
         <fieldset disabled={state.locked} className="settings-fields">
           <CustomDesignsSettings
@@ -132,7 +145,7 @@ export function SettingsPanel({
             settings={settings.custom_designs}
             processing={settings.custom_processing}
             fieldErrors={state.fieldErrors}
-            onSave={saveCustom}
+            onSave={(changes) => saveMerged("custom_designs", changes)}
           />
         </fieldset>
       )}

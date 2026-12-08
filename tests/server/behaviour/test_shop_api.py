@@ -274,3 +274,43 @@ def test_a_revoked_sign_in_is_still_reported_to_both_admin_reads(workspace_root:
     assert not etsy_lists["available"]
     assert "consent was withdrawn" in etsy_lists["problem"]
     assert grant.rotations == 0
+
+
+def signed_in_until(root: Path, ends: datetime) -> None:
+    set_etsy_shop_id(root, SHOP_ID)
+    (root / layout.ENV_FILE).write_text(
+        f"{ETSY_KEYSTRING_VAR}=key\n{ETSY_SHARED_SECRET_VAR}=secret\n", encoding="utf-8"
+    )
+    connections.etsy_token_store(root).save(
+        StoredTokens(
+            access_token=f"{USER_ID}.access-0",
+            refresh_token=f"{USER_ID}.refresh-0",
+            expires_at=datetime.now(UTC) + timedelta(minutes=30),
+            refresh_expires_at=ends,
+            scope="shops_r",
+            user_id=USER_ID,
+        )
+    )
+
+
+@pytest.mark.parametrize(("days", "warning"), [(30, None), (14, 14), (10, 10), (0, 0)])
+def test_the_etsy_row_says_when_the_sign_in_ends_and_counts_down_its_last_two_weeks(
+    workspace_root: Path, days: int, warning: int | None
+) -> None:
+    ends = datetime.now(UTC) + timedelta(days=days, hours=1)
+    signed_in_until(workspace_root, ends)
+    client = serve(workspace_root, scripted_etsy(RotatingGrant(f"{USER_ID}.refresh-0")))
+
+    etsy = client.get("/api/admin/shop/connections").json()["etsy"]
+
+    assert etsy["state"] == "connected"
+    assert datetime.fromisoformat(etsy["sign_in_ends_at"]) == ends
+    assert etsy["sign_in_ending_in_days"] == warning
+
+
+def test_no_sign_in_has_no_end(client: TestClient) -> None:
+    body = client.get("/api/admin/shop/connections").json()
+
+    assert body["etsy"]["sign_in_ends_at"] is None
+    assert body["etsy"]["sign_in_ending_in_days"] is None
+    assert body["printify"]["sign_in_ends_at"] is None

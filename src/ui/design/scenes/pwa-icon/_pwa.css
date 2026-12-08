@@ -1,0 +1,322 @@
+/* The Home Screen stand-in and the icon sheets. The wallpaper and stand-in tiles imitate
+   iOS, not the app, so their colours are literals; the sheets use the app's tokens. */
+
+.hs {
+  position: relative;
+  height: 470px;
+  overflow: hidden;
+  font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  color: #fff;
+}
+
+.hs--warm {
+  background:
+    radial-gradient(120% 70% at 20% 10%, #f0b27a 0%, transparent 60%),
+    radial-gradient(90% 80% at 90% 80%, #7a5c8f 0%, transparent 65%),
+    linear-gradient(170deg, #d98b5f 0%, #8d5a6e 55%, #3e3550 100%);
+}
+
+.hs--dark {
+  background:
+    radial-gradient(100% 60% at 30% 0%, #2c3a4a 0%, transparent 70%),
+    linear-gradient(180deg, #121417 0%, #07080a 100%);
+}
+
+.hs-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 54px;
+  padding: 0 32px 0 44px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.hs-island {
+  width: 124px;
+  height: 36px;
+  margin-top: 2px;
+  border-radius: 20px;
+  background: #000;
+}
+
+.hs-indicators {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.hs-bars {
+  width: 18px;
+  height: 11px;
+  background: linear-gradient(90deg, #fff 0 22%, transparent 22% 26%, #fff 26% 48%, transparent 48% 52%, #fff 52% 74%, transparent 74% 78%, #fff 78%);
+  clip-path: polygon(0 70%, 22% 70%, 22% 50%, 48% 50%, 48% 28%, 74% 28%, 74% 0, 100% 0, 100% 100%, 0 100%);
+}
+
+.hs-battery {
+  width: 25px;
+  height: 12px;
+  border: 1.5px solid rgb(255 255 255 / 0.5);
+  border-radius: 4px;
+  background: linear-gradient(90deg, #fff 0 80%, transparent 80%) content-box;
+  padding: 1.5px;
+}
+
+.hs-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 80px);
+  justify-content: space-between;
+  row-gap: 26px;
+  padding: 18px 23px 0;
+}
+
+.hs-app {
+  display: flex;
+  width: 80px;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.hs-tile {
+  position: relative;
+  display: grid;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  border-radius: 14.4px;
+}
+
+.hs-tile--ours {
+  overflow: visible;
+}
+
+.hs-tile--ours > svg,
+.hs-tile--ours > img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.hs-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 12px;
+  background: #ff3b30;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 24px;
+  text-align: center;
+}
+
+.hs-label {
+  max-width: 76px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.hs-search {
+  position: absolute;
+  bottom: 112px;
+  left: 50%;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.22);
+  font-size: 13px;
+  font-weight: 500;
+  transform: translateX(-50%);
+}
+
+.hs-dock {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  left: 12px;
+  display: flex;
+  justify-content: space-around;
+  padding: 16px 6px;
+  border-radius: 34px;
+  background: rgb(255 255 255 / 0.24);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* — The sheet under the Home Screen: the icon big, the name, the idea. — */
+
+.pi-frame {
+  min-height: 844px;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.pi-sheet {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-4) var(--space-4);
+  align-items: start;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+}
+
+.pi-big {
+  overflow: hidden;
+  width: 120px;
+  height: 120px;
+  border-radius: 27px;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--color-text) 18%, transparent);
+}
+
+.pi-big > svg,
+.pi-big > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.pi-name {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.pi-full {
+  margin: var(--space-1) 0 0;
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  font-size: 13px;
+}
+
+.pi-idea,
+.pi-why {
+  grid-column: 1 / -1;
+  max-width: 60ch;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.pi-why {
+  color: color-mix(in srgb, var(--color-text) 72%, transparent);
+}
+
+.pi-small {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: var(--space-4);
+  align-items: end;
+  color: color-mix(in srgb, var(--color-text) 62%, transparent);
+  font-size: 12px;
+}
+
+.pi-small figure {
+  display: flex;
+  margin: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pi-small .pi-chip {
+  overflow: hidden;
+}
+
+.pi-small .pi-chip > svg,
+.pi-small .pi-chip > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* — The comparison sheet — */
+
+.pc {
+  min-height: 800px;
+  padding: var(--space-8) var(--space-8) var(--space-8);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.pc h1 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-heading);
+  font-size: 32px;
+  font-weight: 400;
+}
+
+.pc > p {
+  max-width: 70ch;
+  margin: 0 0 var(--space-6);
+  color: color-mix(in srgb, var(--color-text) 72%, transparent);
+}
+
+.pc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-6) var(--space-4);
+}
+
+.pc-card {
+  display: flex;
+  width: 168px;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pc-card .pi-big {
+  width: 168px;
+  height: 168px;
+  border-radius: 38px;
+}
+
+.pc-card h2 {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-heading);
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.pc-card p {
+  margin: 0;
+  color: color-mix(in srgb, var(--color-text) 72%, transparent);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pc-key {
+  display: inline-grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  margin-right: var(--space-2);
+  border-radius: 4px;
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: 2px;
+}
+
+.pc-strip {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-8);
+  padding: var(--space-4) var(--space-4) var(--space-4);
+  border-radius: 28px;
+  color: #fff;
+  font-family: -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+
+.pc-strip + .pc-strip {
+  margin-top: var(--space-4);
+}

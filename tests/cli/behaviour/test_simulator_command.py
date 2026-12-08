@@ -11,6 +11,8 @@ from fastapi import FastAPI
 from typer.testing import CliRunner
 
 from etsy_listings.cli.app import app
+from etsy_listings.core.application.push_jobs import PUSH_JOB
+from etsy_listings.core.push.sender import NoSender, WebPushSender
 from etsy_listings.server.api.simulator import SimulatorMode
 
 runner = CliRunner()
@@ -88,3 +90,20 @@ def test_reports_a_folder_it_will_not_overwrite(
     assert result.exit_code == 1
     assert "not a simulator workspace" in result.output
     assert "app" not in served
+
+
+def test_sends_no_push_unless_started_with_push(
+    served: dict[str, Any], workspace_root: Path, tmp_path: Path
+) -> None:
+    """A copy of the live workspace carries its devices, so only --push may reach the phone
+    (plan, P5)."""
+    command = ["simulator", "--root", str(workspace_root), "--workspace", str(tmp_path / "sim")]
+
+    quiet = runner.invoke(app, command)
+    assert quiet.exit_code == 0, quiet.output
+    assert isinstance(served["app"].state.push_sender, NoSender)
+    assert PUSH_JOB in served["app"].state.scheduler.job_names, "checks, but reaches no phone"
+
+    pushing = runner.invoke(app, [*command, "--push"])
+    assert pushing.exit_code == 0, pushing.output
+    assert isinstance(served["app"].state.push_sender, WebPushSender)

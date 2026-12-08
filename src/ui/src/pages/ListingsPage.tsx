@@ -26,6 +26,7 @@ import { CustomTag, KindFilter, OrdersLink, PhoneKindSwitch } from "./listings/c
 import { isKind, KINDS, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { PhoneListingList, PhoneStatusChips } from "./phoneLists/PhoneListingList";
+import { useRefresh } from "../shell/refresh";
 
 type Filter = "all" | ListingStatus;
 
@@ -231,18 +232,22 @@ export function ListingsPage() {
   const [pendingDelete, setPendingDelete] = useState<ListingSummary | null>(null);
   const navigate = useNavigate();
 
-  const refresh = useCallback(() => {
-    listListings()
-      .then((loaded) => {
-        rememberLoadedListings(loaded);
-        setListings(loaded);
-        setStatus("");
-      })
-      .catch(() => setStatus("failed to load listings"));
-    currentWorkspaceRun()
-      .then(setWorkspaceRun)
-      .catch(() => setWorkspaceRun(null));
-  }, []);
+  const refresh = useCallback(
+    () =>
+      Promise.all([
+        listListings()
+          .then((loaded) => {
+            rememberLoadedListings(loaded);
+            setListings(loaded);
+            setStatus("");
+          })
+          .catch(() => setStatus("failed to load listings")),
+        currentWorkspaceRun()
+          .then(setWorkspaceRun)
+          .catch(() => setWorkspaceRun(null)),
+      ]),
+    [],
+  );
 
   const startBatchPlan = useCallback(async () => {
     setStatus("");
@@ -273,7 +278,7 @@ export function ListingsPage() {
       }
       try {
         await patchListing(row.name, { lifecycle: LIFECYCLE_OF[gesture] });
-        refresh();
+        void refresh();
       } catch {
         setStatus(`could not ${GESTURE_LABELS[gesture].toLowerCase()} ${row.name}`);
       }
@@ -287,15 +292,16 @@ export function ListingsPage() {
     setPendingDelete(null);
     try {
       await deleteListing(name);
-      refresh();
+      void refresh();
     } catch {
       setStatus(`could not delete ${name}`);
     }
   }, [pendingDelete, refresh]);
 
   useEffect(() => {
-    refresh();
+    void refresh();
   }, [refresh]);
+  useRefresh(refresh);
 
   useEffect(() => {
     if (workspaceRun === null || TERMINAL_PHASES.has(workspaceRun.phase)) return;

@@ -45,7 +45,7 @@ def ui(
         raise typer.Exit(code=1) from exc
 
 
-def simulator(
+def simulator(  # noqa: PLR0913 -- each argument is one of the command's options
     root: RootOption = None,
     workspace: str | None = typer.Option(
         None,
@@ -64,6 +64,14 @@ def simulator(
         bool,
         typer.Option(
             "--reset", help="Delete the simulator's workspace and copy the live one again."
+        ),
+    ] = False,
+    push: Annotated[
+        bool,
+        typer.Option(
+            "--push",
+            help="Send real push notifications to the devices in the simulator's workspace. "
+            "Off by default, so a copy of the live workspace never reaches the seller's phone.",
         ),
     ] = False,
 ) -> None:
@@ -99,7 +107,9 @@ def simulator(
     typer.echo(f"Fake Etsy inbox:     http://localhost:{port}/messages")
     typer.echo(f"Test app:            http://localhost:{port}/orders")
     try:
-        serve_simulator(Workspace.discover(root_override=prepared.root), port=port, host=host)
+        serve_simulator(
+            Workspace.discover(root_override=prepared.root), port=port, host=host, push=push
+        )
     except UserFacingError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc

@@ -30,10 +30,13 @@ from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
+from etsy_listings.core.application.push_jobs import push_jobs
 from etsy_listings.core.application.scene_warming import SceneWarmer
-from etsy_listings.core.application.scheduler import Scheduler
+from etsy_listings.core.application.scheduler import Scheduler, TimedJob
 from etsy_listings.core.batches import BatchStore, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
+from etsy_listings.core.push.devices import DeviceStore
+from etsy_listings.core.push.sender import NoSender, PushSender
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.airuns import router as ai_runs_router
 from etsy_listings.server.api.backup import router as backup_router
@@ -53,6 +56,7 @@ from etsy_listings.server.api.mockup_previews import router as mockup_previews_r
 from etsy_listings.server.api.order_list import router as order_list_router
 from etsy_listings.server.api.orders import router as orders_router
 from etsy_listings.server.api.preparation import router as preparation_router
+from etsy_listings.server.api.push import router as push_router
 from etsy_listings.server.api.refusal_status import REFUSAL_STATUS
 from etsy_listings.server.api.runs import router as runs_router
 from etsy_listings.server.api.samples import router as samples_router
@@ -90,7 +94,11 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     timed_jobs: TimedJobFactory | None = None,
     extension_dir: Path | None = None,
     simulator: SimulatorMode | None = None,
+    push_sender: PushSender | None = None,
 ) -> FastAPI:
+    """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple. An app
+    given both ``timed_jobs`` and a ``push_sender`` also runs the ``push`` job with them: the
+    live server and the simulator, which checks with ``NoSender`` unless started with --push."""
     refuse_unmigrated(workspace)
     order_migration.refuse_unmigrated(workspace)
     cache_records_migration.refuse_unmigrated(workspace)
@@ -114,7 +122,14 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     scene_warmer = SceneWarmer(workspace, gate=job_gate)
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
     discovery = ModelDiscovery() if model_discovery is None else model_discovery
-    jobs = () if timed_jobs is None else timed_jobs(workspace, clients)
+    push_devices = DeviceStore(workspace)
+    sender = NoSender() if push_sender is None else push_sender
+    notifying = (
+        ()
+        if push_sender is None
+        else push_jobs(workspace, push_devices, push_sender, backup=backups.overview)
+    )
+    jobs = _timed_jobs(workspace, clients, timed_jobs, notifying)
     scheduler = Scheduler(workspace, jobs, gate=job_gate)
 
     @asynccontextmanager
@@ -158,6 +173,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         scheduler=scheduler,
         extension_dir=install_dir() if extension_dir is None else extension_dir,
         simulator=simulator,
+        push_devices=push_devices,
+        push_sender=sender,
     )
 
     register_refusals(app)
@@ -184,6 +201,18 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     return app
 
 
+def _timed_jobs(
+    workspace: Workspace,
+    clients: ClientFactories,
+    timed_jobs: TimedJobFactory | None,
+    notifying: tuple[TimedJob, ...],
+) -> tuple[TimedJob, ...]:
+    """The host's jobs and the ``push`` job, or none when the host runs no timed jobs."""
+    if timed_jobs is None:
+        return ()
+    return (*timed_jobs(workspace, clients), *notifying)
+
+
 API_ROUTERS = (
     preparation_router,
     templates_router,
@@ -207,6 +236,7 @@ API_ROUTERS = (
     order_list_router,
     orders_router,
     follow_ups_router,
+    push_router,
     extension_router,
     simulator_router,
     simulator_orders_router,
@@ -232,13 +262,30 @@ def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Re
     return answer
 
 
+_ROOT_FILE_TYPES = {".webmanifest": "application/manifest+json", ".js": "text/javascript"}
+_REVALIDATED = {"sw.js"}
+"""The service worker: a phone revalidates it on every load, so a new one reaches it at once
+(technical design, *Service worker*)."""
+
+
 def _serve_frontend(app: FastAPI, dist: Path) -> None:
-    """Built assets under /assets; everything else falls back to index.html
-    so client-side routing survives a hard refresh. Needs `npm run build`."""
+    """Built assets under /assets; the files Vite copies from public/ (the web
+    app manifest, the Home Screen icons) at the root; everything else falls back
+    to index.html so client-side routing survives a hard refresh. Needs
+    `npm run build`. Root HTML pages are never served by name: index.html is the
+    fallback, and simulator.html belongs to the simulator alone."""
     app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+    root_files = {
+        path.name: path for path in dist.iterdir() if path.is_file() and path.suffix != ".html"
+    }
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa_fallback(full_path: str) -> Response:
         if full_path.startswith("api/"):
             return JSONResponse(status_code=404, content={"detail": "not found"})
+        if (root_file := root_files.get(full_path)) is not None:
+            headers = {"Cache-Control": "no-cache"} if full_path in _REVALIDATED else None
+            return FileResponse(
+                root_file, media_type=_ROOT_FILE_TYPES.get(root_file.suffix), headers=headers
+            )
         return FileResponse(dist / "index.html")

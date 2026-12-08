@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -10,6 +11,7 @@ import httpx
 from pydantic import ValidationError
 
 from etsy_listings.core import connections
+from etsy_listings.core.application import credentials
 from etsy_listings.core.application.dotted_keys import parent_of
 from etsy_listings.core.application.refusals import (
     InvalidShopEditError,
@@ -21,6 +23,7 @@ from etsy_listings.core.application.workspace_setup import POD_DEFAULTS
 from etsy_listings.core.clients.etsy.listings import EtsyListingClient
 from etsy_listings.core.clients.etsy.shopcatalog import EtsyShopCatalog
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient
+from etsy_listings.core.clients.etsy.tokens import StoredTokens
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
 from etsy_listings.core.config.currencies import OFFERED_CURRENCIES
 from etsy_listings.core.config.defaults import Defaults
@@ -162,6 +165,11 @@ class ConnectionRow:
     shop_currency: str | None = None
     """Etsy only: the currency the live shop sells in, so the page can warn
     when ``etsy.currency`` is changed away from it."""
+    sign_in_ends_at: datetime | None = None
+    """Etsy only: when the stored sign-in (the refresh token) ends."""
+    sign_in_ending_in_days: int | None = None
+    """Etsy only, and only within ``RENEW_WARNING`` of the end: the days left, for the
+    Connected shops warning (interactions, *The Etsy sign-in warning*)."""
 
 
 @dataclass(frozen=True)
@@ -181,8 +189,22 @@ def shop_connections(
 
 
 def _etsy_row(workspace: Workspace, client: EtsyShopClient) -> ConnectionRow:
-    configured = workspace.defaults.etsy
     tokens = connections.etsy_token_store(workspace.root).load()
+    row = _etsy_lookup(workspace, client, tokens)
+    if tokens is None:
+        return row
+    sign_in = credentials.summarise(tokens, now=datetime.now(UTC))
+    return replace(
+        row,
+        sign_in_ends_at=sign_in.refresh_expires_at,
+        sign_in_ending_in_days=sign_in.ending_in_days,
+    )
+
+
+def _etsy_lookup(
+    workspace: Workspace, client: EtsyShopClient, tokens: StoredTokens | None
+) -> ConnectionRow:
+    configured = workspace.defaults.etsy
     commands = _etsy_commands(workspace, signed_in=tokens is not None)
     user_id = tokens.user_id if tokens is not None else None
     if commands or tokens is None or configured.shop_id is None:

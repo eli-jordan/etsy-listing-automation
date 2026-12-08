@@ -7,7 +7,7 @@ The root [README](../README.md) covers installation and contributor commands;
 
 | Kind | Purpose | Entry point |
 |---|---|---|
-| Guides | Tasks a person can follow | [Getting started](guides/getting-started.md), [setup](guides/setup.md), [restoring a backup](guides/restore-a-backup.md), [moving the workspace out of iCloud Drive](guides/migrate-the-workspace-out-of-icloud.md), [the Chrome extension](guides/chrome-extension.md) |
+| Guides | Tasks a person can follow | [Getting started](guides/getting-started.md), [setup](guides/setup.md), [restoring a backup](guides/restore-a-backup.md), [moving the workspace out of iCloud Drive](guides/migrate-the-workspace-out-of-icloud.md), [the Chrome extension](guides/chrome-extension.md), [notifications on the iPhone](guides/iphone-notifications.md) |
 | Architecture | Current modules, data flow and development invariants | [Architecture](architecture.md) |
 | Decisions | Rationale for choices that are costly to reverse | [ADR index](adr/README.md) |
 | Reference | Current conventions needed to interpret configuration and deployment | [Reference index](reference/README.md) |
@@ -47,6 +47,7 @@ identify the start of the work, not its release date.
 | Batches section and adding designs | [Spec](features/batches-section-20261201/spec.md) | [Interactions](features/batches-section-20261201/interactions.md) | [Plan](features/batches-section-20261201/plan.md) |
 | Order follow-ups | [Spec](features/order-follow-ups-20261204/spec.md) | [Spec, *What the seller sees*](features/order-follow-ups-20261204/spec.md#what-the-seller-sees) | — |
 | Customizable designs | [Draft design](features/customizable-designs-20261201/design.md) , [spikes](features/customizable-designs-20261201/spikes.md) and [spike report](features/customizable-designs-20261201/spike-report.md), [technical design](features/customizable-designs-20261201/technical-design.md) | [Interactions](features/customizable-designs-20261201/interactions.md) | [Plan](features/customizable-designs-20261201/plan.md) |
+| Push notifications | [Spec](features/push-notifications-20261208/spec.md) | [Interactions](features/push-notifications-20261208/interactions.md) | [Plan](features/push-notifications-20261208/plan.md) |
 
 Test suite quality also keeps an [audit-to-delivery map](features/test-suite-quality-20261003/coverage-map.md)
 and an [execution record](features/test-suite-quality-20261003/execution.md)

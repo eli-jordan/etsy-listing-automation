@@ -1411,6 +1411,28 @@ for the stage's hover card. The HTTP rows carry the phase
 (`OrderRow.phase`, `OrderPage.phase`, the simulator's `ConversationSummary.phase`)
 so the SPA never re-derives the handover from a status.
 
+## Push notifications
+
+`core/push/` sends Declarative Web Push to the seller's iPhone, signed with the server's own
+VAPID key (ADR-0072; the [technical design](features/push-notifications-20261208/technical-design.md)
+has the detail). Its records are in `.state/push/`:
+
+- `vapid.json`: the VAPID key pair, made on first use (`keys.py`). Losing it orphans every
+  subscription; each iPhone then turns on again.
+- `devices.json`: the subscribed devices (`devices.py`), one per push endpoint, with the
+  HTTPS origin each subscribed on. A 404 or 410 from the push service removes the device.
+- `notified.json`: what the notifier last pushed about (`notifier.py`): the needs-you orders,
+  the open alerts and the day of the last roll-up.
+
+The `push` timed job (`core/application/push_jobs.py`) runs `Notifier.check` every minute and
+compares what needs the seller now with `notified.json`, so restarts, the clock and desktop
+changes all push the same way. `create_app` takes the sender: `hosting.serve` passes
+`WebPushSender`, the simulator `NoSender` unless started with `--push`. The simulator's
+workspace copy leaves `.state/push/` out, so it has its own key and devices.
+`server/api/push.py` stores and tests devices; the SPA's side is `src/ui/src/push/` and
+`src/ui/public/sw.js`. The phone reaches the live app through Tailscale Serve
+([guide](guides/iphone-notifications.md)).
+
 ## Workspace references and media ownership
 
 `Workspace.discover()` honors an explicit root, then `ETSY_LISTINGS_ROOT`, then
@@ -1418,8 +1440,8 @@ walks upward for `shop.yaml`; user data belongs outside the application checkout
 The layout includes garment/pricing profiles, common media/copy, test designs,
 prompts, listing templates and `settings.yaml` as well as the original listing,
 design and mockup directories. Cache accessors cover catalog data, renders,
-previews, market evidence and staging sessions; proposals and batch records are in `.state/`
-(ADR-0071).
+previews, market evidence and staging sessions; proposals, batch records and the push
+notifications' key, devices and state (`.state/push/`) are in `.state/` (ADR-0071).
 
 File references without a prefix resolve from the workspace root. `./` resolves
 from the owning listing or listing-template directory; subdirectories are

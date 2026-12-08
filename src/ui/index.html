@@ -3,8 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <link rel="icon" type="image/svg+xml" href="/src/favicon.svg" />
-    <meta name="theme-color" content="#c67139" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <!-- Added to an iPhone's Home Screen, the app opens on its own, without
+         Safari's bars: the manifest, the Home Screen icon and its name. The
+         status bar keeps dark text on the page's paper colour. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Listings" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="theme-color" content="#f5ead8" />
     <title>Listings</title>
   </head>
   <body>

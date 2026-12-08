@@ -8,6 +8,7 @@ import { WarningOctagonIcon } from "@phosphor-icons/react/dist/csr/WarningOctago
 import type { ReactNode, Ref } from "react";
 import type { ConnectionRow, ShopConnections, ShopSettings } from "../../api/shop";
 import { Info, type InfoState } from "./Info";
+import { signInEnding } from "./signIn";
 
 export function ConnectedShops({
   shop,
@@ -46,6 +47,7 @@ export function ConnectedShops({
           {connectionsError}
         </p>
       )}
+      {connections && <SignInWarning etsy={connections.etsy} />}
       <div className="sa-table">
         <Row
           testId="connection-etsy"
@@ -54,11 +56,7 @@ export function ConnectedShops({
           field="etsyShop"
           info={info}
           row={connections?.etsy ?? null}
-          connected={(row) =>
-            row.signed_in_user_id !== null
-              ? `Signed in as Etsy user #${row.signed_in_user_id}`
-              : null
-          }
+          connected={etsySubLine}
           missing="Sign in, then configure this workspace."
         />
         <Row
@@ -111,6 +109,34 @@ export function ConnectedShops({
         </div>
       </div>
     </section>
+  );
+}
+
+function etsySubLine(row: ConnectionRow): string | null {
+  if (signInEnding(row)) return `Sign-in ends ${day(row.sign_in_ends_at)}`;
+  return row.signed_in_user_id !== null ? `Signed in as Etsy user #${row.signed_in_user_id}` : null;
+}
+
+function daysLeft(days: number): string {
+  if (days === 0) return "today";
+  return days === 1 ? "in 1 day" : `in ${days} days`;
+}
+
+function day(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+}
+
+function SignInWarning({ etsy }: { etsy: ConnectionRow }) {
+  if (!signInEnding(etsy)) return null;
+  return (
+    <div className="adm-warn" role="alert">
+      <WarningIcon size={16} weight="fill" aria-hidden="true" />
+      <span>
+        Your Etsy sign-in ends on {day(etsy.sign_in_ends_at)},{" "}
+        {daysLeft(etsy.sign_in_ending_in_days)}. Orders stop syncing after that. Sign in again on
+        the computer with <code>etsy-listings auth</code>.
+      </span>
+    </div>
   );
 }
 

@@ -70,3 +70,29 @@ def test_a_confirm_is_a_bottom_sheet_that_a_swipe_down_dismisses(phone_page) -> 
     # Dismissed, not confirmed: the listing is still there to delete.
     page.get_by_role("button", name="More actions").click()
     page.get_by_role("button", name="Delete", exact=True).wait_for(state="visible")
+
+
+def test_pulling_the_page_down_from_its_top_loads_it_again(phone_page) -> None:
+    page = phone_page
+    nav = page.locator(".sidebar")
+    nav.get_by_role("link", name="Listings", exact=True).tap()
+    page.get_by_role("heading", name="Listings").wait_for(state="visible")
+    page.wait_for_load_state("networkidle")
+    loads: list[str] = []
+    page.on("request", lambda request: loads.append(request.url))
+
+    x = page.viewport_size["width"] / 2
+    with page.expect_request(lambda request: request.url.endswith("/api/listings")):
+        swipe(page, (x, 200), (x, 420))
+    spinner = page.locator(".pull-refresh[data-busy]")
+    spinner.wait_for(state="attached")
+    spinner.wait_for(state="detached")
+
+    # Scrolled down, the same drag scrolls the page instead. The fixture's list is
+    # short, so the page is made tall enough to scroll.
+    loads.clear()
+    page.evaluate("() => { document.body.style.minHeight = '3000px'; window.scrollTo(0, 600); }")
+    page.wait_for_function("() => window.scrollY > 0")
+    swipe(page, (x, 200), (x, 420))
+    page.wait_for_timeout(300)
+    assert not [url for url in loads if url.endswith("/api/listings")]

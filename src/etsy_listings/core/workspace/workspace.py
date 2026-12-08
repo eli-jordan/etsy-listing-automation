@@ -462,6 +462,9 @@ class Workspace:
     def migrations_dir(self) -> Path:
         return self.root / layout.STATE_DIR / layout.MIGRATIONS_DIR
 
+    def push_dir(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.PUSH_DIR
+
     def follow_ups_sync_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.FOLLOW_UPS_SYNC_FILE
 

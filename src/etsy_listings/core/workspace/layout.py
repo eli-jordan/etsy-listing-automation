@@ -132,6 +132,9 @@ PROPOSALS_DIR = "proposals"
 applied (ADR-0049). The exact name, like the market snapshot, so two listings that differ
 only in case -- possible on a case-sensitive filesystem -- never share a record. Moves and
 goes with the listing. In ``.cache/`` before 2026-12-08."""
+PUSH_DIR = "push"
+"""Inside :data:`STATE_DIR` (ADR-0072): the server's VAPID key, the devices that receive push
+notifications, and what was last pushed."""
 MIGRATIONS_DIR = "migrations"
 """Inside :data:`STATE_DIR`: a copy of every file a one-off ``etsy-listings migrate`` command
 rewrote, one folder per run, so the run can be undone by hand."""

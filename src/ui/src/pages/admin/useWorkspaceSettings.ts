@@ -33,6 +33,7 @@ const CHANGE_FOR_ERROR_PREFIX: Record<string, string> = {
   template_positions: "template_positions",
   custom_designs: "custom_designs",
   follow_ups: "follow_ups",
+  notifications: "notifications",
 };
 
 const answersError = (errorKey: string, changes: SettingsChanges) =>

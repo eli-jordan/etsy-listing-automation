@@ -47,6 +47,7 @@ from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import MediaEntry, MediaKind
+from etsy_listings.core.config.notifications import NotificationsSettings
 from etsy_listings.core.config.settings import (
     AiProviderSettings,
     BackupIntervalHours,
@@ -1118,6 +1119,8 @@ class WorkspaceSettingsResponse(ApiModel):
     custom_designs: CustomDesignsSettings
     follow_ups: FollowUpsSettings
     """The Follow-ups page's Messages tab: each message on or off, its text and the signature."""
+    notifications: NotificationsSettings
+    """Admin → Notifications: the pushes each kind sends, and the roll-up's time."""
     custom_processing: ProcessingTime
     """The made-to-order processing time custom listings deploy with. Fixed by the app, so the
     Custom designs panel shows it without editing it."""
@@ -1141,6 +1144,8 @@ class WorkspaceSettingsChanges(ApiModel):
     custom_designs: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
     follow_ups: dict[str, Any] | None = None
+    """Part of the section; only the leaves it changes are written."""
+    notifications: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
 
 
@@ -1202,6 +1207,10 @@ class ConnectionRowBody(ApiModel):
     sales_channel: str | None
     shop_currency: str | None
     """The live Etsy shop's own currency, when a lookup read it."""
+    sign_in_ends_at: datetime | None
+    """Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it."""
+    sign_in_ending_in_days: int | None
+    """Etsy only, within two weeks of that end: the days left, for the warning."""
 
 
 class ShopConnectionsResponse(ApiModel):

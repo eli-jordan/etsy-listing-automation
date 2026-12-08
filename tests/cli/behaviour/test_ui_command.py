@@ -21,6 +21,8 @@ from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
 from etsy_listings.cli.app import app
+from etsy_listings.core.application.push_jobs import PUSH_JOB
+from etsy_listings.core.push.sender import WebPushSender
 from etsy_listings.core.workspace.atomic import read_bytes_retrying
 
 from tests.support.ai_runs import wait_for
@@ -61,6 +63,8 @@ def test_bare_ui_serves_http_without_a_gui_toolkit(
     # or another machine on the LAN, which is the point of serving it at all.
     assert seen["host"] == "0.0.0.0"
     assert seen["port"] == 8000
+    assert isinstance(served.state.push_sender, WebPushSender)
+    assert PUSH_JOB in served.state.scheduler.job_names
 
 
 def test_ui_passes_host_and_port_to_the_server(
@@ -77,7 +81,7 @@ def test_ui_passes_host_and_port_to_the_server(
     assert seen["port"] == 9000
 
 
-def test_the_served_app_runs_custom_orders_and_follow_ups_timed_jobs(
+def test_the_served_app_runs_custom_orders_follow_ups_and_push_timed_jobs(
     monkeypatch: pytest.MonkeyPatch, workspace_root: Path
 ) -> None:
     seen = _capture_uvicorn(monkeypatch)
@@ -92,7 +96,7 @@ def test_the_served_app_runs_custom_orders_and_follow_ups_timed_jobs(
         )
 
     with TestClient(seen["app"]):
-        wait_for(lambda: len(completed()) == 9)
+        wait_for(lambda: len(completed()) == 10)
     assert completed() == {
         "etsy_receipts",
         "printify_orders",
@@ -103,6 +107,7 @@ def test_the_served_app_runs_custom_orders_and_follow_ups_timed_jobs(
         "retention",
         "follow_ups",
         "follow_up_replies",
+        PUSH_JOB,
     }
 
 

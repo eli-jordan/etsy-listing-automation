@@ -7,6 +7,7 @@ import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import { backupsOn, backupWarning } from "../test/backup";
 import { deferred } from "../test/helpers";
+import { type FakePush, installPush } from "../test/push";
 import { AppShell } from "./AppShell";
 import { FAST_POLL_MS, SLOW_POLL_MS } from "./backupStatus";
 
@@ -282,5 +283,33 @@ describe("AppShell backup warning", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("push in the shell", () => {
+  let push: FakePush | null = null;
+  afterEach(() => {
+    push?.uninstall();
+    push = null;
+  });
+
+  it("goes where a tapped notification opens, posted by the service worker", async () => {
+    push = installPush({ permission: "granted", subscribed: true });
+    renderAt("/");
+    await screen.findByText("dashboard content");
+    act(() => push?.message({ open: "/orders/4270000101" }));
+    expect(await screen.findByText("orders content")).toBeInTheDocument();
+  });
+
+  it("keeps the badge equal to the needs-you count", async () => {
+    push = installPush({ permission: "granted", subscribed: true });
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+      orders: [],
+      needs_you: 4,
+      synced_at: null,
+      extension_alert: null,
+    });
+    renderAt("/");
+    await waitFor(() => expect(push?.setAppBadge).toHaveBeenCalledWith(4));
   });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getShopLookups, type ShopLookups } from "../../api/shop";
+import { onRefresh } from "../../shell/refresh";
 import { policyKey, type Creatable } from "./shopFields";
 
 export interface Found {
@@ -68,9 +69,7 @@ export function useShopLookups() {
   useEffect(() => {
     inFlight.current = true;
     void getShopLookups().then(answered, failed).finally(settled);
-    const onFocus = () => void refresh();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    return onRefresh(refresh);
   }, [answered, failed, settled, refresh]);
 
   const dismiss = useCallback(

@@ -5,6 +5,7 @@ import {
   type OrderActionResult,
   type OrderPage,
 } from "../../api/orders";
+import { onRefresh } from "../../shell/refresh";
 import { announceOrdersChanged } from "./useOrderList";
 
 function message(error: unknown, fallback: string): string {
@@ -64,12 +65,11 @@ export function useOrderPage(receipt: number) {
       .catch((failure: unknown) => {
         if (live) setError(message(failure, `Order ${receipt} could not be loaded.`));
       });
-    const onFocus = () => void reload().catch(() => {});
-    window.addEventListener("focus", onFocus);
+    const stopRefreshing = onRefresh(() => reload().catch(() => {}));
     return () => {
       live = false;
       clearTimeout(retry);
-      window.removeEventListener("focus", onFocus);
+      stopRefreshing();
       close();
     };
   }, [receipt, reload]);

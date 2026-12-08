@@ -6,6 +6,7 @@ import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/b
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
+import { onRefresh } from "../shell/refresh";
 
 type Filter = "all" | BatchStatus;
 
@@ -243,11 +244,15 @@ function useBatchIndex() {
   const [error, setError] = useState("");
   useEffect(() => {
     let current = true;
-    listBatches()
-      .then((loaded) => current && setEntries(loaded))
-      .catch(() => current && setError("Batches could not be loaded."));
+    const load = () =>
+      listBatches()
+        .then((loaded) => current && setEntries(loaded))
+        .catch(() => current && setError("Batches could not be loaded."));
+    void load();
+    const stopRefreshing = onRefresh(load);
     return () => {
       current = false;
+      stopRefreshing();
     };
   }, []);
   return { entries, error };
