@@ -17,6 +17,7 @@ from etsy_listings.core.config.follow_ups import (
 )
 from etsy_listings.core.follow_ups.model import FollowUp, Reading
 from etsy_listings.core.follow_ups.replies import Reply
+from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS
 from etsy_listings.core.orders.presentation import NextAction, Tone
 
 Group = Literal["needs_you", "waiting", "done"]
@@ -66,8 +67,6 @@ _PLACES: Final[dict[Standing, tuple[Group, Tone]]] = {
     "no_reply": ("done", "neutral"),
     "no_delivery": ("done", "neutral"),
 }
-
-MAX_READ_ATTEMPTS: Final = 3
 
 SEND_LABELS: Final[dict[FollowUpKind, str]] = {
     "shipped": "Send shipped note",

@@ -2,8 +2,9 @@
 design, *Jobs*, *Idempotency*).
 
 The extension captures a buyer's messages into the receipt's conversation once each, by Etsy
-message id. New buyer messages on an order waiting on the buyer queue one classify run, and the
-reply stays unread until it ends. A reading, the classify run's or the seller's (*Not right?*),
+message id. New buyer messages on an order waiting on the buyer become reading turns, which the
+reading job sends into the order's thread (``receipts/readings``; ADR-0070), and the reply
+stays unread until one reads it. A reading, the agent's or the seller's (*Not right?*),
 applies the reply transition: approval approves the latest proof, changes queue an edit while
 the revision limits allow, a question waits on the seller, and a note is only logged. The
 conversation is append-only, so every reading is a new entry and the latest one is how the
@@ -14,9 +15,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Final, Literal, Protocol, get_args
+from typing import Final, Literal, Protocol
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field
 
 from etsy_listings.core.application.orders.messages import draft
 from etsy_listings.core.application.orders.proofs import PROOF_KINDS, SentMessage, record_sent
@@ -26,21 +27,16 @@ from etsy_listings.core.conversations.model import CustomRead, Message, aware
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.events import Classification, Warned
+from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import CustomPart, new_event
-from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs, output_text
+from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart, ReplyTurn
+from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 
 class ReplyRuns(Protocol):
-    """The design runs a reply asks for: one classify run to read new buyer messages, and the
-    edit a change request starts."""
-
-    def classify(self, receipt: int, *, messages: list[str], notes: str, at: datetime) -> str:
-        """Queue the classify run; its id."""
-        ...
+    """The design run a reply asks for: the edit a change request starts."""
 
     def edit(self, receipt: int, *, notes: str, at: datetime) -> None: ...
 
@@ -71,9 +67,10 @@ class Captured(BaseModel):
     """Message ids new to the order, in the order given."""
     duplicates: list[str]
     """Message ids the order already had: ignored."""
-    classify_run: str | None
+    classify_run: str | None = None
+    """Always ``None`` since reading turns replaced classify runs (ADR-0070); kept for the
+    installed extension, which reads this shape."""
     history_verified: bool | None = None
-    """The classify run the new buyer messages queued, if any."""
     attachments: list[WantedAttachment] = []
     """The buyer's attachments the app hasn't saved yet: the extension downloads each and
     posts it. One a download missed is asked for again at the next capture."""
@@ -95,13 +92,13 @@ def capture(
     workspace: Workspace,
     receipt: int,
     messages: list[CapturedMessage],
-    runs: ReplyRuns | None,
     *,
+    read: bool,
     at: datetime,
 ) -> Captured:
-    """Record the messages the conversation lacks, in the thread's order; new buyer messages on
-    an order waiting on the buyer queue one classify run that reads them together. With no
-    ``runs`` the messages are only recorded: another record reads the buyer's replies.
+    """Record the messages the conversation lacks, in the thread's order; with ``read``, new
+    buyer messages on an order waiting on the buyer become reading turns in the custom
+    vocabulary. Without it the messages are only recorded: the follow-up reads the replies.
 
     A new seller message that is the order's proof message, sent while the order could send a
     proof, is recorded as that proof's send, as ``/sent`` would have recorded it: a capture
@@ -120,15 +117,12 @@ def capture(
                 replies = []
                 continue
             conversations.append(receipt, message_entry(message, at))
-        order = store.require(receipt)
-        run = None
-        if replies and runs is not None and transitions.allows(order, "reply_classified"):
-            run = _classify(receipt, replies, runs, at=at)
+        if replies and read and transitions.allows(store.require(receipt), "reply_classified"):
+            _to_read(store, receipt, replies)
         missing = missing_attachments(conversations.load(receipt), OrderLog(store.events(receipt)))
         return Captured(
             recorded=[m.id for m in fresh],
             duplicates=[m.id for m in messages if before.known(m.id)],
-            classify_run=run,
             attachments=[WantedAttachment(message_id=m, url=url) for m, url in missing],
         )
 
@@ -173,67 +167,38 @@ def _fresh(messages: list[CapturedMessage], before: Conversation) -> list[Captur
     return [m for m in messages if not before.known(m.id) and firsts[m.id] is m]
 
 
-def _classify(
-    receipt: int, from_buyer: list[CapturedMessage], runs: ReplyRuns, *, at: datetime
-) -> str:
-    """One classify run reads the new buyer messages together."""
-    notes = "\n\n".join(m.text.strip() for m in from_buyer)
-    return runs.classify(receipt, messages=[m.id for m in from_buyer], notes=notes, at=at)
+def _to_read(store: OrderStore, receipt: int, from_buyer: list[CapturedMessage]) -> None:
+    order = store.require_order(receipt)
+    turns = [ReplyTurn(message_id=m.id, vocabulary="custom") for m in from_buyer]
+    store.save_order(order.model_copy(update={"replies": [*order.replies, *turns]}))
 
 
 _UNREAD: Final[frozenset[RunState]] = ACTIVE | {"blocked"}
 
 
 def unread(workspace: Workspace, receipt: int) -> bool:
-    """A buyer reply waits on its classify run (``blocked`` retries hourly), so nothing that
-    answers for the buyer (the reply clock) may act before it is read."""
-    return any(r.job == "classify" and r.state in _UNREAD for r in order_runs(workspace, receipt))
-
-
-@dataclass(frozen=True)
-class ClassifyEnded:
-    """A classify run that ran to an end, as design runs hand it over: what it read and what
-    it said."""
-
-    run: str
-    messages: list[str]
-    """The Etsy ids of the buyer messages it read."""
-    notes: str
-    """The buyer's words it was given."""
-    completed: bool
-    output: JsonValue
-    """What ``design finish`` said of the run: ``classification``, ``change_notes`` and
-    ``summary``."""
-    error: str | None
-
-
-def classify_ended(
-    workspace: Workspace, receipt: int, ended: ClassifyEnded, runs: ReplyRuns, *, at: datetime
-) -> None:
-    """The order waits on the buyer while its reply is read, so a classify run that fails
-    leaves it there with a warning instead of blocking it."""
-    classification = _classification(output_text(ended.output, "classification"))
-    if ended.completed and classification is not None:
-        reading = AgentReading(
-            messages=ended.messages,
-            classification=classification,
-            notes=output_text(ended.output, "change_notes") or ended.notes,
-            summary=output_text(ended.output, "summary"),
-        )
-        apply_reading(workspace, receipt, reading, runs, at=at)
-        return
-    detail = ended.error or "The run answered without a classification."
-    warning = Warned(
-        title="Couldn't read the buyer's message",
-        detail=f"{detail} Read it on the timeline and act on it from the Next card.",
-        run=ended.run,
+    """A buyer reply on an order waiting on the buyer is still being read (a turn not answered,
+    with attempts left), so nothing that answers for the buyer (the reply clock) may act
+    before it is read. A ``classify`` run left from before reading turns counts until the
+    reading job takes it over."""
+    order = OrderStore(workspace).load_order(receipt)
+    if order is None or order.custom is None:
+        return False
+    if any(r.job == "classify" and r.state in _UNREAD for r in order_runs(workspace, receipt)):
+        return True
+    if not transitions.allows(order.custom, "reply_classified"):
+        return False
+    conversation = ConversationStore(workspace).load(receipt)
+    return any(
+        turn.read_attempts < MAX_READ_ATTEMPTS
+        and conversation.custom_reading(turn.message_id) is None
+        for turn in order.turns("custom")
     )
-    OrderStore(workspace).append(receipt, new_event(warning, at))
 
 
 @dataclass(frozen=True)
 class AgentReading:
-    """A classify run's reading of the buyer messages it names by Etsy message id."""
+    """The reading turn's reading of the buyer messages it names by Etsy message id."""
 
     messages: list[str]
     classification: Classification
@@ -262,8 +227,7 @@ class Reading:
 
 
 def reading_of(conversation: Conversation, message_id: str) -> Reading | None:
-    """The latest custom reading of the message: the seller's last re-run, else the classify
-    run's."""
+    """The latest custom reading of the message: the seller's last re-run, else the agent's."""
     read = conversation.custom_reading(message_id)
     if read is None:
         return None
@@ -433,7 +397,7 @@ def _buyer_message(conversation: Conversation, receipt: int, message_id: str) ->
 class LatestReply:
     message: Message
     reading: Reading | None
-    """``None`` while the classify run reads it."""
+    """``None`` while a reading turn reads it."""
     answered: bool
     """The seller wrote after it."""
 
@@ -468,7 +432,3 @@ def change_request(conversation: Conversation) -> str:
         if (r := reading_of(conversation, m.message_id)) and r.classification == "changes"
     ]
     return asked[-1].text if asked else ""
-
-
-def _classification(value: str | None) -> Classification | None:
-    return next((c for c in get_args(Classification) if c == value), None)

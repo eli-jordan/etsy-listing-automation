@@ -21,8 +21,9 @@ from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, T
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.conversations import ConversationStore, Entry, FollowUpRead, Message
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, SentOrSkipped
-from etsy_listings.core.follow_ups.model import Item, ReadingThread
+from etsy_listings.core.follow_ups.model import Item
 from etsy_listings.core.orders import OrderStore, Parcel, transitions
+from etsy_listings.core.orders.runs import AgentThread, save_order_thread
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -386,9 +387,9 @@ def test_the_seller_can_prepare_a_review_request_while_waiting(
 def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
     client: TestClient, store: FollowUpStore
 ) -> None:
-    checked_in = _checked_in(store, _reply())
-    thread = ReadingThread(thread_id="t-1", link="http://t3/t-1")
-    store.save(checked_in.model_copy(update={"thread": thread}))
+    _checked_in(store, _reply())
+    thread = AgentThread(thread_id="t-1", link="http://t3/t-1")
+    save_order_thread(store.workspace, RECEIPT, thread)
 
     read = client.post(
         f"/api/follow-ups/{RECEIPT}/agent-reading",

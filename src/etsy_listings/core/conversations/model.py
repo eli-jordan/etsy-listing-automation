@@ -100,7 +100,7 @@ class _Read(_Entry):
 
 
 class CustomRead(_Read):
-    """A custom order's reading: the classify run's, or the seller's *Not right?*."""
+    """A custom order's reading: a reading turn's, or the seller's *Not right?*."""
 
     vocabulary: Literal["custom"] = "custom"
     value: CustomReading

@@ -28,7 +28,6 @@ from etsy_listings.core.application.orders.design_runs import (
     RunNotFinishableError,
     TurnEnd,
     TurnEndRefusedError,
-    request_classify,
     request_run,
 )
 from etsy_listings.core.application.orders.t3_project import (
@@ -42,6 +41,7 @@ from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitio
 from etsy_listings.core.orders.runs import (
     RunLogLine,
     load_run,
+    new_run,
     order_runs,
     order_thread,
     save_run,
@@ -327,83 +327,28 @@ def _waiting_on_the_buyer(workspace: Workspace, queue: DesignRuns) -> None:
     transitions.proof_sent(OrderStore(workspace), RECEIPT, at=NOW, settings=CustomDesignsSettings())
 
 
-def test_a_classify_turn_that_never_finishes_warns_at_its_time_limit_and_leaves_the_order(
+def test_a_classify_run_left_from_before_is_never_sent(
     workspace: Workspace, started: list[DesignRuns]
 ) -> None:
-    """The buyer's message is on the timeline either way; blocking the order would stop its
-    reply clock for a run that only reads."""
-    _design_runs(workspace.root, timeout_minutes=20)
-    clock = Clock()
+    """Reading turns read buyer replies now (ADR-0070): the reading job takes such a run over."""
     answers: dict[str, JobAnswer] = {
         "photo-check": _photo_ok(workspace),
         "generate": _saves_a_version(workspace),
-        "classify": lambda _run: turn_idle(),
-    }
-    queue = _queue(DesignAgent(workspace, answers), clock=clock)
-    started.append(queue)
-    _waiting_on_the_buyer(workspace, queue)
-
-    request_classify(workspace, RECEIPT, messages=["1"], notes="Looks great!", at=NOW)
-    queue.tick()
-    _until_sent(workspace)
-    for _ in range(100):  # a minute at a time, so the watch's deadline is running when it passes
-        clock.now += 60
-        if queue.wait(timeout=0.05):
-            break
-    assert queue.wait(timeout=10)
-
-    assert _status(workspace) == "proof_sent"
-    warnings = [e.payload for e in OrderStore(workspace).events(RECEIPT) if e.kind == "warning"]
-    assert warnings[-1]["title"] == "Couldn't read the buyer's message"
-    assert "20 minutes" in str(warnings[-1]["detail"])
-
-
-def test_a_classification_reaches_the_order_through_finish(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
-    answers: dict[str, JobAnswer] = {
-        "photo-check": _photo_ok(workspace),
-        "generate": _saves_a_version(workspace),
-        "classify": lambda _run: turn_finished(
-            {"summary": "Approves the proof.", "classification": "approval"}
-        ),
     }
     agent = DesignAgent(workspace, answers)
     queue = _queue(agent)
     started.append(queue)
     _waiting_on_the_buyer(workspace, queue)
+    sent = len(agent.sent)
+    left = new_run(workspace, RECEIPT, job="classify", notes="Approved!", at=NOW, messages=["1"])
 
-    request_classify(workspace, RECEIPT, messages=["1"], notes="Approved!", at=NOW)
     _run_until_idle(queue)
-
-    assert _status(workspace) == "approved"
-    assert [command for command, _ in agent.sent] == ["start", "send", "send"]
-
-
-def test_a_classify_run_t3_never_took_runs_again_at_blocked_retry(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
-    answers: dict[str, JobAnswer] = {
-        "photo-check": _photo_ok(workspace),
-        "generate": _saves_a_version(workspace),
-        "classify": lambda _run: turn_finished(
-            {"summary": "Approves the proof.", "classification": "approval"}
-        ),
-    }
-    agent = DesignAgent(workspace, answers)
-    queue = _queue(agent)
-    started.append(queue)
-    _waiting_on_the_buyer(workspace, queue)
-    agent.refuse = t3_refused()
-    request_classify(workspace, RECEIPT, messages=["1"], notes="Approved!", at=NOW)
-    _run_until_idle(queue)
-    assert _status(workspace) == "proof_sent"
-
-    agent.refuse = None
     queue.retry_blocked()
     _run_until_idle(queue)
 
-    assert _status(workspace) == "approved"
+    assert len(agent.sent) == sent
+    assert load_run(workspace, left.id).state == "queued"
+    assert _status(workspace) == "proof_sent"
 
 
 def test_a_turn_that_goes_idle_without_finish_keeps_its_run_open_and_says_so(
@@ -634,8 +579,6 @@ def test_finish_is_refused_for_an_ended_run_and_without_a_summary(
 
     with pytest.raises(TurnEndRefusedError):
         finish(workspace, record.id, TurnEnd(summary=" "))
-    with pytest.raises(TurnEndRefusedError):
-        finish(workspace, record.id, TurnEnd(summary="ok", classification="approval"))
     finish(workspace, record.id, TurnEnd(summary="Too dark.", photo_problem="Too dark."))
     with pytest.raises(RunNotFinishableError):
         finish(workspace, record.id, TurnEnd(summary="Again."))
@@ -729,31 +672,6 @@ def test_a_question_the_seller_answered_is_not_stopped(
 
     assert [run.state for run in order_runs(workspace, RECEIPT)] == ["asking"]
     assert _status(workspace) == "photo_check"
-
-
-def test_an_unanswered_classify_run_warns_instead_of_blocking(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
-    store = OrderStore(workspace)
-    wall = [NOW]
-    answers: dict[str, JobAnswer] = {
-        "photo-check": _photo_ok(workspace),
-        "generate": _saves_a_version(workspace),
-        "classify": lambda _run: turn_asking(),
-    }
-    queue = _queue(DesignAgent(workspace, answers, clock=lambda: wall[0]), wall=wall)
-    started.append(queue)
-    _waiting_on_the_buyer(workspace, queue)
-    request_classify(workspace, RECEIPT, messages=["m1"], notes="Can it be bigger?", at=NOW)
-    _run_until_idle(queue)
-
-    wall[0] = NOW + timedelta(hours=4)
-    queue.tick()
-
-    assert store.require(RECEIPT).status == "proof_sent"
-    warnings = [e.payload for e in store.events(RECEIPT) if e.kind == "warning"]
-    assert warnings[-1]["title"] == "Couldn't read the buyer's message"
-    assert "unanswered for 4 hours" in str(warnings[-1]["detail"])
 
 
 def test_the_queue_rewrites_a_run_only_under_its_order_s_lock(

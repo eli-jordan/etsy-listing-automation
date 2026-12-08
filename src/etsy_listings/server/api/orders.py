@@ -23,6 +23,7 @@ from etsy_listings.core.application.orders import (
     proofs,
     seller_actions,
 )
+from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import Phase, Receipt
 from etsy_listings.core.application.receipts.stages import (
@@ -74,7 +75,9 @@ from etsy_listings.server.api.media_files import serve_file
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     PickVersionRequest,
+    ReadingRequest,
     ReclassifyRequest,
+    RecordedReading,
     StartRunRequest,
 )
 from etsy_listings.server.api.sse import event_stream
@@ -310,10 +313,34 @@ def reclassify_message(
     """*Not right?* on a buyer message: re-runs the transition, not the agent. Once the order
     has moved past the reply, only the reading is corrected and the order stays."""
     workspace = app_state.workspace(request)
-    reading = buyer_replies.SellerReading(message=message, classification=body.classification)
-    runs = design_runs.QueuedReplyRuns(workspace)
-    buyer_replies.apply_reading(workspace, receipt, reading, runs, at=_now())
+    value = body.classification
+    readings.read_as_seller(workspace, receipt, "custom", value, message=message, at=_now())
     return _page(OrderStore(workspace), receipt)
+
+
+@router.post(
+    "/{receipt}/messages/{message}/reading",
+    responses=refusals(
+        {
+            404: "No such order, or no reply being read with that message id",
+            422: "Read already, or a value outside the reply's vocabulary",
+        }
+    ),
+)
+def record_reading(
+    request: Request, receipt: int, message: str, body: ReadingRequest
+) -> RecordedReading:
+    """``etsy-listings design reading``: a T3 Code turn's reading of the reply it named, in the
+    vocabulary the order's phase gave the reply (ADR-0070)."""
+    vocabulary = readings.record_reading(
+        app_state.workspace(request),
+        receipt,
+        message=message,
+        value=body.value,
+        note=body.note,
+        at=_now(),
+    )
+    return RecordedReading(vocabulary=vocabulary, value=body.value)
 
 
 @router.post(

@@ -34,7 +34,6 @@ from etsy_listings.core.orders.events import OrderPlaced
 from etsy_listings.core.orders.model import Item, Parcel, new_event
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.core.behaviour.test_receipt_timeline import NoRuns
 from tests.support.builders import FIXTURE_LISTING, edit_listing, set_etsy_shop_id, set_shop_id
 
 ETSY_SHOP = 67961328
@@ -122,7 +121,7 @@ def _hear(workspace: Workspace, receipt: int, message: str, text: str, at: datet
     said = reports.CapturedMessage.model_validate(
         {"id": message, "sender": "buyer", "text": text, "at": at}
     )
-    reports.record_captured(workspace, receipt, [said], NoRuns(), at=at)
+    reports.record_captured(workspace, receipt, [said], at=at)
 
 
 def _seed_regular(workspace: Workspace) -> None:

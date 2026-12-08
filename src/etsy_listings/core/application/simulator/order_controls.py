@@ -284,7 +284,7 @@ def _wait(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Wait | No
         hint = "Moves the order back in time so the check-in is due now."
         return _Wait("Skip the check-in delay", hint, at - now + _JUST_PAST)
     sent = check_in.sent_at
-    if sent is not None and now - sent <= REPLY_WAIT and not f.replies:
+    if sent is not None and now - sent <= REPLY_WAIT and not f.turns("follow_up"):
         hint = (
             f"Moves the order back {REPLY_WAIT.days} days past the check-in, "
             "so the buyer never replied."

@@ -47,7 +47,7 @@ def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry
         buyer=found.buyer_first_name
         or ("The buyer" if found.custom else f"Order #{found.receipt}"),
         thread_link=reply_thread_link(workspace, found),
-        replies=frozenset(t.message_id for t in found.follow_up.replies),
+        replies=frozenset(t.message_id for t in found.follow_up.turns("follow_up")),
         designs_deleted=found.order is not None and found.order.buyer_data_deleted_at is not None,
     )
     entries = [(event.at, event) for event in _order_entries(workspace, context)]
@@ -56,13 +56,11 @@ def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry
 
 
 def reply_thread_link(workspace: Workspace, found: Receipt) -> str | None:
-    """The T3 Code thread the follow-up reads replies in: its own, else the custom order's design
-    thread once it has replies to read."""
+    """The order's one T3 Code thread, which reads the replies to the check-in, once it has
+    some to read."""
     f = found.follow_up
-    if f.thread is not None:
-        return f.thread.link
-    design = order_thread(workspace, f.receipt) if found.custom and f.replies else None
-    return design.link if design else None
+    thread = order_thread(workspace, f.receipt) if f.turns("follow_up") else None
+    return thread.link if thread else None
 
 
 def _order_entries(workspace: Workspace, context: _Context) -> Iterator[TimelineEntry]:

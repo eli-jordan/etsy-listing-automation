@@ -271,6 +271,14 @@ def order_thread(workspace: Workspace, receipt: int) -> AgentThread | None:
     return _read_thread(folder) or adopted_thread(order_runs(workspace, receipt))
 
 
+def save_order_thread(workspace: Workspace, receipt: int, thread: AgentThread) -> None:
+    """The order's one thread, started by a job with no run (a reply's reading turn) or
+    carried over by the orders migration; under the order's lock, which the caller holds."""
+    folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(folder / THREAD_FILE, thread.model_dump(mode="json"))
+
+
 def listing_thread(workspace: Workspace, listing: str) -> AgentThread | None:
     """The thread the samples panel links to: the saved one, else the one it will adopt."""
     folder = workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR

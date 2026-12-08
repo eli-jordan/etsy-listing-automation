@@ -26,6 +26,7 @@ from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders.model import FollowUpPart, Order, Parcel, ReceiptFields
+from etsy_listings.core.orders.runs import AgentThread, order_thread, save_order_thread
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -156,6 +157,9 @@ class _Plan:
     order: Order
     order_existed: bool
     follow_up_existed: bool
+    thread: AgentThread | None = None
+    """The follow-up's reading thread, which becomes the order's one thread when it has
+    none (ADR-0070, *One way to read a buyer's reply*)."""
 
 
 def _plan(workspace: Workspace, receipt: int) -> _Plan:
@@ -164,14 +168,24 @@ def _plan(workspace: Workspace, receipt: int) -> _Plan:
     raw_order = _read(workspace, order_path)
     raw_follow_up = _read(workspace, follow_up_path)
     merged = _start(workspace, receipt, raw_order, order_path)
+    thread = None
     if raw_follow_up is not None:
+        thread = _reading_thread(raw_follow_up)
+        raw_follow_up = {k: v for k, v in raw_follow_up.items() if k != "thread"}
         merged = _with_follow_up(workspace, merged, raw_follow_up, follow_up_path)
     try:
         order = Order.model_validate(_with_tracking(merged))
     except ValidationError as exc:
         blamed = order_path if raw_order is not None else follow_up_path
         raise _UnconvertibleError(workspace, blamed, f"doesn't convert: {exc}") from exc
-    return _Plan(receipt, order, raw_order is not None, raw_follow_up is not None)
+    return _Plan(receipt, order, raw_order is not None, raw_follow_up is not None, thread)
+
+
+def _reading_thread(raw: _Raw) -> AgentThread | None:
+    thread = raw.get("thread")
+    if not isinstance(thread, dict) or not thread.get("thread_id"):
+        return None
+    return AgentThread(thread_id=str(thread["thread_id"]), link=thread.get("link"))
 
 
 def _start(workspace: Workspace, receipt: int, raw: _Raw | None, path: Path) -> _Raw:
@@ -281,6 +295,8 @@ def _apply(workspace: Workspace, plan: _Plan) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         store.log_facts(plan.order)
         write_json_atomic(path, plan.order.model_dump(mode="json", by_alias=True))
+        if plan.thread is not None and order_thread(workspace, plan.receipt) is None:
+            save_order_thread(workspace, plan.receipt, plan.thread)
         workspace.follow_up_file(plan.receipt).unlink(missing_ok=True)
 
 

@@ -24,7 +24,6 @@ from typing import Final
 from pydantic import BaseModel, JsonValue
 
 from etsy_listings.core.application.orders import (
-    buyer_replies,
     design_runs,
     design_sessions,
     samples,
@@ -38,6 +37,7 @@ from etsy_listings.core.application.orders.fulfilment import (
 )
 from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.application.orders.samples import ContextSample
+from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.conversations.store import ConversationStore
@@ -629,15 +629,14 @@ def reclassify(
     at: datetime | None = None,
 ) -> CustomPart:
     """``design reclassify``: from a seller session, the order page's *Not right?* on a buyer
-    message (named by its message id) the classify run misread; the transition runs again."""
+    message (named by its message id) the agent misread; the transition runs again."""
     at = at or datetime.now(UTC)
     store = OrderStore(workspace)
     with store.lock(receipt_of(run)):
         record = _session(store, run, at)
-    reading = buyer_replies.SellerReading(message=message, classification=classification)
-    runs = design_runs.QueuedReplyRuns(workspace)
-    buyer_replies.apply_reading(workspace, record.order_receipt, reading, runs, at=at)
-    return store.require(record.order_receipt)
+    receipt = record.order_receipt
+    readings.read_as_seller(workspace, receipt, "custom", classification, message=message, at=at)
+    return store.require(receipt)
 
 
 def _session(store: OrderStore, run: str, at: datetime) -> RunRecord:

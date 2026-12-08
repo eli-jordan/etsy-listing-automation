@@ -156,9 +156,9 @@ class Loop(CustomOrderApp):
             {
                 "photo-check": self._photo_check,
                 "generate": self._generate,
-                "classify": self._classify,
                 "edit": self._edit,
             },
+            reading=self._read,
         )
         clients.cli_host = self.agent.host(managed={(): self.upscaler})
         self.running_runs: list[dict[str, Any]] = []
@@ -245,12 +245,10 @@ class Loop(CustomOrderApp):
     def _edit(self, run: str) -> Turn:
         return self._version("Edited as asked", self.edits.pop(0))(run)
 
-    def _classify(self, _run: str) -> Turn:
-        output: dict[str, Any] = {"summary": "The buyer read the proof."}
-        output["classification"] = self.classification
-        if self.classification == "changes":
-            output["change_notes"] = CHANGES
-        return turn_finished(output)
+    def _read(self, _brief: str) -> tuple[str, str]:
+        """The reading turn's ``design reading``: for changes, the edit's notes."""
+        note = CHANGES if self.classification == "changes" else "The buyer read the proof."
+        return self.classification, note
 
     def version_file(self, version: str | None) -> bytes:
         return (self.workspace.order_dir(RECEIPT) / "versions" / f"{version}.png").read_bytes()
@@ -408,6 +406,7 @@ def _proofs(loop: Loop, refined: str) -> str:
         assert kept.getpixel((0, 0))[3] == 0
 
     loop.reply("13021991552", CHANGES)
+    loop.read_replies()
     loop.design_runs()
     assert loop.shown() == ("awaiting_review", "Review revision")
     revised = loop.store.require(RECEIPT).current_version
@@ -417,6 +416,7 @@ def _proofs(loop: Loop, refined: str) -> str:
     assert loop.sent("revised-proof", "13021990002")["proof"] == 2
     loop.classification = "approval"
     loop.reply("13021991553", "Perfect, thank you!")
+    loop.read_replies()
     loop.design_runs()
     order = loop.store.require(RECEIPT)
     assert (order.status, order.current_version, order.revisions_used) == ("approved", revised, 1)
@@ -554,10 +554,8 @@ def _assert_history(events: list[Event]) -> None:
         ("agent_run", ("generate", "completed", THREAD)),
         ("app", "Saved version v2 with nano-banana-2.1."),
         ("agent_run", ("edit", "completed", THREAD)),
-        ("agent_run", ("classify", "completed", THREAD)),
         ("app", "Saved version v3 with nano-banana-2.1."),
         ("agent_run", ("edit", "completed", THREAD)),
-        ("agent_run", ("classify", "completed", THREAD)),
         (
             "app",
             "The app upscaled and cut out the approved design; the print file passed its checks.",

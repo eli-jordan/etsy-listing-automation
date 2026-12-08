@@ -12,7 +12,8 @@ from typing import Any
 import pytest
 import yaml
 
-from etsy_listings.core.application.orders import deadlines
+from etsy_listings.core.application.orders import buyer_replies, deadlines
+from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import (
@@ -178,10 +179,28 @@ def test_a_reply_after_the_reminder_cancels_the_print_anyway(store: OrderStore) 
     assert [d["drafted"] for d in _drafts(store)] == ["reminder"]
 
 
+@pytest.mark.parametrize("attempts", [0, 1, 2])
+def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, attempts: int) -> None:
+    """The buyer replied in time; its reading turn is waiting, out in T3 Code, or sent again
+    (ADR-0070). The old proof mustn't print meanwhile."""
+    _send_proof(store)
+    said = CapturedMessage(id="m1", sender="buyer", text="please change the ears")
+    buyer_replies.capture(store.workspace, RECEIPT, [said], read=True, at=_after(47))
+    order = store.require_order(RECEIPT)
+    tried = order.with_turn("m1", lambda t: t.model_copy(update={"read_attempts": attempts}))
+    store.save_order(tried)
+
+    check_deadlines(store.workspace, now=_after(48))
+
+    assert store.require(RECEIPT).status == "proof_sent"
+    assert _drafts(store) == []
+
+
 @pytest.mark.parametrize("state", ["queued", "running", "asking", "blocked"])
-def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, state: Any) -> None:
-    """The buyer replied in time; the classify run that reads it is queued, working, waiting
-    on the seller, or blocked until T3 Code runs. The old proof mustn't print meanwhile."""
+def test_a_classify_run_left_from_before_holds_the_print_anyway(
+    store: OrderStore, state: Any
+) -> None:
+    """Until the reading job takes such a run over, its reply counts as still being read."""
     _send_proof(store)
     new_run(
         store.workspace,

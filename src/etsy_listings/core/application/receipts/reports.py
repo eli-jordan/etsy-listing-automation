@@ -1,7 +1,7 @@
 """What the extension reports from the buyer's Etsy conversation, taken to the receipt: every
 message goes into the receipt's conversation once, by Etsy message id, a sent message also
 settles the record whose kind it is, and only the record that owns the phase acts on a buyer's
-reply (the custom order classifies it, the follow-up reads it). In the follow-ups phase, a
+reply (each reads it in its own vocabulary: ``readings``). In the follow-ups phase, a
 seller message with no kind that reads alike an unsent follow-up's draft is that follow-up sent,
 wherever the seller sent it from."""
 
@@ -18,7 +18,6 @@ from etsy_listings.core.application.orders import buyer_replies, proofs
 from etsy_listings.core.application.orders.buyer_replies import (
     Captured,
     CapturedMessage,
-    ReplyRuns,
     message_entry,
 )
 from etsy_listings.core.application.orders.proofs import Sent, SentMessage
@@ -138,11 +137,10 @@ def _recognise_sends(
         follow_up_actions.mark_sent(workspace, found.receipt, kind, sent)
 
 
-def record_captured(  # noqa: PLR0913 -- the conversation as captured, and the runs a reply asks for
+def record_captured(  # noqa: PLR0913 -- the conversation as captured, and how it was read
     workspace: Workspace,
     receipt: int,
     messages: list[CapturedMessage],
-    runs: ReplyRuns,
     *,
     at: datetime,
     conversation_id: int | None = None,
@@ -153,7 +151,7 @@ def record_captured(  # noqa: PLR0913 -- the conversation as captured, and the r
     found = load(workspace, receipt)
     if found is None:
         return None
-    captured = _capture(workspace, found, messages, runs, at=at)
+    captured = _capture(workspace, found, messages, at=at)
     _recognise_sends(workspace, found, messages, captured, at=at)
     times = {m.id: aware(m.at) if m.at is not None else None for m in messages}
     observation = ThreadOrder(
@@ -182,14 +180,13 @@ def _capture(
     workspace: Workspace,
     found: Receipt,
     messages: list[CapturedMessage],
-    runs: ReplyRuns,
     *,
     at: datetime,
 ) -> Captured:
     if found.order is None:
         return _recorded(workspace, found.receipt, messages, at=at)
-    classifier = runs if found.phase == "custom" else None
-    return buyer_replies.capture(workspace, found.receipt, messages, classifier, at=at)
+    read = found.phase == "custom"
+    return buyer_replies.capture(workspace, found.receipt, messages, read=read, at=at)
 
 
 def _recorded(
@@ -202,4 +199,4 @@ def _recorded(
         written = store.append(receipt, *(message_entry(m, at) for m in messages))
     recorded = [e.message_id for e in written if isinstance(e, Message)]
     duplicates = [m.id for m in messages if before.known(m.id)]
-    return Captured(recorded=recorded, duplicates=duplicates, classify_run=None)
+    return Captured(recorded=recorded, duplicates=duplicates)

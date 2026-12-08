@@ -4,8 +4,8 @@ A sent proof sets the order's reply clock. When the stated reply time passes wit
 the order falls silent and a reminder is drafted for the seller to send; when the
 print-anyway time passes, the latest proof counts as approved and a printing notice is
 drafted. A classified reply clears the clock (``transitions.reply_classified``), which is
-how a reply before either cancels it; a reply still waiting on its classify run holds the
-clock, so a slow or blocked run can't let the order print over it. The job runs every ten
+how a reply before either cancels it; a reply still waiting on its reading turn holds the
+clock, so a slow turn can't let the order print over it. The job runs every ten
 minutes and may run twice: each step is a transition, refused once the order has moved on.
 """
 

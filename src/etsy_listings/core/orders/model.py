@@ -9,9 +9,10 @@ state in ``custom`` (``CustomPart``). ``Event`` is one line of ``events.jsonl``.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from datetime import datetime
 from html import unescape
-from typing import Final, Literal, get_args, overload
+from typing import Final, Literal, Self, get_args, overload
 
 from pydantic import (
     BaseModel,
@@ -203,23 +204,27 @@ class SentOrSkipped(_Frozen):
         return self.sent_at is not None or self.skipped is not None
 
 
+ReadingVocabulary = Literal["custom", "follow_up"]
+"""Which words a buyer reply is read in (ADR-0069): a custom order's before it ships
+(approval, changes, question, note), the follow-up's after (happy, unhappy, question,
+unclear)."""
+
+
+MAX_READ_ATTEMPTS: Final = 3
+"""Turns sent to read one reply before it waits on the seller, in either vocabulary."""
+
+
 class ReplyTurn(_Frozen):
-    """A buyer message after the check-in went out, by its id in the conversation, and the
-    T3 Code turns sent to read it."""
+    """A buyer message the app reads, by its id in the conversation, and the T3 Code turns
+    sent to read it (ADR-0070, *One way to read a buyer's reply*): a reply to a custom
+    order's proof, or to the follow-up's check-in."""
 
     message_id: str
+    vocabulary: ReadingVocabulary = "follow_up"
     read_attempts: int = 0
     read_error: str | None = None
     sent_at: datetime | None = None
     """When the reply went to a T3 Code thread to be read; the agent records its reading."""
-
-
-class ReadingThread(_Frozen):
-    """The T3 Code thread a regular order's replies are read in. A custom order's are read
-    in its own design thread."""
-
-    thread_id: str
-    link: str | None = None
 
 
 class Review(_Frozen):
@@ -230,13 +235,11 @@ class Review(_Frozen):
 
 class FollowUpPart(_Frozen):
     """The follow-ups' own state on an order (order follow-ups spec, *Model*): each message
-    sent or skipped, the replies being read and the review."""
+    sent or skipped and the review. The replies it reads are the order's (``replies``)."""
 
     messages: dict[FollowUpKind, SentOrSkipped] = {}
-    replies: list[ReplyTurn] = []
     review: Review | None = None
     review_request_queued_at: datetime | None = None
-    thread: ReadingThread | None = None
     handled_at: datetime | None = None
     """When the seller marked a reply that needed them as dealt with. Kept for orders marked
     before a reply that isn't happy closed the order by itself."""
@@ -267,6 +270,15 @@ class ReceiptFields(BaseModel):
     parcels: list[Parcel] = []
     delivered_at: datetime | None = None
     cancelled_at: datetime | None = None
+    replies: list[ReplyTurn] = []
+    """The buyer replies being read, in both vocabularies, in the order they came."""
+
+    def turns(self, vocabulary: ReadingVocabulary) -> list[ReplyTurn]:
+        return [turn for turn in self.replies if turn.vocabulary == vocabulary]
+
+    def with_turn(self, message_id: str, change: Callable[[ReplyTurn], ReplyTurn]) -> Self:
+        replies = [change(r) if r.message_id == message_id else r for r in self.replies]
+        return self.model_copy(update={"replies": replies})
 
 
 class Order(ReceiptFields):
@@ -286,6 +298,7 @@ class Order(ReceiptFields):
             return data
         if "follow_up" in data and data["follow_up"] is None:
             data = {k: v for k, v in data.items() if k != "follow_up"}
+        data = _turns_lifted(data)
         if isinstance(custom := data.get("custom"), dict):
             return {**data, "custom": {"receipt": data.get("receipt"), **custom}}
         return data
@@ -297,6 +310,16 @@ class Order(ReceiptFields):
         if custom is None:
             return None
         return custom.model_dump(mode=info.mode, by_alias=info.by_alias, exclude={"receipt"})
+
+
+def _turns_lifted(data: dict[str, object]) -> dict[str, object]:
+    """PR 3-5 kept the reply turns and the reading thread in the follow-up part: the turns are
+    the order's now, and the thread is the order's one thread (ADR-0070)."""
+    part = data.get("follow_up")
+    if not isinstance(part, dict) or not {"replies", "thread"} & part.keys():
+        return data
+    kept = {k: v for k, v in part.items() if k not in ("replies", "thread")}
+    return {"replies": part.get("replies") or [], **data, "follow_up": kept}
 
 
 class Event(_Frozen):

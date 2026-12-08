@@ -1147,8 +1147,8 @@ export interface paths {
     /**
      * Capture Messages
      * @description Messages read from the buyer's conversation, deduplicated by Etsy message id. The
-     *     custom order's log keeps them all; a new buyer reply is classified by a custom order
-     *     before it ships, and read by the follow-up after.
+     *     custom order's log keeps them all; a new buyer reply is read in the custom order's words
+     *     before it ships, and in the follow-up's after (ADR-0070).
      */
     post: operations["capture_messages_api_extension_messages_post"];
     delete?: never;
@@ -1334,7 +1334,8 @@ export interface paths {
     put?: never;
     /**
      * Agent Reading
-     * @description A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``.
+     * @description A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at
+     *     ``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).
      */
     post: operations["agent_reading_api_follow_ups__receipt__agent_reading_post"];
     delete?: never;
@@ -2528,6 +2529,27 @@ export interface paths {
      *     has moved past the reply, only the reading is corrected and the order stays.
      */
     post: operations["reclassify_message_api_orders__receipt__messages__message__classification_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/messages/{message}/reading": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record Reading
+     * @description ``etsy-listings design reading``: a T3 Code turn's reading of the reply it named, in the
+     *     vocabulary the order's phase gave the reply (ADR-0070).
+     */
+    post: operations["record_reading_api_orders__receipt__messages__message__reading_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4926,7 +4948,7 @@ export interface components {
        */
       attachments: components["schemas"]["WantedAttachment"][];
       /** Classify Run */
-      classify_run: string | null;
+      classify_run?: string | null;
       /** Duplicates */
       duplicates: string[];
       /** History Verified */
@@ -5676,16 +5698,6 @@ export interface components {
     DesignRunFinishRequest: {
       /** Asking */
       asking?: string | null;
-      /**
-       * Change Notes
-       * @description classify only, for changes: what to change, as the edit run's notes.
-       */
-      change_notes?: string | null;
-      /**
-       * Classification
-       * @description classify only: what the buyer's message is.
-       */
-      classification?: ("approval" | "changes" | "question" | "note") | null;
       /**
        * Photo Problem
        * @description photo-check only: the sentence the photo request quotes.
@@ -9112,6 +9124,21 @@ export interface components {
        */
       reading: "happy" | "unhappy" | "question" | "unclear";
     };
+    /** ReadingRequest */
+    ReadingRequest: {
+      /**
+       * Note
+       * @description Why, in a few words; for a custom order's changes, what the edit changes.
+       * @default
+       */
+      note: string;
+      /**
+       * Value
+       * @description Before shipping: approval, changes, question or note; after: happy, unhappy, question
+       *     or unclear.
+       */
+      value: string;
+    };
     /** ReclassifyRequest */
     ReclassifyRequest: {
       /**
@@ -9120,6 +9147,16 @@ export interface components {
        * @enum {string}
        */
       classification: "approval" | "changes" | "question" | "note";
+    };
+    /** RecordedReading */
+    RecordedReading: {
+      /** Value */
+      value: string;
+      /**
+       * Vocabulary
+       * @enum {string}
+       */
+      vocabulary: "custom" | "follow_up";
     };
     /**
      * Refusal
@@ -12634,7 +12671,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description No summary (or question), or a classification on a run that isn't classify */
+      /** @description No summary (or question) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -16271,6 +16308,51 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  record_reading_api_orders__receipt__messages__message__reading_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        message: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReadingRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RecordedReading"];
+        };
+      };
+      /** @description No such order, or no reply being read with that message id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Read already, or a value outside the reply's vocabulary */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

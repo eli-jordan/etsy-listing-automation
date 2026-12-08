@@ -243,8 +243,9 @@ def test_session_prints_the_seller_session_s_run(workspace: Workspace, run: str)
     assert load_run(workspace, opened).job == "session"
 
 
-def test_reply_reading_records_a_check_in_replys_reading(workspace: Workspace, run: str) -> None:
-    """The follow-ups' turn ends with it; ``run`` only points the CLI at this server."""
+def test_reading_records_a_check_in_replys_reading(workspace: Workspace, run: str) -> None:
+    """A reading turn ends with it, in the vocabulary of the reply's turn; ``reply-reading`` is
+    its old name for one release. ``run`` only points the CLI at this server."""
     store = FollowUpStore(workspace)
     store.save(
         FollowUp(
@@ -258,12 +259,13 @@ def test_reply_reading_records_a_check_in_replys_reading(workspace: Workspace, r
     said = Message(message_id="m1", sender="buyer", text="Love it", at=NOW, recorded_at=NOW)
     ConversationStore(workspace).append(RECEIPT, said)
 
-    result = _design(
-        "reply-reading", RECEIPT, "--message", "m1", "--reading", "happy", "--note", "loves it"
-    )
+    wrong = _design("reading", RECEIPT, "m1", "approval")
+    result = _design("reading", RECEIPT, "m1", "happy", "--note", "loves it")
     again = _design("reply-reading", RECEIPT, "--message", "m1", "--reading", "unhappy")
 
+    assert wrong.exit_code == 1
+    assert "happy, unhappy, question, unclear" in wrong.output
     assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["due"] == "review-request"
+    assert json.loads(result.output) == {"vocabulary": "follow_up", "value": "happy"}
     assert again.exit_code == 1
     assert "already read" in again.output

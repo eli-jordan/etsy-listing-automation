@@ -29,7 +29,7 @@ class Reply:
 
 def replies(f: FollowUp, conversation: Conversation) -> list[Reply]:
     """Oldest first; a pointer whose message the conversation lacks is left out."""
-    found = [r for turn in f.replies if (r := _reply(turn, conversation)) is not None]
+    found = [r for turn in f.turns("follow_up") if (r := _reply(turn, conversation))]
     if conversation.thread_order is None:
         return found
     by_id = {reply.message_id: reply for reply in found}

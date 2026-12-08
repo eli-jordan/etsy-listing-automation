@@ -14,11 +14,11 @@ from pydantic import BaseModel
 from etsy_listings.core.application import message_files
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.messages import draft, preview, product_name
-from etsy_listings.core.application.follow_ups.reading_turns import record_reading
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.application.message_files import MessageFile
+from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.application.receipts.stages import Stage, follow_up_stages
@@ -320,18 +320,20 @@ def unskip(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRo
 def read_as(request: Request, receipt: int, body: ReadingBody) -> FollowUpRow:
     """The seller's reading of the buyer's reply: *happy* queues the review request, and any
     other closes the order."""
-    actions.read_as(app_state.workspace(request), receipt, body.reading, at=_now())
+    workspace = app_state.workspace(request)
+    readings.read_as_seller(workspace, receipt, "follow_up", body.reading, message=None, at=_now())
     return _detail(request, receipt)
 
 
 @router.post("/{receipt}/agent-reading", responses=refusals(_REFUSED))
 def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> FollowUpRow:
-    """A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``."""
-    record_reading(
+    """A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at
+    ``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070)."""
+    readings.record_reading(
         app_state.workspace(request),
         receipt,
         message=body.message_id,
-        reading=body.reading,
+        value=body.reading,
         note=body.note,
         at=_now(),
     )

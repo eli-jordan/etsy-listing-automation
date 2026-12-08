@@ -6,7 +6,6 @@ Every case runs on a temp workspace's real stores."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -417,7 +416,7 @@ def test_a_follow_up_sent_from_the_phone_is_recognised_when_the_thread_is_read(
         id="e2", sender="seller", text=_drafted(workspace, "delivered"), at=sent_at
     )
 
-    reports.record_captured(workspace, RECEIPT, [said], RecordedRuns(), at=NOW)
+    reports.record_captured(workspace, RECEIPT, [said], at=NOW)
 
     check_in = FollowUpStore(workspace).require(RECEIPT).message("delivered")
     assert (check_in.sent_at, check_in.message_id) == (sent_at, "e2")
@@ -436,7 +435,6 @@ def test_a_message_already_marked_sent_by_hand_is_not_sent_twice(
         workspace,
         RECEIPT,
         [CapturedMessage(id="e3", sender="seller", text=words, at=NOW)],
-        RecordedRuns(),
         at=NOW,
     )
 
@@ -445,48 +443,29 @@ def test_a_message_already_marked_sent_by_hand_is_not_sent_twice(
 
 
 def test_nothing_is_reported_for_a_receipt_with_no_record(workspace: Workspace) -> None:
-    runs = RecordedRuns()
-
     assert reports.record_sent(workspace, _sent("shipped"), now=NOW) is None
-    assert reports.record_captured(workspace, RECEIPT, [], runs, at=NOW) is None
-
-
-@dataclass
-class RecordedRuns:
-    """The classify runs a capture asked for."""
-
-    asked: list[str] = field(default_factory=list)
-
-    def classify(self, receipt: int, *, messages: list[str], notes: str, at: datetime) -> str:
-        self.asked.append(notes)
-        return f"{receipt}-9"
-
-    def edit(self, receipt: int, *, notes: str, at: datetime) -> None:
-        raise AssertionError("a capture never asks for an edit")
+    assert reports.record_captured(workspace, RECEIPT, [], at=NOW) is None
 
 
 def _reply(message_id: str = "m9", text: str = "Love it!") -> CapturedMessage:
     return CapturedMessage(id=message_id, sender="buyer", text=text, at=NOW)
 
 
-def test_before_shipping_the_custom_order_classifies_the_reply_and_the_follow_up_ignores_it(
+def test_before_shipping_the_custom_order_reads_the_reply_and_the_follow_up_ignores_it(
     workspace: Workspace,
 ) -> None:
     orders = _proof_sent(workspace)
     _checked_in(workspace)
-    runs = RecordedRuns()
 
-    captured = reports.record_captured(
-        workspace, RECEIPT, [_reply()], runs, at=NOW, conversation_id=77
-    )
+    captured = reports.record_captured(workspace, RECEIPT, [_reply()], at=NOW, conversation_id=77)
 
     assert captured is not None
-    assert (captured.recorded, captured.classify_run) == (["m9"], f"{RECEIPT}-9")
-    assert runs.asked == ["Love it!"]
+    assert (captured.recorded, captured.classify_run) == (["m9"], None)
     assert _conversation(workspace).known("m9")
     assert not [e for e in orders.events(RECEIPT) if "Love it!" in e.model_dump_json()]
     followed = FollowUpStore(workspace).require(RECEIPT)
-    assert (followed.replies, followed.conversation_id) == ([], 77)
+    assert (followed.turns("follow_up"), followed.conversation_id) == ([], 77)
+    assert followed.turns("custom") == [ReplyTurn(message_id="m9", vocabulary="custom")]
 
 
 def test_after_shipping_the_follow_up_reads_the_reply_the_conversation_keeps_once(
@@ -494,14 +473,13 @@ def test_after_shipping_the_follow_up_reads_the_reply_the_conversation_keeps_onc
 ) -> None:
     orders = _shipped(workspace)
     _checked_in(workspace)
-    runs = RecordedRuns()
 
-    captured = reports.record_captured(workspace, RECEIPT, [_reply(), _reply()], runs, at=NOW)
-    again = reports.record_captured(workspace, RECEIPT, [_reply()], runs, at=NOW)
+    captured = reports.record_captured(workspace, RECEIPT, [_reply(), _reply()], at=NOW)
+    again = reports.record_captured(workspace, RECEIPT, [_reply()], at=NOW)
 
     assert captured is not None
     assert again is not None
-    assert (captured.recorded, captured.classify_run, runs.asked) == (["m9"], None, [])
+    assert (captured.recorded, captured.classify_run) == (["m9"], None)
     assert (again.recorded, again.duplicates) == ([], ["m9"])
     assert [m.message_id for m in _conversation(workspace).messages()] == ["m9"]
     assert not [e for e in orders.events(RECEIPT) if "Love it!" in e.model_dump_json()]
@@ -511,7 +489,7 @@ def test_after_shipping_the_follow_up_reads_the_reply_the_conversation_keeps_onc
 def test_a_regular_orders_reply_is_recorded_by_its_follow_up(workspace: Workspace) -> None:
     _checked_in(workspace)
 
-    captured = reports.record_captured(workspace, RECEIPT, [_reply()], RecordedRuns(), at=NOW)
+    captured = reports.record_captured(workspace, RECEIPT, [_reply()], at=NOW)
 
     assert captured is not None
     assert (captured.recorded, captured.duplicates, captured.classify_run) == (["m9"], [], None)
@@ -527,7 +505,7 @@ def test_a_sent_check_in_captured_later_is_one_message_neither_record_holds(
     reports.record_sent(workspace, _sent(FOLLOW_UP_KIND, "e7"), now=NOW)
     seen = CapturedMessage(id="e7", sender="seller", text="Hi Lena", at=NOW)
 
-    captured = reports.record_captured(workspace, RECEIPT, [seen], RecordedRuns(), at=NOW)
+    captured = reports.record_captured(workspace, RECEIPT, [seen], at=NOW)
 
     assert captured is not None
     assert (captured.recorded, captured.duplicates) == ([], ["e7"])

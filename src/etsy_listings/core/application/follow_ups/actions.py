@@ -6,10 +6,10 @@ from datetime import datetime
 from functools import partial
 
 from etsy_listings.core.config.follow_ups import FollowUpKind
-from etsy_listings.core.conversations.model import FollowUpRead, Sent
+from etsy_listings.core.conversations.model import Sent
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import RefusedError
-from etsy_listings.core.follow_ups.model import FollowUp, Reading, SentOrSkipped
+from etsy_listings.core.follow_ups.model import FollowUp, SentOrSkipped
 from etsy_listings.core.follow_ups.progress import progress
 from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.follow_ups.store import FollowUpStore
@@ -83,23 +83,3 @@ def _unskip(f: FollowUp, *, kind: FollowUpKind) -> FollowUp:
     if f.message(kind).skipped != "seller":
         return f
     return f.with_message(kind, SentOrSkipped())
-
-
-def read_as(workspace: Workspace, receipt: int, reading: Reading, *, at: datetime) -> FollowUp:
-    """The seller's reading of the latest reply, over the AI's."""
-    store = FollowUpStore(workspace)
-    conversations = ConversationStore(workspace)
-    with store.lock(receipt):
-        f = store.require(receipt)
-        said = replies(f, conversations.load(receipt))
-        if not said:
-            raise FollowUpRefusedError("The buyer hasn't replied yet.")
-        latest = said[-1].message_id
-        read = FollowUpRead(at=at, recorded_at=at, messages=[latest], by="seller", value=reading)
-        conversations.append(receipt, read)
-        return store.update(receipt, partial(_read_as, message_id=latest))
-
-
-def _read_as(f: FollowUp, *, message_id: str) -> FollowUp:
-    cleared = f.with_turn(message_id, lambda t: t.model_copy(update={"read_error": None}))
-    return cleared.model_copy(update={"handled_at": None})

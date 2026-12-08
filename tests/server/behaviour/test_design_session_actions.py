@@ -15,7 +15,7 @@ from PIL import Image, ImageDraw
 from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.agent_api import open_session
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
-from etsy_listings.core.application.orders.design_runs import QueuedReplyRuns, request_run
+from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import order_runs
@@ -150,7 +150,7 @@ def test_a_session_reads_a_buyer_message_again(
 ) -> None:
     _proof_sent(store)
     said = CapturedMessage(id="1302", sender="buyer", text="Love it!")
-    buyer_replies.capture(workspace, RECEIPT, [said], QueuedReplyRuns(workspace), at=_now())
+    buyer_replies.capture(workspace, RECEIPT, [said], read=True, at=_now())
     read = client.post(
         f"/api/design-runs/{_session(workspace)}/reclassify",
         json={"message": "1302", "classification": "approval"},

@@ -7,8 +7,8 @@ from typing import Final
 
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.dependencies import ClientFactories
-from etsy_listings.core.application.follow_ups.reading_turns import send_replies
 from etsy_listings.core.application.follow_ups.sync import SyncSources, sync_follow_ups
+from etsy_listings.core.application.receipts.readings import send_readings
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.workspace.workspace import Workspace
@@ -34,8 +34,9 @@ def follow_up_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[Time
         sync_follow_ups(workspace, sources, now=datetime.now(UTC))
 
     def replies() -> None:
-        """Buyer replies to the delivered check-in, sent to T3 Code to be read."""
-        send_replies(workspace, threads, now=datetime.now(UTC))
+        """Every unread buyer reply, a custom order's or a follow-up's, sent to the order's
+        T3 Code thread to be read (ADR-0070)."""
+        send_readings(workspace, threads, now=datetime.now(UTC))
 
     return (
         TimedJob(FOLLOW_UPS_JOB, timedelta(hours=1), sync, label="Checking orders for follow-ups"),

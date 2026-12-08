@@ -242,7 +242,8 @@ def test_context_gives_the_run_its_order_listing_budget_and_paths(
 def test_a_run_that_makes_no_designs_adds_no_version_or_print_file(
     workspace: Workspace, client: TestClient, job: Any
 ) -> None:
-    """A classify run reads the buyer's own words: they mustn't reach the order as a design."""
+    """A classify run left from before reading turns read the buyer's own words: they mustn't
+    reach the order as a design."""
     run = new_run(workspace, RECEIPT, job=job, notes="", at=NOW, state="running")
     image = {"image": ("design.png", key_design(), "image/png")}
 
@@ -455,15 +456,11 @@ def test_finish_asking_waits_on_the_seller(workspace: Workspace, client: TestCli
     assert (asked.state, asked.summary) == ("asking", "Which dog is Maple?")
 
 
-def test_finish_needs_a_summary_and_a_known_classification(
-    workspace: Workspace, client: TestClient
-) -> None:
+def test_finish_needs_a_summary(workspace: Workspace, client: TestClient) -> None:
     run = _run(workspace)
     base = f"/api/design-runs/{run.id}/finish"
 
     assert client.post(base, json={}).status_code == 422
-    assert client.post(base, json={"summary": "x", "classification": "maybe"}).status_code == 422
-    assert client.post(base, json={"summary": "x", "classification": "note"}).status_code == 422
 
 
 def test_session_opens_a_seller_session_and_answers_its_run(

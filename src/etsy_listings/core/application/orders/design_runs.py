@@ -32,7 +32,7 @@ from typing import Final
 from pydantic import JsonValue
 
 from etsy_listings.core.ai.models import Deadline
-from etsy_listings.core.application.orders import buyer_replies, design_sessions, samples
+from etsy_listings.core.application.orders import design_sessions, samples
 from etsy_listings.core.application.orders.run_budgets import allowed_models, run_budget
 from etsy_listings.core.application.orders.t3_project import run_host_words
 from etsy_listings.core.clients.t3 import Activity, T3Client, ThreadRun, ThreadStart
@@ -85,7 +85,6 @@ logger = logging.getLogger(__name__)
 _JOB_FOR: Final[dict[Status, RunJob]] = {"photo_check": "photo-check", "generating": "generate"}
 """An order in one of these with no run in hand gets this job."""
 _RUNS_IN: Final[dict[RunJob, Status]] = {
-    # classify leaves the status as it is: it is wanted while ``reply_classified`` may move it.
     "photo-check": "photo_check",
     "generate": "generating",
     "edit": "generating",
@@ -148,19 +147,7 @@ def _chosen_models(workspace: Workspace, order: CustomPart, models: list[str] | 
     return [m for m in allowed if m in models]
 
 
-def request_classify(
-    workspace: Workspace, receipt: int, *, messages: list[str], notes: str, at: datetime
-) -> RunRecord:
-    """Queue a classify run for buyer messages the extension captured: the skill reads the
-    buyer's words in the brief's Notes beside the proofs they saw (``order.proofs_sent``).
-    The order's status stays; the run's end applies the classification."""
-    store = OrderStore(workspace)
-    with store.lock(receipt):
-        transitions.require(store.require(receipt), "reply_classified", trigger="classify")
-        return _queue_run(store, receipt, job="classify", notes=notes, at=at, messages=messages)
-
-
-def _queue_run(  # noqa: PLR0913 -- the run's job, notes, budget and messages
+def _queue_run(  # noqa: PLR0913 -- the run's job, notes and budget
     store: OrderStore,
     receipt: int,
     *,
@@ -169,7 +156,6 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes, budget and messages
     at: datetime,
     budget: DesignBudgetSettings | None = None,
     models: list[str] | None = None,
-    messages: list[str] | None = None,
     words: str = "",
 ) -> RunRecord:
     order = store.require(receipt)
@@ -180,7 +166,6 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes, budget and messages
         job=job,
         notes=notes,
         at=at,
-        messages=messages,
         caps=RunCaps.of(planned),
     )
     folder = run_dir(store.workspace, record)
@@ -264,9 +249,10 @@ def request_print_file(workspace: Workspace, receipt: int, *, at: datetime) -> R
 
 def _wanted(record: RunRecord, order: CustomPart) -> bool:
     """Whether the run's job is still wanted. A run whose first version moved its order on to
-    ``awaiting_review`` carries on; a ``print-file`` job, once sent, is left to finish."""
+    ``awaiting_review`` carries on; a ``print-file`` job, once sent, is left to finish. A
+    ``classify`` run left from before reading turns is the reading job's to take over."""
     if record.job == "classify":
-        return transitions.allows(order, "reply_classified")
+        return True
     if record.job == "print-file":
         return record.state != "queued" or transitions.blocked_on(order) == "print_file"
     step = _RUNS_IN.get(record.job)
@@ -292,8 +278,8 @@ def _brief(record: RunRecord, words: str = "") -> str:
 
 
 def _notes(notes: str) -> str:
-    """Last, and quoted line by line: a classify run's notes are the buyer's own words, which
-    must read as the message, not as more of the brief (a ``Run:`` line of their own)."""
+    """Last, and quoted line by line: a change request's notes can be the buyer's own words,
+    which must read as the message, not as more of the brief (a ``Run:`` line of their own)."""
     lines = notes.strip().splitlines()
     if not lines:
         return "Notes: none\n"
@@ -382,22 +368,14 @@ class DesignRuns:
         at = self._clock()
         with self._lock:
             for order in self._store.all():
-                self._requeue_classify(order.receipt)
                 if transitions.blocked_on(order) == "t3_not_running":
                     retry(self._workspace, order.receipt, at=at)
             self._fill()
 
-    def _requeue_classify(self, receipt: int) -> None:
-        """A classify run T3 Code never took leaves its order as it was, so it is retried on
-        its own."""
-        for record in order_runs(self._workspace, receipt):
-            if record.job == "classify" and record.state == "blocked":
-                update_run(self._workspace, record.id, _requeued)
-
     def _stop_unanswered(self) -> None:
         """A run that stopped to ask and has waited longer than the limit for the seller's
-        answer ends as timed out, so its order is blocked with Retry (or, for a classify run,
-        warned about) rather than left waiting on nobody. ``t3`` cannot stop its thread."""
+        answer ends as timed out, so its order is blocked with Retry rather than left waiting
+        on nobody. ``t3`` cannot stop its thread."""
         now = self._clock()
         orders = [r for o in self._store.all() for r in order_runs(self._workspace, o.receipt)]
         for record in [*orders, *all_listing_runs(self._workspace)]:
@@ -426,7 +404,8 @@ class DesignRuns:
         tended = [r for order in self._store.all() for r in self._tend(order)]
         tended += self._tend_samples()
         self._watch_again(tended, settings)
-        queued = [r for r in tended if r.state == "queued"]
+        # A classify run left from before reading turns is never sent (ADR-0070).
+        queued = [r for r in tended if r.state == "queued" and r.job != "classify"]
         for record in sorted(queued, key=lambda r: (r.queued_at, r.receipt or 0, r.id)):
             if len(self._running) >= settings.max_concurrent:
                 return
@@ -435,6 +414,8 @@ class DesignRuns:
     def _watch_again(self, tended: list[RunRecord], settings: DesignRunSettings) -> None:
         """Runs a previous server sent and left ``running``: watched again, not sent twice."""
         for record in tended:
+            if record.job == "classify":
+                continue
             if record.state == "running" and record.sent_at and record.id not in self._running:
                 logger.info("design run %s was sent before a restart; watched again", record.id)
                 self._spawn(record, settings, send=False)
@@ -722,12 +703,6 @@ def _unanswered(record: RunRecord, now: datetime) -> bool:
     )
 
 
-def _requeued(record: RunRecord) -> RunRecord:
-    if record.state != "blocked":
-        return record
-    return record.model_copy(update={"state": "queued", "ended_at": None})
-
-
 def _requeued_from_running(record: RunRecord) -> RunRecord:
     if record.state != "running":
         return record
@@ -742,8 +717,6 @@ class TurnEnd:
     summary: str | None = None
     spend: float | None = None
     photo_problem: str | None = None
-    classification: str | None = None
-    change_notes: str | None = None
     asking: str | None = None
 
 
@@ -761,8 +734,6 @@ def finish_turn(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime) 
         "summary": (said.summary or "").strip(),
         "spend": ledger_spend(workspace, run) if said.spend is None else said.spend,
         "photo_problem": said.photo_problem,
-        "classification": said.classification,
-        "change_notes": said.change_notes,
     }
     result = ThreadRun("completed", output={k: v for k, v in output.items() if v is not None})
     if is_samples_run(run):
@@ -793,8 +764,6 @@ def _check_turn_end(record: RunRecord, said: TurnEnd) -> None:
         return
     if not (said.summary or "").strip():
         raise TurnEndRefusedError("finish needs a --summary for the timeline")
-    if said.classification is not None and record.job != "classify":
-        raise TurnEndRefusedError(f"--classification is for a classify run, not {record.job}")
 
 
 def _ask(workspace: Workspace, run: str, question: str, at: datetime) -> RunRecord:
@@ -878,11 +847,11 @@ def _end_run(
 
 def _apply(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
     receipt = record.order_receipt
-    if record.job == "classify":
-        _apply_classify(store, record, result, at)
-    elif record.job == "print-file":
+    if record.job in ("classify", "print-file"):
+        # A classify run left from before reading turns moves nothing: the reading job reads
+        # its messages. The order stays blocked on its print file until a supplied one passes.
         return  # the order stays blocked on its print file until a supplied one passes
-    elif result.outcome == "completed":
+    if result.outcome == "completed":
         _apply_completed(store, record, result, at)
     elif result.outcome == "not_running":
         detail = result.error or "T3 Code isn't running."
@@ -925,31 +894,11 @@ def _apply_photo_check(
     transitions.photo_checked(store, receipt, problem=problem, at=at)
 
 
-def _apply_classify(store: OrderStore, record: RunRecord, result: ThreadRun, at: datetime) -> None:
-    """A classify run T3 Code never started waits for ``blocked_retry``; any other end is the
-    reply's to apply."""
-    if result.outcome == "not_running":
-        return
-    ended = buyer_replies.ClassifyEnded(
-        run=record.id,
-        messages=list(record.messages),
-        notes=record.notes,
-        completed=result.outcome == "completed",
-        output=result.output,
-        error=result.error,
-    )
-    runs = QueuedReplyRuns(store.workspace)
-    buyer_replies.classify_ended(store.workspace, record.order_receipt, ended, runs, at=at)
-
-
 @dataclass(frozen=True)
 class QueuedReplyRuns:
-    """A buyer reply's runs, through this queue: the ``design_runs`` job starts them."""
+    """A buyer reply's edit run, through this queue: the ``design_runs`` job starts it."""
 
     workspace: Workspace
-
-    def classify(self, receipt: int, *, messages: list[str], notes: str, at: datetime) -> str:
-        return request_classify(self.workspace, receipt, messages=messages, notes=notes, at=at).id
 
     def edit(self, receipt: int, *, notes: str, at: datetime) -> None:
         request_run(self.workspace, receipt, job="edit", notes=notes, at=at)

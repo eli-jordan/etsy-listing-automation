@@ -21,6 +21,7 @@ from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders import OrderStore, Parcel
 from etsy_listings.core.orders.events import FollowUpFact
+from etsy_listings.core.orders.runs import AgentThread, order_thread
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import old_records as old
@@ -54,6 +55,7 @@ def _old_workspace(workspace: Workspace) -> None:
             parcels=[{"number": "1Z9", "carrier": "UPS", "url": None}],
             messages={"shipped": {"sent_at": AT.isoformat(), "message_id": "e1", "skipped": None}},
             replies=[{"message_id": "m1", "read_attempts": 1, "read_error": None, "sent_at": None}],
+            thread={"thread_id": "t-9", "link": "http://t3/t-9"},
         ),
     )
     old.write_order(workspace, old.custom_order(BEFORE_SHIPPING, AT, status="proof_sent"))
@@ -128,22 +130,29 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
         "messages": {
             "shipped": {"sent_at": "2026-11-20T09:00:00Z", "message_id": "e1", "skipped": None}
         },
-        "replies": [{"message_id": "m1", "read_attempts": 1, "read_error": None, "sent_at": None}],
         "review": None,
         "review_request_queued_at": None,
-        "thread": None,
         "handled_at": None,
     }
+    assert regular["replies"] == [
+        {
+            "message_id": "m1",
+            "vocabulary": "follow_up",
+            "read_attempts": 1,
+            "read_error": None,
+            "sent_at": None,
+        }
+    ]
+    assert order_thread(workspace, REGULAR) == AgentThread(thread_id="t-9", link="http://t3/t-9")
 
     before_shipping = _written(workspace, BEFORE_SHIPPING)
     assert before_shipping["follow_up"] == {
         "messages": {},
-        "replies": [],
         "review": None,
         "review_request_queued_at": None,
-        "thread": None,
         "handled_at": None,
     }
+    assert before_shipping["replies"] == []
     custom = before_shipping["custom"]
     assert isinstance(custom, dict)
     assert (custom["status"], custom["listing"], custom["answers"]) == (

@@ -10,8 +10,6 @@ follow-up points into by Etsy message id.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from pydantic import ConfigDict, Field
 
 from etsy_listings.core.config.follow_ups import FollowUpKind
@@ -20,7 +18,6 @@ from etsy_listings.core.orders.model import (
     FollowUpPart,
     Item,
     Parcel,
-    ReadingThread,
     ReceiptFields,
     ReplyTurn,
     Review,
@@ -38,7 +35,6 @@ __all__ = [
     "Item",
     "Parcel",
     "Reading",
-    "ReadingThread",
     "ReplyTurn",
     "Review",
     "SentOrSkipped",
@@ -56,10 +52,6 @@ class FollowUp(ReceiptFields, FollowUpPart):
 
     def with_message(self, kind: FollowUpKind, state: SentOrSkipped) -> FollowUp:
         return self.model_copy(update={"messages": {**self.messages, kind: state}})
-
-    def with_turn(self, message_id: str, change: Callable[[ReplyTurn], ReplyTurn]) -> FollowUp:
-        replies = [change(r) if r.message_id == message_id else r for r in self.replies]
-        return self.model_copy(update={"replies": replies})
 
     @property
     def transaction_ids(self) -> frozenset[int]:

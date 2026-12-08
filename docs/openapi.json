@@ -2870,8 +2870,7 @@
         },
         "required": [
           "recorded",
-          "duplicates",
-          "classify_run"
+          "duplicates"
         ],
         "title": "Captured",
         "type": "object"
@@ -4495,36 +4494,6 @@
               }
             ],
             "title": "Asking"
-          },
-          "change_notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "classify only, for changes: what to change, as the edit run's notes.",
-            "title": "Change Notes"
-          },
-          "classification": {
-            "anyOf": [
-              {
-                "enum": [
-                  "approval",
-                  "changes",
-                  "question",
-                  "note"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "classify only: what the buyer's message is.",
-            "title": "Classification"
           },
           "photo_problem": {
             "anyOf": [
@@ -12732,6 +12701,27 @@
         "title": "ReadingBody",
         "type": "object"
       },
+      "ReadingRequest": {
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "Why, in a few words; for a custom order's changes, what the edit changes.",
+            "title": "Note",
+            "type": "string"
+          },
+          "value": {
+            "description": "Before shipping: approval, changes, question or note; after: happy, unhappy, question\nor unclear.",
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "ReadingRequest",
+        "type": "object"
+      },
       "ReclassifyRequest": {
         "properties": {
           "classification": {
@@ -12750,6 +12740,28 @@
           "classification"
         ],
         "title": "ReclassifyRequest",
+        "type": "object"
+      },
+      "RecordedReading": {
+        "properties": {
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "vocabulary": {
+            "enum": [
+              "custom",
+              "follow_up"
+            ],
+            "title": "Vocabulary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vocabulary",
+          "value"
+        ],
+        "title": "RecordedReading",
         "type": "object"
       },
       "Refusal": {
@@ -19230,7 +19242,7 @@
                 }
               }
             },
-            "description": "No summary (or question), or a classification on a run that isn't classify"
+            "description": "No summary (or question)"
           }
         },
         "summary": "Finish Turn",
@@ -20108,7 +20120,7 @@
     },
     "/api/extension/messages": {
       "post": {
-        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id. The\ncustom order's log keeps them all; a new buyer reply is classified by a custom order\nbefore it ships, and read by the follow-up after.",
+        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id. The\ncustom order's log keeps them all; a new buyer reply is read in the custom order's words\nbefore it ships, and in the follow-up's after (ADR-0070).",
         "operationId": "capture_messages_api_extension_messages_post",
         "parameters": [
           {
@@ -20679,7 +20691,7 @@
     },
     "/api/follow-ups/{receipt}/agent-reading": {
       "post": {
-        "description": "A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``.",
+        "description": "A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at\n``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).",
         "operationId": "agent_reading_api_follow_ups__receipt__agent_reading_post",
         "parameters": [
           {
@@ -24457,6 +24469,78 @@
           }
         },
         "summary": "Reclassify Message",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/messages/{message}/reading": {
+      "post": {
+        "description": "``etsy-listings design reading``: a T3 Code turn's reading of the reply it named, in the\nvocabulary the order's phase gave the reply (ADR-0070).",
+        "operationId": "record_reading_api_orders__receipt__messages__message__reading_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message",
+            "required": true,
+            "schema": {
+              "title": "Message",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedReading"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order, or no reply being read with that message id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Read already, or a value outside the reply's vocabulary"
+          }
+        },
+        "summary": "Record Reading",
         "tags": [
           "orders"
         ]

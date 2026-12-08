@@ -142,14 +142,6 @@ def finish(  # noqa: PLR0913 -- what the turn's end carries
         str | None,
         typer.Option("--photo-problem", help="photo-check: the sentence the request quotes."),
     ] = None,
-    classification: Annotated[
-        str | None,
-        typer.Option("--classification", help="classify: approval, changes, question or note."),
-    ] = None,
-    change_notes: Annotated[
-        str | None,
-        typer.Option("--change-notes", help="classify, for changes: the edit run's notes."),
-    ] = None,
     asking: Annotated[
         str | None,
         typer.Option("--asking", help="Stop to ask the seller this, instead of finishing."),
@@ -162,8 +154,6 @@ def finish(  # noqa: PLR0913 -- what the turn's end carries
         "summary": summary,
         "spend": spend,
         "photo_problem": photo_problem,
-        "classification": classification,
-        "change_notes": change_notes,
         "asking": asking,
     }
     _call(server, "POST", run, "finish", json={k: v for k, v in said.items() if v is not None})
@@ -243,19 +233,54 @@ def session(
     _request(server, "POST", "/api/design-runs/sessions", json={"owner": owner})
 
 
-@app.command("reply-reading")
+Receipt = Annotated[int, typer.Argument(help="The order's receipt.", metavar="RECEIPT")]
+Note = Annotated[
+    str,
+    typer.Option(
+        "--note", help="Why, in a few words; for a custom order's changes, what to change."
+    ),
+]
+
+
+@app.command()
+def reading(
+    receipt: Receipt,
+    message: Annotated[
+        str, typer.Argument(help="The reply's message id, from the brief.", metavar="MESSAGE")
+    ],
+    value: Annotated[
+        str,
+        typer.Argument(
+            help="Before shipping: approval, changes, question or note. After: happy, "
+            "unhappy, question or unclear.",
+            metavar="VALUE",
+        ),
+    ],
+    *,
+    note: Note = "",
+    server: Server = DEFAULT_SERVER,
+) -> None:
+    """Record how a buyer's reply reads, in the words the brief gives: the app moves the order
+    as the reading says (ADR-0070)."""
+    _record_reading(server, receipt, message, value, note)
+
+
+@app.command("reply-reading", hidden=True)
 def reply_reading(
-    receipt: Annotated[int, typer.Argument(help="The order's receipt.", metavar="RECEIPT")],
+    receipt: Receipt,
     *,
     message: Annotated[str, typer.Option("--message", help="The reply's message id.")],
     reading: Annotated[str, typer.Option("--reading", help="happy, unhappy, question or unclear.")],
-    note: Annotated[str, typer.Option("--note", help="Why, in a few words.")] = "",
+    note: Note = "",
     server: Server = DEFAULT_SERVER,
 ) -> None:
-    """Record how a buyer's reply to the shop's check-in reads: happy asks them for a review,
-    any other reading closes the order."""
-    body = {"message_id": message, "reading": reading, "note": note}
-    _request(server, "POST", f"/api/follow-ups/{receipt}/agent-reading", json=body)
+    """The old name of ``design reading``, kept for one release."""
+    _record_reading(server, receipt, message, reading, note)
+
+
+def _record_reading(server: str, receipt: int, message: str, value: str, note: str) -> None:
+    body = {"value": value, "note": note}
+    _request(server, "POST", f"/api/orders/{receipt}/messages/{message}/reading", json=body)
 
 
 def _image(path: str) -> dict[str, tuple[str, bytes, str]]:

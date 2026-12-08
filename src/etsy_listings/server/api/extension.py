@@ -19,7 +19,6 @@ from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.orders import attachments
 from etsy_listings.core.application.orders.buyer_replies import Captured
-from etsy_listings.core.application.orders.design_runs import QueuedReplyRuns
 from etsy_listings.core.application.orders.proofs import Sent, colour_slug, proof_mockup
 from etsy_listings.core.application.receipts import panel, reports
 from etsy_listings.core.application.receipts import receipt as receipts
@@ -160,14 +159,13 @@ def _attachments(workspace: Workspace, proof: Proof) -> list[ExtensionAttachment
 @checked.post("/messages", responses=refusals(_NO_ORDER))
 def capture_messages(request: Request, body: CapturedMessages) -> Captured:
     """Messages read from the buyer's conversation, deduplicated by Etsy message id. The
-    custom order's log keeps them all; a new buyer reply is classified by a custom order
-    before it ships, and read by the follow-up after."""
+    custom order's log keeps them all; a new buyer reply is read in the custom order's words
+    before it ships, and in the follow-up's after (ADR-0070)."""
     workspace = app_state.workspace(request)
     captured = reports.record_captured(
         workspace,
         body.receipt,
         body.messages,
-        QueuedReplyRuns(workspace),
         at=_now(),
         conversation_id=body.conversation_id,
         history_complete=body.history_complete,
