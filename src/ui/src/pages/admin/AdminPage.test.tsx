@@ -392,7 +392,9 @@ describe("The Etsy sign-in warning", () => {
       ...CONNECTED,
       etsy: {
         ...CONNECTED.etsy,
-        sign_in_ends_at: "2026-12-20T12:00:00Z",
+        // Noon on December 20 on this machine's clock, so the date shown is the same in every
+        // time zone.
+        sign_in_ends_at: new Date(2026, 11, 20, 12).toISOString(),
         sign_in_ending_in_days: days,
       },
     });
