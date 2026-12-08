@@ -18,8 +18,11 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from etsy_listings.core.application.follow_ups.sync import listing_names_by_id, record_receipt
 from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.application.orders.receipt_fields import (
+    listing_names_by_id,
+    record_receipt,
+)
 from etsy_listings.core.clients.etsy.receipts import (
     EtsyReceiptClient,
     Receipt,
