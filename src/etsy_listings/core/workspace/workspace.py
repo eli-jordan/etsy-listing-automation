@@ -88,6 +88,15 @@ def _segment(name: str) -> str:
     return name
 
 
+def _entries(parent: Path, *, directories: bool) -> list[str]:
+    """The names of ``parent``'s folders, or the stems of its ``.json`` files."""
+    if not parent.is_dir():
+        return []
+    if directories:
+        return sorted(p.name for p in parent.iterdir() if p.is_dir())
+    return sorted(p.stem for p in parent.glob("*.json") if p.is_file())
+
+
 def _placement_segment(placement_id: str) -> str:
     return TypeAdapter(PlacementId).validate_python(placement_id)
 
@@ -357,7 +366,8 @@ class Workspace:
     def resolve_frozen_template_ref(self, ref: str, *, frozen_dir: Path) -> Path:
         return self._resolve_owned_ref(ref, frozen_dir, layout.TEMPLATE_FILE)
 
-    # Batch creation's cache records: ids come from URLs, so each one is a `_segment`.
+    # Batch creation's staging sessions (cache) and batches (state): ids come from URLs, so each
+    # one is a `_segment`.
 
     def staging_ids(self) -> list[str]:
         return self._cache_entries(layout.STAGING_DIR, directories=True)
@@ -377,14 +387,17 @@ class Workspace:
     def staging_template_dir(self, session: str) -> Path:
         return self.staging_dir(session) / layout.FROZEN_TEMPLATE_DIR
 
+    def batches_dir(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.BATCHES_DIR
+
     def batch_ids(self) -> list[str]:
-        return self._cache_entries(layout.BATCHES_DIR, directories=False)
+        return _entries(self.batches_dir(), directories=False)
 
     def batch_file(self, batch: str) -> Path:
-        return self.cache(layout.BATCHES_DIR, f"{_segment(batch)}.json")
+        return self.batches_dir() / f"{_segment(batch)}.json"
 
     def batch_dir(self, batch: str) -> Path:
-        return self.cache(layout.BATCHES_DIR, _segment(batch))
+        return self.batches_dir() / _segment(batch)
 
     def batch_template_dir(self, batch: str) -> Path:
         return self.batch_dir(batch) / layout.FROZEN_TEMPLATE_DIR
@@ -471,12 +484,7 @@ class Workspace:
         return self.root / layout.STATE_DIR / layout.BACKUP_REWRITES_FILE
 
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
-        parent = self.cache(directory)
-        if not parent.is_dir():
-            return []
-        if directories:
-            return sorted(p.name for p in parent.iterdir() if p.is_dir())
-        return sorted(p.stem for p in parent.glob("*.json") if p.is_file())
+        return _entries(self.cache(directory), directories=directories)
 
     def preparation_jobs(self) -> list[str]:
         return self._cache_entries("preparation/jobs", directories=False)

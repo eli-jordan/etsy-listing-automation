@@ -15,7 +15,7 @@ from starlette.responses import FileResponse, JSONResponse, Response
 from etsy_listings.core import connections
 from etsy_listings.core.ai.discovery import ModelDiscovery
 from etsy_listings.core.ai.proposals import ProposalStore
-from etsy_listings.core.application import order_migration
+from etsy_listings.core.application import cache_records_migration, order_migration
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.ai.readiness import ProviderFactory, default_ai_providers
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator, BackupEnvironment
@@ -93,6 +93,7 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
 ) -> FastAPI:
     refuse_unmigrated(workspace)
     order_migration.refuse_unmigrated(workspace)
+    cache_records_migration.refuse_unmigrated(workspace)
     # One of each per app: the gate and stores lock in process, so a second
     # instance would not exclude the first. (`core/workspace/locks.py` keys the
     # listing and template locks by workspace root instead.)

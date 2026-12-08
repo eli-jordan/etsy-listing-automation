@@ -152,3 +152,62 @@ def test_ui_refuses_a_workspace_that_needs_the_orders_migration(
     assert result.exit_code == 1
     assert "etsy-listings migrate orders --root" in result.output
     assert served == []
+
+
+def _old_batch(root: Path) -> None:
+    (root / ".cache/batches/b1").mkdir(parents=True)
+    (root / ".cache/batches/b1.json").write_bytes(b'{"schema": 1}')
+    (root / ".cache/batches/b1/uploads").mkdir()
+    (root / ".cache/batches/b1/uploads/a.png").write_bytes(b"png")
+
+
+def test_migrate_cache_records_prints_what_it_moves_and_a_second_run_finds_nothing(
+    workspace_root: Path,
+) -> None:
+    _old_batch(workspace_root)
+    args = ["migrate", "cache-records", "--root", str(workspace_root)]
+
+    dry = runner.invoke(app, [*args, "--dry-run"])
+    result = runner.invoke(app, args)
+    again = runner.invoke(app, args)
+
+    assert dry.exit_code == 0, dry.output
+    assert "would move .cache/batches/b1.json to .state/batches/b1.json" in dry.output
+    assert "Nothing was written (--dry-run)." in dry.output
+    assert result.exit_code == 0, result.output
+    assert "moved .cache/batches/b1 to .state/batches/b1" in result.output
+    assert "The moves are listed in" in result.output
+    assert (workspace_root / ".state/batches/b1/uploads/a.png").read_bytes() == b"png"
+    assert not (workspace_root / ".cache/batches").exists()
+    assert "Nothing to migrate" in again.output
+
+
+def test_migrate_cache_records_refuses_a_clash_under_state(workspace_root: Path) -> None:
+    _old_batch(workspace_root)
+    (workspace_root / ".state/batches").mkdir(parents=True)
+    (workspace_root / ".state/batches/b1.json").write_bytes(b"{}")
+
+    result = runner.invoke(app, ["migrate", "cache-records", "--root", str(workspace_root)])
+
+    assert result.exit_code == 1
+    assert "Nothing was moved: .cache/batches/b1.json differs from" in result.output
+    assert (workspace_root / ".cache/batches/b1.json").is_file()
+
+
+def test_ui_asks_for_every_migration_in_turn(
+    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A workspace that needs all three is refused for each in the order to run them."""
+    _old_follow_up(workspace_root)
+    _old_batch(workspace_root)
+    monkeypatch.setattr("uvicorn.run", lambda app_, **_: None)
+    for command in ("conversations", "orders", "cache-records"):
+        refused = runner.invoke(app, ["ui", "--root", str(workspace_root)])
+        assert refused.exit_code == 1
+        assert f"etsy-listings migrate {command} --root" in refused.output
+        done = runner.invoke(app, ["migrate", command, "--root", str(workspace_root)])
+        assert done.exit_code == 0, done.output
+
+    assert runner.invoke(app, ["ui", "--root", str(workspace_root)]).exit_code == 0
+    assert (workspace_root / ".state/batches/b1.json").is_file()
+    assert (workspace_root / f".state/orders/{RECEIPT}/order.json").is_file()

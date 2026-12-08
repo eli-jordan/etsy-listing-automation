@@ -285,12 +285,12 @@ def test_deleting_a_batch_record_cancels_its_work_first(
 # ------------------------------------------------------------ cache cleared
 
 
-def test_clearing_the_cache_loses_the_batches_and_keeps_the_workspace(
+def test_clearing_the_cache_keeps_the_batches_and_the_workspace(
     client: TestClient, workspace: Workspace
 ) -> None:
-    """Spec, *Review workflow* and acceptance criterion 10: listing
-    templates, designs, listings and accepted copy are the workspace's;
-    batches, flags and staging are cache."""
+    """Listing templates, designs, listings and accepted copy are the workspace's; a confirmed
+    batch and its Reviewed flags are the app's records in ``.state/`` (ADR-0071, which amends
+    the spec's acceptance criterion 10); only staging is cache."""
     batch_id = _batch(client, "night-hike-club")
     row = _drafted(client, batch_id)["rows"][0]["id"]
     _review(client, batch_id, row)
@@ -308,7 +308,9 @@ def test_clearing_the_cache_loses_the_batches_and_keeps_the_workspace(
 
     remove_tree(workspace.cache())
 
-    assert client.get("/api/batches").json() == []
+    (kept_batch,) = client.get("/api/batches").json()
+    assert kept_batch["id"] == batch_id
+    assert _summary(client, batch_id)["rows"][0]["reviewed"] is True
     assert workspace.listing_template_names() == [LISTING_TEMPLATE]
     assert workspace.design_file("night-hike-club").is_file()
     kept = workspace.load_listing("night-hike-club")

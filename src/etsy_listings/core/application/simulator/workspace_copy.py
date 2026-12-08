@@ -2,7 +2,8 @@
 Marigold preparations aren't made again, leaving out what could reach the real shop or
 belongs to real buyers: the server's state, which holds the orders (every receipt's one record
 since ADR-0070) and the conversations, any orders, conversations or follow-up files an
-unmigrated workspace still has at its top level, Etsy's sign-in and backups."""
+unmigrated workspace still has at its top level, Etsy's sign-in and backups. Of the server's
+state it copies only the confirmed batches, which hold no buyer's data (ADR-0071)."""
 
 from __future__ import annotations
 
@@ -94,6 +95,9 @@ def prepare(live: Path, copy: Path, *, reset: bool, now: datetime) -> Prepared:
     if not (live / layout.SHOP_FILE).is_file():
         raise SimulatorWorkspaceError(f"{live} is not a workspace: it has no {layout.SHOP_FILE}")
     shutil.copytree(live, copy, ignore=_top_level(live))
+    batches = Path(layout.STATE_DIR, layout.BATCHES_DIR)
+    if (live / batches).is_dir():
+        shutil.copytree(live / batches, copy / batches)
     _drop_backups(copy / layout.SETTINGS_FILE)
     _drop_secrets(copy / layout.ENV_FILE)
     record = CopyRecord(copied_from=str(live), copied_at=now)

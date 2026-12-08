@@ -122,6 +122,10 @@ CONVERSATIONS_DIR = "conversations"
 the app has heard the buyer's conversation of, custom or regular: each Etsy message once, each
 send the app recorded and each reading of a reply. The buyer's words. At the workspace's top
 level before 2026-12-08."""
+BATCHES_DIR = "batches"
+"""Inside :data:`STATE_DIR` (ADR-0071): confirmed batches. ``<id>.json`` is the record, and
+``<id>/`` beside it keeps the frozen listing template for Retry, plus the upload of any row
+whose creation failed, so the staging session can go. In ``.cache/`` before 2026-12-08."""
 MIGRATIONS_DIR = "migrations"
 """Inside :data:`STATE_DIR`: a copy of every file a one-off ``etsy-listings migrate`` command
 rewrote, one folder per run, so the run can be undone by hand."""
@@ -150,7 +154,8 @@ listing template copied, which its ``./assets/...`` refs name. ADR-0047
 calls it ``TEMPLATE_ASSETS_DIR``; qualified here because a bare "template"
 means a mockup template (spec, *Terms*)."""
 
-# Inside CACHE_DIR (gitignored, fully derivable -- render-cache storage)
+# Inside CACHE_DIR: derived data, safe to wipe (ADR-0071). Losing any of it costs only the
+# time or credits to make it again; a record the app or the seller relies on goes in STATE_DIR.
 CATALOG_DIR = "catalog"
 RENDERS_DIR = "renders"
 PREVIEWS_DIR = "previews"
@@ -182,7 +187,8 @@ STAGING_DIR = "staging"
 :data:`STAGING_SESSION_FILE`, the frozen listing template's own files in
 :data:`FROZEN_TEMPLATE_DIR` and every upload in :data:`STAGING_UPLOADS_DIR`
 as ``<sha256>.png``. Cache, not workspace data: a session expires seven days
-after its last edit, and clearing ``.cache`` loses only unconfirmed uploads."""
+after its last edit, and clearing ``.cache`` loses only unconfirmed uploads. Confirming one
+moves what it still needs into :data:`BATCHES_DIR`."""
 STAGING_SESSION_FILE = "session.json"
 STAGING_UPLOADS_DIR = "uploads"
 STAGING_ARCHIVE_FILE = "upload.zip"
@@ -192,10 +198,6 @@ FROZEN_TEMPLATE_DIR = "template"
 """Inside a staging session's or a batch's directory: the listing
 template's owned files as they were when staging began, where the frozen
 document's ``./`` refs resolve (spec, *Frozen staging*)."""
-BATCHES_DIR = "batches"
-"""Confirmed batches: ``<id>.json`` is the record, and ``<id>/`` beside
-it keeps the frozen listing template for Retry, plus the upload of any row
-whose creation failed, so the staging session can go."""
 PROPOSALS_DIR = "proposals"
 """The latest AI SEO proposal per listing, ``<listing>.json`` (cache-record persistence,
 ADR-0003's layout): the exact name, like the market snapshot, so two listings that

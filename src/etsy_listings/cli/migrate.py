@@ -8,12 +8,15 @@ from typing import Annotated
 import typer
 
 from etsy_listings.cli.options import RootOption, open_workspace
-from etsy_listings.core.application import order_migration, records_move
+from etsy_listings.core.application import cache_records_migration, order_migration, records_move
 from etsy_listings.core.application.conversation_migration import Summary, migrate
 
 app = typer.Typer(
     no_args_is_help=True,
-    help="Rewrite a workspace kept by an older version of the app. Stop the app first.",
+    help=(
+        "Rewrite a workspace kept by an older version of the app. Stop the app first. When it "
+        "asks for several, run conversations, then orders, then cache-records."
+    ),
 )
 
 
@@ -113,5 +116,40 @@ def _report_orders(summary: order_migration.Summary, *, dry_run: bool) -> None:
         typer.echo(f"  {'would ' + would if dry_run else done}")
     if summary.backup is not None:
         typer.echo(f"The files it changed are copied in {summary.backup}.")
+    elif dry_run:
+        typer.echo("Nothing was written (--dry-run).")
+
+
+@app.command("cache-records")
+def cache_records(
+    root: RootOption = None,
+    *,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Print what would move and write nothing.")
+    ] = False,
+) -> None:
+    """Move the app's records out of .cache/ into .state/, where they are kept and backed up:
+    today the confirmed batches, .cache/batches/ to .state/batches/ (ADR-0071).
+
+    The folders are renamed, not copied, and the renames are listed in
+    .state/migrations/cache-records-<UTC time>/moves.json. A file already under .state/ with
+    the same bytes is kept once; one that differs stops the run before anything moves. Running
+    it again changes nothing, and finishes a run cut short. It doesn't depend on `migrate
+    conversations` or `migrate orders`; when the app asks for all three, run it last. Stop the
+    app (or its service) first: it refuses to start until this has run.
+    """
+    workspace = open_workspace(root)
+    try:
+        summary = cache_records_migration.migrate(workspace, dry_run=dry_run, now=datetime.now(UTC))
+    except records_move.RecordsClashError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=1) from exc
+    if not summary.moved:
+        typer.echo("Nothing to migrate: every record is under .state/ already.")
+        return
+    for source, target in summary.moved:
+        typer.echo(f"  {'would move' if dry_run else 'moved'} {source} to {target}")
+    if summary.backup is not None:
+        typer.echo(f"The moves are listed in {summary.backup}.")
     elif dry_run:
         typer.echo("Nothing was written (--dry-run).")

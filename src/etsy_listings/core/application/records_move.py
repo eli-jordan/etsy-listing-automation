@@ -1,6 +1,7 @@
-"""The move of a workspace's ``orders/`` and ``conversations/`` under ``.state/``, beside the
-app's other records and away from the files the seller edits (ADR-0070, amended 2026-12-08).
-``etsy-listings migrate orders`` makes it before it folds the follow-ups in.
+"""The move of a workspace's records into ``.state/``: ``orders/`` and ``conversations/`` from
+its top level, beside the app's other records and away from the files the seller edits (ADR-0070,
+amended 2026-12-08), which ``etsy-listings migrate orders`` makes before it folds the follow-ups
+in; and the confirmed batches from ``.cache/`` (ADR-0071, ``migrate cache-records``).
 
 Each entry is renamed, never copied, so a run cut short leaves every file on one side or the
 other, and the next run merges what is left into what is already there. A file on both sides
@@ -9,7 +10,7 @@ with the same bytes is kept once; with different bytes it is a clash, and nothin
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
@@ -23,8 +24,11 @@ OLD_CONVERSATIONS_DIR: Final = "conversations"
 """Where a workspace kept before 2026-12-08 held its orders and conversations, at its top
 level. Only the migrations, the startup refusal and the simulator's copy look here."""
 MOVES_FILE: Final = "moves.json"
-"""Inside the run's ``.state/migrations/orders-<UTC time>/``: each rename it made, oldest
+"""Inside the run's ``.state/migrations/<name>-<UTC time>/``: each rename it made, oldest
 first, in place of copies of files whose bytes it never changed."""
+
+Pairs = Sequence[tuple[Path, Path]]
+"""Each old folder with the folder under ``.state/`` its entries move into."""
 
 
 class RecordsClashError(RefusedError):
@@ -55,16 +59,16 @@ class Plan:
         return bool(self.folders)
 
 
-def pending(workspace: Workspace) -> bool:
-    return any(old.exists() for old, _ in _pairs(workspace))
+def pending(workspace: Workspace, pairs: Pairs | None = None) -> bool:
+    return any(old.exists() for old, _ in (pairs or order_pairs(workspace)))
 
 
-def plan(workspace: Workspace) -> Plan:
-    """What the move does; refused, before anything is written, when a file on both sides
-    differs."""
+def plan(workspace: Workspace, pairs: Pairs | None = None) -> Plan:
+    """What the move does, the orders' by default; refused, before anything is written, when a
+    file on both sides differs."""
     found = Plan()
     clashes: list[str] = []
-    for old, new in _pairs(workspace):
+    for old, new in pairs or order_pairs(workspace):
         if not old.exists():
             continue
         found.folders.append(old)
@@ -130,7 +134,7 @@ def where_kept(workspace: Workspace) -> Workspace:
     return _WhereKept(workspace.root, workspace.defaults)
 
 
-def _pairs(workspace: Workspace) -> tuple[tuple[Path, Path], ...]:
+def order_pairs(workspace: Workspace) -> Pairs:
     root = workspace.root
     return (
         (root / OLD_CONVERSATIONS_DIR, workspace.conversations_dir()),
