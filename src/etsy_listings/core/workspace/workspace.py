@@ -451,13 +451,21 @@ class Workspace:
     def migrations_dir(self) -> Path:
         return self.root / layout.STATE_DIR / layout.MIGRATIONS_DIR
 
-    def conversation_migration_copies(self, receipt: int) -> list[tuple[Path, Path]]:
+    def migration_copies(self, receipt: int) -> list[tuple[Path, Path]]:
+        """Each copy the conversations and orders migrations kept of this receipt's files
+        (ADR-0069, ADR-0070), with the file it copied."""
         originals = (
+            self.order_file(receipt),
             self.order_events_file(receipt),
             self.follow_up_file(receipt),
             self.conversation_file(receipt),
         )
-        folders = sorted(self.migrations_dir().glob("conversations-*"))
+        folders = sorted(
+            [
+                *self.migrations_dir().glob("conversations-*"),
+                *self.migrations_dir().glob("orders-*"),
+            ]
+        )
         return [
             (source, copy)
             for source in originals

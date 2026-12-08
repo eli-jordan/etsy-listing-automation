@@ -37,6 +37,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.backups import configure_backups
 from tests.support.builders import edit_listing, set_shop_id
+from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.print_files import AT, approved_order, finishing_order, key_design
 from tests.support.restic import InMemoryRestic
 
@@ -324,6 +325,30 @@ def test_a_migration_after_retention_clears_only_this_receipts_copies(
     assert ConversationStore(workspace).load(RECEIPT).messages()[0].text == ""
 
 
+def test_the_orders_migration_copies_of_a_cleared_order_go_too(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    """``migrate orders`` copied the old ``order.json`` (the buyer's answers) and follow-up
+    (ADR-0070); the live ``order.json`` stays, so only its copy goes, not its backups."""
+    folder = workspace.migrations_dir() / "orders-20261208T120000Z"
+    copies = []
+    for original in (workspace.order_file(RECEIPT), workspace.follow_up_file(RECEIPT)):
+        copy = folder / original.relative_to(workspace.root)
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_text("Biscuit, my late dog", encoding="utf-8")
+        copies.append(copy)
+
+    clear_finished_orders(workspace, printify, products, now=DUE)
+
+    assert [copy.exists() for copy in copies] == [False, False]
+    pending = BackupRewrites(workspace).pending()
+    assert f"follow-ups/{RECEIPT}.json" in pending
+    assert f"orders/{RECEIPT}/order.json" not in pending
+
+
 CANCELLED = AT + timedelta(days=2)
 DAY = timedelta(days=1)
 
@@ -463,3 +488,18 @@ def test_a_later_shipment_restarts_the_60_days(
     clear_finished_orders(workspace, printify, products, now=shipped + timedelta(days=61))
 
     assert store.require(2).status == "shipped"
+
+
+def test_a_regular_order_is_never_cleared(
+    workspace: Workspace,
+    store: OrderStore,
+    printify: FakePrintifyOrderClient,
+    products: FakePrintifyClient,
+) -> None:
+    """Retention clears only a custom order's buyer data (ADR-0070, *Consequences*)."""
+    before = seed_regular_order(workspace, at=DUE)
+
+    clear_finished_orders(workspace, printify, products, now=DUE)
+
+    assert store.require(RECEIPT).buyer_data_deleted_at == DUE
+    assert_regular_order_untouched(workspace, before)

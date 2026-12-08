@@ -137,10 +137,12 @@ def _clear(
 
 def _clear_conversation(workspace: Workspace, receipt: int, now: datetime) -> None:
     store = ConversationStore(workspace)
-    copies = workspace.conversation_migration_copies(receipt)
+    copies = workspace.migration_copies(receipt)
     with store.lock(receipt):
         entries = store.load(receipt).entries
-        paths = [source for source, _ in copies]
+        # The live order.json stays, so its snapshots stay too; only the migration's copy goes.
+        live = workspace.order_file(receipt)
+        paths = sorted({source for source, _ in copies if source != live})
         if entries and entries[-1].type != "redacted":
             paths.append(workspace.conversation_file(receipt))
         if paths:
