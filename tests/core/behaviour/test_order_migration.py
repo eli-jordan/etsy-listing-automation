@@ -126,7 +126,14 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
     }
 
     before_shipping = _written(workspace, BEFORE_SHIPPING)
-    assert before_shipping["follow_up"] is None
+    assert before_shipping["follow_up"] == {
+        "messages": {},
+        "replies": [],
+        "review": None,
+        "review_request_queued_at": None,
+        "thread": None,
+        "handled_at": None,
+    }
     custom = before_shipping["custom"]
     assert isinstance(custom, dict)
     assert (custom["status"], custom["listing"], custom["answers"]) == (
@@ -162,7 +169,7 @@ def test_the_stores_read_the_migrated_orders(workspace: Workspace) -> None:
     orders = OrderStore(workspace)
     assert [o.receipt for o in orders.all()] == [BEFORE_SHIPPING, SHIPPED, CANCELLED]
     follow_ups = FollowUpStore(workspace)
-    assert follow_ups.receipts() == [REGULAR, SHIPPED, CANCELLED]
+    assert follow_ups.receipts() == [REGULAR, BEFORE_SHIPPING, SHIPPED, CANCELLED]
     assert follow_ups.require(REGULAR).message("shipped").message_id == "e1"
 
 

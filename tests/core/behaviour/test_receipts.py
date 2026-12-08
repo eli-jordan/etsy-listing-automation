@@ -151,10 +151,6 @@ def _closed_with_follow_up(workspace: Workspace) -> None:
     _follow_up(workspace)
 
 
-def _shipped_only(workspace: Workspace) -> None:
-    _shipped(workspace)
-
-
 def _regular(workspace: Workspace) -> None:
     _follow_up(workspace)
 
@@ -164,14 +160,13 @@ RECEIPTS: dict[str, tuple[Seed, Phase | None, bool]] = {
     "custom order before shipping, followed up": (_custom_with_follow_up, "custom", True),
     "shipped custom order, followed up": (_shipped_with_follow_up, "follow_ups", True),
     "closed custom order, followed up": (_closed_with_follow_up, "follow_ups", True),
-    "shipped custom order, no follow-up yet": (_shipped_only, "custom", True),
     "regular order": (_regular, "follow_ups", False),
     "no record": (_none, None, False),
 }
 
 
 @pytest.mark.parametrize(("seed", "phase", "custom"), RECEIPTS.values(), ids=RECEIPTS.keys())
-def test_the_phase_is_the_custom_orders_until_it_ships_and_has_a_follow_up(
+def test_the_phase_is_the_custom_parts_until_it_ships(
     workspace: Workspace, seed: Seed, phase: Phase | None, *, custom: bool
 ) -> None:
     seed(workspace)
@@ -189,15 +184,14 @@ PANELS: dict[str, tuple[Seed, str | None, Phase | None, str | None]] = {
     "custom, no hand-off": (_custom_with_follow_up, None, "custom", "reminder"),
     "shipped, no hand-off": (_shipped_with_follow_up, None, "follow_ups", "shipped"),
     "closed, no hand-off": (_closed_with_follow_up, None, "follow_ups", "shipped"),
-    "shipped without follow-up, no hand-off": (_shipped_only, None, "custom", None),
     "regular, no hand-off": (_regular, None, "follow_ups", "shipped"),
     # A custom order's kind shows the custom order whenever there is one.
     "custom, buyer kind": (_custom_only, BUYER_KIND, "custom", BUYER_KIND),
     "custom followed up, buyer kind": (_custom_with_follow_up, BUYER_KIND, "custom", BUYER_KIND),
     "shipped, buyer kind": (_shipped_with_follow_up, BUYER_KIND, "custom", BUYER_KIND),
     "regular, buyer kind": (_regular, BUYER_KIND, "follow_ups", "shipped"),
-    # A follow-up's kind shows the follow-up whenever there is one.
-    "custom, follow-up kind": (_custom_only, FOLLOW_UP_KIND, "custom", "reminder"),
+    # A follow-up's kind shows the follow-up, which every order has (ADR-0070).
+    "custom, follow-up kind": (_custom_only, FOLLOW_UP_KIND, "follow_ups", FOLLOW_UP_KIND),
     "custom followed up, follow-up kind": (
         _custom_with_follow_up,
         FOLLOW_UP_KIND,
@@ -368,21 +362,6 @@ def test_a_sent_custom_message_goes_on_the_custom_order_whatever_the_phase(
     assert (send.message_id, send.kind) == ("e1", BUYER_KIND)
     assert not [e for e in orders.events(RECEIPT) if "Hi Lena" in e.model_dump_json()]
     assert FollowUpStore(workspace).require(RECEIPT) == before
-
-
-def test_a_sent_kind_whose_record_the_receipt_lacks_changes_nothing(
-    workspace: Workspace,
-) -> None:
-    orders = _proof_sent(workspace)
-    logged = len(orders.events(RECEIPT))
-
-    sent = reports.record_sent(workspace, _sent("shipped"), now=NOW)
-
-    assert sent is not None
-    assert sent.status is None
-    assert len(orders.events(RECEIPT)) == logged
-    said = _conversation(workspace)
-    assert ([m.message_id for m in said.messages()], said.sends()) == (["e1"], [])
 
 
 @pytest.mark.parametrize("kind", [None, BUYER_KIND])

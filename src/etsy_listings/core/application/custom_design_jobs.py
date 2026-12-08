@@ -29,7 +29,8 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
     runs = DesignRuns(workspace, T3Client(clients.cli_host))
 
     def etsy_receipts() -> None:
-        """Intake of new paid receipts on custom listings, and cancellations."""
+        """Every paid receipt as an order, custom listings' with their custom part, and
+        cancellations (ADR-0070, *One intake*)."""
         take_in_receipts(
             workspace, receipts, fetch_photo=clients.etsy_upload, now=lambda: datetime.now(UTC)
         )
@@ -63,7 +64,7 @@ def custom_design_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[
         clear_finished_orders(workspace, printify_orders, products, now=datetime.now(UTC))
 
     return (
-        TimedJob(RECEIPTS_JOB, HOUR, etsy_receipts, label="Checking Etsy for custom orders"),
+        TimedJob(RECEIPTS_JOB, HOUR, etsy_receipts, label="Checking Etsy for orders"),
         TimedJob("printify_orders", HOUR, printify_status, label="Checking Printify orders"),
         TimedJob(
             "deadlines", timedelta(minutes=10), deadlines, label="Checking custom order deadlines"

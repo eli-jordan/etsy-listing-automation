@@ -80,11 +80,11 @@ def panel(
 ) -> Panel | None:
     """``requested`` is the kind a send button handed off. A follow-up kind shows the
     follow-up and a custom order's kind the custom order, whatever the phase, when the receipt
-    has that record. ``None`` when the workspace keeps no record of the receipt."""
+    has that record. ``None`` when the workspace has no order for the receipt."""
     found = load(workspace, receipt)
     if found is None:
         return None
-    if found.follow_up is not None and _shows_follow_up(found, requested):
+    if _shows_follow_up(found, requested):
         return _follow_up_panel(workspace, found, found.follow_up, requested, now)
     assert found.order is not None, "a receipt not shown by its follow-up has its custom order"
     return _custom_panel(

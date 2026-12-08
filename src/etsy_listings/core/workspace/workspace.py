@@ -483,6 +483,9 @@ class Workspace:
     def receipts_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.RECEIPTS_FILE
 
+    def old_receipts_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.OLD_RECEIPTS_FILE
+
     def intake_health_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.INTAKE_HEALTH_FILE
 

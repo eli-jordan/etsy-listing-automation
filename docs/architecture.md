@@ -1076,10 +1076,12 @@ after any run of it already going (a lock per job keeps the two apart), and
 answers whether it completed. The backup coordinator keeps its own loop.
 
 **Intake**. The `etsy_receipts` job runs `core/application/orders/intake.py`.
-It finds the `kind: custom` listings by the Etsy id in their lockfile, then
-lists the shop's receipts changed since `.state/etsy-receipts.json` records
-(less an hour's overlap; 30 days on the first run). A paid receipt with a
-transaction on one of them becomes `orders/<receipt>/`: each photo answer is
+It lists the shop's receipts changed since `.state/receipts-sync.json` records
+(less an hour's overlap; 30 days on the first run) and takes each paid or
+cancelled one in as `orders/<receipt>/order.json` with its items, ship-by date,
+parcels, shipment and cancellation (ADR-0070, *One intake*). It finds the
+`kind: custom` listings by the Etsy id in their lockfile; a paid receipt with a
+transaction on one of them gains the order's custom part: each photo answer is
 downloaded from its public `i.etsystatic.com` URL into `photo/<n>.jpg`, then
 `transitions.intake` writes `order.json`, which is the commit point. Answers
 match our question ids through the Etsy question ids each deploy recorded in
@@ -1314,8 +1316,8 @@ replies to the check-in as the conversation holds them, and `history`, what the
 follow-up itself knows happened). The follow-up keeps the parcel, the review, each
 message's sent or skipped state with its Etsy message id, and for each reply to the
 check-in only its message id and the reading turns sent for it; the words and the
-readings are the conversation's (schema 2, ADR-0069). `core/application/follow_ups/` holds the sync (Etsy receipts,
-Printify `orders_since` for held orders and deliveries, Etsy reviews; each step fails alone and
+readings are the conversation's (schema 2, ADR-0069). `core/application/follow_ups/` holds the sync (Printify
+`orders_since` for held orders and deliveries, Etsy reviews; each step fails alone and
 `.state/follow-ups-sync.json` keeps the last error), reply capture and the
 reading in T3 Code (`reading_turns.py`: each unread reply goes as a turn into the
 custom order's design thread, else the follow-up's own, and the agent records its

@@ -281,18 +281,23 @@ class ReceiptFields(BaseModel):
 
 
 class Order(ReceiptFields):
-    """One paid receipt's record (ADR-0070). ``follow_up`` is ``None`` until the follow-ups
-    sync takes the receipt in, and ``custom`` for an order with no custom listing on it."""
+    """One paid receipt's record (ADR-0070). The one intake writes every order with its
+    ``follow_up`` part; ``custom`` is ``None`` for an order with no custom listing on it."""
 
     schema_version: int = Field(SCHEMA, alias="schema")
-    follow_up: FollowUpPart | None = None
+    follow_up: FollowUpPart = FollowUpPart()
     custom: CustomPart | None = None
 
     @model_validator(mode="before")
     @classmethod
     def _custom_receipt(cls, data: object) -> object:
-        """The custom part is written without the receipt and read with it."""
-        if isinstance(data, dict) and isinstance(custom := data.get("custom"), dict):
+        """The custom part is written without the receipt and read with it. A ``null``
+        follow-up part, as PR 3's builds wrote for a custom order not yet shipped, reads empty."""
+        if not isinstance(data, dict):
+            return data
+        if "follow_up" in data and data["follow_up"] is None:
+            data = {k: v for k, v in data.items() if k != "follow_up"}
+        if isinstance(custom := data.get("custom"), dict):
             return {**data, "custom": {"receipt": data.get("receipt"), **custom}}
         return data
 

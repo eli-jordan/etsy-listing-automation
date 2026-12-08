@@ -109,15 +109,18 @@ STATE_DIR = ".state"
 but are not the seller's content."""
 SCHEDULE_FILE = "schedule.json"
 """Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
-RECEIPTS_FILE = "etsy-receipts.json"
+RECEIPTS_FILE = "receipts-sync.json"
 """Inside :data:`STATE_DIR`: when intake last read the shop's receipts, so a restart
 asks Etsy only for what changed since."""
+OLD_RECEIPTS_FILE = "etsy-receipts.json"
+"""Inside :data:`STATE_DIR`: the custom intake's watermark before the one intake (ADR-0070),
+read once for the first run's starting point and then removed."""
 INTAKE_HEALTH_FILE = "intake-health.json"
 """Inside :data:`STATE_DIR`: how many order syncs with Etsy failed in a row, and why the
 last one did."""
 FOLLOW_UPS_SYNC_FILE = "follow-ups-sync.json"
-"""Inside :data:`STATE_DIR`: when the follow-ups sync last read the shop's receipts, and
-whether its last run failed."""
+"""Inside :data:`STATE_DIR`: when the follow-ups sync last ran, whether it failed, and the
+listings' images. Its ``read_at`` from before the one intake (ADR-0070) is read once."""
 EXTENSION_HEALTH_FILE = "extension-health.json"
 """Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
 BACKUP_REWRITES_FILE = "backup-rewrites.json"

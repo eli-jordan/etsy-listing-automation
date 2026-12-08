@@ -501,7 +501,7 @@ def _stages(
     workspace: Workspace, found: Receipt, order: CustomPart, presentation: Presentation
 ) -> list[Stage]:
     own = custom_stages(order, presentation)
-    if found.phase != "follow_ups" or found.follow_up is None:
+    if found.phase != "follow_ups":
         return own
     settings = workspace.capture_settings().follow_ups
     shown = view(workspace, found.follow_up, found.conversation, settings, _now())

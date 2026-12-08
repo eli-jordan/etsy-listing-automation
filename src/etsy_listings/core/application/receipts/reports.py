@@ -71,7 +71,7 @@ def record_sent(workspace: Workspace, report: SentReport, *, now: datetime) -> S
             at=report.at,
         )
         return proofs.record_sent(workspace, custom, at=now)
-    if follow_kind is not None and found.follow_up is not None:
+    if follow_kind is not None:
         _follow_up_sent(workspace, report, follow_kind, now=now, how=how)
     else:
         ConversationStore(workspace).append(report.receipt, _message(report, now))
@@ -89,7 +89,7 @@ def _message(report: SentReport, now: datetime) -> Message:
 
 
 def _recognised(workspace: Workspace, found: Receipt, text: str) -> FollowUpKind | None:
-    if found.phase != "follow_ups" or found.follow_up is None:
+    if found.phase != "follow_ups":
         return None
     return recognise(workspace, found.follow_up, text)
 
@@ -122,7 +122,7 @@ def _recognise_sends(
     """The seller's messages new to the conversation, in the follow-ups phase: each one that
     reads alike an unsent follow-up's draft is that follow-up, sent when Etsy shows. A send the
     extension reported, or the seller marked, is known or settled already."""
-    if found.phase != "follow_ups" or found.follow_up is None:
+    if found.phase != "follow_ups":
         return
     new = set(captured.recorded)
     store = FollowUpStore(workspace)

@@ -1,6 +1,7 @@
-"""The follow-ups sync, run hourly by the ``follow_ups`` job and by **Check now**: every paid
-Etsy receipt becomes a follow-up. Etsy reports shipments and reviews. Printify reports held
-orders and deliveries.
+"""The follow-ups sync, run hourly by the ``follow_ups`` job and by **Check now**: Printify
+reports held orders and deliveries, Etsy reports reviews. The receipts job takes every paid
+receipt in as an order first (``orders/intake.py``, ADR-0070 *One intake*), with the receipt's
+own facts :func:`record_receipt` keeps: items, ship-by, shipment, parcels and cancellation.
 
 Every step only fills in what it learns, so running twice, or stopping halfway, changes
 nothing a third run wouldn't. A step that fails is recorded and the others still run.
@@ -18,7 +19,7 @@ from typing import Final
 from pydantic import BaseModel, ValidationError
 
 from etsy_listings.core.clients.etsy.market import EtsyMarketClient
-from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, Receipt, Transaction
+from etsy_listings.core.clients.etsy.receipts import Receipt, Transaction
 from etsy_listings.core.clients.etsy.reviews import EtsyReviewClient, ShopReview
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyOrderClient
@@ -33,16 +34,11 @@ from etsy_listings.core.follow_ups.model import FollowUp, Item, Parcel, Review, 
 from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders.presentation import printify_order_url
-from etsy_listings.core.orders.store import UnreadableOrderError
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
 
-FIRST_LOOKBACK: Final = timedelta(days=30)
-"""The first sync reads a month of receipts. Orders that shipped or arrived long ago are
-recorded with their messages skipped as too late, so nobody gets a stale message."""
-_OVERLAP: Final = timedelta(hours=1)
 REVIEW_LOOKBACK: Final = timedelta(days=120)
 """Etsy takes reviews for 100 days after delivery; an order older than this has its review
 or never will."""
@@ -51,16 +47,12 @@ _PRINTIFY_LEEWAY: Final = timedelta(days=2)
 
 @dataclass(frozen=True)
 class SyncSources:
-    receipts: EtsyReceiptClient
     orders: PrintifyOrderClient
     reviews: EtsyReviewClient
     listing_client: Callable[[Workspace], EtsyMarketClient | None] | None = None
 
 
 class SyncState(BaseModel):
-    read_at: datetime | None = None
-    """When the last sync that read every receipt started: the next one reads from an hour
-    before it."""
     synced_at: datetime | None = None
     error: str | None = None
     """What the last sync couldn't do, if anything."""
@@ -81,10 +73,6 @@ def sync_follow_ups(workspace: Workspace, sources: SyncSources, *, now: datetime
         return _record(workspace, state, now, ["No Etsy shop is set up yet."])
     store = FollowUpStore(workspace)
     errors: list[str] = []
-    since = state.read_at - _OVERLAP if state.read_at else now - FIRST_LOOKBACK
-    take_in = partial(_take_in, store, sources.receipts, shop_id, since=since, now=now)
-    if _step(errors, "Etsy orders", take_in):
-        state = state.model_copy(update={"read_at": now})
     _step(errors, "Printify orders", lambda: _sync_printify(workspace, store, sources.orders, now))
     _step(errors, "Etsy reviews", lambda: _reviews(store, sources.reviews, shop_id, now))
     if sources.listing_client is not None:
@@ -113,28 +101,16 @@ def _record(workspace: Workspace, state: SyncState, now: datetime, errors: list[
 # Receipts
 
 
-def _take_in(
-    store: FollowUpStore,
-    receipts: EtsyReceiptClient,
-    shop_id: int,
-    *,
-    since: datetime,
-    now: datetime,
-) -> bool:
-    listings: dict[int, str] | None = None
-    for receipt in receipts.receipts_changed_since(shop_id, int(since.timestamp())):
-        if not receipt.is_paid and not receipt.is_cancelled:
-            continue
-        listings = listings if listings is not None else listing_names_by_id(store.workspace)
-        try:
-            store.upsert(
-                receipt.receipt_id,
-                create=partial(_new, receipt, now),
-                change=partial(_from_receipt, receipt=receipt, now=now, listings=listings),
-            )
-        except UnreadableOrderError:
-            logger.exception("follow-ups sync: receipt %s left as it is", receipt.receipt_id)
-    return True
+def record_receipt(
+    store: FollowUpStore, receipt: Receipt, *, listings: dict[int, str], now: datetime
+) -> None:
+    """The receipt's own facts on its order, made when there is none. Written only when they
+    change, so reading a receipt twice writes nothing."""
+    store.upsert(
+        receipt.receipt_id,
+        create=partial(_new, receipt, now),
+        change=partial(_from_receipt, receipt=receipt, now=now, listings=listings),
+    )
 
 
 def listing_names_by_id(workspace: Workspace) -> dict[int, str]:

@@ -149,6 +149,58 @@ def test_a_paid_receipt_on_a_custom_listing_becomes_one_order_with_its_photo_and
     assert (folder / "photo" / "2.jpg").read_bytes() == b"extra-jpeg"
 
 
+def test_a_receipt_with_a_custom_and_a_stock_item_is_one_order_with_both_and_a_custom_part(
+    workspace: Workspace,
+) -> None:
+    """ADR-0070, *One intake*: every paid receipt is one order; a custom listing on it adds the
+    custom part."""
+    custom = cassette("receipt-paid.json")["transactions"][0]
+    stock = {**custom, "transaction_id": 5328706840, "listing_id": 4630158849, "variations": []}
+    receipt = _paid(transactions=[custom, stock])
+    etsy = _etsy(receipt)
+
+    _intake(workspace, etsy)
+
+    store = OrderStore(workspace)
+    order = store.require_order(receipt.receipt_id)
+    assert [i.transaction_id for i in order.items] == [custom["transaction_id"], 5328706840]
+    assert order.custom is not None
+    assert order.custom.listing == LISTING
+    snapshot = workspace.order_file(receipt.receipt_id).read_bytes()
+    events = store.events(receipt.receipt_id)
+
+    _intake(workspace, etsy)
+
+    assert workspace.order_file(receipt.receipt_id).read_bytes() == snapshot
+    assert store.events(receipt.receipt_id) == events
+
+
+def test_a_receipt_with_only_stock_items_is_an_order_without_a_custom_part(
+    workspace: Workspace,
+) -> None:
+    stock_transaction = {
+        **cassette("receipt-paid.json")["transactions"][0],
+        "listing_id": 4630158849,
+    }
+    stock = _paid(receipt_id=4259189704, transactions=[stock_transaction])
+    etsy = _etsy(stock)
+    photos = Photos()
+
+    result = _intake(workspace, etsy, photos)
+
+    store = OrderStore(workspace)
+    order = store.require_order(stock.receipt_id)
+    assert (order.buyer_first_name, order.custom) == ("Test", None)
+    assert [i.transaction_id for i in order.items] == [stock_transaction["transaction_id"]]
+    assert (result.created, photos.fetched) == ((), [])
+    snapshot = workspace.order_file(stock.receipt_id).read_bytes()
+
+    _intake(workspace, etsy)
+
+    assert workspace.order_file(stock.receipt_id).read_bytes() == snapshot
+    assert sorted(p.name for p in workspace.order_dir(stock.receipt_id).iterdir()) == ["order.json"]
+
+
 def test_the_order_keeps_how_many_shirts_the_buyer_paid_for(workspace: Workspace) -> None:
     receipt = cassette("receipt-paid.json")
     transaction = {**receipt["transactions"][0], "quantity": 2}
@@ -172,21 +224,7 @@ def test_a_second_run_creates_nothing_and_downloads_nothing(workspace: Workspace
     assert OrderStore(workspace).events(receipt.receipt_id) == events
 
 
-def test_a_receipt_on_a_stock_listing_is_ignored(workspace: Workspace) -> None:
-    stock_transaction = {
-        **cassette("receipt-paid.json")["transactions"][0],
-        "listing_id": 4630158849,
-    }
-    stock = _paid(receipt_id=4259189704, transactions=[stock_transaction])
-    custom = _paid()
-
-    result = _intake(workspace, _etsy(stock, custom))
-
-    assert result.created == (custom.receipt_id,)
-    assert OrderStore(workspace).receipts() == [custom.receipt_id]
-
-
-def test_a_listing_set_back_to_stock_takes_no_orders(
+def test_a_listing_set_back_to_stock_takes_orders_without_a_custom_part(
     workspace: Workspace, workspace_root: Path
 ) -> None:
     edit_listing(workspace_root, kind="stock", custom=None)
@@ -194,7 +232,7 @@ def test_a_listing_set_back_to_stock_takes_no_orders(
     result = _intake(workspace, _etsy(_paid()))
 
     assert result.created == ()
-    assert not workspace.orders_dir().exists()
+    assert OrderStore(workspace).require_order(_paid().receipt_id).custom is None
 
 
 def test_answers_match_by_the_text_the_buyer_saw_after_the_questions_were_reworded(
@@ -356,6 +394,33 @@ def test_each_run_asks_only_for_receipts_changed_since_the_last_with_an_hour_s_o
     ]
 
 
+def test_the_first_run_starts_from_the_earlier_of_the_two_old_watermarks_then_removes_them(
+    workspace: Workspace,
+) -> None:
+    """ADR-0070: the custom intake and the follow-ups sync each kept a watermark; the one intake
+    reads from the earlier, so neither misses a receipt, and keeps its own from then on."""
+    custom_read = NOW - timedelta(hours=3)
+    follow_ups_read = NOW - timedelta(hours=5)
+    state = workspace.root / ".state"
+    state.mkdir(exist_ok=True)
+    (state / "etsy-receipts.json").write_bytes(
+        json.dumps({"read_at": int(custom_read.timestamp())}).encode()
+    )
+    (state / "follow-ups-sync.json").write_bytes(
+        json.dumps({"read_at": follow_ups_read.isoformat(), "listing_images": {}}).encode()
+    )
+    etsy = Asked()
+
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW)
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))
+
+    assert etsy.since == [
+        int((follow_ups_read - timedelta(hours=1)).timestamp()),
+        int((NOW - timedelta(hours=1)).timestamp()),
+    ]
+    assert not (state / "etsy-receipts.json").exists()
+
+
 def test_a_receipt_whose_photo_failed_is_read_again_next_run_and_the_rest_go_ahead(
     workspace: Workspace,
 ) -> None:
@@ -444,10 +509,13 @@ def test_cancelling_an_order_on_hold_in_printify_records_that_printify_s_needs_c
     assert (order.status, order.printify_cancel_needed) == ("cancelled", True)
 
 
-def test_a_receipt_cancelled_before_intake_makes_no_order(workspace: Workspace) -> None:
+def test_a_receipt_cancelled_before_intake_is_a_cancelled_order_with_no_custom_part(
+    workspace: Workspace,
+) -> None:
     _intake(workspace, _etsy(_cancelled()))
 
-    assert OrderStore(workspace).receipts() == []
+    order = OrderStore(workspace).require_order(_paid().receipt_id)
+    assert (order.cancelled_at, order.custom) == (NOW, None)
 
 
 def test_an_order_cancelled_in_production_is_flagged_to_the_seller_once(

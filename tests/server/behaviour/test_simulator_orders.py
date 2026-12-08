@@ -123,7 +123,7 @@ def test_a_stock_order_is_driven_from_purchase_to_review(
     assert client.get(f"/api/follow-ups/{receipt}").json()["printify_approval_url"] is None
 
     shipped = _do(client, receipt, "ship")
-    assert shipped["ran"] == ["printify_orders", "follow_ups"]
+    assert shipped["ran"] == ["printify_orders", "etsy_receipts", "follow_ups"]
     assert _controls(client, receipt)["follow_up"]["label"] == "Send shipped note"
     assert _actions(client, receipt) == ["deliver", "review", "skip-wait"]
 

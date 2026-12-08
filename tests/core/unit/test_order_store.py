@@ -256,12 +256,12 @@ def test_a_custom_order_and_its_follow_up_share_one_snapshot(
     assert follow_ups.require(RECEIPT).message("shipped").sent_at == ORDERED
 
 
-def test_a_custom_order_has_no_follow_up_until_the_follow_ups_take_it_in(
-    store: OrderStore, workspace: Workspace
-) -> None:
+def test_every_order_reads_with_its_follow_up_part(store: OrderStore, workspace: Workspace) -> None:
+    """ADR-0070, *One intake*: no order is without its follow-up part, empty until it has
+    something to say."""
     _placed(store)
 
-    assert FollowUpStore(workspace).load(RECEIPT) is None
-    assert FollowUpStore(workspace).receipts() == []
+    found = FollowUpStore(workspace).require(RECEIPT)
+    assert (found.messages, found.replies, found.review) == ({}, [], None)
     order = store.require_order(RECEIPT)
     assert (order.ordered_at, order.buyer_first_name) == (ORDERED, "Hannah")

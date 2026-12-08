@@ -19,7 +19,6 @@ REPLIES_JOB: Final = "follow_up_replies"
 
 def follow_up_sources(workspace: Workspace, clients: ClientFactories) -> SyncSources:
     return SyncSources(
-        receipts=clients.etsy_receipts(workspace.root),
         orders=clients.printify_orders(workspace),
         reviews=clients.etsy_reviews(workspace.root),
         listing_client=clients.etsy_market,
@@ -31,7 +30,7 @@ def follow_up_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[Time
     threads = T3Client(clients.cli_host)
 
     def sync() -> None:
-        """Shipments, deliveries and reviews for every Etsy order."""
+        """Printify's held orders and deliveries, and reviews, for every order."""
         sync_follow_ups(workspace, sources, now=datetime.now(UTC))
 
     def replies() -> None:

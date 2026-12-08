@@ -29,8 +29,9 @@ PRINTIFY_JOB: Final = "printify_orders"
 PRINT_FILES_JOB: Final = "print_files"
 _JOBS: Final[dict[Action, tuple[str, ...]]] = {
     "approve": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
-    "ship": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
-    "deliver": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
+    # Etsy reports the shipment on the receipt, which the receipts job reads (ADR-0070).
+    "ship": (PRINTIFY_JOB, RECEIPTS_JOB, FOLLOW_UPS_JOB),
+    "deliver": (PRINTIFY_JOB, RECEIPTS_JOB, FOLLOW_UPS_JOB),
     "review": (FOLLOW_UPS_JOB,),
     "cancel": (RECEIPTS_JOB, PRINT_FILES_JOB, FOLLOW_UPS_JOB),
     "skip-wait": (),

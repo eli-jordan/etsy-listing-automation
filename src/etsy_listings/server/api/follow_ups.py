@@ -338,7 +338,7 @@ def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> Fol
 def _detail(request: Request, receipt: int) -> FollowUpRow:
     workspace = app_state.workspace(request)
     found = receipts.load(workspace, receipt)
-    if found is None or found.follow_up is None:
+    if found is None:
         raise FollowUpNotFoundError(receipt)
     shown = view(
         workspace,

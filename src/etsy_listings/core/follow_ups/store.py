@@ -28,10 +28,7 @@ class FollowUpNotFoundError(MissingError):
         self.receipt = receipt
 
 
-def follow_up_of(order: Order) -> FollowUp | None:
-    """``None`` until the follow-ups sync takes the receipt in."""
-    if order.follow_up is None:
-        return None
+def follow_up_of(order: Order) -> FollowUp:
     fields = {name: getattr(order, name) for name in _SHARED}
     part = {name: getattr(order.follow_up, name) for name in _PART}
     return FollowUp(**fields, **part)
@@ -64,12 +61,10 @@ class FollowUpStore:
         return [found.receipt for found in self.all()]
 
     def all(self) -> list[FollowUp]:
-        orders = self._orders.all_orders()
-        return [found for order in orders if (found := follow_up_of(order)) is not None]
+        return [follow_up_of(order) for order in self._orders.all_orders()]
 
     def load(self, receipt: int) -> FollowUp | None:
-        """``None`` for no order or one the follow-ups haven't taken in, and for an order that
-        doesn't read, which is logged."""
+        """``None`` for no order, and for an order that doesn't read, which is logged."""
         order = self._orders.load_order(receipt)
         return follow_up_of(order) if order is not None else None
 

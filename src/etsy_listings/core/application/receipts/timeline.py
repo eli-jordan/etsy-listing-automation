@@ -54,9 +54,7 @@ def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry
         buyer=found.buyer_first_name
         or ("The buyer" if found.custom else f"Order #{found.receipt}"),
         thread_link=reply_thread_link(workspace, found),
-        replies=frozenset(t.message_id for t in found.follow_up.replies)
-        if found.follow_up
-        else frozenset(),
+        replies=frozenset(t.message_id for t in found.follow_up.replies),
         designs_deleted=found.order is not None and found.order.buyer_data_deleted_at is not None,
     )
     events = [*_order_entries(workspace, found), *_follow_up_entries(context)]
@@ -69,8 +67,6 @@ def reply_thread_link(workspace: Workspace, found: Receipt) -> str | None:
     """The T3 Code thread the follow-up reads replies in: its own, else the custom order's design
     thread once it has replies to read."""
     f = found.follow_up
-    if f is None:
-        return None
     if f.thread is not None:
         return f.thread.link
     design = order_thread(workspace, f.receipt) if found.custom and f.replies else None
@@ -81,7 +77,7 @@ def _order_entries(workspace: Workspace, found: Receipt) -> Iterator[TimelineEnt
     if found.order is None:
         return
     log = OrderLog(OrderStore(workspace).events(found.receipt))
-    parcels = found.follow_up.parcels if found.follow_up else []
+    parcels = found.follow_up.parcels
     urls = {parcel.number: parcel.url for parcel in parcels if parcel.url}
     links = {
         tracking_sent_note(t.number, t.carrier): url
@@ -94,10 +90,7 @@ def _order_entries(workspace: Workspace, found: Receipt) -> Iterator[TimelineEnt
 
 
 def _follow_up_entries(context: _Context) -> Iterator[TimelineEntry]:
-    f = context.found.follow_up
-    if f is None:
-        return
-    for fact in history(f):
+    for fact in history(context.found.follow_up):
         if context.found.order is None or fact.fact in _BESIDE_AN_ORDER:
             yield _fact(fact, context.buyer)
 
@@ -133,8 +126,7 @@ def _message_entries(context: _Context) -> Iterator[tuple[datetime, TimelineEntr
     if conversation.thread_order is None:
         yield from ((message.at, _message(message, context)) for message in messages)
         return
-    record = found.order or found.follow_up
-    assert record is not None
+    record = found.follow_up
     times = [conversation.message_time(message) for message in messages]
     first_known = next((at for at in times if at is not None), record.ordered_at)
     position = min(record.ordered_at, first_known)

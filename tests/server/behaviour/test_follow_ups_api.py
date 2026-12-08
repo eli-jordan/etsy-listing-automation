@@ -11,7 +11,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB, custom_design_jobs
+from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
+from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
 from etsy_listings.core.clients.etsy.models import MarketListing
 from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
@@ -49,13 +52,19 @@ def fakes(market: FakeEtsyMarketClient) -> FakeClients:
     return FakeClients(etsy_market=market)
 
 
+def _order_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[TimedJob, ...]:
+    """The receipts job, which takes every order in (ADR-0070), and the follow-ups' jobs."""
+    receipts = [job for job in custom_design_jobs(workspace, clients) if job.name == RECEIPTS_JOB]
+    return (*receipts, *follow_up_jobs(workspace, clients))
+
+
 @pytest.fixture
 def client(workspace: Workspace, fakes: FakeClients, tmp_path: Path) -> TestClient:
     folder = tmp_path / "chrome"
     folder.mkdir()
     (folder / "build.json").write_bytes(json.dumps({"version": BUILD}).encode())
     app = create_app(
-        workspace, clients=fakes.factories(), extension_dir=folder, timed_jobs=follow_up_jobs
+        workspace, clients=fakes.factories(), extension_dir=folder, timed_jobs=_order_jobs
     )
     return TestClient(app, headers={"X-Extension-Version": BUILD})
 
