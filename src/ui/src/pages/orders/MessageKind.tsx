@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type AskingCard as Asking, type SellerTag, setMessageKind } from "../../api/orders";
-import { menuDirection } from "./timelineMenu";
+import { ConfirmCorrection, NotRightMenu } from "./NotRight";
 
 const OWN_WORDS = "own_words";
 
@@ -91,72 +91,26 @@ export function PlacedTag({
   message: string;
   onTagged: () => void;
 }) {
-  const [menu, setMenu] = useState<"down" | "up" | null>(null);
-  const [chosen, setChosen] = useState<SellerTag["others"][number] | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const { busy, refusal, tag } = useTagging(receipt, message, () => {
     setChosen(null);
     onTagged();
   });
+  const others = placed.others.map(({ kind, label }) => ({ value: kind, label }));
+  const picked = others.find((other) => other.value === chosen);
   return (
     <div className="ox-tl__class">
       <span className="ox-chip">{placed.label}</span>
-      {chosen === null && <span className="ox-tl__action">{BY[placed.by]}</span>}
-      {chosen !== null && (
-        <>
-          <span className="ox-tl__action">
-            {`→ Tag as ${chosen.label.toLowerCase()}: a follow-up it was taken for is due again; a proof or reminder step it took stays where it moved.`}
-          </span>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={busy}
-            onClick={() => tag(chosen.kind)}
-          >
-            Confirm
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => setChosen(null)}>
-            Cancel
-          </button>
-        </>
+      {!picked && <span className="ox-tl__action">{BY[placed.by]}</span>}
+      {picked && (
+        <ConfirmCorrection
+          says={`→ Tag as ${picked.label.toLowerCase()}: a follow-up it was taken for is due again; a proof or reminder step it took stays where it moved.`}
+          busy={busy}
+          onConfirm={() => tag(picked.value)}
+          onCancel={() => setChosen(null)}
+        />
       )}
-      {chosen === null && placed.others.length > 0 && (
-        <span className="row-menu ox-tl__fix">
-          <button
-            type="button"
-            className="ox-link"
-            aria-haspopup="menu"
-            aria-expanded={menu !== null}
-            onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
-          >
-            Not right?
-          </button>
-          {menu && (
-            <span
-              className={
-                menu === "up"
-                  ? "row-menu__panel ox-tl__menu ox-tl__menu--up"
-                  : "row-menu__panel ox-tl__menu"
-              }
-              role="menu"
-            >
-              {placed.others.map((other) => (
-                <button
-                  key={other.kind}
-                  type="button"
-                  role="menuitem"
-                  className="row-menu__item"
-                  onClick={() => {
-                    setChosen(other);
-                    setMenu(null);
-                  }}
-                >
-                  Mark as {other.label.toLowerCase()}
-                </button>
-              ))}
-            </span>
-          )}
-        </span>
-      )}
+      {!picked && others.length > 0 && <NotRightMenu choices={others} onPick={setChosen} />}
       {refusal && (
         <p className="ox-refused" role="alert">
           {refusal}

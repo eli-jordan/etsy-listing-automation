@@ -17,7 +17,7 @@ import { ReplyReading } from "../followUps/ReplyReading";
 import { useAppConfig } from "../../api/appConfig";
 import { etsyConversationUrl } from "./links";
 import { PlacedTag } from "./MessageKind";
-import { menuDirection } from "./timelineMenu";
+import { ConfirmCorrection, NotRightMenu } from "./NotRight";
 import { dayHeading, timeOfDay } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
 
@@ -180,7 +180,6 @@ function Classified({
   action: string | undefined;
   onRerun: (classification: Classification) => Promise<string>;
 }) {
-  const [menu, setMenu] = useState<"down" | "up" | null>(null);
   const [chosen, setChosen] = useState<Classification | null>(null);
   const [sending, setSending] = useState(false);
   const confirm = (classification: Classification) => {
@@ -190,67 +189,22 @@ function Classified({
       .then(() => setChosen(null))
       .finally(() => setSending(false));
   };
-  const others = (Object.keys(CLASSIFIED) as Classification[]).filter((c) => c !== classified);
+  const others = (Object.keys(CLASSIFIED) as Classification[])
+    .filter((c) => c !== classified)
+    .map((c) => ({ value: c, label: CLASSIFIED[c] }));
   return (
     <div className="ox-tl__class">
       <span className={`ox-chip ox-chip--${classified}`}>{CLASSIFIED[classified]}</span>
       {chosen === null && action && <span className="ox-tl__action">→ {action}</span>}
       {chosen !== null && (
-        <>
-          <span className="ox-tl__action">
-            {`→ Re-run as ${CLASSIFIED[chosen].toLowerCase()}: the order updates when you confirm.`}
-          </span>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={sending}
-            onClick={() => confirm(chosen)}
-          >
-            Confirm
-          </button>
-          <button type="button" className="btn btn-ghost" onClick={() => setChosen(null)}>
-            Cancel
-          </button>
-        </>
+        <ConfirmCorrection
+          says={`→ Re-run as ${CLASSIFIED[chosen].toLowerCase()}: the order updates when you confirm.`}
+          busy={sending}
+          onConfirm={() => confirm(chosen)}
+          onCancel={() => setChosen(null)}
+        />
       )}
-      {chosen === null && (
-        <span className="row-menu ox-tl__fix">
-          <button
-            type="button"
-            className="ox-link"
-            aria-haspopup="menu"
-            aria-expanded={menu !== null}
-            onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
-          >
-            Not right?
-          </button>
-          {menu && (
-            <span
-              className={
-                menu === "up"
-                  ? "row-menu__panel ox-tl__menu ox-tl__menu--up"
-                  : "row-menu__panel ox-tl__menu"
-              }
-              role="menu"
-            >
-              {others.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  role="menuitem"
-                  className="row-menu__item"
-                  onClick={() => {
-                    setChosen(c);
-                    setMenu(null);
-                  }}
-                >
-                  Mark as {CLASSIFIED[c].toLowerCase()}
-                </button>
-              ))}
-            </span>
-          )}
-        </span>
-      )}
+      {chosen === null && <NotRightMenu choices={others} onPick={setChosen} />}
     </div>
   );
 }
