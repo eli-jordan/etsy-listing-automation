@@ -13,6 +13,7 @@ import type {
 } from "../../api/shop";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import * as backupApi from "../../api/backup";
+import * as pushApi from "../../api/push";
 import type { BackupStatus } from "../../api/backup";
 import { BackupStatusProvider } from "../../shell/BackupStatusProvider";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
@@ -265,6 +266,24 @@ describe("Admin sections in the address", () => {
     expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent("?section=backup");
     fireEvent.click(screen.getByRole("link", { name: /Shop shop.yaml/ }));
     expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent(/^$/);
+  });
+});
+
+describe("Notifications in the Admin nav", () => {
+  it("is the first Settings item, opening the section", async () => {
+    vi.spyOn(pushApi, "getPush").mockResolvedValue({ public_key: "BKey", devices: [] });
+    renderAdmin();
+    await screen.findByRole("heading", { name: "Connected shops" });
+    const links = screen.getAllByRole("link").map((link) => link.textContent?.trim());
+    expect(links.slice(links.indexOf("Notifications"), links.indexOf("Notifications") + 2)).toEqual(
+      ["Notifications", "AI"],
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Notifications" }));
+    expect(screen.getByRole("status", { name: "Address" })).toHaveTextContent(
+      "?section=notifications",
+    );
+    expect(await screen.findByRole("region", { name: "Notifications" })).toBeVisible();
+    expect(await screen.findByText("No iPhone has notifications on yet.")).toBeInTheDocument();
   });
 });
 

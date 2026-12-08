@@ -5,6 +5,7 @@ export type Section = "connected" | "defaults" | SettingsSection;
 
 export const SECTIONS: readonly Section[] = [
   "connected",
+  "notifications",
   "defaults",
   "ai",
   "rendering",
@@ -14,6 +15,7 @@ export const SECTIONS: readonly Section[] = [
 
 export const SECTION_LABELS: Record<Section, string> = {
   connected: "Connected shops",
+  notifications: "Notifications",
   defaults: "Listing defaults",
   ai: "AI",
   rendering: "Template rendering",
@@ -22,7 +24,11 @@ export const SECTION_LABELS: Record<Section, string> = {
 };
 
 export const isSettings = (section: Section): section is SettingsSection =>
-  section === "ai" || section === "rendering" || section === "custom" || section === "backup";
+  section === "notifications" ||
+  section === "ai" ||
+  section === "rendering" ||
+  section === "custom" ||
+  section === "backup";
 
 export function address(section: Section, page?: BackupPage): string {
   if (section === "connected") return "?";
