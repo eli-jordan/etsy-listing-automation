@@ -24,7 +24,7 @@ from etsy_listings.core.application.message_files import (
 )
 from etsy_listings.core.application.orders.messages import draft, message_values
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
-from etsy_listings.core.orders import CustomPart, Variant
+from etsy_listings.core.orders import CustomPart, Order, OrderStore, Variant
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -59,16 +59,20 @@ def _custom_listing(root: Path, name: str = FIXTURE_LISTING, **messages: object)
 
 
 def _workspace(root: Path) -> Workspace:
+    """With order 1 taken in from Sam's receipt: the buyer's name is the order's."""
     write_missing_defaults(BUYER_MESSAGES, root)
-    return Workspace.discover(root_override=root)
+    workspace = Workspace.discover(root_override=root)
+    ordered_at = datetime(2026, 12, 1, tzinfo=UTC)
+    OrderStore(workspace).save_order(
+        Order(receipt=1, ordered_at=ordered_at, buyer_first_name="Sam")
+    )
+    return workspace
 
 
 def _order(**answers: str) -> CustomPart:
     return CustomPart(
         receipt=1,
         listing=FIXTURE_LISTING,
-        ordered_at=datetime(2026, 12, 1, tzinfo=UTC),
-        buyer_first_name="Sam",
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg", **answers},
     )

@@ -371,11 +371,8 @@ class _Intake:
         order = CustomPart(
             receipt=receipt.receipt_id,
             listing=listing.name,
-            ordered_at=_ordered_at(receipt, self.at),
-            buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
             variant=_variant(transaction),
             quantity=max(transaction.quantity, 1),
-            ship_by=_ship_by(transaction),
             answers=answers.matched,
         )
         events = self._intake_events(order, items, answers)
@@ -385,8 +382,9 @@ class _Intake:
         self, order: CustomPart, items: Sequence[_Item], answers: _Answers
     ) -> list[Event]:
         """Order placed, and the warnings about answers and items this order doesn't
-        design."""
-        events = [_placed(order, answers.photos)]
+        design. The receipt's order is already there: :func:`record_receipt` made it."""
+        ordered_at = self.store.require_order(order.receipt).ordered_at
+        events = [_placed(order, answers.photos, ordered_at)]
         if answers.unmatched:
             title = "Answers that match none of the listing's questions"
             events.append(new_event(Warned(title=title, unmatched=[*answers.unmatched]), self.at))
@@ -442,7 +440,7 @@ class _Answers:
     photos: int = 0
 
 
-def _placed(order: CustomPart, photos: int) -> Event:
+def _placed(order: CustomPart, photos: int, ordered_at: datetime) -> Event:
     """interactions.md, *Timeline*: Order placed shows the variant, photo count and answers."""
     placed = OrderPlaced(
         title="Order placed",
@@ -451,12 +449,7 @@ def _placed(order: CustomPart, photos: int) -> Event:
         photos=photos,
         answers=dict(order.answers),
     )
-    return new_event(placed, order.ordered_at)
-
-
-def _ship_by(transaction: Transaction) -> datetime | None:
-    stamp = transaction.expected_ship_date
-    return None if stamp is None else datetime.fromtimestamp(stamp, UTC)
+    return new_event(placed, ordered_at)
 
 
 def _ordered_at(receipt: Receipt, fallback: datetime) -> datetime:

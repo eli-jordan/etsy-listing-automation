@@ -30,7 +30,8 @@ from etsy_listings.core.follow_ups import (
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
-    Tracking,
+    Parcel,
+    ReceiptFields,
     Variant,
     Version,
     transitions,
@@ -59,11 +60,14 @@ def _proof_sent(workspace: Workspace) -> OrderStore:
     order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
-        ordered_at=ordered,
-        buyer_first_name="Lena",
         variant=Variant(colour="Ivory", size="M"),
     )
-    transitions.intake(store, order, at=ordered)
+    transitions.intake(
+        store,
+        order,
+        at=ordered,
+        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ordered, buyer_first_name="Lena"),
+    )
     transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
     store.update(
@@ -87,7 +91,7 @@ def _shipped(workspace: Workspace) -> OrderStore:
     )
     transitions.print_file_ready(store, RECEIPT, at=at)
     transitions.printify_status(store, RECEIPT, status="on_hold", printify_order_id="p1", at=at)
-    transitions.shipment(store, RECEIPT, tracking=Tracking(carrier="USPS", number="9400"), at=at)
+    transitions.shipment(store, RECEIPT, parcel=Parcel(carrier="USPS", number="9400"), at=at)
     return store
 
 

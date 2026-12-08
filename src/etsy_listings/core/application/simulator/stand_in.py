@@ -13,7 +13,7 @@ from etsy_listings.core.application.simulator.shop import ShopListing
 from etsy_listings.core.imaging.checks import MAGENTA
 from etsy_listings.core.orders import CustomPart, OrderStore, new_event, transitions
 from etsy_listings.core.orders.events import AppNote, OrderPlaced
-from etsy_listings.core.orders.model import Variant, Version
+from etsy_listings.core.orders.model import ReceiptFields, Variant, Version
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -44,17 +44,15 @@ def approve_with_stand_in(  # noqa: PLR0913 -- the order as the receipt describe
 ) -> CustomPart:
     """The order made before intake reads the receipt, so intake leaves it be."""
     store = OrderStore(workspace)
-    order = CustomPart(
+    order = CustomPart(receipt=receipt, listing=listing.name, variant=variant, answers=answers)
+    fields = ReceiptFields(
         receipt=receipt,
-        listing=listing.name,
         ordered_at=now,
         buyer_first_name=buyer.split()[0] if buyer.strip() else None,
-        variant=variant,
         ship_by=ship_by,
-        answers=answers,
     )
     placed = OrderPlaced(title=listing.title, colour=variant.colour, size=variant.size, photos=0)
-    transitions.intake(store, order, at=now, events=[new_event(placed, now)])
+    transitions.intake(store, order, at=now, events=[new_event(placed, now)], fields=fields)
     store.append(receipt, new_event(AppNote(note=NOTE), now))
     transitions.run_requested(store, receipt, job="photo-check", at=now)
     transitions.photo_checked(store, receipt, problem=None, at=now)

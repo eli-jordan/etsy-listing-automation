@@ -92,9 +92,10 @@ def close_unreported(store: OrderStore, *, now: datetime) -> None:
 
 
 def _last_shipment(store: OrderStore, order: CustomPart) -> datetime | None:
-    """The last tracking push; for one recorded without its time, the order's move to
-    shipped."""
-    pushed = [t.at for t in order.tracking if t.at is not None]
+    """The last parcel the app pushed to Etsy; with none (a parcel Etsy reported itself, or
+    one recorded without its time), the order's move to shipped."""
+    parcels = store.require_order(order.receipt).parcels
+    pushed = [p.pushed_at for p in parcels if p.pushed_at is not None]
     if pushed:
         return max(pushed)
     return OrderLog(store.events(order.receipt)).last_moved_to("shipped")
@@ -129,10 +130,12 @@ def _clear(
     for path in run_files:
         _remove(path)
     _clear_conversation(workspace, order.receipt, now)
-    if not _delete_product(workspace, order, orders, products):
+    printify_order = store.require_order(order.receipt).printify_order_id
+    if not _delete_product(workspace, order, printify_order, orders, products):
         return
     store.update(order.receipt, lambda o: o.model_copy(update={"buyer_data_deleted_at": now}))
-    store.append(order.receipt, new_event(AppNote(note=_note(order)), now))
+    note = _note(order, printify_order)
+    store.append(order.receipt, new_event(AppNote(note=note), now))
 
 
 def _clear_conversation(workspace: Workspace, receipt: int, now: datetime) -> None:
@@ -173,9 +176,9 @@ def _remove(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
-def _note(order: CustomPart) -> str:
+def _note(order: CustomPart, printify_order: str | None) -> str:
     after = "cancellation" if order.status == "cancelled" else "delivery"
-    product = " and the order's product in Printify" if order.printify_order_id else ""
+    product = " and the order's product in Printify" if printify_order else ""
     return (
         f"Deleted the buyer's photo, the designs, the proofs and the words of the Etsy "
         f"messages{product} 90 days after {after}. The print file is kept for reprints."
@@ -183,7 +186,11 @@ def _note(order: CustomPart) -> str:
 
 
 def _delete_product(
-    workspace: Workspace, order: CustomPart, orders: PrintifyOrderClient, products: PrintifyClient
+    workspace: Workspace,
+    order: CustomPart,
+    printify_order: str | None,
+    orders: PrintifyOrderClient,
+    products: PrintifyClient,
 ) -> bool:
     """True once the order has no product left in Printify. Printify answers absent for a
     product already deleted, so a repeat is harmless, and an order Printify no longer has leaves
@@ -192,12 +199,12 @@ def _delete_product(
     if order.printify_cancel_needed:
         logger.info("order %s: its Printify product waits for the order's cancel", order.receipt)
         return False
-    if order.printify_order_id is None and order.printify_create_started is None:
+    if printify_order is None and order.printify_create_started is None:
         return True
     shop_id = workspace.defaults.printify.shop_id
     if shop_id is None:
         raise ValueError("shop.yaml has no Printify shop id, so the order's product can't be found")
-    made = _printify_orders(order, orders, shop_id)
+    made = _printify_orders(order.receipt, printify_order, orders, shop_id)
     items = (item for live in made for item in live.line_items)
     for product_id in dict.fromkeys(item.product_id for item in items if item.product_id):
         products.delete_product(shop_id, product_id)
@@ -205,13 +212,13 @@ def _delete_product(
 
 
 def _printify_orders(
-    order: CustomPart, orders: PrintifyOrderClient, shop_id: int
+    receipt: int, printify_order: str | None, orders: PrintifyOrderClient, shop_id: int
 ) -> list[PrintifyOrder]:
     """By its id, or by the receipt as external id when a create timed out before the id came
     back and the order was cancelled meanwhile (*Idempotency*)."""
-    if order.printify_order_id is None:
-        return orders.orders_by_external_id(shop_id, str(order.receipt))
-    live = orders.get_order(shop_id, order.printify_order_id)
+    if printify_order is None:
+        return orders.orders_by_external_id(shop_id, str(receipt))
+    live = orders.get_order(shop_id, printify_order)
     if live is None:
-        logger.info("order %s: Printify has no order %s", order.receipt, order.printify_order_id)
+        logger.info("order %s: Printify has no order %s", receipt, printify_order)
     return [] if live is None else [live]

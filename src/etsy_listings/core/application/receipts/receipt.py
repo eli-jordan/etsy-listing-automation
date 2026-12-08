@@ -150,7 +150,9 @@ def _status(
         return FollowUpStatus(found, shown)
     assert found.order is not None, "a receipt in its custom phase has its custom order"
     currency = workspace.defaults.etsy.currency
-    presented = present(found.order, settings.custom_designs, shop_currency=currency)
+    presented = present(
+        found.order, settings.custom_designs, shop_currency=currency, shared=found.follow_up
+    )
     return CustomStatus(found, found.order, presented)
 
 
@@ -159,5 +161,5 @@ def waiting_on_seller(workspace: Workspace, *, now: datetime) -> list[ReceiptSta
     follow-ups by receipt number."""
     waiting = [s for s in listed(workspace, now=now) if s.group == "needs_you"]
     custom = [s for s in waiting if isinstance(s, CustomStatus)]
-    custom.sort(key=lambda s: s.order.ordered_at, reverse=True)
+    custom.sort(key=lambda s: s.receipt.follow_up.ordered_at, reverse=True)
     return [*custom, *(s for s in waiting if isinstance(s, FollowUpStatus))]

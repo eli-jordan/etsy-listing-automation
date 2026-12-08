@@ -318,6 +318,7 @@ def _earlier(f: FollowUp, by: timedelta) -> FollowUp:
             "ship_by": back(f.ship_by),
             "shipped_at": back(f.shipped_at),
             "delivered_at": back(f.delivered_at),
+            "parcels": [p.model_copy(update={"pushed_at": back(p.pushed_at)}) for p in f.parcels],
             "handled_at": back(f.handled_at),
             "messages": messages,
         }

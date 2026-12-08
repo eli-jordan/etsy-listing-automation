@@ -24,7 +24,14 @@ from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
-from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunRecord,
@@ -86,12 +93,15 @@ def _order(store: OrderStore, receipt: int = RECEIPT, *, at: datetime = NOW) -> 
     order = CustomPart(
         receipt=receipt,
         listing=LISTING,
-        ordered_at=at,
-        buyer_first_name="Ana",
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )
-    transitions.intake(store, order, at=at)
+    transitions.intake(
+        store,
+        order,
+        at=at,
+        fields=ReceiptFields(receipt=receipt, ordered_at=at, buyer_first_name="Ana"),
+    )
 
 
 def _with_versions(store: OrderStore, receipt: int = RECEIPT, count: int = 2) -> None:
@@ -358,7 +368,7 @@ def test_an_order_whose_listing_has_no_style_reference_serves_none(
 
 def test_a_row_ships_by_the_order_s_date(store: OrderStore, client: TestClient) -> None:
     _order(store)
-    store.update(RECEIPT, lambda o: o.model_copy(update={"ship_by": NOW + timedelta(days=5)}))
+    store.update(RECEIPT, lambda o: o, shared={"ship_by": NOW + timedelta(days=5)})
 
     (row,) = client.get("/api/orders").json()["orders"]
 

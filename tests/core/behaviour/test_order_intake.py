@@ -28,6 +28,7 @@ from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
+    ReceiptFields,
     Status,
     Variant,
     new_event,
@@ -143,7 +144,8 @@ def test_a_paid_receipt_on_a_custom_listing_becomes_one_order_with_its_photo_and
     store = OrderStore(workspace)
     assert store.receipts() == [receipt.receipt_id]
     order = store.require(receipt.receipt_id)
-    assert (order.listing, order.buyer_first_name) == (LISTING, "Test")
+    assert order.listing == LISTING
+    assert store.require_order(receipt.receipt_id).buyer_first_name == "Test"
     assert (order.variant.colour, order.variant.size) == ("Black", "S")
     assert order.answers == {"photo": "photo/1.jpg", "name": "Biscuit"}
     folder = workspace.order_dir(receipt.receipt_id)
@@ -299,7 +301,7 @@ def test_an_order_ships_by_the_date_etsy_expects_for_its_item(workspace: Workspa
 
     _intake(workspace, _etsy(receipt))
 
-    order = OrderStore(workspace).require(receipt.receipt_id)
+    order = OrderStore(workspace).require_order(receipt.receipt_id)
     assert order.ship_by == datetime.fromtimestamp(1796684340, UTC)
 
 
@@ -352,7 +354,6 @@ def test_an_order_a_crash_left_at_paid_gets_its_order_event_and_photo_check(
     order = CustomPart(
         receipt=receipt.receipt_id,
         listing=LISTING,
-        ordered_at=NOW,
         variant=Variant(colour="Black", size="S"),
         answers={"name": "Biscuit"},
     )
@@ -504,15 +505,12 @@ def _cancelled(status: str = "Canceled") -> Receipt:
 
 def _ordered(workspace: Workspace, status: Status, **fields: Any) -> None:
     """An order already at ``status``, as the steps after intake would leave it."""
+    receipt = _paid().receipt_id
     order = CustomPart(
-        receipt=_paid().receipt_id,
-        listing=LISTING,
-        ordered_at=NOW,
-        variant=Variant(colour="Black", size="S"),
-        status=status,
-        **fields,
+        receipt=receipt, listing=LISTING, variant=Variant(colour="Black", size="S"), status=status
     )
-    OrderStore(workspace).create(order, new_event("status", NOW, to=status))
+    start = ReceiptFields(receipt=receipt, ordered_at=NOW, **fields)
+    OrderStore(workspace).create(order, new_event("status", NOW, to=status), fields=start)
 
 
 @pytest.mark.parametrize("status", ["Canceled", "Fully Refunded"])

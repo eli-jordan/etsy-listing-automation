@@ -40,9 +40,7 @@ runner = CliRunner()
 def workspace(workspace_root: Path) -> Workspace:
     edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
     workspace = Workspace.discover(root_override=workspace_root)
-    order = CustomPart(
-        receipt=RECEIPT, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
-    )
+    order = CustomPart(receipt=RECEIPT, listing=LISTING, variant=Variant(colour="Black", size="L"))
     transitions.intake(OrderStore(workspace), order, at=NOW)
     return workspace
 

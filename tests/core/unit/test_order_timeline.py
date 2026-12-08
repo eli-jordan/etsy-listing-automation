@@ -20,8 +20,6 @@ def _order(**fields: object) -> CustomPart:
     values: dict[str, object] = {
         "receipt": 4271093384,
         "listing": "western-pet-portrait-tee",
-        "ordered_at": AT - timedelta(days=1),
-        "buyer_first_name": "Hannah",
         "variant": Variant(colour="Ivory", size="L"),
     }
     return CustomPart.model_validate(values | fields)

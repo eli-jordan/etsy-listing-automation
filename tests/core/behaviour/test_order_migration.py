@@ -18,7 +18,8 @@ from etsy_listings.core.application.order_migration import (
     refuse_unmigrated,
 )
 from etsy_listings.core.follow_ups import FollowUpStore
-from etsy_listings.core.orders import OrderStore
+from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
+from etsy_listings.core.orders import OrderStore, Parcel
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import old_records as old
@@ -28,6 +29,7 @@ BEFORE_SHIPPING = 4270000002
 SHIPPED = 4270000003
 CANCELLED = 4270000004
 AT = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
+DAY = timedelta(days=1)
 NOW = datetime(2026, 12, 8, 12, 0, 5, tzinfo=UTC)
 ITEM = {"transaction_id": 11, "listing_id": 22, "title": "Pet portrait tee", "quantity": 1}
 
@@ -60,7 +62,12 @@ def _old_workspace(workspace: Workspace) -> None:
             SHIPPED,
             AT,
             status="shipped",
-            tracking=[{"number": "1Z1", "carrier": "UPS", "at": AT.isoformat()}],
+            printify_order_id="6b0dc503",
+            printify_order_label="28877318.5",
+            tracking=[
+                {"number": "1Z1", "carrier": "UPS", "at": AT.isoformat()},
+                {"number": "9400", "carrier": "USPS", "at": (AT + DAY).isoformat()},
+            ],
         ),
     )
     old.write_follow_up(
@@ -113,7 +120,9 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
 
     regular = _written(workspace, REGULAR)
     assert (regular["schema"], regular["custom"]) == (2, None)
-    assert regular["parcels"] == [{"number": "1Z9", "carrier": "UPS", "url": None}]
+    assert regular["parcels"] == [
+        {"number": "1Z9", "carrier": "UPS", "url": None, "pushed_at": None}
+    ]
     assert regular["follow_up"] == {
         "messages": {
             "shipped": {"sent_at": "2026-11-20T09:00:00Z", "message_id": "e1", "skipped": None}
@@ -141,18 +150,29 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
         "western-pet-portrait-tee",
         {"photo": "photo/1.jpg"},
     )
-    assert "receipt" not in custom
-    assert "schema" not in custom
-    assert before_shipping["buyer_first_name"] == "Lena"
+    assert not set(custom) & {"receipt", "schema", "ordered_at", "buyer_first_name", "ship_by"}
+    assert not set(custom) & {"tracking", "printify_order_id", "printify_order_label"}
+    assert (before_shipping["buyer_first_name"], before_shipping["ordered_at"]) == (
+        "Lena",
+        "2026-11-20T09:00:00Z",
+    )
 
     shipped = OrderStore(workspace).require_order(SHIPPED)
     assert shipped.custom is not None
     assert shipped.custom.status == "shipped"
-    assert [t.number for t in shipped.custom.tracking] == ["1Z1"]
+    assert shipped.parcels == [
+        Parcel(number="1Z1", carrier="UPS", url="https://ups.example/1Z1", pushed_at=AT),
+        Parcel(
+            number="9400",
+            carrier="USPS",
+            url=carrier_tracking_url("USPS", "9400"),
+            pushed_at=AT + DAY,
+        ),
+    ]
+    assert (shipped.printify_order_id, shipped.printify_order_label) == ("6b0dc503", "28877318.5")
     assert shipped.follow_up is not None
     assert shipped.follow_up.review is not None
     assert (shipped.buyer_user_id, shipped.conversation_id) == (77, 901)
-    assert shipped.parcels[0].url == "https://ups.example/1Z1"
     assert [i.transaction_id for i in shipped.items] == [11]
 
     cancelled = OrderStore(workspace).require_order(CANCELLED)

@@ -120,7 +120,8 @@ def test_a_finishing_order_is_created_on_hold_with_the_receipt_s_address(
             ),
         )
     ]
-    assert (order.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
+    assert order.status == "on_hold_in_printify"
+    assert store.require_order(order.receipt).printify_order_id == "fake-order-1"
     live = printify.orders.get_order(SHOP_ID, "fake-order-1")
     assert live is not None
     assert live.status == "on-hold"
@@ -158,7 +159,8 @@ def test_a_create_that_timed_out_after_landing_is_found_by_external_id(
 
     order = _place(store, printify)
 
-    assert (order.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
+    assert order.status == "on_hold_in_printify"
+    assert store.require_order(order.receipt).printify_order_id == "fake-order-1"
     assert len(printify.orders.created) == 1
 
 
@@ -178,7 +180,8 @@ def test_a_create_that_timed_out_before_landing_is_looked_up_then_made_on_the_ne
     assert soon.status == "finishing"
     warnings = [e.payload["title"] for e in store.events(RECEIPT) if e.kind == "warning"]
     assert warnings == ["Printify didn't answer the create; the app looks it up before retrying"]
-    assert (order.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
+    assert order.status == "on_hold_in_printify"
+    assert store.require_order(order.receipt).printify_order_id == "fake-order-1"
     assert len(printify.orders.created) == 1
 
 
@@ -193,7 +196,8 @@ def test_a_create_that_landed_before_a_crash_is_adopted_not_made_again(
 
     order = _place(store, printify)
 
-    assert (order.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
+    assert order.status == "on_hold_in_printify"
+    assert store.require_order(order.receipt).printify_order_id == "fake-order-1"
     assert len(printify.orders.created) == 1
 
 

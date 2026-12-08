@@ -15,7 +15,14 @@ import yaml
 from etsy_listings.core.application.orders import deadlines
 from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -49,19 +56,23 @@ def workspace(workspace_root: Path) -> Workspace:
 @pytest.fixture
 def store(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
+    ordered = SENT - timedelta(days=1)
     order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=SENT - timedelta(days=1),
-        buyer_first_name="Lena",
         variant=Variant(colour="Ivory", size="M"),
     )
-    transitions.intake(store, order, at=order.ordered_at)
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=order.ordered_at)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=order.ordered_at)
-    versions = [Version(id=f"v{n}", model=MODEL, made_at=order.ordered_at) for n in (1, 2)]
+    transitions.intake(
+        store,
+        order,
+        at=ordered,
+        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ordered, buyer_first_name="Lena"),
+    )
+    transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
+    transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
+    versions = [Version(id=f"v{n}", model=MODEL, made_at=ordered) for n in (1, 2)]
     store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, RECEIPT, at=order.ordered_at, current="v2")
+    transitions.run_finished(store, RECEIPT, at=ordered, current="v2")
     return store
 
 

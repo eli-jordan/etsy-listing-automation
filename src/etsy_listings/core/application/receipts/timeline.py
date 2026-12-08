@@ -78,11 +78,10 @@ def _order_entries(workspace: Workspace, found: Receipt) -> Iterator[TimelineEnt
         return
     log = OrderLog(OrderStore(workspace).events(found.receipt))
     parcels = found.follow_up.parcels
-    urls = {parcel.number: parcel.url for parcel in parcels if parcel.url}
     links = {
-        tracking_sent_note(t.number, t.carrier): url
-        for t in found.order.tracking
-        if (url := urls.get(t.number) or carrier_tracking_url(t.carrier, t.number))
+        tracking_sent_note(p.number, p.carrier): url
+        for p in parcels
+        if (url := p.url or carrier_tracking_url(p.carrier, p.number))
     }
     for entry in timeline(found.order, log):
         url = links.get(entry.title) if entry.kind == "app" and entry.title else None

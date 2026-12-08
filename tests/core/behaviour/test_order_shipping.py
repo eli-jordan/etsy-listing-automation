@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from etsy_listings.core.application.orders.intake import take_in_receipts
 from etsy_listings.core.application.orders.shipping import follow_printify_orders
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
 from etsy_listings.core.clients.etsy.receipts import Receipt, ShipmentRequest
@@ -17,7 +18,12 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import OrderLineItem
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
+from etsy_listings.core.config.follow_ups import FollowUpsSettings
+from etsy_listings.core.follow_ups import FollowUpStore
+from etsy_listings.core.follow_ups.progress import due_message
+from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders import OrderStore, transitions
+from etsy_listings.core.orders.model import Parcel
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_etsy_shop_id, set_shop_id
@@ -101,8 +107,9 @@ def test_an_order_the_seller_approved_in_printify_moves_to_in_production(
     _follow(store, printify, etsy)
     _follow(store, printify, etsy)
 
-    order = store.require(RECEIPT)
-    assert (order.status, order.printify_order_label) == ("in_production", "28877318.5")
+    order = store.require_order(RECEIPT)
+    assert order.custom is not None
+    assert (order.custom.status, order.printify_order_label) == ("in_production", "28877318.5")
     assert _statuses(store)[-1] == ("on_hold_in_printify", "in_production")
     assert etsy.shipments_sent == []
 
@@ -134,9 +141,9 @@ def test_tracking_is_pushed_once_per_distinct_number_when_printify_repeats_it(
     assert etsy.shipments_sent == [
         (RECEIPT, ShipmentRequest(tracking_code=UPS_MI, carrier_name="UPS"))
     ]
-    order = store.require(RECEIPT)
-    assert order.status == "shipped"
-    assert [(t.number, t.carrier) for t in order.tracking] == [(UPS_MI, "UPS")]
+    assert store.require(RECEIPT).status == "shipped"
+    parcels = store.require_order(RECEIPT).parcels
+    assert [(p.number, p.carrier, p.pushed_at) for p in parcels] == [(UPS_MI, "UPS", AT)]
     assert _statuses(store)[-2:] == [
         ("on_hold_in_printify", "in_production"),
         ("in_production", "shipped"),
@@ -161,7 +168,7 @@ def test_tracking_etsy_refuses_is_flagged_to_the_seller_once(
     warnings = [e.payload["title"] for e in store.events(RECEIPT) if e.kind == "warning"]
     assert len(warnings) == 1
     assert UPS_MI in str(warnings[0])
-    assert store.require(RECEIPT).tracking == []
+    assert store.require_order(RECEIPT).parcels == []
 
 
 def test_a_second_package_is_pushed_once_as_well(
@@ -179,7 +186,7 @@ def test_a_second_package_is_pushed_once_as_well(
         (UPS_MI, "UPS"),
         ("GM6045", "DHL"),
     ]
-    assert [t.number for t in store.require(RECEIPT).tracking] == [UPS_MI, "GM6045"]
+    assert [p.number for p in store.require_order(RECEIPT).parcels] == [UPS_MI, "GM6045"]
 
 
 def test_tracking_etsy_already_has_is_recorded_not_pushed_again(
@@ -194,7 +201,9 @@ def test_tracking_etsy_already_has_is_recorded_not_pushed_again(
     _follow(store, printify, etsy)
 
     assert etsy.shipments_sent == [(RECEIPT, earlier)]
-    assert [(t.number, t.carrier) for t in store.require(RECEIPT).tracking] == [(UPS_MI, "UPS")]
+    assert [(p.number, p.carrier) for p in store.require_order(RECEIPT).parcels] == [
+        (UPS_MI, "UPS")
+    ]
 
 
 def test_an_order_is_closed_once_printify_reports_every_package_delivered(
@@ -236,3 +245,58 @@ def test_a_regular_order_beside_a_custom_one_is_never_followed(
     _follow(store, printify, etsy)
 
     assert_regular_order_untouched(store.workspace, before)
+
+
+def test_shipping_a_custom_order_fills_the_order_the_follow_up_reads(
+    store: OrderStore, printify: FakePrintifyOrderClient, etsy: FakeEtsyReceiptClient
+) -> None:
+    """Plan PR 4: one parcel and one ``shipped_at`` on the order, pushed to Etsy once, and the
+    follow-up's shipped note due from the same fields, through both jobs."""
+    printify.submit(SHOP_ID, PRINTIFY_ORDER)
+    printify.ship(SHOP_ID, PRINTIFY_ORDER, carrier="UPS_MAIL_INNOVATIONS", number=UPS_MI)
+
+    _follow(store, printify, etsy)
+    take_in_receipts(store.workspace, etsy, fetch_photo=_no_photo, now=lambda: AT)
+    _follow(store, printify, etsy)
+
+    order = store.require_order(RECEIPT)
+    assert order.custom is not None
+    assert order.custom.status == "shipped"
+    assert order.shipped_at == AT
+    assert order.parcels == [
+        Parcel(
+            number=UPS_MI,
+            carrier="UPS",
+            url=carrier_tracking_url("UPS", UPS_MI),
+            pushed_at=AT,
+        )
+    ]
+    assert len(etsy.shipments_sent) == 1
+    follow_up = FollowUpStore(store.workspace).require(RECEIPT)
+    assert due_message(follow_up, [], FollowUpsSettings(), AT) == "shipped"
+
+
+def test_a_parcel_etsy_reported_moves_the_order_to_shipped_without_a_second_push(
+    store: OrderStore, printify: FakePrintifyOrderClient, etsy: FakeEtsyReceiptClient
+) -> None:
+    """The seller added the tracking on Etsy, and the receipts job read it before Printify's
+    shipment was followed: the parcel has no ``pushed_at`` and is never posted again."""
+    printify.submit(SHOP_ID, PRINTIFY_ORDER)
+    printify.ship(SHOP_ID, PRINTIFY_ORDER, carrier="UPS_MAIL_INNOVATIONS", number=UPS_MI)
+    by_seller = ShipmentRequest(tracking_code=UPS_MI, carrier_name="UPS")
+    etsy.create_receipt_shipment(ETSY_SHOP_ID, RECEIPT, by_seller)
+    take_in_receipts(store.workspace, etsy, fetch_photo=_no_photo, now=lambda: AT)
+    assert [p.pushed_at for p in store.require_order(RECEIPT).parcels] == [None]
+
+    _follow(store, printify, etsy)
+    _follow(store, printify, etsy)
+
+    assert etsy.shipments_sent == [(RECEIPT, by_seller)]
+    order = store.require_order(RECEIPT)
+    assert order.custom is not None
+    assert order.custom.status == "shipped"
+    assert [(p.number, p.pushed_at) for p in order.parcels] == [(UPS_MI, None)]
+
+
+def _no_photo(url: str) -> bytes:
+    raise AssertionError(f"no photo to fetch: {url}")

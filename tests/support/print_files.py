@@ -34,21 +34,21 @@ def key_design(*, hatched: bool = False, background: tuple[int, int, int] = MAGE
 
 
 def approved_order(store: OrderStore, receipt: int, design: bytes) -> None:
+    ordered = AT - timedelta(days=2)
     order = CustomPart(
         receipt=receipt,
         listing=FIXTURE_LISTING,
-        ordered_at=AT - timedelta(days=2),
         variant=Variant(colour="Ivory", size="M"),
     )
-    transitions.intake(store, order, at=order.ordered_at)
-    transitions.run_requested(store, receipt, job="photo-check", at=order.ordered_at)
-    transitions.photo_checked(store, receipt, problem=None, at=order.ordered_at)
-    version = Version(id="v1", model="nano-banana-2.1", made_at=order.ordered_at)
+    transitions.intake(store, order, at=ordered)
+    transitions.run_requested(store, receipt, job="photo-check", at=ordered)
+    transitions.photo_checked(store, receipt, problem=None, at=ordered)
+    version = Version(id="v1", model="nano-banana-2.1", made_at=ordered)
     store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
     folder = store.workspace.order_dir(receipt) / layout.ORDER_VERSIONS_DIR
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "v1.png").write_bytes(design)
-    transitions.run_finished(store, receipt, at=order.ordered_at, current="v1")
+    transitions.run_finished(store, receipt, at=ordered, current="v1")
     transitions.proof_sent(store, receipt, at=AT - timedelta(days=1), settings=SETTINGS)
     transitions.reply_classified(
         store, receipt, classification="approval", at=AT - timedelta(hours=1), settings=SETTINGS

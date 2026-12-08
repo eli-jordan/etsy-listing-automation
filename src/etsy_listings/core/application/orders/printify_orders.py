@@ -153,7 +153,7 @@ class _Step:
             )
         except TransitionRefusedError:
             ids = {"printify_order_id": order_id, "printify_order_label": label}
-            return self.store.update(self.receipt, lambda o: o.model_copy(update=ids))
+            return self.store.update(self.receipt, lambda o: o, shared=ids)
         note = f"Uploaded the print file and created Printify order {label or order_id} on hold."
         self.store.append(self.receipt, new_event(AppNote(note=note), self.at))
         return order
@@ -236,7 +236,8 @@ def cancel_printify_order(
     shop_id = workspace.defaults.printify.shop_id
     if not order.printify_cancel_needed or shop_id is None:
         return order
-    held = _held(order, printify.orders, shop_id)
+    printify_order = store.require_order(receipt).printify_order_id
+    held = _held(order, printify_order, printify.orders, shop_id)
     if any(o.status in BEFORE_ON_HOLD for o in held):
         return order
     for live in held:
@@ -254,11 +255,13 @@ def cancel_printify_order(
     return store.update(receipt, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
 
 
-def _held(order: CustomPart, orders: PrintifyOrderClient, shop_id: int) -> list[PrintifyOrder]:
+def _held(
+    order: CustomPart, printify_order: str | None, orders: PrintifyOrderClient, shop_id: int
+) -> list[PrintifyOrder]:
     """The Printify orders a cancelled order may have: its recorded one, or what a create that
     never resolved may have made."""
-    if order.printify_order_id is not None:
-        live = orders.get_order(shop_id, order.printify_order_id)
+    if printify_order is not None:
+        live = orders.get_order(shop_id, printify_order)
         return [] if live is None else [live]
     if order.printify_create_started is not None:
         return orders.orders_by_external_id(shop_id, str(order.receipt))

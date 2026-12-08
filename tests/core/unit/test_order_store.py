@@ -23,6 +23,7 @@ from etsy_listings.core.orders import (
     Event,
     OrderNotFoundError,
     OrderStore,
+    ReceiptFields,
     StatusWriteError,
     Variant,
     new_event,
@@ -48,8 +49,6 @@ def _order(receipt: int = RECEIPT) -> CustomPart:
     return CustomPart(
         receipt=receipt,
         listing="western-pet-portrait-tee",
-        ordered_at=ORDERED,
-        buyer_first_name="Hannah",
         variant=Variant(colour="Ivory", size="L"),
         answers={"photo": "photo/1.jpg", "name": ""},
     )
@@ -57,7 +56,9 @@ def _order(receipt: int = RECEIPT) -> CustomPart:
 
 def _placed(store: OrderStore, receipt: int = RECEIPT) -> CustomPart:
     order = _order(receipt)
-    created = store.create(order, new_event("status", ORDERED, to="paid", trigger="intake"))
+    fields = ReceiptFields(receipt=receipt, ordered_at=ORDERED, buyer_first_name="Hannah")
+    status = new_event("status", ORDERED, to="paid", trigger="intake")
+    created = store.create(order, status, fields=fields)
     assert created
     return order
 
@@ -82,10 +83,13 @@ def test_a_created_order_loads_back_with_its_schema_version(
 
 def test_creating_an_order_that_exists_changes_nothing(store: OrderStore) -> None:
     _placed(store)
-    again = _order().model_copy(update={"buyer_first_name": "Someone else"})
+    again = _order().model_copy(update={"listing": "someone-elses-tee"})
+    elsewhere = ReceiptFields(receipt=RECEIPT, ordered_at=ORDERED, buyer_first_name="Someone")
+    status = new_event("status", ORDERED, to="paid", trigger="intake")
 
-    assert not store.create(again, new_event("status", ORDERED, to="paid", trigger="intake"))
-    assert store.require(RECEIPT).buyer_first_name == "Hannah"
+    assert not store.create(again, status, fields=elsewhere)
+    assert store.require(RECEIPT).listing == "western-pet-portrait-tee"
+    assert store.require_order(RECEIPT).buyer_first_name == "Hannah"
     assert len(store.events(RECEIPT)) == 1
 
 
@@ -264,4 +268,4 @@ def test_every_order_reads_with_its_follow_up_part(store: OrderStore, workspace:
     found = FollowUpStore(workspace).require(RECEIPT)
     assert (found.messages, found.replies, found.review) == ({}, [], None)
     order = store.require_order(RECEIPT)
-    assert (order.ordered_at, order.buyer_first_name) == (ORDERED, "Hannah")
+    assert (ORDERED, order.buyer_first_name) == (ORDERED, "Hannah")

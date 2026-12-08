@@ -848,7 +848,7 @@ def _real_order_product(
 ) -> str:
     """The order the app created on hold: read back, asserted, cancelled at once. Answers the
     product Printify made for it."""
-    order = shops.app.store.require(shops.app.receipt)
+    order = shops.app.store.require_order(shops.app.receipt)
     assert order.printify_order_id is not None
     live = _order_json(leftovers.printify_api, leftovers.printify_shop, order.printify_order_id)
     leftovers.report.append(f"Printify order {order.printify_order_id} created: {live['status']}")
@@ -876,8 +876,9 @@ def _finish(shops: Shops, leftovers: Leftovers, garment: Garment, prices: dict[s
     app = shops.app
     app.jobs["print_files"].run()
     order = app.store.require(app.receipt)
-    if _real_order() and order.printify_order_id is not None:
-        leftovers.orders.append(order.printify_order_id)
+    printify_order = app.store.require_order(app.receipt).printify_order_id
+    if _real_order() and printify_order is not None:
+        leftovers.orders.append(printify_order)
     assert order.status == "on_hold_in_printify", order
     printed = (app.workspace.order_dir(app.receipt) / "print" / "print.png").read_bytes()
     assert_print_file(printed, ART)

@@ -26,6 +26,7 @@ from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Item, Parcel
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
+    ReceiptFields,
     Variant,
     Version,
     new_event,
@@ -178,13 +179,20 @@ class _Seeder:
         order = CustomPart(
             receipt=receipt,
             listing=FIXTURE_LISTING,
-            ordered_at=placed,
-            buyer_first_name=buyer,
             variant=Variant(colour=colour, size="L"),
-            ship_by=placed + timedelta(days=7),
             answers={"photo": "photo/1.jpg", **answers},
         )
-        transitions.intake(self.store, order, at=placed)
+        transitions.intake(
+            self.store,
+            order,
+            at=placed,
+            fields=ReceiptFields(
+                receipt=receipt,
+                ordered_at=placed,
+                buyer_first_name=buyer,
+                ship_by=placed + timedelta(days=7),
+            ),
+        )
         self.event(
             receipt, "order", placed, title="Order placed", colour=colour, size="L", photos=1
         )

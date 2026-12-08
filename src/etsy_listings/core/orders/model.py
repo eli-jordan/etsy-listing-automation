@@ -98,16 +98,6 @@ class ProofSent(_Frozen):
     version: str
 
 
-class Tracking(_Frozen):
-    """A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*)."""
-
-    number: str
-    carrier: str
-    at: datetime | None = None
-    """When it was pushed; the order closes on its own 60 days after the last push when no
-    delivery is reported (``retention.CLOSE_UNREPORTED_AFTER``)."""
-
-
 class Deadlines(_Frozen):
     """The reply clock a sent proof starts (P5): the reminder is drafted at ``reminder`` and
     the latest proof counts as approved at ``print_anyway``."""
@@ -129,21 +119,16 @@ class BlockedReason(_Frozen):
 class CustomPart(BaseModel):
     """A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.
 
-    ``receipt`` is the order's, filled in when the order is read and not written twice.
-    ``ordered_at``, ``buyer_first_name``, ``ship_by``, ``tracking`` and the Printify ids
-    still duplicate the order's own fields until the one intake writes them once (plan P2,
-    PR 4)."""
+    ``receipt`` is the order's, filled in when the order is read and not written twice. The
+    buyer, dates, parcels and Printify's order are the order's own fields (plan P2)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     receipt: int
     listing: str
-    ordered_at: datetime
-    buyer_first_name: str | None = None
     variant: Variant
     quantity: int = Field(1, ge=1)
     """Shirts of this design the buyer paid for: the custom listing sells more than one."""
-    ship_by: datetime | None = None
     answers: dict[str, str] = {}
     """Question id → the buyer's text, or a photo's path inside the order folder."""
     status: Status = "paid"
@@ -156,17 +141,12 @@ class CustomPart(BaseModel):
     proofs_sent: list[ProofSent] = []
     photo_problem: str | None = None
     """The photo check's sentence when it failed; the photo request quotes it."""
-    printify_order_id: str | None = None
-    printify_order_label: str | None = None
-    """Printify's own number for the order (``app_order_id``, ``28877318.6``): what its order
-    list shows and searches by."""
     printify_create_started: datetime | None = None
     """When the app asked Printify to create the order. Set before the call, so a run after a
     timeout or a crash looks the order up by external id before creating it (*Idempotency*)."""
     printify_cancel_needed: bool = False
     """Cancelled on Etsy while Printify may hold its order on hold; fulfilment cancels it
     there (plan PR 17)."""
-    tracking: list[Tracking] = []
     deadlines: Deadlines | None = None
     blocked_reason: BlockedReason | None = None
     buyer_data_deleted_at: datetime | None = None
@@ -204,6 +184,11 @@ class Parcel(_Frozen):
     carrier: str = ""
     url: str | None = None
     """The carrier's tracking page, from Printify, else built from the carrier's name."""
+    pushed_at: datetime | None = None
+    """When the app posted this number to Etsy (or found it there after a post it never
+    recorded), so it is posted once (*Idempotency*); ``None`` for a parcel Etsy reported
+    itself. A shipped custom order closes on its own 60 days after the last push when no
+    delivery is reported (``retention.CLOSE_UNREPORTED_AFTER``)."""
 
 
 class SentOrSkipped(_Frozen):
@@ -275,6 +260,10 @@ class ReceiptFields(BaseModel):
     Sell on Etsy app."""
     shipped_at: datetime | None = None
     printify_approval_url: str | None = None
+    printify_order_id: str | None = None
+    printify_order_label: str | None = None
+    """Printify's own number for the order (``app_order_id``, ``28877318.6``): what its order
+    list shows and searches by."""
     parcels: list[Parcel] = []
     delivered_at: datetime | None = None
     cancelled_at: datetime | None = None

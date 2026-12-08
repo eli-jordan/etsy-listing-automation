@@ -92,9 +92,7 @@ def workspace(workspace_root: Path) -> Workspace:
     _design_runs(workspace_root, t3_project="shop-workspace", provider="claudeAgent")
     workspace = Workspace.discover(root_override=workspace_root)
     store = OrderStore(workspace)
-    order = CustomPart(
-        receipt=RECEIPT, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
-    )
+    order = CustomPart(receipt=RECEIPT, listing=LISTING, variant=Variant(colour="Black", size="L"))
     transitions.intake(store, order, at=NOW)
     return workspace
 
@@ -479,9 +477,7 @@ def _until_sent(workspace: Workspace) -> None:
 
 
 def _new_order(workspace: Workspace, receipt: int) -> None:
-    order = CustomPart(
-        receipt=receipt, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
-    )
+    order = CustomPart(receipt=receipt, listing=LISTING, variant=Variant(colour="Black", size="L"))
     transitions.intake(OrderStore(workspace), order, at=NOW)
     request_run(workspace, receipt, job="photo-check", at=NOW)
 

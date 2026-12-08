@@ -64,7 +64,6 @@ def workspace(workspace_root: Path) -> Workspace:
     order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=NOW,
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )

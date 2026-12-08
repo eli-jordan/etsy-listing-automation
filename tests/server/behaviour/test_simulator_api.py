@@ -122,7 +122,7 @@ def test_a_purchase_is_taken_in_at_once_with_its_photo_answers_and_note(
     assert order.listing == FIXTURE_LISTING
     assert (order.variant.colour, order.variant.size) == ("Black", "M")
     assert order.answers == {"photo": "photo/1.jpg", "name": "Biscuit"}
-    assert order.buyer_first_name == "Maya"
+    assert OrderStore(workspace).require_order(receipt).buyer_first_name == "Maya"
     assert order.status == "photo_check"
     photo = workspace.order_dir(receipt) / "photo" / "1.jpg"
     assert Image.open(photo).format == "JPEG"

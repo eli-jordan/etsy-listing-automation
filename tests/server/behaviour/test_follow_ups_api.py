@@ -22,7 +22,7 @@ from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.conversations import ConversationStore, Entry, FollowUpRead, Message
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, SentOrSkipped
 from etsy_listings.core.follow_ups.model import Item, ReadingThread
-from etsy_listings.core.orders import OrderStore, Tracking, transitions
+from etsy_listings.core.orders import OrderStore, Parcel, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -177,8 +177,8 @@ def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
     _shipped(store)
     before = _listed(client)[RECEIPT]
     page_before = client.get(f"/api/orders/{RECEIPT}").json()
-    tracking = Tracking(carrier="USPS", number="9400")
-    transitions.shipment(orders, RECEIPT, tracking=tracking, at=NOW)
+    tracking = Parcel(carrier="USPS", number="9400")
+    transitions.shipment(orders, RECEIPT, parcel=tracking, at=NOW)
     after = _listed(client)[RECEIPT]
     page_after = client.get(f"/api/orders/{RECEIPT}").json()
 
@@ -595,7 +595,7 @@ def test_a_reply_to_a_shipped_custom_orders_check_in_is_read_by_its_follow_up(
     orders = OrderStore(workspace)
     finishing_order(orders, RECEIPT, key_design())
     transitions.printify_status(orders, RECEIPT, status="on_hold", printify_order_id="p1", at=NOW)
-    transitions.shipment(orders, RECEIPT, tracking=Tracking(carrier="USPS", number="9400"), at=NOW)
+    transitions.shipment(orders, RECEIPT, parcel=Parcel(carrier="USPS", number="9400"), at=NOW)
     _shipped(
         store,
         delivered_at=NOW - timedelta(days=2),

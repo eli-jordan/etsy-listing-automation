@@ -22,7 +22,7 @@ from etsy_listings.core.config.custom_designs import (
     quoted_extra_revision_price,
 )
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.model import CustomPart, Status
+from etsy_listings.core.orders.model import CustomPart, ReceiptFields, Status
 
 Group = Literal["needs_you", "waiting", "done"]
 """The Custom orders page's groups, in order; the nav badge counts ``needs_you``."""
@@ -190,17 +190,18 @@ _EDIT_AGAIN = NextTool(label="Edit again", tool="design")
 
 
 def present(
-    order: CustomPart, settings: CustomDesignsSettings, *, shop_currency: str
+    order: CustomPart,
+    settings: CustomDesignsSettings,
+    *,
+    shop_currency: str,
+    shared: ReceiptFields,
 ) -> Presentation:
-    """``shop_currency`` is what Etsy prices the seller's custom orders in."""
+    """``shop_currency`` is what Etsy prices the seller's custom orders in; ``shared`` is the
+    order's own fields, its buyer, Printify order and parcels (plan P2)."""
     blocked_at = order.blocked_reason.resume if order.blocked_reason else None
     stage = _STAGE[blocked_at] if order.status == "blocked" and blocked_at else _STAGE[order.status]
-    name = order.buyer_first_name or "the buyer"
-    card = (
-        _extra_revision_card(order, name, settings, shop_currency)
-        if order.status == "extra_revision_requested"
-        else _CARDS[order.status](order, name, settings)
-    )
+    name = shared.buyer_first_name or "the buyer"
+    card = _card(order, shared, name, settings, shop_currency)
     return Presentation(
         label=_label(order),
         tone=_TONE[order.status],
@@ -471,7 +472,21 @@ def printify_order_url(label: str | None) -> str:
     return f"https://printify.com/app/store/{store}/orders/1?{query}"
 
 
-def _printify_card(order: CustomPart, name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _card(
+    order: CustomPart,
+    shared: ReceiptFields,
+    name: str,
+    settings: CustomDesignsSettings,
+    shop_currency: str,
+) -> NextCard:
+    if order.status == "extra_revision_requested":
+        return _extra_revision_card(order, name, settings, shop_currency)
+    if (from_order := _ORDER_CARDS.get(order.status)) is not None:
+        return from_order(shared, name)
+    return _CARDS[order.status](order, name, settings)
+
+
+def _printify_card(order: ReceiptFields, name: str) -> NextCard:
     number = order.printify_order_label or order.printify_order_id
     return NextCard(
         title="Approve the order in Printify",
@@ -492,8 +507,9 @@ def _production_card(_order: CustomPart, _name: str, _settings: CustomDesignsSet
     )
 
 
-def _shipped_card(order: CustomPart, _name: str, _settings: CustomDesignsSettings) -> NextCard:
-    carrier = order.tracking[-1].carrier if order.tracking else None
+def _shipped_card(order: ReceiptFields, _name: str) -> NextCard:
+    pushed = [p for p in order.parcels if p.pushed_at is not None] or order.parcels
+    carrier = pushed[-1].carrier if pushed else None
     known = carrier is not None and carrier != "other"
     return NextCard(
         title="Shipped",
@@ -564,15 +580,17 @@ _CARDS: Final[dict[Status, Callable[[CustomPart, str, CustomDesignsSettings], Ne
     "awaiting_seller": _question_card,
     "approved": _preparing_print_card,
     "finishing": _preparing_print_card,
-    "on_hold_in_printify": _printify_card,
     "in_production": _production_card,
-    "shipped": _shipped_card,
     "closed": _delivered_card,
     "cancelled": _cancelled_card,
     "blocked": _blocked_card,
 }
 """interactions, *Next card*: one card per status; Extra revision requested also needs the shop's
-currency (:func:`present`)."""
+currency, and Printify's and the shipped card read the order's own fields (:func:`present`)."""
+_ORDER_CARDS: Final[dict[Status, Callable[[ReceiptFields, str], NextCard]]] = {
+    "on_hold_in_printify": _printify_card,
+    "shipped": _shipped_card,
+}
 
 
 def _possessive(name: str) -> str:

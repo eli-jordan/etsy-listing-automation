@@ -162,15 +162,16 @@ def _row(workspace: Workspace, shown: ReceiptStatus, images: dict[int, str]) -> 
 
 def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptStatus) -> OrderRow:
     card = shown.presentation.next if isinstance(shown, CustomStatus) else None
+    shared = shown.receipt.follow_up
     return OrderRow(
         receipt=order.receipt,
         custom=True,
         phase=shown.phase,
         listing=order.listing,
-        ordered_at=order.ordered_at,
-        buyer_first_name=order.buyer_first_name,
+        ordered_at=shared.ordered_at,
+        buyer_first_name=shared.buyer_first_name,
         variant=f"{order.variant.colour} · {order.variant.size}",
-        ship_by=order.ship_by,
+        ship_by=shared.ship_by,
         answers=order.answers,
         status=order.status,
         label=shown.label,

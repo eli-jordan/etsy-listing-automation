@@ -24,7 +24,14 @@ from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead, Message
-from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.orders.runs import order_runs, run_dir
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -78,12 +85,15 @@ def _picked(store: OrderStore, receipt: int = RECEIPT) -> None:
     order = CustomPart(
         receipt=receipt,
         listing=LISTING,
-        ordered_at=NOW,
-        buyer_first_name="Marco",
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )
-    transitions.intake(store, order, at=NOW)
+    transitions.intake(
+        store,
+        order,
+        at=NOW,
+        fields=ReceiptFields(receipt=receipt, ordered_at=NOW, buyer_first_name="Marco"),
+    )
     transitions.run_requested(store, receipt, job="photo-check", at=NOW)
     transitions.photo_checked(store, receipt, problem=None, at=NOW)
     versions = [Version(id=f"v{n}", model=MODEL, made_at=NOW) for n in (1, 2)]
@@ -870,7 +880,6 @@ def _needs_photo(store: OrderStore) -> None:
     order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=NOW,
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg", "name": "Biscuit"},
     )

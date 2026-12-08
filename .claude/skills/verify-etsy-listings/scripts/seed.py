@@ -20,11 +20,12 @@ from etsy_listings.core.conversations import ConversationStore, CustomRead, Cust
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
+    Parcel,
+    ReceiptFields,
     Variant,
     Version,
     transitions,
 )
-from etsy_listings.core.orders.model import Tracking
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -109,13 +110,16 @@ def _proofed_order(store: OrderStore, status: str, at: datetime) -> int:
     order = CustomPart(
         receipt=receipt,
         listing=FIXTURE_LISTING,
-        ordered_at=at,
-        buyer_first_name=BUYERS[status],
         variant=Variant(colour="Ivory", size="L"),
-        ship_by=at + timedelta(days=7),
         answers={"photo": "photo/1.jpg", "name": "Pepper"},
     )
-    transitions.intake(store, order, at=at)
+    fields = ReceiptFields(
+        receipt=receipt,
+        ordered_at=at,
+        buyer_first_name=BUYERS[status],
+        ship_by=at + timedelta(days=7),
+    )
+    transitions.intake(store, order, at=at, fields=fields)
     folder = store.workspace.order_dir(receipt)
     (folder / "photo").mkdir(parents=True, exist_ok=True)
     (folder / "versions").mkdir(exist_ok=True)
@@ -207,8 +211,8 @@ def _in_printify(store: OrderStore, status: str, at: datetime) -> int:
 
 def _shipped(store: OrderStore, at: datetime) -> None:
     receipt = _in_printify(store, "Shipped", at)
-    tracking = Tracking(number="9400111899223197428490", carrier="USPS")
-    transitions.shipment(store, receipt, tracking=tracking, at=at)
+    parcel = Parcel(number="9400111899223197428490", carrier="USPS", pushed_at=at)
+    transitions.shipment(store, receipt, parcel=parcel, at=at)
 
 
 def _silent(store: OrderStore, at: datetime) -> None:

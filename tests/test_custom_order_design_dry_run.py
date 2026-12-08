@@ -75,7 +75,6 @@ def run(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=NOW,
         variant=Variant(colour="Black", size="L"),
         answers={"name": "REX"},
     )

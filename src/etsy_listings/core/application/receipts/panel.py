@@ -120,9 +120,15 @@ def _custom_panel(
 ) -> Panel:
     """After the hand-off, a drafted reminder or printing notice not yet sent comes before the
     one the status suggests."""
-    log = OrderLog(OrderStore(workspace).events(order.receipt))
+    store = OrderStore(workspace)
+    log = OrderLog(store.events(order.receipt))
     settings = workspace.capture_settings().custom_designs
-    presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
+    presentation = present(
+        order,
+        settings,
+        shop_currency=workspace.defaults.etsy.currency,
+        shared=store.require_order(order.receipt),
+    )
     primary = presentation.next.primary
     drafted = log.pending_draft(order.status, conversation)
     due = (drafted.drafted if drafted else None) or (primary.message if primary else None)

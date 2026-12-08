@@ -28,7 +28,7 @@ from etsy_listings.core.conversations import (
     Message,
 )
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, replies
-from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, ReceiptFields, Variant, transitions
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -58,11 +58,14 @@ def _custom_order(workspace: Workspace) -> None:
     order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
-        ordered_at=AT,
-        buyer_first_name="Lena",
         variant=Variant(colour="Ivory", size="M"),
     )
-    transitions.intake(store, order, at=AT)
+    transitions.intake(
+        store,
+        order,
+        at=AT,
+        fields=ReceiptFields(receipt=RECEIPT, ordered_at=AT, buyer_first_name="Lena"),
+    )
     events = workspace.order_events_file(RECEIPT)
     kept = events.read_bytes()
     old.write_log(

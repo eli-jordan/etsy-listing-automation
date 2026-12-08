@@ -22,9 +22,10 @@ from etsy_listings.core.orders import (
     Deadlines,
     OrderNotFoundError,
     OrderStore,
+    Parcel,
     ProofSent,
+    ReceiptFields,
     Status,
-    Tracking,
     Variant,
     Version,
     new_event,
@@ -37,6 +38,7 @@ RECEIPT = 4270811257
 ORDERED = datetime(2026, 12, 1, 18, 38, tzinfo=UTC)
 SENT = datetime(2026, 12, 2, 9, 12, tzinfo=UTC)
 NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
+LATER = NOW + timedelta(days=2)
 SETTINGS = CustomDesignsSettings()
 
 Trigger = Callable[[OrderStore], CustomPart]
@@ -87,7 +89,7 @@ TRIGGERS: dict[str, Trigger] = {
         s, RECEIPT, status="in_production", printify_order_id="6748F2C1", at=NOW
     ),
     "shipment": lambda s: transitions.shipment(
-        s, RECEIPT, tracking=Tracking(number="1Z999AA10123456784", carrier="ups"), at=NOW
+        s, RECEIPT, parcel=Parcel(number="1Z999AA10123456784", carrier="ups"), at=NOW
     ),
     "closed": lambda s: transitions.closed(s, RECEIPT, at=NOW),
     "cancelled": lambda s: transitions.cancelled(s, RECEIPT, at=NOW),
@@ -158,8 +160,6 @@ def _order(status: Status = "paid", **fields: object) -> CustomPart:
     values: dict[str, object] = {
         "receipt": RECEIPT,
         "listing": "metal-pet-portrait-tee",
-        "ordered_at": ORDERED,
-        "buyer_first_name": "Marco",
         "variant": Variant(colour="Crimson", size="M"),
         "status": status,
         "versions": [
@@ -183,8 +183,12 @@ def _order(status: Status = "paid", **fields: object) -> CustomPart:
 
 
 def _at(store: OrderStore, status: Status, **fields: object) -> CustomPart:
-    order = _order(status, **fields)
-    store.create(order, new_event("status", ORDERED, to=status, trigger="test"))
+    """``fields`` on the custom part, or on the order for the order's own (plan P2)."""
+    shared = {k: v for k, v in fields.items() if k in ReceiptFields.model_fields}
+    order = _order(status, **{k: v for k, v in fields.items() if k not in shared})
+    receipt = {"receipt": RECEIPT, "ordered_at": ORDERED, "buyer_first_name": "Marco"}
+    start = ReceiptFields.model_validate(receipt | shared)
+    store.create(order, new_event("status", ORDERED, to=status, trigger="test"), fields=start)
     return order
 
 
@@ -443,27 +447,27 @@ def test_a_retry_returns_a_blocked_order_where_it_was(store: OrderStore, source:
 def test_printify_on_hold_records_the_printify_order(store: OrderStore) -> None:
     _at(store, "finishing")
 
-    held = transitions.printify_status(
-        store, RECEIPT, status="on_hold", printify_order_id="6748F2C1", at=NOW
+    transitions.printify_status(
+        store, RECEIPT, status="on_hold", printify_order_id="6748F2C1", label="28877318.6", at=NOW
     )
 
-    assert held.printify_order_id == "6748F2C1"
+    order = store.require_order(RECEIPT)
+    assert (order.printify_order_id, order.printify_order_label) == ("6748F2C1", "28877318.6")
 
 
-def test_each_tracking_number_is_recorded_once(store: OrderStore) -> None:
-    _at(store, "in_production")
-    first = Tracking(number="1Z999AA10123456784", carrier="ups")
-    second = Tracking(number="9400111899223197428490", carrier="usps")
+def test_each_parcel_is_recorded_once_on_the_order(store: OrderStore) -> None:
+    _at(store, "in_production", printify_approval_url="https://printify.example/1")
+    first = Parcel(number="1Z999AA10123456784", carrier="ups", pushed_at=NOW)
+    second = Parcel(number="9400111899223197428490", carrier="usps", pushed_at=LATER)
 
-    transitions.shipment(store, RECEIPT, tracking=first, at=NOW)
-    transitions.shipment(store, RECEIPT, tracking=first, at=NOW)
-    shipped = transitions.shipment(store, RECEIPT, tracking=second, at=NOW)
+    transitions.shipment(store, RECEIPT, parcel=first, at=NOW)
+    transitions.shipment(store, RECEIPT, parcel=first, at=LATER)
+    shipped = transitions.shipment(store, RECEIPT, parcel=second, at=LATER)
 
     assert shipped.status == "shipped"
-    assert [(t.number, t.at) for t in shipped.tracking] == [
-        (first.number, NOW),
-        (second.number, NOW),
-    ]
+    order = store.require_order(RECEIPT)
+    assert order.parcels == [first, second]
+    assert (order.shipped_at, order.printify_approval_url) == (NOW, None)
     assert [e.payload["to"] for e in store.events(RECEIPT) if e.kind == "status"] == [
         "in_production",
         "shipped",

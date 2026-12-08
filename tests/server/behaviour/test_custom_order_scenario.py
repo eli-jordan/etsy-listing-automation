@@ -435,7 +435,8 @@ def _finish(loop: Loop, approved: str) -> None:
     upload it and create the Printify order on hold."""
     loop.jobs["print_files"].run()
     order = loop.store.require(RECEIPT)
-    assert (order.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
+    assert order.status == "on_hold_in_printify"
+    assert loop.store.require_order(RECEIPT).printify_order_id == "fake-order-1"
     assert loop.shown() == ("on_hold_in_printify", "Approve in Printify")
     card = loop.api.get(f"/api/orders/{RECEIPT}").json()["presentation"]["next"]
     assert card["primary"]["url"] == (

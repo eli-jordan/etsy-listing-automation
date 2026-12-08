@@ -475,7 +475,12 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
     assert found is not None, "an order's receipt has its custom order"
     settings = workspace.capture_settings().custom_designs
     custom = _custom_listing(workspace, order.listing)
-    presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
+    presentation = present(
+        order,
+        settings,
+        shop_currency=workspace.defaults.etsy.currency,
+        shared=found.follow_up,
+    )
     return OrderPage(
         order=order,
         conversation_id=found.conversation_id,

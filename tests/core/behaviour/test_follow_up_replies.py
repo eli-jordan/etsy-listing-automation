@@ -203,7 +203,6 @@ def test_a_custom_orders_reply_goes_into_its_design_thread(
     order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
-        ordered_at=NOW,
         variant=Variant(colour="Black", size="L"),
     )
     transitions.intake(OrderStore(workspace), order, at=NOW)

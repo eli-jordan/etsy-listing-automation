@@ -14,7 +14,7 @@ from etsy_listings.core.clients.etsy.receipts import Receipt
 from etsy_listings.core.clients.printify import OrderLineItemSpec, OrderSpec, ShippingAddress
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
-from etsy_listings.core.orders import CustomPart, OrderStore, Tracking, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Parcel, Variant, transitions
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -83,7 +83,7 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
     (workspace_root / "settings.yaml").write_bytes(settings)
     workspace = Workspace.discover(root_override=workspace_root)
     store = OrderStore(workspace)
-    order = CustomPart(receipt=1, listing="x", ordered_at=NOW, variant=Variant(colour="", size=""))
+    order = CustomPart(receipt=1, listing="x", variant=Variant(colour="", size=""))
     transitions.intake(store, order, at=NOW)
     record = request_run(workspace, 1, job="photo-check", at=NOW)
     agent = DesignAgent(workspace, {"photo-check": lambda _run: turn_asking()})
@@ -173,8 +173,9 @@ def test_the_print_files_job_creates_the_printify_order_on_hold_through_the_app_
 
     jobs["print_files"].run()
 
-    order = store.require(1)
-    assert (order.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
+    order = store.require_order(1)
+    assert order.custom is not None
+    assert (order.custom.status, order.printify_order_id) == ("on_hold_in_printify", "fake-order-1")
     assert [spec.external_id for spec in clients.printify_orders.created] == ["1"]
 
 
@@ -213,8 +214,8 @@ def test_the_retention_job_clears_orders_delivered_90_days_ago_through_the_app_s
     clients.printify_orders = FakePrintifyOrderClient(products=products)
     printify_id = clients.printify_orders.create_order(PRINTIFY_SHOP_ID, _any_spec(external_id="1"))
     transitions.printify_status(store, 1, status="on_hold", printify_order_id=printify_id, at=NOW)
-    tracking = Tracking(number="9400", carrier="USPS")
-    transitions.shipment(store, 1, tracking=tracking, at=NOW)
+    tracking = Parcel(number="9400", carrier="USPS")
+    transitions.shipment(store, 1, parcel=tracking, at=NOW)
     delivered = datetime.now(UTC) - timedelta(days=91)
     transitions.closed(store, 1, at=delivered)
     jobs = {job.name: job for job in custom_design_jobs(workspace, clients.factories())}

@@ -31,7 +31,7 @@ from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
-    Tracking,
+    ReceiptFields,
     Variant,
     Version,
     new_event,
@@ -69,11 +69,14 @@ def _custom(workspace: Workspace, *, buyer: str | None = "Lena") -> OrderStore:
     order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
-        ordered_at=ORDERED,
-        buyer_first_name=buyer,
         variant=Variant(colour="Ivory", size="M"),
     )
-    transitions.intake(store, order, at=ORDERED)
+    transitions.intake(
+        store,
+        order,
+        at=ORDERED,
+        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ORDERED, buyer_first_name=buyer),
+    )
     transitions.run_requested(store, RECEIPT, job="photo-check", at=ORDERED)
     transitions.photo_checked(store, RECEIPT, problem=None, at=ORDERED)
     versions = [Version(id="v1", model=MODEL, made_at=ORDERED)]
@@ -91,7 +94,7 @@ def _ship(workspace: Workspace, store: OrderStore) -> None:
     )
     transitions.print_file_ready(store, RECEIPT, at=at)
     transitions.printify_status(store, RECEIPT, status="on_hold", printify_order_id="p1", at=at)
-    transitions.shipment(store, RECEIPT, tracking=Tracking(carrier="USPS", number="9400"), at=at)
+    transitions.shipment(store, RECEIPT, parcel=Parcel(carrier="USPS", number="9400"), at=at)
 
 
 def _follow_up(workspace: Workspace, **fields: object) -> FollowUp:
@@ -425,9 +428,9 @@ def test_the_stepper_carries_a_shipped_order_on_from_delivered(workspace: Worksp
     found = receipts.load(workspace, RECEIPT)
     assert found is not None
     order = store.require(RECEIPT)
-    own = custom_stages(
-        order, present(order, workspace.capture_settings().custom_designs, shop_currency="USD")
-    )
+    settings = workspace.capture_settings().custom_designs
+    shared = store.require_order(RECEIPT)
+    own = custom_stages(order, present(order, settings, shop_currency="USD", shared=shared))
     shown = view(workspace, f, found.conversation, FollowUpsSettings(), NOW)
 
     stages = carried_on(own, follow_up_stages(f, shown.progress))

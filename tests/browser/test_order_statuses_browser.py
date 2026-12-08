@@ -11,7 +11,14 @@ import pytest
 from PIL import Image
 
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
-from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -31,13 +38,17 @@ def _order(store: OrderStore, receipt: int, buyer: str, at: datetime) -> None:
     order = CustomPart(
         receipt=receipt,
         listing=FIXTURE_LISTING,
-        ordered_at=at,
-        buyer_first_name=buyer,
         variant=Variant(colour="Ivory", size="L"),
-        ship_by=at + timedelta(days=7),
         answers={"photo": "photo/1.jpg"},
     )
-    transitions.intake(store, order, at=at)
+    transitions.intake(
+        store,
+        order,
+        at=at,
+        fields=ReceiptFields(
+            receipt=receipt, ordered_at=at, buyer_first_name=buyer, ship_by=at + timedelta(days=7)
+        ),
+    )
     folder = store.workspace.order_dir(receipt)
     for name, colour in (("photo/1.jpg", (120, 100, 80)), ("versions/v1.png", (200, 60, 40))):
         (folder / name).parent.mkdir(parents=True, exist_ok=True)

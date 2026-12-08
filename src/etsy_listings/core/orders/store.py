@@ -6,7 +6,9 @@ Every paid receipt has an order. ``load``, ``require``, ``all``, ``update``, ``c
 ``commit`` read and write a custom order's ``custom`` part, as the custom order code did
 before the merge, so a regular order is never among them; ``load_order``, ``require_order``,
 ``all_orders`` and ``save_order`` read and write the whole order (``FollowUpStore`` is the
-follow-ups' view of it). Both write under the order's one lock.
+follow-ups' view of it). Both write under the order's one lock. A custom-part write can carry
+``shared`` updates to the order's own fields (its parcels, ``shipped_at``, Printify's ids), so a
+transition writes both at once (plan P2).
 
 The lock is per process, like the batch stores' and ``core/workspace/locks.py``'s:
 the UI server is the only writer (ADR-0065), so it does not reach the CLI.
@@ -17,14 +19,14 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 
 from pydantic import ValidationError
 
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.orders.events import StatusChanged
-from etsy_listings.core.orders.model import SCHEMA, CustomPart, Event, Order
+from etsy_listings.core.orders.model import SCHEMA, CustomPart, Event, Order, ReceiptFields
 from etsy_listings.core.workspace import jsonl
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -92,8 +94,15 @@ class OrderStore:
             raise OrderNotFoundError(receipt)
         return order
 
-    def update(self, receipt: int, change: Callable[[CustomPart], CustomPart]) -> CustomPart:
-        """Rewrite the custom part with ``change`` applied, refusing a change of status."""
+    def update(
+        self,
+        receipt: int,
+        change: Callable[[CustomPart], CustomPart],
+        *,
+        shared: Mapping[str, object] | None = None,
+    ) -> CustomPart:
+        """Rewrite the custom part with ``change`` applied, and the order's ``shared`` fields,
+        refusing a change of status."""
         with self.lock(receipt):
             before = self.require(receipt)
             after = change(before)
@@ -102,14 +111,23 @@ class OrderStore:
                     f"order {receipt}: status {before.status} -> {after.status} outside a "
                     f"transition"
                 )
-            self._save(after)
+            self._save(after, shared)
             return after
 
-    def create(self, order: CustomPart, status_event: Event, later: Sequence[Event] = ()) -> bool:
+    def create(
+        self,
+        order: CustomPart,
+        status_event: Event,
+        later: Sequence[Event] = (),
+        *,
+        fields: ReceiptFields | None = None,
+    ) -> bool:
         """Write the custom part, then its first status event and the ``later`` events in one
-        append, only if the order has no custom part yet (*Idempotency*). A regular order the
-        follow-ups took in first gains the part; a folder a crash left without ``order.json``
-        is finished, not skipped. ``transitions.intake`` is the caller."""
+        append, only if the order has no custom part yet (*Idempotency*). The order the receipts
+        job took in gains the part; with none yet, the order starts from the receipt's
+        ``fields``, else from the receipt alone, ordered when ``status_event`` says. A folder a
+        crash left without ``order.json`` is finished, not skipped. ``transitions.intake`` is
+        the caller."""
         _check_status_event(order, status_event)
         with self.lock(order.receipt):
             found = self.load_order(order.receipt)
@@ -117,16 +135,22 @@ class OrderStore:
                 return False
             if found is not None and found.custom is not None:
                 return False
-            self._save(order)
+            if found is None:
+                start = fields or ReceiptFields(receipt=order.receipt, ordered_at=status_event.at)
+                self.save_order(Order.model_validate({**start.model_dump(), "custom": order}))
+            else:
+                self._save(order)
             self.append(order.receipt, status_event, *later)
             return True
 
-    def commit(self, order: CustomPart, status_event: Event) -> None:
-        """Write a status change with the event that records it. Only ``transitions`` calls
-        this, holding the order's lock."""
+    def commit(
+        self, order: CustomPart, status_event: Event, *, shared: Mapping[str, object] | None = None
+    ) -> None:
+        """Write a status change with the event that records it, and the order's ``shared``
+        fields the change moves. Only ``transitions`` calls this, holding the order's lock."""
         _check_status_event(order, status_event)
         with self.lock(order.receipt):
-            self._save(order)
+            self._save(order, shared)
             self.append(order.receipt, status_event)
 
     def all_orders(self) -> list[Order]:
@@ -178,21 +202,17 @@ class OrderStore:
             lines = jsonl.read_lines(self._workspace.order_events_file(receipt))
         return [Event.model_validate_json(line) for line in lines]
 
-    def _save(self, custom: CustomPart) -> None:
-        """The custom part into its order, which it starts when there is none: the follow-ups
-        fill in the rest of the order when they take the receipt in."""
+    def _save(self, custom: CustomPart, shared: Mapping[str, object] | None = None) -> None:
+        """The custom part, and the order's ``shared`` fields, into its order; revalidated, as
+        ``model_copy`` would not check them."""
         with self.lock(custom.receipt):
             order = self.load_order(custom.receipt)
-            if order is None and self._workspace.order_file(custom.receipt).exists():
-                raise UnreadableOrderError(custom.receipt)
             if order is None:
-                order = Order(
-                    receipt=custom.receipt,
-                    ordered_at=custom.ordered_at,
-                    buyer_first_name=custom.buyer_first_name,
-                    ship_by=custom.ship_by,
-                )
-            self.save_order(order.model_copy(update={"custom": custom}))
+                if self._workspace.order_file(custom.receipt).exists():
+                    raise UnreadableOrderError(custom.receipt)
+                raise OrderNotFoundError(custom.receipt)
+            changed = order.model_copy(update={**(shared or {}), "custom": custom})
+            self.save_order(Order.model_validate(changed.model_dump(by_alias=True)))
 
 
 def _check_status_event(order: CustomPart, event: Event) -> None:

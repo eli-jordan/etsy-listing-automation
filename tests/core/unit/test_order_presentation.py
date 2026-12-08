@@ -20,9 +20,10 @@ from etsy_listings.core.orders import (
     BlockedReason,
     CustomPart,
     Deadlines,
+    Parcel,
     ProofSent,
+    ReceiptFields,
     Status,
-    Tracking,
     Variant,
     Version,
     transitions,
@@ -43,8 +44,6 @@ def _order(status: Status, **fields: object) -> CustomPart:
     values: dict[str, object] = {
         "receipt": 4269902218,
         "listing": "western-pet-portrait-tee",
-        "ordered_at": SENT - timedelta(days=2),
-        "buyer_first_name": "Lena",
         "variant": Variant(colour="Ivory", size="M"),
         "status": status,
         "versions": [Version(id="a", model="gpt-image-2", made_at=SENT)],
@@ -53,8 +52,17 @@ def _order(status: Status, **fields: object) -> CustomPart:
     return CustomPart.model_validate(values | fields)
 
 
+LENA = ReceiptFields(
+    receipt=4269902218, ordered_at=SENT - timedelta(days=2), buyer_first_name="Lena"
+)
+
+
 def _show(status: Status, **fields: object) -> Presentation:
-    return present(_order(status, **fields), SETTINGS, shop_currency="NOK")
+    """``fields`` on the custom part, or on the order for the order's own (plan P2)."""
+    shared = {k: v for k, v in fields.items() if k in ReceiptFields.model_fields}
+    order = LENA.model_copy(update=shared)
+    custom = {k: v for k, v in fields.items() if k not in shared}
+    return present(_order(status, **custom), SETTINGS, shop_currency="NOK", shared=order)
 
 
 # Status → (label, group, stage, stage marked as a warning). interactions, *Order statuses*;
@@ -161,7 +169,9 @@ def test_the_first_extra_revision_follows_the_free_revisions_setting() -> None:
         "proof_ready", proofs_sent=[ProofSent(at=SENT, version="a")] * 2, revisions_used=1
     )
 
-    card = present(order, CustomDesignsSettings(free_revisions=1), shop_currency="NOK").next
+    card = present(
+        order, CustomDesignsSettings(free_revisions=1), shop_currency="NOK", shared=LENA
+    ).next
 
     assert card.primary is not None
     assert card.primary.message == "extra-revised-proof"
@@ -199,7 +209,7 @@ def test_the_custom_order_reminder_follows_the_price_and_the_shop_s_currency(
     order = _order("extra_revision_requested", revisions_used=3)
 
     settings = CustomDesignsSettings(extra_revision_price=price)
-    card = present(order, settings, shop_currency=currency).next
+    card = present(order, settings, shop_currency=currency, shared=LENA).next
 
     assert says in card.body
 
@@ -233,7 +243,7 @@ def test_proof_sent_gives_the_reminder_and_print_anyway_times_from_settings() ->
     order = _order("proof_sent", deadlines=deadlines, proofs_sent=[ProofSent(at=SENT, version="a")])
     settings = CustomDesignsSettings(reply_within_hours=12, print_anyway_after_hours=36)
 
-    card = present(order, settings, shop_currency="NOK").next
+    card = present(order, settings, shop_currency="NOK", shared=LENA).next
 
     assert card.title == "Waiting for Lena to reply"
     assert card.body == (
@@ -369,7 +379,7 @@ def test_approve_in_printify_opens_the_order_list_before_printify_numbers_the_or
 
 
 def test_shipped_tracks_with_the_carrier() -> None:
-    card = _show("shipped", tracking=[Tracking(number="1Z999AA10123456784", carrier="UPS")]).next
+    card = _show("shipped", parcels=[Parcel(number="1Z999AA10123456784", carrier="UPS")]).next
 
     assert card.title == "Shipped"
     assert card.primary == NextAction(label="Track on UPS", does="track")
@@ -597,7 +607,7 @@ _EVERY_ORDER: list[CustomPart] = [
 
 @pytest.mark.parametrize("order", _EVERY_ORDER, ids=lambda o: o.status)
 def test_every_action_present_offers_is_one_the_transition_table_allows(order: CustomPart) -> None:
-    shown = present(order, SETTINGS, shop_currency="USD")
+    shown = present(order, SETTINGS, shop_currency="USD", shared=LENA)
 
     refused = {rule for rule in _offered(shown) if not transitions.allows(order, rule)}
 

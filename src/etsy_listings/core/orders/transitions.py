@@ -12,7 +12,7 @@ no caller keeps its own copy of a status set.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Literal
@@ -29,9 +29,11 @@ from etsy_listings.core.orders.model import (
     CustomPart,
     Deadlines,
     Event,
+    Order,
+    Parcel,
     ProofSent,
+    ReceiptFields,
     Status,
-    Tracking,
     Version,
     new_event,
 )
@@ -236,14 +238,20 @@ def revisions(order: CustomPart, settings: CustomDesignsSettings) -> Revisions:
 
 
 def intake(
-    store: OrderStore, order: CustomPart, *, at: datetime, events: Sequence[Event] = ()
+    store: OrderStore,
+    order: CustomPart,
+    *,
+    at: datetime,
+    events: Sequence[Event] = (),
+    fields: ReceiptFields | None = None,
 ) -> bool:
     """A paid receipt on a custom listing becomes an order, once: ``False`` when its folder
     already exists (*Idempotency*). ``events`` (Order placed and its warnings) are written
-    with its status event."""
+    with its status event. ``fields`` start the order when the receipts job has not taken the
+    receipt in yet (:meth:`OrderStore.create`)."""
     if order.status != "paid":
         raise TransitionRefusedError(order.receipt, "intake", order.status)
-    return store.create(order, intake_event(order, at=at), events)
+    return store.create(order, intake_event(order, at=at), events, fields=fields)
 
 
 def intake_event(order: CustomPart, *, at: datetime) -> Event:
@@ -446,35 +454,60 @@ def printify_status(  # noqa: PLR0913 -- the order, the status and Printify's tw
     (the seller approved it in Printify). ``label`` is Printify's own number for it."""
     target: Status = "on_hold_in_printify" if status == "on_hold" else "in_production"
 
-    def decide(order: CustomPart) -> CustomPart:
-        return _to(
-            order,
-            target,
-            printify_order_id=printify_order_id,
-            printify_order_label=label or order.printify_order_label,
-        )
+    def ids(order: Order) -> dict[str, object]:
+        """On the order, which a regular order's Printify order uses too (plan P2)."""
+        return {
+            "printify_order_id": printify_order_id,
+            "printify_order_label": label or order.printify_order_label,
+        }
 
     return _move(
         store,
         receipt,
         f"printify_status {status}",
         at,
-        decide,
+        lambda o: _to(o, target),
+        shared=ids,
         printify_order_id=printify_order_id,
     )
 
 
-def shipment(store: OrderStore, receipt: int, *, tracking: Tracking, at: datetime) -> CustomPart:
-    """A tracking number pushed to Etsy, recorded once (*Idempotency*). A later shipment of a
-    shipped order records its number and stays shipped."""
+def shipment(store: OrderStore, receipt: int, *, parcel: Parcel, at: datetime) -> CustomPart:
+    """A parcel shipped: the order records it once (*Idempotency*), with ``pushed_at`` when the
+    app posted it to Etsy, and is shipped from ``at`` with no Printify approval left to make. A
+    parcel the order already has gains a ``pushed_at`` it lacked. A later shipment of a shipped
+    order records its parcel and stays shipped."""
 
-    def decide(order: CustomPart) -> CustomPart:
-        known = any(t.number == tracking.number for t in order.tracking)
-        pushed = tracking if tracking.at else tracking.model_copy(update={"at": at})
-        numbers = order.tracking if known else [*order.tracking, pushed]
-        return _to(order, "shipped", tracking=numbers)
+    def shipped(order: Order) -> dict[str, object]:
+        return {
+            "parcels": _with_parcel(order.parcels, parcel),
+            "shipped_at": order.shipped_at or at,
+            "printify_approval_url": None,
+        }
 
-    return _move(store, receipt, "shipment", at, decide, tracking=tracking.number)
+    return _move(
+        store,
+        receipt,
+        "shipment",
+        at,
+        lambda o: _to(o, "shipped"),
+        shared=shipped,
+        tracking=parcel.number,
+    )
+
+
+def _with_parcel(parcels: list[Parcel], parcel: Parcel) -> list[Parcel]:
+    known = next((p for p in parcels if p.number == parcel.number), None)
+    if known is None:
+        return [*parcels, parcel]
+    merged = known.model_copy(
+        update={
+            "carrier": known.carrier or parcel.carrier,
+            "url": known.url or parcel.url,
+            "pushed_at": known.pushed_at or parcel.pushed_at,
+        }
+    )
+    return [merged if p.number == parcel.number else p for p in parcels]
 
 
 def closed(
@@ -482,8 +515,9 @@ def closed(
 ) -> CustomPart:
     """Printify reported every package delivered, or (``unreported``) no delivery was reported
     long after the last shipment and the order closes on its own."""
-    detail: dict[str, JsonValue] = {"unreported": True} if unreported else {}
-    return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"), **detail)
+    if unreported:
+        return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"), unreported=True)
+    return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"))
 
 
 def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
@@ -493,7 +527,7 @@ def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
 
     def decide(order: CustomPart) -> CustomPart:
         in_printify = (
-            order.printify_order_id is not None
+            store.require_order(receipt).printify_order_id is not None
             or order.printify_create_started is not None
             or order.status == "finishing"
         )
@@ -531,24 +565,41 @@ def _to(order: CustomPart, status: Status, **changes: object) -> CustomPart:
     return order.model_copy(update={"status": status, **changes})
 
 
-def _move(
+def _move(  # noqa: PLR0913 -- the order, the rule, and what it changes on both parts
     store: OrderStore,
     receipt: int,
     rule: str,
     at: datetime,
     decide: Callable[[CustomPart], CustomPart],
+    *,
+    shared: Callable[[Order], Mapping[str, object]] | None = None,
     **detail: JsonValue,
 ) -> CustomPart:
+    """``decide`` moves the custom part; ``shared`` names the order's own fields the move
+    changes with it (plan P2), written in the same snapshot."""
     trigger = rule.split()[0]
     with store.lock(receipt):
         before = store.require(receipt)
         require(before, rule)
         # Revalidated: model_copy(update=...) skips validation.
         after = CustomPart.model_validate(decide(before).model_dump(by_alias=True))
+        updates = _changed(store.require_order(receipt), shared)
         if after.status == before.status:
-            return before if after == before else store.update(receipt, lambda _: after)
-        store.commit(after, _status_event(at, before.status, after, trigger, detail))
+            if after == before and not updates:
+                return before
+            return store.update(receipt, lambda _: after, shared=updates)
+        store.commit(
+            after, _status_event(at, before.status, after, trigger, detail), shared=updates
+        )
         return after
+
+
+def _changed(
+    order: Order, shared: Callable[[Order], Mapping[str, object]] | None
+) -> dict[str, object]:
+    if shared is None:
+        return {}
+    return {name: value for name, value in shared(order).items() if getattr(order, name) != value}
 
 
 def _status_event(

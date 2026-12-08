@@ -24,6 +24,7 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import CustomPart
 from etsy_listings.core.orders.samples import Sample, sample_number
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 _TITLE_BREAK: Final = re.compile(r"\s*[,|–—-]\s+|\s+[|–—-]\s*")
@@ -62,10 +63,11 @@ def message_values(
 ) -> dict[str, Value]:
     """design.md's placeholders for ``order``, and its listing's question fills from the
     buyer's answers. ``{revisions_left}`` counts what is left after the proof being sent: a
-    revised proof uses one."""
+    revised proof uses one. The buyer's name is the order's own (plan P2)."""
     left = transitions.revisions(order, settings).free_left(sending=kind in _REVISED_PROOFS)
+    whole = OrderStore(workspace).load_order(order.receipt)
     facts = _Facts(
-        buyer_first_name=order.buyer_first_name,
+        buyer_first_name=whole.buyer_first_name if whole is not None else None,
         answers=order.answers,
         colour=order.variant.colour,
         size=order.variant.size,

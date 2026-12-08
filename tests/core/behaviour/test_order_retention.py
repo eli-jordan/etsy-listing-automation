@@ -31,7 +31,7 @@ from etsy_listings.core.clients.printify import (
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
-from etsy_listings.core.orders import OrderStore, Tracking, transitions
+from etsy_listings.core.orders import OrderStore, Parcel, transitions
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -90,8 +90,8 @@ def store(workspace: Workspace, printify: FakePrintifyOrderClient) -> OrderStore
     transitions.printify_status(
         store, RECEIPT, status="in_production", printify_order_id=printify_id, at=AT
     )
-    tracking = Tracking(number="9400111", carrier="USPS")
-    transitions.shipment(store, RECEIPT, tracking=tracking, at=AT + timedelta(days=4))
+    tracking = Parcel(number="9400111", carrier="USPS")
+    transitions.shipment(store, RECEIPT, parcel=tracking, at=AT + timedelta(days=4))
     transitions.closed(store, RECEIPT, at=DELIVERED)
     folder = workspace.order_dir(RECEIPT)
     for name in ("photo/buyer.jpg", "photo/crop.png", "proofs/1/design.png", "proofs/1/mockup.jpg"):
@@ -444,8 +444,8 @@ def _shipped_never_delivered(store: OrderStore, printify: FakePrintifyOrderClien
     printify_id = printify.create_order(SHOP_ID, _spec(receipt=2))
     transitions.printify_status(store, 2, status="on_hold", printify_order_id=printify_id, at=AT)
     shipped = AT + timedelta(days=4)
-    tracking = Tracking(number="9400222", carrier="USPS")
-    transitions.shipment(store, 2, tracking=tracking, at=shipped)
+    tracking = Parcel(number="9400222", carrier="USPS", pushed_at=shipped)
+    transitions.shipment(store, 2, parcel=tracking, at=shipped)
     return shipped
 
 
@@ -482,8 +482,8 @@ def test_a_later_shipment_restarts_the_60_days(
 ) -> None:
     shipped = _shipped_never_delivered(store, printify)
     later = shipped + timedelta(days=30)
-    tracking = Tracking(number="9400333", carrier="USPS")
-    transitions.shipment(store, 2, tracking=tracking, at=later)
+    tracking = Parcel(number="9400333", carrier="USPS", pushed_at=later)
+    transitions.shipment(store, 2, parcel=tracking, at=later)
 
     clear_finished_orders(workspace, printify, products, now=shipped + timedelta(days=61))
 

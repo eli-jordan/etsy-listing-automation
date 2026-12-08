@@ -24,16 +24,25 @@ from etsy_listings.core.application.conversation_migration import (
 )
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp
-from etsy_listings.core.orders.model import FollowUpPart, Order, ReceiptFields
+from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
+from etsy_listings.core.orders.model import FollowUpPart, Order, Parcel, ReceiptFields
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
 COMMAND: Final = "etsy-listings migrate orders"
 _OLD_ORDER_SCHEMA: Final = 1
-_FROM_CUSTOM: Final = ("ordered_at", "buyer_first_name", "ship_by")
-"""The fields a custom order alone had of the order's own; the follow-up's win when there is
-one, since it took them from the same receipt and kept them current."""
+_FROM_CUSTOM: Final = (
+    "ordered_at",
+    "buyer_first_name",
+    "ship_by",
+    "printify_order_id",
+    "printify_order_label",
+)
+"""The fields a custom order alone had of the order's own (plan P2); the follow-up's win when
+there is one, since it took them from the same receipt and kept them current."""
+_TRACKING: Final = "tracking"
+"""A custom order's pushed numbers, which become the order's parcels with ``pushed_at``."""
 
 _Raw = dict[str, object]
 
@@ -158,7 +167,7 @@ def _plan(workspace: Workspace, receipt: int) -> _Plan:
     if raw_follow_up is not None:
         merged = _with_follow_up(workspace, merged, raw_follow_up, follow_up_path)
     try:
-        order = Order.model_validate(merged)
+        order = Order.model_validate(_with_tracking(merged))
     except ValidationError as exc:
         blamed = order_path if raw_order is not None else follow_up_path
         raise _UnconvertibleError(workspace, blamed, f"doesn't convert: {exc}") from exc
@@ -171,17 +180,60 @@ def _start(workspace: Workspace, receipt: int, raw: _Raw | None, path: Path) -> 
     if raw is None:
         return {"schema": Order.model_fields["schema_version"].default, "receipt": receipt}
     if raw.get("schema") == _OLD_ORDER_SCHEMA:
-        custom = {k: v for k, v in raw.items() if k not in {"schema", "receipt"}}
-        own = {k: custom[k] for k in _FROM_CUSTOM if k in custom}
+        lifted = {"schema", "receipt", _TRACKING, *_FROM_CUSTOM}
+        own = {k: raw[k] for k in _FROM_CUSTOM if k in raw}
         return {
             "schema": Order.model_fields["schema_version"].default,
             "receipt": receipt,
             **own,
-            "custom": custom,
+            _TRACKING: raw.get(_TRACKING) or [],
+            "custom": {k: v for k, v in raw.items() if k not in lifted},
         }
     if raw.get("schema") == Order.model_fields["schema_version"].default:
-        return raw
+        return {**raw, _TRACKING: _pushed_parcels(raw)}
     raise _UnconvertibleError(workspace, path, f"has schema {raw.get('schema')!r}")
+
+
+def _pushed_parcels(raw: _Raw) -> list[_Raw]:
+    """A run cut short wrote the order's pushed parcels already; the follow-up merged in again
+    must not lose their ``pushed_at``."""
+    parcels = raw.get("parcels")
+    if not isinstance(parcels, list):
+        return []
+    return [
+        {"number": p.get("number"), "carrier": p.get("carrier"), "at": p.get("pushed_at")}
+        for p in cast(list[_Raw], parcels)
+        if isinstance(p, dict) and p.get("pushed_at")
+    ]
+
+
+def _with_tracking(merged: _Raw) -> _Raw:
+    """The custom order's pushed numbers merged into the order's parcels: a number the
+    follow-up already has gains its ``pushed_at``; one it lacks is added."""
+    order = {k: v for k, v in merged.items() if k != _TRACKING}
+    tracking = merged.get(_TRACKING)
+    if not isinstance(tracking, list) or not tracking:
+        return order
+    parcels = [Parcel.model_validate(p) for p in cast(list[object], order.get("parcels") or [])]
+    for pushed in tracking:
+        parcels = _with_pushed(parcels, cast(_Raw, pushed))
+    return {**order, "parcels": [p.model_dump(mode="json") for p in parcels]}
+
+
+def _with_pushed(parcels: list[Parcel], pushed: _Raw) -> list[Parcel]:
+    number, carrier = str(pushed.get("number") or ""), str(pushed.get("carrier") or "")
+    at = pushed.get("at")
+    known = next((p for p in parcels if p.number == number), None)
+    if known is None:
+        url = carrier_tracking_url(carrier, number)
+        new = Parcel.model_validate(
+            {"number": number, "carrier": carrier, "url": url, "pushed_at": at}
+        )
+        return [*parcels, new]
+    merged = Parcel.model_validate(
+        {**known.model_dump(), "carrier": known.carrier or carrier, "pushed_at": at}
+    )
+    return [merged if p.number == number else p for p in parcels]
 
 
 def _with_follow_up(workspace: Workspace, merged: _Raw, raw: _Raw, path: Path) -> _Raw:
@@ -189,7 +241,9 @@ def _with_follow_up(workspace: Workspace, merged: _Raw, raw: _Raw, path: Path) -
         follow_up = FollowUp.model_validate(raw)
     except ValidationError as exc:
         raise _UnconvertibleError(workspace, path, f"doesn't convert: {exc}") from exc
-    shared = follow_up.model_dump(mode="json", include=set(ReceiptFields.model_fields))
+    # A follow-up file never had Printify's ids: the custom order's stand.
+    from_follow_up = set(ReceiptFields.model_fields) - {"printify_order_id", "printify_order_label"}
+    shared = follow_up.model_dump(mode="json", include=from_follow_up)
     part = follow_up.model_dump(mode="json", include=set(FollowUpPart.model_fields))
     return {**merged, **shared, "follow_up": part}
 

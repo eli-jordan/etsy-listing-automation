@@ -67,7 +67,6 @@ def _awaiting_review(store: OrderStore) -> None:
     order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=_now(),
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )
@@ -214,7 +213,6 @@ def test_a_design_the_seller_has_made_on_the_photo_overrides_the_photo_check(
     order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=_now(),
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )
