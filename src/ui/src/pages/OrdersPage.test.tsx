@@ -149,12 +149,21 @@ describe("OrdersPage", () => {
     renderPage();
 
     const row = (await screen.findByText("#4271093384")).closest("tr") as HTMLElement;
-    expect(within(row).getByText("Western Pet Portrait Tee")).toBeInTheDocument();
-    expect(within(row).getByText("Ivory · L")).toBeInTheDocument();
+    expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
     expect(within(row).getByText("Pick a proof")).toBeInTheDocument();
     expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
     expect(within(row).getByText("9 Dec")).toBeInTheDocument();
     expect(within(row).getByText("Hannah · Yesterday")).toBeInTheDocument();
+  });
+
+  it("shows each row's stages as a chain beside its status, naming the current one", async () => {
+    renderPage();
+
+    const row = (await screen.findByText("#4271093384")).closest("tr") as HTMLElement;
+    const chain = within(row).getByRole("list", { name: "Order progress" });
+    expect(within(chain).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(chain).getByLabelText("Proof: Your move")).toBeInTheDocument();
+    expect(within(row).getByText("Proof", { selector: ".co-status__stage" })).toBeInTheDocument();
   });
 
   it("says when it last synced with Etsy", async () => {

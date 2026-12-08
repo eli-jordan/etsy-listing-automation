@@ -7,7 +7,7 @@ import { useFollowUp } from "./followUps/useFollowUp";
 import { BuyerPanel } from "./orders/BuyerPanel";
 import { DesignStage } from "./orders/DesignStage";
 import { NextCard } from "./orders/NextCard";
-import { OrderHead, PhoneSteps, Stepper } from "./orders/OrderHead";
+import { OrderHead, OrderStages } from "./orders/OrderHead";
 import { RegularOrder } from "./orders/RegularOrder";
 import { TimelinePanel } from "./orders/Timeline";
 import { TimelineDrawer } from "./orders/TimelineDrawer";
@@ -67,7 +67,11 @@ function CustomOrder({
     <div ref={orderPage} className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
         <OrderHead page={page} status={followed} />
-        {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
+        <OrderStages
+          stages={stages}
+          phone={phone}
+          waiting={(followed ?? page.presentation).group === "waiting"}
+        />
         {upright && (
           <TimelineDrawer
             count={page.entries.filter((e) => !e.hidden).length}

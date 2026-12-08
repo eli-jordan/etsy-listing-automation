@@ -532,7 +532,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
 def _stages(
     workspace: Workspace, found: Receipt, order: CustomPart, presentation: Presentation
 ) -> list[Stage]:
-    own = custom_stages(order, presentation)
+    own = custom_stages(order, presentation, found.follow_up)
     if found.phase != "follow_ups":
         return own
     settings = workspace.capture_settings().follow_ups

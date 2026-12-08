@@ -8039,6 +8039,8 @@ export interface components {
       receipt: number;
       /** Ship By */
       ship_by: string | null;
+      /** Stages */
+      stages: components["schemas"]["Stage"][];
       /** Status */
       status:
         | (
@@ -10173,8 +10175,12 @@ export interface components {
     };
     /** Stage */
     Stage: {
+      /** At */
+      at?: string | null;
       /** Name */
       name: string;
+      /** Note */
+      note?: string | null;
       /**
        * State
        * @enum {string}
