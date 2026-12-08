@@ -81,12 +81,12 @@ describe("upright", () => {
     expect(within(design).getByRole("button", { name: "Edit mockup" })).toBeInTheDocument();
   });
 
-  it("shows the progress as one line naming the step", async () => {
+  it("shows the stage chain without names, and names the current step under it", async () => {
     renderOrder();
 
     expect(await screen.findByText("Step 2 of 5 ·")).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Step 2 of 5: Proof" })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Order progress" })).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Order progress" })).toBeInTheDocument();
   });
 
   it("slides the timeline in from the right, and Escape or the backdrop puts it away", async () => {

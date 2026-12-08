@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "name": "order-list-progress",
+  "title": "Order list progress",
+  "description": "Four directions for each order’s stage sequence on the Orders list (A dots, B icon chain, C edge bar, D lanes), plus B on the order page.",
+  "auto": false,
+  "layout": {
+    "rows": [
+      [
+        "order-list-progress"
+      ]
+    ],
+    "scenes": {
+      "order-list-progress": {
+        "rows": [
+          [
+            "desktop/a-dot-track",
+            "desktop/b-icon-chain",
+            "desktop/c-edge-bar",
+            "desktop/d-stage-lanes"
+          ],
+          [
+            "phone/a-dot-track",
+            "phone/b-icon-chain",
+            "phone/c-edge-bar",
+            "phone/d-stage-lanes"
+          ],
+          [
+            "detail/a-custom-desktop",
+            "detail/b-regular-desktop",
+            "detail/c-phone"
+          ],
+          [
+            "hover/a-list-desktop",
+            "hover/b-list-phone",
+            "hover/c-detail-desktop",
+            "hover/d-detail-current"
+          ]
+        ]
+      }
+    }
+  },
+  "nodes": [
+    {
+      "frame": "order-list-progress/desktop/a-dot-track"
+    },
+    {
+      "frame": "order-list-progress/desktop/b-icon-chain"
+    },
+    {
+      "frame": "order-list-progress/desktop/c-edge-bar"
+    },
+    {
+      "frame": "order-list-progress/desktop/d-stage-lanes"
+    },
+    {
+      "frame": "order-list-progress/phone/a-dot-track"
+    },
+    {
+      "frame": "order-list-progress/phone/b-icon-chain"
+    },
+    {
+      "frame": "order-list-progress/phone/c-edge-bar"
+    },
+    {
+      "frame": "order-list-progress/phone/d-stage-lanes"
+    },
+    {
+      "frame": "order-list-progress/detail/a-custom-desktop"
+    },
+    {
+      "frame": "order-list-progress/detail/b-regular-desktop"
+    },
+    {
+      "frame": "order-list-progress/detail/c-phone"
+    },
+    {
+      "frame": "order-list-progress/hover/a-list-desktop"
+    },
+    {
+      "frame": "order-list-progress/hover/b-list-phone"
+    },
+    {
+      "frame": "order-list-progress/hover/c-detail-desktop"
+    },
+    {
+      "frame": "order-list-progress/hover/d-detail-current"
+    }
+  ]
+}

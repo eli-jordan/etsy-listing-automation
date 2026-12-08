@@ -66,10 +66,10 @@ describe("the head", () => {
 
     const steps = await screen.findByRole("list", { name: "Order progress" });
     const items = within(steps).getAllByRole("listitem");
-    expect(items[0]).toHaveClass("ox-step--done");
+    expect(items[0]).toHaveClass("stage-chain__step--done");
     expect(items[1]).toHaveAttribute("aria-current", "step");
-    expect(items[1]).toHaveClass("ox-step--now");
-    expect(items[2]).toHaveClass("ox-step--todo");
+    expect(items[1]).toHaveClass("stage-chain__step--now");
+    expect(items[2]).toHaveClass("stage-chain__step--todo");
   });
 
   it("marks a blocked order's stage as a warning", async () => {
@@ -80,7 +80,7 @@ describe("the head", () => {
     renderOrder({ ...page, stages });
 
     const steps = await screen.findByRole("list", { name: "Order progress" });
-    expect(within(steps).getAllByRole("listitem")[1]).toHaveClass("ox-step--warn");
+    expect(within(steps).getAllByRole("listitem")[1]).toHaveClass("stage-chain__step--warn");
   });
 });
 

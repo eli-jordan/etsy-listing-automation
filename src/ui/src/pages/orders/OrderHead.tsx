@@ -1,9 +1,9 @@
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
-import { MinusIcon } from "@phosphor-icons/react/dist/csr/Minus";
 import { Link } from "react-router-dom";
 import type { OrderPage, OrderTone, Stage } from "../../api/orders";
+import { StageChain } from "./StageChain";
+import { currentStage, stageName } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { etsyOrderUrl } from "./links";
 import { buyerName, monthDay } from "./orderText";
@@ -66,58 +66,30 @@ export function OrderHeadRow({
   );
 }
 
-function StepDot({ state, index }: { state: Stage["state"]; index: number }) {
-  if (state === "done") return <CheckIcon weight="bold" size={10} />;
-  if (state === "skipped") return <MinusIcon weight="bold" size={10} />;
-  return <>{state === "warn" ? "!" : index + 1}</>;
-}
-
-/** The first stage not behind the order: the one it is at. */
-function currentIndex(stages: Stage[]): number {
-  const at = stages.findIndex((s) => s.state === "now" || s.state === "warn");
-  if (at >= 0) return at;
-  const next = stages.findIndex((s) => s.state === "todo");
-  return next >= 0 ? next : stages.length - 1;
-}
-
-export function Stepper({ stages }: { stages: Stage[] }) {
-  const at = currentIndex(stages);
+/** The order page's stages across the top; a phone, with no room for the names, says the
+ * current one under the chain. */
+export function OrderStages({
+  stages,
+  phone,
+  waiting,
+}: {
+  stages: Stage[];
+  phone: boolean;
+  waiting: boolean;
+}) {
+  const at = currentStage(stages);
   return (
-    <ol className="ox-steps" aria-label="Order progress">
-      {stages.map(({ name, state }, index) => (
-        <li
-          key={name}
-          className={`ox-step ox-step--${state}`}
-          aria-current={index === at ? "step" : undefined}
+    <>
+      <StageChain stages={stages} waiting={waiting} size="page" />
+      {phone && (
+        <div
+          className="ox-stage-caption"
+          role="group"
+          aria-label={`Step ${at + 1} of ${stages.length}: ${stageName(stages)}`}
         >
-          <span className="ox-step__dot" aria-hidden="true">
-            <StepDot state={state} index={index} />
-          </span>
-          <span className="ox-step__name">{name}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-/** The stages as a bar with the current one named: a phone has no room for the stepper's
- * labels. */
-export function PhoneSteps({ stages }: { stages: Stage[] }) {
-  const at = currentIndex(stages);
-  return (
-    <div
-      className="ox-phone-steps"
-      role="group"
-      aria-label={`Step ${at + 1} of ${stages.length}: ${stages[at]?.name ?? ""}`}
-    >
-      <span className="ox-phone-steps__bar" aria-hidden="true">
-        {stages.map(({ name, state }) => (
-          <span key={name} className={`ox-phone-steps__seg ox-step--${state}`} />
-        ))}
-      </span>
-      <span>
-        {`Step ${at + 1} of ${stages.length} ·`} <strong>{stages[at]?.name}</strong>
-      </span>
-    </div>
+          {`Step ${at + 1} of ${stages.length} ·`} <strong>{stageName(stages)}</strong>
+        </div>
+      )}
+    </>
   );
 }

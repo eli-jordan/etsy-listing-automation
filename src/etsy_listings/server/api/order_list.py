@@ -22,11 +22,17 @@ from etsy_listings.core.application.receipts.receipt import (
     Phase,
     ReceiptStatus,
 )
+from etsy_listings.core.application.receipts.stages import (
+    Stage,
+    carried_on,
+    custom_stages,
+    follow_up_stages,
+)
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
 from etsy_listings.core.orders import CustomPart, Status
-from etsy_listings.core.orders.presentation import Group, NextAction, Tone
+from etsy_listings.core.orders.presentation import Group, NextAction, Tone, present
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -90,6 +96,8 @@ class OrderRow(BaseModel):
     """The first Etsy image of the first item on a regular order."""
     follow_up: OrderFollowUp | None
     """Set in the follow-ups phase."""
+    stages: list[Stage]
+    """The order page's stepper, for the row's progress chain."""
 
 
 class OrderList(BaseModel):
@@ -183,6 +191,7 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptStatus) -
         photo=_row_photo(workspace, order),
         design=None,
         follow_up=_followed(shown),
+        stages=_custom_row_stages(workspace, order, shown),
     )
 
 
@@ -208,7 +217,22 @@ def _regular_row(shown: FollowUpStatus, images: dict[int, str]) -> OrderRow:
         design=first.listing if first else None,
         listing_image_url=images.get(first.listing_id) if first and first.listing_id else None,
         follow_up=_followed(shown),
+        stages=follow_up_stages(f, shown.view.progress),
     )
+
+
+def _custom_row_stages(
+    workspace: Workspace, order: CustomPart, shown: ReceiptStatus
+) -> list[Stage]:
+    """A custom order's own stages, carried on into its follow-up's once that owns the receipt."""
+    shared = shown.receipt.follow_up
+    if isinstance(shown, CustomStatus):
+        return custom_stages(order, shown.presentation, shared)
+    settings = workspace.capture_settings().custom_designs
+    currency = workspace.defaults.etsy.currency
+    presentation = present(order, settings, shop_currency=currency, shared=shared)
+    own = custom_stages(order, presentation, shared)
+    return carried_on(own, follow_up_stages(shown.view.follow_up, shown.view.progress))
 
 
 def _followed(shown: ReceiptStatus) -> OrderFollowUp | None:
