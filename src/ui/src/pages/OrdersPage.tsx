@@ -57,6 +57,7 @@ function Thumb({ row }: { row: OrderRow }) {
     return (
       <ItemPicture
         listing={row.design}
+        variant={row.variant}
         imageUrl={row.listing_image_url}
         className="co-thumb fu-thumb"
       />

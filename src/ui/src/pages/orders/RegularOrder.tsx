@@ -5,6 +5,7 @@ import type { FollowUpRow } from "../../api/followUps";
 import { getListing, listingScenePreviewUrl } from "../../api/listings";
 import { mediaKind, pictureFor } from "../../media";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
+import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { FollowUpNext } from "../followUps/FollowUpNext";
 import { Timeline } from "./Timeline";
 import { TimelineDrawer } from "./TimelineDrawer";
@@ -12,50 +13,74 @@ import { who } from "../followUps/followUpText";
 import { OrderHeadRow, PhoneSteps, Stepper } from "./OrderHead";
 import { monthDay } from "./orderText";
 
-function useGalleryImage(listing: string | null) {
-  const [resolved, setResolved] = useState<{ listing: string; url: string } | null>(null);
+function useListingGallery(listing: string | null) {
+  const [resolved, setResolved] = useState<{ listing: string; detail: ListingDetail } | null>(null);
   useEffect(() => {
     if (!listing) return;
     let active = true;
     void getListing(listing)
       .then((detail) => {
-        const cover = detail.media.find((entry) => mediaKind(entry) === "image");
-        if (!active || cover === undefined) return;
-        const version = detail.modified_at ?? detail.design_content_hash ?? "";
-        const url =
-          typeof cover === "string"
-            ? pictureFor(cover, null, "full", listing)
-            : listingScenePreviewUrl(
-                listing,
-                cover.template,
-                cover.colour ?? null,
-                version,
-                "editor",
-              );
-        setResolved({ listing, url });
+        if (active) setResolved({ listing, detail });
       })
       .catch(() => {});
     return () => {
       active = false;
     };
   }, [listing]);
-  return resolved?.listing === listing ? resolved.url : null;
+  return resolved?.listing === listing ? resolved : null;
+}
+
+function galleryImage(listing: string, version: string, entry: MediaEntry): string {
+  return typeof entry === "string"
+    ? pictureFor(entry, null, "full", listing)
+    : listingScenePreviewUrl(listing, entry.template, entry.colour ?? null, version, "editor");
+}
+
+function orderImages(
+  gallery: ReturnType<typeof useListingGallery>,
+  variant: string | null,
+  etsyImage: string | null | undefined,
+) {
+  if (!gallery) return [etsyImage];
+  const { listing, detail } = gallery;
+  const choices = (variant ?? "").split(" · ").map((choice) =>
+    choice
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, ""),
+  );
+  const matching = detail.media.filter(
+    (entry): entry is TemplateMediaEntry =>
+      typeof entry !== "string" && entry.colour != null && choices.includes(entry.colour),
+  );
+  const swatch = matching.find((entry) => entry.template === detail.etsy.variation_images);
+  const cover = detail.media.find((entry) => mediaKind(entry) === "image");
+  const version = detail.modified_at ?? detail.design_content_hash ?? "";
+  return [
+    swatch && galleryImage(listing, version, swatch),
+    ...matching.map((entry) => galleryImage(listing, version, entry)),
+    etsyImage,
+    cover && galleryImage(listing, version, cover),
+  ];
 }
 
 export function ItemPicture({
   listing,
+  variant,
   imageUrl,
   className,
 }: {
   listing: string | null;
+  variant: string | null;
   imageUrl: string | null | undefined;
   className: string;
 }) {
   const [failed, setFailed] = useState<string[]>([]);
-  const remote = imageUrl && !failed.includes(imageUrl) ? imageUrl : null;
-  const gallery = useGalleryImage(remote ? null : listing);
-  const source = remote ?? gallery;
-  return source && !failed.includes(source) ? (
+  const gallery = useListingGallery(listing);
+  const source = orderImages(gallery, variant, imageUrl).find(
+    (url) => url && !failed.includes(url),
+  );
+  return source ? (
     <img
       className={className}
       src={source}
@@ -86,6 +111,7 @@ function ItemStage({ row }: { row: FollowUpRow }) {
               <figure className="ox-stage__fig">
                 <ItemPicture
                   listing={item.listing}
+                  variant={item.variant}
                   imageUrl={item.listing_image_url}
                   className="fu-item__picture"
                 />

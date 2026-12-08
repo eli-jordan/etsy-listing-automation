@@ -198,6 +198,38 @@ describe("a regular order", () => {
     expect(gallery).toHaveBeenCalledWith("accountant-christmas");
   });
 
+  it("prefers the purchased colour to the Etsy cover photo for each item", async () => {
+    vi.spyOn(listingsApi, "getListing").mockResolvedValue(
+      listingDetail({
+        media: [
+          { template: "cover", colour: "ivory" },
+          { template: "folded", colour: "blue-jean" },
+          { template: "folded", colour: "grey" },
+        ],
+      }),
+    );
+    const [base] = followUp().items;
+    if (!base) throw new Error("Expected an item in the order fixture");
+    renderOrder(
+      followUp({
+        items: [
+          { ...base, variant: "Blue Jean · S" },
+          { ...base, variant: "3XL · Grey" },
+        ],
+      }),
+    );
+
+    const items = await screen.findByRole("region", { name: "What they bought" });
+    await waitFor(() =>
+      expect(
+        Array.from(items.querySelectorAll("img"), (image) => image.getAttribute("src")),
+      ).toEqual([
+        expect.stringContaining("template=folded&colour=blue-jean"),
+        expect.stringContaining("template=folded&colour=grey"),
+      ]),
+    );
+  });
+
   it("links separately to the Etsy order and buyer conversation", async () => {
     renderOrder(followUp({ conversation_id: 1489203317 }));
 
@@ -532,6 +564,27 @@ describe("a regular order", () => {
 
 describe("on a phone", () => {
   beforeEach(() => onPhone());
+
+  it("passes a regular order's Etsy receipt to the Printify shortcut on iPhone", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
+    renderOrder(
+      followUp({
+        shipped_at: null,
+        standing: "printify_approval",
+        label: "Approve in Printify",
+        printify_approval_url: url,
+        due: null,
+        message: null,
+      }),
+    );
+
+    expect(await screen.findByRole("link", { name: "Approve in Printify" })).toHaveAttribute(
+      "href",
+      `shortcuts://run-shortcut?name=OpenPrintifyOrder&input=text&text=${RECEIPT}`,
+    );
+    expect(screen.getByRole("link", { name: "Open in browser" })).toHaveAttribute("href", url);
+  });
 
   it("copies the message and opens the conversation in the Sell on Etsy app", async () => {
     const execCommand = vi.fn().mockReturnValue(true);

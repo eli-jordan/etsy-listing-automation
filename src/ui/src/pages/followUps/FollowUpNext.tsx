@@ -17,6 +17,7 @@ import {
   type FollowUpRow,
 } from "../../api/followUps";
 import { copyText } from "../../clipboard";
+import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
 import { dueTitle, READING_LABEL, who } from "./followUpText";
 import { etsyAppUrl, openOnEtsy } from "./send";
 import { type Run, useRun } from "./useRun";
@@ -99,7 +100,14 @@ export function FollowUpNext({
   const { busy, refusal, run } = useRun(onChange);
   let body;
   if (row.printify_approval_url)
-    body = <PrintifyApproval url={row.printify_approval_url} next={row.next} />;
+    body = (
+      <PrintifyApproval
+        url={row.printify_approval_url}
+        next={row.next}
+        receipt={row.receipt}
+        phone={phone}
+      />
+    );
   else if (row.due && row.message)
     body = <DueMessage row={row} kind={row.due} message={row.message} phone={phone} />;
   else if (row.reply_action && row.reply) body = <ReplyNeeds row={row} />;
@@ -119,7 +127,17 @@ export function FollowUpNext({
   );
 }
 
-function PrintifyApproval({ url, next }: { url: string; next: string }) {
+function PrintifyApproval({
+  url,
+  next,
+  receipt,
+  phone,
+}: {
+  url: string;
+  next: string;
+  receipt: number;
+  phone: boolean;
+}) {
   return (
     <>
       <div>
@@ -128,9 +146,7 @@ function PrintifyApproval({ url, next }: { url: string; next: string }) {
       </div>
       <p className="ox-next__body">{next}</p>
       <div className="ox-next__actions">
-        <a className="btn btn-primary" href={url} target="_blank" rel="noreferrer">
-          <ArrowSquareOutIcon aria-hidden="true" /> Approve in Printify
-        </a>
+        <PrintifyApprovalLink url={url} receipt={receipt} phone={phone} />
       </div>
     </>
   );

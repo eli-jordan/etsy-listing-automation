@@ -18,6 +18,7 @@ import {
 } from "../../api/orders";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
+import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import type { OpenTool, OrderActions } from "./useOrderPage";
 
 type Does = NextAction["does"];
@@ -41,6 +42,35 @@ const OPENED: Partial<Record<Does, string>> = {
 
 function openIn(url: string) {
   window.open(url, "_blank", "noopener");
+}
+
+function PrimaryAction({
+  action,
+  receipt,
+  phone,
+  fromComputer,
+  onPress,
+}: {
+  action: NextAction;
+  receipt: number;
+  phone: boolean;
+  fromComputer: boolean;
+  onPress: (action: NextAction) => void;
+}) {
+  if (phone && action.does === "printify")
+    return <PrintifyApprovalLink url={action.url} label={action.label} receipt={receipt} phone />;
+
+  return (
+    <button
+      type="button"
+      className={action.does === "wait" ? "btn btn-secondary" : "btn btn-primary"}
+      disabled={action.does === "wait"}
+      onClick={() => onPress(action)}
+    >
+      {fromComputer ? <DesktopIcon aria-hidden="true" /> : ICON[action.does]}
+      {fromComputer ? "Send from your computer" : action.label}
+    </button>
+  );
 }
 
 /** The one thing to do now. The main button acts directly; a tool button opens its tool
@@ -102,15 +132,13 @@ export function NextCard({
       {(primary || secondary.length > 0 || makeAnyway) && (
         <div className="ox-next__actions">
           {primary && (
-            <button
-              type="button"
-              className={primary.does === "wait" ? "btn btn-secondary" : "btn btn-primary"}
-              disabled={primary.does === "wait"}
-              onClick={() => press(primary)}
-            >
-              {fromComputer ? <DesktopIcon aria-hidden="true" /> : ICON[primary.does]}
-              {fromComputer ? "Send from your computer" : primary.label}
-            </button>
+            <PrimaryAction
+              action={primary}
+              receipt={order.receipt}
+              phone={phone}
+              fromComputer={fromComputer}
+              onPress={press}
+            />
           )}
           {makeAnyway && (
             <button type="button" className="btn btn-secondary" disabled={making} onClick={makeIt}>

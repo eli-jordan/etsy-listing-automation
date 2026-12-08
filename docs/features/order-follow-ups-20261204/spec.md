@@ -20,8 +20,9 @@ with follow-ups* (`src/ui/design/scenes/orders-follow-ups/`).
 | Waiting | A custom order on the buyer or Printify, or a regular order awaiting shipment, delivery, its check-in date or a reply |
 | Done | Shipped and closed custom orders, reviewed, review requested, happy, closed (a reply that isn't happy), no reply, cancelled. The latest 8 show; the rest fold away |
 
-A custom order shows its buyer's photo and a *Custom* tag. A regular order shows the first
-image from the first item's Etsy listing. Status and Next say where each stands ("Send shipped
+A custom order shows its buyer's photo and a *Custom* tag. A regular order shows a mockup in
+the first item's purchased colour when the listing has one, or the Etsy listing photo.
+Status and Next say where each stands ("Send shipped
 note", "Shipped 2 Dec with UPS"). A row with a message due has **Send** in its Next cell. It
 opens Etsy with the message handed to Studio assist. **Show** filters to all, custom or
 regular orders, or one custom listing (the Listings
@@ -30,7 +31,7 @@ page's orders link opens on it).
 
 **Order page.** `/orders/<receipt>` for both kinds:
 
-- A regular order: what was bought (the first Etsy listing image, title, colour and size,
+- A regular order: what was bought (each item's mockup or listing photo, title, colour and size,
   quantity), the parcel and its tracking, and the delivery on the left, with the follow-up
   Next card and timeline on the right. While Printify holds the order for approval, **Approve
   in Printify** opens the order there. The timeline is the custom order's: each message the
@@ -55,6 +56,12 @@ Sell on Etsy app claims in Etsy's app-link file, so the app opens. The seller pa
 and taps **Mark as sent**: a phone has no extension to see the send. Copying falls back to a
 selection copy because the app on the local network is plain http, where browsers withhold the
 clipboard API.
+
+**Approve in Printify** on Android asks the Printify app to open the order. If the app cannot
+handle the link, Chrome opens Printify's website. On iPhone, **Approve in Printify** sends the
+Etsy receipt number to a saved shortcut named `OpenPrintifyOrder`. Set the Printify **Open
+Order** action's **Order** field to **Shortcut Input**. **Open in browser** opens the Printify
+web order without the shortcut setup.
 
 On an upright phone, swipe left across an order to open the timeline and swipe right within
 the timeline to close it. The **Timeline** button also opens it.
