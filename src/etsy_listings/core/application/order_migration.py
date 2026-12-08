@@ -1,0 +1,239 @@
+"""``etsy-listings migrate orders``: the one-off move of each ``follow-ups/<receipt>.json`` into
+its order, and of each schema-1 custom ``order.json`` into its order's custom part (ADR-0070).
+
+Old records are read as raw JSON. Every file a run changes is first copied under
+``.state/migrations/orders-<UTC time>/``; the order is written before the follow-up file is
+removed, so a run cut short loses nothing and the next run finishes it. A receipt whose files
+don't convert is left as it is, with the reason, and the app keeps refusing to start."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Final, cast
+
+from pydantic import ValidationError
+
+from etsy_listings.core.application import conversation_migration
+from etsy_listings.core.application.conversation_migration import (
+    copy_before_change,
+    follow_up_files,
+)
+from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.follow_ups.model import FollowUp
+from etsy_listings.core.orders.model import FollowUpPart, Order, ReceiptFields
+from etsy_listings.core.orders.store import OrderStore
+from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.workspace import Workspace
+
+COMMAND: Final = "etsy-listings migrate orders"
+_OLD_ORDER_SCHEMA: Final = 1
+_FROM_CUSTOM: Final = ("ordered_at", "buyer_first_name", "ship_by")
+"""The fields a custom order alone had of the order's own; the follow-up's win when there is
+one, since it took them from the same receipt and kept them current."""
+
+_Raw = dict[str, object]
+
+
+class UnmigratedOrdersError(RefusedError):
+    def __init__(self, root: Path) -> None:
+        super().__init__(
+            f"{root} keeps follow-ups beside its orders, as an older version of the app did. "
+            f"Stop the app and run `{COMMAND} --root {root}` first; --dry-run shows what it "
+            "changes."
+        )
+
+
+class ConversationsFirstError(RefusedError):
+    def __init__(self, root: Path) -> None:
+        super().__init__(
+            f"{root} still keeps buyer conversations in its order logs and follow-ups. Run "
+            f"`{conversation_migration.COMMAND} --root {root}` first, then this again."
+        )
+
+
+def refuse_unmigrated(workspace: Workspace) -> None:
+    """The app reads follow-ups only from ``orders/``, so a workspace that still has follow-up
+    files would show those orders without their follow-ups, and a schema-1 order not at all."""
+    if pending(workspace):
+        raise UnmigratedOrdersError(workspace.root)
+
+
+def pending(workspace: Workspace) -> list[int]:
+    """The receipts with a follow-up file or a schema-1 ``order.json``."""
+    old_orders = {r for r in workspace.order_receipts() if _old_order(workspace, r)}
+    return sorted(old_orders | set(follow_up_files(workspace)))
+
+
+@dataclass
+class Summary:
+    receipts: list[int] = field(default_factory=list)
+    """The receipts migrated."""
+    kept: list[str] = field(default_factory=list)
+    """Files that don't convert, left as they are, each with its reason."""
+    changed: list[str] = field(default_factory=list)
+    """Workspace-relative ``order.json`` files rewritten."""
+    created: list[str] = field(default_factory=list)
+    """Workspace-relative ``order.json`` files made for a regular order."""
+    removed: list[str] = field(default_factory=list)
+    """Workspace-relative follow-up files moved into their orders."""
+    backup: Path | None = None
+
+
+def migrate(workspace: Workspace, *, dry_run: bool, now: datetime) -> Summary:
+    """Every receipt that needs it; ``dry_run`` works it all out and writes nothing. Refused
+    while the conversations migration is still due: it reads the follow-up files this
+    removes."""
+    if conversation_migration.pending(workspace):
+        raise ConversationsFirstError(workspace.root)
+    summary = Summary()
+    plans = _plans(workspace, summary)
+    if plans and not dry_run:
+        summary.backup = _write(workspace, plans, now)
+    for plan in plans:
+        _count(summary, workspace, plan)
+    return summary
+
+
+# ---------------------------------------------------------------------------
+# Reading the old records
+
+
+class _UnconvertibleError(Exception):
+    def __init__(self, workspace: Workspace, path: Path, reason: str) -> None:
+        super().__init__(f"{path.relative_to(workspace.root).as_posix()}: {reason}")
+
+
+def _read(workspace: Workspace, path: Path) -> _Raw | None:
+    try:
+        raw = json.loads(read_bytes_retrying(path))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError) as exc:
+        raise _UnconvertibleError(workspace, path, f"doesn't read: {exc}") from exc
+    if not isinstance(raw, dict):
+        raise _UnconvertibleError(workspace, path, "isn't a JSON object")
+    return cast(_Raw, raw)
+
+
+def _old_order(workspace: Workspace, receipt: int) -> bool:
+    try:
+        raw = _read(workspace, workspace.order_file(receipt))
+    except _UnconvertibleError:
+        return False
+    return raw is not None and raw.get("schema") == _OLD_ORDER_SCHEMA
+
+
+# ---------------------------------------------------------------------------
+# Planning: what one receipt's order becomes
+
+
+def _plans(workspace: Workspace, summary: Summary) -> list[_Plan]:
+    plans: list[_Plan] = []
+    for receipt in pending(workspace):
+        try:
+            plans.append(_plan(workspace, receipt))
+        except _UnconvertibleError as kept:
+            summary.kept.append(str(kept))
+    return plans
+
+
+@dataclass(frozen=True)
+class _Plan:
+    receipt: int
+    order: Order
+    order_existed: bool
+    follow_up_existed: bool
+
+
+def _plan(workspace: Workspace, receipt: int) -> _Plan:
+    order_path = workspace.order_file(receipt)
+    follow_up_path = workspace.follow_up_file(receipt)
+    raw_order = _read(workspace, order_path)
+    raw_follow_up = _read(workspace, follow_up_path)
+    merged = _start(workspace, receipt, raw_order, order_path)
+    if raw_follow_up is not None:
+        merged = _with_follow_up(workspace, merged, raw_follow_up, follow_up_path)
+    try:
+        order = Order.model_validate(merged)
+    except ValidationError as exc:
+        blamed = order_path if raw_order is not None else follow_up_path
+        raise _UnconvertibleError(workspace, blamed, f"doesn't convert: {exc}") from exc
+    return _Plan(receipt, order, raw_order is not None, raw_follow_up is not None)
+
+
+def _start(workspace: Workspace, receipt: int, raw: _Raw | None, path: Path) -> _Raw:
+    """The order before its follow-up is merged in: a schema-1 custom order becomes the
+    custom part of a new order; a schema-2 one (a run cut short) is taken as it is."""
+    if raw is None:
+        return {"schema": Order.model_fields["schema_version"].default, "receipt": receipt}
+    if raw.get("schema") == _OLD_ORDER_SCHEMA:
+        custom = {k: v for k, v in raw.items() if k not in {"schema", "receipt"}}
+        own = {k: custom[k] for k in _FROM_CUSTOM if k in custom}
+        return {
+            "schema": Order.model_fields["schema_version"].default,
+            "receipt": receipt,
+            **own,
+            "custom": custom,
+        }
+    if raw.get("schema") == Order.model_fields["schema_version"].default:
+        return raw
+    raise _UnconvertibleError(workspace, path, f"has schema {raw.get('schema')!r}")
+
+
+def _with_follow_up(workspace: Workspace, merged: _Raw, raw: _Raw, path: Path) -> _Raw:
+    try:
+        follow_up = FollowUp.model_validate(raw)
+    except ValidationError as exc:
+        raise _UnconvertibleError(workspace, path, f"doesn't convert: {exc}") from exc
+    shared = follow_up.model_dump(mode="json", include=set(ReceiptFields.model_fields))
+    part = follow_up.model_dump(mode="json", include=set(FollowUpPart.model_fields))
+    return {**merged, **shared, "follow_up": part}
+
+
+# ---------------------------------------------------------------------------
+# Writing
+
+
+def _changed_files(workspace: Workspace, plan: _Plan) -> Iterator[Path]:
+    if plan.order_existed:
+        yield workspace.order_file(plan.receipt)
+    if plan.follow_up_existed:
+        yield workspace.follow_up_file(plan.receipt)
+
+
+def _write(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
+    """Copies every file the plans change, then writes each; the copies' folder."""
+    changing = (path for plan in plans for path in _changed_files(workspace, plan))
+    backup = copy_before_change(workspace, "orders", changing, now)
+    for plan in plans:
+        _apply(workspace, plan)
+    _remove_empty(workspace.follow_ups_dir())
+    return backup
+
+
+def _apply(workspace: Workspace, plan: _Plan) -> None:
+    """Under the order's lock, which the follow-up shares: the order first, then the follow-up
+    file it now holds."""
+    with OrderStore(workspace).lock(plan.receipt):
+        path = workspace.order_file(plan.receipt)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_json_atomic(path, plan.order.model_dump(mode="json", by_alias=True))
+        workspace.follow_up_file(plan.receipt).unlink(missing_ok=True)
+
+
+def _remove_empty(folder: Path) -> None:
+    if folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+
+
+def _count(summary: Summary, workspace: Workspace, plan: _Plan) -> None:
+    summary.receipts.append(plan.receipt)
+    root = workspace.root
+    order = workspace.order_file(plan.receipt).relative_to(root).as_posix()
+    (summary.changed if plan.order_existed else summary.created).append(order)
+    if plan.follow_up_existed:
+        summary.removed.append(workspace.follow_up_file(plan.receipt).relative_to(root).as_posix())

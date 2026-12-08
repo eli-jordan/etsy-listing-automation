@@ -12,7 +12,7 @@ import json
 import logging
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -493,16 +493,24 @@ def _changed_files(workspace: Workspace, plan: _Plan) -> Iterator[Path]:
 
 
 def _back_up(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
-    folder = workspace.migrations_dir() / f"conversations-{now.astimezone(UTC):%Y%m%dT%H%M%SZ}"
+    paths = [path for plan in plans for path in _changed_files(workspace, plan)]
+    return copy_before_change(workspace, "conversations", paths, now)
+
+
+def copy_before_change(
+    workspace: Workspace, name: str, paths: Iterable[Path], now: datetime
+) -> Path:
+    """Copies ``paths`` under ``.state/migrations/<name>-<UTC time>/`` at their workspace
+    paths, in a fresh folder when one of that name exists."""
+    folder = workspace.migrations_dir() / f"{name}-{now.astimezone(UTC):%Y%m%dT%H%M%SZ}"
     try:
         folder.mkdir(parents=True)
     except FileExistsError:
         folder = Path(tempfile.mkdtemp(prefix=f"{folder.name}-", dir=folder.parent))
-    for plan in plans:
-        for path in _changed_files(workspace, plan):
-            target = folder / path.relative_to(workspace.root)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, target)
+    for path in paths:
+        target = folder / path.relative_to(workspace.root)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
     return folder
 
 

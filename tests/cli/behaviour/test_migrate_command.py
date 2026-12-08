@@ -77,3 +77,52 @@ def test_ui_refuses_a_workspace_that_needs_the_migration(
     assert result.exit_code == 1
     assert "etsy-listings migrate conversations --root" in result.output
     assert served == []
+
+
+def _follow_up_beside_an_order(root: Path) -> None:
+    """A workspace as the app kept it before ADR-0070."""
+    workspace = Workspace.discover(root_override=root)
+    old.write_follow_up(workspace, old.follow_up_v2(RECEIPT, AT))
+
+
+def test_migrate_orders_prints_what_it_moves_and_a_second_run_finds_nothing(
+    workspace_root: Path,
+) -> None:
+    _follow_up_beside_an_order(workspace_root)
+
+    dry = runner.invoke(app, ["migrate", "orders", "--root", str(workspace_root), "--dry-run"])
+    result = runner.invoke(app, ["migrate", "orders", "--root", str(workspace_root)])
+    again = runner.invoke(app, ["migrate", "orders", "--root", str(workspace_root)])
+
+    assert dry.exit_code == 0, dry.output
+    assert "Would migrate 1 receipts" in dry.output
+    assert f"would create orders/{RECEIPT}/order.json" in dry.output
+    assert f"would remove follow-ups/{RECEIPT}.json" in dry.output
+    assert result.exit_code == 0, result.output
+    assert "The files it changed are copied in" in result.output
+    assert (workspace_root / f"orders/{RECEIPT}/order.json").is_file()
+    assert not (workspace_root / f"follow-ups/{RECEIPT}.json").exists()
+    assert "Nothing to migrate" in again.output
+
+
+def test_migrate_orders_asks_for_the_conversations_migration_first(workspace_root: Path) -> None:
+    _old_follow_up(workspace_root)
+
+    result = runner.invoke(app, ["migrate", "orders", "--root", str(workspace_root)])
+
+    assert result.exit_code == 1
+    assert "etsy-listings migrate conversations --root" in result.output
+
+
+def test_ui_refuses_a_workspace_that_needs_the_orders_migration(
+    workspace_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _follow_up_beside_an_order(workspace_root)
+    served: list[Any] = []
+    monkeypatch.setattr("uvicorn.run", lambda app_, **_: served.append(app_))
+
+    result = runner.invoke(app, ["ui", "--root", str(workspace_root)])
+
+    assert result.exit_code == 1
+    assert "etsy-listings migrate orders --root" in result.output
+    assert served == []

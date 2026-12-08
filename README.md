@@ -69,6 +69,7 @@ uv run etsy-listings backup snapshots|status       # list snapshots; show the co
 uv run etsy-listings backup restore <snapshot> <folder>  # restore into a new folder
 uv run etsy-listings marigold setup|status|update  # install or check the template-preparation worker
 uv run etsy-listings migrate conversations [--dry-run]  # once, with the app stopped: move buyer conversations to conversations/
+uv run etsy-listings migrate orders [--dry-run]  # then once more: move each follow-up into its order
 ```
 
 ### Keeping the server running (Windows)

@@ -1,6 +1,7 @@
 """Copies the live workspace into the simulator's own, caches included so renders and
 Marigold preparations aren't made again, leaving out what could reach the real shop or
-belongs to real buyers: the server's state, the orders, follow-ups and conversations, Etsy's
+belongs to real buyers: the server's state, the orders (every receipt's one record since
+ADR-0070), any follow-up files an unmigrated workspace still has, the conversations, Etsy's
 sign-in and backups."""
 
 from __future__ import annotations

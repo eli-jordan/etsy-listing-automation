@@ -1040,6 +1040,17 @@ refuses a workspace that still needs it (`refuse_unmigrated`), and `ui` and `sim
 print the command, because the app reads conversations only from `conversations/`. The app
 keeps no lock another process can see, so the server must be stopped while it runs.
 
+**The orders migration** (`core/application/order_migration.py`,
+`etsy-listings migrate orders [--root] [--dry-run]`, ADR-0070). A workspace an older app kept
+holds a schema-1 `order.json` for each custom order alone and a `follow-ups/<receipt>.json` for
+every receipt. The migration reads both as raw JSON, makes the custom order the order's custom
+part, merges the follow-up's fields and follow-up part in (creating `orders/<receipt>/` for a
+regular order), copies every file it changes to `.state/migrations/orders-<UTC time>/` first,
+and removes the follow-up file only after the order is written. A file that doesn't convert
+stays with its reason. It refuses to run until the conversations migration has, since that
+reads the follow-up files, and `create_app` refuses a workspace that still needs it. The
+retention job deletes a cleared receipt's copies from both migrations.
+
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
 lifespan after the other services and stopped right after the job gate

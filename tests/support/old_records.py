@@ -1,6 +1,8 @@
 """Order logs and follow-ups as the app wrote them before the conversation had its own record
 (ADR-0069): message and reading lines in ``events.jsonl``, and schema-1 follow-ups holding the
-replies' and messages' words. Written as raw JSON, as the old app wrote them."""
+replies' and messages' words. Then the records as they were before one order record per receipt
+(ADR-0070): a schema-1 ``order.json`` for a custom order alone and a schema-2 follow-up in
+``follow-ups/``. Written as raw JSON, as the old app wrote them."""
 
 from __future__ import annotations
 
@@ -47,3 +49,66 @@ def write_follow_up(workspace: Workspace, raw: dict[str, Any]) -> None:
     path = workspace.follow_up_file(raw["receipt"])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(json.dumps(raw, indent=2).encode() + b"\n")
+
+
+def custom_order(receipt: int, ordered_at: datetime, **fields: Any) -> dict[str, Any]:
+    """A schema-1 ``order.json``: a custom order alone, every field as the old app dumped it."""
+    return {
+        "schema": 1,
+        "receipt": receipt,
+        "listing": "western-pet-portrait-tee",
+        "ordered_at": ordered_at.isoformat(),
+        "buyer_first_name": "Lena",
+        "variant": {"colour": "Ivory", "size": "M"},
+        "quantity": 1,
+        "ship_by": None,
+        "answers": {"photo": "photo/1.jpg"},
+        "status": "paid",
+        "versions": [],
+        "current_version": None,
+        "mockup": None,
+        "revisions_used": 0,
+        "proofs_sent": [],
+        "photo_problem": None,
+        "printify_order_id": None,
+        "printify_order_label": None,
+        "printify_create_started": None,
+        "printify_cancel_needed": False,
+        "tracking": [],
+        "deadlines": None,
+        "blocked_reason": None,
+        "buyer_data_deleted_at": None,
+        **fields,
+    }
+
+
+def write_order(workspace: Workspace, raw: dict[str, Any]) -> None:
+    path = workspace.order_file(raw["receipt"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(json.dumps(raw, indent=2).encode() + b"\n")
+
+
+def follow_up_v2(receipt: int, ordered_at: datetime, **fields: Any) -> dict[str, Any]:
+    """A schema-2 follow-up, as ``follow-ups/<receipt>.json`` held it after ADR-0069."""
+    return {
+        "schema": 2,
+        "receipt": receipt,
+        "ordered_at": ordered_at.isoformat(),
+        "buyer_first_name": "Sam",
+        "buyer_user_id": None,
+        "items": [],
+        "ship_by": None,
+        "conversation_id": None,
+        "shipped_at": None,
+        "printify_approval_url": None,
+        "parcels": [],
+        "delivered_at": None,
+        "cancelled_at": None,
+        "messages": {},
+        "replies": [],
+        "review": None,
+        "review_request_queued_at": None,
+        "thread": None,
+        "handled_at": None,
+        **fields,
+    }
