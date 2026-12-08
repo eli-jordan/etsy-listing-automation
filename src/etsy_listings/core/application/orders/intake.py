@@ -37,7 +37,7 @@ from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.garment_shape.offerings import receipt_cell
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import OrderPlaced, Warned
-from etsy_listings.core.orders.model import CustomPart, Event, Variant, new_event
+from etsy_listings.core.orders.model import CustomPart, Event, ReceiptFields, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import intake_event
 from etsy_listings.core.workspace import layout
@@ -361,7 +361,9 @@ class _Intake:
         status = (
             [] if any(e.kind == "status" for e in events) else [intake_event(order, at=self.at)]
         )
-        self.store.append(order.receipt, *status, *self._intake_events(order, items, answers))
+        ordered_at = self.store.require_order(order.receipt).ordered_at
+        later = self._intake_events(order, items, answers, ordered_at)
+        self.store.append(order.receipt, *status, *later)
 
     def _create(self, receipt: Receipt, items: Sequence[_Item]) -> bool:
         """An order is one receipt, so it designs the first custom item; the seller is
@@ -375,15 +377,20 @@ class _Intake:
             quantity=max(transaction.quantity, 1),
             answers=answers.matched,
         )
-        events = self._intake_events(order, items, answers)
-        return transitions.intake(self.store, order, at=self.at, events=events)
+        fields = ReceiptFields(
+            receipt=receipt.receipt_id,
+            ordered_at=_ordered_at(receipt, self.at),
+            buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
+            buyer_user_id=receipt.buyer_user_id,
+        )
+        events = self._intake_events(order, items, answers, fields.ordered_at)
+        return transitions.intake(self.store, order, at=self.at, events=events, fields=fields)
 
     def _intake_events(
-        self, order: CustomPart, items: Sequence[_Item], answers: _Answers
+        self, order: CustomPart, items: Sequence[_Item], answers: _Answers, ordered_at: datetime
     ) -> list[Event]:
         """Order placed, and the warnings about answers and items this order doesn't
-        design. The receipt's order is already there: :func:`record_receipt` made it."""
-        ordered_at = self.store.require_order(order.receipt).ordered_at
+        design."""
         events = [_placed(order, answers.photos, ordered_at)]
         if answers.unmatched:
             title = "Answers that match none of the listing's questions"
