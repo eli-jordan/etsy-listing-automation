@@ -129,7 +129,8 @@ def cache_records(
     ] = False,
 ) -> None:
     """Move the app's records out of .cache/ into .state/, where they are kept and backed up:
-    today the confirmed batches, .cache/batches/ to .state/batches/ (ADR-0071).
+    the confirmed batches, .cache/batches/ to .state/batches/, and the AI proposals,
+    .cache/proposals/ to .state/proposals/ (ADR-0071).
 
     The folders are renamed, not copied, and the renames are listed in
     .state/migrations/cache-records-<UTC time>/moves.json. A file already under .state/ with

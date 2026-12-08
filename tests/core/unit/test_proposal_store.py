@@ -1,4 +1,4 @@
-"""One latest proposal per listing, in ``.cache/proposals/`` (cache-record persistence, ADR-0049).
+"""One latest proposal per listing, in ``.state/proposals/`` (ADR-0049, ADR-0071).
 
 The store is the only reader and writer of those records: a proposal saved
 is the proposal loaded, a newer one replaces it with every section open
@@ -236,7 +236,7 @@ def test_an_unreadable_record_is_no_record(
 def test_the_record_is_schema_versioned_json_under_the_exact_name(
     workspace: Workspace, store: ProposalStore
 ) -> None:
-    """cache-record persistence and ADR-0003's layout: ``.cache/proposals/<listing>.json``. Not the
+    """ADR-0003's layout, moved by ADR-0071: ``.state/proposals/<listing>.json``. Not the
     casefold, which gave two listings differing only in case one file."""
     _put(store, "Take-A-Hike")
 

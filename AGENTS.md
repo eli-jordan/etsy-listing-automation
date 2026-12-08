@@ -94,7 +94,7 @@ backup init|run|check|snapshots|restore|status the workspace's restic backup
 marigold setup|status|update install or check the native Windows template-preparation worker
 migrate conversations [--root --dry-run] once, with the server stopped: move an older workspace's buyer conversations out of the order logs and follow-ups into conversations/ (ADR-0069); the app refuses to start until it has run
 migrate orders [--root --dry-run] once, after migrate conversations, with the server stopped: move orders/ and conversations/ under .state/, then each follow-ups/<receipt>.json into its order, .state/orders/<receipt>/order.json (ADR-0070); the app refuses to start until it has run
-migrate cache-records [--root --dry-run] once, last when all three are due, with the server stopped: move the app's records out of .cache/ into .state/, today .cache/batches/ to .state/batches/ (ADR-0071); the app refuses to start until it has run
+migrate cache-records [--root --dry-run] once, last when all three are due, with the server stopped: move the app's records out of .cache/ into .state/, .cache/batches/ and .cache/proposals/ to .state/ (ADR-0071); the app refuses to start until it has run
 ```
 </important>
 

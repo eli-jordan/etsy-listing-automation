@@ -898,8 +898,11 @@ class Workspace:
             layout.MARKET_DIR, layout.MARKET_SNAPSHOTS_DIR, f"{_segment(listing)}.json"
         )
 
+    def proposals_dir(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.PROPOSALS_DIR
+
     def proposal_file(self, listing: str) -> Path:
-        return self.cache(layout.PROPOSALS_DIR, f"{_segment(listing)}.json")
+        return self.proposals_dir() / f"{_segment(listing)}.json"
 
     def preview_dir(self, listing: str) -> Path:
         return self.cache(layout.PREVIEWS_DIR, _segment(listing))

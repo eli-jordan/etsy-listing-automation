@@ -126,6 +126,12 @@ BATCHES_DIR = "batches"
 """Inside :data:`STATE_DIR` (ADR-0071): confirmed batches. ``<id>.json`` is the record, and
 ``<id>/`` beside it keeps the frozen listing template for Retry, plus the upload of any row
 whose creation failed, so the staging session can go. In ``.cache/`` before 2026-12-08."""
+PROPOSALS_DIR = "proposals"
+"""Inside :data:`STATE_DIR` (ADR-0071): the latest AI SEO proposal per listing,
+``<listing>.json``, with the seller's accept or dismiss choice per section until it is
+applied (ADR-0049). The exact name, like the market snapshot, so two listings that differ
+only in case -- possible on a case-sensitive filesystem -- never share a record. Moves and
+goes with the listing. In ``.cache/`` before 2026-12-08."""
 MIGRATIONS_DIR = "migrations"
 """Inside :data:`STATE_DIR`: a copy of every file a one-off ``etsy-listings migrate`` command
 rewrote, one folder per run, so the run can be undone by hand."""
@@ -198,11 +204,6 @@ FROZEN_TEMPLATE_DIR = "template"
 """Inside a staging session's or a batch's directory: the listing
 template's owned files as they were when staging began, where the frozen
 document's ``./`` refs resolve (spec, *Frozen staging*)."""
-PROPOSALS_DIR = "proposals"
-"""The latest AI SEO proposal per listing, ``<listing>.json`` (cache-record persistence,
-ADR-0003's layout): the exact name, like the market snapshot, so two listings that
-differ only in case -- possible on a case-sensitive filesystem -- never share
-a record. Moves and goes with the listing."""
 AI_IMAGES_DIR = "ai-images"
 """Designs flattened onto an opaque background for an AI provider to look at
 (``core/ai/viewable.py``), one directory per source content hash."""

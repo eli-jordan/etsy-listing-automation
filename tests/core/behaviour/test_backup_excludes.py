@@ -79,6 +79,7 @@ KEPT = (
     ".state/batches/b1.json",
     ".state/batches/b1/template/shots/size-chart.png",
     ".state/batches/b1/uploads/5f2b0c4e.png",
+    ".state/proposals/take-a-hike.json",
     ".cache/staging/s1/uploads/5f2b0c4e.png",
     "mockup-templates/tees/_renderer/maps/generations/g1/placement.npz",
     "mockup-templates/tees/.hidden-but-real.png",

@@ -140,7 +140,7 @@ for the priced row)
 
 **App record**:
 Something the app keeps about the shop that losing would lose work, a state the seller relies
-on, or an id other work names: an order, a conversation, a confirmed batch. Kept in the
+on, or an id other work names: an order, a conversation, a confirmed batch, an AI proposal. Kept in the
 workspace's `.state/` and backed up. Anything the app can make again for time or credits is
 cache instead, kept in `.cache/` and safe to wipe.
 _Avoid_: cache record, cached batch

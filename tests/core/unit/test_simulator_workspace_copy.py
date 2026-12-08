@@ -40,6 +40,7 @@ def live(tmp_path: Path) -> Path:
         ".state/orders/1",
         ".state/conversations",
         ".state/batches/b1",
+        ".state/proposals",
         ".auth",
     )
     unmigrated = ("orders/123", "follow-ups/456", "conversations/789")
@@ -61,7 +62,8 @@ def test_copies_the_workspace_and_its_caches_without_what_could_reach_the_live_s
     for left_out in (".state/orders", ".state/conversations", ".auth", "orders", "follow-ups"):
         assert not (copy / left_out).exists(), left_out
     assert not (copy / "conversations").exists()
-    assert sorted(p.name for p in (copy / ".state").iterdir()) == ["batches"]
+    assert sorted(p.name for p in (copy / ".state").iterdir()) == ["batches", "proposals"]
+    assert (copy / ".state" / "proposals" / "file").is_file()
     assert (copy / ".state" / "batches" / "b1" / "file").is_file()
     assert (copy / ".cache" / "renders" / "file").is_file()
     settings = yaml.safe_load((copy / "settings.yaml").read_text())

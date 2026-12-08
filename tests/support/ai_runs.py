@@ -254,7 +254,7 @@ def save_proposal(
     origin: ProposalOrigin = "manual",
     choices: ProposalChoices | None = None,
 ) -> ProposalRecord:
-    """Caches a valid proposal for ``listing`` as a run would have: snapshotted
+    """Keeps a valid proposal for ``listing`` as a run would have: snapshotted
     from the listing as saved, so it reads current until the listing changes.
 
     Unlike :func:`seed_proposal` this needs the listing to exist; use it
@@ -269,7 +269,7 @@ def save_proposal(
 
 
 def seed_proposal(root: Path, listing: str = "take-a-hike") -> ProposalRecord:
-    """Caches a batch proposal for ``listing`` with an empty input snapshot --
+    """Keeps a batch proposal for ``listing`` with an empty input snapshot --
     for cases where only its presence matters (cleanup, rename, delete); it
     reads stale against any real listing. See :func:`save_proposal`."""
     return ProposalStore(Workspace.discover(root_override=root)).put(

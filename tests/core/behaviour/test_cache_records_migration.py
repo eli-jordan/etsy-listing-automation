@@ -1,6 +1,6 @@
-"""``etsy-listings migrate cache-records``: confirmed batches leave ``.cache/batches/`` for
-``.state/batches/``, the app refuses a workspace that still keeps them in ``.cache``, and a
-batch's Retry works from its new place (ADR-0071)."""
+"""``etsy-listings migrate cache-records``: confirmed batches and AI proposals leave ``.cache/``
+for ``.state/``, the app refuses a workspace that still keeps them in ``.cache``, a batch's
+Retry works from its new place, and a proposal keeps the seller's choices (ADR-0071)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application import cache_records_migration
 from etsy_listings.core.application.cache_records_migration import (
     UnmigratedCacheRecordsError,
@@ -28,6 +29,7 @@ from etsy_listings.core.batches import (
 from etsy_listings.core.workspace.trees import remove_tree
 from etsy_listings.core.workspace.workspace import Workspace
 
+from tests.support.ai_runs import seed_proposal
 from tests.support.batches import a_listing_template, png, uploads
 
 NOW = datetime(2026, 12, 8, 12, 0, 5, tzinfo=UTC)
@@ -181,3 +183,52 @@ def test_clearing_the_cache_keeps_the_batches(workspace: Workspace) -> None:
 
     assert BatchStore(workspace).load(batch.id) is not None
     assert workspace.batch_template_dir(batch.id).is_dir()
+
+
+def _old_proposal(workspace: Workspace, listing: str = "take-a-hike") -> datetime:
+    """A proposal whose title the seller accepted, where the app kept it before 2026-12-08."""
+    record = seed_proposal(workspace.root, listing)
+    ProposalStore(workspace).resolve(listing, generated_at=record.generated_at, title="accepted")
+    old = workspace.root / ".cache" / "proposals"
+    if not old.exists():
+        old.parent.mkdir(parents=True, exist_ok=True)
+        (workspace.root / ".state" / "proposals").replace(old)
+    return record.generated_at
+
+
+def test_each_proposal_moves_under_state_with_the_seller_s_choices(
+    workspace: Workspace,
+) -> None:
+    generated_at = _old_proposal(workspace)
+
+    summary = migrate(workspace, dry_run=False, now=NOW)
+
+    assert (".cache/proposals/take-a-hike.json", ".state/proposals/take-a-hike.json") in (
+        summary.moved
+    )
+    assert not (workspace.root / ".cache" / "proposals").exists()
+    record = ProposalStore(workspace).load("take-a-hike")
+    assert record is not None
+    assert record.generated_at == generated_at
+    assert record.resolution.title == "accepted"
+
+
+def test_the_app_refuses_a_workspace_with_proposals_in_the_cache(workspace: Workspace) -> None:
+    _old_proposal(workspace)
+
+    with pytest.raises(UnmigratedCacheRecordsError, match=r".cache/proposals/"):
+        refuse_unmigrated(workspace)
+
+    migrate(workspace, dry_run=False, now=NOW)
+    refuse_unmigrated(workspace)
+
+
+def test_clearing_the_cache_keeps_the_proposals(workspace: Workspace) -> None:
+    _old_proposal(workspace)
+    migrate(workspace, dry_run=False, now=NOW)
+
+    remove_tree(workspace.cache())
+
+    record = ProposalStore(workspace).load("take-a-hike")
+    assert record is not None
+    assert record.resolution.title == "accepted"

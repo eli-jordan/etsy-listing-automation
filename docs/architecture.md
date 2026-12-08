@@ -685,9 +685,10 @@ were checked against Claude Code 2.1.273, codex-cli 0.155.0 and Grok 1.0.41.
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on
 every read (`core/application/ai/listing_proposals.py`), never stored; stale
-proposals remain reviewable. A proposal is persisted before its streamed
-event, and full successful apply clears it through the engine, including CLI
-apply (ADR-0049, ADR-0050).
+proposals remain reviewable. A proposal is persisted, in `.state/proposals/<listing>.json`,
+before its streamed event, and full successful apply clears it through the engine, including
+CLI apply (ADR-0049, ADR-0050). It is one of the app's records, so a cache wipe keeps the
+seller's choices on it (ADR-0071).
 
 In the editor, `useProposalReview` (`pages/editor/aiSeo/`) is the one owner of
 which proposal is shown and how a seller's drawer choices reach the store. A
@@ -1076,11 +1077,11 @@ retention job deletes a cleared receipt's copies from both migrations.
 **The cache-records migration** (`core/application/cache_records_migration.py`,
 `etsy-listings migrate cache-records [--root] [--dry-run]`, ADR-0071). `.cache/` holds only
 data the app can make again; its records live in `.state/`. An older workspace kept its
-confirmed batches in `.cache/batches/`, and this migration renames them to `.state/batches/`
-through `records_move`, with the same merge, clash and `moves.json` rules as the orders
+confirmed batches in `.cache/batches/` and its AI proposals in `.cache/proposals/`, and this
+migration renames them to `.state/batches/` and `.state/proposals/` through `records_move`, with the same merge, clash and `moves.json` rules as the orders
 migration (`.state/migrations/cache-records-<UTC time>/`). It reads no other record, so it
 runs before or after the other two; the refusal and the help ask for it last. `create_app`
-refuses a workspace that still has `.cache/batches/`.
+refuses a workspace that still has either old folder.
 
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
@@ -1417,7 +1418,8 @@ walks upward for `shop.yaml`; user data belongs outside the application checkout
 The layout includes garment/pricing profiles, common media/copy, test designs,
 prompts, listing templates and `settings.yaml` as well as the original listing,
 design and mockup directories. Cache accessors cover catalog data, renders,
-previews, market evidence, proposals, staging sessions and batch records.
+previews, market evidence and staging sessions; proposals and batch records are in `.state/`
+(ADR-0071).
 
 File references without a prefix resolve from the workspace root. `./` resolves
 from the owning listing or listing-template directory; subdirectories are

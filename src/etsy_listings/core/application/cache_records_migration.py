@@ -1,6 +1,6 @@
 """``etsy-listings migrate cache-records``: the one-off move of the records a workspace kept in
-``.cache/`` into ``.state/`` (ADR-0071). Today that is the confirmed batches,
-``.cache/batches/`` to ``.state/batches/``.
+``.cache/`` into ``.state/`` (ADR-0071): the confirmed batches, ``.cache/batches/`` to
+``.state/batches/``, and the AI proposals, ``.cache/proposals/`` to ``.state/proposals/``.
 
 The folders are renamed through ``records_move``, never copied: a run cut short leaves every
 file on one side or the other, and the next run merges what is left. The run's
@@ -22,23 +22,26 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 COMMAND: Final = "etsy-listings migrate cache-records"
 OLD_BATCHES_DIR: Final = f"{layout.CACHE_DIR}/batches"
-"""Where a workspace kept before 2026-12-08 held its confirmed batches. Only this migration
-and the startup refusal look here."""
+OLD_PROPOSALS_DIR: Final = f"{layout.CACHE_DIR}/proposals"
+"""Where a workspace kept before 2026-12-08 held its confirmed batches and its proposals. Only
+this migration and the startup refusal look here."""
 
 
 class UnmigratedCacheRecordsError(RefusedError):
     def __init__(self, root: Path) -> None:
         super().__init__(
-            f"{root} keeps its batches in {OLD_BATCHES_DIR}/, as an older version of the app "
-            f"did. Stop the app and run `{COMMAND} --root {root}` first; --dry-run shows what it "
-            f"moves. When the app also asks for them, run `{conversation_migration.COMMAND}`, "
-            f"then `{order_migration.COMMAND}`, then this."
+            f"{root} keeps its batches or proposals in {OLD_BATCHES_DIR}/ or "
+            f"{OLD_PROPOSALS_DIR}/, as an older version of the app did. Stop the app and run "
+            f"`{COMMAND} --root {root}` first; --dry-run shows what it moves. When the app also "
+            f"asks for them, run `{conversation_migration.COMMAND}`, then "
+            f"`{order_migration.COMMAND}`, then this."
         )
 
 
 def refuse_unmigrated(workspace: Workspace) -> None:
-    """The app reads batches only from ``.state/batches/``, so a workspace that still keeps
-    them in ``.cache/`` would show none and lose their Retry."""
+    """The app reads batches and proposals only from ``.state/``, so a workspace that still
+    keeps them in ``.cache/`` would show none, losing the batches' Retry and the seller's
+    choices on the proposals."""
     if pending(workspace):
         raise UnmigratedCacheRecordsError(workspace.root)
 
@@ -69,4 +72,7 @@ def migrate(workspace: Workspace, *, dry_run: bool, now: datetime) -> Summary:
 
 
 def _pairs(workspace: Workspace) -> records_move.Pairs:
-    return ((workspace.root / OLD_BATCHES_DIR, workspace.batches_dir()),)
+    return (
+        (workspace.root / OLD_BATCHES_DIR, workspace.batches_dir()),
+        (workspace.root / OLD_PROPOSALS_DIR, workspace.proposals_dir()),
+    )
