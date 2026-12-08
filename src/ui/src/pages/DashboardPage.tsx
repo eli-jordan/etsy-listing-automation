@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { listListings } from "../api/listings";
 import { STATUS_LABELS } from "../components/StatusTag";
+import { TurnOnCard } from "./TurnOnCard";
 import { IntakeAlert } from "./orders/SyncOrders";
 import { useOrderList } from "./orders/useOrderList";
 import { useIsPhone } from "../phone/usePhone";
@@ -52,6 +53,7 @@ export function DashboardPage() {
         </div>
       </div>
 
+      <TurnOnCard />
       <IntakeAlert list={orders.list} onSynced={orders.setList} />
 
       {listings !== null && (

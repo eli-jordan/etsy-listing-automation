@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
+import * as pushApi from "../api/push";
+import { installPush } from "../test/push";
 import type { ListingSummary } from "../types";
 import { DashboardPage } from "./DashboardPage";
 
@@ -97,5 +99,25 @@ describe("the intake alert", () => {
 
     expect(await screen.findByText(alert)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sync now" })).toBeInTheDocument();
+  });
+});
+
+describe("the one-time notifications card", () => {
+  it("asks to turn on notifications above the counts in the Home Screen app", async () => {
+    const push = installPush();
+    vi.spyOn(pushApi, "getPush").mockResolvedValue({ public_key: "BKey", devices: [] });
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([]);
+    try {
+      renderPage();
+      const card = await screen.findByRole("region", { name: "Notifications" });
+      await waitFor(() => expect(card.nextElementSibling).not.toBeNull());
+      const counts = card.parentElement?.querySelector(".stat-row");
+      expect(counts).not.toBeNull();
+      expect(card.compareDocumentPosition(counts as Element)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    } finally {
+      push.uninstall();
+    }
   });
 });

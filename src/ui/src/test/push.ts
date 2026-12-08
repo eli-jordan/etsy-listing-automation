@@ -49,10 +49,13 @@ export function installPush({
   where = "home-screen",
   permission = "default",
   subscribed = false,
+  withPush = true,
 }: {
   where?: Where;
   permission?: NotificationPermission;
   subscribed?: boolean;
+  /** false: a Home Screen app on a browser with no push (before iOS 16.4). */
+  withPush?: boolean;
 } = {}): FakePush {
   const listeners = new Set<(event: MessageEvent) => void>();
   const fake: FakePush = {
@@ -105,7 +108,7 @@ export function installPush({
     ),
   ];
   // iOS gives push to the Home Screen app alone; a desktop browser has it too.
-  if (where !== "iphone-safari") {
+  if (where !== "iphone-safari" && withPush) {
     undo.push(
       define(navigator, "serviceWorker", serviceWorker),
       define(window, "PushManager", function PushManager() {}),
