@@ -28,6 +28,8 @@ from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.orders import Order, OrderMetadata, Shipment
 from etsy_listings.core.engine.stages.etsy_target import ETSY_LISTING_ID_KEY
 from etsy_listings.core.follow_ups import SentOrSkipped
+from etsy_listings.core.orders.model import CustomPart, Variant
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, a_lock, set_etsy_shop_id, set_shop_id
@@ -264,6 +266,67 @@ def test_a_receipt_split_across_printify_orders_is_delivered_when_both_are(
     _sync(workspace, receipts, sources, now=NOW)
 
     assert FollowUps(workspace).require(RECEIPT).delivered_at is None
+
+
+def test_a_regular_order_learns_its_printify_order(
+    workspace: Workspace,
+    receipts: FakeEtsyReceiptClient,
+    orders: FakePrintifyOrderClient,
+    sources: SyncSources,
+) -> None:
+    """Printify synced the order from Etsy: the order page can name and link it, as a custom
+    order's own create does."""
+    receipts.seed_receipt(ETSY_SHOP, _receipt())
+    printify = _printify(RECEIPT, delivered=None).model_copy(update={"app_order_id": "1234.5"})
+    orders.seed_order(PRINTIFY_SHOP, printify)
+
+    _sync(workspace, receipts, sources, now=NOW)
+
+    order = OrderStore(workspace).require(RECEIPT)
+    assert (order.printify_order_id, order.printify_order_label) == (f"po-{RECEIPT}", "1234.5")
+
+
+def test_a_printify_order_once_known_is_kept(
+    workspace: Workspace,
+    receipts: FakeEtsyReceiptClient,
+    orders: FakePrintifyOrderClient,
+    sources: SyncSources,
+) -> None:
+    receipts.seed_receipt(ETSY_SHOP, _receipt())
+    orders.seed_order(PRINTIFY_SHOP, _printify(RECEIPT, delivered=None))
+    _sync(workspace, receipts, sources, now=NOW)
+    later = _printify(RECEIPT, delivered=None, number="9400111").model_copy(
+        update={"id": "po-second", "created_at": "2026-12-02 10:00:00+00:00"}
+    )
+    orders.seed_order(PRINTIFY_SHOP, later)
+
+    _sync(workspace, receipts, sources, now=NOW + timedelta(hours=1))
+
+    assert OrderStore(workspace).require(RECEIPT).printify_order_id == f"po-{RECEIPT}"
+
+
+def test_a_custom_order_keeps_the_printify_order_it_made(
+    workspace: Workspace,
+    receipts: FakeEtsyReceiptClient,
+    orders: FakePrintifyOrderClient,
+    sources: SyncSources,
+) -> None:
+    """A custom order's id is its own create's, written when the create is (``printify_orders``):
+    the sync leaves it to that path."""
+    receipts.seed_receipt(ETSY_SHOP, _receipt())
+    _sync(workspace, receipts, sources, now=NOW)
+    custom = CustomPart(
+        receipt=RECEIPT,
+        listing="western-pet-portrait-tee",
+        variant=Variant(colour="Ivory", size="L"),
+    )
+    store = OrderStore(workspace)
+    store.update(RECEIPT, lambda order: order.model_copy(update={"custom": custom}))
+    orders.seed_order(PRINTIFY_SHOP, _printify(RECEIPT, delivered=None))
+
+    _sync(workspace, receipts, sources, now=NOW + timedelta(hours=1))
+
+    assert store.require(RECEIPT).printify_order_id is None
 
 
 def test_the_first_sync_skips_messages_for_orders_long_delivered(

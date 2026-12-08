@@ -36,6 +36,7 @@ from etsy_listings.core.follow_ups.model import (
     Review,
     on_follow_up,
 )
+from etsy_listings.core.orders.model import Order
 from etsy_listings.core.orders.presentation import printify_order_url
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -146,7 +147,24 @@ def _sync_printify(
     since = min(f.ordered_at for f in waiting) - _PRINTIFY_LEEWAY
     by_receipt = _by_receipt(orders.orders_since(shop_id, since))
     for f in waiting:
-        _update_from_printify(store, f, by_receipt.get(f.receipt, []), now=now)
+        found = by_receipt.get(f.receipt, [])
+        if found:
+            _identify(store, f.receipt, found)
+        _update_from_printify(store, f, found, now=now)
+
+
+def _identify(store: OrderStore, receipt: int, orders: list[PrintifyOrder]) -> None:
+    """A regular order's Printify order, as Printify synced it from Etsy: the first it made,
+    kept once known. A custom order's is its own create's (``orders/printify_orders.py``)."""
+    first = min(orders, key=lambda o: o.created_at or "")
+
+    def ids(order: Order) -> Order:
+        if order.custom is not None or order.printify_order_id is not None:
+            return order
+        update = {"printify_order_id": first.id, "printify_order_label": first.app_order_id}
+        return order.model_copy(update=update)
+
+    store.update(receipt, ids)
 
 
 def _update_from_printify(
