@@ -1,13 +1,13 @@
 ---
 name: custom-order-design
-description: Design work on a custom order, or on a custom listing's samples, in that order's or listing's one T3 thread - each job the app sends (photo-check, generate, edit, classify, samples or print-file) is a turn ended with `etsy-listings design finish`, and the seller's own requests go through a seller session. Use when a brief names this skill or a design run id (<receipt>-<n>), or the seller wants to work on a custom order's design with an agent.
+description: Design work on a custom order, or on a custom listing's samples, in that order's or listing's one T3 thread - each job the app sends (photo-check, generate, edit, samples or print-file) is a turn ended with `etsy-listings design finish`, a buyer reply to read is a turn ended with `etsy-listings design reading`, and the seller's own requests go through a seller session. Use when a brief names this skill or a design run id (<receipt>-<n>), or the seller wants to work on a custom order's design with an agent.
 ---
 
 # Custom order design
 
 An order has one T3 thread for all its design work, and a custom listing one for its samples. Each job the app sends into the thread is one turn of one design run: the brief names the job and the run id, and `etsy-listings design context` gives the order's facts. Your work reaches the app only through the `etsy-listings design …` commands, and every app turn ends with `etsy-listings design finish` (*Ending a turn*). You read the order folder and the listing folder freely. The seller and the app own everything else: messages to the buyer, the order's status and Printify. When the seller, in this thread, asks for something those commands can't do, say so and leave it to them.
 
-Later turns in the same thread are other runs: always use the run id of the brief you are answering. The seller may also write in the thread themselves (*The seller's own requests*).
+Later turns in the same thread are other runs: always use the run id of the brief you are answering. A turn that asks you to read a buyer's reply has no run (*Reading a buyer's reply*). The seller may also write in the thread themselves (*The seller's own requests*).
 
 ## Start
 
@@ -67,17 +67,6 @@ A misspelled word is fixed by generating the design again (the generate steps), 
 
 Done when one edited version is added, or the budget refused the next generation.
 
-### classify
-
-The notes hold a buyer's message about their order. Read it beside the proofs the buyer has seen (`order.proofs_sent` names their versions; the files are `<paths.versions>/<version>.png`) and say what it is:
-
-- `approval`: the buyer approves a proof as it is;
-- `changes`: the buyer wants something changed; write `change_notes` as the instruction an edit run would follow;
-- `question`: the buyer asks something the seller answers;
-- `note`: anything else, such as thanks or shipping details.
-
-Generate nothing. Done when the classification and a one-line summary are written.
-
 ### samples
 
 The listing's samples stand in for orders, so the seller can judge the brief and the proofs before buyers see them. A samples run has no order: `design context` gives `order` as null and lists `samples` instead, each with its `id`, `label` and `answers` (keyed by question id; a photo answer is the photo's absolute path), plus `paths.samples`. The budget covers every sample.
@@ -131,12 +120,6 @@ etsy-listings design finish RUN --summary "Two proofs: Nano Banana keeps the woo
 etsy-listings design finish RUN --summary "Made the collar red as the buyer asked; the rest is unchanged."
 ```
 
-`classify`, with `--classification` (`approval`, `changes`, `question` or `note`) and, for `changes`, `--change-notes`:
-
-```sh
-etsy-listings design finish RUN --summary "The buyer likes the second proof but wants the name in capitals." --classification changes --change-notes "On the second proof, write the name REX in capital letters; change nothing else."
-```
-
 `samples`:
 
 ```sh
@@ -161,6 +144,16 @@ etsy-listings design finish RUN --asking "Two dogs are in the photo. Which one i
 
 The run waits for the seller's answer in this thread. Their reply continues the same run, with the same budget and the same RUN: carry on, then `finish` it (or `--asking` again). A question nobody answers for 4 hours stops the run.
 
+## Reading a buyer's reply
+
+The app sends each buyer reply it hasn't read as a turn of its own in this thread, with no run, `Job` or `design context`: the brief quotes the buyer's words, names the proofs they saw (or, after the order was delivered, the shop's check-in), lists the readings to choose from and gives the command. The order's stage picks the readings: `approval`, `changes`, `question` or `note` while a proof waits on the buyer; `happy`, `unhappy`, `question` or `unclear` after delivery. Look at the proofs the brief names, choose one reading, record it with the reply's message id from the brief, and end the turn; there is no `design finish`. Generate nothing and change nothing else: a change request's edit comes into this thread as its own run.
+
+```sh
+etsy-listings design reading RECEIPT MESSAGE changes --note "On the second proof, write the name REX in capital letters; change nothing else."
+```
+
+For `changes`, `--note` is the instruction the edit run follows; for any other reading, why it reads so, in a few words. The app refuses a reading outside the brief's list, and one for a reply already read. A turn that records nothing is sent again later, then left to the seller.
+
 ## The seller's own requests
 
 The seller can write in this thread at any time. When they ask for a change and no run of yours is waiting on them (no question you asked is open), open a seller session first:
@@ -183,7 +176,7 @@ A session takes whatever the order's state (`order.status` in `design context`) 
 | Fresh designs, as **Generate anyway** | `generate RUN --notes "<what the seller said>"` | `needs_photo` and the editable states |
 | A change made by an edit run, or **Make it anyway** on an extra revision request | `edit RUN --notes "<the change>"`; with no notes on `extra_revision_requested`, the buyer's change notes | the editable states |
 | A version as the proof | `pick RUN v<n>` (a version you add yourself isn't picked until you pick it) | `awaiting_review`, `proof_ready` |
-| A buyer message read again | `reclassify RUN <id> <approval\|changes\|question\|note>`, with the message's `id` from `buyer_messages` | after a classify run read it |
+| A buyer message read again | `reclassify RUN <id> <approval\|changes\|question\|note>`, with the message's `id` from `buyer_messages` | after a reading turn read it |
 | A failed print file fixed | `print-file RUN IMAGE` from the approved version, checked at once; add no versions | `blocked` on its print file |
 
 A queued run comes into this thread as the next job, with the notes in its brief, and closes the session. Answering the buyer and anything in Printify stay with the seller.
