@@ -83,7 +83,7 @@ Exit when:
 - tests cover: the key made once and reused; add, replace by endpoint, lookup, remove; `GET`
   never returning an endpoint; refusing an `http:` origin; the test push's payload
   (declarative shape, `navigate` on the device's origin, `app_badge` as a string) and claims
-  (a fresh dict, `sub` = origin) with `webpush` patched; a 410 removing the device; a network
+  (a fresh dict, `sub` = origin without its port) with `webpush` patched; a 410 removing the device; a network
   error returning a failed delivery; the simulator's app having `NoSender` without `--push`
   and `WebPushSender` with it;
 - the settings section reads its defaults and saves through `PATCH`;

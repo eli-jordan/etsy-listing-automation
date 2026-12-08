@@ -67,7 +67,7 @@ class WebPushSender:
                 data=json.dumps(_payload(device, push)),
                 vapid_private_key=vapid_keys(self._workspace).private,
                 # A fresh dict each time: pywebpush writes `aud` and `exp` into it.
-                vapid_claims={"sub": device.origin},
+                vapid_claims={"sub": _subject(device)},
                 ttl=TTL_SECONDS,
                 headers={"Urgency": "high"},
                 timeout=TIMEOUT_SECONDS,
@@ -95,6 +95,12 @@ def _payload(device: Device, push: Push) -> dict[str, object]:
             "app_badge": str(push.badge),
         },
     }
+
+
+def _subject(device: Device) -> str:
+    """The VAPID contact: the device's origin without its port, which py_vapid refuses (a test
+    copy behind ``tailscale serve --https=8443`` has one)."""
+    return f"https://{urlsplit(device.origin).hostname}"
 
 
 def _unreached(device: Device, exc: Exception) -> Delivery:
