@@ -249,7 +249,7 @@ def test_the_order_page_carries_its_versions_timeline_and_next_card(
     assert shown["next"]["primary"] == {
         "label": "Send proof for approval",
         "does": "etsy",
-        "message": "proof",
+        "message": None,
         "url": None,
     }
     assert [(s["name"], s["state"]) for s in body["stages"]] == [

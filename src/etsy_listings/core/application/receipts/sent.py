@@ -14,24 +14,18 @@ from etsy_listings.core.application.follow_ups import messages as follow_up_mess
 from etsy_listings.core.application.orders import messages as order_messages
 from etsy_listings.core.application.orders import proofs
 from etsy_listings.core.application.orders.proofs import Sent, SentMessage
-from etsy_listings.core.application.receipts.panel import PanelKind
 from etsy_listings.core.application.receipts.receipt import Receipt, load
-from etsy_listings.core.config.custom_designs import (
-    BuyerMessageKind,
-    CustomDesignsSettings,
-    as_buyer_message_kind,
-)
-from etsy_listings.core.config.follow_ups import FOLLOW_UP_KINDS, as_follow_up_kind
+from etsy_listings.core.application.receipts.sendable import PanelKind, sendable
+from etsy_listings.core.config.custom_designs import as_buyer_message_kind
+from etsy_listings.core.config.follow_ups import as_follow_up_kind
 from etsy_listings.core.conversations.conversation import SAME_MESSAGE, Conversation, similarity
 from etsy_listings.core.conversations.model import Message, SentHow, aware
 from etsy_listings.core.conversations.model import Sent as SendEntry
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.follow_ups.model import SentOrSkipped
-from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AppNote
-from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import CustomPart, ReplyTurn, Status, new_event
+from etsy_listings.core.orders.model import ReplyTurn, Status, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -116,9 +110,8 @@ def _alike(text: str, drafted: str) -> bool:
 
 
 def candidates(workspace: Workspace, found: Receipt) -> list[Candidate]:
-    """Each message the order could send now, with its draft: each follow-up not yet sent once
-    the follow-up owns the phase, and each custom message the custom part's status allows."""
-    kinds = [*_custom_kinds(workspace, found), *_follow_up_kinds(found)]
+    """Each message the order could send now (``sendable``), with its draft."""
+    kinds = sendable(workspace, found).could
     drafted = [c for kind in kinds if (c := candidate(workspace, found, kind)) is not None]
     return [c for c in drafted if c.draft is not None]
 
@@ -139,45 +132,6 @@ def candidate(workspace: Workspace, found: Receipt, kind: PanelKind) -> Candidat
     return Candidate(
         kind, order_messages.draft(workspace, found.order, custom, settings, buyer_first_name=name)
     )
-
-
-def _follow_up_kinds(found: Receipt) -> list[PanelKind]:
-    if found.phase != "follow_ups":
-        return []
-    return [k for k in FOLLOW_UP_KINDS if found.follow_up.message(k).sent_at is None]
-
-
-def _custom_kinds(workspace: Workspace, found: Receipt) -> list[PanelKind]:
-    """The custom messages the status allows (spec, *could send now*)."""
-    order = found.order
-    if order is None:
-        return []
-    settings = workspace.capture_settings().custom_designs
-    allowed: list[tuple[BuyerMessageKind, bool]] = [
-        ("photo-request", order.status == "needs_photo"),
-        (proof_kind(order, settings), transitions.allows(order, "proof_sent")),
-        ("reminder", transitions.allows(order, "reminder_sent")),
-        ("extra-revision-price", order.status == "extra_revision_requested"),
-        ("printing-notice", _printing_notice_due(workspace, order, found.conversation)),
-    ]
-    return [kind for kind, allows in allowed if allows]
-
-
-def proof_kind(order: CustomPart, settings: CustomDesignsSettings) -> BuyerMessageKind:
-    """The proof message the next proof is: the first, a revision, or the first revision past
-    the free ones (``presentation``'s pick card sends the same)."""
-    if not order.proofs_sent:
-        return "proof"
-    first_extra = transitions.revisions(order, settings).next_is_first_extra
-    return "extra-revised-proof" if first_extra else "revised-proof"
-
-
-def _printing_notice_due(
-    workspace: Workspace, order: CustomPart, conversation: Conversation
-) -> bool:
-    log = OrderLog(OrderStore(workspace).events(order.receipt))
-    drafted = log.pending_draft(order.status, conversation)
-    return drafted is not None and drafted.drafted == "printing-notice"
 
 
 def linked(conversation: Conversation, message_id: str) -> bool:
@@ -217,11 +171,21 @@ def place(  # noqa: PLR0913 -- the message, and how the app heard of it
             return None
         if linked(found.conversation, message.message_id):
             return Sent(status=_status(found), proof=None, duplicate=True)
-        put = candidate(workspace, found, inserted) if inserted is not None else None
+        put = _inserted(workspace, found, inserted, at)
         placed = classify(message.text, candidates(workspace, found), put)
         kept = reported and (placed == OWN_WORDS or (put is not None and placed == put.kind))
         how: SentHow = "extension" if kept else "recognised"
         return apply_sent(workspace, found, message, placed, how=how, at=at)
+
+
+def _inserted(
+    workspace: Workspace, found: Receipt, inserted: PanelKind | None, at: datetime
+) -> Candidate | None:
+    """What the panel reports it inserted, trusted only while the panel would insert that kind
+    now; otherwise the words decide, so a stale panel's proof never lands without a version."""
+    if inserted is None or sendable(workspace, found).inserts(inserted, at) != inserted:
+        return None
+    return candidate(workspace, found, inserted)
 
 
 def apply_sent(  # noqa: PLR0913 -- the message, its kind, and how the app heard of it

@@ -6,8 +6,8 @@ decides where the order goes. Each holds the order's lock, refuses a status
 its rule doesn't list, writes the snapshot and appends a ``status`` event with
 ``from``, ``to`` and ``trigger``. Nothing else writes ``status``: the store
 refuses a status change without its event. The same table answers questions
-(:func:`allows`, :func:`deadline_due`, :func:`blocked_on`, :func:`revisions`), so
-no caller keeps its own copy of a status set.
+(:func:`allows`, :func:`deadline_due`, :func:`blocked_on`, :func:`revisions`,
+:func:`message_allowed`), so no caller keeps its own copy of a status set.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import Final, Literal
 
 from pydantic import JsonValue
 
-from etsy_listings.core.config.custom_designs import CustomDesignsSettings
+from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.orders.events import Classification, StatusChanged
 from etsy_listings.core.orders.model import (
@@ -129,9 +129,14 @@ def _no_failed_print_file(order: CustomPart) -> str | None:
     return None
 
 
-def _no_current_version(order: CustomPart) -> str | None:
+def proof_version(order: CustomPart) -> str | None:
+    """The version a proof sent now carries: the current one, while the order has it."""
     current = order.current_version
-    return "no current version" if current is None or order.version(current) is None else None
+    return current if current is not None and order.version(current) is not None else None
+
+
+def _no_current_version(order: CustomPart) -> str | None:
+    return "no current version" if proof_version(order) is None else None
 
 
 _GUARDS: Final[dict[str, Callable[[CustomPart], str | None]]] = {
@@ -235,6 +240,30 @@ class Revisions:
 
 def revisions(order: CustomPart, settings: CustomDesignsSettings) -> Revisions:
     return Revisions(used=order.revisions_used, free=settings.free_revisions)
+
+
+def proof_kind(order: CustomPart, settings: CustomDesignsSettings) -> BuyerMessageKind:
+    """The message the next proof goes in: the first, a revision, or the first revision past
+    the free ones."""
+    if not order.proofs_sent:
+        return "proof"
+    return (
+        "extra-revised-proof" if revisions(order, settings).next_is_first_extra else "revised-proof"
+    )
+
+
+def message_allowed(order: CustomPart, settings: CustomDesignsSettings) -> BuyerMessageKind | None:
+    """The custom message the order's status lets the seller send now. The statuses each one
+    leaves are apart, so there is at most one."""
+    if order.status == "needs_photo":
+        return "photo-request"
+    if allows(order, "proof_sent"):
+        return proof_kind(order, settings)
+    if allows(order, "reminder_sent"):
+        return "reminder"
+    if order.status == "extra_revision_requested":
+        return "extra-revision-price"
+    return None
 
 
 def intake(

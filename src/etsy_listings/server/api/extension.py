@@ -22,9 +22,10 @@ from etsy_listings.core.application.orders.buyer_replies import Captured
 from etsy_listings.core.application.orders.proofs import Sent, colour_slug, proof_mockup
 from etsy_listings.core.application.receipts import panel, reports
 from etsy_listings.core.application.receipts import receipt as receipts
-from etsy_listings.core.application.receipts.panel import PanelKind, Proof
+from etsy_listings.core.application.receipts.panel import Proof
 from etsy_listings.core.application.receipts.receipt import FollowUpStatus
 from etsy_listings.core.application.receipts.reports import SentReport
+from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
 from etsy_listings.core.workspace.workspace import ORDER_DESIGN_REF, Workspace
 from etsy_listings.server.api import app_state

@@ -19,8 +19,8 @@ from etsy_listings.core.application.follow_ups import messages as follow_up_mess
 from etsy_listings.core.application.orders import messages as order_messages
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.receipts import reports, sent
-from etsy_listings.core.application.receipts.panel import PanelKind
 from etsy_listings.core.application.receipts.reports import SentReport
+from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.application.receipts.sent import OWN_WORDS, Placed
 from etsy_listings.core.config.custom_designs import as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import as_follow_up_kind
@@ -453,3 +453,23 @@ def test_a_send_marked_by_hand_is_not_applied_when_it_is_read(workspace: Workspa
 
     assert FollowUps(workspace).require(RECEIPT).message("shipped") == marked
     assert len(ConversationStore(workspace).load(RECEIPT).sends()) == 1
+
+
+@pytest.mark.parametrize("path", ["report", "capture"])
+def test_a_message_that_reads_like_a_proof_is_no_proof_while_the_order_has_no_version(
+    workspace: Workspace, path: str
+) -> None:
+    """The panel offers no proof without a version to attach, so neither may the classifier,
+    even when a stale panel reports it inserted one."""
+    store = _proof_ready(workspace)
+    words = _draft(workspace, "proof")
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"current_version": None}))
+    before = store.require_custom(RECEIPT)
+
+    if path == "report":
+        _report(workspace, words, kind="proof")
+    else:
+        _capture(workspace, ("e1", "seller", words))
+
+    assert _placed(ConversationStore(workspace).load(RECEIPT)) != "proof"
+    assert store.require_custom(RECEIPT) == before

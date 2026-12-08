@@ -18,6 +18,7 @@ from etsy_listings.core.application.receipts import panel, reports
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import CustomStatus, FollowUpStatus, Phase
 from etsy_listings.core.application.receipts.reports import SentReport
+from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.follow_ups import FollowUpKind, FollowUpsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, Message
@@ -220,7 +221,7 @@ PANELS: dict[str, tuple[Seed, str | None, Phase | None, str | None]] = {
 def test_the_panel_follows_the_phase_unless_the_hand_off_is_the_other_records(
     workspace: Workspace,
     seed: Seed,
-    requested: panel.PanelKind | None,
+    requested: PanelKind | None,
     source: Phase | None,
     message: str | None,
 ) -> None:

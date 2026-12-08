@@ -30,12 +30,8 @@ from etsy_listings.core.application.deploy.events import (
 )
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
-from etsy_listings.core.application.receipts.panel import (
-    PanelKind,
-    PanelMessage,
-    PanelReply,
-    PanelState,
-)
+from etsy_listings.core.application.receipts.panel import PanelMessage, PanelReply, PanelState
+from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.backup.destinations import CopyOutcome
 from etsy_listings.core.batches import AiState
 from etsy_listings.core.config.custom_designs import (

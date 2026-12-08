@@ -177,6 +177,14 @@ def test_the_first_extra_revision_follows_the_free_revisions_setting() -> None:
     assert card.primary.message == "extra-revised-proof"
 
 
+def test_the_proof_button_fills_no_message_until_a_version_is_picked() -> None:
+    """The extension's panel can't attach a proof with no version, so the hand-off names
+    none."""
+    shown = _show("awaiting_review", current_version=None)
+
+    assert shown.next.primary == NextAction(label="Send proof for approval", does="etsy")
+
+
 def test_an_extra_revision_request_offers_reply_with_price_and_make_it_anyway() -> None:
     card = _show("extra_revision_requested", revisions_used=3).next
 

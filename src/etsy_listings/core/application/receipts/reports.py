@@ -16,8 +16,8 @@ from etsy_listings.core.application.orders.buyer_replies import (
 )
 from etsy_listings.core.application.orders.proofs import Sent
 from etsy_listings.core.application.receipts import sent, vocabularies
-from etsy_listings.core.application.receipts.panel import PanelKind
 from etsy_listings.core.application.receipts.receipt import load
+from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.application.receipts.vocabularies import Capture
 from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.model import ThreadOrder, aware
