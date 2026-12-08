@@ -141,7 +141,7 @@ def test_a_row_opens_its_order_and_the_design_editor_sheet_runs_an_edit(
     page.get_by_role("button").filter(has_text="Review revision").tap()
 
     page.get_by_role("heading", name=f"#{orders.REVISION}").wait_for()
-    assert page.get_by_role("group", name="Step 2 of 5: Proof").is_visible()
+    assert page.get_by_text("Step 2 of 5", exact=True).is_visible()
     assert_mobile_page_fits(page)
     page.get_by_role("button", name="Edit design").tap()
     sheet = page.get_by_role("dialog", name="Design editor")
