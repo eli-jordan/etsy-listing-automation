@@ -665,8 +665,8 @@ def _supplying(store: OrderStore, run: str, at: datetime) -> RunRecord:
 
 
 _DESIGNING: Final[frozenset[RunJob]] = frozenset({"generate", "edit", "session"})
-"""The jobs that make designs. A classify run reads the buyer's own words and a photo check
-the buyer's photo; neither adds a version or a print file."""
+"""The jobs that make designs. A photo check reads the buyer's photo, and a classify run left
+from before reading turns (ADR-0070) is never sent; neither adds a version or a print file."""
 
 
 def _designing(store: OrderStore, run: str, at: datetime) -> RunRecord:

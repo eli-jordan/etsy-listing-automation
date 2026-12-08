@@ -266,7 +266,7 @@ def reading(
     _record_reading(server, receipt, message, value, note)
 
 
-@app.command("reply-reading", hidden=True)
+@app.command("reply-reading", deprecated=True)
 def reply_reading(
     receipt: Receipt,
     *,
@@ -275,7 +275,7 @@ def reply_reading(
     note: Note = "",
     server: Server = DEFAULT_SERVER,
 ) -> None:
-    """The old name of ``design reading``, kept for one release."""
+    """Deprecated: use design reading. Its old name, kept for one release (ADR-0070)."""
     _record_reading(server, receipt, message, reading, note)
 
 

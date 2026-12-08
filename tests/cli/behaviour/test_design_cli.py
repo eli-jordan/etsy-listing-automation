@@ -272,3 +272,12 @@ def test_reading_records_a_check_in_replys_reading(workspace: Workspace, run: st
     assert json.loads(result.output) == {"vocabulary": "follow_up", "value": "happy"}
     assert again.exit_code == 1
     assert "already read" in again.output
+
+
+def test_reply_reading_is_marked_deprecated_in_help() -> None:
+    listed = _design("--help")
+    help_ = _design("reply-reading", "--help")
+
+    assert "reply-reading" in listed.output
+    assert "deprecated" in listed.output.lower()
+    assert "use design reading" in " ".join(help_.output.split()).lower()
