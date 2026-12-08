@@ -565,6 +565,27 @@ describe("a regular order", () => {
 describe("on a phone", () => {
   beforeEach(() => onPhone());
 
+  it("passes a regular order's Etsy receipt to the Printify shortcut on iPhone", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("iPhone");
+    const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
+    renderOrder(
+      followUp({
+        shipped_at: null,
+        standing: "printify_approval",
+        label: "Approve in Printify",
+        printify_approval_url: url,
+        due: null,
+        message: null,
+      }),
+    );
+
+    expect(await screen.findByRole("link", { name: "Approve in Printify" })).toHaveAttribute(
+      "href",
+      `shortcuts://run-shortcut?name=OpenPrintifyOrder&input=text&text=${RECEIPT}`,
+    );
+    expect(screen.getByRole("link", { name: "Open in browser" })).toHaveAttribute("href", url);
+  });
+
   it("copies the message and opens the conversation in the Sell on Etsy app", async () => {
     const execCommand = vi.fn().mockReturnValue(true);
     Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });

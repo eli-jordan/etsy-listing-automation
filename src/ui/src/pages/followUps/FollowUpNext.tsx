@@ -100,7 +100,14 @@ export function FollowUpNext({
   const { busy, refusal, run } = useRun(onChange);
   let body;
   if (row.printify_approval_url)
-    body = <PrintifyApproval url={row.printify_approval_url} next={row.next} phone={phone} />;
+    body = (
+      <PrintifyApproval
+        url={row.printify_approval_url}
+        next={row.next}
+        receipt={row.receipt}
+        phone={phone}
+      />
+    );
   else if (row.due && row.message)
     body = <DueMessage row={row} kind={row.due} message={row.message} phone={phone} />;
   else if (row.reply_action && row.reply) body = <ReplyNeeds row={row} />;
@@ -120,7 +127,17 @@ export function FollowUpNext({
   );
 }
 
-function PrintifyApproval({ url, next, phone }: { url: string; next: string; phone: boolean }) {
+function PrintifyApproval({
+  url,
+  next,
+  receipt,
+  phone,
+}: {
+  url: string;
+  next: string;
+  receipt: number;
+  phone: boolean;
+}) {
   return (
     <>
       <div>
@@ -129,7 +146,7 @@ function PrintifyApproval({ url, next, phone }: { url: string; next: string; pho
       </div>
       <p className="ox-next__body">{next}</p>
       <div className="ox-next__actions">
-        <PrintifyApprovalLink url={url} phone={phone} />
+        <PrintifyApprovalLink url={url} receipt={receipt} phone={phone} />
       </div>
     </>
   );

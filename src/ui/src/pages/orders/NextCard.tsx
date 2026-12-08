@@ -46,17 +46,19 @@ function openIn(url: string) {
 
 function PrimaryAction({
   action,
+  receipt,
   phone,
   fromComputer,
   onPress,
 }: {
   action: NextAction;
+  receipt: number;
   phone: boolean;
   fromComputer: boolean;
   onPress: (action: NextAction) => void;
 }) {
   if (phone && action.does === "printify")
-    return <PrintifyApprovalLink url={action.url} label={action.label} phone />;
+    return <PrintifyApprovalLink url={action.url} label={action.label} receipt={receipt} phone />;
 
   return (
     <button
@@ -132,6 +134,7 @@ export function NextCard({
           {primary && (
             <PrimaryAction
               action={primary}
+              receipt={order.receipt}
               phone={phone}
               fromComputer={fromComputer}
               onPress={press}

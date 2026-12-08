@@ -193,8 +193,11 @@ describe("sending on a phone", () => {
     const href =
       platform === "Android"
         ? `intent://printify.com/app/store/123/orders/1?searchKey=123.4#Intent;scheme=https;package=com.printify.printify;S.browser_fallback_url=${encodeURIComponent(url)};end`
-        : url;
+        : `shortcuts://run-shortcut?name=OpenPrintifyOrder&input=text&text=${page.order.receipt}`;
     expect(link).toHaveAttribute("href", href);
+    if (platform === "iPhone") {
+      expect(screen.getByRole("link", { name: "Open in browser" })).toHaveAttribute("href", url);
+    }
   });
 
   it("links to the Etsy conversation from the timeline drawer", async () => {

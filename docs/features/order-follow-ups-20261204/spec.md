@@ -58,8 +58,10 @@ selection copy because the app on the local network is plain http, where browser
 clipboard API.
 
 **Approve in Printify** on Android asks the Printify app to open the order. If the app cannot
-handle the link, Chrome opens the order on Printify's website. On iPhone the link opens the
-website because Printify's iOS app links cover other routes.
+handle the link, Chrome opens Printify's website. On iPhone, **Approve in Printify** sends the
+Etsy receipt number to a saved shortcut named `OpenPrintifyOrder`. Set the Printify **Open
+Order** action's **Order** field to **Shortcut Input**. **Open in browser** opens the Printify
+web order without the shortcut setup.
 
 On an upright phone, swipe left across an order to open the timeline and swipe right within
 the timeline to close it. The **Timeline** button also opens it.
