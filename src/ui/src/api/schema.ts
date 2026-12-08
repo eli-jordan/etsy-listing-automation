@@ -5279,6 +5279,16 @@ export interface components {
       shop_id: number | null;
       /** Shop Name */
       shop_name: string | null;
+      /**
+       * Sign In Ending In Days
+       * @description Etsy only, within two weeks of that end: the days left, for the warning.
+       */
+      sign_in_ending_in_days: number | null;
+      /**
+       * Sign In Ends At
+       * @description Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it.
+       */
+      sign_in_ends_at: string | null;
       /** Signed In User Id */
       signed_in_user_id: number | null;
       /**

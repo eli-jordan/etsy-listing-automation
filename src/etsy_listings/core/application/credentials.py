@@ -122,6 +122,8 @@ class TokenSummary:
     user_id: int | None = None
     access_valid: bool = False
     refresh_days: int | None = None
+    refresh_expires_at: datetime | None = None
+    """When the sign-in itself ends, as last computed (``REFRESH_TOKEN_LIFETIME``)."""
     scope: str = ""
 
     @property
@@ -133,6 +135,11 @@ class TokenSummary:
             and (self.refresh_days <= RENEW_WARNING.days)
         )
 
+    @property
+    def ending_in_days(self) -> int | None:
+        """The days left while :attr:`renewal_due`: the Etsy sign-in warning's count."""
+        return self.refresh_days if self.renewal_due else None
+
 
 def summarise(stored: StoredTokens | None, *, now: datetime) -> TokenSummary:
     if stored is None:
@@ -143,6 +150,7 @@ def summarise(stored: StoredTokens | None, *, now: datetime) -> TokenSummary:
         user_id=stored.user_id,
         access_valid=stored.is_fresh(now),
         refresh_days=max(0, remaining.days),
+        refresh_expires_at=stored.refresh_expires_at,
         scope=stored.scope,
     )
 

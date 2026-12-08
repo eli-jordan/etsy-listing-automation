@@ -3327,6 +3327,31 @@
             ],
             "title": "Shop Name"
           },
+          "sign_in_ending_in_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Etsy only, within two weeks of that end: the days left, for the warning.",
+            "title": "Sign In Ending In Days"
+          },
+          "sign_in_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it.",
+            "title": "Sign In Ends At"
+          },
           "signed_in_user_id": {
             "anyOf": [
               {
@@ -3356,7 +3381,9 @@
           "problem",
           "signed_in_user_id",
           "sales_channel",
-          "shop_currency"
+          "shop_currency",
+          "sign_in_ends_at",
+          "sign_in_ending_in_days"
         ],
         "title": "ConnectionRowBody",
         "type": "object"

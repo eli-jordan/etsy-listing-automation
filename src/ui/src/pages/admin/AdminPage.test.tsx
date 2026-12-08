@@ -65,6 +65,8 @@ const CONNECTED: ShopConnections = {
     signed_in_user_id: 81120455,
     sales_channel: null,
     shop_currency: "USD",
+    sign_in_ends_at: "2027-02-20T09:00:00Z",
+    sign_in_ending_in_days: null,
   },
   printify: {
     state: "connected",
@@ -75,6 +77,8 @@ const CONNECTED: ShopConnections = {
     signed_in_user_id: null,
     sales_channel: "etsy",
     shop_currency: null,
+    sign_in_ends_at: null,
+    sign_in_ending_in_days: null,
   },
 };
 

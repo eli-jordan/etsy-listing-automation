@@ -1207,6 +1207,10 @@ class ConnectionRowBody(ApiModel):
     sales_channel: str | None
     shop_currency: str | None
     """The live Etsy shop's own currency, when a lookup read it."""
+    sign_in_ends_at: datetime | None
+    """Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it."""
+    sign_in_ending_in_days: int | None
+    """Etsy only, within two weeks of that end: the days left, for the warning."""
 
 
 class ShopConnectionsResponse(ApiModel):
