@@ -25,8 +25,9 @@ from etsy_listings.core.render import (
 )
 from etsy_listings.core.render.config import BoundingBox
 from etsy_listings.core.render.identity import PHOTO_WARP_PNG_COMPRESSION
+from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.template_state import template_state
-from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.workspace.workspace import ORDER_DESIGN_REF, Workspace
 
 
 def expected_scene(
@@ -58,12 +59,24 @@ def expected_scene(
             )
         ]
     base = load_template_base(workspace.scene_photo(template, colour).path)
-    layers = [Layer(design=load_design(root / files[c]), cfg=cfg) for c, cfg in specs if c in files]
+    layers = [
+        Layer(design=load_design(stored_design(root, files[c])), cfg=cfg)
+        for c, cfg in specs
+        if c in files
+    ]
     assert not any(cfg.displace.enabled for _, cfg in specs)
     return encode_png(
         render_scene(base, layers, luminance=luminance_map(base)),
         compression=PHOTO_WARP_PNG_COMPRESSION,
     )
+
+
+def stored_design(root: Path, ref: str) -> Path:
+    """Where a mockup design ref's file is: an order's picture, ``orders/<receipt>/...``, is
+    under ``.state/``; anything else is named from the workspace root."""
+    if ref.split("/", 1)[0] == ORDER_DESIGN_REF:
+        return root / layout.STATE_DIR / ref
+    return root / ref
 
 
 def _box(boxes: Mapping[str | None, BoundingBox], key: str | None) -> dict[str, BoundingBox]:

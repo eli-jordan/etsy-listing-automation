@@ -2,7 +2,7 @@
 run folder, and the owner's one T3 thread in ``thread.json`` beside them (technical
 design, *Orders › Where they live*, *Threads and turns*).
 
-An order's run is ``orders/<receipt>/runs/<receipt>-<n>/``; a samples run is
+An order's run is ``.state/orders/<receipt>/runs/<receipt>-<n>/``; a samples run is
 ``listings/<name>/samples/runs/samples-<name>-<n>/``. ``run.json`` is the run's state,
 which the queue is rebuilt from at start, and the caps the server enforces; the folder
 also holds the brief the agent was given and ``budget.json``, the skill's copy of the

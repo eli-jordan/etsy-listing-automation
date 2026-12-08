@@ -21,6 +21,7 @@ from etsy_listings.core.application.orders.retention import (
     KEEP_FOR,
     clear_finished_orders,
 )
+from etsy_listings.core.application.records_move import record_name
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
 from etsy_listings.core.clients.printify import (
     OrderCreateUncertainError,
@@ -121,7 +122,7 @@ def test_ninety_days_after_delivery_the_buyer_s_data_goes_and_the_record_stays(
 ) -> None:
     clear_finished_orders(workspace, printify, products, now=DUE)
 
-    folder = workspace.order_dir(RECEIPT)
+    folder = workspace.root / ".state" / "orders" / str(RECEIPT)
     assert _files(folder) == {"order.json", "events.jsonl", "print/print.png"}
     order = store.require_custom(RECEIPT)
     assert (order.status, order.buyer_data_deleted_at) == ("closed", DUE)
@@ -310,11 +311,13 @@ def test_a_migration_after_retention_clears_only_this_receipts_copies(
     clear_finished_orders(workspace, printify, products, now=DUE)
     _converse(workspace)
     folder = workspace.migrations_dir() / "conversations-20261206T120000Z"
-    original = workspace.order_events_file(RECEIPT).relative_to(workspace.root)
+    # Named as the copies were before orders moved under .state/, and still are.
+    original = record_name(workspace, workspace.order_events_file(RECEIPT))
+    assert original == f"orders/{RECEIPT}/events.jsonl"
     copied = folder / original
     copied.parent.mkdir(parents=True)
     copied.write_text("buyer words", encoding="utf-8")
-    other = folder / workspace.order_events_file(123).relative_to(workspace.root)
+    other = folder / record_name(workspace, workspace.order_events_file(123))
     other.parent.mkdir(parents=True)
     other.write_text("keep", encoding="utf-8")
 
@@ -322,7 +325,7 @@ def test_a_migration_after_retention_clears_only_this_receipts_copies(
 
     assert not copied.exists()
     assert other.read_text(encoding="utf-8") == "keep"
-    assert original.as_posix() in BackupRewrites(workspace).pending()
+    assert original in BackupRewrites(workspace).pending()
     assert ConversationStore(workspace).load(RECEIPT).messages()[0].text == ""
 
 
@@ -337,7 +340,7 @@ def test_the_orders_migration_copies_of_a_cleared_order_go_too(
     folder = workspace.migrations_dir() / "orders-20261208T120000Z"
     copies = []
     for original in (workspace.order_file(RECEIPT), follow_up_file(workspace, RECEIPT)):
-        copy = folder / original.relative_to(workspace.root)
+        copy = folder / record_name(workspace, original)
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_text("Biscuit, my late dog", encoding="utf-8")
         copies.append(copy)

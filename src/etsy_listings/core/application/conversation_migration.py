@@ -1,6 +1,9 @@
 """``etsy-listings migrate conversations``: the one-off move of each receipt's buyer conversation
 out of its order log and its follow-up into ``conversations/<receipt>.jsonl`` (ADR-0069).
 
+It runs on each record where it is: before ``migrate orders`` moves ``orders/`` and
+``conversations/`` under ``.state/``, at the workspace's top level.
+
 Old records are read as raw JSON, so no current model has to read the shapes they had. Every file
 a run changes is first copied under ``.state/migrations/conversations-<UTC time>/``; the
 conversation is written before the log and the follow-up are rewritten, so a run cut short
@@ -21,6 +24,7 @@ from typing import Final, cast
 
 from pydantic import ValidationError
 
+from etsy_listings.core.application import records_move
 from etsy_listings.core.config.custom_designs import as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import FollowUpKind, as_follow_up_kind
 from etsy_listings.core.conversations.conversation import Conversation, alike
@@ -71,7 +75,7 @@ class UnmigratedWorkspaceError(RefusedError):
 
 
 def refuse_unmigrated(workspace: Workspace) -> None:
-    """The app reads conversations only from ``conversations/``, so a workspace that still
+    """The app reads conversations only from ``.state/conversations/``, so a workspace that still
     keeps them in the old records would show orders without their messages."""
     if pending(workspace):
         raise UnmigratedWorkspaceError(workspace.root)
@@ -79,6 +83,7 @@ def refuse_unmigrated(workspace: Workspace) -> None:
 
 def pending(workspace: Workspace) -> list[int]:
     """The receipts whose order log or follow-up still holds conversation."""
+    workspace = records_move.where_kept(workspace)
     return [
         r for r in _receipts(workspace) if _old_events(workspace, r) or _old_follow_up(workspace, r)
     ]
@@ -103,6 +108,7 @@ class Summary:
 
 def migrate(workspace: Workspace, *, dry_run: bool, now: datetime) -> Summary:
     """Every receipt that needs it; ``dry_run`` works it all out and writes nothing."""
+    workspace = records_move.where_kept(workspace)
     summary = Summary()
     plans = [_plan(workspace, r) for r in pending(workspace)]
     summary.kept = [line for plan in plans for line in plan.kept]
@@ -213,7 +219,7 @@ def _plan(workspace: Workspace, receipt: int) -> _Plan:
         added=len(builder.entries) - len(existing.entries),
         events=kept_events if moved else None,
         moved=moved,
-        kept=[f"orders/{receipt}/events.jsonl: {k}" for k in kept],
+        kept=[f"{_shown(workspace, workspace.order_events_file(receipt))}: {k}" for k in kept],
         follow_up=follow_up,
         conversation_existed=workspace.conversation_file(receipt).is_file(),
     )
@@ -513,18 +519,30 @@ def _back_up(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
 def copy_before_change(
     workspace: Workspace, name: str, paths: Iterable[Path], now: datetime
 ) -> Path:
-    """Copies ``paths`` under ``.state/migrations/<name>-<UTC time>/`` at their workspace
-    paths, in a fresh folder when one of that name exists."""
+    """Copies ``paths`` into a new :func:`migration_folder`; the folder."""
+    folder = migration_folder(workspace, name, now)
+    copy_into(workspace, folder, paths)
+    return folder
+
+
+def migration_folder(workspace: Workspace, name: str, now: datetime) -> Path:
+    """A new ``.state/migrations/<name>-<UTC time>/``, or a fresh one beside it when one of
+    that name exists."""
     folder = workspace.migrations_dir() / f"{name}-{now.astimezone(UTC):%Y%m%dT%H%M%SZ}"
     try:
         folder.mkdir(parents=True)
     except FileExistsError:
         folder = Path(tempfile.mkdtemp(prefix=f"{folder.name}-", dir=folder.parent))
+    return folder
+
+
+def copy_into(workspace: Workspace, folder: Path, paths: Iterable[Path]) -> None:
+    """Copies ``paths`` into ``folder`` under their :func:`records_move.record_name`, so an
+    order's file copied before the move and one copied after share a name."""
     for path in paths:
-        target = folder / path.relative_to(workspace.root)
+        target = folder / records_move.record_name(workspace, path)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(path, target)
-    return folder
 
 
 def _apply(workspace: Workspace, plan: _Plan) -> None:
@@ -552,6 +570,10 @@ def _apply(workspace: Workspace, plan: _Plan) -> None:
                 follow_up_file(workspace, receipt),
                 plan.follow_up.model_dump(mode="json", by_alias=True),
             )
+
+
+def _shown(workspace: Workspace, path: Path) -> str:
+    return path.relative_to(workspace.root).as_posix()
 
 
 def _count(summary: Summary, workspace: Workspace, plan: _Plan) -> None:

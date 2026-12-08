@@ -1,8 +1,8 @@
 """Copies the live workspace into the simulator's own, caches included so renders and
 Marigold preparations aren't made again, leaving out what could reach the real shop or
-belongs to real buyers: the server's state, the orders (every receipt's one record since
-ADR-0070), any follow-up files an unmigrated workspace still has, the conversations, Etsy's
-sign-in and backups."""
+belongs to real buyers: the server's state, which holds the orders (every receipt's one record
+since ADR-0070) and the conversations, any orders, conversations or follow-up files an
+unmigrated workspace still has at its top level, Etsy's sign-in and backups."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import yaml
 from pydantic import BaseModel
 
 from etsy_listings.core.application.conversation_migration import OLD_FOLLOW_UPS_DIR
+from etsy_listings.core.application.records_move import OLD_CONVERSATIONS_DIR, OLD_ORDERS_DIR
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -26,9 +27,9 @@ LEFT_OUT: Final = frozenset(
     {
         layout.STATE_DIR,
         layout.AUTH_DIR,
-        layout.ORDERS_DIR,
+        OLD_ORDERS_DIR,
         OLD_FOLLOW_UPS_DIR,
-        layout.CONVERSATIONS_DIR,
+        OLD_CONVERSATIONS_DIR,
         layout.SIMULATOR_DIR,
         ".git",
     }

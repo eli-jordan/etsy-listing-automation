@@ -47,8 +47,8 @@ class OrderNotFoundError(MissingError):
 class UnreadableOrderError(RefusedError):
     def __init__(self, receipt: int) -> None:
         super().__init__(
-            f"orders/{receipt}/order.json doesn't read as schema {SCHEMA}, so it is left as it "
-            "is; an older workspace needs `etsy-listings migrate orders`"
+            f".state/orders/{receipt}/order.json doesn't read as schema {SCHEMA}, so it is left as "
+            "it is; an older workspace needs `etsy-listings migrate orders`"
         )
         self.receipt = receipt
 

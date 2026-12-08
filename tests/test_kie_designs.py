@@ -66,7 +66,7 @@ def kie(designs: ModuleType, monkeypatch: pytest.MonkeyPatch) -> FakeKie:
 
 
 def run_folder(tmp_path: Path, **budget: Any) -> Path:
-    run = tmp_path / "orders" / "3301" / "runs" / "3301-1"
+    run = tmp_path / ".state" / "orders" / "3301" / "runs" / "3301-1"
     run.mkdir(parents=True)
     defaults = {
         "max_generations": 6,

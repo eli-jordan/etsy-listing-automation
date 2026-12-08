@@ -285,7 +285,7 @@ def test_the_custom_designs_section_saves_the_order_policy_and_the_kittl_reserve
     """Through the built page: an Orders value and the Design agent's Kittl reserve land in
     ``settings.yaml``, and the balances the last design run recorded are shown."""
     path = Workspace.discover(root_override=workspace_root).settings_file()
-    run = workspace_root / "orders" / "3301" / "runs" / "3301-1"
+    run = workspace_root / ".state" / "orders" / "3301" / "runs" / "3301-1"
     run.mkdir(parents=True)
     seen = {
         "seen_at": "2026-12-03T10:00:00+00:00",

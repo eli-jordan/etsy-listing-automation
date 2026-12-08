@@ -58,16 +58,7 @@ LISTING_TEMPLATES_DIR = "listing-templates"
 template. A sibling of :data:`LISTINGS_DIR`, never inside it, which is what
 keeps a listing template out of listing discovery, ``plan --all`` and deploy
 without a filter anywhere (spec, *Product invariants* 1)."""
-ORDERS_DIR = "orders"
-"""ADR-0063: one folder per custom order, ``orders/<receipt_id>/``. Workspace data,
-not cache: an order is the seller's real state and lasts days."""
-
-CONVERSATIONS_DIR = "conversations"
-"""ADR-0069: one append-only ``<receipt_id>.jsonl`` per Etsy receipt the app has heard the
-buyer's conversation of, custom or regular: each Etsy message once, each send the app recorded
-and each reading of a reply. Workspace data, and the buyer's words."""
-
-# Per custom order, inside ORDERS_DIR/<receipt_id>/
+# Per order, inside STATE_DIR/ORDERS_DIR/<receipt_id>/
 ORDER_FILE = "order.json"
 """The snapshot, written atomically under the order's lock."""
 ORDER_EVENTS_FILE = "events.jsonl"
@@ -122,6 +113,15 @@ EXTENSION_HEALTH_FILE = "extension-health.json"
 BACKUP_REWRITES_FILE = "backup-rewrites.json"
 """Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
 out of every snapshot (ADR-0063)."""
+ORDERS_DIR = "orders"
+"""Inside :data:`STATE_DIR` (ADR-0063, ADR-0070): one folder per Etsy receipt,
+``.state/orders/<receipt_id>/``. Not cache: an order is the seller's real state and lasts
+days, so ``.state`` is backed up. At the workspace's top level before 2026-12-08."""
+CONVERSATIONS_DIR = "conversations"
+"""Inside :data:`STATE_DIR` (ADR-0069): one append-only ``<receipt_id>.jsonl`` per Etsy receipt
+the app has heard the buyer's conversation of, custom or regular: each Etsy message once, each
+send the app recorded and each reading of a reply. The buyer's words. At the workspace's top
+level before 2026-12-08."""
 MIGRATIONS_DIR = "migrations"
 """Inside :data:`STATE_DIR`: a copy of every file a one-off ``etsy-listings migrate`` command
 rewrote, one folder per run, so the run can be undone by hand."""

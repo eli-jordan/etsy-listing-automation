@@ -152,6 +152,9 @@ def _without_extended_length_prefix(path: Path) -> Path:
 
 
 _SCENE_STEM = "scene"
+ORDER_DESIGN_REF = "orders"
+"""How a mockup design ref names an order's picture, ``orders/<receipt>/<path>``. A name, not
+the folder: orders live under ``.state/`` since 2026-12-08."""
 """The fixed filename a ``multiple``/``single``-kind template's one photo
 takes. Named once because two accessors turn on it: the scene image itself,
 and :meth:`Workspace.template_photos`, which is everything *but* it."""
@@ -389,10 +392,10 @@ class Workspace:
     def batch_upload_file(self, batch: str, sha256: str) -> Path:
         return self.batch_dir(batch) / layout.STAGING_UPLOADS_DIR / f"{_segment(sha256)}.png"
 
-    # Custom orders (ADR-0063): workspace data, one folder per Etsy receipt id.
+    # Orders (ADR-0063, ADR-0070): the app's records, one folder per Etsy receipt id.
 
     def orders_dir(self) -> Path:
-        return self.root / layout.ORDERS_DIR
+        return self.root / layout.STATE_DIR / layout.ORDERS_DIR
 
     def order_dir(self, receipt: int) -> Path:
         return self.orders_dir() / str(receipt)
@@ -415,12 +418,13 @@ class Workspace:
         return self._media_file_in(directory, path)
 
     def mockup_design(self, ref: str) -> Path:
-        """A design a mockup preview prints, named from the workspace root: a picture of an
-        order (:meth:`order_image`) or an image among a listing's files, where its samples
-        live (:meth:`listing_media_file`). A missing file is the caller's 404."""
+        """A design a mockup preview prints: a picture of an order, ``orders/<receipt>/<path>``
+        (:meth:`order_image`), or an image among a listing's files, named from the workspace
+        root, where its samples live (:meth:`listing_media_file`). A missing file is the
+        caller's 404."""
         owner, _, rest = ref.partition("/")
         name, _, path = rest.partition("/")
-        if owner == layout.ORDERS_DIR and name.isdigit():
+        if owner == ORDER_DESIGN_REF and name.isdigit():
             found = self.order_image(int(name), path)
         elif owner == layout.LISTINGS_DIR:
             found = self.listing_media_file(name, path)
@@ -437,7 +441,7 @@ class Workspace:
         return sorted(int(p.name) for p in parent.iterdir() if p.is_dir() and p.name.isdigit())
 
     def conversations_dir(self) -> Path:
-        return self.root / layout.CONVERSATIONS_DIR
+        return self.root / layout.STATE_DIR / layout.CONVERSATIONS_DIR
 
     def conversation_file(self, receipt: int | str) -> Path:
         return self.conversations_dir() / f"{_segment(str(receipt))}.jsonl"

@@ -26,7 +26,7 @@ from etsy_listings.core.application.receipts.panel import PanelKind, Proof
 from etsy_listings.core.application.receipts.receipt import FollowUpStatus
 from etsy_listings.core.application.receipts.reports import SentReport
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
-from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.workspace.workspace import ORDER_DESIGN_REF, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
@@ -144,7 +144,7 @@ def _attachments(workspace: Workspace, proof: Proof) -> list[ExtensionAttachment
     mockup = proof_mockup(workspace, order)
     if mockup is not None:
         query = {
-            "design": f"orders/{order.receipt}/{path}",
+            "design": f"{ORDER_DESIGN_REF}/{order.receipt}/{path}",
             "template": mockup.template,
             "colour": colour_slug(workspace, order.variant.colour),
         }

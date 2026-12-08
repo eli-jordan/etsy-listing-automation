@@ -195,7 +195,7 @@ def test_printify_uploads_are_recorded(ledger) -> None:
 def test_spend_sums_every_run_s_reservations_less_refunds(tmp_path: Path) -> None:
     import real
 
-    run = tmp_path / "orders" / "1" / "runs" / "1-1"
+    run = tmp_path / ".state" / "orders" / "1" / "runs" / "1-1"
     run.mkdir(parents=True)
     lines = [
         {"id": "a", "state": "reserved", "cost": 0.03},

@@ -35,8 +35,9 @@ def live(tmp_path: Path) -> Path:
     (root / ".env").write_text(
         "PRINTIFY_API_TOKEN=t\nETSY_LISTINGS_BACKUP_PASSWORD=secret\nKIE_API_KEY=k\n"
     )
-    left_out_dirs = (".cache/renders", ".state", ".auth", "orders/123", "follow-ups/456")
-    for left_out in (*left_out_dirs, "conversations/789"):
+    left_out_dirs = (".cache/renders", ".state/orders/1", ".state/conversations", ".auth")
+    unmigrated = ("orders/123", "follow-ups/456", "conversations/789")
+    for left_out in (*left_out_dirs, *unmigrated):
         (root / left_out).mkdir(parents=True)
         (root / left_out / "file").write_text("x")
     return root

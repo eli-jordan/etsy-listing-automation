@@ -24,7 +24,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE
 
-from tests.support.scenes import expected_scene
+from tests.support.scenes import expected_scene, stored_design
 
 URL = "/api/mockup-preview"
 VERSION = "orders/4271093384/versions/v1.png"
@@ -36,7 +36,7 @@ def client(workspace_root: Path) -> TestClient:
 
 
 def _image(root: Path, ref: str, size: tuple[int, int] = (240, 300), alpha: int = 255) -> str:
-    path = root / ref
+    path = stored_design(root, ref)
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGBA", size, (200, 30, 30, alpha)).save(path)
     return ref
@@ -115,7 +115,7 @@ class TestKeyColourDesigns:
 
     @staticmethod
     def _on_magenta(root: Path, ref: str) -> str:
-        path = root / ref
+        path = stored_design(root, ref)
         path.parent.mkdir(parents=True, exist_ok=True)
         image = Image.new("RGB", (240, 300), (253, 1, 252))
         image.paste((30, 120, 40), (60, 80, 180, 220))
@@ -127,7 +127,7 @@ class TestKeyColourDesigns:
     ) -> None:
         design = self._on_magenta(workspace_root, VERSION)
         cut = workspace_root / "expected" / "cut.png"
-        cut_out(workspace_root / design, cut)
+        cut_out(stored_design(workspace_root, design), cut)
 
         picture = _get(client, design=design, template="flat-lay-01", colour="ivory")
 
@@ -138,7 +138,7 @@ class TestKeyColourDesigns:
     def test_an_opaque_design_with_no_key_colour_is_refused(
         self, workspace_root: Path, client: TestClient
     ) -> None:
-        path = workspace_root / VERSION
+        path = stored_design(workspace_root, VERSION)
         path.parent.mkdir(parents=True, exist_ok=True)
         Image.radial_gradient("L").convert("RGB").save(path)
 
@@ -171,7 +171,7 @@ class TestRefuses:
     ) -> None:
         """Only PR 10's media boundaries: an order's ``photo/`` and ``versions/``, and the
         files of a listing (where its samples live)."""
-        target = workspace_root / design
+        target = stored_design(workspace_root, design)
         if ".." not in design and target.suffix == ".png":
             _image(workspace_root, design)
 

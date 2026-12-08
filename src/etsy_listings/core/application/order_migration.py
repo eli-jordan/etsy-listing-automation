@@ -1,10 +1,12 @@
-"""``etsy-listings migrate orders``: the one-off move of each ``follow-ups/<receipt>.json`` into
-its order, and of each schema-1 custom ``order.json`` into its order's custom part (ADR-0070).
+"""``etsy-listings migrate orders``: the one-off move of ``orders/`` and ``conversations/`` under
+``.state/`` (``records_move``), then of each ``follow-ups/<receipt>.json`` into its order, and of
+each schema-1 custom ``order.json`` into its order's custom part (ADR-0070).
 
-Old records are read as raw JSON. Every file a run changes is first copied under
-``.state/migrations/orders-<UTC time>/``; the order is written before the follow-up file is
-removed, so a run cut short loses nothing and the next run finishes it. A receipt whose files
-don't convert is left as it is, with the reason, and the app keeps refusing to start."""
+Old records are read as raw JSON. The run's ``.state/migrations/orders-<UTC time>/`` lists
+the folders' renames and holds a copy of every file it rewrites; the order is written before
+the follow-up file is removed, so a run cut short loses nothing and the next run finishes it.
+A receipt whose files don't convert is left as it is, with the reason, and the app keeps
+refusing to start."""
 
 from __future__ import annotations
 
@@ -17,12 +19,13 @@ from typing import Final, cast
 
 from pydantic import ValidationError
 
-from etsy_listings.core.application import conversation_migration
+from etsy_listings.core.application import conversation_migration, records_move
 from etsy_listings.core.application.conversation_migration import (
-    copy_before_change,
+    copy_into,
     follow_up_file,
     follow_up_files,
     follow_ups_dir,
+    migration_folder,
 )
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp
@@ -53,7 +56,8 @@ _Raw = dict[str, object]
 class UnmigratedOrdersError(RefusedError):
     def __init__(self, root: Path) -> None:
         super().__init__(
-            f"{root} keeps follow-ups beside its orders, as an older version of the app did. "
+            f"{root} keeps follow-ups beside its orders, or orders and conversations at its top "
+            "level, as an older version of the app did. "
             f"Stop the app and run `{COMMAND} --root {root}` first; --dry-run shows what it "
             "changes."
         )
@@ -68,9 +72,10 @@ class ConversationsFirstError(RefusedError):
 
 
 def refuse_unmigrated(workspace: Workspace) -> None:
-    """The app reads follow-ups only from ``orders/``, so a workspace that still has follow-up
-    files would show those orders without their follow-ups, and a schema-1 order not at all."""
-    if pending(workspace):
+    """The app reads orders and their follow-ups only from ``.state/orders/``, so a workspace
+    that still has follow-up files or top-level ``orders/`` or ``conversations/`` would show
+    those orders without them, and a schema-1 order not at all."""
+    if pending(workspace) or records_move.pending(workspace):
         raise UnmigratedOrdersError(workspace.root)
 
 
@@ -92,19 +97,33 @@ class Summary:
     """Workspace-relative ``order.json`` files made for a regular order."""
     removed: list[str] = field(default_factory=list)
     """Workspace-relative follow-up files moved into their orders."""
+    moved: list[tuple[str, str]] = field(default_factory=list)
+    """Workspace-relative files and folders renamed under ``.state/``, each with its new
+    name."""
     backup: Path | None = None
 
 
 def migrate(workspace: Workspace, *, dry_run: bool, now: datetime) -> Summary:
-    """Every receipt that needs it; ``dry_run`` works it all out and writes nothing. Refused
-    while the conversations migration is still due: it reads the follow-up files this
-    removes."""
-    if conversation_migration.pending(workspace):
+    """The move under ``.state/``, then every receipt that needs it; ``dry_run`` works it all
+    out and writes nothing. Refused while the conversations migration is still due, since it
+    reads the follow-up files this removes, and when the move would clash."""
+    moving = records_move.plan(workspace)
+    kept = records_move.where_kept(workspace)
+    if conversation_migration.pending(kept):
         raise ConversationsFirstError(workspace.root)
-    summary = Summary()
-    plans = _plans(workspace, summary)
-    if plans and not dry_run:
-        summary.backup = _write(workspace, plans, now)
+    summary = Summary(moved=records_move.moved(workspace, moving))
+    if dry_run:
+        plans = _plans(kept, summary)
+    else:
+        folder = None
+        if moving:
+            folder = migration_folder(workspace, "orders", now)
+            records_move.apply(workspace, moving, folder)
+        plans = _plans(workspace, summary)
+        if plans:
+            folder = folder or migration_folder(workspace, "orders", now)
+            _write(workspace, plans, folder)
+        summary.backup = folder
     for plan in plans:
         _count(summary, workspace, plan)
     return summary
@@ -277,14 +296,14 @@ def _changed_files(workspace: Workspace, plan: _Plan) -> Iterator[Path]:
         yield follow_up_file(workspace, plan.receipt)
 
 
-def _write(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
-    """Copies every file the plans change, then writes each; the copies' folder."""
-    changing = (path for plan in plans for path in _changed_files(workspace, plan))
-    backup = copy_before_change(workspace, "orders", changing, now)
+def _write(workspace: Workspace, plans: list[_Plan], folder: Path) -> None:
+    """Copies every file the plans change into ``folder``, then writes each."""
+    copy_into(
+        workspace, folder, (path for plan in plans for path in _changed_files(workspace, plan))
+    )
     for plan in plans:
         _apply(workspace, plan)
     _remove_empty(follow_ups_dir(workspace))
-    return backup
 
 
 def _apply(workspace: Workspace, plan: _Plan) -> None:
@@ -331,6 +350,6 @@ def migration_copies(workspace: Workspace, receipt: int) -> list[tuple[Path, Pat
         (source, copy)
         for source in originals
         for folder in folders
-        if (copy := folder / source.relative_to(workspace.root)).is_file()
+        if (copy := folder / records_move.record_name(workspace, source)).is_file()
         and copy.resolve().is_relative_to(migrations)
     ]

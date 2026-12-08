@@ -8,7 +8,7 @@ from typing import Annotated
 import typer
 
 from etsy_listings.cli.options import RootOption, open_workspace
-from etsy_listings.core.application import order_migration
+from etsy_listings.core.application import order_migration, records_move
 from etsy_listings.core.application.conversation_migration import Summary, migrate
 
 app = typer.Typer(
@@ -25,7 +25,7 @@ def conversations(
         bool, typer.Option("--dry-run", help="Print what would change and write nothing.")
     ] = False,
 ) -> None:
-    """Move each order's Etsy conversation into conversations/<receipt>.jsonl.
+    """Move each order's Etsy conversation into its own <receipt>.jsonl.
 
     The buyer's messages, the seller's sends and how each reply read leave the custom
     orders' events.jsonl and the follow-ups/<receipt>.json files, which are rewritten without
@@ -45,7 +45,7 @@ def _report(summary: Summary, *, dry_run: bool) -> None:
         typer.echo(f"  kept, doesn't convert: {line}", err=True)
     if not summary.receipts:
         if not summary.kept:
-            typer.echo("Nothing to migrate: every conversation is in conversations/ already.")
+            typer.echo("Nothing to migrate: every conversation has its own file already.")
         return
     would = "Would migrate" if dry_run else "Migrated"
     typer.echo(
@@ -70,11 +70,13 @@ def orders(
         bool, typer.Option("--dry-run", help="Print what would change and write nothing.")
     ] = False,
 ) -> None:
-    """Move each follow-ups/<receipt>.json into its order, orders/<receipt>/order.json.
+    """Move orders/ and conversations/ under .state/, then each follow-ups/<receipt>.json into
+    its order, .state/orders/<receipt>/order.json.
 
     A regular order gets its folder; a custom order's order.json becomes the order's custom
-    part with the follow-up beside it (ADR-0070). Every file it changes is copied to
-    .state/migrations/orders-<UTC time>/ first. Running it again changes nothing. Run
+    part with the follow-up beside it (ADR-0070). The folders are renamed, not copied: their
+    renames are listed in .state/migrations/orders-<UTC time>/moves.json, and every file it
+    rewrites is copied there first. Running it again changes nothing. Run
     `migrate conversations` first if the app asks for both. Stop the app (or its service)
     first: the app keeps no lock another process can see, and refuses to start until this has
     run.
@@ -82,7 +84,7 @@ def orders(
     workspace = open_workspace(root)
     try:
         summary = order_migration.migrate(workspace, dry_run=dry_run, now=datetime.now(UTC))
-    except order_migration.ConversationsFirstError as exc:
+    except (order_migration.ConversationsFirstError, records_move.RecordsClashError) as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(code=1) from exc
     _report_orders(summary, dry_run=dry_run)
@@ -93,18 +95,22 @@ def orders(
 def _report_orders(summary: order_migration.Summary, *, dry_run: bool) -> None:
     for line in summary.kept:
         typer.echo(f"  kept, doesn't convert: {line}", err=True)
-    if not summary.receipts:
+    if not summary.receipts and not summary.moved:
         if not summary.kept:
             typer.echo("Nothing to migrate: every follow-up is in its order already.")
         return
     typer.echo(f"{'Would migrate' if dry_run else 'Migrated'} {len(summary.receipts)} receipts.")
-    for verb, done, paths in (
-        ("rewrite", "rewrote", summary.changed),
-        ("create", "created", summary.created),
-        ("remove", "removed", summary.removed),
-    ):
-        for path in paths:
-            typer.echo(f"  {'would ' + verb if dry_run else done} {path}")
+    lines = [
+        *(
+            (f"move {source} to {target}", f"moved {source} to {target}")
+            for source, target in summary.moved
+        ),
+        *((f"rewrite {path}", f"rewrote {path}") for path in summary.changed),
+        *((f"create {path}", f"created {path}") for path in summary.created),
+        *((f"remove {path}", f"removed {path}") for path in summary.removed),
+    ]
+    for would, done in lines:
+        typer.echo(f"  {'would ' + would if dry_run else done}")
     if summary.backup is not None:
         typer.echo(f"The files it changed are copied in {summary.backup}.")
     elif dry_run:

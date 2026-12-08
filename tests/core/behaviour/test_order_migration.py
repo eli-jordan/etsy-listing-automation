@@ -18,6 +18,7 @@ from etsy_listings.core.application.order_migration import (
     migrate,
     refuse_unmigrated,
 )
+from etsy_listings.core.application.records_move import record_name
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders import OrderStore, Parcel
 from etsy_listings.core.orders.events import FollowUpFact
@@ -103,12 +104,12 @@ def _written(workspace: Workspace, receipt: int) -> dict[str, object]:
 
 
 def _files(workspace: Workspace) -> dict[str, bytes]:
-    root = workspace.root
+    """Named as the run's copies name them (``records_move.record_name``)."""
     return {
-        p.relative_to(root).as_posix(): p.read_bytes()
-        for folder in ("orders", "follow-ups")
-        if (root / folder).is_dir()
-        for p in sorted((root / folder).rglob("*"))
+        record_name(workspace, p): p.read_bytes()
+        for folder in (workspace.orders_dir(), follow_ups_dir(workspace))
+        if folder.is_dir()
+        for p in sorted(folder.rglob("*"))
         if p.is_file()
     }
 
@@ -297,7 +298,7 @@ def test_a_file_that_does_not_convert_is_kept_with_the_reason(workspace: Workspa
 
     assert summary.receipts == [REGULAR, BEFORE_SHIPPING, CANCELLED]
     assert [line.split(":")[0] for line in summary.kept] == [
-        f"orders/{SHIPPED}/order.json",
+        f".state/orders/{SHIPPED}/order.json",
         "follow-ups/4270000009.json",
     ]
     assert follow_up_file(workspace, 4270000009).is_file()

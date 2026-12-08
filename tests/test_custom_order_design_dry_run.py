@@ -129,7 +129,7 @@ def test_a_generate_run_ends_with_design_finish(
     assert kie_calls == ["nano-banana-2-1", "gpt-image-2-image-to-image"]
     assert [v["id"] for v in versions] == ["v1", "v2"]
     assert spend == pytest.approx(0.08)
-    workspace = Workspace.discover(root_override=Path(context["paths"]["order"]).parents[1])
+    workspace = Workspace.discover(root_override=Path(context["paths"]["order"]).parents[2])
     ended = load_run(workspace, run)
     assert (ended.state, ended.summary, ended.spend) == (
         "finished",

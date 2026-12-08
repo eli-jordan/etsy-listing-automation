@@ -44,10 +44,10 @@ def test_a_dry_run_prints_what_would_change_and_writes_nothing(workspace_root: P
     assert result.exit_code == 0, result.output
     assert "Would migrate 1 receipts: 2 conversation entries" in result.output
     assert f"would rewrite follow-ups/{RECEIPT}.json" in result.output
-    assert f"would create conversations/{RECEIPT}.jsonl" in result.output
+    assert f"would create .state/conversations/{RECEIPT}.jsonl" in result.output
     assert "Nothing was written (--dry-run)." in result.output
     assert (workspace_root / f"follow-ups/{RECEIPT}.json").read_bytes() == before
-    assert not (workspace_root / "conversations").exists()
+    assert not (workspace_root / ".state/conversations").exists()
 
 
 def test_a_run_migrates_says_where_the_copies_are_and_a_second_run_finds_nothing(
@@ -61,7 +61,7 @@ def test_a_run_migrates_says_where_the_copies_are_and_a_second_run_finds_nothing
     assert result.exit_code == 0, result.output
     assert "Migrated 1 receipts" in result.output
     assert "The files it changed are copied in" in result.output
-    assert (workspace_root / f"conversations/{RECEIPT}.jsonl").is_file()
+    assert (workspace_root / f".state/conversations/{RECEIPT}.jsonl").is_file()
     assert "Nothing to migrate" in again.output
 
 
@@ -96,13 +96,39 @@ def test_migrate_orders_prints_what_it_moves_and_a_second_run_finds_nothing(
 
     assert dry.exit_code == 0, dry.output
     assert "Would migrate 1 receipts" in dry.output
-    assert f"would create orders/{RECEIPT}/order.json" in dry.output
+    assert f"would create .state/orders/{RECEIPT}/order.json" in dry.output
     assert f"would remove follow-ups/{RECEIPT}.json" in dry.output
     assert result.exit_code == 0, result.output
     assert "The files it changed are copied in" in result.output
-    assert (workspace_root / f"orders/{RECEIPT}/order.json").is_file()
+    assert (workspace_root / f".state/orders/{RECEIPT}/order.json").is_file()
     assert not (workspace_root / f"follow-ups/{RECEIPT}.json").exists()
     assert "Nothing to migrate" in again.output
+
+
+def test_migrate_orders_lists_the_folders_it_moves_under_state(workspace_root: Path) -> None:
+    (workspace_root / f"orders/{RECEIPT}").mkdir(parents=True)
+    (workspace_root / f"orders/{RECEIPT}/order.json").write_bytes(b'{"schema": 2}')
+
+    dry = runner.invoke(app, ["migrate", "orders", "--root", str(workspace_root), "--dry-run"])
+    result = runner.invoke(app, ["migrate", "orders", "--root", str(workspace_root)])
+
+    assert dry.exit_code == 0, dry.output
+    assert f"would move orders/{RECEIPT} to .state/orders/{RECEIPT}" in dry.output
+    assert "Nothing was written (--dry-run)." in dry.output
+    assert result.exit_code == 0, result.output
+    assert f"moved orders/{RECEIPT} to .state/orders/{RECEIPT}" in result.output
+    assert (workspace_root / f".state/orders/{RECEIPT}/order.json").is_file()
+
+
+def test_migrate_orders_refuses_a_clash_under_state(workspace_root: Path) -> None:
+    for folder, text in (("orders", b"one"), (".state/orders", b"two")):
+        (workspace_root / f"{folder}/{RECEIPT}").mkdir(parents=True)
+        (workspace_root / f"{folder}/{RECEIPT}/order.json").write_bytes(text)
+
+    result = runner.invoke(app, ["migrate", "orders", "--root", str(workspace_root)])
+
+    assert result.exit_code == 1
+    assert f"Nothing was moved: orders/{RECEIPT}/order.json differs from" in result.output
 
 
 def test_migrate_orders_asks_for_the_conversations_migration_first(workspace_root: Path) -> None:

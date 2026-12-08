@@ -1,6 +1,6 @@
-"""Conversations on disk: one append-only ``conversations/<receipt>.jsonl`` per receipt, appended
-under the receipt's conversation lock (``locks.hold``), which is per process: the UI server is
-the only writer (ADR-0065).
+"""Conversations on disk: one append-only ``.state/conversations/<receipt>.jsonl`` per receipt,
+appended under the receipt's conversation lock (``locks.hold``), which is per process: the UI
+server is the only writer (ADR-0065).
 
 Lock order: a caller may take this lock while holding its order's or follow-up's lock, never the
 other way round; nothing here takes another lock."""

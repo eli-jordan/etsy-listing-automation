@@ -58,5 +58,5 @@ def run(j: Any) -> None:
 
 
 def _conversation(j: Any) -> str:
-    path = j.workspace / "conversations" / f"{RECEIPT}.jsonl"
+    path = j.workspace / ".state" / "conversations" / f"{RECEIPT}.jsonl"
     return path.read_text(encoding="utf-8") if path.exists() else ""

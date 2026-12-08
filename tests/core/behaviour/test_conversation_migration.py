@@ -21,6 +21,7 @@ from etsy_listings.core.application.conversation_migration import (
 from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.timeline import receipt_timeline
+from etsy_listings.core.application.records_move import record_name
 from etsy_listings.core.conversations import (
     CHECKOUT_NOTE,
     ConversationStore,
@@ -157,7 +158,7 @@ def _regular_follow_up(workspace: Workspace) -> None:
 
 def _bytes(workspace: Workspace) -> dict[str, bytes]:
     root = workspace.root
-    folders = ("orders", "follow-ups", "conversations", ".state")
+    folders = ("follow-ups", ".state")
     return {
         p.relative_to(root).as_posix(): p.read_bytes()
         for folder in folders
@@ -175,8 +176,8 @@ def test_an_orders_only_workspace_moves_every_message_and_reading_out_of_the_log
     summary = migrate(workspace, dry_run=False, now=NOW)
 
     assert (summary.receipts, summary.moved, summary.kept) == ([RECEIPT], 7, [])
-    assert summary.changed == [f"orders/{RECEIPT}/events.jsonl"]
-    assert summary.created == [f"conversations/{RECEIPT}.jsonl"]
+    assert summary.changed == [f".state/orders/{RECEIPT}/events.jsonl"]
+    assert summary.created == [f".state/conversations/{RECEIPT}.jsonl"]
     assert pending(workspace) == []
     kinds = [e.kind for e in OrderStore(workspace).events(RECEIPT)]
     assert "buyer_message" not in str(kinds)
@@ -402,7 +403,10 @@ def test_every_file_it_changes_is_copied_first_and_the_rewrites_stay_lf(
         for p in summary.backup.rglob("*")
         if p.is_file()
     }
-    assert copied == {path: before[path] for path in summary.changed}
+    # Named from .state/, as copies made before orders moved there were named from the root.
+    assert copied == {
+        record_name(workspace, workspace.root / path): before[path] for path in summary.changed
+    }
     for path in [*summary.changed, *summary.created]:
         assert b"\r" not in (workspace.root / path).read_bytes(), path
 

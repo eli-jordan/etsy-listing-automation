@@ -65,9 +65,12 @@ def _placed(store: OrderStore, receipt: int = RECEIPT) -> CustomPart:
     return order
 
 
-def test_an_order_lives_in_its_own_folder_under_orders(workspace: Workspace) -> None:
-    assert workspace.orders_dir() == workspace.root / "orders"
-    assert workspace.order_dir(RECEIPT) == workspace.root / "orders" / "4271093384"
+def test_an_order_lives_in_its_own_folder_under_state_orders(workspace: Workspace) -> None:
+    assert workspace.orders_dir() == workspace.root / ".state" / "orders"
+    assert workspace.order_dir(RECEIPT) == workspace.root / ".state" / "orders" / "4271093384"
+    assert workspace.conversation_file(RECEIPT) == (
+        workspace.root / ".state" / "conversations" / "4271093384.jsonl"
+    )
 
 
 def test_a_created_order_loads_back_with_its_schema_version(

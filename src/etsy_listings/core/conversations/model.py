@@ -1,5 +1,5 @@
-"""What each line of ``conversations/<receipt>.jsonl`` says: one typed entry a line, each carrying
-the schema it was written in (ADR-0069)."""
+"""What each line of ``.state/conversations/<receipt>.jsonl`` says: one typed entry a line, each
+carrying the schema it was written in (ADR-0069)."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ class Sent(_Entry):
     """The message as drafted, for a send marked by hand; Etsy's words are its message's."""
     how: SentHow
     proof: int | None = None
-    """``n`` of the ``orders/<receipt>/proofs/<n>/`` a sent proof recorded."""
+    """``n`` of the ``.state/orders/<receipt>/proofs/<n>/`` a sent proof recorded."""
     versions: list[str] = []
     """The custom order's versions the message carried."""
     replaces: str | None = None

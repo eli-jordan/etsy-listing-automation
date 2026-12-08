@@ -41,11 +41,16 @@ def test_nothing_is_seen_before_any_run(client: TestClient) -> None:
 def test_the_newest_record_across_order_and_samples_runs_is_shown(
     client: TestClient, workspace_root: Path
 ) -> None:
-    _seen(workspace_root / "orders" / "3301" / "runs" / "3301-1", "2026-12-03T09:00:00Z", 500, 1900)
+    _seen(
+        workspace_root / ".state" / "orders" / "3301" / "runs" / "3301-1",
+        "2026-12-03T09:00:00Z",
+        500,
+        1900,
+    )
     samples = workspace_root / "listings" / "take-a-hike" / "samples" / "runs" / "s-take-a-hike-2"
     (workspace_root / "listings" / "take-a-hike").mkdir(parents=True, exist_ok=True)
     _seen(samples, "2026-12-03T11:00:00Z", 412, None)
-    broken = workspace_root / "orders" / "3302" / "runs" / "3302-1"
+    broken = workspace_root / ".state" / "orders" / "3302" / "runs" / "3302-1"
     broken.mkdir(parents=True)
     (broken / "providers.json").write_bytes(b"{not json")
 

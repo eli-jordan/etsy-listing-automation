@@ -26,6 +26,7 @@ from typing import Final
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.order_migration import migration_copies
+from etsy_listings.core.application.records_move import record_name
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.conversations.store import ConversationStore
@@ -123,9 +124,8 @@ def _clear(
     present = [folder / name for name in BUYER_DATA_DIRS if (folder / name).exists()]
     run_files = _run_buyer_files(folder / layout.ORDER_RUNS_DIR)
     if present or run_files:
-        root = workspace.root
         paths = [*present, *run_files]
-        BackupRewrites(workspace).request(path.relative_to(root).as_posix() for path in paths)
+        BackupRewrites(workspace).request(record_name(workspace, path) for path in paths)
     for path in present:
         remove_tree(path)
     for path in run_files:
@@ -153,9 +153,7 @@ def _clear_conversation(workspace: Workspace, receipt: int, now: datetime) -> No
             paths.append(workspace.conversation_file(receipt))
         if paths:
             # Restic matches a relative path at any depth, including its migration copies.
-            BackupRewrites(workspace).request(
-                p.relative_to(workspace.root).as_posix() for p in paths
-            )
+            BackupRewrites(workspace).request(record_name(workspace, p) for p in paths)
             store.redact(receipt, at=now)
         for _, copy in copies:
             copy.unlink()

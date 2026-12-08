@@ -77,8 +77,9 @@ class Journey:
         return path
 
     def order(self, receipt: int) -> dict[str, Any]:
-        """``orders/<receipt>/order.json`` as the app last wrote it."""
-        return json.loads((self.workspace / "orders" / str(receipt) / "order.json").read_bytes())
+        """``.state/orders/<receipt>/order.json`` as the app last wrote it."""
+        order = self.workspace / ".state" / "orders" / str(receipt) / "order.json"
+        return json.loads(order.read_bytes())
 
     def listing(self, name: str) -> dict[str, Any]:
         text = (self.workspace / "listings" / name / "listing.yaml").read_text(encoding="utf-8")
