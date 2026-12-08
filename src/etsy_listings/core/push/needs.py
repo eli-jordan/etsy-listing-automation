@@ -1,5 +1,5 @@
 """The orders that need the seller, as a push names them (technical design, *What needs the
-seller*). The set is ``receipts.waiting_on_seller``: the rows the Orders list groups under
+seller*). The set is ``shown.waiting_on_seller``: the rows the Orders list groups under
 Needs you, so the two can't drift apart."""
 
 from __future__ import annotations
@@ -9,8 +9,8 @@ from datetime import datetime
 from typing import Final, Literal, get_args
 
 from etsy_listings.core.application.follow_ups.messages import short_title
-from etsy_listings.core.application.receipts import receipt as receipts
-from etsy_listings.core.application.receipts.receipt import CustomStatus, ReceiptStatus
+from etsy_listings.core.application.receipts import shown as receipts
+from etsy_listings.core.application.receipts.shown import ReceiptShown
 from etsy_listings.core.workspace.workspace import Workspace
 
 Kind = Literal["orders", "follow_ups"]
@@ -59,7 +59,7 @@ def needs_you(workspace: Workspace, *, now: datetime) -> list[Need]:
     return [_need(shown) for shown in receipts.waiting_on_seller(workspace, now=now)]
 
 
-def _need(shown: ReceiptStatus) -> Need:
+def _need(shown: ReceiptShown) -> Need:
     reason = _reason(shown)
     found = shown.receipt
     return Need(
@@ -71,23 +71,25 @@ def _need(shown: ReceiptStatus) -> Need:
     )
 
 
-def _reason(shown: ReceiptStatus) -> Reason:
-    """In the order ``CustomStatus.group`` and ``FollowUpStatus.group`` decide it: an unplaced
-    seller message first, then the phase's own record."""
-    if shown.receipt.asking is not None:
+def _reason(shown: ReceiptShown) -> Reason:
+    """In the order ``ReceiptShown.group`` decides it: an unplaced seller message first, then
+    the phase's own record."""
+    found = shown.receipt
+    if found.asking is not None:
         return "asking"
+    followed = shown.followed
     status: str
-    if isinstance(shown, CustomStatus):
-        status = shown.order.status
+    if followed is not None:
+        status = followed.progress.due or followed.progress.standing
     else:
-        progress = shown.view.progress
-        status = progress.due or progress.standing
+        assert found.order is not None, "a receipt in its custom phase has its custom order"
+        status = found.order.status
     reason = _REASON_OF.get(status)
     assert reason is not None, f"{status!r} needs the seller but has no push reason"
     return reason
 
 
-def _item(shown: ReceiptStatus) -> str:
+def _item(shown: ReceiptShown) -> str:
     found = shown.receipt
     items = found.follow_up.items
     title = short_title(items[0].display_title) if items else ""

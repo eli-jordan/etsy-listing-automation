@@ -19,6 +19,7 @@ from etsy_listings.core.application.receipts.readings import (
     send_readings,
 )
 from etsy_listings.core.application.receipts.reports import SentReport, record_captured, record_sent
+from etsy_listings.core.application.receipts.shown import waiting_on_seller
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.orders import (
@@ -175,7 +176,7 @@ def test_three_silent_turns_ask_the_seller_and_the_sellers_answer_moves_the_orde
         REWRITTEN,
         ["proof", "own_words"],
     )
-    waiting = receipt.waiting_on_seller(workspace, now=NOW)
+    waiting = waiting_on_seller(workspace, now=NOW)
     assert [(w.receipt.receipt, w.label) for w in waiting] == [(RECEIPT, "What was this message?")]
 
     readings.read_as_seller(workspace, RECEIPT, "sent", "proof", message="s1", at=NOW)

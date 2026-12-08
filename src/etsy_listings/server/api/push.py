@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import Field
 
-from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.push.devices import Device, Subscription
 from etsy_listings.core.push.keys import vapid_keys
 from etsy_listings.core.push.sender import deliver

@@ -15,7 +15,6 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
-from etsy_listings.core.application.follow_ups.views import view
 from etsy_listings.core.application.orders import (
     buyer_replies,
     design_runs,
@@ -24,15 +23,9 @@ from etsy_listings.core.application.orders import (
     seller_actions,
 )
 from etsy_listings.core.application.receipts import readings
-from etsy_listings.core.application.receipts import receipt as receipts
-from etsy_listings.core.application.receipts.receipt import Phase, Receipt
-from etsy_listings.core.application.receipts.stages import (
-    Stage,
-    carried_on,
-    custom_stages,
-    follow_up_stages,
-)
-from etsy_listings.core.application.receipts.timeline import asking_card, receipt_timeline
+from etsy_listings.core.application.receipts.receipt import Phase
+from etsy_listings.core.application.receipts.shown import receipt_shown
+from etsy_listings.core.application.receipts.stages import Stage
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.custom_listing import (
@@ -55,7 +48,7 @@ from etsy_listings.core.orders import (
     transitions,
 )
 from etsy_listings.core.orders.events import Changed
-from etsy_listings.core.orders.presentation import Presentation, present
+from etsy_listings.core.orders.presentation import Presentation
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunJob,
@@ -548,16 +541,12 @@ def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
 def _page(store: OrderStore, receipt: int) -> OrderPage:
     order = store.require_custom(receipt)
     workspace = store.workspace
-    found = receipts.load(workspace, receipt)
-    assert found is not None, "an order's receipt has its custom order"
+    shown = receipt_shown(workspace, receipt, now=_now())
+    assert shown is not None, "an order's receipt has its custom order"
+    assert shown.presentation is not None, "a custom order is presented"
+    found = shown.receipt
     settings = workspace.capture_settings().custom_designs
     custom = _custom_listing(workspace, order.listing)
-    presentation = present(
-        order,
-        settings,
-        shop_currency=workspace.defaults.etsy.currency,
-        shared=found.follow_up,
-    )
     return OrderPage(
         order=OrderView.of(order, found.follow_up),
         conversation_id=found.conversation_id,
@@ -567,28 +556,17 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         ],
         listing_mockup=custom.proof_mockup if custom else None,
         colour_slug=proofs.colour_slug(workspace, order.variant.colour),
-        presentation=presentation,
-        phase=found.phase,
-        stages=_stages(workspace, found, order, presentation),
+        presentation=shown.presentation,
+        phase=shown.phase,
+        stages=shown.stages,
         timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
-        entries=receipt_timeline(workspace, found),
+        entries=shown.entries,
         change_request=buyer_replies.change_request(found.conversation),
         runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
         thread=order_thread(workspace, receipt),
         editor=_editor(workspace, order, custom, settings),
-        asking=asking_card(found),
+        asking=shown.asking,
     )
-
-
-def _stages(
-    workspace: Workspace, found: Receipt, order: CustomPart, presentation: Presentation
-) -> list[Stage]:
-    own = custom_stages(order, presentation, found.follow_up)
-    if found.phase != "follow_ups":
-        return own
-    settings = workspace.capture_settings().follow_ups
-    shown = view(workspace, found.follow_up, found.conversation, settings, _now())
-    return carried_on(own, follow_up_stages(found.follow_up, shown.progress))
 
 
 def _editor(

@@ -12,19 +12,18 @@ from typing import Final, Literal
 from pydantic import BaseModel
 
 from etsy_listings.core.application.follow_ups import messages as follow_up_messages
-from etsy_listings.core.application.follow_ups.views import view
 from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders import messages as order_messages
 from etsy_listings.core.application.orders.proofs import PROOF_KINDS
-from etsy_listings.core.application.receipts.receipt import Phase, Receipt, load
+from etsy_listings.core.application.receipts.receipt import Phase, Receipt
 from etsy_listings.core.application.receipts.sendable import PanelKind, sendable
+from etsy_listings.core.application.receipts.shown import ReceiptShown, receipt_shown
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, FollowUpKind, as_follow_up_kind
 from etsy_listings.core.conversations.model import CustomReading, FollowUpReading
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import CustomPart, Status
-from etsy_listings.core.orders.presentation import Group, present
-from etsy_listings.core.orders.store import OrderStore
+from etsy_listings.core.orders.presentation import Group, Presentation
 from etsy_listings.core.workspace.workspace import Workspace
 
 PanelState = Literal["proof_ready", "message_ready", "reply_captured", "waiting"]
@@ -76,14 +75,18 @@ def panel(
     """``requested`` is the kind a send button handed off. A follow-up kind shows the
     follow-up and a custom order's kind the custom order, whatever the phase, when the receipt
     has that record. ``None`` when the workspace has no order for the receipt."""
-    found = load(workspace, receipt)
-    if found is None:
+    shown = receipt_shown(workspace, receipt, now=now)
+    if shown is None:
         return None
+    found = shown.receipt
     inserts = sendable(workspace, found).inserts(requested, now)
     if _shows_follow_up(found, requested):
-        return _follow_up_panel(workspace, found, as_follow_up_kind(inserts), now)
+        return _follow_up_panel(workspace, shown, as_follow_up_kind(inserts))
     assert found.order is not None, "a receipt not shown by its follow-up has its custom order"
-    return _custom_panel(workspace, found, found.order, as_buyer_message_kind(inserts))
+    assert shown.presentation is not None, "a custom order is presented"
+    return _custom_panel(
+        workspace, found, found.order, shown.presentation, as_buyer_message_kind(inserts)
+    )
 
 
 def _shows_follow_up(found: Receipt, requested: PanelKind | None) -> bool:
@@ -95,15 +98,15 @@ def _shows_follow_up(found: Receipt, requested: PanelKind | None) -> bool:
 
 
 def _custom_panel(
-    workspace: Workspace, found: Receipt, order: CustomPart, kind: BuyerMessageKind | None
+    workspace: Workspace,
+    found: Receipt,
+    order: CustomPart,
+    presentation: Presentation,
+    kind: BuyerMessageKind | None,
 ) -> Panel:
     settings = workspace.capture_settings().custom_designs
-    shared = OrderStore(workspace).require(order.receipt)
-    presentation = present(
-        order, settings, shop_currency=workspace.defaults.etsy.currency, shared=shared
-    )
     version = transitions.proof_version(order) if kind in PROOF_KINDS else None
-    name = shared.buyer_first_name
+    name = found.buyer_first_name
     text = (
         order_messages.draft(workspace, order, kind, settings, buyer_first_name=name)
         if kind
@@ -145,15 +148,13 @@ def _custom_reply(latest: buyer_replies.LatestReply) -> PanelReply:
     )
 
 
-def _follow_up_panel(
-    workspace: Workspace, found: Receipt, kind: FollowUpKind | None, now: datetime
-) -> Panel:
+def _follow_up_panel(workspace: Workspace, shown: ReceiptShown, kind: FollowUpKind | None) -> Panel:
     """A message to send, else a reply the app couldn't read, else where the follow-ups
     stand."""
+    found = shown.receipt
     f = found.follow_up
-    settings = workspace.capture_settings().follow_ups
-    shown = view(workspace, f, found.conversation, settings, now)
-    progress = shown.progress
+    view = shown.follow_up
+    progress = view.progress
     blank = Panel(
         receipt=f.receipt,
         source="follow_ups",
@@ -166,8 +167,9 @@ def _follow_up_panel(
         proof=None,
         reply=None,
     )
-    text = shown.message if kind == progress.due else None
+    text = view.message if kind == progress.due else None
     if kind is not None and kind != progress.due:
+        settings = workspace.capture_settings().follow_ups
         text = follow_up_messages.draft(workspace, f, kind, settings)
     if kind is not None and text:
         title = FOLLOW_UP_TITLES[kind]
@@ -178,7 +180,7 @@ def _follow_up_panel(
             state="message_ready",
             message=PanelMessage(kind=kind, text=text),
         )
-    reply = shown.reply
+    reply = view.reply
     if progress.reply_action is None or reply is None:
         return blank
     read = PanelReply(
