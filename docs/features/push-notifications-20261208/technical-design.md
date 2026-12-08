@@ -69,7 +69,7 @@ turn on again with one tap.
 | `id` | Random hex, 12 characters |
 | `endpoint`, `keys.p256dh`, `keys.auth` | From `PushSubscription.toJSON()` |
 | `name` | "iPhone" (from the user agent at subscribe time; "Device" otherwise) |
-| `origin` | The HTTPS origin the subscription was made on; the VAPID `sub` claim |
+| `origin` | The HTTPS origin the subscription was made on; without its port, the VAPID `sub` claim (py_vapid refuses a port) |
 | `created_at`, `last_reached_at` | UTC; `last_reached_at` set on each 201 from Apple |
 
 The endpoint is a secret capability URL: never log it whole (log the host and the device id).
@@ -85,7 +85,7 @@ Screen, or the subscription expired).
 - `PushSender` protocol: `send(device, push) -> Delivery` with `ok`, `status`, `gone` and a short
   `reason`.
 - `WebPushSender`: `pywebpush.webpush` with the device's subscription, the VAPID private key, a
-  fresh claims dict per send (`{"sub": device.origin}`; pywebpush mutates it), `ttl` 12 hours,
+  fresh claims dict per send (`{"sub": "https://<origin host>"}`, no port; pywebpush mutates it), `ttl` 12 hours,
   `Urgency: high`, a 15-second timeout. The payload is the declarative JSON:
   `{"web_push": 8030, "notification": {"title", "body", "navigate": origin + path,
   "app_badge": str(badge)}}`. Network errors return `ok=False` and never raise into the job.

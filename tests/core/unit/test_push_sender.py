@@ -110,6 +110,24 @@ def test_each_send_gets_fresh_claims_naming_the_devices_origin(
     assert calls[0]["vapid_claims"] is not calls[1]["vapid_claims"]
 
 
+def test_a_device_on_a_port_signs_with_its_host_alone(
+    monkeypatch: pytest.MonkeyPatch, workspace: Workspace, store: DeviceStore
+) -> None:
+    # The seller's test copy runs behind `tailscale serve --https=8443`.
+    subscription = Subscription.model_validate(
+        {"endpoint": ENDPOINT, "keys": {"p256dh": "BPub", "auth": "a1"}}
+    )
+    device = store.add(subscription, name="iPhone", origin=ORIGIN + ":8443", now=NOW)
+    calls = _patch_webpush(monkeypatch, _Answer(201))
+
+    WebPushSender(workspace).send(device, PUSH)
+
+    claims = calls[0]["claims_seen"]
+    assert claims == {"sub": ORIGIN}
+    # py_vapid's own check, which refuses a `sub` with a port.
+    vapid_keys(workspace).private.sign({**claims, "aud": "https://web.push.apple.com"})
+
+
 def test_a_gone_subscription_removes_the_device(
     monkeypatch: pytest.MonkeyPatch, workspace: Workspace, store: DeviceStore, device: Device
 ) -> None:
