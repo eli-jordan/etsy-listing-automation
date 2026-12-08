@@ -2705,7 +2705,7 @@
       },
       "BuyerReading": {
         "additionalProperties": false,
-        "description": "How a buyer message reads now in the custom order's vocabulary: the seller's last\n*Not right?*, else the classify run's reading.",
+        "description": "How a buyer message reads now in the custom order's vocabulary: the seller's last\n*Not right?*, else the reading turn's.",
         "properties": {
           "action": {
             "anyOf": [

@@ -4899,7 +4899,7 @@ export interface components {
     /**
      * BuyerReading
      * @description How a buyer message reads now in the custom order's vocabulary: the seller's last
-     *     *Not right?*, else the classify run's reading.
+     *     *Not right?*, else the reading turn's.
      */
     BuyerReading: {
       /** Action */
