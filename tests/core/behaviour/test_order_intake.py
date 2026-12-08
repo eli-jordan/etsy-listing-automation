@@ -24,7 +24,6 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
     AppliedQuestion,
     record_question_texts,
 )
-from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
@@ -40,6 +39,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, set_etsy_shop_id
 from tests.support.etsy_cassettes import cassette
+from tests.support.follow_ups import FollowUps
 from tests.support.listings import applied
 
 SHOP_ID = 67961328
@@ -462,7 +462,7 @@ def test_a_custom_receipt_whose_custom_part_failed_is_no_order_until_the_retry_m
     _intake(workspace, etsy, broken)
 
     assert OrderStore(workspace).load(failing.receipt_id) is None
-    assert FollowUpStore(workspace).load(failing.receipt_id) is None
+    assert FollowUps(workspace).load(failing.receipt_id) is None
     assert receipts.listed(workspace, now=NOW) == []
 
     take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))

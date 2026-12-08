@@ -27,10 +27,11 @@ from etsy_listings.core.clients.etsy.reviews import ShopReview
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.orders import Order, OrderMetadata, Shipment
 from etsy_listings.core.engine.stages.etsy_target import ETSY_LISTING_ID_KEY
-from etsy_listings.core.follow_ups import FollowUpStore, SentOrSkipped
+from etsy_listings.core.follow_ups import SentOrSkipped
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, a_lock, set_etsy_shop_id, set_shop_id
+from tests.support.follow_ups import FollowUps
 
 ETSY_SHOP = 67961328
 PRINTIFY_SHOP = 28877318
@@ -135,7 +136,7 @@ def test_a_paid_order_is_followed_up(
 
     state = _sync(workspace, receipts, sources, now=NOW)
 
-    found = FollowUpStore(workspace).require(RECEIPT)
+    found = FollowUps(workspace).require(RECEIPT)
     assert (found.buyer_first_name, found.buyer_user_id, found.shipped_at) == ("Sam", 900, None)
     assert [(i.transaction_id, i.title) for i in found.items] == [
         (TRANSACTION + 1, "Duck Debugging Tee, Gift")
@@ -166,7 +167,7 @@ def test_items_carry_the_buyers_choices_their_listing_and_the_ship_by_date(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    found = FollowUpStore(workspace).require(RECEIPT)
+    found = FollowUps(workspace).require(RECEIPT)
     assert [(i.listing, i.variant, i.quantity) for i in found.items] == [
         (FIXTURE_LISTING, "Ivory · L", 2),
         (None, None, 1),
@@ -181,7 +182,7 @@ def test_an_unpaid_receipt_is_left_until_it_is_paid(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    assert FollowUpStore(workspace).receipts() == []
+    assert FollowUps(workspace).receipts() == []
 
 
 def test_a_shipment_records_the_parcel_and_its_carriers_page(
@@ -192,7 +193,7 @@ def test_a_shipment_records_the_parcel_and_its_carriers_page(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    found = FollowUpStore(workspace).require(RECEIPT)
+    found = FollowUps(workspace).require(RECEIPT)
     assert found.shipped_at == shipped
     [parcel] = found.parcels
     assert (parcel.number, parcel.carrier, parcel.url) == (
@@ -212,7 +213,7 @@ def test_a_shipment_learned_of_days_late_skips_the_shipped_message(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    assert FollowUpStore(workspace).require(RECEIPT).message("shipped").skipped == "late"
+    assert FollowUps(workspace).require(RECEIPT).message("shipped").skipped == "late"
 
 
 def test_printify_reports_the_delivery_and_a_tracking_page_etsy_lacks(
@@ -227,7 +228,7 @@ def test_printify_reports_the_delivery_and_a_tracking_page_etsy_lacks(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    found = FollowUpStore(workspace).require(RECEIPT)
+    found = FollowUps(workspace).require(RECEIPT)
     assert found.delivered_at == delivered
     assert found.parcels[0].url == "https://easyordertracking.aftership.com/1Z999AA1"
     assert found.message("delivered") == SentOrSkipped()
@@ -244,7 +245,7 @@ def test_a_parcel_still_on_its_way_is_not_delivered(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    assert FollowUpStore(workspace).require(RECEIPT).delivered_at is None
+    assert FollowUps(workspace).require(RECEIPT).delivered_at is None
 
 
 def test_a_receipt_split_across_printify_orders_is_delivered_when_both_are(
@@ -262,7 +263,7 @@ def test_a_receipt_split_across_printify_orders_is_delivered_when_both_are(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    assert FollowUpStore(workspace).require(RECEIPT).delivered_at is None
+    assert FollowUps(workspace).require(RECEIPT).delivered_at is None
 
 
 def test_the_first_sync_skips_messages_for_orders_long_delivered(
@@ -280,7 +281,7 @@ def test_the_first_sync_skips_messages_for_orders_long_delivered(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    found = FollowUpStore(workspace).require(RECEIPT)
+    found = FollowUps(workspace).require(RECEIPT)
     assert found.message("shipped").skipped == "late"
     assert found.message("delivered").skipped == "late"
     assert reviews.calls == [(ETSY_SHOP, _epoch(NOW - timedelta(days=24)))]
@@ -306,7 +307,7 @@ def test_a_review_is_matched_by_its_transaction(
 
     _sync(workspace, receipts, sources, now=NOW)
 
-    review = FollowUpStore(workspace).require(RECEIPT).review
+    review = FollowUps(workspace).require(RECEIPT).review
     assert review is not None
     assert (review.rating, review.text, review.at) == (5, "Love it", reviewed)
 
@@ -319,7 +320,7 @@ def test_a_cancelled_order_is_marked_once(
     _sync(workspace, receipts, sources, now=NOW)
     _sync(workspace, receipts, sources, now=NOW + timedelta(hours=1))
 
-    assert FollowUpStore(workspace).require(RECEIPT).cancelled_at == NOW
+    assert FollowUps(workspace).require(RECEIPT).cancelled_at == NOW
 
 
 def test_the_watermark_reads_from_an_hour_before_the_last_sync(
@@ -334,7 +335,7 @@ def test_the_watermark_reads_from_an_hour_before_the_last_sync(
 
     _sync(workspace, receipts, sources, now=NOW + timedelta(hours=1))
 
-    assert FollowUpStore(workspace).receipts() == [RECEIPT]
+    assert FollowUps(workspace).receipts() == [RECEIPT]
 
 
 def test_a_failing_step_is_recorded_and_the_others_still_run(
@@ -358,7 +359,7 @@ def test_a_failing_step_is_recorded_and_the_others_still_run(
     state = sync_follow_ups(workspace, sources, now=NOW + timedelta(hours=1))
 
     assert state.error == "Printify orders: Printify is down"
-    review = FollowUpStore(workspace).require(RECEIPT).review
+    review = FollowUps(workspace).require(RECEIPT).review
     assert review is not None
     assert review.rating == 4
     assert sync_state(workspace) == state

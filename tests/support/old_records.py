@@ -10,6 +10,7 @@ import json
 from datetime import datetime
 from typing import Any
 
+from etsy_listings.core.application.conversation_migration import follow_up_file
 from etsy_listings.core.workspace.workspace import Workspace
 
 
@@ -46,7 +47,7 @@ def reply(message_id: str, text: str, at: datetime, **fields: Any) -> dict[str, 
 
 
 def write_follow_up(workspace: Workspace, raw: dict[str, Any]) -> None:
-    path = workspace.follow_up_file(raw["receipt"])
+    path = follow_up_file(workspace, raw["receipt"])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(json.dumps(raw, indent=2).encode() + b"\n")
 

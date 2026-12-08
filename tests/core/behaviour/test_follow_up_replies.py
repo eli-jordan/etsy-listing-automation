@@ -23,12 +23,13 @@ from etsy_listings.core.application.receipts.readings import (
 from etsy_listings.core.application.receipts.vocabularies import NoReplyError
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.conversations import ConversationStore
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Reply, SentOrSkipped, replies
+from etsy_listings.core.follow_ups import FollowUp, Reply, SentOrSkipped, replies
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import AgentThread, order_thread, save_thread
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING
+from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4270000001
 CHECKED_IN = datetime(2026, 12, 3, 10, 0, 30, tzinfo=UTC)
@@ -62,8 +63,8 @@ def workspace(workspace_root: Path) -> Workspace:
 
 
 @pytest.fixture
-def store(workspace: Workspace) -> FollowUpStore:
-    store = FollowUpStore(workspace)
+def store(workspace: Workspace) -> FollowUps:
+    store = FollowUps(workspace)
     store.save(
         FollowUp(
             receipt=RECEIPT,
@@ -98,12 +99,12 @@ def _capture(
 
 
 def _replies(workspace: Workspace) -> list[Reply]:
-    f = FollowUpStore(workspace).require(RECEIPT)
+    f = FollowUps(workspace).require(RECEIPT)
     return replies(f, ConversationStore(workspace).load(RECEIPT))
 
 
 def test_buyer_messages_after_the_check_in_are_recorded_once(
-    workspace: Workspace, store: FollowUpStore
+    workspace: Workspace, store: FollowUps
 ) -> None:
     """Etsy shows minutes, so a reply in the check-in's own minute counts."""
     messages = [
@@ -125,9 +126,7 @@ def test_buyer_messages_after_the_check_in_are_recorded_once(
     ]
 
 
-def test_before_the_check_in_nothing_is_recorded(
-    workspace: Workspace, store: FollowUpStore
-) -> None:
+def test_before_the_check_in_nothing_is_recorded(workspace: Workspace, store: FollowUps) -> None:
     store.update(RECEIPT, lambda f: f.model_copy(update={"messages": {}}))
 
     assert _capture(workspace, [_message("m1", "Hi", NOW)], at=NOW) == []
@@ -137,9 +136,7 @@ def test_a_receipt_not_followed_up_is_none(workspace: Workspace) -> None:
     assert _capture(workspace, [_message("m1", "Hi", NOW)], at=NOW, receipt=1) is None
 
 
-def test_a_later_reply_goes_into_the_same_thread(
-    workspace: Workspace, store: FollowUpStore
-) -> None:
+def test_a_later_reply_goes_into_the_same_thread(workspace: Workspace, store: FollowUps) -> None:
     _capture(workspace, [_message("m1", "Hmm", NOW)], at=NOW)
     threads = ScriptedThreads()
     send_readings(workspace, threads, now=NOW)
@@ -157,7 +154,7 @@ def test_a_later_reply_goes_into_the_same_thread(
 
 
 def test_a_shipped_custom_orders_reply_goes_into_its_design_thread(
-    workspace: Workspace, store: FollowUpStore
+    workspace: Workspace, store: FollowUps
 ) -> None:
     order = CustomPart(
         receipt=RECEIPT,
@@ -180,9 +177,7 @@ def test_a_shipped_custom_orders_reply_goes_into_its_design_thread(
     assert [thread for thread, _ in threads.sent] == ["design-7"]
 
 
-def test_the_sellers_reading_wins_over_the_agents(
-    workspace: Workspace, store: FollowUpStore
-) -> None:
+def test_the_sellers_reading_wins_over_the_agents(workspace: Workspace, store: FollowUps) -> None:
     _capture(workspace, [_message("m1", "Hmm, ok", NOW)], at=NOW)
     threads = ScriptedThreads()
     send_readings(workspace, threads, now=NOW)
@@ -196,12 +191,12 @@ def test_the_sellers_reading_wins_over_the_agents(
     assert (reply.reading, reply.read_by) == ("happy", "seller")
 
 
-def test_reading_without_a_reply_is_refused(workspace: Workspace, store: FollowUpStore) -> None:
+def test_reading_without_a_reply_is_refused(workspace: Workspace, store: FollowUps) -> None:
     with pytest.raises(NoReplyError):
         read_as_seller(workspace, RECEIPT, "follow_up", "happy", message=None, at=NOW)
 
 
-def test_a_message_is_marked_sent_once(workspace: Workspace, store: FollowUpStore) -> None:
+def test_a_message_is_marked_sent_once(workspace: Workspace, store: FollowUps) -> None:
     first = SentOrSkipped(sent_at=NOW, message_id="e1")
     actions.mark_sent(workspace, RECEIPT, "shipped", first)
     later = SentOrSkipped(sent_at=NOW + timedelta(hours=1), message_id="e2")
@@ -211,7 +206,7 @@ def test_a_message_is_marked_sent_once(workspace: Workspace, store: FollowUpStor
 
 
 def test_a_skip_can_be_undone_but_a_sent_message_cant_be_skipped(
-    workspace: Workspace, store: FollowUpStore
+    workspace: Workspace, store: FollowUps
 ) -> None:
     actions.skip(workspace, RECEIPT, "review-request")
     assert store.require(RECEIPT).message("review-request").skipped == "seller"
@@ -224,7 +219,7 @@ def test_a_skip_can_be_undone_but_a_sent_message_cant_be_skipped(
 
 
 def test_undoing_leaves_a_message_skipped_as_too_late(
-    workspace: Workspace, store: FollowUpStore
+    workspace: Workspace, store: FollowUps
 ) -> None:
     store.update(RECEIPT, lambda f: f.with_message("shipped", SentOrSkipped(skipped="late")))
 

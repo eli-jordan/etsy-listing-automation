@@ -11,13 +11,14 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.follow_ups import actions
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Review, SentOrSkipped
+from etsy_listings.core.follow_ups import FollowUp, Review, SentOrSkipped
 from etsy_listings.core.orders import CustomPart, OrderStore, ReceiptFields, Variant, transitions
 from etsy_listings.core.orders.events import FollowUpFact
 from etsy_listings.core.orders.model import Parcel
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING
+from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4270000001
 ORDERED = datetime(2026, 11, 20, 9, 0, tzinfo=UTC)
@@ -41,8 +42,8 @@ def _facts(workspace: Workspace) -> list[tuple[str, datetime, str, str | None]]:
     return found
 
 
-def _regular(workspace: Workspace, **fields: object) -> FollowUpStore:
-    store = FollowUpStore(workspace)
+def _regular(workspace: Workspace, **fields: object) -> FollowUps:
+    store = FollowUps(workspace)
     store.save(FollowUp(receipt=RECEIPT, ordered_at=ORDERED, buyer_first_name="Sam", **fields))
     return store
 
@@ -98,7 +99,7 @@ def test_a_custom_order_logs_only_what_its_own_log_lacks(workspace: Workspace) -
     transitions.intake(orders, custom, at=ORDERED, fields=fields)
     shared = {"shipped_at": _at(2), "delivered_at": _at(5), "cancelled_at": _at(6)}
     review = Review(rating=5, at=_at(9))
-    FollowUpStore(workspace).update(
+    FollowUps(workspace).update(
         RECEIPT, lambda f: f.model_copy(update={**shared, "review": review})
     )
 

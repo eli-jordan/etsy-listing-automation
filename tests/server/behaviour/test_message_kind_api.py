@@ -12,13 +12,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.conversations import ConversationStore, Message
-from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.orders import Order, OrderStore, ReceiptFields
 from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, ReplyTurn
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import set_follow_up_message
+from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4270000001
 NOW = datetime.now(UTC)
@@ -91,7 +91,7 @@ def test_the_sellers_answer_moves_the_order_and_not_right_offers_the_rest(
 
     assert client.post(path, json={"kind": "delivered"}).status_code == 204
 
-    assert FollowUpStore(workspace).require(RECEIPT).message("delivered").sent_at is not None
+    assert FollowUps(workspace).require(RECEIPT).message("delivered").sent_at is not None
     row = client.get(f"/api/follow-ups/{RECEIPT}").json()
     assert row["asking"] is None
     [entry] = [e for e in row["entries"] if e["id"] == "s1"]

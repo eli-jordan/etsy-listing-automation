@@ -15,6 +15,7 @@ import pytest
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.application.backup_run import BackupRunner
+from etsy_listings.core.application.conversation_migration import follow_up_file
 from etsy_listings.core.application.orders.retention import (
     CLOSE_UNREPORTED_AFTER,
     KEEP_FOR,
@@ -335,7 +336,7 @@ def test_the_orders_migration_copies_of_a_cleared_order_go_too(
     (ADR-0070); the live ``order.json`` stays, so only its copy goes, not its backups."""
     folder = workspace.migrations_dir() / "orders-20261208T120000Z"
     copies = []
-    for original in (workspace.order_file(RECEIPT), workspace.follow_up_file(RECEIPT)):
+    for original in (workspace.order_file(RECEIPT), follow_up_file(workspace, RECEIPT)):
         copy = folder / original.relative_to(workspace.root)
         copy.parent.mkdir(parents=True, exist_ok=True)
         copy.write_text("Biscuit, my late dog", encoding="utf-8")

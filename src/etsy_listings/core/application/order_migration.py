@@ -20,7 +20,9 @@ from pydantic import ValidationError
 from etsy_listings.core.application import conversation_migration
 from etsy_listings.core.application.conversation_migration import (
     copy_before_change,
+    follow_up_file,
     follow_up_files,
+    follow_ups_dir,
 )
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp
@@ -164,7 +166,7 @@ class _Plan:
 
 def _plan(workspace: Workspace, receipt: int) -> _Plan:
     order_path = workspace.order_file(receipt)
-    follow_up_path = workspace.follow_up_file(receipt)
+    follow_up_path = follow_up_file(workspace, receipt)
     raw_order = _read(workspace, order_path)
     raw_follow_up = _read(workspace, follow_up_path)
     merged = _start(workspace, receipt, raw_order, order_path)
@@ -272,7 +274,7 @@ def _changed_files(workspace: Workspace, plan: _Plan) -> Iterator[Path]:
     if (events := workspace.order_events_file(plan.receipt)).is_file():
         yield events
     if plan.follow_up_existed:
-        yield workspace.follow_up_file(plan.receipt)
+        yield follow_up_file(workspace, plan.receipt)
 
 
 def _write(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
@@ -281,7 +283,7 @@ def _write(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
     backup = copy_before_change(workspace, "orders", changing, now)
     for plan in plans:
         _apply(workspace, plan)
-    _remove_empty(workspace.follow_ups_dir())
+    _remove_empty(follow_ups_dir(workspace))
     return backup
 
 
@@ -297,7 +299,7 @@ def _apply(workspace: Workspace, plan: _Plan) -> None:
         write_json_atomic(path, plan.order.model_dump(mode="json", by_alias=True))
         if plan.thread is not None and order_thread(workspace, plan.receipt) is None:
             save_order_thread(workspace, plan.receipt, plan.thread)
-        workspace.follow_up_file(plan.receipt).unlink(missing_ok=True)
+        follow_up_file(workspace, plan.receipt).unlink(missing_ok=True)
 
 
 def _remove_empty(folder: Path) -> None:
@@ -311,4 +313,24 @@ def _count(summary: Summary, workspace: Workspace, plan: _Plan) -> None:
     order = workspace.order_file(plan.receipt).relative_to(root).as_posix()
     (summary.changed if plan.order_existed else summary.created).append(order)
     if plan.follow_up_existed:
-        summary.removed.append(workspace.follow_up_file(plan.receipt).relative_to(root).as_posix())
+        summary.removed.append(follow_up_file(workspace, plan.receipt).relative_to(root).as_posix())
+
+
+def migration_copies(workspace: Workspace, receipt: int) -> list[tuple[Path, Path]]:
+    """Each copy the conversations and orders migrations kept of this receipt's files
+    (ADR-0069, ADR-0070), with the file it copied."""
+    originals = (
+        workspace.order_file(receipt),
+        workspace.order_events_file(receipt),
+        follow_up_file(workspace, receipt),
+        workspace.conversation_file(receipt),
+    )
+    migrations = workspace.migrations_dir()
+    folders = sorted([*migrations.glob("conversations-*"), *migrations.glob("orders-*")])
+    return [
+        (source, copy)
+        for source in originals
+        for folder in folders
+        if (copy := folder / source.relative_to(workspace.root)).is_file()
+        and copy.resolve().is_relative_to(migrations)
+    ]

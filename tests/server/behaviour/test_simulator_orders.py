@@ -19,13 +19,13 @@ from etsy_listings.core.application.simulator.clients import (
     simulator_clients,
 )
 from etsy_listings.core.clients.printify.orders import Order, OrderLineItem, OrderMetadata
-from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.orders import OrderStore, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.simulator import SimulatorMode
 
 from tests.support.builders import FIXTURE_LISTING, set_shop_id
+from tests.support.follow_ups import FollowUps
 from tests.support.simulator import STOCK_LISTING, deployed_custom_listing, deployed_stock_listing
 
 BASE = "http://localhost:8100"
@@ -97,7 +97,7 @@ def test_a_stock_order_is_driven_from_purchase_to_review(
     client: TestClient, workspace: Workspace
 ) -> None:
     receipt = _buy(client, STOCK_LISTING)
-    store = FollowUpStore(workspace)
+    store = FollowUps(workspace)
 
     shown = _controls(client, receipt)
     assert shown["custom"] is False

@@ -21,7 +21,6 @@ from etsy_listings.core.application.receipts.readings import (
 from etsy_listings.core.application.receipts.reports import SentReport, record_captured, record_sent
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.conversations import ConversationStore
-from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.orders import (
     CustomPart,
     Order,
@@ -38,6 +37,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, set_follow_up_message
+from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4269902218
 ORDERED = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
@@ -192,11 +192,11 @@ def test_not_right_on_a_check_in_unmarks_it_and_tags_the_message_again(
     _delivered(workspace)
     report = SentReport(receipt=RECEIPT, message_id="s1", kind=None, text=CHECK_IN, at=NOW)
     record_sent(workspace, report, now=NOW)
-    assert FollowUpStore(workspace).require(RECEIPT).message("delivered").sent_at is not None
+    assert FollowUps(workspace).require(RECEIPT).message("delivered").sent_at is not None
 
     readings.read_as_seller(workspace, RECEIPT, "sent", "own_words", message="s1", at=NOW)
 
-    assert FollowUpStore(workspace).require(RECEIPT).message("delivered").sent_at is None
+    assert FollowUps(workspace).require(RECEIPT).message("delivered").sent_at is None
     conversation = ConversationStore(workspace).load(RECEIPT)
     message = conversation.message("s1")
     assert message is not None

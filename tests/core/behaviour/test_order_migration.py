@@ -11,13 +11,13 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application import order_migration
+from etsy_listings.core.application.conversation_migration import follow_up_file, follow_ups_dir
 from etsy_listings.core.application.order_migration import (
     ConversationsFirstError,
     UnmigratedOrdersError,
     migrate,
     refuse_unmigrated,
 )
-from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders import OrderStore, Parcel
 from etsy_listings.core.orders.events import FollowUpFact
@@ -25,6 +25,7 @@ from etsy_listings.core.orders.runs import AgentThread, order_thread
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import old_records as old
+from tests.support.follow_ups import FollowUps
 
 REGULAR = 4270000001
 BEFORE_SHIPPING = 4270000002
@@ -119,7 +120,7 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
 
     assert summary.receipts == [REGULAR, BEFORE_SHIPPING, SHIPPED, CANCELLED]
     assert summary.kept == []
-    assert not list(workspace.follow_ups_dir().glob("*.json"))
+    assert not list(follow_ups_dir(workspace).glob("*.json"))
 
     regular = _written(workspace, REGULAR)
     assert (regular["schema"], regular["custom"]) == (2, None)
@@ -226,7 +227,7 @@ def test_the_stores_read_the_migrated_orders(workspace: Workspace) -> None:
 
     orders = OrderStore(workspace)
     assert [o.receipt for o in orders.all_custom()] == [BEFORE_SHIPPING, SHIPPED, CANCELLED]
-    follow_ups = FollowUpStore(workspace)
+    follow_ups = FollowUps(workspace)
     assert follow_ups.receipts() == [REGULAR, BEFORE_SHIPPING, SHIPPED, CANCELLED]
     assert follow_ups.require(REGULAR).message("shipped").message_id == "e1"
 
@@ -262,17 +263,17 @@ def test_a_run_cut_short_after_the_order_was_written_finishes_the_follow_up(
     workspace: Workspace,
 ) -> None:
     _old_workspace(workspace)
-    follow_up = workspace.follow_up_file(SHIPPED).read_bytes()
+    follow_up = follow_up_file(workspace, SHIPPED).read_bytes()
     migrate(workspace, dry_run=False, now=NOW)
     merged = _written(workspace, SHIPPED)
-    workspace.follow_ups_dir().mkdir()
-    workspace.follow_up_file(SHIPPED).write_bytes(follow_up)
+    follow_ups_dir(workspace).mkdir()
+    follow_up_file(workspace, SHIPPED).write_bytes(follow_up)
 
     again = migrate(workspace, dry_run=False, now=NOW + timedelta(hours=1))
 
     assert again.receipts == [SHIPPED]
     assert _written(workspace, SHIPPED) == merged
-    assert not workspace.follow_up_file(SHIPPED).exists()
+    assert not follow_up_file(workspace, SHIPPED).exists()
 
 
 def test_a_dry_run_writes_nothing(workspace: Workspace) -> None:
@@ -299,8 +300,8 @@ def test_a_file_that_does_not_convert_is_kept_with_the_reason(workspace: Workspa
         f"orders/{SHIPPED}/order.json",
         "follow-ups/4270000009.json",
     ]
-    assert workspace.follow_up_file(4270000009).is_file()
-    assert workspace.follow_up_file(SHIPPED).is_file()
+    assert follow_up_file(workspace, 4270000009).is_file()
+    assert follow_up_file(workspace, SHIPPED).is_file()
     with pytest.raises(UnmigratedOrdersError):
         refuse_unmigrated(workspace)
 
@@ -326,4 +327,4 @@ def test_conversations_are_migrated_first(workspace: Workspace) -> None:
 
     with pytest.raises(ConversationsFirstError, match="etsy-listings migrate conversations"):
         migrate(workspace, dry_run=False, now=NOW)
-    assert workspace.follow_up_file(REGULAR).is_file()
+    assert follow_up_file(workspace, REGULAR).is_file()

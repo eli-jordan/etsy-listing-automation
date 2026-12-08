@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Final
 
 from etsy_listings.core.application.backup_rewrites import BackupRewrites
+from etsy_listings.core.application.order_migration import migration_copies
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.conversations.store import ConversationStore
@@ -142,7 +143,7 @@ def _clear(
 
 def _clear_conversation(workspace: Workspace, receipt: int, now: datetime) -> None:
     store = ConversationStore(workspace)
-    copies = workspace.migration_copies(receipt)
+    copies = migration_copies(workspace, receipt)
     with store.lock(receipt):
         entries = store.load(receipt).entries
         # The live order.json stays, so its snapshots stay too; only the migration's copy goes.

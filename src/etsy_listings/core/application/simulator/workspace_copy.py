@@ -16,6 +16,7 @@ from typing import Final
 import yaml
 from pydantic import BaseModel
 
+from etsy_listings.core.application.conversation_migration import OLD_FOLLOW_UPS_DIR
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -26,7 +27,7 @@ LEFT_OUT: Final = frozenset(
         layout.STATE_DIR,
         layout.AUTH_DIR,
         layout.ORDERS_DIR,
-        layout.FOLLOW_UPS_DIR,
+        OLD_FOLLOW_UPS_DIR,
         layout.CONVERSATIONS_DIR,
         layout.SIMULATOR_DIR,
         ".git",

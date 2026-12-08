@@ -62,10 +62,6 @@ ORDERS_DIR = "orders"
 """ADR-0063: one folder per custom order, ``orders/<receipt_id>/``. Workspace data,
 not cache: an order is the seller's real state and lasts days."""
 
-FOLLOW_UPS_DIR = "follow-ups"
-"""One ``<receipt_id>.json`` per Etsy order the app follows up after shipping: every order,
-stock or custom. Workspace data: the record of what each buyer was sent."""
-
 CONVERSATIONS_DIR = "conversations"
 """ADR-0069: one append-only ``<receipt_id>.jsonl`` per Etsy receipt the app has heard the
 buyer's conversation of, custom or regular: each Etsy message once, each send the app recorded

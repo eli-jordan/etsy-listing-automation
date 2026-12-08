@@ -22,7 +22,7 @@ from etsy_listings.core.conversations import (
     Message,
     Sent,
 )
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Item, Parcel
+from etsy_listings.core.follow_ups import FollowUp, Item, Parcel
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
@@ -35,6 +35,7 @@ from etsy_listings.core.orders import (
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.follow_ups import FollowUps
 
 DESIGN_ASSETS = Path(__file__).resolve().parents[2] / "src/ui/design/assets"
 TEMPLATE = "flat-lay-01"
@@ -64,7 +65,7 @@ def seed_regular_order(workspace: Workspace, *, at: datetime) -> dict[str, bytes
     custom orders would act on it if it read it as one. Its folder's files as written: its
     ``order.json`` and the log of its facts (ADR-0070)."""
     long_ago = at - timedelta(days=365)
-    FollowUpStore(workspace).save(
+    FollowUps(workspace).save(
         FollowUp(
             receipt=REGULAR_ORDER,
             ordered_at=long_ago,

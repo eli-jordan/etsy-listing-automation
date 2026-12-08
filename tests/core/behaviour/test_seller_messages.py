@@ -25,7 +25,7 @@ from etsy_listings.core.application.receipts.sent import OWN_WORDS, Placed
 from etsy_listings.core.config.custom_designs import as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import as_follow_up_kind
 from etsy_listings.core.conversations import Conversation, ConversationStore
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, SentOrSkipped
+from etsy_listings.core.follow_ups import FollowUp, SentOrSkipped
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
@@ -40,6 +40,7 @@ from etsy_listings.core.orders.model import new_event
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -164,7 +165,7 @@ def _shipped_order(workspace: Workspace, **fields: object) -> None:
 
 
 def _follow_up(workspace: Workspace, **fields: object) -> None:
-    FollowUpStore(workspace).save(
+    FollowUps(workspace).save(
         FollowUp(
             receipt=RECEIPT,
             ordered_at=ORDERED,
@@ -223,7 +224,7 @@ STAGES: dict[str, Stage] = {
 
 def _draft(workspace: Workspace, kind: PanelKind) -> str:
     if (follow_up := as_follow_up_kind(kind)) is not None:
-        f = FollowUpStore(workspace).require(RECEIPT)
+        f = FollowUps(workspace).require(RECEIPT)
         settings = workspace.capture_settings().follow_ups
         return follow_up_messages.draft(workspace, f, follow_up, settings)
     custom = as_buyer_message_kind(kind)
@@ -401,7 +402,7 @@ def test_a_follow_up_is_marked_sent_at_the_time_etsy_shows(workspace: Workspace,
     else:
         _capture(workspace, ("e1", "seller", words))
 
-    shipped = FollowUpStore(workspace).require(RECEIPT).message("shipped")
+    shipped = FollowUps(workspace).require(RECEIPT).message("shipped")
     assert (shipped.sent_at, shipped.message_id) == (NOW, "e1")
 
 
@@ -446,9 +447,9 @@ def test_a_send_marked_by_hand_is_not_applied_when_it_is_read(workspace: Workspa
     _regular_shipped(workspace)
     words = _draft(workspace, "shipped")
     actions.mark_sent_by_hand(workspace, RECEIPT, "shipped", text=words, at=NOW)
-    marked = FollowUpStore(workspace).require(RECEIPT).message("shipped")
+    marked = FollowUps(workspace).require(RECEIPT).message("shipped")
 
     _capture(workspace, ("e1", "seller", words))
 
-    assert FollowUpStore(workspace).require(RECEIPT).message("shipped") == marked
+    assert FollowUps(workspace).require(RECEIPT).message("shipped") == marked
     assert len(ConversationStore(workspace).load(RECEIPT).sends()) == 1

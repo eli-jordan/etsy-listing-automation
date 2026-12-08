@@ -33,8 +33,14 @@ from etsy_listings.core.config.follow_ups import (
     FollowUpKind,
 )
 from etsy_listings.core.engine.status import remote_ids
-from etsy_listings.core.follow_ups.model import FollowUp, Item, Parcel, Review, SentOrSkipped
-from etsy_listings.core.follow_ups.store import FollowUpStore
+from etsy_listings.core.follow_ups.model import (
+    FollowUp,
+    Item,
+    Parcel,
+    Review,
+    SentOrSkipped,
+    on_follow_up,
+)
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders.presentation import printify_order_url
 from etsy_listings.core.orders.store import OrderStore
@@ -75,7 +81,7 @@ def sync_follow_ups(workspace: Workspace, sources: SyncSources, *, now: datetime
     shop_id = workspace.defaults.etsy.shop_id
     if shop_id is None:
         return _record(workspace, state, now, ["No Etsy shop is set up yet."])
-    store = FollowUpStore(workspace)
+    store = OrderStore(workspace)
     errors: list[str] = []
     _step(errors, "Printify orders", lambda: _sync_printify(workspace, store, sources.orders, now))
     _step(errors, "Etsy reviews", lambda: _reviews(store, sources.reviews, shop_id, now))
@@ -101,19 +107,23 @@ def _record(workspace: Workspace, state: SyncState, now: datetime, errors: list[
     return recorded
 
 
+def _follow_ups(store: OrderStore) -> list[FollowUp]:
+    return [FollowUp.of(order) for order in store.all()]
+
+
 # ---------------------------------------------------------------------------
 # Receipts
 
 
 def record_receipt(
-    store: FollowUpStore, receipt: Receipt, *, listings: dict[int, str], now: datetime
+    store: OrderStore, receipt: Receipt, *, listings: dict[int, str], now: datetime
 ) -> None:
     """The receipt's own facts on its order, made when there is none. Written only when they
     change, so reading a receipt twice writes nothing."""
     store.upsert(
         receipt.receipt_id,
-        create=partial(_new, receipt, now),
-        change=partial(_from_receipt, receipt=receipt, now=now, listings=listings),
+        create=lambda: _new(receipt, now).onto(None),
+        change=on_follow_up(partial(_from_receipt, receipt=receipt, now=now, listings=listings)),
     )
 
 
@@ -128,7 +138,7 @@ def listing_names_by_id(workspace: Workspace) -> dict[int, str]:
 
 
 def _listing_images(
-    store: FollowUpStore,
+    store: OrderStore,
     client_for: Callable[[Workspace], EtsyMarketClient | None],
     previous: dict[int, str],
 ) -> dict[int, str]:
@@ -230,11 +240,11 @@ def _epoch(stamp: int | None) -> datetime | None:
 
 
 def _sync_printify(
-    workspace: Workspace, store: FollowUpStore, orders: PrintifyOrderClient, now: datetime
+    workspace: Workspace, store: OrderStore, orders: PrintifyOrderClient, now: datetime
 ) -> None:
     waiting = [
         f
-        for f in store.all()
+        for f in _follow_ups(store)
         if f.delivered_at is None
         and f.cancelled_at is None
         and (f.shipped_at is None or now - f.shipped_at <= DELIVERY_WAIT)
@@ -249,7 +259,7 @@ def _sync_printify(
 
 
 def _update_from_printify(
-    store: FollowUpStore, f: FollowUp, orders: list[PrintifyOrder], *, now: datetime
+    store: OrderStore, f: FollowUp, orders: list[PrintifyOrder], *, now: datetime
 ) -> None:
     if f.shipped_at is not None:
         if orders:
@@ -263,12 +273,10 @@ def _update_from_printify(
         )
 
 
-def _delivery(
-    store: FollowUpStore, receipt: int, orders: list[PrintifyOrder], now: datetime
-) -> None:
-    found = store.update(receipt, partial(_delivered, orders=orders, now=now))
+def _delivery(store: OrderStore, receipt: int, orders: list[PrintifyOrder], now: datetime) -> None:
+    found = store.update(receipt, on_follow_up(partial(_delivered, orders=orders, now=now)))
     if found.delivered_at is not None:
-        close_delivered(OrderStore(store.workspace), receipt, at=now)
+        close_delivered(store, receipt, at=now)
 
 
 def _by_receipt(orders: Iterable[PrintifyOrder]) -> dict[int, list[PrintifyOrder]]:
@@ -304,8 +312,8 @@ def _with_printify_urls(parcels: list[Parcel], orders: list[PrintifyOrder]) -> l
 # Reviews
 
 
-def _reviews(store: FollowUpStore, reviews: EtsyReviewClient, shop_id: int, now: datetime) -> None:
-    open_ = [f for f in store.all() if _may_review(f, now)]
+def _reviews(store: OrderStore, reviews: EtsyReviewClient, shop_id: int, now: datetime) -> None:
+    open_ = [f for f in _follow_ups(store) if _may_review(f, now)]
     if not open_:
         return
     since = int(min(f.ordered_at for f in open_).timestamp())
@@ -313,7 +321,7 @@ def _reviews(store: FollowUpStore, reviews: EtsyReviewClient, shop_id: int, now:
     for f in open_:
         found = next((by_transaction[t] for t in f.transaction_ids if t in by_transaction), None)
         if found is not None:
-            store.update(f.receipt, partial(_reviewed, review=found, now=now))
+            store.update(f.receipt, on_follow_up(partial(_reviewed, review=found, now=now)))
 
 
 def _may_review(f: FollowUp, now: datetime) -> bool:

@@ -13,7 +13,6 @@ from etsy_listings.core.config.settings import Settings
 from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.model import FollowUp
-from etsy_listings.core.follow_ups.store import follow_up_of
 from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart, Order, Status
 from etsy_listings.core.orders.presentation import Group, Presentation, Tone, present
 from etsy_listings.core.orders.store import OrderStore
@@ -101,7 +100,7 @@ def load_all(workspace: Workspace) -> list[Receipt]:
 
 def _receipt(order: Order, conversations: ConversationStore) -> Receipt:
     return Receipt(
-        order.receipt, order.custom, follow_up_of(order), conversations.load(order.receipt)
+        order.receipt, order.custom, FollowUp.of(order), conversations.load(order.receipt)
     )
 
 

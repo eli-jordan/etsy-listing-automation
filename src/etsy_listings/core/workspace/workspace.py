@@ -436,12 +436,6 @@ class Workspace:
             return []
         return sorted(int(p.name) for p in parent.iterdir() if p.is_dir() and p.name.isdigit())
 
-    def follow_ups_dir(self) -> Path:
-        return self.root / layout.FOLLOW_UPS_DIR
-
-    def follow_up_file(self, receipt: int | str) -> Path:
-        return self.follow_ups_dir() / f"{_segment(str(receipt))}.json"
-
     def conversations_dir(self) -> Path:
         return self.root / layout.CONVERSATIONS_DIR
 
@@ -450,29 +444,6 @@ class Workspace:
 
     def migrations_dir(self) -> Path:
         return self.root / layout.STATE_DIR / layout.MIGRATIONS_DIR
-
-    def migration_copies(self, receipt: int) -> list[tuple[Path, Path]]:
-        """Each copy the conversations and orders migrations kept of this receipt's files
-        (ADR-0069, ADR-0070), with the file it copied."""
-        originals = (
-            self.order_file(receipt),
-            self.order_events_file(receipt),
-            self.follow_up_file(receipt),
-            self.conversation_file(receipt),
-        )
-        folders = sorted(
-            [
-                *self.migrations_dir().glob("conversations-*"),
-                *self.migrations_dir().glob("orders-*"),
-            ]
-        )
-        return [
-            (source, copy)
-            for source in originals
-            for folder in folders
-            if (copy := folder / source.relative_to(self.root)).is_file()
-            and copy.resolve().is_relative_to(self.migrations_dir())
-        ]
 
     def follow_ups_sync_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.FOLLOW_UPS_SYNC_FILE

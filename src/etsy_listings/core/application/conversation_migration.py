@@ -44,6 +44,11 @@ from etsy_listings.core.workspace import jsonl
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
+OLD_FOLLOW_UPS_DIR: Final = "follow-ups"
+"""Where a workspace kept before ADR-0070 held one ``<receipt>.json`` per order it followed up.
+Only the migrations and the startup refusal look here: ``migrate orders`` moves each file into
+its order."""
+
 logger = logging.getLogger(__name__)
 
 COMMAND: Final = "etsy-listings migrate conversations"
@@ -121,10 +126,18 @@ def _receipts(workspace: Workspace) -> list[int]:
     return sorted(set(workspace.order_receipts()) | set(follow_up_files(workspace)))
 
 
+def follow_ups_dir(workspace: Workspace) -> Path:
+    return workspace.root / OLD_FOLLOW_UPS_DIR
+
+
+def follow_up_file(workspace: Workspace, receipt: int) -> Path:
+    return follow_ups_dir(workspace) / f"{receipt}.json"
+
+
 def follow_up_files(workspace: Workspace) -> list[int]:
     """The receipts with a ``follow-ups/<receipt>.json``, which only a workspace kept before
     ADR-0070 has: ``etsy-listings migrate orders`` moves each into its order."""
-    parent = workspace.follow_ups_dir()
+    parent = follow_ups_dir(workspace)
     if not parent.is_dir():
         return []
     return sorted(int(p.stem) for p in parent.glob("*.json") if p.is_file() and p.stem.isdigit())
@@ -151,7 +164,7 @@ def _old_events(workspace: Workspace, receipt: int) -> bool:
 
 def _read_follow_up(workspace: Workspace, receipt: int) -> _Raw | None:
     try:
-        raw = json.loads(read_bytes_retrying(workspace.follow_up_file(receipt)))
+        raw = json.loads(read_bytes_retrying(follow_up_file(workspace, receipt)))
     except FileNotFoundError:
         return None
     return cast(_Raw, raw) if isinstance(raw, dict) else None
@@ -489,7 +502,7 @@ def _changed_files(workspace: Workspace, plan: _Plan) -> Iterator[Path]:
     if plan.events is not None:
         yield workspace.order_events_file(plan.receipt)
     if plan.follow_up is not None:
-        yield workspace.follow_up_file(plan.receipt)
+        yield follow_up_file(workspace, plan.receipt)
 
 
 def _back_up(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
@@ -536,7 +549,7 @@ def _apply(workspace: Workspace, plan: _Plan) -> None:
             )
         if plan.follow_up is not None:
             write_json_atomic(
-                workspace.follow_up_file(receipt),
+                follow_up_file(workspace, receipt),
                 plan.follow_up.model_dump(mode="json", by_alias=True),
             )
 

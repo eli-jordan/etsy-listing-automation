@@ -12,16 +12,14 @@ from etsy_listings.core.follow_ups.model import (
     Review,
     SentOrSkipped,
     SkipReason,
+    on_follow_up,
 )
 from etsy_listings.core.follow_ups.progress import Group, Progress, Step, due_message, progress
 from etsy_listings.core.follow_ups.replies import Reply, replies
-from etsy_listings.core.follow_ups.store import FollowUpNotFoundError, FollowUpStore
 
 __all__ = [
     "SCHEMA",
     "FollowUp",
-    "FollowUpNotFoundError",
-    "FollowUpStore",
     "Group",
     "Item",
     "Parcel",
@@ -34,6 +32,7 @@ __all__ = [
     "SkipReason",
     "Step",
     "due_message",
+    "on_follow_up",
     "progress",
     "replies",
 ]

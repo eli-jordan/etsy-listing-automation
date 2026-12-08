@@ -2,12 +2,13 @@
 (``core/batches/records.py``): a pydantic snapshot with a schema version,
 written atomically under a per-order lock, beside an append-only event log.
 
-Every paid receipt has an order. ``load``, ``require``, ``all`` and ``save`` read and write
-the whole order. ``load_custom``, ``require_custom``, ``all_custom``, ``update_custom``,
-``create_custom`` and ``commit_custom`` read and write a custom order's ``custom`` part, so a
-regular order is never among them. Both write under the order's one lock. A custom-part write
-can carry ``shared`` updates to the order's own fields (its parcels, ``shipped_at``, Printify's
-ids), so a transition writes both at once (plan P2).
+Every paid receipt has an order. ``load``, ``require``, ``all``, ``save``, ``update`` and
+``upsert`` read and write the whole order; the follow-ups read it as ``FollowUp.of``.
+``load_custom``, ``require_custom``, ``all_custom``, ``update_custom``, ``create_custom`` and
+``commit_custom`` read and write a custom order's ``custom`` part, so a regular order is never
+among them. Both write under the order's one lock. A custom-part write can carry ``shared``
+updates to the order's own fields (its parcels, ``shipped_at``, Printify's ids), so a
+transition writes both at once (plan P2).
 
 The lock is per process, like the batch stores' and ``core/workspace/locks.py``'s:
 the UI server is the only writer (ADR-0065), so it does not reach the CLI.
@@ -38,8 +39,8 @@ _LOCKS: dict[str, threading.RLock] = {}
 
 
 class OrderNotFoundError(MissingError):
-    def __init__(self, receipt: int) -> None:
-        super().__init__(f"no custom order {receipt}")
+    def __init__(self, receipt: int, *, custom: bool = True) -> None:
+        super().__init__(f"no custom order {receipt}" if custom else f"no order {receipt}")
         self.receipt = receipt
 
 
@@ -178,8 +179,32 @@ class OrderStore:
     def require(self, receipt: int) -> Order:
         order = self.load(receipt)
         if order is None:
-            raise OrderNotFoundError(receipt)
+            raise OrderNotFoundError(receipt, custom=False)
         return order
+
+    def update(self, receipt: int, change: Callable[[Order], Order]) -> Order:
+        """The order rewritten with ``change`` applied, written only when it differs."""
+        with self.lock(receipt):
+            before = self.require(receipt)
+            after = change(before)
+            if after != before:
+                self.save(after)
+            return after
+
+    def upsert(
+        self, receipt: int, create: Callable[[], Order], change: Callable[[Order], Order]
+    ) -> Order:
+        """``change`` applied to the order, or to ``create()`` when there is none; written only
+        when it differs, so a sync that learns nothing new writes nothing. An order that is
+        there but doesn't read is refused, never written over."""
+        with self.lock(receipt):
+            before = self.load(receipt)
+            if before is None and self._workspace.order_file(receipt).exists():
+                raise UnreadableOrderError(receipt)
+            after = change(before if before is not None else create())
+            if after != before:
+                self.save(after)
+            return after
 
     def save(self, order: Order) -> None:
         """Write the whole order, and log each fact (``facts``) the write makes true. The caller

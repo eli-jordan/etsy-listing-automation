@@ -34,7 +34,7 @@ from etsy_listings.core.config.follow_ups import (
     FollowUpKind,
 )
 from etsy_listings.core.conversations.model import ReadBy
-from etsy_listings.core.follow_ups.model import Reading
+from etsy_listings.core.follow_ups.model import FollowUp, Reading
 from etsy_listings.core.follow_ups.progress import (
     Group,
     ReplyAction,
@@ -42,9 +42,8 @@ from etsy_listings.core.follow_ups.progress import (
     StepSkip,
     StepState,
 )
-from etsy_listings.core.follow_ups.store import FollowUpNotFoundError, FollowUpStore
 from etsy_listings.core.orders.presentation import Tone
-from etsy_listings.core.orders.store import OrderStore
+from etsy_listings.core.orders.store import OrderNotFoundError, OrderStore
 from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -296,7 +295,7 @@ def mark_sent(request: Request, receipt: int, body: FollowUpKindBody) -> FollowU
     """**Mark as sent**: the seller sent it some other way than through the extension. The
     timeline keeps the message as drafted now, until the extension reads it on Etsy."""
     workspace = app_state.workspace(request)
-    f = FollowUpStore(workspace).require(receipt)
+    f = FollowUp.of(OrderStore(workspace).require(receipt))
     text = draft(workspace, f, body.kind, workspace.capture_settings().follow_ups)
     actions.mark_sent_by_hand(workspace, receipt, body.kind, text=text, at=_now())
     return _detail(request, receipt)
@@ -350,7 +349,7 @@ def _detail(request: Request, receipt: int) -> FollowUpRow:
     workspace = app_state.workspace(request)
     found = receipts.load(workspace, receipt)
     if found is None:
-        raise FollowUpNotFoundError(receipt)
+        raise OrderNotFoundError(receipt, custom=False)
     shown = view(
         workspace,
         found.follow_up,

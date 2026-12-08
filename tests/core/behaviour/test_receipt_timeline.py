@@ -25,7 +25,7 @@ from etsy_listings.core.application.receipts.stages import (
 from etsy_listings.core.application.receipts.timeline import REDACTED, receipt_timeline
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.conversations import ConversationStore, FollowUpRead, Message
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, Review, SentOrSkipped
+from etsy_listings.core.follow_ups import FollowUp, ReplyTurn, Review, SentOrSkipped
 from etsy_listings.core.follow_ups.model import Parcel
 from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders import (
@@ -44,6 +44,7 @@ from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing, set_follow_up_message
+from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -109,7 +110,7 @@ def _follow_up(workspace: Workspace, **fields: object) -> FollowUp:
         delivered_at=NOW - timedelta(days=3),
         **fields,
     )
-    FollowUpStore(workspace).save(found)
+    FollowUps(workspace).save(found)
     return found
 
 
@@ -178,7 +179,7 @@ def test_an_undated_opening_message_stays_before_the_dated_check_in(workspace: W
         ("buyer_message", "Thanks!", None),
         ("seller_message", "Did it arrive?", "Check-in"),
     ]
-    assert not FollowUpStore(workspace).require(RECEIPT).replies
+    assert not FollowUps(workspace).require(RECEIPT).replies
 
 
 def test_a_late_capture_inserts_older_messages_and_keeps_the_etsy_sequence(
@@ -221,7 +222,7 @@ def test_backfill_repairs_a_reply_assigned_to_the_wrong_side_of_the_check_in(
 
     assert result is not None
     assert result.history_verified is True
-    follow_up = FollowUpStore(workspace).require(RECEIPT)
+    follow_up = FollowUps(workspace).require(RECEIPT)
     assert [turn.message_id for turn in follow_up.replies] == ["late"]
     assert follow_up.handled_at is None
 
@@ -255,7 +256,7 @@ def test_a_backfilled_check_in_reply_does_not_replace_the_latest_reply(
     reports.record_captured(workspace, RECEIPT, [check_in, late], at=NOW)
     reports.record_captured(workspace, RECEIPT, [check_in, early, late], at=NOW)
 
-    follow_up = FollowUpStore(workspace).require(RECEIPT)
+    follow_up = FollowUps(workspace).require(RECEIPT)
     conversation = ConversationStore(workspace).load(RECEIPT)
     assert [reply.message_id for reply in replies(follow_up, conversation)] == ["early", "late"]
 

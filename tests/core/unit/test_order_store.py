@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
+from etsy_listings.core.application.conversation_migration import follow_ups_dir
 from etsy_listings.core.follow_ups.model import FollowUp, Item, SentOrSkipped
-from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders import (
     CustomPart,
     Event,
@@ -30,6 +30,8 @@ from etsy_listings.core.orders import (
 )
 from etsy_listings.core.orders.runs import load_run, new_run, run_dir
 from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support.follow_ups import FollowUps
 
 ORDERED = datetime(2026, 12, 1, 14, 12, tzinfo=UTC)
 RECEIPT = 4271093384
@@ -231,14 +233,14 @@ def _follow_up(receipt: int = RECEIPT) -> FollowUp:
 def test_a_regular_order_is_an_order_with_no_custom_part(
     store: OrderStore, workspace: Workspace
 ) -> None:
-    FollowUpStore(workspace).save(_follow_up(4269902218))
+    FollowUps(workspace).save(_follow_up(4269902218))
     _placed(store, RECEIPT)
 
     written = json.loads(workspace.order_file(4269902218).read_bytes())
     assert written["schema"] == 2
     assert written["custom"] is None
     assert written["shipped_at"] is not None
-    assert not workspace.follow_ups_dir().exists()
+    assert not follow_ups_dir(workspace).exists()
     assert store.load_custom(4269902218) is None
     assert [order.receipt for order in store.all_custom()] == [RECEIPT]
     assert [order.receipt for order in store.all()] == [4269902218, RECEIPT]
@@ -247,7 +249,7 @@ def test_a_regular_order_is_an_order_with_no_custom_part(
 def test_a_custom_order_and_its_follow_up_share_one_snapshot(
     store: OrderStore, workspace: Workspace
 ) -> None:
-    follow_ups = FollowUpStore(workspace)
+    follow_ups = FollowUps(workspace)
     follow_ups.save(_follow_up())
     _placed(store)
     follow_ups.update(RECEIPT, lambda f: f.with_message("shipped", SentOrSkipped(sent_at=ORDERED)))
@@ -267,7 +269,7 @@ def test_every_order_reads_with_its_follow_up_part(store: OrderStore, workspace:
     something to say."""
     _placed(store)
 
-    found = FollowUpStore(workspace).require(RECEIPT)
+    found = FollowUps(workspace).require(RECEIPT)
     assert (found.messages, found.replies, found.review) == ({}, [], None)
     order = store.require(RECEIPT)
     assert (ORDERED, order.buyer_first_name) == (ORDERED, "Hannah")

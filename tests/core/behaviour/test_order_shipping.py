@@ -22,7 +22,6 @@ from etsy_listings.core.clients.printify import OrderLineItem
 from etsy_listings.core.clients.printify.fakes import FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.orders import OrderMetadata
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
-from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.follow_ups.progress import check_in_at, due_message
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders import OrderStore, transitions
@@ -31,6 +30,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_etsy_shop_id, set_shop_id
 from tests.support.etsy_cassettes import cassette
+from tests.support.follow_ups import FollowUps
 from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.print_files import AT, finishing_order, key_design
 
@@ -238,7 +238,7 @@ def test_a_delivery_printify_reports_closes_the_order_once_from_the_order_s_deli
     assert store.require_custom(RECEIPT).status == "closed"
     assert [to for _, to in _statuses(store)].count("closed") == 1
     settings = FollowUpsSettings()
-    follow_up = FollowUpStore(store.workspace).require(RECEIPT)
+    follow_up = FollowUps(store.workspace).require(RECEIPT)
     assert check_in_at(follow_up, settings) == arrived + timedelta(
         days=settings.delivered.after_days
     )
@@ -292,7 +292,7 @@ def test_shipping_a_custom_order_fills_the_order_the_follow_up_reads(
         )
     ]
     assert len(etsy.shipments_sent) == 1
-    follow_up = FollowUpStore(store.workspace).require(RECEIPT)
+    follow_up = FollowUps(store.workspace).require(RECEIPT)
     assert due_message(follow_up, [], FollowUpsSettings(), AT) == "shipped"
 
 

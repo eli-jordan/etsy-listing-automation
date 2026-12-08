@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.conversations import ConversationStore, Message
-from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.orders import (
     CustomPart,
     Order,
@@ -24,6 +23,7 @@ from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, ReplyTurn
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing, set_follow_up_message
+from tests.support.follow_ups import FollowUps
 
 pytestmark = pytest.mark.browser
 
@@ -100,7 +100,7 @@ def test_on_a_laptop_the_answer_marks_the_check_in_sent_and_leaves_a_tag(
 
     card.wait_for(state="detached")
     workspace = Workspace.discover(root_override=workspace_root)
-    assert FollowUpStore(workspace).require(REGULAR).message("delivered").sent_at is not None
+    assert FollowUps(workspace).require(REGULAR).message("delivered").sent_at is not None
     timeline = page.get_by_test_id("timeline-scroll")
     timeline.get_by_text("Tagged by you").wait_for()
     assert timeline.get_by_role("button", name="Not right?").is_visible()

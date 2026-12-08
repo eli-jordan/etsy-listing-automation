@@ -33,7 +33,6 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
     recorded_questions,
 )
 from etsy_listings.core.engine.status import remote_ids
-from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.garment_shape.offerings import receipt_cell
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import OrderPlaced, Warned
@@ -295,9 +294,7 @@ class _Intake:
             outcome: Outcome = "unchanged"
             if receipt.is_paid and not receipt.is_cancelled and items:
                 outcome = self.take_in(receipt, items)
-            record_receipt(
-                FollowUpStore(self.store.workspace), receipt, listings=listings.names, now=self.at
-            )
+            record_receipt(self.store, receipt, listings=listings.names, now=self.at)
             if receipt.is_cancelled:
                 return self.cancel(receipt)
         except Exception as exc:

@@ -24,9 +24,9 @@ from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.model import CustomReading, FollowUpRead, FollowUpReading
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import open_reply
 from etsy_listings.core.follow_ups.replies import replies
-from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Warned
 from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, ReadingVocabulary, new_event
@@ -228,10 +228,11 @@ class FollowUpReplies:
         self, workspace: Workspace, receipt: int, value: str, message: str | None, at: datetime
     ) -> None:
         """The latest reply, when the seller names none: *They're happy* / *Not happy*."""
-        store = FollowUpStore(workspace)
+        store = OrderStore(workspace)
         conversations = ConversationStore(workspace)
         with store.lock(receipt):
-            f = store.require(receipt)
+            order = store.require(receipt)
+            f = FollowUp.of(order)
             said = replies(f, conversations.load(receipt))
             if not said:
                 raise NoReplyError
@@ -241,7 +242,7 @@ class FollowUpReplies:
             )
             conversations.append(receipt, read)
             cleared = f.with_turn(named, lambda t: t.model_copy(update={"read_error": None}))
-            store.save(cleared.model_copy(update={"handled_at": None}))
+            store.save(cleared.model_copy(update={"handled_at": None}).onto(order))
 
 
 class SellerMessages:

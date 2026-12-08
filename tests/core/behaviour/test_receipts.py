@@ -23,7 +23,6 @@ from etsy_listings.core.config.follow_ups import FollowUpKind, FollowUpsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, Message
 from etsy_listings.core.follow_ups import (
     FollowUp,
-    FollowUpStore,
     ReplyTurn,
     SentOrSkipped,
     progress,
@@ -40,6 +39,7 @@ from etsy_listings.core.orders import (
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4269902218
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -111,7 +111,7 @@ def _follow_up(workspace: Workspace, **fields: object) -> FollowUp:
         shipped_at=NOW - timedelta(hours=2),
         **fields,
     )
-    FollowUpStore(workspace).save(found)
+    FollowUps(workspace).save(found)
     return found
 
 
@@ -255,7 +255,7 @@ def test_a_reply_the_follow_up_couldnt_read_waits_on_the_seller(workspace: Works
     said = Message(message_id="m1", sender="buyer", text="Hmm", at=at, recorded_at=at)
     ConversationStore(workspace).append(RECEIPT, said)
     turn = ReplyTurn(message_id="m1", read_attempts=3)
-    FollowUpStore(workspace).save(found.model_copy(update={"replies": [turn]}))
+    FollowUps(workspace).save(found.model_copy(update={"replies": [turn]}))
 
     shown = panel.panel(workspace, RECEIPT, None, now=NOW)
 
@@ -291,7 +291,7 @@ def test_only_the_phases_record_puts_a_receipt_in_front_of_the_seller(
 
     waiting = receipts.waiting_on_seller(workspace, now=NOW)
 
-    followed = progress(FollowUpStore(workspace).require(RECEIPT), [], FollowUpsSettings(), NOW)
+    followed = progress(FollowUps(workspace).require(RECEIPT), [], FollowUpsSettings(), NOW)
     assert (followed.group, waiting) == ("needs_you", [])
 
 
@@ -313,7 +313,7 @@ def test_a_custom_order_needing_the_seller_comes_first(workspace: Workspace) -> 
         at=NOW,
         settings=workspace.capture_settings().custom_designs,
     )
-    FollowUpStore(workspace).save(
+    FollowUps(workspace).save(
         FollowUp(receipt=1, ordered_at=NOW, shipped_at=NOW - timedelta(hours=1))
     )
 
@@ -353,7 +353,7 @@ def test_a_sent_follow_up_marks_the_follow_up_and_leaves_the_custom_order(
 
     assert sent is not None
     assert (sent.status, sent.duplicate) == (None, False)
-    assert FollowUpStore(workspace).require(RECEIPT).message("shipped").message_id == "e1"
+    assert FollowUps(workspace).require(RECEIPT).message("shipped").message_id == "e1"
     assert len(orders.events(RECEIPT)) == logged
     said = _conversation(workspace)
     assert [(m.message_id, m.sender, m.text) for m in said.messages()] == [("e1", "seller", words)]
@@ -374,7 +374,7 @@ def test_a_sent_custom_message_goes_on_the_custom_order_whatever_the_phase(
     [send] = _conversation(workspace).sends()
     assert (send.message_id, send.kind) == ("e1", BUYER_KIND)
     assert not [e for e in orders.events(RECEIPT) if words in e.model_dump_json()]
-    assert FollowUpStore(workspace).require(RECEIPT) == before
+    assert FollowUps(workspace).require(RECEIPT) == before
 
 
 @pytest.mark.parametrize("kind", [None, BUYER_KIND])
@@ -387,14 +387,14 @@ def test_words_unlike_any_draft_on_a_regular_order_wait_for_a_reading_and_move_n
 
     assert sent is not None
     assert sent.status is None
-    after = FollowUpStore(workspace).require(RECEIPT)
+    after = FollowUps(workspace).require(RECEIPT)
     assert after.model_copy(update={"replies": []}) == before
     assert [(t.message_id, t.vocabulary) for t in after.replies] == [("e1", "sent")]
     assert [m.text for m in _conversation(workspace).messages()] == ["Hi Lena"]
 
 
 def _drafted(workspace: Workspace, kind: FollowUpKind) -> str:
-    f = FollowUpStore(workspace).require(RECEIPT)
+    f = FollowUps(workspace).require(RECEIPT)
     return draft(workspace, f, kind, workspace.capture_settings().follow_ups)
 
 
@@ -407,7 +407,7 @@ def test_a_send_with_no_kind_that_reads_as_a_due_follow_up_marks_it_sent(
 
     reports.record_sent(workspace, report, now=NOW)
 
-    shipped = FollowUpStore(workspace).require(RECEIPT).message("shipped")
+    shipped = FollowUps(workspace).require(RECEIPT).message("shipped")
     assert (shipped.sent_at, shipped.message_id) == (NOW, "e1")
     assert [(s.kind, s.message_id, s.how) for s in _conversation(workspace).sends()] == [
         ("shipped", "e1", "recognised")
@@ -430,7 +430,7 @@ def test_a_follow_up_sent_from_the_phone_is_recognised_when_the_thread_is_read(
 
     reports.record_captured(workspace, RECEIPT, [said], at=NOW)
 
-    check_in = FollowUpStore(workspace).require(RECEIPT).message("delivered")
+    check_in = FollowUps(workspace).require(RECEIPT).message("delivered")
     assert (check_in.sent_at, check_in.message_id) == (sent_at, "e2")
     [send] = _conversation(workspace).sends()
     assert (send.kind, send.message_id, send.how) == ("delivered", "e2", "recognised")
@@ -450,7 +450,7 @@ def test_a_message_already_marked_sent_by_hand_is_not_sent_twice(
         at=NOW,
     )
 
-    assert FollowUpStore(workspace).require(RECEIPT).message("shipped") == marked
+    assert FollowUps(workspace).require(RECEIPT).message("shipped") == marked
     assert _conversation(workspace).sends() == []
 
 
@@ -475,7 +475,7 @@ def test_before_shipping_the_custom_order_reads_the_reply_and_the_follow_up_igno
     assert (captured.recorded, captured.classify_run) == (["m9"], None)
     assert _conversation(workspace).known("m9")
     assert not [e for e in orders.events(RECEIPT) if "Love it!" in e.model_dump_json()]
-    followed = FollowUpStore(workspace).require(RECEIPT)
+    followed = FollowUps(workspace).require(RECEIPT)
     assert (followed.turns("follow_up"), followed.conversation_id) == ([], 77)
     assert followed.turns("custom") == [ReplyTurn(message_id="m9", vocabulary="custom")]
 
@@ -495,7 +495,7 @@ def test_after_shipping_the_follow_up_reads_the_reply_the_conversation_keeps_onc
     assert (again.recorded, again.duplicates) == ([], ["m9"])
     assert [m.message_id for m in _conversation(workspace).messages()] == ["m9"]
     assert not [e for e in orders.events(RECEIPT) if "Love it!" in e.model_dump_json()]
-    assert [r.message_id for r in FollowUpStore(workspace).require(RECEIPT).replies] == ["m9"]
+    assert [r.message_id for r in FollowUps(workspace).require(RECEIPT).replies] == ["m9"]
 
 
 def test_a_regular_orders_reply_is_recorded_by_its_follow_up(workspace: Workspace) -> None:
