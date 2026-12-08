@@ -30,8 +30,9 @@ from etsy_listings.core.application.deploy.deployments import Deployments
 from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.preparation.coordinator import Preparations
 from etsy_listings.core.application.preparation.dependencies import PreparationRuntime
+from etsy_listings.core.application.push_jobs import push_jobs
 from etsy_listings.core.application.scene_warming import SceneWarmer
-from etsy_listings.core.application.scheduler import Scheduler
+from etsy_listings.core.application.scheduler import Scheduler, TimedJob
 from etsy_listings.core.batches import BatchStore, StagingStore
 from etsy_listings.core.browser_extension import EXTENSION_ORIGIN, install_dir
 from etsy_listings.core.push.devices import DeviceStore
@@ -95,7 +96,9 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     simulator: SimulatorMode | None = None,
     push_sender: PushSender | None = None,
 ) -> FastAPI:
-    """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple."""
+    """``push_sender`` defaults to one that sends nothing: only ``hosting`` reaches Apple. An app
+    given both ``timed_jobs`` and a ``push_sender`` also runs the ``push`` job with them: the
+    live server and the simulator, which checks with ``NoSender`` unless started with --push."""
     refuse_unmigrated(workspace)
     order_migration.refuse_unmigrated(workspace)
     cache_records_migration.refuse_unmigrated(workspace)
@@ -119,7 +122,9 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
     scene_warmer = SceneWarmer(workspace, gate=job_gate)
     backups = BackupCoordinator(workspace, gate=job_gate, environment=backup)
     discovery = ModelDiscovery() if model_discovery is None else model_discovery
-    jobs = () if timed_jobs is None else timed_jobs(workspace, clients)
+    push_devices = DeviceStore(workspace)
+    sender = NoSender() if push_sender is None else push_sender
+    jobs = _timed_jobs(workspace, clients, timed_jobs, push_devices, push_sender)
     scheduler = Scheduler(workspace, jobs, gate=job_gate)
 
     @asynccontextmanager
@@ -163,8 +168,8 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         scheduler=scheduler,
         extension_dir=install_dir() if extension_dir is None else extension_dir,
         simulator=simulator,
-        push_devices=DeviceStore(workspace),
-        push_sender=NoSender() if push_sender is None else push_sender,
+        push_devices=push_devices,
+        push_sender=sender,
     )
 
     register_refusals(app)
@@ -189,6 +194,19 @@ def create_app(  # noqa: PLR0913 -- every argument after the workspace is a test
         _serve_frontend(app, FRONTEND_DIST)
 
     return app
+
+
+def _timed_jobs(
+    workspace: Workspace,
+    clients: ClientFactories,
+    timed_jobs: TimedJobFactory | None,
+    devices: DeviceStore,
+    sender: PushSender | None,
+) -> tuple[TimedJob, ...]:
+    if timed_jobs is None:
+        return ()
+    notifying = () if sender is None else push_jobs(workspace, devices, sender)
+    return (*timed_jobs(workspace, clients), *notifying)
 
 
 API_ROUTERS = (

@@ -208,9 +208,11 @@ because the check only compares against today.
 
 ### The job
 
-Add `TimedJob("push", every=1 minute, run=notifier.check, label="notifications")` to the
-server's job list (`server_jobs` in `follow_up_jobs.py`, or a new `push_jobs` added beside it).
-It runs through the job gate like the others, so a backup or restore pauses it.
+`core/application/push_jobs.py` makes `TimedJob("push", every=1 minute, run=notifier.check)`.
+`create_app` adds it to the host's timed jobs when the host passes both `timed_jobs` and a
+`push_sender` (`hosting.serve`, and the simulator with `NoSender` unless `--push`), so the job
+shares the app's `DeviceStore` and its lock with the push API. It runs through the job gate like
+the others, so a backup or restore pauses it.
 
 ### Settings
 

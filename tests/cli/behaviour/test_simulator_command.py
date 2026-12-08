@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from typer.testing import CliRunner
 
 from etsy_listings.cli.app import app
+from etsy_listings.core.application.push_jobs import PUSH_JOB
 from etsy_listings.core.push.sender import NoSender, WebPushSender
 from etsy_listings.server.api.simulator import SimulatorMode
 
@@ -101,6 +102,7 @@ def test_sends_no_push_unless_started_with_push(
     quiet = runner.invoke(app, command)
     assert quiet.exit_code == 0, quiet.output
     assert isinstance(served["app"].state.push_sender, NoSender)
+    assert PUSH_JOB in served["app"].state.scheduler.job_names, "checks, but reaches no phone"
 
     pushing = runner.invoke(app, [*command, "--push"])
     assert pushing.exit_code == 0, pushing.output
