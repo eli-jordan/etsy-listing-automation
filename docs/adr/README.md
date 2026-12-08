@@ -88,3 +88,4 @@ so the trade-off remains visible.
 | 0068 | [Upscale print files with a pinned realesrgan-ncnn-vulkan](0068-upscale-print-files-with-pinned-realesrgan-ncnn-vulkan.md) | 2026-12-02 |
 | 0069 | [Keep the buyer conversation in one record per receipt](0069-keep-the-buyer-conversation-in-one-record-per-receipt.md) | 2026-12-06 |
 | 0070 | [Keep one order record per receipt](0070-keep-one-order-record-per-receipt.md) | 2026-12-08 |
+| 0071 | [Keep app records in .state, derived data in .cache](0071-keep-app-records-in-state-derived-data-in-cache.md) | 2026-12-08 |

@@ -138,6 +138,13 @@ found again by name.
 _Avoid_: variant (Printify's word for the blank alone), offering (Etsy's word
 for the priced row)
 
+**App record**:
+Something the app keeps about the shop that losing would lose work, a state the seller relies
+on, or an id other work names: an order, a conversation, a confirmed batch. Kept in the
+workspace's `.state/` and backed up. Anything the app can make again for time or credits is
+cache instead, kept in `.cache/` and safe to wipe.
+_Avoid_: cache record, cached batch
+
 **Order**:
 One paid Etsy receipt, stock or custom, kept as `.state/orders/<receipt_id>/` in the workspace.
 The receipt's own facts (buyer, items, ship-by, parcels, Printify order, shipped,

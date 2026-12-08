@@ -717,9 +717,11 @@ whether AI could draft; a confirm finishing a batch an earlier one began does
 not, because its listings are already half made. Each row's upload is kept
 beside the batch, so Retry and the summary of a never-created row still have it
 after the staging session has gone. A staging session
-(`.cache/staging/<id>/session.json`) and a batch (`.cache/batches/<id>.json`)
+(`.cache/staging/<id>/session.json`) and a batch (`.state/batches/<id>.json`)
 are schema-versioned JSON written atomically; a record with an unknown
-`schema`, or one that will not parse, is absent, since it is cache. A batch
+`schema`, or one that will not parse, is absent. Staging is cache. A batch is one of the
+app's records, kept in `.state/` with its frozen template and kept uploads so a cache wipe
+can't take Retry away (ADR-0071). A batch
 keeps its staging session's id, so a second confirm finds the batch the first
 wrote. A staging session may instead target an existing batch, adding designs
 to it; its id is then a fresh one, never the batch's. Such an add freezes the
@@ -1070,6 +1072,15 @@ and removes the follow-up file only after the order is written. A file that does
 stays with its reason. It refuses to run until the conversations migration has, since that
 reads the follow-up files, and `create_app` refuses a workspace that still needs it. The
 retention job deletes a cleared receipt's copies from both migrations.
+
+**The cache-records migration** (`core/application/cache_records_migration.py`,
+`etsy-listings migrate cache-records [--root] [--dry-run]`, ADR-0071). `.cache/` holds only
+data the app can make again; its records live in `.state/`. An older workspace kept its
+confirmed batches in `.cache/batches/`, and this migration renames them to `.state/batches/`
+through `records_move`, with the same merge, clash and `moves.json` rules as the orders
+migration (`.state/migrations/cache-records-<UTC time>/`). It reads no other record, so it
+runs before or after the other two; the refusal and the help ask for it last. `create_app`
+refuses a workspace that still has `.cache/batches/`.
 
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
