@@ -20,8 +20,10 @@ table at the end. A failed step goes back to the PR that owns it (plan, *Deliver
 3. **A real push.** Wait for the next real order or follow-up that joins Needs you. Or use the
    buyer simulator: `etsy-listings simulator --push --port 8100` and
    `tailscale serve --bg --https=8443 8100`, add `https://<machine>.<tailnet>.ts.net:8443` to
-   the Home Screen as a second app, turn notifications on there, then make a fake order or
-   buyer message that puts an order in the simulator's Needs you.
+   the Home Screen as a second app, turn notifications on there, then buy a stock (not custom)
+   listing as a fake buyer in the simulator. The purchase makes a Printify order on hold and
+   runs the follow-ups sync at once, so the order joins Needs you awaiting Printify approval:
+   "<name>'s order needs Printify approval".
    Pass: one push, within about a minute, worded as in the technical design (*Wording*); a tap
    opens that order.
 4. **The roll-up.** In Admin → Notifications, set **Roll-up time** two minutes ahead, with at
