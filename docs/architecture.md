@@ -1350,8 +1350,8 @@ conversation's (ADR-0069, ADR-0070). The receipts job writes the receipt's own f
 (`orders/receipt_fields.py`). `core/application/follow_ups/` holds the hourly sync
 (Printify `orders_since` for held orders, deliveries and a regular order's Printify order,
 Etsy reviews; each step fails alone and `.state/follow-ups-sync.json` keeps the last
-error), reply capture, the seller's actions and the views. The replies are read by the one
-reading job (*One receipt* below). Message text is
+error), the seller's actions and the views. The receipt module below captures the replies
+and the one reading job reads them (*One receipt* below). Message text is
 a common-copy file per message, `common-copy/follow_up_messages/<kind>.md`
 (target `follow-up-message`), as custom orders' buyer messages are; `setup` copies
 the packaged defaults in `core/application/resources/follow_up_messages/`, which
@@ -1384,7 +1384,10 @@ the record, except that a handed-off follow-up kind shows the follow-up and a
 handed-off custom-order kind the custom order whenever the receipt has that
 record, and in either record the handed-off kind beats the one due until it is
 sent (a custom order's message can always go again). `reports.py` routes what
-the extension reports: every message into the conversation once, whatever the phase.
+the extension reports: every message into the conversation once, whatever the phase. A
+capture is one pass under the order's lock: it appends the new messages, places each new
+seller message, records Etsy's order, then reads the phase and lets the vocabularies claim
+the buyer messages they read as reading turns (`vocabularies.claimed`).
 `sent.py` gives every seller message its kind with one classifier, whichever way the app
 heard of it (the extension's `/sent` report or a captured message): the kinds the order
 could send now (`candidates`), then the kind the seller inserted, else the draft the words
@@ -1396,7 +1399,10 @@ into the order's one T3 Code thread, started for an order that has none, and the
 answers with `etsy-listings design reading <receipt> <message> <value>`
 (`reply-reading` is its deprecated old name for one release). `vocabularies.py` holds the
 three vocabularies: the custom one before shipping, the follow-up's after, and the
-message kinds for a seller message. A turn with no answer is sent again after 20 minutes,
+message kinds for a seller message. Each says which captured messages it claims and which
+of its turns it reads now. The order's turns change only through its own methods
+(`with_turns_added`, `with_turns_replaced`, `with_turn`), each within one vocabulary, so a
+writer never drops another vocabulary's turns. A turn with no answer is sent again after 20 minutes,
 three times at most; then the seller answers on the Next card (*What was this message?*
 for a seller message) and the extension lists the order as waiting on them.
 `timeline.py` builds the receipt's one timeline from the order's log and the

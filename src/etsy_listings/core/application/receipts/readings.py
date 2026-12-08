@@ -64,11 +64,8 @@ def _adopt_classify_runs(workspace: Workspace, receipt: int, at: datetime) -> No
         left = [r for r in order_runs(workspace, receipt) if _left_from_before(r)]
         if not left:
             return
-        order = store.require(receipt)
-        known = {t.message_id for t in order.replies}
-        new = dict.fromkeys(m for r in left for m in r.messages if m not in known)
-        turns = [ReplyTurn(message_id=m, vocabulary="custom") for m in new]
-        store.save(order.model_copy(update={"replies": [*order.replies, *turns]}))
+        turns = (ReplyTurn(message_id=m, vocabulary="custom") for r in left for m in r.messages)
+        store.save(store.require(receipt).with_turns_added(turns))
         for record in left:
             save_run(workspace, record.model_copy(update={"state": "cancelled", "ended_at": at}))
 

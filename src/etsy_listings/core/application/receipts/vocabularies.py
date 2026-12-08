@@ -1,9 +1,11 @@
 """The words a message is read in (ADR-0069; ADR-0070): a buyer reply's, and a seller
 message's the classifier couldn't place.
 
-A vocabulary says which of an order's reading turns it reads now, the brief its T3 Code turn
-carries, the values a reading may take and how a reading, the agent's or the seller's, moves
-the order. The reading job (``readings``) does the rest the same way for every vocabulary:
+A vocabulary says which buyer messages a capture brings it claims as reading turns, which of
+an order's reading turns it reads now, the brief its T3 Code turn carries, the values a
+reading may take and how a reading, the agent's or the seller's, moves the order. Every
+change to an order's turns goes through the order's own methods (``ReceiptFields``). The
+reading job (``readings``) does the rest the same way for every vocabulary:
 the order's one thread, the retries and the fall to the seller. A new vocabulary is one more
 class here and one more entry in :data:`VOCABULARIES`.
 """
@@ -21,7 +23,13 @@ from etsy_listings.core.application.orders.t3_project import run_host_words
 from etsy_listings.core.application.receipts import sent
 from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.conversations.conversation import Conversation
-from etsy_listings.core.conversations.model import CustomReading, FollowUpRead, FollowUpReading
+from etsy_listings.core.conversations.model import (
+    CustomReading,
+    FollowUpRead,
+    FollowUpReading,
+    Message,
+    ThreadOrder,
+)
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import FollowUp
@@ -29,7 +37,12 @@ from etsy_listings.core.follow_ups.progress import open_reply
 from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Warned
-from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, ReadingVocabulary, new_event
+from etsy_listings.core.orders.model import (
+    MAX_READ_ATTEMPTS,
+    ReadingVocabulary,
+    ReplyTurn,
+    new_event,
+)
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -47,9 +60,24 @@ class Answer:
     at: datetime
 
 
+@dataclass(frozen=True)
+class Capture:
+    """The buyer messages one conversation capture brings, for the vocabularies to claim."""
+
+    said: list[Message]
+    """Every buyer message the capture shows, as the conversation recorded it."""
+    fresh: list[str]
+    """The buyer messages new to the conversation, after the last proof the capture placed."""
+    observation: ThreadOrder
+
+
 class Vocabulary(Protocol):
     name: ClassVar[ReadingVocabulary]
     values: ClassVar[tuple[str, ...]]
+
+    def claim(self, found: Receipt, capture: Capture) -> list[ReplyTurn]:
+        """This vocabulary's turns once it has claimed the capture's buyer messages it reads."""
+        ...
 
     def unread(self, found: Receipt) -> list[str]:
         """The messages the next reading covers, oldest first, the one it names last; empty
@@ -94,6 +122,16 @@ class CustomReplies:
 
     name: ClassVar[ReadingVocabulary] = "custom"
     values: ClassVar[tuple[str, ...]] = get_args(CustomReading)
+
+    def claim(self, found: Receipt, capture: Capture) -> list[ReplyTurn]:
+        """Fresh buyer messages, while the order waits on the buyer."""
+        turns = found.follow_up.turns("custom")
+        order = found.order
+        if found.phase != "custom" or order is None:
+            return turns
+        if not transitions.allows(order, "reply_classified"):
+            return turns
+        return [*turns, *(ReplyTurn(message_id=m, vocabulary="custom") for m in capture.fresh)]
 
     def unread(self, found: Receipt) -> list[str]:
         order = found.order
@@ -174,6 +212,25 @@ class FollowUpReplies:
     name: ClassVar[ReadingVocabulary] = "follow_up"
     values: ClassVar[tuple[str, ...]] = get_args(FollowUpReading)
 
+    def claim(self, found: Receipt, capture: Capture) -> list[ReplyTurn]:
+        """Buyer messages after the check-in, by their place in the capture when it shows the
+        check-in, else by time. A reply the capture shows came before the check-in is dropped."""
+        f = found.follow_up
+        sent = f.message("delivered").sent_at
+        if found.phase != "follow_ups" or sent is None:
+            return f.turns("follow_up")
+        before_check_in = _before_check_in(f, capture.observation)
+        kept = [t for t in f.turns("follow_up") if t.message_id not in (before_check_in or ())]
+        known = {t.message_id for t in kept}
+        new = [
+            ReplyTurn(message_id=m.message_id)
+            for m in capture.said
+            if m.message_id not in known
+            and m.text.strip()
+            and _is_reply(m, sent, capture.observation, before_check_in)
+        ]
+        return [*kept, *new]
+
     def unread(self, found: Receipt) -> list[str]:
         if found.phase != "follow_ups":
             return []
@@ -253,6 +310,9 @@ class SellerMessages:
     name: ClassVar[ReadingVocabulary] = "sent"
     values: ClassVar[tuple[str, ...]] = sent.PLACED
 
+    def claim(self, found: Receipt, capture: Capture) -> list[ReplyTurn]:  # noqa: ARG002 -- the protocol's; a seller message's turn is the classifier's (``sent``)
+        return found.follow_up.turns("sent")
+
     def unread(self, found: Receipt) -> list[str]:
         turns = found.follow_up.turns("sent")
         waiting = (t.message_id for t in turns if t.read_attempts < MAX_READ_ATTEMPTS)
@@ -315,6 +375,34 @@ VOCABULARIES: Final[dict[ReadingVocabulary, Vocabulary]] = {
     "follow_up": FollowUpReplies(),
     "sent": SellerMessages(),
 }
+
+
+def claimed(found: Receipt, capture: Capture) -> FollowUp:
+    """The receipt's follow-up with every vocabulary's turns once the capture is claimed. The
+    seller's mark that the latest reply was dealt with goes when that reply is dropped."""
+    f = found.follow_up
+    for vocabulary in VOCABULARIES.values():
+        f = f.with_turns_replaced(vocabulary.name, vocabulary.claim(found, capture))
+    latest = found.follow_up.turns("follow_up")[-1:]
+    if latest and latest[0] not in f.turns("follow_up"):
+        f = f.model_copy(update={"handled_at": None})
+    return f
+
+
+def _before_check_in(f: FollowUp, observation: ThreadOrder) -> set[str] | None:
+    check_in = f.message("delivered").message_id
+    if check_in is None or check_in not in observation.message_ids:
+        return None
+    return set(observation.message_ids[: observation.message_ids.index(check_in)])
+
+
+def _is_reply(
+    message: Message, sent: datetime, observation: ThreadOrder, before_check_in: set[str] | None
+) -> bool:
+    if before_check_in is not None:
+        return message.message_id not in before_check_in
+    sent_at = observation.times.get(message.message_id)
+    return sent_at is not None and sent_at >= sent - _MINUTE
 
 
 def _custom(value: str) -> CustomReading:

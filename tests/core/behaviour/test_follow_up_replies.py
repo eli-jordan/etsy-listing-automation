@@ -1,5 +1,5 @@
-"""Buyer replies to the delivered check-in: which messages of the receipt's conversation the
-follow-up points at, how the reader's answer or failure lands, and the seller's actions over
+"""Buyer replies to the delivered check-in: which messages of a capture the follow-up points
+at, how the reader's answer or failure lands, and the seller's actions over
 it."""
 
 from __future__ import annotations
@@ -12,8 +12,8 @@ import pytest
 
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.actions import FollowUpRefusedError
-from etsy_listings.core.application.follow_ups.replies import capture_replies
-from etsy_listings.core.application.orders.buyer_replies import CapturedMessage, message_entry
+from etsy_listings.core.application.orders.buyer_replies import Captured, CapturedMessage
+from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.application.receipts.readings import (
     AlreadyReadError,
     read_as_seller,
@@ -88,14 +88,12 @@ def _message(
 
 def _capture(
     workspace: Workspace, messages: list[CapturedMessage], *, at: datetime, receipt: int = RECEIPT
-) -> list[str] | None:
-    """As a capture does: the conversation records the messages, then the follow-up points at
-    its replies."""
-    conversations = ConversationStore(workspace)
-    conversations.append(receipt, *(message_entry(m, at) for m in messages))
-    said = conversations.load(receipt)
-    recorded = [found for m in messages if (found := said.message(m.id)) is not None]
-    return capture_replies(workspace, receipt, recorded)
+) -> Captured | None:
+    return reports.record_captured(workspace, receipt, messages, at=at)
+
+
+def _reply_turns(store: FollowUps) -> list[str]:
+    return [t.message_id for t in store.require(RECEIPT).turns("follow_up")]
 
 
 def _replies(workspace: Workspace) -> list[Reply]:
@@ -107,29 +105,46 @@ def test_buyer_messages_after_the_check_in_are_recorded_once(
     workspace: Workspace, store: FollowUps
 ) -> None:
     """Etsy shows minutes, so a reply in the check-in's own minute counts."""
+    later = CHECKED_IN + timedelta(hours=2)
     messages = [
         _message("old", "When will it ship?", CHECKED_IN - timedelta(days=4)),
         _message("ours", "How do you like it?", CHECKED_IN, sender="seller"),
         _message("same-minute", "Got it!", CHECKED_IN.replace(second=0)),
-        _message("later", "Love it", None),
+        _message("later", "Love it", later),
         _message("blank", "  ", CHECKED_IN + timedelta(hours=1)),
     ]
 
-    first = _capture(workspace, messages, at=NOW)
-    again = _capture(workspace, messages, at=NOW)
+    _capture(workspace, messages, at=NOW)
+    first = _reply_turns(store)
+    _capture(workspace, messages, at=NOW)
 
-    assert (first, again) == (["same-minute", "later"], [])
-    assert [t.message_id for t in store.require(RECEIPT).replies] == ["same-minute", "later"]
+    assert first == _reply_turns(store) == ["same-minute", "later"]
     assert [(r.text, r.at) for r in _replies(workspace)] == [
         ("Got it!", CHECKED_IN.replace(second=0)),
-        ("Love it", NOW),
+        ("Love it", later),
     ]
+
+
+def test_a_capture_with_a_reply_keeps_the_turn_for_a_seller_message_it_could_not_place(
+    workspace: Workspace, store: FollowUps
+) -> None:
+    later = CHECKED_IN + timedelta(hours=1)
+    unplaced = _message("s1", "Glad the parcel found you, Sam!", later, sender="seller")
+    reply = _message("m1", "Love it", later + timedelta(minutes=5))
+
+    reports.record_captured(workspace, RECEIPT, [unplaced, reply], at=NOW)
+
+    turns = [(t.message_id, t.vocabulary) for t in store.require(RECEIPT).replies]
+    assert turns == [("s1", "sent"), ("m1", "follow_up")]
+    assert [r.message_id for r in _replies(workspace)] == ["m1"]
 
 
 def test_before_the_check_in_nothing_is_recorded(workspace: Workspace, store: FollowUps) -> None:
     store.update(RECEIPT, lambda f: f.model_copy(update={"messages": {}}))
 
-    assert _capture(workspace, [_message("m1", "Hi", NOW)], at=NOW) == []
+    _capture(workspace, [_message("m1", "Hi", NOW)], at=NOW)
+
+    assert _reply_turns(store) == []
 
 
 def test_a_receipt_not_followed_up_is_none(workspace: Workspace) -> None:

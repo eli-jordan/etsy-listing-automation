@@ -296,8 +296,7 @@ def _to_place(workspace: Workspace, found: Receipt, message_id: str) -> None:
     turn = ReplyTurn(message_id=message_id, vocabulary="sent", kinds=kinds)
     store = OrderStore(workspace)
     with store.lock(found.receipt):
-        order = store.require(found.receipt)
-        store.save(order.model_copy(update={"replies": [*order.replies, turn]}))
+        store.save(store.require(found.receipt).with_turns_added([turn]))
 
 
 def choices(workspace: Workspace, found: Receipt, message_id: str) -> list[Placed]:
