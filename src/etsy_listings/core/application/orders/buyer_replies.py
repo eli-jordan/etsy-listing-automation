@@ -146,8 +146,9 @@ def _record_as_proof(
     if not transitions.allows(order, "proof_sent"):
         return False
     settings = workspace.capture_settings().custom_designs
+    name = OrderStore(workspace).require_order(order.receipt).buyer_first_name
     for kind in sorted(PROOF_KINDS):
-        drafted = draft(workspace, order, kind, settings)
+        drafted = draft(workspace, order, kind, settings, buyer_first_name=name)
         if drafted and alike(message.text, drafted):
             sent = SentMessage(
                 receipt=order.receipt,

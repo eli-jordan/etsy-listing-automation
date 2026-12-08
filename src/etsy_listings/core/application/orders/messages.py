@@ -24,7 +24,6 @@ from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.model import CustomPart
 from etsy_listings.core.orders.samples import Sample, sample_number
-from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 _TITLE_BREAK: Final = re.compile(r"\s*[,|–—-]\s+|\s+[|–—-]\s*")
@@ -32,16 +31,21 @@ _TITLE_BREAK: Final = re.compile(r"\s*[,|–—-]\s+|\s+[|–—-]\s*")
 
 
 def draft(
-    workspace: Workspace, order: CustomPart, kind: BuyerMessageKind, settings: CustomDesignsSettings
+    workspace: Workspace,
+    order: CustomPart,
+    kind: BuyerMessageKind,
+    settings: CustomDesignsSettings,
+    *,
+    buyer_first_name: str | None,
 ) -> str | None:
     """The ``kind`` message for ``order`` from its listing's text, or ``None`` when that text
-    can't be filled."""
+    can't be filled. The buyer's name is the order's own (plan P2), passed in."""
     listing = _listing(workspace, order.listing)
     try:
         return draft_buyer_message(
             workspace,
             kind,
-            message_values(workspace, order, kind, settings),
+            message_values(workspace, order, kind, settings, buyer_first_name=buyer_first_name),
             custom=listing.custom if listing else None,
         )
     except BuyerMessageError:
@@ -59,15 +63,19 @@ class _Facts:
 
 
 def message_values(
-    workspace: Workspace, order: CustomPart, kind: BuyerMessageKind, settings: CustomDesignsSettings
+    workspace: Workspace,
+    order: CustomPart,
+    kind: BuyerMessageKind,
+    settings: CustomDesignsSettings,
+    *,
+    buyer_first_name: str | None,
 ) -> dict[str, Value]:
     """design.md's placeholders for ``order``, and its listing's question fills from the
     buyer's answers. ``{revisions_left}`` counts what is left after the proof being sent: a
-    revised proof uses one. The buyer's name is the order's own (plan P2)."""
+    revised proof uses one."""
     left = transitions.revisions(order, settings).free_left(sending=kind in _REVISED_PROOFS)
-    whole = OrderStore(workspace).load_order(order.receipt)
     facts = _Facts(
-        buyer_first_name=whole.buyer_first_name if whole is not None else None,
+        buyer_first_name=buyer_first_name,
         answers=order.answers,
         colour=order.variant.colour,
         size=order.variant.size,

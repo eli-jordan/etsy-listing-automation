@@ -61,7 +61,8 @@ def _pass(store: OrderStore, receipt: int, deadline: Deadline, now: datetime) ->
     with store.lock(receipt):
         order = transitions.deadline_passed(store, receipt, deadline=deadline, now=now)
         kind, title, detail = _DRAFTS[deadline]
-        text = draft(store.workspace, order, kind, settings)
+        name = store.require_order(receipt).buyer_first_name
+        text = draft(store.workspace, order, kind, settings, buyer_first_name=name)
         filled = detail.format(
             within=settings.reply_within_hours, anyway=settings.print_anyway_after_hours
         )

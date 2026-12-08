@@ -123,11 +123,9 @@ def _custom_panel(
     store = OrderStore(workspace)
     log = OrderLog(store.events(order.receipt))
     settings = workspace.capture_settings().custom_designs
+    shared = store.require_order(order.receipt)
     presentation = present(
-        order,
-        settings,
-        shop_currency=workspace.defaults.etsy.currency,
-        shared=store.require_order(order.receipt),
+        order, settings, shop_currency=workspace.defaults.etsy.currency, shared=shared
     )
     primary = presentation.next.primary
     drafted = log.pending_draft(order.status, conversation)
@@ -136,7 +134,12 @@ def _custom_panel(
     version = order.current_version if kind in PROOF_KINDS else None
     if kind in PROOF_KINDS and version is None:
         kind = None
-    text = order_messages.draft(workspace, order, kind, settings) if kind else None
+    name = shared.buyer_first_name
+    text = (
+        order_messages.draft(workspace, order, kind, settings, buyer_first_name=name)
+        if kind
+        else None
+    )
     message = PanelMessage(kind=kind, text=text) if kind and text is not None else None
     latest = buyer_replies.latest_reply(conversation)
     return Panel(
