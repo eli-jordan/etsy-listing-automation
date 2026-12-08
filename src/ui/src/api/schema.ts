@@ -8028,6 +8028,42 @@ export interface components {
       tool: "design" | "mockup";
     };
     /**
+     * NotificationsSettings
+     * @description Every device gets the same pushes. A kind switched off still counts in the badge.
+     */
+    NotificationsSettings: {
+      /**
+       * Alerts
+       * @description Shop alerts: syncing, messages, the Etsy sign-in and backups.
+       * @default true
+       */
+      alerts: boolean;
+      /**
+       * Follow Ups
+       * @description Follow-up messages that are due.
+       * @default true
+       */
+      follow_ups: boolean;
+      /**
+       * Orders
+       * @description Orders that need the seller.
+       * @default true
+       */
+      orders: boolean;
+      /**
+       * Rollup
+       * @description The morning roll-up.
+       * @default true
+       */
+      rollup: boolean;
+      /**
+       * Rollup Time
+       * @description When the roll-up goes, as 24-hour ``HH:MM`` in the PC's time zone.
+       * @default 10:00
+       */
+      rollup_time: string;
+    };
+    /**
      * OrderEvent
      * @description A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
      *     job's ``Event`` in the contract.
@@ -11226,6 +11262,13 @@ export interface components {
       follow_ups?: {
         [key: string]: unknown;
       } | null;
+      /**
+       * Notifications
+       * @description Part of the section; only the leaves it changes are written.
+       */
+      notifications?: {
+        [key: string]: unknown;
+      } | null;
       /** Providers */
       providers?:
         | {
@@ -11272,6 +11315,8 @@ export interface components {
       };
       /** @description The Follow-ups page's Messages tab: each message on or off, its text and the signature. */
       follow_ups: components["schemas"]["FollowUpsSettings"];
+      /** @description Admin → Notifications: the pushes each kind sends, and the roll-up's time. */
+      notifications: components["schemas"]["NotificationsSettings"];
       /** Providers */
       providers: components["schemas"]["AiProviderSettings"][];
       /** Revision */

@@ -28,10 +28,20 @@ export const FOLLOW_UPS = {
   signature: null,
 };
 
-/** The settings response's custom designs and follow-ups fields, for a fixture that doesn't
- * look at them. */
+/** settings.yaml's `notifications:` defaults as the settings API answers them. */
+export const NOTIFICATIONS: WorkspaceSettings["notifications"] = {
+  orders: true,
+  follow_ups: true,
+  alerts: true,
+  rollup: true,
+  rollup_time: "10:00",
+};
+
+/** The settings response's custom designs, follow-ups and notifications fields, for a fixture
+ * that doesn't look at them. */
 export const CUSTOM_DESIGNS_FIELDS = {
   custom_designs: CUSTOM_DESIGNS,
   follow_ups: FOLLOW_UPS,
+  notifications: NOTIFICATIONS,
   custom_processing: { min_days: 3, max_days: 7 },
 };

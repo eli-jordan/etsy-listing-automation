@@ -9727,6 +9727,44 @@
         "title": "NextTool",
         "type": "object"
       },
+      "NotificationsSettings": {
+        "additionalProperties": false,
+        "description": "Every device gets the same pushes. A kind switched off still counts in the badge.",
+        "properties": {
+          "alerts": {
+            "default": true,
+            "description": "Shop alerts: syncing, messages, the Etsy sign-in and backups.",
+            "title": "Alerts",
+            "type": "boolean"
+          },
+          "follow_ups": {
+            "default": true,
+            "description": "Follow-up messages that are due.",
+            "title": "Follow Ups",
+            "type": "boolean"
+          },
+          "orders": {
+            "default": true,
+            "description": "Orders that need the seller.",
+            "title": "Orders",
+            "type": "boolean"
+          },
+          "rollup": {
+            "default": true,
+            "description": "The morning roll-up.",
+            "title": "Rollup",
+            "type": "boolean"
+          },
+          "rollup_time": {
+            "default": "10:00",
+            "description": "When the roll-up goes, as 24-hour ``HH:MM`` in the PC's time zone.",
+            "title": "Rollup Time",
+            "type": "string"
+          }
+        },
+        "title": "NotificationsSettings",
+        "type": "object"
+      },
       "OrderEvent": {
         "additionalProperties": false,
         "description": "A timeline entry: one line of ``events.jsonl``. Named apart from the preparation\njob's ``Event`` in the contract.",
@@ -17280,6 +17318,19 @@
             "description": "Part of the section; only the leaves it changes are written.",
             "title": "Follow Ups"
           },
+          "notifications": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Part of the section; only the leaves it changes are written.",
+            "title": "Notifications"
+          },
           "providers": {
             "anyOf": [
               {
@@ -17413,6 +17464,10 @@
             "$ref": "#/components/schemas/FollowUpsSettings",
             "description": "The Follow-ups page's Messages tab: each message on or off, its text and the signature."
           },
+          "notifications": {
+            "$ref": "#/components/schemas/NotificationsSettings",
+            "description": "Admin \u2192 Notifications: the pushes each kind sends, and the roll-up's time."
+          },
           "providers": {
             "items": {
               "$ref": "#/components/schemas/AiProviderSettings"
@@ -17457,6 +17512,7 @@
           "run_limit_minutes",
           "custom_designs",
           "follow_ups",
+          "notifications",
           "custom_processing"
         ],
         "title": "WorkspaceSettingsResponse",
