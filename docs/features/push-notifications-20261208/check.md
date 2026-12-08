@@ -45,8 +45,9 @@ table at the end. A failed step goes back to the PR that owns it (plan, *Deliver
 
 | Step | Date | Result | Notes |
 |---|---|---|---|
-| 1. Home Screen app | | | |
-| 2. Turn on and test | | | |
-| 3. A real push | | | |
-| 4. The roll-up | | | |
-| 5. Turn off | | | |
+| 1. Home Screen app | 2026-12-08 | Pass | On the simulator's `:8443` copy |
+| 2. Turn on and test | 2026-12-08 | Pass | The first test failed: py_vapid refused a `sub` claim with a port. Fixed in #355 (`sub` is the origin's host alone), then passed |
+| 3–5 | 2026-12-08 | Pass | The seller reported the rest works on the `:8443` copy; no step-by-step notes |
+
+On the live app, step 1 (the Home Screen app on the plain `ts.net` address) and turning on
+again are still to do after the deploy: the simulator's copy has its own key and devices.

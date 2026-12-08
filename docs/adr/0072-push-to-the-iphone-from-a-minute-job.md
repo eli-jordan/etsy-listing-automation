@@ -1,6 +1,6 @@
 # ADR-0072: Push to the iPhone from a minute job over Declarative Web Push
 
-Status: proposed. First recorded 2026-12-08 for
+Status: accepted. First recorded 2026-12-08 for
 [push notifications](../features/push-notifications-20261208/spec.md).
 
 The seller wants their iPhone to say when an order starts needing them, and the Home Screen

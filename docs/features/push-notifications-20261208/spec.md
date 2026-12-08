@@ -1,6 +1,6 @@
 # Push notifications and the Home Screen badge
 
-Status: agreed with the seller 2026-12-08, not built. The app tells the seller's iPhone when an
+Status: agreed with the seller 2026-12-08, built and merged the same day (PRs #354-#359). The app tells the seller's iPhone when an
 order starts needing them, and the Listings icon on the Home Screen shows how many orders do.
 The [interactions document](interactions.md) owns the screens, the
 [technical design](technical-design.md) owns how it is built, and the [plan](plan.md) owns the

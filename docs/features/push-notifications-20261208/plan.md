@@ -1,8 +1,8 @@
 # Push notifications implementation plan
 
 Written 2026-12-08 from the [spec](spec.md), the [technical design](technical-design.md) and the
-[interactions document](interactions.md). Status: ready to implement as a stacked PR series
-with the implement-stack skill. This plan owns the delivery sequence:
+[interactions document](interactions.md). Status: implemented 2026-12-08 as PRs #354-#359, merged to `main`
+after the seller's iPhone check. This plan owns the delivery sequence:
 
 - **spec.md** owns what the feature does;
 - **technical-design.md** owns how it is built, with ADR-0072;
