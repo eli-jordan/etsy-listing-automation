@@ -298,16 +298,3 @@
   padding: 2px 8px;
   text-align: center;
 }
-
-/* A message the buyer won't get: the stepper's skipped stage. */
-.ox-step--skipped .ox-step__dot {
-  border-color: var(--color-neutral-400);
-  background: var(--color-neutral-400);
-  color: var(--color-bg);
-}
-.ox-step--skipped .ox-step__name {
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
-}
-.ox-phone-steps__seg.ox-step--skipped {
-  background: var(--color-neutral-400);
-}

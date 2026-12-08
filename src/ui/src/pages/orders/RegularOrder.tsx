@@ -11,7 +11,7 @@ import { AskingCard } from "./MessageKind";
 import { Timeline } from "./Timeline";
 import { TimelineDrawer } from "./TimelineDrawer";
 import { who } from "../followUps/followUpText";
-import { OrderHeadRow, PhoneSteps, Stepper } from "./OrderHead";
+import { OrderHeadRow, OrderStages } from "./OrderHead";
 import { monthDay } from "./orderText";
 
 function useListingGallery(listing: string | null) {
@@ -228,7 +228,7 @@ export function RegularOrder({
     <div ref={orderPage} className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
         <OrderHeadRow receipt={row.receipt} tone={row.tone} label={row.label} facts={facts} />
-        {phone ? <PhoneSteps stages={stages} /> : <Stepper stages={stages} />}
+        <OrderStages stages={stages} phone={phone} waiting={row.group === "waiting"} />
         {upright && (
           <TimelineDrawer count={entries.length} orderPage={orderPage}>
             {timeline}

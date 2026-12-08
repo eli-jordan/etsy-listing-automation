@@ -135,6 +135,16 @@
       "description": "Three directions for opening a just-deployed listing on Etsy; A (footer Open on Etsy button) won and is built in ApplyFooter."
     },
     {
+      "name": "order-list-phone-layouts",
+      "title": "Order list phone layouts",
+      "description": "Three calmer phone Orders rows beside the old six-line row; C (stage cards) won and is built in the app."
+    },
+    {
+      "name": "order-list-progress",
+      "title": "Order list progress",
+      "description": "Four directions for each order’s stage sequence on the Orders list (A dots, B icon chain, C edge bar, D lanes), plus B on the order page."
+    },
+    {
       "name": "orders-follow-ups",
       "title": "Orders with follow-ups",
       "description": "Follow-ups merged into the Orders page: the list, regular and custom order pages, phone, and the Follow-up messages tab."
@@ -601,6 +611,26 @@
       "brief": "design/scenes/multi-artwork-v2/_brief.md",
       "title": "Multi-artwork listings · v2",
       "description": "Multi-artwork listings v2 - Recent designs panel for base slots, plus five mode-switch options (A switch, B link, C in the picker, D linked pair, E dropdown); D won"
+    },
+    {
+      "name": "order-list-phone-layouts",
+      "frames": 4,
+      "brief": "design/scenes/order-list-phone-layouts/_brief.md",
+      "description": "Three calmer layouts for the phone Orders row, beside the old six-line row. C (stage cards) won and is built.",
+      "note": "**Phone order rows** — the old row, then three calmer layouts. **C won** and is built in the app.\n\n- **A · Tidy stack** — three aligned lines: buyer and item, status, chain. The order number,\n  variant and Next sentence live on the order page. Smallest change.\n- **B · Progress ring** — the chain wraps the picture as a ring. The densest: two lines plus a step\n  line. A buyer's complaint still shows as a quote.\n- **C · Stage cards** — cards with the chain as the header. Keeps the Next sentence and a real\n  Send button, at the cost of height.\n\nAll three put custom/regular on the picture or step line instead of its own tag."
+    },
+    {
+      "name": "order-list-progress",
+      "frames": 15,
+      "brief": "design/scenes/order-list-progress/_brief.md",
+      "description": "Four ways to show where each order is in its stage sequence on the Orders list (A dots, B icon chain, C edge bar, D stage lanes), desktop and phone.",
+      "note": "**Order list progress** — four directions, each on desktop and phone.\n\n- **A · Dot track** — tag stays, tiny dots under it. Lowest change.\n- **B · Icon chain** — AI Mode's linked icon nodes; current one breathes.\n- **C · Edge bar** — the row's bottom border *is* the bar.\n- **D · Stage lanes** — columns are stages; the list reads as a pipeline. Phone groups by stage.\n\nShared colours: sage = done, solid clay = your move, clay outline/stripes = waiting on someone else, yellow = problem."
+    },
+    {
+      "name": "order-list-progress-v1",
+      "frames": 8,
+      "brief": "design/scenes/order-list-progress-v1/_brief.md",
+      "description": "Snapshot v1 of order-list-progress (before B got the inline Next card). Four ways to show where each order is in its stage sequence on the Orders list (A dots, B icon chain, C edge bar, D stage lanes), desktop and phone."
     },
     {
       "name": "orders-follow-ups",
@@ -5437,6 +5467,301 @@
       "title": "Artwork — back to one design",
       "viewport": "laptop",
       "description": "Pressing Link on an unlinked pair asks which design every shirt should print; nothing changes until one is picked."
+    },
+    {
+      "id": "order-list-phone-layouts/a-tidy-stack",
+      "file": "design/scenes/order-list-phone-layouts/a-tidy-stack.tsx",
+      "kind": "tsx",
+      "scene": "order-list-phone-layouts",
+      "title": "A · Tidy stack",
+      "viewport": "mobile",
+      "description": "Three aligned lines: buyer and item with ship-by, the status, the chain. Order number, variant and the Next sentence move to the order page; custom/regular becomes a badge on the picture.",
+      "variantGroup": "order-list-phone-layouts",
+      "variant": "a"
+    },
+    {
+      "id": "order-list-phone-layouts/b-ring",
+      "file": "design/scenes/order-list-phone-layouts/b-ring.tsx",
+      "kind": "tsx",
+      "scene": "order-list-phone-layouts",
+      "title": "B · Progress ring",
+      "viewport": "mobile",
+      "description": "The chain becomes a segmented ring around the picture. Two lines: status in its colour, then buyer and item, with a small step line. A message due now is a send icon at the edge.",
+      "variantGroup": "order-list-phone-layouts",
+      "variant": "b"
+    },
+    {
+      "id": "order-list-phone-layouts/c-cards",
+      "file": "design/scenes/order-list-phone-layouts/c-cards.tsx",
+      "kind": "tsx",
+      "scene": "order-list-phone-layouts",
+      "title": "C · Stage cards",
+      "viewport": "mobile",
+      "description": "Each order a card: the chain is its header with the current stage named, the body says who and what's next, the footer holds the status and a real Send button.",
+      "variantGroup": "order-list-phone-layouts",
+      "variant": "c"
+    },
+    {
+      "id": "order-list-phone-layouts/today",
+      "file": "design/scenes/order-list-phone-layouts/today.tsx",
+      "kind": "tsx",
+      "scene": "order-list-phone-layouts",
+      "title": "Before",
+      "viewport": "mobile",
+      "description": "The phone row before C was built, for comparison: number and kind, status, chain, buyer and item, next, ship by."
+    },
+    {
+      "id": "order-list-progress-v1/desktop/a-dot-track",
+      "file": "design/scenes/order-list-progress-v1/desktop/a-dot-track.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress-v1",
+      "title": "A · Dot track · v1",
+      "viewport": "laptop",
+      "description": "A: the Status cell keeps its tag and gains a row of stage dots underneath, the current stage ringed and named.",
+      "variantGroup": "order-list-progress-v1/desktop",
+      "variant": "a"
+    },
+    {
+      "id": "order-list-progress-v1/desktop/b-icon-chain",
+      "file": "design/scenes/order-list-progress-v1/desktop/b-icon-chain.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress-v1",
+      "title": "B · Icon chain · v1",
+      "viewport": "laptop",
+      "description": "B: AI Mode's node chain - an icon per stage, linked; the current node breathes. Replaces the Status column; the tag moves under Next.",
+      "variantGroup": "order-list-progress-v1/desktop",
+      "variant": "b"
+    },
+    {
+      "id": "order-list-progress-v1/desktop/c-edge-bar",
+      "file": "design/scenes/order-list-progress-v1/desktop/c-edge-bar.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress-v1",
+      "title": "C · Edge bar · v1",
+      "viewport": "laptop",
+      "description": "C: each row's bottom edge is its progress bar, one segment per stage across the full row; the Status cell adds “3/8 Buyer approval”.",
+      "variantGroup": "order-list-progress-v1/desktop",
+      "variant": "c"
+    },
+    {
+      "id": "order-list-progress-v1/desktop/d-stage-lanes",
+      "file": "design/scenes/order-list-progress-v1/desktop/d-stage-lanes.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress-v1",
+      "title": "D · Stage lanes · v1",
+      "viewport": "laptop",
+      "description": "D: the table's columns are the stages, so every order's marker sits in its stage's lane and the board reads as a pipeline. Regular orders join at Printing.",
+      "variantGroup": "order-list-progress-v1/desktop",
+      "variant": "d"
+    },
+    {
+      "id": "order-list-progress-v1/phone/a-dot-track",
+      "file": "design/scenes/order-list-progress-v1/phone/a-dot-track.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress-v1",
+      "title": "A · Dot track · phone · v1",
+      "viewport": "mobile",
+      "description": "A on a phone: the stage dots sit beside the status tag in each stacked row.",
+      "variantGroup": "order-list-progress-v1/phone",
+      "variant": "a"
+    },
+    {
+      "id": "order-list-progress-v1/phone/b-icon-chain",
+      "file": "design/scenes/order-list-progress-v1/phone/b-icon-chain.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress-v1",
+      "title": "B · Icon chain · phone · v1",
+      "viewport": "mobile",
+      "description": "B on a phone: a compact icon chain under the status tag, the current stage named after it.",
+      "variantGroup": "order-list-progress-v1/phone",
+      "variant": "b"
+    },
+    {
+      "id": "order-list-progress-v1/phone/c-edge-bar",
+      "file": "design/scenes/order-list-progress-v1/phone/c-edge-bar.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress-v1",
+      "title": "C · Edge bar · phone · v1",
+      "viewport": "mobile",
+      "description": "C on a phone: a segmented bar along each row's bottom edge, with the step count beside the status tag.",
+      "variantGroup": "order-list-progress-v1/phone",
+      "variant": "c"
+    },
+    {
+      "id": "order-list-progress-v1/phone/d-stage-lanes",
+      "file": "design/scenes/order-list-progress-v1/phone/d-stage-lanes.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress-v1",
+      "title": "D · Stage lanes · phone · v1",
+      "viewport": "mobile",
+      "description": "D on a phone: the lanes fold into a stage strip with a count per stage (tap to filter), and the list groups orders by the stage they're at.",
+      "variantGroup": "order-list-progress-v1/phone",
+      "variant": "d"
+    },
+    {
+      "id": "order-list-progress/desktop/a-dot-track",
+      "file": "design/scenes/order-list-progress/desktop/a-dot-track.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "A · Dot track",
+      "viewport": "laptop",
+      "description": "A: the Status cell keeps its tag and gains a row of stage dots underneath, the current stage ringed and named.",
+      "variantGroup": "order-list-progress/desktop",
+      "variant": "a"
+    },
+    {
+      "id": "order-list-progress/desktop/b-icon-chain",
+      "file": "design/scenes/order-list-progress/desktop/b-icon-chain.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "B · Icon chain",
+      "viewport": "laptop",
+      "description": "B: AI Mode's node chain under the status tag - an icon per stage, the current one breathing - with the inline Next card kept in its own column.",
+      "variantGroup": "order-list-progress/desktop",
+      "variant": "b"
+    },
+    {
+      "id": "order-list-progress/desktop/c-edge-bar",
+      "file": "design/scenes/order-list-progress/desktop/c-edge-bar.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "C · Edge bar",
+      "viewport": "laptop",
+      "description": "C: each row's bottom edge is its progress bar, one segment per stage across the full row; the Status cell adds “3/8 Buyer approval”.",
+      "variantGroup": "order-list-progress/desktop",
+      "variant": "c"
+    },
+    {
+      "id": "order-list-progress/desktop/d-stage-lanes",
+      "file": "design/scenes/order-list-progress/desktop/d-stage-lanes.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "D · Stage lanes",
+      "viewport": "laptop",
+      "description": "D: the table's columns are the stages, so every order's marker sits in its stage's lane and the board reads as a pipeline. Regular orders join at Printing.",
+      "variantGroup": "order-list-progress/desktop",
+      "variant": "d"
+    },
+    {
+      "id": "order-list-progress/detail/a-custom-desktop",
+      "file": "design/scenes/order-list-progress/detail/a-custom-desktop.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "Order page · custom · B chain",
+      "viewport": "laptop",
+      "description": "The custom order page with B's icon chain in place of the numbered stepper: all eight stages, Shipped current, follow-up stages still ahead.",
+      "variantGroup": "order-list-progress/detail",
+      "variant": "a"
+    },
+    {
+      "id": "order-list-progress/detail/b-regular-desktop",
+      "file": "design/scenes/order-list-progress/detail/b-regular-desktop.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "Order page · regular · B chain",
+      "viewport": "laptop",
+      "description": "A regular order's page with B's icon chain: Ordered → Review, Shipped current while the shipped note is due.",
+      "variantGroup": "order-list-progress/detail",
+      "variant": "b"
+    },
+    {
+      "id": "order-list-progress/detail/c-phone",
+      "file": "design/scenes/order-list-progress/detail/c-phone.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "Order page · phone · B chain",
+      "viewport": "mobile",
+      "description": "The custom order page on a phone: B's icon chain fills the width (no names under the nodes) with “Step 5 of 8 · Shipped” under it.",
+      "variantGroup": "order-list-progress/detail",
+      "variant": "c"
+    },
+    {
+      "id": "order-list-progress/hover/a-list-desktop",
+      "file": "design/scenes/order-list-progress/hover/a-list-desktop.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "Hover · list",
+      "viewport": "laptop",
+      "description": "B's list with one stage's hover card pinned open: Ana's Delivered stage - what it is, Done, and when.",
+      "variantGroup": "order-list-progress/hover",
+      "variant": "a"
+    },
+    {
+      "id": "order-list-progress/hover/b-list-phone",
+      "file": "design/scenes/order-list-progress/hover/b-list-phone.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "Hover · list · phone",
+      "viewport": "mobile",
+      "description": "B on a phone with a stage's card shown: a tap on a node opens it (no hover on touch).",
+      "variantGroup": "order-list-progress/hover",
+      "variant": "b"
+    },
+    {
+      "id": "order-list-progress/hover/c-detail-desktop",
+      "file": "design/scenes/order-list-progress/hover/c-detail-desktop.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "Hover · order page",
+      "viewport": "laptop",
+      "description": "The order page's chain with the Proof stage's hover card open: which candidate was sent, and when.",
+      "variantGroup": "order-list-progress/hover",
+      "variant": "c"
+    },
+    {
+      "id": "order-list-progress/hover/d-detail-current",
+      "file": "design/scenes/order-list-progress/hover/d-detail-current.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "Hover · order page · current stage",
+      "viewport": "laptop",
+      "description": "The current stage's card: Your move, with the shipping detail.",
+      "variantGroup": "order-list-progress/hover",
+      "variant": "d"
+    },
+    {
+      "id": "order-list-progress/phone/a-dot-track",
+      "file": "design/scenes/order-list-progress/phone/a-dot-track.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "A · Dot track · phone",
+      "viewport": "mobile",
+      "description": "A on a phone: the stage dots sit beside the status tag in each stacked row.",
+      "variantGroup": "order-list-progress/phone",
+      "variant": "a"
+    },
+    {
+      "id": "order-list-progress/phone/b-icon-chain",
+      "file": "design/scenes/order-list-progress/phone/b-icon-chain.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "B · Icon chain · phone",
+      "viewport": "mobile",
+      "description": "B on a phone: a compact icon chain under the status tag, the current stage named after it; the Next line stays under the buyer.",
+      "variantGroup": "order-list-progress/phone",
+      "variant": "b"
+    },
+    {
+      "id": "order-list-progress/phone/c-edge-bar",
+      "file": "design/scenes/order-list-progress/phone/c-edge-bar.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "C · Edge bar · phone",
+      "viewport": "mobile",
+      "description": "C on a phone: a segmented bar along each row's bottom edge, with the step count beside the status tag.",
+      "variantGroup": "order-list-progress/phone",
+      "variant": "c"
+    },
+    {
+      "id": "order-list-progress/phone/d-stage-lanes",
+      "file": "design/scenes/order-list-progress/phone/d-stage-lanes.tsx",
+      "kind": "tsx",
+      "scene": "order-list-progress",
+      "title": "D · Stage lanes · phone",
+      "viewport": "mobile",
+      "description": "D on a phone: the lanes fold into a stage strip with a count per stage (tap to filter), and the list groups orders by the stage they're at.",
+      "variantGroup": "order-list-progress/phone",
+      "variant": "d"
     },
     {
       "id": "orders-follow-ups/asking-message",
