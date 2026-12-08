@@ -17,6 +17,7 @@ from tests.support.clients import FakeClients
 
 MANIFEST = b'{"name": "Listings", "display": "standalone"}'
 ICON = b"\x89PNG\r\n\x1a\nnot really a png"
+WORKER = b"self.addEventListener('push', () => {});"
 
 
 @pytest.fixture
@@ -29,6 +30,7 @@ def client(
     (dist / "simulator.html").write_bytes(b"<html>the simulator</html>")
     (dist / "manifest.webmanifest").write_bytes(MANIFEST)
     (dist / "apple-touch-icon.png").write_bytes(ICON)
+    (dist / "sw.js").write_bytes(WORKER)
     monkeypatch.setattr(app_module, "FRONTEND_DIST", dist)
     workspace = Workspace.discover(root_override=workspace_root)
     return TestClient(create_app(workspace, clients=fake_clients.factories()))
@@ -47,6 +49,19 @@ def test_a_home_screen_icon_is_served_as_itself(client: TestClient) -> None:
 
     assert response.headers["content-type"] == "image/png"
     assert response.content == ICON
+
+
+def test_the_service_worker_is_revalidated_on_every_load(client: TestClient) -> None:
+    """A cached worker would keep an old phone on the old push handling until it expired."""
+    response = client.get("/sw.js")
+
+    assert response.headers["content-type"].startswith("text/javascript")
+    assert response.headers["cache-control"] == "no-cache"
+    assert response.content == WORKER
+
+
+def test_other_root_files_keep_the_default_caching(client: TestClient) -> None:
+    assert "cache-control" not in client.get("/apple-touch-icon.png").headers
 
 
 @pytest.mark.parametrize(

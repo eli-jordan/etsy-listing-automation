@@ -240,7 +240,10 @@ def _refusal_handler(status: int) -> Callable[[Request, Exception], Awaitable[Re
     return answer
 
 
-_ROOT_FILE_TYPES = {".webmanifest": "application/manifest+json"}
+_ROOT_FILE_TYPES = {".webmanifest": "application/manifest+json", ".js": "text/javascript"}
+_REVALIDATED = {"sw.js"}
+"""The service worker: a phone revalidates it on every load, so a new one reaches it at once
+(technical design, *Service worker*)."""
 
 
 def _serve_frontend(app: FastAPI, dist: Path) -> None:
@@ -259,5 +262,8 @@ def _serve_frontend(app: FastAPI, dist: Path) -> None:
         if full_path.startswith("api/"):
             return JSONResponse(status_code=404, content={"detail": "not found"})
         if (root_file := root_files.get(full_path)) is not None:
-            return FileResponse(root_file, media_type=_ROOT_FILE_TYPES.get(root_file.suffix))
+            headers = {"Cache-Control": "no-cache"} if full_path in _REVALIDATED else None
+            return FileResponse(
+                root_file, media_type=_ROOT_FILE_TYPES.get(root_file.suffix), headers=headers
+            )
         return FileResponse(dist / "index.html")
