@@ -92,7 +92,7 @@ Four problems that quietly stop the shop working push an alert:
 | Etsy sync failing | The order intake has failed 3 times in a row (today's intake alert) | "Etsy orders aren't syncing" | Orders, where **Sync now** is |
 | Buyer messages not captured | The Etsy inbox hasn't been read for longer than the extension's capture alert allows | "Buyer messages aren't reaching the app" | Where the capture alert shows today |
 | Etsy sign-in ending | The Etsy refresh token ends within 14 days | "Etsy sign-in ends in 12 days" | Admin → Connected shops |
-| Backup failed or stale | The backup overview shows a warning | "Backups need attention" | Admin → Backup |
+| Backup needs attention | Admin shows a backup warning: the last backup is stale, a backup failed, the repository is missing, or a copy destination is behind or changed. "Backups are off" is not one | "Backups need attention" | Admin → Backup |
 
 An alert pushes once when it starts. While it lasts, the morning roll-up repeats it. No push
 says it was fixed. If it clears and starts again later, it pushes again.
@@ -108,7 +108,7 @@ push if any order needs the seller or any alert is open:
   alert, "Also: Etsy sign-in ends in 11 days";
 - opens Orders on Needs you.
 
-It is skipped on a day when nothing is waiting. It leaves out the kinds switched off in Admin:
+It is skipped on a day when nothing is waiting at the roll-up time, and that day has no roll-up later either: an order that joins afterwards gets only its own push. It leaves out the kinds switched off in Admin:
 with *Follow-ups due* off, a due follow-up is neither counted in its title nor named as the
 oldest, and with *Shop alerts* off, no alert line appears. The badge still counts every order.
 
