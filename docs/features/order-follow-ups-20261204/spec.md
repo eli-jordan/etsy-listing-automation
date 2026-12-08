@@ -52,8 +52,11 @@ message as drafted when the seller marks it sent.
 
 **Phone.** **Copy & open in Etsy** copies the message and opens the buyer's conversation:
 `etsy.com/messages/<id>` once the extension has captured it, else the order. Both are paths the
-Sell on Etsy app claims in Etsy's app-link file, so the app opens. The seller pastes, sends,
-and taps **Mark as sent**: a phone has no extension to see the send. Copying falls back to a
+Sell on Etsy app claims in Etsy's app-link file, so the app opens. The seller pastes and
+sends; nothing more is needed. A phone has no extension to see the send, so the app learns of
+it when the extension next reads the conversation: a seller message with no kind that reads
+alike (85%) an unsent follow-up's draft is that follow-up, sent when Etsy shows. **Mark as
+sent** stays for a message sent too differently to recognise. Copying falls back to a
 selection copy because the app on the local network is plain http, where browsers withhold the
 clipboard API.
 
@@ -93,7 +96,9 @@ check-in's delay in days (0 to 7, default 1), and the name the messages are sign
   answers the buyer on Etsy as with any message. A review found later cancels it; a later
   reply that reads happy, or the seller's *They're happy after all*, makes it due. While
   waiting for a reply, **Prepare review request** makes the draft available for the seller
-  to send. A reply received before sending takes precedence over that choice.
+  to send. A reply received before sending takes precedence over that choice. The order's Next
+  line stays on the check-in until then; once the request is sent, the timeline shows *You
+  chose to ask for a review before the buyer replied* at the moment the seller chose.
 
 Only one message is due at a time. A check-in with no reply for 14 days is done ("No
 reply"); a parcel never reported delivered stops waiting after 45 days. The first sync reads

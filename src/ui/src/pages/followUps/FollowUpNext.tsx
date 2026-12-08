@@ -36,10 +36,10 @@ function hint({
   linked: boolean;
 }): string {
   if (phone && copied)
-    return `Copied. Paste it into your conversation with ${name}, send it, then mark it sent here.`;
+    return `Copied. Paste it into your conversation with ${name} and send it. This moves on once the app reads the conversation.`;
   if (phone)
     return linked
-      ? `Copies the message and opens your conversation with ${name}. Paste it, send it, then mark it sent here.`
+      ? `Copies the message and opens your conversation with ${name}. Paste it and send it; this moves on once the app reads the conversation.`
       : `Copies the message and opens Etsy Messages. Find ${name}, then paste and send it.`;
   if (opened)
     return linked
@@ -188,9 +188,6 @@ function DueMessage({
               <ArrowSquareOutIcon aria-hidden="true" />
               Copy &amp; open in Etsy
             </a>
-            <Act look="secondary" icon={CheckIcon} action={() => markSent(row.receipt, kind)}>
-              Mark as sent
-            </Act>
           </>
         ) : (
           <>
@@ -217,16 +214,14 @@ function DueMessage({
         {hint({ phone, opened, copied, name, linked: row.conversation_id !== null })}
       </p>
       <div className="fu-quiet">
-        {!phone && (
-          <Act
-            look="quiet"
-            icon={CheckIcon}
-            title="You sent it another way"
-            action={() => markSent(row.receipt, kind)}
-          >
-            Mark as sent
-          </Act>
-        )}
+        <Act
+          look="quiet"
+          icon={CheckIcon}
+          title="You sent it another way"
+          action={() => markSent(row.receipt, kind)}
+        >
+          Mark as sent
+        </Act>
         <Act look="quiet" action={() => skipMessage(row.receipt, kind)}>
           Skip this message
         </Act>

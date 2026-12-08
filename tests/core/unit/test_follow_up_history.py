@@ -54,3 +54,24 @@ def test_a_cancelled_order_without_details_says_so() -> None:
         ("Shipped", None),
         ("Cancelled on Etsy", None),
     ]
+
+
+def test_choosing_to_ask_early_shows_once_the_review_request_is_sent() -> None:
+    chose = ORDERED + timedelta(days=8)
+    f = FollowUp(
+        receipt=4270000001,
+        ordered_at=ORDERED,
+        messages={"delivered": SentOrSkipped(sent_at=ORDERED + timedelta(days=7))},
+        review_request_queued_at=chose,
+    )
+    sent = f.with_message("review-request", SentOrSkipped(sent_at=chose + timedelta(hours=1)))
+
+    assert [e.title for e in history(f)] == ["Ordered"]
+    assert [(e.id, e.at, e.who, e.title) for e in history(sent)][1:] == [
+        (
+            "follow-up-review_chosen",
+            chose,
+            "you",
+            "You chose to ask for a review before the buyer replied",
+        ),
+    ]

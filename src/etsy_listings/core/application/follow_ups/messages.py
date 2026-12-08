@@ -13,10 +13,12 @@ from etsy_listings.core.application.buyer_messages import (
 )
 from etsy_listings.core.application.follow_ups.templates import template_text
 from etsy_listings.core.config.follow_ups import (
+    FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
     FollowUpKind,
     FollowUpsSettings,
 )
+from etsy_listings.core.conversations.conversation import alike
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -86,3 +88,12 @@ def draft(
     workspace: Workspace, f: FollowUp, kind: FollowUpKind, settings: FollowUpsSettings
 ) -> str:
     return fill(template_text(workspace, kind), values_for(workspace, f, settings)).text
+
+
+def recognise(workspace: Workspace, f: FollowUp, text: str) -> FollowUpKind | None:
+    """The follow-up message the seller's ``text`` is, of those not sent yet: the one whose
+    draft it reads alike. A message sent from Etsy's app, or pasted without the extension's
+    panel, arrives with no kind."""
+    settings = workspace.capture_settings().follow_ups
+    unsent = [kind for kind in FOLLOW_UP_KINDS if f.message(kind).sent_at is None]
+    return next((k for k in unsent if alike(text, draft(workspace, f, k, settings))), None)

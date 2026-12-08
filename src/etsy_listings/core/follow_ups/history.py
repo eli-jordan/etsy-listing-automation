@@ -1,5 +1,6 @@
 """What the follow-up itself knows happened to an order, oldest first: the order, its parcel, the
-seller handling a reply, the review and a cancellation (order follow-ups spec, *Order page*).
+seller choosing to ask for a review early, once that request went out, the seller handling a
+reply, the review and a cancellation (order follow-ups spec, *Order page*).
 The messages either way are the conversation's; the receipt's timeline shows both."""
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from typing import Literal
 from etsy_listings.core.follow_ups.model import FollowUp, Item
 
 Who = Literal["buyer", "you", "app"]
-Fact = Literal["ordered", "shipped", "delivered", "handled", "review", "cancelled"]
+Fact = Literal["ordered", "shipped", "delivered", "review_chosen", "handled", "review", "cancelled"]
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,10 @@ def _parcel(f: FollowUp) -> Iterator[HistoryEntry]:
 
 
 def _endings(f: FollowUp) -> Iterator[HistoryEntry]:
+    chose = f.review_request_queued_at
+    if chose is not None and f.message("review-request").sent_at is not None:
+        title = "You chose to ask for a review before the buyer replied"
+        yield HistoryEntry("review_chosen", chose, "you", title)
     if f.handled_at is not None:
         yield HistoryEntry("handled", f.handled_at, "you", "Marked their reply handled")
     if f.review is not None:

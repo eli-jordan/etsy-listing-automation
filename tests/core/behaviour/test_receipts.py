@@ -12,12 +12,13 @@ from pathlib import Path
 
 import pytest
 
+from etsy_listings.core.application.follow_ups.messages import draft
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.receipts import panel, reports
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import CustomStatus, FollowUpStatus, Phase
 from etsy_listings.core.application.receipts.reports import SentReport
-from etsy_listings.core.config.follow_ups import FollowUpsSettings
+from etsy_listings.core.config.follow_ups import FollowUpKind, FollowUpsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, Message
 from etsy_listings.core.follow_ups import (
     FollowUp,
@@ -389,6 +390,68 @@ def test_the_sellers_own_words_or_a_custom_kind_on_a_regular_order_change_nothin
     assert sent.status is None
     assert FollowUpStore(workspace).require(RECEIPT) == before
     assert [m.text for m in _conversation(workspace).messages()] == ["Hi Lena"]
+
+
+def _drafted(workspace: Workspace, kind: FollowUpKind) -> str:
+    f = FollowUpStore(workspace).require(RECEIPT)
+    return draft(workspace, f, kind, workspace.capture_settings().follow_ups)
+
+
+def test_a_send_with_no_kind_that_reads_as_a_due_follow_up_marks_it_sent(
+    workspace: Workspace,
+) -> None:
+    _follow_up(workspace)
+    words = _drafted(workspace, "shipped").replace("Hi Lena", "Hey Lena")
+    report = SentReport(receipt=RECEIPT, message_id="e1", kind=None, text=words, at=NOW)
+
+    reports.record_sent(workspace, report, now=NOW)
+
+    shipped = FollowUpStore(workspace).require(RECEIPT).message("shipped")
+    assert (shipped.sent_at, shipped.message_id) == (NOW, "e1")
+    assert [(s.kind, s.message_id, s.how) for s in _conversation(workspace).sends()] == [
+        ("shipped", "e1", "recognised")
+    ]
+
+
+def test_a_follow_up_sent_from_the_phone_is_recognised_when_the_thread_is_read(
+    workspace: Workspace,
+) -> None:
+    _shipped(workspace)
+    _follow_up(
+        workspace,
+        delivered_at=NOW - timedelta(days=2),
+        messages={"shipped": SentOrSkipped(sent_at=NOW - timedelta(days=3))},
+    )
+    sent_at = NOW - timedelta(hours=1)
+    said = CapturedMessage(
+        id="e2", sender="seller", text=_drafted(workspace, "delivered"), at=sent_at
+    )
+
+    reports.record_captured(workspace, RECEIPT, [said], RecordedRuns(), at=NOW)
+
+    check_in = FollowUpStore(workspace).require(RECEIPT).message("delivered")
+    assert (check_in.sent_at, check_in.message_id) == (sent_at, "e2")
+    [send] = _conversation(workspace).sends()
+    assert (send.kind, send.message_id, send.how) == ("delivered", "e2", "recognised")
+
+
+def test_a_message_already_marked_sent_by_hand_is_not_sent_twice(
+    workspace: Workspace,
+) -> None:
+    marked = SentOrSkipped(sent_at=NOW - timedelta(hours=1))
+    _follow_up(workspace, messages={"shipped": marked})
+    words = _drafted(workspace, "shipped")
+
+    reports.record_captured(
+        workspace,
+        RECEIPT,
+        [CapturedMessage(id="e3", sender="seller", text=words, at=NOW)],
+        RecordedRuns(),
+        at=NOW,
+    )
+
+    assert FollowUpStore(workspace).require(RECEIPT).message("shipped") == marked
+    assert _conversation(workspace).sends() == []
 
 
 def test_nothing_is_reported_for_a_receipt_with_no_record(workspace: Workspace) -> None:

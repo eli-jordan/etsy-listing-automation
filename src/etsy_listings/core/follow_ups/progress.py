@@ -247,7 +247,7 @@ def _due_next(f: FollowUp, replies: Sequence[Reply], kind: FollowUpKind) -> str:
     if kind == "delivered":
         return f"Delivered {_day(f.delivered_at)}"
     if _review_queued(f, replies):
-        return "You chose to ask for a review before the buyer replied"
+        return f"Check-in sent {_day(f.message('delivered').sent_at)}"
     return f"{f.buyer_first_name or 'The buyer'} is happy and hasn't reviewed yet"
 
 

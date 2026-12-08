@@ -177,6 +177,17 @@ def test_a_happy_reply_has_the_review_request_due() -> None:
     assert (shown.steps[2].state, shown.steps[2].note) == ("now", "They're happy")
 
 
+def test_a_review_request_prepared_early_leaves_the_next_line_on_the_check_in() -> None:
+    order = _checked_in(review_request_queued_at=CHECKED_IN + timedelta(days=1))
+
+    shown = _progress(order, SETTINGS, CHECKED_IN + timedelta(days=1))
+
+    assert (shown.due, shown.next) == (
+        "review-request",
+        f"Check-in sent {CHECKED_IN.day} {CHECKED_IN:%b}",
+    )
+
+
 @pytest.mark.parametrize(
     ("reading", "next_line"),
     [

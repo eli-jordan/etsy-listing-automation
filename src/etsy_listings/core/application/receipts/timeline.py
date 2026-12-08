@@ -29,7 +29,9 @@ TAGS: Final = {
 }
 """The follow-up message a seller message is, as its tag reads."""
 
-_BESIDE_AN_ORDER: Final[frozenset[Fact]] = frozenset({"delivered", "handled", "review"})
+_BESIDE_AN_ORDER: Final[frozenset[Fact]] = frozenset(
+    {"delivered", "review_chosen", "handled", "review"}
+)
 """What a follow-up adds to a custom order's own log, which has the order, its shipment and
 its cancellation already."""
 

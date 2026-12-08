@@ -26,9 +26,9 @@ Vocabulary = Literal["custom", "follow_up"]
 
 Sender = Literal["buyer", "seller"]
 ReadBy = Literal["ai", "seller"]
-SentHow = Literal["extension", "marked"]
-"""How the app learned of a send: the extension saw the seller press Send, or the seller
-marked it sent by hand."""
+SentHow = Literal["extension", "marked", "recognised"]
+"""How the app learned of a send: the extension saw the seller press Send, the seller marked it
+sent by hand, or a seller message with no kind read alike a follow-up's draft."""
 
 SentKind = BuyerMessageKind | FollowUpKind
 """The message the app drafted: a custom order's, or a follow-up any order gets."""
