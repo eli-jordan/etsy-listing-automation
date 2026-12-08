@@ -19,13 +19,14 @@ from __future__ import annotations
 import json
 import logging
 import threading
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence, Set
 from contextlib import contextmanager
 
 from pydantic import ValidationError
 
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.orders.events import StatusChanged
+from etsy_listings.core.orders.facts import facts
 from etsy_listings.core.orders.model import SCHEMA, CustomPart, Event, Order, ReceiptFields
 from etsy_listings.core.workspace import jsonl
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -182,13 +183,29 @@ class OrderStore:
         return order
 
     def save_order(self, order: Order) -> None:
-        """Write the whole order. The caller holds :meth:`lock` around the read it changed,
-        so a custom part written meanwhile is not lost."""
+        """Write the whole order, and log each fact (``facts``) the write makes true. The caller
+        holds :meth:`lock` around the read it changed, so a custom part written meanwhile is not
+        lost."""
         with self.lock(order.receipt):
+            before = self.load_order(order.receipt)
+            known = {e.id for e in facts(before)} if before is not None else set()
+            self.log_facts(order, skip=known)
             write_json_atomic(
                 self._workspace.order_file(order.receipt),
                 order.model_dump(mode="json", by_alias=True),
             )
+
+    def log_facts(self, order: Order, *, skip: Set[str] = frozenset()) -> None:
+        """Append each of the order's facts its log lacks. Before the snapshot is written, so a
+        crash between the two leaves a fact the next save finds logged, never one it misses
+        (ADR-0070, *Consequences*). ``skip`` names the facts the snapshot already held; the
+        migration passes none."""
+        new = [e for e in facts(order) if e.id not in skip]
+        if not new:
+            return
+        logged = {e.id for e in self.events(order.receipt)}
+        if missing := [e for e in new if e.id not in logged]:
+            self.append(order.receipt, *missing)
 
     def append(self, receipt: int, event: Event, *more: Event) -> None:
         """One write for every event given, so a crash keeps all of them or none whole."""

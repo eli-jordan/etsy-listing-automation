@@ -197,12 +197,13 @@ def test_a_receipt_with_only_stock_items_is_an_order_without_a_custom_part(
     assert (order.buyer_first_name, order.custom) == ("Test", None)
     assert [i.transaction_id for i in order.items] == [stock_transaction["transaction_id"]]
     assert (result.created, photos.fetched) == ((), [])
-    snapshot = workspace.order_file(stock.receipt_id).read_bytes()
+    folder = workspace.order_dir(stock.receipt_id)
+    snapshot = {p.name: p.read_bytes() for p in folder.iterdir()}
 
     _intake(workspace, etsy)
 
-    assert workspace.order_file(stock.receipt_id).read_bytes() == snapshot
-    assert sorted(p.name for p in workspace.order_dir(stock.receipt_id).iterdir()) == ["order.json"]
+    assert {p.name: p.read_bytes() for p in folder.iterdir()} == snapshot
+    assert sorted(snapshot) == ["events.jsonl", "order.json"]
 
 
 def test_the_order_keeps_how_many_shirts_the_buyer_paid_for(workspace: Workspace) -> None:

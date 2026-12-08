@@ -1,5 +1,5 @@
 """A receipt's one timeline, oldest first (interactions, *Timeline*; order follow-ups spec, *Order
-page*): its custom order's log, what its follow-up knows happened, and its conversation, each
+page*): its order's log, which holds what happened to it (ADR-0070), and its conversation, each
 message once by its id, with the send it was and how it reads. The pages only lay it out."""
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ from etsy_listings.core.application.orders.buyer_replies import reading_of
 from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, as_follow_up_kind
 from etsy_listings.core.conversations.model import CustomRead, Message, Sent
-from etsy_listings.core.follow_ups.history import Fact, HistoryEntry, history
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders.events import tracking_sent_note
 from etsy_listings.core.orders.log import OrderLog
@@ -28,12 +27,6 @@ TAGS: Final = {
     "review-request": "Review request",
 }
 """The follow-up message a seller message is, as its tag reads."""
-
-_BESIDE_AN_ORDER: Final[frozenset[Fact]] = frozenset(
-    {"delivered", "review_chosen", "handled", "review"}
-)
-"""What a follow-up adds to a custom order's own log, which has the order, its shipment and
-its cancellation already."""
 
 REDACTED: Final = "Words deleted with the buyer's data"
 
@@ -57,8 +50,7 @@ def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry
         replies=frozenset(t.message_id for t in found.follow_up.replies),
         designs_deleted=found.order is not None and found.order.buyer_data_deleted_at is not None,
     )
-    events = [*_order_entries(workspace, found), *_follow_up_entries(context)]
-    entries = [(event.at, event) for event in events]
+    entries = [(event.at, event) for event in _order_entries(workspace, context)]
     entries.extend(_conversation_entries(context))
     return [entry for _, entry in sorted(entries, key=lambda pair: pair[0])]
 
@@ -73,39 +65,17 @@ def reply_thread_link(workspace: Workspace, found: Receipt) -> str | None:
     return design.link if design else None
 
 
-def _order_entries(workspace: Workspace, found: Receipt) -> Iterator[TimelineEntry]:
-    if found.order is None:
-        return
+def _order_entries(workspace: Workspace, context: _Context) -> Iterator[TimelineEntry]:
+    found = context.found
     log = OrderLog(OrderStore(workspace).events(found.receipt))
-    parcels = found.follow_up.parcels
     links = {
         tracking_sent_note(p.number, p.carrier): url
-        for p in parcels
+        for p in found.follow_up.parcels
         if (url := p.url or carrier_tracking_url(p.carrier, p.number))
     }
-    for entry in timeline(found.order, log):
+    for entry in timeline(found.order, log, buyer=context.buyer):
         url = links.get(entry.title) if entry.kind == "app" and entry.title else None
         yield entry.model_copy(update={"title_link": url}) if url else entry
-
-
-def _follow_up_entries(context: _Context) -> Iterator[TimelineEntry]:
-    for fact in history(context.found.follow_up):
-        if context.found.order is None or fact.fact in _BESIDE_AN_ORDER:
-            yield _fact(fact, context.buyer)
-
-
-def _fact(fact: HistoryEntry, buyer: str) -> TimelineEntry:
-    shown: dict[str, object] = {"id": fact.id, "at": fact.at, "title": fact.title}
-    shown["detail"] = fact.detail
-    if fact.who == "you":
-        shown |= {"kind": "seller_message", "who": "You", "icon": "seller"}
-    elif fact.who == "app":
-        shown |= {"kind": "status", "who": "App", "icon": "app"}
-    elif fact.fact == "ordered":
-        shown |= {"kind": "order", "who": buyer, "icon": "etsy"}
-    else:
-        shown |= {"kind": "buyer_message", "who": buyer, "icon": "buyer"}
-    return TimelineEntry.model_validate(shown)
 
 
 def _conversation_entries(context: _Context) -> Iterator[tuple[datetime, TimelineEntry]]:

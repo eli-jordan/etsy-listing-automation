@@ -59,9 +59,10 @@ REGULAR_ORDER = 4270999001
 """A regular order: no custom listing on it, so no custom part (ADR-0070)."""
 
 
-def seed_regular_order(workspace: Workspace, *, at: datetime) -> bytes:
+def seed_regular_order(workspace: Workspace, *, at: datetime) -> dict[str, bytes]:
     """A regular order shipped, delivered and cancelled long before ``at``: every sweep over
-    custom orders would act on it if it read it as one. Its ``order.json`` as written."""
+    custom orders would act on it if it read it as one. Its folder's files as written: its
+    ``order.json`` and the log of its facts (ADR-0070)."""
     long_ago = at - timedelta(days=365)
     FollowUpStore(workspace).save(
         FollowUp(
@@ -75,13 +76,16 @@ def seed_regular_order(workspace: Workspace, *, at: datetime) -> bytes:
             cancelled_at=long_ago,
         )
     )
-    return workspace.order_file(REGULAR_ORDER).read_bytes()
+    return _files(workspace)
 
 
-def assert_regular_order_untouched(workspace: Workspace, before: bytes) -> None:
-    folder = workspace.order_dir(REGULAR_ORDER)
-    assert workspace.order_file(REGULAR_ORDER).read_bytes() == before
-    assert sorted(p.name for p in folder.iterdir()) == ["order.json"]
+def assert_regular_order_untouched(workspace: Workspace, before: dict[str, bytes]) -> None:
+    assert sorted(before) == ["events.jsonl", "order.json"]
+    assert _files(workspace) == before
+
+
+def _files(workspace: Workspace) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in workspace.order_dir(REGULAR_ORDER).iterdir()}
 
 
 @dataclass(frozen=True)

@@ -1,6 +1,7 @@
 """How an order's log reads on the order page's timeline (interactions, *Timeline*): who did
 each thing, its title and detail, and the versions and photos it shows. The receipt's timeline
-(``core/application/receipts/timeline.py``) adds the conversation and the follow-up."""
+(``core/application/receipts/timeline.py``) adds the conversation. Every order has a log; a
+regular order's holds only the facts ``core/orders/facts.py`` writes (ADR-0070)."""
 
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from etsy_listings.core.orders.events import (
     Classification,
     Drafted,
     EventBody,
+    FollowUpFact,
     OrderPlaced,
     RunProgress,
     StatusChanged,
@@ -86,15 +88,19 @@ class TimelineEntry(_Frozen):
 _Draft = dict[str, object]
 
 
-def timeline(order: CustomPart, log: OrderLog) -> list[TimelineEntry]:
-    """Every event, oldest first, as its entry."""
+def timeline(
+    order: CustomPart | None, log: OrderLog, *, buyer: str = "The buyer"
+) -> list[TimelineEntry]:
+    """Every event, oldest first, as its entry. ``order`` is the custom part, ``None`` for a
+    regular order; ``buyer`` names who placed the order and left the review."""
     ended = log.ended_runs()
+    deleted = order is not None and order.buyer_data_deleted_at is not None
     entries = []
     for logged in log:
         shown = _SHOWN.get(type(logged.body), _app)(logged.body)
-        shown |= _who(logged.body)
+        shown |= _who(logged.body, buyer)
         shown["hidden"] = _hidden(logged.body, ended)
-        if order.buyer_data_deleted_at is not None:
+        if deleted:
             shown |= {"versions": [], "photos": []}
         entries.append(
             TimelineEntry.model_validate(
@@ -104,7 +110,20 @@ def timeline(order: CustomPart, log: OrderLog) -> list[TimelineEntry]:
     return entries
 
 
-def _who(body: EventBody) -> _Draft:
+_FACT_WHO: Final[dict[str, tuple[EntryKind, Icon]]] = {
+    "ordered": ("order", "etsy"),
+    "review": ("buyer_message", "buyer"),
+    "review_chosen": ("seller_message", "seller"),
+}
+"""Who a fact was, as the order page showed it: the buyer ordered and reviewed, the seller chose
+to ask early, and the app learned the rest."""
+
+
+def _who(body: EventBody, buyer: str) -> _Draft:
+    if isinstance(body, FollowUpFact):
+        kind, icon = _FACT_WHO.get(body.fact, ("status", "app"))
+        who = {"etsy": buyer, "buyer": buyer, "seller": "You"}.get(icon, "App")
+        return {"kind": kind, "who": who, "icon": icon}
     if isinstance(body, OrderPlaced):
         return {"who": "Etsy", "icon": "etsy"}
     return {"who": "App", "icon": "warning" if isinstance(body, Warned) else "app"}
@@ -186,6 +205,11 @@ def _attachment(body: EventBody) -> _Draft:
     return {"title": _text(body.note), "photos": photos}
 
 
+def _fact(body: EventBody) -> _Draft:
+    assert isinstance(body, FollowUpFact)
+    return {"title": body.title, "detail": body.detail}
+
+
 def _note(body: EventBody) -> _Draft:
     assert isinstance(body, AppNote)
     photos = [EntryPhoto(path=image.path, alt=image.alt) for image in body.images or []]
@@ -208,4 +232,5 @@ _SHOWN: Final[dict[type[EventBody], Callable[[EventBody], _Draft]]] = {
     Drafted: _drafted,
     AttachmentSaved: _attachment,
     AppNote: _note,
+    FollowUpFact: _fact,
 }
