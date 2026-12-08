@@ -20,6 +20,7 @@ from etsy_listings.core.application.order_migration import (
 from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders import OrderStore, Parcel
+from etsy_listings.core.orders.events import FollowUpFact
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import old_records as old
@@ -179,6 +180,33 @@ def test_each_record_moves_into_one_order_json(workspace: Workspace) -> None:
     assert cancelled.cancelled_at == AT
     assert cancelled.custom is not None
     assert cancelled.custom.status == "cancelled"
+
+
+def _facts(workspace: Workspace, receipt: int) -> list[tuple[str, datetime, str]]:
+    return [
+        (e.id, e.at, body.title)
+        for e in OrderStore(workspace).events(receipt)
+        if isinstance(body := e.body, FollowUpFact)
+    ]
+
+
+def test_each_order_s_log_gains_what_its_fields_say_happened(workspace: Workspace) -> None:
+    """Dated as the fields say; a custom order's own log has its order, shipment and
+    cancellation already (ADR-0070, *Consequences*)."""
+    _old_workspace(workspace)
+    placed = {"id": "e0", "at": AT.isoformat(), "kind": "order", "payload": {}}
+    events = workspace.order_events_file(SHIPPED)
+    events.write_bytes(json.dumps(placed).encode() + b"\n")
+
+    migrate(workspace, dry_run=False, now=NOW)
+
+    assert _facts(workspace, REGULAR) == [
+        ("follow-up-ordered", AT, "Ordered"),
+        ("follow-up-shipped", AT + timedelta(days=2), "Shipped with UPS"),
+    ]
+    assert _facts(workspace, SHIPPED) == [("follow-up-review", AT, "Left a review ★★★★★")]
+    assert [e.id for e in OrderStore(workspace).events(SHIPPED)] == ["e0", "follow-up-review"]
+    assert (_facts(workspace, BEFORE_SHIPPING), _facts(workspace, CANCELLED)) == ([], [])
 
 
 def test_the_stores_read_the_migrated_orders(workspace: Workspace) -> None:

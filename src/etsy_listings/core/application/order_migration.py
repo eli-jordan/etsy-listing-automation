@@ -255,6 +255,8 @@ def _with_follow_up(workspace: Workspace, merged: _Raw, raw: _Raw, path: Path) -
 def _changed_files(workspace: Workspace, plan: _Plan) -> Iterator[Path]:
     if plan.order_existed:
         yield workspace.order_file(plan.receipt)
+    if (events := workspace.order_events_file(plan.receipt)).is_file():
+        yield events
     if plan.follow_up_existed:
         yield workspace.follow_up_file(plan.receipt)
 
@@ -270,11 +272,14 @@ def _write(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
 
 
 def _apply(workspace: Workspace, plan: _Plan) -> None:
-    """Under the order's lock, which the follow-up shares: the order first, then the follow-up
-    file it now holds."""
-    with OrderStore(workspace).lock(plan.receipt):
+    """Under the order's lock, which the follow-up shares: the facts its fields hold into its
+    log (each once, dated as the fields say: ADR-0070, *Consequences*), the order, then the
+    follow-up file it now holds."""
+    store = OrderStore(workspace)
+    with store.lock(plan.receipt):
         path = workspace.order_file(plan.receipt)
         path.parent.mkdir(parents=True, exist_ok=True)
+        store.log_facts(plan.order)
         write_json_atomic(path, plan.order.model_dump(mode="json", by_alias=True))
         workspace.follow_up_file(plan.receipt).unlink(missing_ok=True)
 
