@@ -4,7 +4,7 @@ joined, and writes down what it saw, even when it pushed nothing."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -19,7 +19,9 @@ from etsy_listings.core.push.sender import Delivery, Push, RecordingSender
 
 from tests.support.push import ITEM, Orders, ShopAlerts, push_workspace
 
-NOW = datetime(2026, 12, 8, 9, 30, tzinfo=UTC)
+NOW = datetime(2026, 12, 8, 9, 30).astimezone()
+"""On the PC's clock, as the notifier reads dates and the roll-up time: a date a push names
+(the sign-in alert's "December 20") is the same in every time zone."""
 ORIGIN = "https://studio.tailnet.ts.net"
 
 
