@@ -1,3 +1,4 @@
+import { AskingCard as WhatWasThis } from "../../../src/pages/orders/MessageKind";
 import { ANA, ANA_SHIRT, ANA_TIMELINE } from "./_fixtures";
 import { ItemPanel, MessageSteps, OrderTop, Shell, Timeline } from "./_parts";
 
@@ -8,35 +9,19 @@ export const meta = {
     "A message the seller sent that neither the classifier nor three T3 Code turns could place: the Next card quotes it and asks what it was.",
 };
 
-const SAID = "Hope the parcel turned up safely, let me know how the shirt feels!";
-const KINDS = ["Check-in", "Review request"];
+const ASKING = {
+  message_id: "s1",
+  text: "Hope the parcel turned up safely, let me know how the shirt feels!",
+  kinds: [
+    { kind: "delivered", label: "Check-in" },
+    { kind: "review-request", label: "Review request" },
+    { kind: "own_words", label: "Your own words" },
+  ],
+};
 
+/** The promoted card with fixture data; tagging does nothing on the canvas. */
 export function AskingCard() {
-  return (
-    <section className="ox-next" aria-label="What was this message?">
-      <div>
-        <span className="ox-next__eyebrow">Next</span>
-        <h2 className="ox-next__title">What was this message?</h2>
-      </div>
-      <figure className="fu-quote">
-        <blockquote>“{SAID}”</blockquote>
-        <figcaption className="co-small co-muted">
-          You sent this on Etsy and the app couldn't tell which message it was. The order moves on
-          as the one you pick.
-        </figcaption>
-      </figure>
-      <div className="ox-next__actions">
-        {KINDS.map((kind) => (
-          <button key={kind} type="button" className="btn btn-secondary">
-            {kind}
-          </button>
-        ))}
-        <button type="button" className="btn btn-ghost">
-          My own words
-        </button>
-      </div>
-    </section>
-  );
+  return <WhatWasThis asking={ASKING} receipt={ANA.receipt} onTagged={() => undefined} />;
 }
 
 export default function Frame() {

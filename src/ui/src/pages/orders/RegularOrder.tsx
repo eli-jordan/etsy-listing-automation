@@ -7,6 +7,7 @@ import { mediaKind, pictureFor } from "../../media";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
 import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
 import { FollowUpNext } from "../followUps/FollowUpNext";
+import { AskingCard } from "./MessageKind";
 import { Timeline } from "./Timeline";
 import { TimelineDrawer } from "./TimelineDrawer";
 import { who } from "../followUps/followUpText";
@@ -188,9 +189,11 @@ function OrderFacts({ row }: { row: FollowUpRow }) {
 export function RegularOrder({
   row,
   onChange,
+  onTagged,
 }: {
   row: FollowUpRow;
   onChange: (row: FollowUpRow) => void;
+  onTagged: () => void;
 }) {
   const orderPage = useRef<HTMLDivElement>(null);
   const phone = useIsPhone();
@@ -202,7 +205,15 @@ export function RegularOrder({
   );
   const item = <ItemStage row={row} />;
   const orderFacts = <OrderFacts row={row} />;
-  const next = <FollowUpNext row={row} phone={phone} onChange={onChange} />;
+  const card = <FollowUpNext row={row} phone={phone} onChange={onChange} />;
+  const next = row.asking ? (
+    <>
+      <AskingCard asking={row.asking} receipt={row.receipt} onTagged={onTagged} />
+      {card}
+    </>
+  ) : (
+    card
+  );
   const entries = row.entries;
   const timeline = (
     <Timeline
@@ -210,6 +221,7 @@ export function RegularOrder({
       receipt={row.receipt}
       conversationId={row.conversation_id}
       act={null}
+      onTagged={onTagged}
     />
   );
   return (

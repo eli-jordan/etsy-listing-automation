@@ -19,6 +19,8 @@ export type NextAction = components["schemas"]["NextAction"];
 export type StartRun = components["schemas"]["StartRunRequest"];
 export type EditorModel = components["schemas"]["EditorModel"];
 export type Classification = components["schemas"]["ReclassifyRequest"]["classification"];
+export type AskingCard = components["schemas"]["AskingCard"];
+export type SellerTag = components["schemas"]["SellerTag"];
 
 /** An order event on `GET /api/orders/{receipt}/events`: `seq` is the frame id, so a
  * reconnect passes the last one seen as `lastEventId`. */
@@ -102,6 +104,20 @@ export async function reclassifyMessage(
     body: { classification },
   });
   return settle(answer, "The message was not reclassified.");
+}
+
+/** *What was this message?* or *Not right?* on a seller message, for any order: the refusal
+ * to show, empty once the order took it. */
+export async function setMessageKind(
+  receipt: number,
+  message: string,
+  kind: string,
+): Promise<string> {
+  const { error, response } = await api.POST("/api/orders/{receipt}/messages/{message}/kind", {
+    params: { path: { receipt, message } },
+    body: { kind },
+  });
+  return response.ok ? "" : detailMessage(error, "The message was not tagged.");
 }
 
 /** **Run design agent**: queues an edit or generate run with the seller's notes and budget. */

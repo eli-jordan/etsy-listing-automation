@@ -6,6 +6,7 @@ import { FollowUpNext } from "./followUps/FollowUpNext";
 import { useFollowUp } from "./followUps/useFollowUp";
 import { BuyerPanel } from "./orders/BuyerPanel";
 import { DesignStage } from "./orders/DesignStage";
+import { AskingCard } from "./orders/MessageKind";
 import { NextCard } from "./orders/NextCard";
 import { OrderHead, PhoneSteps, Stepper } from "./orders/OrderHead";
 import { RegularOrder } from "./orders/RegularOrder";
@@ -25,10 +26,12 @@ function CustomOrder({
   receipt,
   followUp,
   onFollowUp,
+  reloadFollowUp,
 }: {
   receipt: number;
   followUp: FollowUpRow | null;
   onFollowUp: (row: FollowUpRow) => void;
+  reloadFollowUp: () => void;
 }) {
   const { page, error, refusal, act, reload } = useOrderPage(receipt);
   const [tool, setTool] = useState<Tool | null>(null);
@@ -57,12 +60,25 @@ function CustomOrder({
     onFollowUp(row);
     reload().catch(() => {});
   };
-  const next = followed ? (
+  // A seller message's tag moves the custom part or the follow-up: both reload.
+  const onTagged = () => {
+    reloadFollowUp();
+    reload().catch(() => {});
+  };
+  const card = followed ? (
     <FollowUpNext row={followed} phone={phone} onChange={onFollowed} />
   ) : (
     <NextCard page={page} act={act} refusal={refusal} onTool={setTool} phone={phone} />
   );
-  const timeline = <TimelinePanel page={page} act={act} />;
+  const next = page.asking ? (
+    <>
+      <AskingCard asking={page.asking} receipt={receipt} onTagged={onTagged} />
+      {card}
+    </>
+  ) : (
+    card
+  );
+  const timeline = <TimelinePanel page={page} act={act} onTagged={onTagged} />;
   return (
     <div ref={orderPage} className={phone ? "ox-page ox-page--phone" : "ox-page"}>
       <div className="ox-top">
@@ -116,8 +132,15 @@ function OrderView({ receipt }: { receipt: number }) {
   );
   if (!followUp.loaded) return null;
   if (followUp.row && !followUp.row.custom)
-    return <RegularOrder row={followUp.row} onChange={followUp.show} />;
-  return <CustomOrder receipt={receipt} followUp={followUp.row} onFollowUp={followUp.show} />;
+    return <RegularOrder row={followUp.row} onChange={followUp.show} onTagged={followUp.reload} />;
+  return (
+    <CustomOrder
+      receipt={receipt}
+      followUp={followUp.row}
+      onFollowUp={followUp.show}
+      reloadFollowUp={followUp.reload}
+    />
+  );
 }
 
 export function OrderPage() {

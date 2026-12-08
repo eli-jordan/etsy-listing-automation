@@ -16,6 +16,8 @@ import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { ReplyReading } from "../followUps/ReplyReading";
 import { useAppConfig } from "../../api/appConfig";
 import { etsyConversationUrl } from "./links";
+import { PlacedTag } from "./MessageKind";
+import { menuDirection } from "./timelineMenu";
 import { dayHeading, timeOfDay } from "./orderText";
 import type { OrderActions } from "./useOrderPage";
 
@@ -71,10 +73,12 @@ function TimelineItem({
   entry,
   receipt,
   act,
+  onTagged,
 }: {
   entry: TimelineEntry;
   receipt: number;
   act: OrderActions | null;
+  onTagged: (() => void) | undefined;
 }) {
   const versions = entry.versions ?? [];
   const photos = entry.photos ?? [];
@@ -102,7 +106,7 @@ function TimelineItem({
             {entry.time_known === false ? "Time unavailable" : timeOfDay(entry.at)}
           </span>
           {entry.at_checkout && <span className="tag">Before the order</span>}
-          {entry.tag && <span className="tag">{entry.tag}</span>}
+          {entry.tag && !entry.placed && <span className="tag">{entry.tag}</span>}
         </div>
         {entry.message && <p className="ox-tl__msg">{entry.message}</p>}
         {entry.title && <TimelineTitle entry={entry} />}
@@ -145,6 +149,14 @@ function TimelineItem({
             document.body,
           )}
         {entry.reply_reading && <ReplyReading reading={entry.reply_reading} />}
+        {entry.placed && onTagged && (
+          <PlacedTag
+            placed={entry.placed}
+            receipt={receipt}
+            message={entry.id}
+            onTagged={onTagged}
+          />
+        )}
         {entry.reading && act && (
           <Classified
             classified={entry.reading.classification}
@@ -243,16 +255,6 @@ function Classified({
   );
 }
 
-const MENU_HEIGHT = 140;
-
-/** Up when the menu would run past the bottom of the timeline's scroll area. */
-function menuDirection(button: HTMLElement): "down" | "up" {
-  const area = button.closest(".ox-tl-scroll");
-  if (area === null) return "down";
-  const room = area.getBoundingClientRect().bottom - button.getBoundingClientRect().bottom;
-  return room < MENU_HEIGHT ? "up" : "down";
-}
-
 /** Whether the first day's heading is scrolled out of view: the list's own top padding can
  * scroll a few pixels when every entry fits. */
 function olderHidden(scroller: HTMLElement): boolean {
@@ -273,29 +275,41 @@ function groupDays(entries: TimelineEntry[]) {
 }
 
 /** A custom order's timeline: the receipt's one timeline, as the server merged it. */
-export function TimelinePanel({ page, act }: { page: OrderPage; act: OrderActions }) {
+export function TimelinePanel({
+  page,
+  act,
+  onTagged,
+}: {
+  page: OrderPage;
+  act: OrderActions;
+  onTagged: () => void;
+}) {
   return (
     <Timeline
       entries={page.entries}
       receipt={page.order.receipt}
       conversationId={page.conversation_id}
       act={act}
+      onTagged={onTagged}
     />
   );
 }
 
 /** Etsy messages and the app's steps in time order, in their own scroll area that opens at
- * the newest entry. Without ``act`` a buyer message's reading can't be re-run. */
+ * the newest entry. Without ``act`` a buyer message's reading can't be re-run; without
+ * ``onTagged`` a seller message's tag can't be corrected. */
 export function Timeline({
   entries,
   receipt,
   conversationId,
   act,
+  onTagged,
 }: {
   entries: TimelineEntry[];
   receipt: number;
   conversationId: number | null | undefined;
   act: OrderActions | null;
+  onTagged?: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [older, setOlder] = useState(false);
@@ -356,7 +370,13 @@ export function Timeline({
               <span className="ox-tl__date">{day}</span>
               <ol>
                 {entries.map((entry) => (
-                  <TimelineItem key={entry.id} entry={entry} receipt={receipt} act={act} />
+                  <TimelineItem
+                    key={entry.id}
+                    entry={entry}
+                    receipt={receipt}
+                    act={act}
+                    onTagged={onTagged}
+                  />
                 ))}
               </ol>
             </li>
