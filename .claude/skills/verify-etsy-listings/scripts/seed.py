@@ -128,7 +128,7 @@ def _proofed_order(store: OrderStore, status: str, at: datetime) -> int:
     transitions.run_requested(store, receipt, job="photo-check", at=at)
     transitions.photo_checked(store, receipt, problem=None, at=at)
     version = Version(id="v1", model="nano-banana-2.1", made_at=at)
-    store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, receipt, at=at, current="v1")
     transitions.proof_sent(store, receipt, at=at, settings=orders.SETTINGS)
     proof = Message(
