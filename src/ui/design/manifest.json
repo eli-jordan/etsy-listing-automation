@@ -604,7 +604,7 @@
     },
     {
       "name": "orders-follow-ups",
-      "frames": 10,
+      "frames": 12,
       "brief": "design/scenes/orders-follow-ups/_brief.md",
       "description": "Orders with follow-ups - one Orders page for every Etsy order: regular orders get the shipped, delivered and review messages; custom orders get their proof steps, then the same follow-ups",
       "note": "### Orders with follow-ups\n\nOne **Orders** page replaces *Custom orders* and *Follow-ups*.\n\n- **Regular orders** get the three follow-up messages: shipped, delivered check-in, review request.\n- **Custom orders** go through their proof steps, then get the same follow-ups once they ship ([Luis](goto:orders-follow-ups/custom-shipped)).\n- A due message puts the order under **Needs you**, and **Send** on its row opens Etsy with the message filled in, so you never have to open the order.\n- Thumbnails: the pet photo for a custom order, the shirt for a regular one. The *Custom* tag says which is which.\n- **Done** shows the latest few, with the rest folded away.\n- **Phone:** *Copy & open in Etsy* copies the message and opens the conversation in the Sell on Etsy app ([phone](goto:orders-follow-ups/phone-order)).\n- The message wording is a **Follow-up messages** tab on the Orders page ([tab](goto:orders-follow-ups/messages-tab)).\n\nDecided: Send works from the list and from the order page; the wording is a tab on Orders."
@@ -5439,6 +5439,15 @@
       "description": "Pressing Link on an unlinked pair asks which design every shirt should print; nothing changes until one is picked."
     },
     {
+      "id": "orders-follow-ups/asking-message",
+      "file": "design/scenes/orders-follow-ups/asking-message.tsx",
+      "kind": "tsx",
+      "scene": "orders-follow-ups",
+      "title": "Regular order · what was this message?",
+      "viewport": "laptop",
+      "description": "A message the seller sent that neither the classifier nor three T3 Code turns could place: the Next card quotes it and asks what it was."
+    },
+    {
       "id": "orders-follow-ups/custom-shipped",
       "file": "design/scenes/orders-follow-ups/custom-shipped.tsx",
       "kind": "tsx",
@@ -5466,6 +5475,15 @@
       "description": "Retired: the first card-per-message take. The built tab uses the custom listing's Buyer messages layout (list on the left, Preview or Edit on the right)."
     },
     {
+      "id": "orders-follow-ups/phone-asking-message",
+      "file": "design/scenes/orders-follow-ups/phone-asking-message.tsx",
+      "kind": "tsx",
+      "scene": "orders-follow-ups",
+      "title": "What was this message? · phone",
+      "viewport": "mobile",
+      "description": "The same question on a phone: the quoted words, then one full-width button per message it could be and My own words."
+    },
+    {
       "id": "orders-follow-ups/phone-list",
       "file": "design/scenes/orders-follow-ups/phone-list.tsx",
       "kind": "tsx",
@@ -5490,7 +5508,7 @@
       "scene": "orders-follow-ups",
       "title": "Regular order · A · current",
       "viewport": "laptop",
-      "description": "The regular order page as built: item and parcel on the left, the Next card, the three messages and the timeline stacked on the right.",
+      "description": "Retired: the first regular order page, item and parcel on the left, the Next card, three messages and timeline stacked on the right.",
       "variantGroup": "orders-follow-ups/regular-order",
       "variant": "a"
     },
@@ -5501,7 +5519,7 @@
       "scene": "orders-follow-ups",
       "title": "Regular order · B · focused",
       "viewport": "laptop",
-      "description": "One centred column: the order in a strip, its journey as five stops, the message due as the page's one card with the buyer's reply that led to it, and the history below.",
+      "description": "Not chosen: one centred column with the order strip, a five-stop journey, the message due as the page's one card and the history below.",
       "variantGroup": "orders-follow-ups/regular-order",
       "variant": "b"
     },
@@ -5512,7 +5530,7 @@
       "scene": "orders-follow-ups",
       "title": "Regular order · C · journey",
       "viewport": "laptop",
-      "description": "The order as one journey, oldest at the top: every message, parcel update and reply in order, the step due open as a card where it falls, what comes after it greyed. The order's facts sit in a sidebar.",
+      "description": "Chosen, and built in the custom order page's layout: the order as one journey with the step due open as a card where it falls, facts in a sidebar.",
       "variantGroup": "orders-follow-ups/regular-order",
       "variant": "c"
     },
@@ -5523,7 +5541,7 @@
       "scene": "orders-follow-ups",
       "title": "Regular order · D · conversation",
       "viewport": "laptop",
-      "description": "The page reads like the Etsy conversation: the messages already sent and the buyer's reply as bubbles, the message due waiting as a dashed draft at the end with Send under it. Order facts and the three messages sit in a sidebar.",
+      "description": "Not chosen: the page as the Etsy conversation, the message due as a dashed draft at its end, order facts and the three messages in a sidebar.",
       "variantGroup": "orders-follow-ups/regular-order",
       "variant": "d"
     },
@@ -5534,7 +5552,7 @@
       "scene": "orders-follow-ups",
       "title": "Regular order · unhappy reply",
       "viewport": "laptop",
-      "description": "A regular order whose buyer answered the check-in unhappily: the reply, how it reads, Reply on Etsy and Handled. No review request goes out."
+      "description": "A regular order whose buyer answered the check-in unhappily: the order closes with no review request; the seller can say they're happy after all."
     },
     {
       "id": "proof-mockup/a-dialog",
