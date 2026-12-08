@@ -35,6 +35,9 @@ dependencies = [
     # in-process cache of decoded arrays; cachetools supplies the eviction.
     "cachetools>=7,<8",
     "apscheduler>=3,<4",
+    # ADR-0072: the server signs and encrypts Web Push to the iPhone itself, with its own
+    # VAPID key. Brings py-vapid, http-ece and cryptography.
+    "pywebpush>=2,<3",
 ]
 
 [project.scripts]
@@ -294,6 +297,11 @@ ignore_missing_imports = true
 # APScheduler 3.x ships no type information (4.x does, but is not stable).
 [[tool.mypy.overrides]]
 module = "apscheduler.*"
+ignore_missing_imports = true
+
+# pywebpush and py-vapid ship no type information.
+[[tool.mypy.overrides]]
+module = ["pywebpush.*", "py_vapid.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
