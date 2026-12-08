@@ -24,6 +24,13 @@ export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
     photo: "photo/crop.png",
     design: null,
     follow_up: null,
+    stages: [
+      { name: "Photo", state: "done" },
+      { name: "Proof", state: "now" },
+      { name: "Buyer approval", state: "todo" },
+      { name: "Printing", state: "todo" },
+      { name: "Shipped", state: "todo" },
+    ],
     ...overrides,
   };
 }

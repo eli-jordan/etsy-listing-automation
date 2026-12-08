@@ -1354,8 +1354,10 @@ it is, with its reading in either vocabulary and, for a reply the follow-up read
 T3 Code thread; a hand-marked send shows its drafted words until the extension reads the
 message. `stages.py` builds the stepper: the custom order's five stages, then the
 follow-up's from Delivered on once the follow-up owns the receipt. `OrderPage.entries`,
-`OrderPage.stages`, `FollowUpRow.entries` and `FollowUpRow.stages` serve them, so the SPA
-only lays them out. The HTTP rows carry the phase
+`OrderPage.stages`, `OrderRow.stages`, `FollowUpRow.entries` and `FollowUpRow.stages` serve
+them, so the SPA only lays them out. Each stage carries a short note and its date when the
+record has them (the proof count, Printify, the carrier, the check-in, the review's stars),
+for the stage's hover card. The HTTP rows carry the phase
 (`OrderRow.phase`, `OrderPage.phase`, the simulator's `ConversationSummary.phase`)
 so the SPA never re-derives the handover from a status.
 

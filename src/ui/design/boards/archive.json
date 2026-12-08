@@ -305,6 +305,12 @@
       },
       [
         "custom-designs-admin-v1"
+      ],
+      {
+        "space": 4
+      },
+      [
+        "order-list-progress-v1"
       ]
     ],
     "scenes": {
@@ -1092,6 +1098,22 @@
             "v3-3-buyer-messages",
             "v3-4-phone",
             "v3-5-prototype"
+          ]
+        ]
+      },
+      "order-list-progress-v1": {
+        "rows": [
+          [
+            "desktop/a-dot-track",
+            "desktop/b-icon-chain",
+            "desktop/c-edge-bar",
+            "desktop/d-stage-lanes"
+          ],
+          [
+            "phone/a-dot-track",
+            "phone/b-icon-chain",
+            "phone/c-edge-bar",
+            "phone/d-stage-lanes"
           ]
         ]
       }
@@ -2249,6 +2271,30 @@
     },
     {
       "frame": "custom-designs-admin-v1/v3-5-prototype"
+    },
+    {
+      "frame": "order-list-progress-v1/desktop/a-dot-track"
+    },
+    {
+      "frame": "order-list-progress-v1/desktop/b-icon-chain"
+    },
+    {
+      "frame": "order-list-progress-v1/desktop/c-edge-bar"
+    },
+    {
+      "frame": "order-list-progress-v1/desktop/d-stage-lanes"
+    },
+    {
+      "frame": "order-list-progress-v1/phone/a-dot-track"
+    },
+    {
+      "frame": "order-list-progress-v1/phone/b-icon-chain"
+    },
+    {
+      "frame": "order-list-progress-v1/phone/c-edge-bar"
+    },
+    {
+      "frame": "order-list-progress-v1/phone/d-stage-lanes"
     }
   ]
 }
