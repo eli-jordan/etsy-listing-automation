@@ -11,22 +11,19 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.application.follow_ups import actions
-from etsy_listings.core.application.follow_ups.views import view
 from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.buyer_replies import AgentReading, CapturedMessage
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.application.receipts.reports import SentReport
-from etsy_listings.core.application.receipts.stages import (
-    carried_on,
-    custom_stages,
-    follow_up_stages,
-)
+from etsy_listings.core.application.receipts.shown import receipt_shown
+from etsy_listings.core.application.receipts.stages import custom_stages, follow_up_stages
 from etsy_listings.core.application.receipts.timeline import REDACTED, receipt_timeline
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.conversations import ConversationStore, FollowUpRead, Message
 from etsy_listings.core.follow_ups import FollowUp, ReplyTurn, Review, SentOrSkipped
 from etsy_listings.core.follow_ups.model import Parcel
+from etsy_listings.core.follow_ups.progress import progress
 from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders import (
     CustomPart,
@@ -424,18 +421,12 @@ def test_a_redacted_conversation_says_its_words_were_deleted(workspace: Workspac
 def test_the_stepper_carries_a_shipped_order_on_from_delivered(workspace: Workspace) -> None:
     store = _custom(workspace)
     _ship(workspace, store)
-    f = _follow_up(workspace, messages={"delivered": SentOrSkipped(sent_at=NOW)})
-    found = receipts.load(workspace, RECEIPT)
-    assert found is not None
-    order = store.require_custom(RECEIPT)
-    settings = workspace.capture_settings().custom_designs
-    shared = store.require(RECEIPT)
-    own = custom_stages(order, present(order, settings, shop_currency="USD", shared=shared), shared)
-    shown = view(workspace, f, found.conversation, FollowUpsSettings(), NOW)
+    _follow_up(workspace, messages={"delivered": SentOrSkipped(sent_at=NOW)})
 
-    stages = carried_on(own, follow_up_stages(f, shown.progress))
+    shown = receipt_shown(workspace, RECEIPT, now=NOW)
 
-    assert [(s.name, s.state) for s in stages] == [
+    assert shown is not None
+    assert [(s.name, s.state) for s in shown.stages] == [
         ("Photo", "done"),
         ("Proof", "done"),
         ("Buyer approval", "done"),
@@ -468,22 +459,21 @@ def test_a_shipped_order_s_stages_say_what_happened_and_when(workspace: Workspac
 def test_a_reviewed_order_s_review_stage_shows_its_stars(workspace: Workspace) -> None:
     review = Review(rating=4, at=NOW)
     f = _follow_up(workspace, review=review)
-    shown = view(workspace, f, ConversationStore(workspace).load(RECEIPT), FollowUpsSettings(), NOW)
+    said = replies(f, ConversationStore(workspace).load(RECEIPT))
 
-    last = follow_up_stages(f, shown.progress)[-1]
+    last = follow_up_stages(f, progress(f, said, FollowUpsSettings(), NOW))[-1]
 
     assert (last.name, last.state, last.note, last.at) == ("Review", "done", "★★★★", NOW)
 
 
 def test_a_cancelled_order_s_stepper_stops_where_it_was(workspace: Workspace) -> None:
     f = FollowUp(receipt=RECEIPT, ordered_at=ORDERED, cancelled_at=NOW)
-    replies = [ReplyTurn(message_id="none")]
-    found = f.model_copy(update={"replies": replies})
-    shown = view(
-        workspace, found, ConversationStore(workspace).load(RECEIPT), FollowUpsSettings(), NOW
-    )
+    turns = [ReplyTurn(message_id="none")]
+    found = f.model_copy(update={"replies": turns})
+    said = replies(found, ConversationStore(workspace).load(RECEIPT))
+    shown = progress(found, said, FollowUpsSettings(), NOW)
 
-    assert [s.state for s in follow_up_stages(found, shown.progress)] == [
+    assert [s.state for s in follow_up_stages(found, shown)] == [
         "done",
         "todo",
         "todo",

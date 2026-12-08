@@ -21,9 +21,8 @@ from etsy_listings.core.application.orders import attachments
 from etsy_listings.core.application.orders.buyer_replies import Captured
 from etsy_listings.core.application.orders.proofs import Sent, colour_slug, proof_mockup
 from etsy_listings.core.application.receipts import panel, reports
-from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts import shown as receipts
 from etsy_listings.core.application.receipts.panel import Proof
-from etsy_listings.core.application.receipts.receipt import FollowUpStatus
 from etsy_listings.core.application.receipts.reports import SentReport
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
@@ -98,7 +97,7 @@ def extension_needs_you(request: Request) -> ExtensionNeedsYou:
                 receipt=shown.receipt.receipt,
                 buyer_first_name=shown.receipt.buyer_first_name,
                 label=shown.label,
-                message=shown.view.progress.due if isinstance(shown, FollowUpStatus) else None,
+                message=shown.followed.progress.due if shown.followed else None,
             )
             for shown in waiting
         ]

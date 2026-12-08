@@ -15,6 +15,7 @@ import pytest
 
 from etsy_listings.core.application.orders.intake import intake_alert, take_in_receipts
 from etsy_listings.core.application.receipts import receipt as receipts
+from etsy_listings.core.application.receipts.shown import listed
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
 from etsy_listings.core.clients.etsy.personalization import PersonalizationQuestion
 from etsy_listings.core.clients.etsy.receipts import Receipt
@@ -463,7 +464,7 @@ def test_a_custom_receipt_whose_custom_part_failed_is_no_order_until_the_retry_m
 
     assert OrderStore(workspace).load(failing.receipt_id) is None
     assert FollowUps(workspace).load(failing.receipt_id) is None
-    assert receipts.listed(workspace, now=NOW) == []
+    assert listed(workspace, now=NOW) == []
 
     take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))
 

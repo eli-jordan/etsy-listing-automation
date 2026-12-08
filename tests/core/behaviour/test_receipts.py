@@ -16,9 +16,15 @@ from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.orders.messages import draft as order_draft
 from etsy_listings.core.application.receipts import panel, reports
 from etsy_listings.core.application.receipts import receipt as receipts
-from etsy_listings.core.application.receipts.receipt import CustomStatus, FollowUpStatus, Phase
+from etsy_listings.core.application.receipts.receipt import Phase
 from etsy_listings.core.application.receipts.reports import SentReport
 from etsy_listings.core.application.receipts.sendable import PanelKind
+from etsy_listings.core.application.receipts.shown import (
+    ReceiptShown,
+    listed,
+    receipt_shown,
+    waiting_on_seller,
+)
 from etsy_listings.core.config.custom_designs import BuyerMessageKind
 from etsy_listings.core.config.follow_ups import FollowUpKind, FollowUpsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, Message
@@ -37,6 +43,7 @@ from etsy_listings.core.orders import (
     Version,
     transitions,
 )
+from etsy_listings.core.orders.presentation import STAGES
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -181,8 +188,8 @@ def test_the_phase_is_the_custom_parts_until_it_ships(
 
     assert (found.phase if found else None, found.custom if found else False) == (phase, custom)
     assert receipts.is_custom(workspace, RECEIPT) == custom
-    listed = receipts.listed(workspace, now=NOW)
-    assert [s.phase for s in listed] == ([phase] if phase else [])
+    rows = listed(workspace, now=NOW)
+    assert [s.phase for s in rows] == ([phase] if phase else [])
 
 
 PANELS: dict[str, tuple[Seed, str | None, Phase | None, str | None]] = {
@@ -278,11 +285,63 @@ def test_a_reply_the_follow_up_couldnt_read_waits_on_the_seller(workspace: Works
 def test_a_list_reads_each_receipt_by_its_phases_record(workspace: Workspace) -> None:
     _shipped_with_follow_up(workspace)
 
-    [shown] = receipts.listed(workspace, now=NOW)
+    [shown] = listed(workspace, now=NOW)
 
-    assert isinstance(shown, FollowUpStatus)
+    assert shown.followed is not None
     assert (shown.label, shown.group, shown.tone) == ("Send shipped note", "needs_you", "accent")
-    assert shown.view.message is not None
+    assert shown.followed.message is not None
+
+
+FOLLOW_UP_STAGES = ["Ordered", "Shipped", "Delivered", "Check-in", "Review"]
+
+
+def _shown(workspace: Workspace) -> ReceiptShown:
+    shown = receipt_shown(workspace, RECEIPT, now=NOW)
+    assert shown is not None
+    return shown
+
+
+def test_a_regular_order_is_shown_by_its_follow_up(workspace: Workspace) -> None:
+    _regular(workspace)
+
+    shown = _shown(workspace)
+
+    assert (shown.phase, shown.presentation, shown.card) == ("follow_ups", None, None)
+    assert shown.followed is not None
+    assert (shown.label, shown.next) == ("Send shipped note", shown.followed.progress.next)
+    assert [s.name for s in shown.stages] == FOLLOW_UP_STAGES
+
+
+def test_a_custom_order_before_shipping_is_shown_by_its_custom_part(workspace: Workspace) -> None:
+    _custom_with_follow_up(workspace)
+
+    shown = _shown(workspace)
+
+    presentation = shown.presentation
+    assert presentation is not None
+    assert (shown.phase, shown.followed, shown.card) == ("custom", None, presentation.next)
+    assert (shown.label, shown.group, shown.next, shown.action) == (
+        presentation.label,
+        presentation.group,
+        presentation.next.title,
+        presentation.next.primary,
+    )
+    assert [s.name for s in shown.stages] == list(STAGES)
+    assert shown.follow_up.progress.due == "shipped", "its follow-up page still reads it"
+
+
+def test_a_shipped_custom_order_is_shown_by_its_follow_up_after_its_own_stages(
+    workspace: Workspace,
+) -> None:
+    _shipped_with_follow_up(workspace)
+
+    shown = _shown(workspace)
+
+    assert (shown.phase, shown.card) == ("follow_ups", None)
+    assert shown.presentation is not None, "its order page keeps the custom part's tools"
+    assert shown.followed is not None
+    assert (shown.label, shown.group) == ("Send shipped note", "needs_you")
+    assert [s.name for s in shown.stages] == [*STAGES, *FOLLOW_UP_STAGES[2:]]
 
 
 def test_only_the_phases_record_puts_a_receipt_in_front_of_the_seller(
@@ -290,7 +349,7 @@ def test_only_the_phases_record_puts_a_receipt_in_front_of_the_seller(
 ) -> None:
     _custom_with_follow_up(workspace)
 
-    waiting = receipts.waiting_on_seller(workspace, now=NOW)
+    waiting = waiting_on_seller(workspace, now=NOW)
 
     followed = progress(FollowUps(workspace).require(RECEIPT), [], FollowUpsSettings(), NOW)
     assert (followed.group, waiting) == ("needs_you", [])
@@ -299,10 +358,10 @@ def test_only_the_phases_record_puts_a_receipt_in_front_of_the_seller(
 def test_a_regular_orders_due_follow_up_waits_on_the_seller(workspace: Workspace) -> None:
     _regular(workspace)
 
-    [waiting] = receipts.waiting_on_seller(workspace, now=NOW)
+    [waiting] = waiting_on_seller(workspace, now=NOW)
 
-    assert isinstance(waiting, FollowUpStatus)
-    assert waiting.view.progress.due == "shipped"
+    assert waiting.followed is not None
+    assert waiting.followed.progress.due == "shipped"
 
 
 def test_a_custom_order_needing_the_seller_comes_first(workspace: Workspace) -> None:
@@ -318,11 +377,11 @@ def test_a_custom_order_needing_the_seller_comes_first(workspace: Workspace) -> 
         FollowUp(receipt=1, ordered_at=NOW, shipped_at=NOW - timedelta(hours=1))
     )
 
-    waiting = receipts.waiting_on_seller(workspace, now=NOW)
+    waiting = waiting_on_seller(workspace, now=NOW)
 
-    assert [(type(s), s.receipt.receipt) for s in waiting] == [
-        (CustomStatus, RECEIPT),
-        (FollowUpStatus, 1),
+    assert [(s.phase, s.receipt.receipt) for s in waiting] == [
+        ("custom", RECEIPT),
+        ("follow_ups", 1),
     ]
 
 

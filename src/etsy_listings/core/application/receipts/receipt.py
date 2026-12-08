@@ -1,20 +1,16 @@
-"""A receipt's order, what it is (custom or regular), its phase and how it reads in a list:
-by its custom part until that ships, by its follow-up from then on and for a regular order.
-Both point into the receipt's one conversation, loaded with them."""
+"""A receipt's order, what it is (custom or regular) and its phase: its custom part's until that
+ships, its follow-up's from then on and for a regular order. Both point into the receipt's one
+conversation, loaded with them."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
-from typing import ClassVar, Final, Literal
+from typing import Final, Literal
 
-from etsy_listings.core.application.follow_ups.views import FollowUpView, view
-from etsy_listings.core.config.settings import Settings
 from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart, Order, Status
-from etsy_listings.core.orders.presentation import Group, Presentation, Tone, present
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -23,8 +19,6 @@ Phase = Literal["custom", "follow_ups"]
 
 _AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
 """A custom order in one of these hands the receipt to its follow-up."""
-
-ASKING: Final = "What was this message?"
 
 
 @dataclass(frozen=True)
@@ -102,86 +96,3 @@ def _receipt(order: Order, conversations: ConversationStore) -> Receipt:
     return Receipt(
         order.receipt, order.custom, FollowUp.of(order), conversations.load(order.receipt)
     )
-
-
-@dataclass(frozen=True)
-class CustomStatus:
-    """A receipt in its custom phase, as its custom order's status reads."""
-
-    phase: ClassVar[Phase] = "custom"
-    receipt: Receipt
-    order: CustomPart
-    presentation: Presentation
-
-    @property
-    def group(self) -> Group:
-        return "needs_you" if self.receipt.asking else self.presentation.group
-
-    @property
-    def tone(self) -> Tone:
-        return self.presentation.tone
-
-    @property
-    def label(self) -> str:
-        return ASKING if self.receipt.asking else self.presentation.label
-
-    @property
-    def next(self) -> str:
-        return self.presentation.next.title
-
-
-@dataclass(frozen=True)
-class FollowUpStatus:
-    """A receipt in its follow-ups phase, as its follow-up's progress reads."""
-
-    phase: ClassVar[Phase] = "follow_ups"
-    receipt: Receipt
-    view: FollowUpView
-
-    @property
-    def group(self) -> Group:
-        return "needs_you" if self.receipt.asking else self.view.progress.group
-
-    @property
-    def tone(self) -> Tone:
-        return self.view.progress.tone
-
-    @property
-    def label(self) -> str:
-        return ASKING if self.receipt.asking else self.view.progress.label
-
-    @property
-    def next(self) -> str:
-        return self.view.progress.next
-
-
-ReceiptStatus = CustomStatus | FollowUpStatus
-
-
-def listed(workspace: Workspace, *, now: datetime) -> list[ReceiptStatus]:
-    """Every receipt as it reads now, by receipt number."""
-    settings = workspace.capture_settings()
-    return [_status(workspace, settings, found, now) for found in load_all(workspace)]
-
-
-def _status(
-    workspace: Workspace, settings: Settings, found: Receipt, now: datetime
-) -> ReceiptStatus:
-    if found.phase == "follow_ups":
-        shown = view(workspace, found.follow_up, found.conversation, settings.follow_ups, now)
-        return FollowUpStatus(found, shown)
-    assert found.order is not None, "a receipt in its custom phase has its custom order"
-    currency = workspace.defaults.etsy.currency
-    presented = present(
-        found.order, settings.custom_designs, shop_currency=currency, shared=found.follow_up
-    )
-    return CustomStatus(found, found.order, presented)
-
-
-def waiting_on_seller(workspace: Workspace, *, now: datetime) -> list[ReceiptStatus]:
-    """The receipts whose phase's record needs the seller: custom orders newest first, then
-    follow-ups by receipt number."""
-    waiting = [s for s in listed(workspace, now=now) if s.group == "needs_you"]
-    custom = [s for s in waiting if isinstance(s, CustomStatus)]
-    custom.sort(key=lambda s: s.receipt.follow_up.ordered_at, reverse=True)
-    return [*custom, *(s for s in waiting if isinstance(s, FollowUpStatus))]

@@ -1,10 +1,10 @@
-"""A receipt's stepper: its custom order's stages from photo to shipped, then, once the follow-up
-owns the receipt, the follow-up's from Delivered on; a regular order's are the follow-up's."""
+"""The stepper's stages: a custom order's from photo to shipped, and a follow-up's from ordered
+to the review, which ``shown`` carries on from Delivered once the follow-up owns the receipt."""
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Final, Literal, TypedDict
+from typing import Literal, TypedDict
 
 from pydantic import BaseModel, ConfigDict
 
@@ -14,9 +14,6 @@ from etsy_listings.core.orders.model import CustomPart, ReceiptFields
 from etsy_listings.core.orders.presentation import STAGES, Presentation
 
 StageState = Literal["done", "now", "warn", "todo", "skipped"]
-
-_DELIVERED: Final = 2
-"""Where a custom order's stages hand over to the follow-up's: Ordered and Shipped are its own."""
 
 
 class _Detail(TypedDict, total=False):
@@ -89,11 +86,6 @@ def follow_up_stages(f: FollowUp, progress: Progress) -> list[Stage]:
     if progress.standing == "cancelled":
         return [s.model_copy(update={"state": "todo"}) if s.state == "now" else s for s in stages]
     return stages
-
-
-def carried_on(custom: list[Stage], followed: list[Stage]) -> list[Stage]:
-    """A shipped custom order's own stages, then its follow-up's from Delivered on."""
-    return [*custom, *followed[_DELIVERED:]]
 
 
 def _carrier(f: FollowUp) -> str | None:

@@ -13,26 +13,16 @@ from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
 from etsy_listings.core.application.follow_ups.messages import product_name
 from etsy_listings.core.application.follow_ups.sync import sync_state
-from etsy_listings.core.application.follow_ups.views import FollowUpView
 from etsy_listings.core.application.orders.intake import intake_alert
-from etsy_listings.core.application.receipts import receipt as receipts
-from etsy_listings.core.application.receipts.receipt import (
-    CustomStatus,
-    FollowUpStatus,
-    Phase,
-    ReceiptStatus,
-)
-from etsy_listings.core.application.receipts.stages import (
-    Stage,
-    carried_on,
-    custom_stages,
-    follow_up_stages,
-)
+from etsy_listings.core.application.receipts import shown as receipts
+from etsy_listings.core.application.receipts.receipt import Phase
+from etsy_listings.core.application.receipts.shown import FollowUpView, ReceiptShown
+from etsy_listings.core.application.receipts.stages import Stage
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
 from etsy_listings.core.orders import CustomPart, Status
-from etsy_listings.core.orders.presentation import Group, NextAction, Tone, present
+from etsy_listings.core.orders.presentation import Group, NextAction, Tone
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
@@ -160,16 +150,15 @@ def sync_orders(request: Request) -> OrderList:
     return list_orders(request)
 
 
-def _row(workspace: Workspace, shown: ReceiptStatus, images: dict[int, str]) -> OrderRow:
+def _row(workspace: Workspace, shown: ReceiptShown, images: dict[int, str]) -> OrderRow:
     found = shown.receipt
     if found.order is not None:
         return _custom_row(workspace, found.order, shown)
-    assert isinstance(shown, FollowUpStatus)
     return _regular_row(shown, images)
 
 
-def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptStatus) -> OrderRow:
-    card = shown.presentation.next if isinstance(shown, CustomStatus) else None
+def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptShown) -> OrderRow:
+    card = shown.card
     shared = shown.receipt.follow_up
     return OrderRow(
         receipt=order.receipt,
@@ -187,16 +176,16 @@ def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptStatus) -
         group=shown.group,
         next=shown.next,
         next_body=card.body if card else None,
-        action=card.primary if card else None,
+        action=shown.action,
         photo=_row_photo(workspace, order),
         design=None,
         follow_up=_followed(shown),
-        stages=_custom_row_stages(workspace, order, shown),
+        stages=shown.stages,
     )
 
 
-def _regular_row(shown: FollowUpStatus, images: dict[int, str]) -> OrderRow:
-    f = shown.view.follow_up
+def _regular_row(shown: ReceiptShown, images: dict[int, str]) -> OrderRow:
+    f = shown.receipt.follow_up
     first = f.items[0] if f.items else None
     return OrderRow(
         receipt=f.receipt,
@@ -212,31 +201,18 @@ def _regular_row(shown: FollowUpStatus, images: dict[int, str]) -> OrderRow:
         tone=shown.tone,
         group=shown.group,
         next=shown.next,
-        action=shown.view.progress.action,
+        action=shown.action,
         photo=None,
         design=first.listing if first else None,
         listing_image_url=images.get(first.listing_id) if first and first.listing_id else None,
         follow_up=_followed(shown),
-        stages=follow_up_stages(f, shown.view.progress),
+        stages=shown.stages,
     )
 
 
-def _custom_row_stages(
-    workspace: Workspace, order: CustomPart, shown: ReceiptStatus
-) -> list[Stage]:
-    """A custom order's own stages, carried on into its follow-up's once that owns the receipt."""
-    shared = shown.receipt.follow_up
-    if isinstance(shown, CustomStatus):
-        return custom_stages(order, shown.presentation, shared)
-    settings = workspace.capture_settings().custom_designs
-    currency = workspace.defaults.etsy.currency
-    presentation = present(order, settings, shop_currency=currency, shared=shared)
-    own = custom_stages(order, presentation, shared)
-    return carried_on(own, follow_up_stages(shown.view.follow_up, shown.view.progress))
-
-
-def _followed(shown: ReceiptStatus) -> OrderFollowUp | None:
-    return _follow_up(shown.view) if isinstance(shown, FollowUpStatus) else None
+def _followed(shown: ReceiptShown) -> OrderFollowUp | None:
+    followed = shown.followed
+    return _follow_up(followed) if followed else None
 
 
 def _follow_up(v: FollowUpView) -> OrderFollowUp:

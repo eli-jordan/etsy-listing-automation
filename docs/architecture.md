@@ -1371,15 +1371,26 @@ The spec is [order follow-ups](features/order-follow-ups-20261204/spec.md).
 
 **One receipt** (`core/application/receipts/`). An order can have a custom part and
 always has a follow-up, so one deep module owns the choice between them:
-a small interface (`load`, `is_custom`, `listed`, `waiting_on_seller`, `panel`,
-`record_sent`, `record_captured`) is the seam every adapter (the extension
+a small interface (`load`, `is_custom`, `receipt_shown`, `listed`, `waiting_on_seller`,
+`panel`, `record_sent`, `record_captured`) is the seam every adapter (the extension
 routes, the Orders page, the order page, the simulator's inbox) crosses instead
 of deciding, which keeps the handover rule in one place. `receipt.py` loads the order and
 the receipt's conversation once: the receipt is custom exactly when its order has a custom
 part, and its **phase** is `follow_ups` once the custom part, if any, is shipped or closed,
-else `custom`. A list status is the phase's record's (`present` or `progress`), and
-the extension popup's *Waiting on you* list is the receipts whose status is
-*Needs you*. `sendable.py` is the one answer to what the seller may send now, which the
+else `custom`. `shown.py` is the read model, the one place a page or list asks how a
+receipt is shown: `receipt_shown` answers one `ReceiptShown`, `listed` every receipt and
+`waiting_on_seller` those whose group is *Needs you* (the extension popup's *Waiting on
+you* list and the push). Behind it the phase picks the record (`present` for the custom
+part, `progress` and the due message's draft for the follow-up), settings and the shop
+currency load once per read, however many receipts it lists, and the follow-up's view,
+the timeline and the thread link are worked out only when a caller asks. A
+`ReceiptShown` answers the status (group, tone, label, Next), the custom part's Next card
+while it owns the receipt (`card`) or the follow-up's view once that does (`followed`),
+the custom part's `presentation` and the follow-up's view in either phase for their own
+pages, the stepper (`stages`), the timeline (`entries`), the thread link and the asking
+card. An unplaced seller message turns any receipt's status into *What was this message?*
+and puts it in *Needs you*. The routes for the Orders list, the order page and the
+follow-up page, the extension and the simulator only translate it to their HTTP models. `sendable.py` is the one answer to what the seller may send now, which the
 panel and the classifier both read so they never disagree: the message due (a reminder or
 printing notice the deadlines job drafted, else the one the custom part's status allows,
 `transitions.message_allowed`, which also fills the Next card's Etsy button; after shipping,
@@ -1414,8 +1425,9 @@ for a seller message) and the extension lists the order as waiting on them.
 `timeline.py` builds the receipt's one timeline from the order's log and the
 conversation, each message once by its id, tagged with its kind, with its reading in
 either vocabulary and, for a reply to the check-in, the order's T3 Code thread; a
-hand-marked send shows its drafted words until the extension reads the message. `stages.py` builds the stepper: the custom order's five stages, then the
-follow-up's from Delivered on once the receipt is in its follow-ups phase. `OrderPage.entries`,
+hand-marked send shows its drafted words until the extension reads the message. `stages.py` builds the stepper's stages, which `shown.py` composes: the custom order's
+five stages, then the follow-up's from Delivered on once the receipt is in its follow-ups
+phase; a regular order's are the follow-up's. `OrderPage.entries`,
 `OrderPage.stages`, `OrderRow.stages`, `FollowUpRow.entries` and `FollowUpRow.stages` serve
 them, so the SPA only lays them out. Each stage carries a short note and its date when the
 record has them (the proof count, Printify, the carrier, the check-in, the review's stars),

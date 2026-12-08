@@ -18,8 +18,8 @@ from starlette.responses import FileResponse, Response
 
 from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB
 from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
-from etsy_listings.core.application.receipts import receipt as receipts
-from etsy_listings.core.application.receipts.receipt import FollowUpStatus, Phase
+from etsy_listings.core.application.receipts import shown as receipts
+from etsy_listings.core.application.receipts.receipt import Phase
 from etsy_listings.core.application.simulator import conversations, purchases, shop
 from etsy_listings.core.application.simulator.clients import (
     UPLOADS_PATH,
@@ -220,7 +220,7 @@ def overview(request: Request, _mode: Mode) -> SimulatorOverview:
                 last_at=last.at if last else c.created_at,
                 order=_order(found.order),
                 phase=status.phase if status else None,
-                follow_up=status.label if isinstance(status, FollowUpStatus) else None,
+                follow_up=status.label if status and status.followed else None,
             )
         )
     return SimulatorOverview(

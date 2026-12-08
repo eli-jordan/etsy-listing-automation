@@ -16,17 +16,14 @@ from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.messages import draft, preview, product_name
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
-from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.application.message_files import MessageFile
 from etsy_listings.core.application.receipts import readings
-from etsy_listings.core.application.receipts import receipt as receipts
-from etsy_listings.core.application.receipts.receipt import Receipt
-from etsy_listings.core.application.receipts.stages import Stage, follow_up_stages
-from etsy_listings.core.application.receipts.timeline import (
-    asking_card,
-    order_thread_link,
-    receipt_timeline,
+from etsy_listings.core.application.receipts.shown import (
+    FollowUpView,
+    ReceiptShown,
+    receipt_shown,
 )
+from etsy_listings.core.application.receipts.stages import Stage
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
@@ -347,20 +344,14 @@ def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> Fol
 
 def _detail(request: Request, receipt: int) -> FollowUpRow:
     workspace = app_state.workspace(request)
-    found = receipts.load(workspace, receipt)
-    if found is None:
+    shown = receipt_shown(workspace, receipt, now=_now())
+    if shown is None:
         raise OrderNotFoundError(receipt, custom=False)
-    shown = view(
-        workspace,
-        found.follow_up,
-        found.conversation,
-        workspace.capture_settings().follow_ups,
-        _now(),
-    )
-    return _row(workspace, shown, found)
+    return _row(workspace, shown)
 
 
-def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
+def _row(workspace: Workspace, receipt: ReceiptShown) -> FollowUpRow:
+    found, v = receipt.receipt, receipt.follow_up
     f, shown = v.follow_up, v.progress
     images = sync_state(workspace).listing_images
     return FollowUpRow(
@@ -410,10 +401,10 @@ def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
             )
             for s in shown.steps
         ],
-        stages=follow_up_stages(f, shown),
-        entries=receipt_timeline(workspace, found),
-        thread_link=order_thread_link(workspace, found),
-        asking=asking_card(found),
+        stages=receipt.stages,
+        entries=receipt.entries,
+        thread_link=receipt.thread_link,
+        asking=receipt.asking,
         logged=len(OrderStore(workspace).events(f.receipt)),
     )
 
