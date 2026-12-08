@@ -257,7 +257,7 @@ describe("the Next card", () => {
     renderOrder(
       withCard(
         { title: "Shipped", primary: { label: "Track on UPS", does: "track" } },
-        { status: "shipped", tracking: [{ number: "1Z999", carrier: "UPS" }] },
+        { status: "shipped", parcels: [{ number: "1Z999", carrier: "UPS" }] },
       ),
     );
 

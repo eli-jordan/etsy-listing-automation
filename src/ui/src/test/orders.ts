@@ -141,7 +141,7 @@ export function orderPage(
       printify_order_label: null,
       printify_create_started: null,
       printify_cancel_needed: false,
-      tracking: [],
+      parcels: [],
       deadlines: null,
       blocked_reason: null,
       ...order,

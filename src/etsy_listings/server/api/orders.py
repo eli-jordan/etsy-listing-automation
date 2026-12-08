@@ -47,6 +47,8 @@ from etsy_listings.core.orders import (
     Event,
     OrderMockup,
     OrderStore,
+    Parcel,
+    ReceiptFields,
     Status,
     new_event,
     transitions,
@@ -145,11 +147,28 @@ class DesignEditorFacts(BaseModel):
     """Whether ``/style-reference`` serves the listing's reference image."""
 
 
+class OrderView(CustomPart):
+    """The custom part with the order's own fields the page shows (plan P2): the buyer, the
+    dates, Printify's order and the parcels."""
+
+    ordered_at: datetime
+    buyer_first_name: str | None = None
+    ship_by: datetime | None = None
+    printify_order_id: str | None = None
+    printify_order_label: str | None = None
+    parcels: list[Parcel]
+
+    @classmethod
+    def of(cls, custom: CustomPart, order: ReceiptFields) -> OrderView:
+        shared = order.model_dump(include=set(cls.model_fields) - set(CustomPart.model_fields))
+        return cls.model_validate({**custom.model_dump(), **shared})
+
+
 class OrderPage(BaseModel):
     """The order page: the snapshot with its versions, how its status reads, the timeline
     (oldest first) and the order's design runs (oldest first)."""
 
-    order: CustomPart
+    order: OrderView
     conversation_id: int | None = None
     """The buyer's Etsy conversation, once the extension has read it."""
     questions: list[OrderQuestion]
@@ -482,7 +501,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         shared=found.follow_up,
     )
     return OrderPage(
-        order=order,
+        order=OrderView.of(order, found.follow_up),
         conversation_id=found.conversation_id,
         questions=[
             OrderQuestion(id=q.id, type=q.type, label=q.label)

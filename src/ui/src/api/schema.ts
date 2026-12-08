@@ -5424,10 +5424,8 @@ export interface components {
      * CustomPart
      * @description A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.
      *
-     *     ``receipt`` is the order's, filled in when the order is read and not written twice.
-     *     ``ordered_at``, ``buyer_first_name``, ``ship_by``, ``tracking`` and the Printify ids
-     *     still duplicate the order's own fields until the one intake writes them once (plan P2,
-     *     PR 4).
+     *     ``receipt`` is the order's, filled in when the order is read and not written twice. The
+     *     buyer, dates, parcels and Printify's order are the order's own fields (plan P2).
      */
     CustomPart: {
       /**
@@ -5440,19 +5438,12 @@ export interface components {
       blocked_reason?: components["schemas"]["BlockedReason"] | null;
       /** Buyer Data Deleted At */
       buyer_data_deleted_at?: string | null;
-      /** Buyer First Name */
-      buyer_first_name?: string | null;
       /** Current Version */
       current_version?: string | null;
       deadlines?: components["schemas"]["Deadlines"] | null;
       /** Listing */
       listing: string;
       mockup?: components["schemas"]["OrderMockup"] | null;
-      /**
-       * Ordered At
-       * Format: date-time
-       */
-      ordered_at: string;
       /** Photo Problem */
       photo_problem?: string | null;
       /**
@@ -5462,10 +5453,6 @@ export interface components {
       printify_cancel_needed: boolean;
       /** Printify Create Started */
       printify_create_started?: string | null;
-      /** Printify Order Id */
-      printify_order_id?: string | null;
-      /** Printify Order Label */
-      printify_order_label?: string | null;
       /**
        * Proofs Sent
        * @default []
@@ -5483,8 +5470,6 @@ export interface components {
        * @default 0
        */
       revisions_used: number;
-      /** Ship By */
-      ship_by?: string | null;
       /**
        * Status
        * @default paid
@@ -5512,11 +5497,6 @@ export interface components {
         | "closed"
         | "cancelled"
         | "blocked";
-      /**
-       * Tracking
-       * @default []
-       */
-      tracking: components["schemas"]["Tracking"][];
       variant: components["schemas"]["Variant"];
       /**
        * Versions
@@ -7973,7 +7953,7 @@ export interface components {
       /** Entries */
       entries: components["schemas"]["TimelineEntry"][];
       listing_mockup: components["schemas"]["ProofMockup"] | null;
-      order: components["schemas"]["CustomPart"];
+      order: components["schemas"]["OrderView"];
       /**
        * Phase
        * @enum {string}
@@ -8167,6 +8147,103 @@ export interface components {
       /** Status */
       status: string;
     };
+    /**
+     * OrderView
+     * @description The custom part with the order's own fields the page shows (plan P2): the buyer, the
+     *     dates, Printify's order and the parcels.
+     */
+    OrderView: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: {
+        [key: string]: string;
+      };
+      blocked_reason?: components["schemas"]["BlockedReason"] | null;
+      /** Buyer Data Deleted At */
+      buyer_data_deleted_at?: string | null;
+      /** Buyer First Name */
+      buyer_first_name?: string | null;
+      /** Current Version */
+      current_version?: string | null;
+      deadlines?: components["schemas"]["Deadlines"] | null;
+      /** Listing */
+      listing: string;
+      mockup?: components["schemas"]["OrderMockup"] | null;
+      /**
+       * Ordered At
+       * Format: date-time
+       */
+      ordered_at: string;
+      /** Parcels */
+      parcels: components["schemas"]["Parcel"][];
+      /** Photo Problem */
+      photo_problem?: string | null;
+      /**
+       * Printify Cancel Needed
+       * @default false
+       */
+      printify_cancel_needed: boolean;
+      /** Printify Create Started */
+      printify_create_started?: string | null;
+      /** Printify Order Id */
+      printify_order_id?: string | null;
+      /** Printify Order Label */
+      printify_order_label?: string | null;
+      /**
+       * Proofs Sent
+       * @default []
+       */
+      proofs_sent: components["schemas"]["ProofSent"][];
+      /**
+       * Quantity
+       * @default 1
+       */
+      quantity: number;
+      /** Receipt */
+      receipt: number;
+      /**
+       * Revisions Used
+       * @default 0
+       */
+      revisions_used: number;
+      /** Ship By */
+      ship_by?: string | null;
+      /**
+       * Status
+       * @default paid
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+      variant: components["schemas"]["Variant"];
+      /**
+       * Versions
+       * @default []
+       */
+      versions: components["schemas"]["Version"][];
+    };
     /** PanelMessage */
     PanelMessage: {
       /** Kind */
@@ -8197,6 +8274,20 @@ export interface components {
       message_id: string | null;
       /** Text */
       text: string;
+    };
+    /** Parcel */
+    Parcel: {
+      /**
+       * Carrier
+       * @default
+       */
+      carrier: string;
+      /** Number */
+      number: string;
+      /** Pushed At */
+      pushed_at?: string | null;
+      /** Url */
+      url?: string | null;
     };
     /**
      * PhaseEvent
@@ -10656,18 +10747,6 @@ export interface components {
       versions: string[];
       /** Who */
       who: string;
-    };
-    /**
-     * Tracking
-     * @description A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).
-     */
-    Tracking: {
-      /** At */
-      at?: string | null;
-      /** Carrier */
-      carrier: string;
-      /** Number */
-      number: string;
     };
     /** Undo */
     Undo: {

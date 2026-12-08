@@ -3984,7 +3984,7 @@
       },
       "CustomPart": {
         "additionalProperties": false,
-        "description": "A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.\n\n``receipt`` is the order's, filled in when the order is read and not written twice.\n``ordered_at``, ``buyer_first_name``, ``ship_by``, ``tracking`` and the Printify ids\nstill duplicate the order's own fields until the one intake writes them once (plan P2,\nPR 4).",
+        "description": "A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.\n\n``receipt`` is the order's, filled in when the order is read and not written twice. The\nbuyer, dates, parcels and Printify's order are the order's own fields (plan P2).",
         "properties": {
           "answers": {
             "additionalProperties": {
@@ -4015,17 +4015,6 @@
               }
             ],
             "title": "Buyer Data Deleted At"
-          },
-          "buyer_first_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Buyer First Name"
           },
           "current_version": {
             "anyOf": [
@@ -4062,11 +4051,6 @@
               }
             ]
           },
-          "ordered_at": {
-            "format": "date-time",
-            "title": "Ordered At",
-            "type": "string"
-          },
           "photo_problem": {
             "anyOf": [
               {
@@ -4095,28 +4079,6 @@
             ],
             "title": "Printify Create Started"
           },
-          "printify_order_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printify Order Id"
-          },
-          "printify_order_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printify Order Label"
-          },
           "proofs_sent": {
             "default": [],
             "items": {
@@ -4139,18 +4101,6 @@
             "default": 0,
             "title": "Revisions Used",
             "type": "integer"
-          },
-          "ship_by": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ship By"
           },
           "status": {
             "default": "paid",
@@ -4180,14 +4130,6 @@
             "title": "Status",
             "type": "string"
           },
-          "tracking": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Tracking"
-            },
-            "title": "Tracking",
-            "type": "array"
-          },
           "variant": {
             "$ref": "#/components/schemas/Variant"
           },
@@ -4203,7 +4145,6 @@
         "required": [
           "receipt",
           "listing",
-          "ordered_at",
           "variant"
         ],
         "title": "CustomPart",
@@ -9980,7 +9921,7 @@
             ]
           },
           "order": {
-            "$ref": "#/components/schemas/CustomPart"
+            "$ref": "#/components/schemas/OrderView"
           },
           "phase": {
             "enum": [
@@ -10491,6 +10432,233 @@
         "title": "OrderState",
         "type": "object"
       },
+      "OrderView": {
+        "additionalProperties": false,
+        "description": "The custom part with the order's own fields the page shows (plan P2): the buyer, the\ndates, Printify's order and the parcels.",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buyer_data_deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Data Deleted At"
+          },
+          "buyer_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer First Name"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "deadlines": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deadlines"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ordered_at": {
+            "format": "date-time",
+            "title": "Ordered At",
+            "type": "string"
+          },
+          "parcels": {
+            "items": {
+              "$ref": "#/components/schemas/Parcel"
+            },
+            "title": "Parcels",
+            "type": "array"
+          },
+          "photo_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Problem"
+          },
+          "printify_cancel_needed": {
+            "default": false,
+            "title": "Printify Cancel Needed",
+            "type": "boolean"
+          },
+          "printify_create_started": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Create Started"
+          },
+          "printify_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Order Id"
+          },
+          "printify_order_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Order Label"
+          },
+          "proofs_sent": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofSent"
+            },
+            "title": "Proofs Sent",
+            "type": "array"
+          },
+          "quantity": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "revisions_used": {
+            "default": 0,
+            "title": "Revisions Used",
+            "type": "integer"
+          },
+          "ship_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By"
+          },
+          "status": {
+            "default": "paid",
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "extra_revision_requested",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/Variant"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "receipt",
+          "listing",
+          "variant",
+          "ordered_at",
+          "parcels"
+        ],
+        "title": "OrderView",
+        "type": "object"
+      },
       "PanelMessage": {
         "properties": {
           "kind": {
@@ -10592,6 +10760,48 @@
           "action"
         ],
         "title": "PanelReply",
+        "type": "object"
+      },
+      "Parcel": {
+        "additionalProperties": false,
+        "properties": {
+          "carrier": {
+            "default": "",
+            "title": "Carrier",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "Parcel",
         "type": "object"
       },
       "PhaseEvent": {
@@ -16313,38 +16523,6 @@
           "icon"
         ],
         "title": "TimelineEntry",
-        "type": "object"
-      },
-      "Tracking": {
-        "additionalProperties": false,
-        "description": "A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).",
-        "properties": {
-          "at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At"
-          },
-          "carrier": {
-            "title": "Carrier",
-            "type": "string"
-          },
-          "number": {
-            "title": "Number",
-            "type": "string"
-          }
-        },
-        "required": [
-          "number",
-          "carrier"
-        ],
-        "title": "Tracking",
         "type": "object"
       },
       "Undo": {

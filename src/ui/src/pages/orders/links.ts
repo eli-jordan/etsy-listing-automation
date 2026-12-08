@@ -2,7 +2,7 @@ import { currentEtsyUrl } from "../../api/appConfig";
 import type { FollowUpKind } from "../../api/followUps";
 import type { NextAction, OrderPage } from "../../api/orders";
 
-type Tracking = OrderPage["order"]["tracking"][number];
+type Parcel = OrderPage["order"]["parcels"][number];
 
 type MessageKind = NonNullable<NextAction["message"]> | FollowUpKind;
 
@@ -28,8 +28,8 @@ const TRACKERS: Record<string, (number: string) => string> = {
 };
 
 /** The latest parcel on its carrier's site; otherwise Etsy's receipt shows the tracking. */
-export function trackingUrl(receipt: number, tracking: Tracking[]): string {
-  const latest = tracking.at(-1);
+export function trackingUrl(receipt: number, parcels: Parcel[]): string {
+  const latest = parcels.at(-1);
   const tracker = latest && TRACKERS[latest.carrier];
   return tracker ? tracker(encodeURIComponent(latest.number)) : etsyOrderUrl(receipt);
 }
