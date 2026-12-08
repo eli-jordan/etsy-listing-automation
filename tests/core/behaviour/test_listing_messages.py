@@ -6,7 +6,6 @@ families share)."""
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -24,7 +23,7 @@ from etsy_listings.core.application.message_files import (
 )
 from etsy_listings.core.application.orders.messages import draft, message_values
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
-from etsy_listings.core.orders import Order, Variant
+from etsy_listings.core.orders import CustomPart, Variant
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -63,12 +62,10 @@ def _workspace(root: Path) -> Workspace:
     return Workspace.discover(root_override=root)
 
 
-def _order(**answers: str) -> Order:
-    return Order(
+def _order(**answers: str) -> CustomPart:
+    return CustomPart(
         receipt=1,
         listing=FIXTURE_LISTING,
-        ordered_at=datetime(2026, 12, 1, tzinfo=UTC),
-        buyer_first_name="Sam",
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg", **answers},
     )
@@ -91,7 +88,13 @@ class TestDraftingFromTheOrdersListing:
         _custom_listing(workspace_root, proof={"text": OWN_PROOF})
         workspace = _workspace(workspace_root)
 
-        text = draft(workspace, _order(name="BISCUIT", badge="gold"), "proof", SETTINGS)
+        text = draft(
+            workspace,
+            _order(name="BISCUIT", badge="gold"),
+            "proof",
+            SETTINGS,
+            buyer_first_name="Sam",
+        )
 
         assert text == "Hi Sam\nThe banner reads BISCUIT.\nA gold badge."
 
@@ -99,7 +102,7 @@ class TestDraftingFromTheOrdersListing:
         _custom_listing(workspace_root, proof={"text": OWN_PROOF})
         workspace = _workspace(workspace_root)
 
-        text = draft(workspace, _order(badge="copper"), "proof", SETTINGS)
+        text = draft(workspace, _order(badge="copper"), "proof", SETTINGS, buyer_first_name="Sam")
 
         assert text == "Hi Sam\nA copper badge."
 
@@ -109,7 +112,7 @@ class TestDraftingFromTheOrdersListing:
         _custom_listing(workspace_root, proof={"text": OWN_PROOF})
         workspace = _workspace(workspace_root)
 
-        text = draft(workspace, _order(name="Maple"), "reminder", SETTINGS)
+        text = draft(workspace, _order(name="Maple"), "reminder", SETTINGS, buyer_first_name="Sam")
 
         assert text is not None
         assert text.startswith("Hi Sam,")
@@ -121,7 +124,7 @@ class TestDraftingFromTheOrdersListing:
         )
         workspace = _workspace(workspace_root)
 
-        text = draft(workspace, _order(name="Maple"), "reminder", SETTINGS)
+        text = draft(workspace, _order(name="Maple"), "reminder", SETTINGS, buyer_first_name="Sam")
 
         assert text is not None
         assert "Here is the proof" in text
@@ -130,13 +133,15 @@ class TestDraftingFromTheOrdersListing:
         _custom_listing(workspace_root, proof={"text": "Hi {pet_colour}"})
         workspace = _workspace(workspace_root)
 
-        assert draft(workspace, _order(), "proof", SETTINGS) is None
+        assert draft(workspace, _order(), "proof", SETTINGS, buyer_first_name="Sam") is None
 
     def test_the_photo_answer_is_no_placeholder_value(self, workspace_root: Path) -> None:
         _custom_listing(workspace_root)
         workspace = _workspace(workspace_root)
 
-        values = message_values(workspace, _order(name="Maple"), "proof", SETTINGS)
+        values = message_values(
+            workspace, _order(name="Maple"), "proof", SETTINGS, buyer_first_name="Sam"
+        )
 
         assert values["name"] == "Maple"
         assert values["subject_name"] == "Maple"

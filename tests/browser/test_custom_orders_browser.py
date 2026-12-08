@@ -11,11 +11,12 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.conversations import ConversationStore, Message
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Item
+from etsy_listings.core.follow_ups import FollowUp, Item
 from etsy_listings.core.orders import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import orders
+from tests.support.follow_ups import FollowUps
 from tests.support.mobile import swipe
 from tests.support.orders import BOARD, seed_custom_orders, use_folded_shirt_photos
 
@@ -47,7 +48,7 @@ def test_a_row_opens_its_order_and_a_candidate_becomes_the_proof(
     page.get_by_role("radio", name="Candidate B").click()
     page.get_by_role("img", name="Candidate B", exact=True).wait_for()
     store = OrderStore(Workspace.discover(root_override=workspace_root))
-    assert store.require(orders.PICK).current_version == "v2"
+    assert store.require_custom(orders.PICK).current_version == "v2"
     assert page.get_by_text("Stray lettering in the lower corner").is_visible()
 
 
@@ -93,7 +94,7 @@ def test_order_timeline_starts_at_the_top_until_messages_overflow(
     workspace = Workspace.discover(root_override=workspace_root)
     receipt = 4271555001
     now = datetime.now(UTC)
-    FollowUpStore(workspace).save(FollowUp(receipt=receipt, ordered_at=now))
+    FollowUps(workspace).save(FollowUp(receipt=receipt, ordered_at=now))
     messages = [
         Message(message_id=f"m{i}", sender="buyer", text=f"Message {i}", at=now, recorded_at=now)
         for i in range(message_count)
@@ -125,9 +126,7 @@ def test_regular_order_items_have_equal_picture_sizes(
         Item(transaction_id=1, title="First shirt", variant="Ivory · L"),
         Item(transaction_id=2, title="Second shirt", variant="Black · M", quantity=2),
     ]
-    FollowUpStore(workspace).save(
-        FollowUp(receipt=receipt, ordered_at=datetime.now(UTC), items=items)
-    )
+    FollowUps(workspace).save(FollowUp(receipt=receipt, ordered_at=datetime.now(UTC), items=items))
     page.set_viewport_size({"width": viewport_width, "height": 900})
     page.goto(f"{calibrator_server}/orders/{receipt}")
     bought = page.get_by_role("region", name="What they bought")
@@ -148,7 +147,7 @@ def test_phone_timeline_opens_with_a_left_swipe_and_closes_with_a_right_swipe(
     workspace = Workspace.discover(root_override=workspace_root)
     now = datetime.now(UTC)
     if receipt != orders.PICK:
-        FollowUpStore(workspace).save(FollowUp(receipt=receipt, ordered_at=now))
+        FollowUps(workspace).save(FollowUp(receipt=receipt, ordered_at=now))
     ConversationStore(workspace).append(
         receipt,
         *(

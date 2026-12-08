@@ -1,7 +1,10 @@
 """Copies the live workspace into the simulator's own, caches included so renders and
 Marigold preparations aren't made again, leaving out what could reach the real shop or
-belongs to real buyers: the server's state, the orders, follow-ups and conversations, Etsy's
-sign-in and backups."""
+belongs to real buyers: the server's state, which holds the orders (every receipt's one record
+since ADR-0070) and the conversations, any orders, conversations or follow-up files an
+unmigrated workspace still has at its top level, Etsy's sign-in and backups. Of the server's
+state it copies only the confirmed batches and the AI proposals, which hold no buyer's data
+(ADR-0071)."""
 
 from __future__ import annotations
 
@@ -15,6 +18,8 @@ from typing import Final
 import yaml
 from pydantic import BaseModel
 
+from etsy_listings.core.application.conversation_migration import OLD_FOLLOW_UPS_DIR
+from etsy_listings.core.application.records_move import OLD_CONVERSATIONS_DIR, OLD_ORDERS_DIR
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -24,9 +29,9 @@ LEFT_OUT: Final = frozenset(
     {
         layout.STATE_DIR,
         layout.AUTH_DIR,
-        layout.ORDERS_DIR,
-        layout.FOLLOW_UPS_DIR,
-        layout.CONVERSATIONS_DIR,
+        OLD_ORDERS_DIR,
+        OLD_FOLLOW_UPS_DIR,
+        OLD_CONVERSATIONS_DIR,
         layout.SIMULATOR_DIR,
         ".git",
     }
@@ -91,11 +96,19 @@ def prepare(live: Path, copy: Path, *, reset: bool, now: datetime) -> Prepared:
     if not (live / layout.SHOP_FILE).is_file():
         raise SimulatorWorkspaceError(f"{live} is not a workspace: it has no {layout.SHOP_FILE}")
     shutil.copytree(live, copy, ignore=_top_level(live))
+    _copy_kept_records(live, copy)
     _drop_backups(copy / layout.SETTINGS_FILE)
     _drop_secrets(copy / layout.ENV_FILE)
     record = CopyRecord(copied_from=str(live), copied_at=now)
     write_json_atomic(marker(copy), record.model_dump(mode="json"))
     return Prepared(copy, record, copied=True)
+
+
+def _copy_kept_records(live: Path, copy: Path) -> None:
+    for kept in (layout.BATCHES_DIR, layout.PROPOSALS_DIR):
+        records = Path(layout.STATE_DIR, kept)
+        if (live / records).is_dir():
+            shutil.copytree(live / records, copy / records)
 
 
 def _top_level(live: Path) -> Callable[[str, list[str]], set[str]]:

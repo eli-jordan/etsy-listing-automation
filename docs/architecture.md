@@ -685,9 +685,10 @@ were checked against Claude Code 2.1.273, codex-cli 0.155.0 and Grok 1.0.41.
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on
 every read (`core/application/ai/listing_proposals.py`), never stored; stale
-proposals remain reviewable. A proposal is persisted before its streamed
-event, and full successful apply clears it through the engine, including CLI
-apply (ADR-0049, ADR-0050).
+proposals remain reviewable. A proposal is persisted, in `.state/proposals/<listing>.json`,
+before its streamed event, and full successful apply clears it through the engine, including
+CLI apply (ADR-0049, ADR-0050). It is one of the app's records, so a cache wipe keeps the
+seller's choices on it (ADR-0071).
 
 In the editor, `useProposalReview` (`pages/editor/aiSeo/`) is the one owner of
 which proposal is shown and how a seller's drawer choices reach the store. A
@@ -717,9 +718,11 @@ whether AI could draft; a confirm finishing a batch an earlier one began does
 not, because its listings are already half made. Each row's upload is kept
 beside the batch, so Retry and the summary of a never-created row still have it
 after the staging session has gone. A staging session
-(`.cache/staging/<id>/session.json`) and a batch (`.cache/batches/<id>.json`)
+(`.cache/staging/<id>/session.json`) and a batch (`.state/batches/<id>.json`)
 are schema-versioned JSON written atomically; a record with an unknown
-`schema`, or one that will not parse, is absent, since it is cache. A batch
+`schema`, or one that will not parse, is absent. Staging is cache. A batch is one of the
+app's records, kept in `.state/` with its frozen template and kept uploads so a cache wipe
+can't take Retry away (ADR-0071). A batch
 keeps its staging session's id, so a second confirm finds the batch the first
 wrote. A staging session may instead target an existing batch, adding designs
 to it; its id is then a fresh one, never the batch's. Such an add freezes the
@@ -964,16 +967,29 @@ unwritten shop default as its packaged copy, saves with a revision check, create
 writes missing defaults at `setup`. A buyer message file also fills its listing's question
 placeholders, so the tab edits through `listing_family(custom)`, the family with those added.
 
-**The orders store**. Each custom order is a folder in the workspace,
-`orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
-days and must survive restarts: `order.json` is the snapshot, `events.jsonl`
-the append-only history of what happened to the order (status changes, design
-runs and their versions, warnings, the app's notes), beside the buyer's photo, the
-versions, the sent proofs, the print file and each design run's files
-(ADR-0063). What the buyer and the seller said, and how each reply read, is the
-receipt's conversation's, not the log's (ADR-0069, *The conversation* below). `core/orders/store.py` reuses the batch record pattern: a pydantic
-model with a schema version, a per-order lock and an atomic snapshot write;
-events append under the same lock and a reader tolerates a torn last line.
+**The orders store**. Every paid receipt is an order, a folder among the app's records,
+`.state/orders/<receipt_id>/`, not under `.cache/`, because it is state that lasts
+days and must survive restarts (ADR-0063, ADR-0070). It sat at the workspace's top level
+before 2026-12-08. `order.json` is the snapshot,
+`core/orders/model.py` `Order` (schema 2): the receipt's own fields at the top level
+(buyer, items, ship-by, parcels, the Printify order, shipped, delivered and cancelled),
+`follow_up` (each follow-up message's state, the replies to the check-in and their reading
+turns, the review) and `custom`, the custom part, `None` for a regular order. `events.jsonl`
+is the append-only history of what happened to the order (ordered, shipped, delivered,
+reviewed and cancelled, status changes, design runs and their versions, warnings, the
+app's notes). A custom order keeps the buyer's photo, the versions, the sent proofs, the
+print file and each design run's files beside them. What the buyer and the seller said,
+and how each message read, is the receipt's conversation's, not the log's (ADR-0069,
+*The conversation* below). `core/orders/store.py` reuses the batch record pattern: a
+pydantic model with a schema version, a per-order lock and an atomic snapshot write;
+events append under the same lock and a reader tolerates a torn last line. `load`,
+`require`, `all`, `save`, `update` and `upsert` read and write the whole order, and
+`save` appends to the log each fact the write makes true (`core/orders/facts.py`), before
+the snapshot, so a crash between the two never loses a fact. The `_custom` methods
+(`load_custom`, `all_custom`, `update_custom`, `create_custom`, `commit_custom`) read and
+write the custom part, so a sweep over custom orders never reaches a regular one. The
+follow-ups read an order as `FollowUp.of(order)` (`core/follow_ups/model.py`) and write it
+back with `follow_up.onto(order)`.
 Every status change goes through one transition table,
 `core/orders/transitions.py`; nothing else writes `status`, and the store
 refuses a status change that comes without its status event. The same table
@@ -999,7 +1015,9 @@ Printify made for the order, empties every word of the receipt's conversation
 a message read again on Etsy is still known), keeps `order.json`, `events.jsonl`, the
 run records and `print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
 `core/application/backup_rewrites.py` to have the backup rewrite those folders and
-`conversations/<receipt>.jsonl` out of its snapshots; the requests wait in
+the conversation out of its snapshots, each named from `.state/` (`orders/<receipt>/photo`,
+`conversations/<receipt>.jsonl`, `records_move.record_name`) so the pattern also matches
+snapshots taken before orders moved there; the requests wait in
 `.state/backup-rewrites.json` (ADR-0063). The newest snapshot loses the emptied
 conversation with that rewrite, and the next backup takes it in again.
 The job also deletes this receipt's migration copies. It asks the backup to
@@ -1007,7 +1025,7 @@ rewrite the corresponding paths so snapshots taken before migration release
 the original messages. This applies even if the order was cleared before migration.
 
 **The conversation** (`core/conversations/`, ADR-0069). The buyer's Etsy conversation is
-one record per receipt, custom or regular: `conversations/<receipt>.jsonl`, append-only,
+one record per receipt, custom or regular: `.state/conversations/<receipt>.jsonl`, append-only,
 one typed entry a line, each carrying its schema version. A `message` is one Etsy message
 either way, kept once by Etsy's message id (the checkout note's id is `checkout`); a `sent`
 entry is a send the app recorded, with the kind it drafted, how it learned (the extension
@@ -1022,9 +1040,8 @@ already recorded, or a send the extension already reported, is dropped) and link
 message read on Etsy to the hand-marked send whose words it is, and `redact` is the
 retention job's. It appends with the order log's torn-tail rule (`core/workspace/jsonl.py`)
 under the receipt's `conversation` lock in `core/workspace/locks.py`, which callers may
-take while holding the order's or the follow-up's lock, never the other way round. The
-custom order and the follow-up point into it by message id and keep only their own state,
-so neither record holds the buyer's words.
+take while holding the order's lock, never the other way round. The order points into it
+by message id and keeps only its own state, so it holds none of the buyer's words.
 
 **The conversation migration** (`core/application/conversation_migration.py`,
 `etsy-listings migrate conversations [--root] [--dry-run]`). A workspace an older app kept
@@ -1037,8 +1054,34 @@ file it changes to `.state/migrations/conversations-<UTC time>/` first and write
 conversation before the other two, so a run cut short is finished by the next; a second run
 finds nothing. A line that doesn't convert stays in its log and is reported. `create_app`
 refuses a workspace that still needs it (`refuse_unmigrated`), and `ui` and `simulator`
-print the command, because the app reads conversations only from `conversations/`. The app
+print the command, because the app reads conversations only from their own record. It works on
+each record where it is, at the top level if `migrate orders` hasn't moved it yet. The app
 keeps no lock another process can see, so the server must be stopped while it runs.
+
+**The orders migration** (`core/application/order_migration.py`,
+`etsy-listings migrate orders [--root] [--dry-run]`, ADR-0070). A workspace an older app kept
+holds `orders/` and `conversations/` at its top level, a schema-1 `order.json` for each custom
+order alone and a `follow-ups/<receipt>.json` for every receipt. The migration first renames
+the two folders' entries under `.state/` (`core/application/records_move.py`), merging into
+what a run cut short left there: a file with the same bytes on both sides is kept once, one that
+differs stops the run before anything moves, and `moves.json` in the run's migrations folder
+lists each rename instead of copying the photos and proofs. It then reads the old records as
+raw JSON, makes the custom order the order's custom
+part, merges the follow-up's fields and follow-up part in (creating `.state/orders/<receipt>/`
+for a regular order), copies every file it changes to `.state/migrations/orders-<UTC time>/` first,
+and removes the follow-up file only after the order is written. A file that doesn't convert
+stays with its reason. It refuses to run until the conversations migration has, since that
+reads the follow-up files, and `create_app` refuses a workspace that still needs it. The
+retention job deletes a cleared receipt's copies from both migrations.
+
+**The cache-records migration** (`core/application/cache_records_migration.py`,
+`etsy-listings migrate cache-records [--root] [--dry-run]`, ADR-0071). `.cache/` holds only
+data the app can make again; its records live in `.state/`. An older workspace kept its
+confirmed batches in `.cache/batches/` and its AI proposals in `.cache/proposals/`, and this
+migration renames them to `.state/batches/` and `.state/proposals/` through `records_move`, with the same merge, clash and `moves.json` rules as the orders
+migration (`.state/migrations/cache-records-<UTC time>/`). It reads no other record, so it
+runs before or after the other two; the refusal and the help ask for it last. `create_app`
+refuses a workspace that still has either old folder.
 
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
@@ -1065,10 +1108,12 @@ after any run of it already going (a lock per job keeps the two apart), and
 answers whether it completed. The backup coordinator keeps its own loop.
 
 **Intake**. The `etsy_receipts` job runs `core/application/orders/intake.py`.
-It finds the `kind: custom` listings by the Etsy id in their lockfile, then
-lists the shop's receipts changed since `.state/etsy-receipts.json` records
-(less an hour's overlap; 30 days on the first run). A paid receipt with a
-transaction on one of them becomes `orders/<receipt>/`: each photo answer is
+It lists the shop's receipts changed since `.state/receipts-sync.json` records
+(less an hour's overlap; 30 days on the first run) and takes each paid or
+cancelled one in as `.state/orders/<receipt>/order.json` with its items, ship-by date,
+parcels, shipment and cancellation (ADR-0070, *One intake*). It finds the
+`kind: custom` listings by the Etsy id in their lockfile; a paid receipt with a
+transaction on one of them gains the order's custom part: each photo answer is
 downloaded from its public `i.etsystatic.com` URL into `photo/<n>.jpg`, then
 `transitions.intake` writes `order.json`, which is the commit point. Answers
 match our question ids through the Etsy question ids each deploy recorded in
@@ -1082,9 +1127,10 @@ receipt cancels its order through the transition table, which records
 `printify_cancel_needed` when Printify may hold it; one already in production
 is flagged to the seller instead.
 
-**Design runs**. Generation, photo checks, edits, print-file fixes and reply
-classification run as turns of the `custom-order-design` skill in T3 Code
-(ADR-0065), in one thread per order and one per custom listing's samples. The
+**Design runs**. Generation, photo checks, edits and print-file fixes run as turns of the
+`custom-order-design` skill in T3 Code (ADR-0065), in one thread per order and one per
+custom listing's samples. The same order thread takes the reading turns (*One receipt*
+below). The
 owner's thread is `thread.json` in its runs folder; one from before keeps its
 newest run's thread, adopted the first time a job needs it. `core/clients/t3.py`
 runs, through the injected `CliHost`, `t3 thread start <project> - --json` for
@@ -1276,17 +1322,15 @@ reloads instead of writing. CORS allows only the pinned extension origin.
 else a drafted reminder or printing notice not yet sent, else the status's),
 the design and proof-mockup URLs, and the buyer's latest reply as the app read
 it (`core/application/receipts/panel.py`, see *One receipt* below). `POST /messages` records captured
-messages in the receipt's conversation once by Etsy message id and queues a `classify`
-run for new buyer messages on an order waiting on the buyer. `orders/buyer_replies.py` owns a
-reply from there: capture, whether it is still unread (its classify run in
-hand), and applying a reading, the classify run's (design runs hand it the
-run's output) or the seller's *Not right?*: the reply transition and, for
-changes within the free revisions, an `edit` run on the change notes. It asks
-for runs through a small `ReplyRuns` port that `design_runs.QueuedReplyRuns`
-fills, so its tests need no T3 Code or queue threads. A reading is a conversation
-entry naming the messages by id, since messages are never rewritten.
-`POST /sent` applies what the seller sent once: a proof runs `proof_sent` from
-Etsy's send time and keeps `proofs/<n>/` (`orders/proofs.py`). `POST /health`
+messages in the receipt's conversation once by Etsy message id; the reading job reads a new
+buyer message and the classifier places a new seller message (*One receipt* below).
+`orders/buyer_replies.py` applies a custom reading, the reading turn's or the seller's
+*Not right?*: the reply transition and, for changes within the free revisions, an `edit`
+run on the change notes. It asks for runs through a small `ReplyRuns` port that
+`design_runs.QueuedReplyRuns` fills, so its tests need no T3 Code or queue threads. A
+reading is a conversation entry naming the messages by id, since messages are never
+rewritten. `POST /sent` reports a send, which the classifier gives its kind: a proof runs
+`proof_sent` from Etsy's send time and keeps `proofs/<n>/` (`orders/proofs.py`). `POST /health`
 keeps the last capture report in `.state/extension-health.json` and raises an
 alert when a capture read nothing, which `GET /api/orders` carries to the Custom
 orders page. The `deadlines` job
@@ -1295,21 +1339,19 @@ approves the latest proof with a printing notice at the print-anyway time.
 
 ## Order follow-ups
 
-Every paid Etsy receipt, stock or custom, is a `FollowUp` snapshot in
-`follow-ups/<receipt>.json` (`core/follow_ups/`: model, a per-receipt-locked
-store, `progress`, the pure rules over the follow-up and its replies for which message
-is due, the group, the status and its Next sentence and the three steps, `replies`, the
-replies to the check-in as the conversation holds them, and `history`, what the
-follow-up itself knows happened). The follow-up keeps the parcel, the review, each
-message's sent or skipped state with its Etsy message id, and for each reply to the
-check-in only its message id and the reading turns sent for it; the words and the
-readings are the conversation's (schema 2, ADR-0069). `core/application/follow_ups/` holds the sync (Etsy receipts,
-Printify `orders_since` for held orders and deliveries, Etsy reviews; each step fails alone and
-`.state/follow-ups-sync.json` keeps the last error), reply capture and the
-reading in T3 Code (`reading_turns.py`: each unread reply goes as a turn into the
-custom order's design thread, else the follow-up's own, and the agent records its
-reading with `etsy-listings design reply-reading`; a turn with no reading in 20
-minutes is sent again, three times at most), the seller's actions and the views. Message text is
+Every order, stock or custom, has its follow-up: the order's `follow_up` part with the
+order's own fields, read as a `FollowUp` (`core/follow_ups/`: the view's model,
+`progress`, the pure rules over the follow-up and its replies for which message is due, the
+group, the status and its Next sentence and the three steps, and `replies`, the replies to
+the check-in as the conversation holds them). The follow-up keeps each message's sent or
+skipped state with its Etsy message id, the review, and for each reply to the check-in
+only its message id and the reading turns sent for it; the words and the readings are the
+conversation's (ADR-0069, ADR-0070). The receipts job writes the receipt's own facts
+(`orders/receipt_fields.py`). `core/application/follow_ups/` holds the hourly sync
+(Printify `orders_since` for held orders, deliveries and a regular order's Printify order,
+Etsy reviews; each step fails alone and `.state/follow-ups-sync.json` keeps the last
+error), reply capture, the seller's actions and the views. The replies are read by the one
+reading job (*One receipt* below). Message text is
 a common-copy file per message, `common-copy/follow_up_messages/<kind>.md`
 (target `follow-up-message`), as custom orders' buyer messages are; `setup` copies
 the packaged defaults in `core/application/resources/follow_up_messages/`, which
@@ -1327,33 +1369,41 @@ receipt module below; a capture also records the conversation's id, which a
 phone opens in the Sell on Etsy app. Nothing sends on Etsy.
 The spec is [order follow-ups](features/order-follow-ups-20261204/spec.md).
 
-**One receipt** (`core/application/receipts/`). An Etsy receipt can have a
-custom order and a follow-up, so one deep module owns the choice between them:
+**One receipt** (`core/application/receipts/`). An order can have a custom part and
+always has a follow-up, so one deep module owns the choice between them:
 a small interface (`load`, `is_custom`, `listed`, `waiting_on_seller`, `panel`,
 `record_sent`, `record_captured`) is the seam every adapter (the extension
 routes, the Orders page, the order page, the simulator's inbox) crosses instead
-of deciding, which keeps the handover rule in one place. `receipt.py` loads both records
-and the receipt's conversation once: the receipt is custom exactly when its custom order's record exists, and
-its **phase** is `follow_ups` once its follow-up exists and the custom order, if
-any, is shipped or closed, else `custom`, so the record owning the phase always
-exists. A list status is the phase's record's (`present` or `progress`), and
+of deciding, which keeps the handover rule in one place. `receipt.py` loads the order and
+the receipt's conversation once: the receipt is custom exactly when its order has a custom
+part, and its **phase** is `follow_ups` once the custom part, if any, is shipped or closed,
+else `custom`. A list status is the phase's record's (`present` or `progress`), and
 the extension popup's *Waiting on you* list is the receipts whose status is
 *Needs you*. `panel.py` builds one panel model for both records: the phase picks
 the record, except that a handed-off follow-up kind shows the follow-up and a
 handed-off custom-order kind the custom order whenever the receipt has that
 record, and in either record the handed-off kind beats the one due until it is
 sent (a custom order's message can always go again). `reports.py` routes what
-the extension reports: every message into the conversation once, whatever the phase,
-and a sent message also settles the record its kind belongs to (the seller's own words
-go on the custom order), while only the phase's record acts on a buyer reply: the custom
-order classifies it before shipping, the follow-up points at it and reads it after.
-`timeline.py` builds the receipt's one timeline: the custom order's log, the follow-up's
-facts (beside a custom order only Delivered, a handled reply and the review, which the log
-lacks) and the conversation, each message once by its id, tagged with the follow-up send
-it is, with its reading in either vocabulary and, for a reply the follow-up reads, the
-T3 Code thread; a hand-marked send shows its drafted words until the extension reads the
-message. `stages.py` builds the stepper: the custom order's five stages, then the
-follow-up's from Delivered on once the follow-up owns the receipt. `OrderPage.entries`,
+the extension reports: every message into the conversation once, whatever the phase.
+`sent.py` gives every seller message its kind with one classifier, whichever way the app
+heard of it (the extension's `/sent` report or a captured message): the kinds the order
+could send now (`candidates`), then the kind the seller inserted, else the draft the words
+match best (`classify`); `apply_sent` is the one place a kind moves the order (a follow-up
+message marked sent, a custom message through `orders/proofs.py`, the seller's own words
+recorded). `readings.py` is the one reading job (`follow_up_replies`, every minute): each
+unread buyer reply, and each seller message the classifier couldn't place, goes as a turn
+into the order's one T3 Code thread, started for an order that has none, and the agent
+answers with `etsy-listings design reading <receipt> <message> <value>`
+(`reply-reading` is its deprecated old name for one release). `vocabularies.py` holds the
+three vocabularies: the custom one before shipping, the follow-up's after, and the
+message kinds for a seller message. A turn with no answer is sent again after 20 minutes,
+three times at most; then the seller answers on the Next card (*What was this message?*
+for a seller message) and the extension lists the order as waiting on them.
+`timeline.py` builds the receipt's one timeline from the order's log and the
+conversation, each message once by its id, tagged with its kind, with its reading in
+either vocabulary and, for a reply to the check-in, the order's T3 Code thread; a
+hand-marked send shows its drafted words until the extension reads the message. `stages.py` builds the stepper: the custom order's five stages, then the
+follow-up's from Delivered on once the receipt is in its follow-ups phase. `OrderPage.entries`,
 `OrderPage.stages`, `OrderRow.stages`, `FollowUpRow.entries` and `FollowUpRow.stages` serve
 them, so the SPA only lays them out. Each stage carries a short note and its date when the
 record has them (the proof count, Printify, the carrier, the check-in, the review's stars),
@@ -1368,7 +1418,8 @@ walks upward for `shop.yaml`; user data belongs outside the application checkout
 The layout includes garment/pricing profiles, common media/copy, test designs,
 prompts, listing templates and `settings.yaml` as well as the original listing,
 design and mockup directories. Cache accessors cover catalog data, renders,
-previews, market evidence, proposals, staging sessions and batch records.
+previews, market evidence and staging sessions; proposals and batch records are in `.state/`
+(ADR-0071).
 
 File references without a prefix resolve from the workspace root. `./` resolves
 from the owning listing or listing-template directory; subdirectories are

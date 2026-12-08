@@ -12,7 +12,7 @@ no caller keeps its own copy of a status set.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final, Literal
@@ -26,12 +26,14 @@ from etsy_listings.core.orders.model import (
     STATUSES,
     BlockCause,
     BlockedReason,
+    CustomPart,
     Deadlines,
     Event,
     Order,
+    Parcel,
     ProofSent,
+    ReceiptFields,
     Status,
-    Tracking,
     Version,
     new_event,
 )
@@ -116,23 +118,23 @@ class TransitionRefusedError(ConflictError, ValueError):
         self.status = status
 
 
-def _nothing_to_edit(order: Order) -> str | None:
+def _nothing_to_edit(order: CustomPart) -> str | None:
     return "nothing to edit" if order.current_version is None else None
 
 
-def _no_failed_print_file(order: Order) -> str | None:
+def _no_failed_print_file(order: CustomPart) -> str | None:
     reason = order.blocked_reason
     if reason is None or reason.cause != "print_file" or not reason.problems:
         return "no print file failed its checks"
     return None
 
 
-def _no_current_version(order: Order) -> str | None:
+def _no_current_version(order: CustomPart) -> str | None:
     current = order.current_version
     return "no current version" if current is None or order.version(current) is None else None
 
 
-_GUARDS: Final[dict[str, Callable[[Order], str | None]]] = {
+_GUARDS: Final[dict[str, Callable[[CustomPart], str | None]]] = {
     "run_requested edit": _nothing_to_edit,
     "print_anyway": _no_failed_print_file,
     "proof_sent": _no_current_version,
@@ -140,7 +142,7 @@ _GUARDS: Final[dict[str, Callable[[Order], str | None]]] = {
 """Rules that also need something of the order beyond its status: why they refuse it."""
 
 
-def require(order: Order, rule: str, *, trigger: str | None = None) -> None:
+def require(order: CustomPart, rule: str, *, trigger: str | None = None) -> None:
     """Refuse the rule (a ``RULES`` key) unless it may move ``order`` now. ``trigger`` names
     the action in the refusal when it isn't the rule's own trigger."""
     name = trigger or rule.split()[0]
@@ -152,20 +154,20 @@ def require(order: Order, rule: str, *, trigger: str | None = None) -> None:
         raise TransitionRefusedError(order.receipt, name, order.status, why)
 
 
-def allows(order: Order, rule: str) -> bool:
+def allows(order: CustomPart, rule: str) -> bool:
     """Whether the rule (a ``RULES`` key, such as ``"run_requested edit"``) may move ``order``
     now."""
     guard = _GUARDS.get(rule)
     return order.status in RULES[rule] and (guard is None or guard(order) is None)
 
 
-def blocked_on(order: Order) -> BlockCause | None:
+def blocked_on(order: CustomPart) -> BlockCause | None:
     """What a blocked order is blocked on; ``None`` when it isn't blocked."""
     reason = order.blocked_reason
     return reason.cause if order.status == "blocked" and reason is not None else None
 
 
-def design_settled(order: Order) -> bool:
+def design_settled(order: CustomPart) -> bool:
     """The buyer approved the design, or the order was cancelled; an order blocked in a step
     after that (its print file, Printify) is settled too."""
     reason = order.blocked_reason
@@ -173,18 +175,18 @@ def design_settled(order: Order) -> bool:
     return order.status in SETTLED or resume in SETTLED
 
 
-def locks_mockup(order: Order) -> bool:
+def locks_mockup(order: CustomPart) -> bool:
     """interactions, *Design and versions* and *Blocked*: the Mockup dialog is locked once the
     buyer approved, and while the order is blocked."""
     return order.status in SETTLED or order.status == "blocked"
 
 
-def waiting_on_buyer(order: Order) -> bool:
+def waiting_on_buyer(order: CustomPart) -> bool:
     """A proof is with the buyer and no reply has been read yet."""
     return order.status in _WAITING_ON_BUYER
 
 
-def deadline_due(order: Order, now: datetime) -> Deadline | None:
+def deadline_due(order: CustomPart, now: datetime) -> Deadline | None:
     """The reply-clock deadline that has passed on an order waiting on the buyer. Print anyway
     wins: a reminder after it would say there is still time when there isn't (a server down
     past both times)."""
@@ -231,36 +233,46 @@ class Revisions:
         return max(self.free - self.used - (1 if sending else 0), 0)
 
 
-def revisions(order: Order, settings: CustomDesignsSettings) -> Revisions:
+def revisions(order: CustomPart, settings: CustomDesignsSettings) -> Revisions:
     return Revisions(used=order.revisions_used, free=settings.free_revisions)
 
 
-def intake(store: OrderStore, order: Order, *, at: datetime, events: Sequence[Event] = ()) -> bool:
+def intake(
+    store: OrderStore,
+    order: CustomPart,
+    *,
+    at: datetime,
+    events: Sequence[Event] = (),
+    fields: ReceiptFields | None = None,
+) -> bool:
     """A paid receipt on a custom listing becomes an order, once: ``False`` when its folder
     already exists (*Idempotency*). ``events`` (Order placed and its warnings) are written
-    with its status event."""
+    with its status event. ``fields`` start the order when the receipts job has not taken the
+    receipt in yet (:meth:`OrderStore.create_custom`)."""
     if order.status != "paid":
         raise TransitionRefusedError(order.receipt, "intake", order.status)
-    return store.create(order, intake_event(order, at=at), events)
+    return store.create_custom(order, intake_event(order, at=at), events, fields=fields)
 
 
-def intake_event(order: Order, *, at: datetime) -> Event:
+def intake_event(order: CustomPart, *, at: datetime) -> Event:
     """The status event an order is created with."""
     return _status_event(at, None, order, "intake", {})
 
 
-def run_requested(store: OrderStore, receipt: int, *, job: RunJob, at: datetime) -> Order:
+def run_requested(store: OrderStore, receipt: int, *, job: RunJob, at: datetime) -> CustomPart:
     """A design run is queued: the photo check after intake or a new photo, or a generate or
     edit run the seller (or a change request) asked for. ``generating`` covers queued and
     running alike."""
 
-    def decide(order: Order) -> Order:
+    def decide(order: CustomPart) -> CustomPart:
         return _to(order, "photo_check" if job == "photo-check" else "generating")
 
     return _move(store, receipt, f"run_requested {job}", at, decide, job=job)
 
 
-def photo_checked(store: OrderStore, receipt: int, *, problem: str | None, at: datetime) -> Order:
+def photo_checked(
+    store: OrderStore, receipt: int, *, problem: str | None, at: datetime
+) -> CustomPart:
     """The photo check finished: on to the first design run, or ``needs_photo`` with the
     sentence the photo request quotes."""
     target: Status = "generating" if problem is None else "needs_photo"
@@ -269,7 +281,7 @@ def photo_checked(store: OrderStore, receipt: int, *, problem: str | None, at: d
     )
 
 
-def photo_accepted(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+def photo_accepted(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
     """The seller overrode a photo check that asked for a new photo: designing goes ahead on
     the buyer's photo, as if the check had passed."""
     return _move(
@@ -279,11 +291,11 @@ def photo_accepted(store: OrderStore, receipt: int, *, at: datetime) -> Order:
 
 def run_finished(
     store: OrderStore, receipt: int, *, at: datetime, current: str | None = None
-) -> Order:
+) -> CustomPart:
     """The run's versions are ready to review; ``current``, the first it saved, is the one the
     page shows and the proof uses until the seller picks another."""
 
-    def decide(order: Order) -> Order:
+    def decide(order: CustomPart) -> CustomPart:
         shown = current if current is not None else order.current_version
         return _to(order, "awaiting_review", current_version=shown)
 
@@ -298,8 +310,8 @@ def blocked(  # noqa: PLR0913 -- the order, and why it is blocked
     detail: str,
     at: datetime,
     problems: list[str] | None = None,
-) -> Order:
-    def decide(order: Order) -> Order:
+) -> CustomPart:
+    def decide(order: CustomPart) -> CustomPart:
         reason = BlockedReason(
             cause=cause, detail=detail, resume=order.status, problems=problems or []
         )
@@ -308,17 +320,17 @@ def blocked(  # noqa: PLR0913 -- the order, and why it is blocked
     return _move(store, receipt, "blocked", at, decide, cause=cause)
 
 
-def retried(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+def retried(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
     """**Retry now**, or the hourly retry: back to the step the order was blocked in."""
 
-    def decide(order: Order) -> Order:
+    def decide(order: CustomPart) -> CustomPart:
         resume = order.blocked_reason.resume if order.blocked_reason else "generating"
         return _to(order, resume, blocked_reason=None)
 
     return _move(store, receipt, "retried", at, decide)
 
 
-def print_anyway(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+def print_anyway(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
     """**Print anyway** on an order whose print file failed its checks: the file goes to
     Printify as it is, so the order moves on to ``finishing``."""
 
@@ -327,10 +339,10 @@ def print_anyway(store: OrderStore, receipt: int, *, at: datetime) -> Order:
     )
 
 
-def version_picked(store: OrderStore, receipt: int, *, version: str, at: datetime) -> Order:
+def version_picked(store: OrderStore, receipt: int, *, version: str, at: datetime) -> CustomPart:
     """The seller makes a version current; the proof uses it."""
 
-    def decide(order: Order) -> Order:
+    def decide(order: CustomPart) -> CustomPart:
         if order.version(version) is None:
             raise TransitionRefusedError(
                 receipt, "version_picked", order.status, f"no version {version!r}"
@@ -342,11 +354,11 @@ def version_picked(store: OrderStore, receipt: int, *, version: str, at: datetim
 
 def proof_sent(
     store: OrderStore, receipt: int, *, at: datetime, settings: CustomDesignsSettings
-) -> Order:
+) -> CustomPart:
     """The extension saw the proof sent. Each proof restarts the reply clock (design.md,
     *Buyer messages*), and every proof after the first uses a revision."""
 
-    def decide(order: Order) -> Order:
+    def decide(order: CustomPart) -> CustomPart:
         current = order.current_version
         assert current is not None, "refused by the proof_sent guard"
         return _to(
@@ -361,7 +373,7 @@ def proof_sent(
     return _move(store, receipt, "proof_sent", at, decide)
 
 
-def reminder_sent(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+def reminder_sent(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
     return _move(store, receipt, "reminder_sent", at, lambda o: _to(o, "reminder_sent"))
 
 
@@ -372,14 +384,14 @@ def reply_classified(
     classification: Classification,
     at: datetime,
     settings: CustomDesignsSettings,
-) -> Order:
+) -> CustomPart:
     """A buyer reply as the design agent classified it; a note changes nothing. A change request
     is made while :attr:`Revisions.change_is_made` says so; a later one waits on the seller as
     an extra revision request (design.md, *Revise*)."""
     if classification == "note":
-        return store.require(receipt)
+        return store.require_custom(receipt)
 
-    def decide(order: Order) -> Order:
+    def decide(order: CustomPart) -> CustomPart:
         if classification == "approval":
             return _approve_latest_proof(order)
         if classification == "question":
@@ -394,7 +406,7 @@ def reply_classified(
 
 def question_answered(
     store: OrderStore, receipt: int, *, at: datetime, settings: CustomDesignsSettings
-) -> Order:
+) -> CustomPart:
     """The seller answered on Etsy, so the order waits on the buyer again. The reply clock
     restarts from the answer, so a late question cannot run straight into print anyway."""
     return _move(
@@ -406,11 +418,13 @@ def question_answered(
     )
 
 
-def deadline_passed(store: OrderStore, receipt: int, *, deadline: Deadline, now: datetime) -> Order:
+def deadline_passed(
+    store: OrderStore, receipt: int, *, deadline: Deadline, now: datetime
+) -> CustomPart:
     """design.md, *Silence* (P5): at the stated reply time the order falls silent and a reminder
     is drafted; at the print-anyway time the latest proof counts as approved."""
 
-    def decide(order: Order) -> Order:
+    def decide(order: CustomPart) -> CustomPart:
         due = getattr(order.deadlines, deadline) if order.deadlines else None
         if due is None or now < due:
             raise TransitionRefusedError(
@@ -421,7 +435,7 @@ def deadline_passed(store: OrderStore, receipt: int, *, deadline: Deadline, now:
     return _move(store, receipt, f"deadline_passed {deadline}", now, decide, deadline=deadline)
 
 
-def print_file_ready(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+def print_file_ready(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
     """The print file passed its gates; ``finishing`` uploads it and creates the Printify order
     on hold."""
     return _move(store, receipt, "print_file_ready", at, lambda o: _to(o, "finishing"))
@@ -435,57 +449,85 @@ def printify_status(  # noqa: PLR0913 -- the order, the status and Printify's tw
     printify_order_id: str,
     at: datetime,
     label: str | None = None,
-) -> Order:
+) -> CustomPart:
     """The Printify order is on hold (created, or found by its external id) or in production
     (the seller approved it in Printify). ``label`` is Printify's own number for it."""
     target: Status = "on_hold_in_printify" if status == "on_hold" else "in_production"
 
-    def decide(order: Order) -> Order:
-        return _to(
-            order,
-            target,
-            printify_order_id=printify_order_id,
-            printify_order_label=label or order.printify_order_label,
-        )
+    def ids(order: Order) -> dict[str, object]:
+        """On the order, which a regular order's Printify order uses too (plan P2)."""
+        return {
+            "printify_order_id": printify_order_id,
+            "printify_order_label": label or order.printify_order_label,
+        }
 
     return _move(
         store,
         receipt,
         f"printify_status {status}",
         at,
-        decide,
+        lambda o: _to(o, target),
+        shared=ids,
         printify_order_id=printify_order_id,
     )
 
 
-def shipment(store: OrderStore, receipt: int, *, tracking: Tracking, at: datetime) -> Order:
-    """A tracking number pushed to Etsy, recorded once (*Idempotency*). A later shipment of a
-    shipped order records its number and stays shipped."""
+def shipment(store: OrderStore, receipt: int, *, parcel: Parcel, at: datetime) -> CustomPart:
+    """A parcel shipped: the order records it once (*Idempotency*), with ``pushed_at`` when the
+    app posted it to Etsy, and is shipped from ``at`` with no Printify approval left to make. A
+    parcel the order already has gains a ``pushed_at`` it lacked. A later shipment of a shipped
+    order records its parcel and stays shipped."""
 
-    def decide(order: Order) -> Order:
-        known = any(t.number == tracking.number for t in order.tracking)
-        pushed = tracking if tracking.at else tracking.model_copy(update={"at": at})
-        numbers = order.tracking if known else [*order.tracking, pushed]
-        return _to(order, "shipped", tracking=numbers)
+    def shipped(order: Order) -> dict[str, object]:
+        return {
+            "parcels": _with_parcel(order.parcels, parcel),
+            "shipped_at": order.shipped_at or at,
+            "printify_approval_url": None,
+        }
 
-    return _move(store, receipt, "shipment", at, decide, tracking=tracking.number)
+    return _move(
+        store,
+        receipt,
+        "shipment",
+        at,
+        lambda o: _to(o, "shipped"),
+        shared=shipped,
+        tracking=parcel.number,
+    )
 
 
-def closed(store: OrderStore, receipt: int, *, at: datetime, unreported: bool = False) -> Order:
+def _with_parcel(parcels: list[Parcel], parcel: Parcel) -> list[Parcel]:
+    known = next((p for p in parcels if p.number == parcel.number), None)
+    if known is None:
+        return [*parcels, parcel]
+    merged = known.model_copy(
+        update={
+            "carrier": known.carrier or parcel.carrier,
+            "url": known.url or parcel.url,
+            "pushed_at": known.pushed_at or parcel.pushed_at,
+        }
+    )
+    return [merged if p.number == parcel.number else p for p in parcels]
+
+
+def closed(
+    store: OrderStore, receipt: int, *, at: datetime, unreported: bool = False
+) -> CustomPart:
     """Printify reported every package delivered, or (``unreported``) no delivery was reported
     long after the last shipment and the order closes on its own."""
-    detail: dict[str, JsonValue] = {"unreported": True} if unreported else {}
-    return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"), **detail)
+    if unreported:
+        return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"), unreported=True)
+    return _move(store, receipt, "closed", at, lambda o: _to(o, "closed"))
 
 
-def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> Order:
+def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> CustomPart:
     """Cancelled on Etsy. An order with a Printify order, ``finishing``, or one whose create
     was ever started (a create that timed out may have made one, even if the order was blocked
     since), records that Printify's needs cancelling."""
 
-    def decide(order: Order) -> Order:
+    def decide(order: CustomPart) -> CustomPart:
         in_printify = (
-            order.printify_order_id is not None
+            store.require(receipt).printify_order_id is not None
             or order.printify_create_started is not None
             or order.status == "finishing"
         )
@@ -494,7 +536,7 @@ def cancelled(store: OrderStore, receipt: int, *, at: datetime) -> Order:
     return _move(store, receipt, "cancelled", at, decide)
 
 
-def _approve_latest_proof(order: Order) -> Order:
+def _approve_latest_proof(order: CustomPart) -> CustomPart:
     """The proof the buyer last saw is the design that prints."""
     approved = order.proofs_sent[-1].version if order.proofs_sent else order.current_version
     return _to(
@@ -507,7 +549,7 @@ def _approve_latest_proof(order: Order) -> Order:
 
 
 def _with_role(
-    order: Order, version: str | None, role: Literal["sent", "approved"]
+    order: CustomPart, version: str | None, role: Literal["sent", "approved"]
 ) -> list[Version]:
     return [v.model_copy(update={"role": role}) if v.id == version else v for v in order.versions]
 
@@ -519,32 +561,53 @@ def _reply_clock(at: datetime, settings: CustomDesignsSettings) -> Deadlines:
     )
 
 
-def _to(order: Order, status: Status, **changes: object) -> Order:
+def _to(order: CustomPart, status: Status, **changes: object) -> CustomPart:
     return order.model_copy(update={"status": status, **changes})
 
 
-def _move(
+def _move(  # noqa: PLR0913 -- the order, the rule, and what it changes on both parts
     store: OrderStore,
     receipt: int,
     rule: str,
     at: datetime,
-    decide: Callable[[Order], Order],
+    decide: Callable[[CustomPart], CustomPart],
+    *,
+    shared: Callable[[Order], Mapping[str, object]] | None = None,
     **detail: JsonValue,
-) -> Order:
+) -> CustomPart:
+    """``decide`` moves the custom part; ``shared`` names the order's own fields the move
+    changes with it (plan P2), written in the same snapshot."""
     trigger = rule.split()[0]
     with store.lock(receipt):
-        before = store.require(receipt)
+        before = store.require_custom(receipt)
         require(before, rule)
         # Revalidated: model_copy(update=...) skips validation.
-        after = Order.model_validate(decide(before).model_dump(by_alias=True))
+        after = CustomPart.model_validate(decide(before).model_dump(by_alias=True))
+        updates = _changed(store.require(receipt), shared)
         if after.status == before.status:
-            return before if after == before else store.update(receipt, lambda _: after)
-        store.commit(after, _status_event(at, before.status, after, trigger, detail))
+            if after == before and not updates:
+                return before
+            return store.update_custom(receipt, lambda _: after, shared=updates)
+        store.commit_custom(
+            after, _status_event(at, before.status, after, trigger, detail), shared=updates
+        )
         return after
 
 
+def _changed(
+    order: Order, shared: Callable[[Order], Mapping[str, object]] | None
+) -> dict[str, object]:
+    if shared is None:
+        return {}
+    return {name: value for name, value in shared(order).items() if getattr(order, name) != value}
+
+
 def _status_event(
-    at: datetime, source: Status | None, order: Order, trigger: str, detail: dict[str, JsonValue]
+    at: datetime,
+    source: Status | None,
+    order: CustomPart,
+    trigger: str,
+    detail: dict[str, JsonValue],
 ) -> Event:
     changed = {"from": source, "to": order.status, "trigger": trigger, **detail}
     return new_event(StatusChanged.model_validate(changed), at)

@@ -1,6 +1,6 @@
-"""Custom orders as workspace records (ADR-0063): the model, the store, the one
-transition table that changes an order's status, and how each status reads to
-the seller."""
+"""Orders as workspace records (ADR-0063, ADR-0070): one per paid receipt, with a custom
+order's design state in its custom part; the model, the store, the one transition table that
+changes a custom part's status, and how each status reads to the seller."""
 
 from etsy_listings.core.orders.events import EventBody, EventKind
 from etsy_listings.core.orders.model import (
@@ -8,37 +8,49 @@ from etsy_listings.core.orders.model import (
     STATUSES,
     BlockCause,
     BlockedReason,
+    CustomPart,
     Deadlines,
     Event,
+    FollowUpPart,
     Order,
     OrderMockup,
+    Parcel,
     ProofSent,
+    ReceiptFields,
     Status,
-    Tracking,
     Variant,
     Version,
     VersionRole,
     new_event,
 )
-from etsy_listings.core.orders.store import OrderNotFoundError, OrderStore, StatusWriteError
+from etsy_listings.core.orders.store import (
+    OrderNotFoundError,
+    OrderStore,
+    StatusWriteError,
+    UnreadableOrderError,
+)
 
 __all__ = [
     "SCHEMA",
     "STATUSES",
     "BlockCause",
     "BlockedReason",
+    "CustomPart",
     "Deadlines",
     "Event",
     "EventBody",
     "EventKind",
+    "FollowUpPart",
     "Order",
     "OrderMockup",
     "OrderNotFoundError",
     "OrderStore",
+    "Parcel",
     "ProofSent",
+    "ReceiptFields",
     "Status",
     "StatusWriteError",
-    "Tracking",
+    "UnreadableOrderError",
     "Variant",
     "Version",
     "VersionRole",

@@ -38,5 +38,5 @@ export function useFollowUp(receipt: number) {
     setRow(next);
   }, []);
 
-  return { row, loaded, error, show };
+  return { row, loaded, error, show, reload: load };
 }

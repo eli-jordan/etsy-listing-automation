@@ -31,7 +31,7 @@ from etsy_listings.core.application.receipts.stages import (
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
-from etsy_listings.core.orders import Order, Status
+from etsy_listings.core.orders import CustomPart, Status
 from etsy_listings.core.orders.presentation import Group, NextAction, Tone, present
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -168,17 +168,18 @@ def _row(workspace: Workspace, shown: ReceiptStatus, images: dict[int, str]) -> 
     return _regular_row(shown, images)
 
 
-def _custom_row(workspace: Workspace, order: Order, shown: ReceiptStatus) -> OrderRow:
+def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptStatus) -> OrderRow:
     card = shown.presentation.next if isinstance(shown, CustomStatus) else None
+    shared = shown.receipt.follow_up
     return OrderRow(
         receipt=order.receipt,
         custom=True,
         phase=shown.phase,
         listing=order.listing,
-        ordered_at=order.ordered_at,
-        buyer_first_name=order.buyer_first_name,
+        ordered_at=shared.ordered_at,
+        buyer_first_name=shared.buyer_first_name,
         variant=f"{order.variant.colour} · {order.variant.size}",
-        ship_by=order.ship_by,
+        ship_by=shared.ship_by,
         answers=order.answers,
         status=order.status,
         label=shown.label,
@@ -220,13 +221,17 @@ def _regular_row(shown: FollowUpStatus, images: dict[int, str]) -> OrderRow:
     )
 
 
-def _custom_row_stages(workspace: Workspace, order: Order, shown: ReceiptStatus) -> list[Stage]:
+def _custom_row_stages(
+    workspace: Workspace, order: CustomPart, shown: ReceiptStatus
+) -> list[Stage]:
     """A custom order's own stages, carried on into its follow-up's once that owns the receipt."""
+    shared = shown.receipt.follow_up
     if isinstance(shown, CustomStatus):
-        return custom_stages(order, shown.presentation)
+        return custom_stages(order, shown.presentation, shared)
     settings = workspace.capture_settings().custom_designs
-    presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
-    own = custom_stages(order, presentation)
+    currency = workspace.defaults.etsy.currency
+    presentation = present(order, settings, shop_currency=currency, shared=shared)
+    own = custom_stages(order, presentation, shared)
     return carried_on(own, follow_up_stages(shown.view.follow_up, shown.view.progress))
 
 
@@ -245,7 +250,7 @@ def _follow_up(v: FollowUpView) -> OrderFollowUp:
     )
 
 
-def _row_photo(workspace: Workspace, order: Order) -> str | None:
+def _row_photo(workspace: Workspace, order: CustomPart) -> str | None:
     """None once retention deleted the photo folder, so the list asks for no deleted file."""
     if order.buyer_data_deleted_at is not None:
         return None

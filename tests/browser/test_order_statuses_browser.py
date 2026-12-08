@@ -11,7 +11,14 @@ import pytest
 from PIL import Image
 
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -28,23 +35,27 @@ NOTES = "Recolour the collar red; change nothing else."
 
 
 def _order(store: OrderStore, receipt: int, buyer: str, at: datetime) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=FIXTURE_LISTING,
-        ordered_at=at,
-        buyer_first_name=buyer,
         variant=Variant(colour="Ivory", size="L"),
-        ship_by=at + timedelta(days=7),
         answers={"photo": "photo/1.jpg"},
     )
-    transitions.intake(store, order, at=at)
+    transitions.intake(
+        store,
+        order,
+        at=at,
+        fields=ReceiptFields(
+            receipt=receipt, ordered_at=at, buyer_first_name=buyer, ship_by=at + timedelta(days=7)
+        ),
+    )
     folder = store.workspace.order_dir(receipt)
     for name, colour in (("photo/1.jpg", (120, 100, 80)), ("versions/v1.png", (200, 60, 40))):
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         Image.new("RGB", (64, 64), colour).save(folder / name)
     transitions.run_requested(store, receipt, job="photo-check", at=at)
     transitions.photo_checked(store, receipt, problem=None, at=at)
-    store.update(
+    store.update_custom(
         receipt,
         lambda o: o.model_copy(
             update={"versions": [Version(id="v1", model="nano-banana-2.1", made_at=at)]}
@@ -119,7 +130,7 @@ def test_make_it_anyway_runs_the_edit_on_the_stored_change_notes(
 
     card.get_by_role("heading", name="The design agent is working").wait_for()
     store = _store(workspace_root)
-    assert store.require(EXTRA).status == "generating"
+    assert store.require_custom(EXTRA).status == "generating"
     run = order_runs(store.workspace, EXTRA)[-1]
     assert (run.job, run.notes) == ("edit", NOTES)
 
@@ -138,4 +149,4 @@ def test_on_a_phone_reply_with_price_waits_for_the_computer_and_make_it_anyway_w
     card.get_by_role("button", name="Make it anyway").tap()
 
     card.get_by_role("heading", name="The design agent is working").wait_for()
-    assert _store(workspace_root).require(EXTRA).status == "generating"
+    assert _store(workspace_root).require_custom(EXTRA).status == "generating"

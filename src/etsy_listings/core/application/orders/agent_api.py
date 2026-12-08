@@ -24,7 +24,6 @@ from typing import Final
 from pydantic import BaseModel, JsonValue
 
 from etsy_listings.core.application.orders import (
-    buyer_replies,
     design_runs,
     design_sessions,
     samples,
@@ -38,6 +37,7 @@ from etsy_listings.core.application.orders.fulfilment import (
 )
 from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.application.orders.samples import ContextSample
+from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_listing import CustomListing
 from etsy_listings.core.conversations.store import ConversationStore
@@ -45,7 +45,7 @@ from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AppNote, Classification, RunProgress
-from etsy_listings.core.orders.model import Order, Version, new_event
+from etsy_listings.core.orders.model import CustomPart, Version, new_event
 from etsy_listings.core.orders.runs import (
     BRIEF_FILE,
     BUDGET_FILE,
@@ -131,7 +131,7 @@ class DesignSettledError(ConflictError):
 
 
 class NotWaitingForPhotoError(ConflictError):
-    def __init__(self, record: RunRecord, order: Order) -> None:
+    def __init__(self, record: RunRecord, order: CustomPart) -> None:
         super().__init__(
             f"order {order.receipt} is {order.status}, not waiting for a photo: seller session "
             f"{record.id} saves a photo check only for an order that needs a photo"
@@ -192,7 +192,7 @@ class RunContext(BaseModel):
     A ``samples`` run has no order: it works on the listing's ``samples`` instead."""
 
     run: ContextRun
-    order: Order | None
+    order: CustomPart | None
     buyer_messages: list[ContextBuyerMessage] = []
     samples: list[ContextSample] = []
     custom: CustomListing | None
@@ -227,7 +227,7 @@ def context(workspace: Workspace, run: str, *, at: datetime | None = None) -> Ru
         return _samples_context(workspace, run)
     store = OrderStore(workspace)
     record = load_run(workspace, run)
-    order = store.require(record.order_receipt)
+    order = store.require_custom(record.order_receipt)
     folder = run_dir(workspace, record)
     budget = _shown_budget(workspace, record, _budget(store, record, order))
     try:
@@ -272,7 +272,7 @@ def _run_context(  # noqa: PLR0913 -- what the context gathers
     budget: dict[str, JsonValue],
     paths: dict[str, Path],
     *,
-    order: Order | None = None,
+    order: CustomPart | None = None,
     listed: list[ContextSample] | None = None,
 ) -> RunContext:
     listing = record.listing or (order.listing if order else None)
@@ -318,7 +318,7 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _designing(store, run, at)
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         if transitions.design_settled(order):
             raise DesignSettledError(record)
         warning = _within_budget(record, _budget(store, record, order), said, problems)
@@ -335,7 +335,9 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         write_json_atomic(
             folder / f"{version.id}.json", {**version.model_dump(mode="json"), "run": run}
         )
-        store.update(receipt, lambda o: o.model_copy(update={"versions": [*o.versions, version]}))
+        store.update_custom(
+            receipt, lambda o: o.model_copy(update={"versions": [*o.versions, version]})
+        )
         save_run(workspace, record.model_copy(update={"versions": [*record.versions, version.id]}))
         step = f"Saved version {version.id} with {version.model}."
         store.append(receipt, new_event(RunProgress(run=run, step=step, version=version.id), at))
@@ -443,7 +445,7 @@ def print_file(
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _supplying(store, run, at)
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         if record.job == "session" and transitions.blocked_on(order) == "print_file":
             supply_print_file(workspace, receipt, image, at=at)
             path = (
@@ -461,7 +463,7 @@ def print_file(
         return PrintFileSaved(path=str(path), problems=problems)
 
 
-def _printed_version(record: RunRecord, order: Order) -> str:
+def _printed_version(record: RunRecord, order: CustomPart) -> str:
     if record.job == "print-file" and order.current_version is not None:
         return order.current_version
     if not order.versions:
@@ -515,12 +517,14 @@ def _session_photo_check(
     problem: str | None,
     at: datetime,
 ) -> PhotoCheckSaved:
-    order = store.require(record.order_receipt)
+    order = store.require_custom(record.order_receipt)
     if order.status != "needs_photo":
         raise NotWaitingForPhotoError(record, order)
     crop = _save_crop(store.workspace, order.receipt, image)
     if problem is not None:
-        store.update(order.receipt, lambda o: o.model_copy(update={"photo_problem": problem}))
+        store.update_custom(
+            order.receipt, lambda o: o.model_copy(update={"photo_problem": problem})
+        )
     else:
         store.append(order.receipt, new_event(AppNote(run=record.id, note=PHOTO_ACCEPTED), at))
         design_runs.request_run(
@@ -537,7 +541,7 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
         raise SessionClosedError(record, record.summary or record.state)
     if record.state not in _TAKING:
         raise RunNotRunningError(record)
-    order = store.require(record.order_receipt)
+    order = store.require_custom(record.order_receipt)
     if record.state == "interactive":
         _check_session(store.workspace, record, order, at)
     if record.state == "asking" and record.resumed_at is None:
@@ -547,7 +551,7 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
 
 
 def _check_session(
-    workspace: Workspace, record: RunRecord, order: Order | None, at: datetime
+    workspace: Workspace, record: RunRecord, order: CustomPart | None, at: datetime
 ) -> None:
     """A seller session takes writes until it closes, and within its spend cap."""
     why = design_sessions.closed_why(record, order, at)
@@ -603,14 +607,14 @@ def request_edit(
         record = _session(store, run, at)
         receipt = record.order_receipt
         notes = notes.strip()
-        if not notes and store.require(receipt).status == "extra_revision_requested":
+        if not notes and store.require_custom(receipt).status == "extra_revision_requested":
             return seller_actions.make_extra_revision(store, receipt, at=at)
         return design_runs.request_run(workspace, receipt, job="edit", notes=notes, at=at)
 
 
 def pick_version(
     workspace: Workspace, run: str, version: str, *, at: datetime | None = None
-) -> Order:
+) -> CustomPart:
     """``design pick``: from a seller session, the version the order page shows and the next
     proof sends, as the version strip picks it (only while a proof is being chosen)."""
     at = at or datetime.now(UTC)
@@ -627,17 +631,16 @@ def reclassify(
     classification: Classification,
     *,
     at: datetime | None = None,
-) -> Order:
+) -> CustomPart:
     """``design reclassify``: from a seller session, the order page's *Not right?* on a buyer
-    message (named by its message id) the classify run misread; the transition runs again."""
+    message (named by its message id) the agent misread; the transition runs again."""
     at = at or datetime.now(UTC)
     store = OrderStore(workspace)
     with store.lock(receipt_of(run)):
         record = _session(store, run, at)
-    reading = buyer_replies.SellerReading(message=message, classification=classification)
-    runs = design_runs.QueuedReplyRuns(workspace)
-    buyer_replies.apply_reading(workspace, record.order_receipt, reading, runs, at=at)
-    return store.require(record.order_receipt)
+    receipt = record.order_receipt
+    readings.read_as_seller(workspace, receipt, "custom", classification, message=message, at=at)
+    return store.require_custom(receipt)
 
 
 def _session(store: OrderStore, run: str, at: datetime) -> RunRecord:
@@ -662,8 +665,8 @@ def _supplying(store: OrderStore, run: str, at: datetime) -> RunRecord:
 
 
 _DESIGNING: Final[frozenset[RunJob]] = frozenset({"generate", "edit", "session"})
-"""The jobs that make designs. A classify run reads the buyer's own words and a photo check
-the buyer's photo; neither adds a version or a print file."""
+"""The jobs that make designs. A photo check reads the buyer's photo, and a classify run left
+from before reading turns (ADR-0070) is never sent; neither adds a version or a print file."""
 
 
 def _designing(store: OrderStore, run: str, at: datetime) -> RunRecord:
@@ -673,7 +676,7 @@ def _designing(store: OrderStore, run: str, at: datetime) -> RunRecord:
     return record
 
 
-def _budget(store: OrderStore, record: RunRecord, order: Order) -> dict[str, JsonValue]:
+def _budget(store: OrderStore, record: RunRecord, order: CustomPart) -> dict[str, JsonValue]:
     """The caps the run was queued with, from ``run.json``; a run saved without them gets
     today's. Never ``budget.json``, which the agent can write."""
     return _caps_budget(record) or run_budget(store.workspace, order)

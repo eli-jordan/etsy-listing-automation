@@ -22,10 +22,20 @@ from etsy_listings.core.conversations import (
     Message,
     Sent,
 )
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
+from etsy_listings.core.follow_ups import FollowUp, Item, Parcel
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    new_event,
+    transitions,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.follow_ups import FollowUps
 
 DESIGN_ASSETS = Path(__file__).resolve().parents[2] / "src/ui/design/assets"
 TEMPLATE = "flat-lay-01"
@@ -44,6 +54,39 @@ PICK, REVISION, NEEDS_PHOTO, PRINTIFY, BLOCKED, PROOF_SENT, GENERATING = (
     4269902218,
     4271240006,
 )
+
+
+REGULAR_ORDER = 4270999001
+"""A regular order: no custom listing on it, so no custom part (ADR-0070)."""
+
+
+def seed_regular_order(workspace: Workspace, *, at: datetime) -> dict[str, bytes]:
+    """A regular order shipped, delivered and cancelled long before ``at``: every sweep over
+    custom orders would act on it if it read it as one. Its folder's files as written: its
+    ``order.json`` and the log of its facts (ADR-0070)."""
+    long_ago = at - timedelta(days=365)
+    FollowUps(workspace).save(
+        FollowUp(
+            receipt=REGULAR_ORDER,
+            ordered_at=long_ago,
+            buyer_first_name="Sam",
+            items=[Item(transaction_id=1, title="Stock tee")],
+            shipped_at=long_ago,
+            parcels=[Parcel(number="1Z999", carrier="UPS")],
+            delivered_at=long_ago,
+            cancelled_at=long_ago,
+        )
+    )
+    return _files(workspace)
+
+
+def assert_regular_order_untouched(workspace: Workspace, before: dict[str, bytes]) -> None:
+    assert sorted(before) == ["events.jsonl", "order.json"]
+    assert _files(workspace) == before
+
+
+def _files(workspace: Workspace) -> dict[str, bytes]:
+    return {p.name: p.read_bytes() for p in workspace.order_dir(REGULAR_ORDER).iterdir()}
 
 
 @dataclass(frozen=True)
@@ -138,16 +181,23 @@ class _Seeder:
         (folder / "photo").mkdir(parents=True)
         (folder / "photo" / "1.jpg").write_bytes(self.pictures.photo(receipt))
         placed = self.at(hours_ago)
-        order = Order(
+        order = CustomPart(
             receipt=receipt,
             listing=FIXTURE_LISTING,
-            ordered_at=placed,
-            buyer_first_name=buyer,
             variant=Variant(colour=colour, size="L"),
-            ship_by=placed + timedelta(days=7),
             answers={"photo": "photo/1.jpg", **answers},
         )
-        transitions.intake(self.store, order, at=placed)
+        transitions.intake(
+            self.store,
+            order,
+            at=placed,
+            fields=ReceiptFields(
+                receipt=receipt,
+                ordered_at=placed,
+                buyer_first_name=buyer,
+                ship_by=placed + timedelta(days=7),
+            ),
+        )
         self.event(
             receipt, "order", placed, title="Order placed", colour=colour, size="L", photos=1
         )
@@ -186,7 +236,7 @@ class _Seeder:
         made = [Version(id=i, model=m, made_at=at, warning=w) for i, m, w in specs]
         for n, version in enumerate(made, start=1):
             (folder / f"{version.id}.png").write_bytes(self.pictures.design(receipt, n))
-        self.store.update(
+        self.store.update_custom(
             receipt, lambda o: o.model_copy(update={"versions": [*o.versions, *made]})
         )
         self.event(
@@ -210,7 +260,7 @@ class _Seeder:
         message_id = f"proof-{receipt}-{version}"
         text = "Here is your proof. Does it look right?"
         said = Message(message_id=message_id, sender="seller", text=text, at=at, recorded_at=at)
-        n = len(self.store.require(receipt).proofs_sent)
+        n = len(self.store.require_custom(receipt).proofs_sent)
         sent = Sent(
             at=at,
             recorded_at=at,

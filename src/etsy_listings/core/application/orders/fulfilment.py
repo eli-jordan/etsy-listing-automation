@@ -37,7 +37,7 @@ from etsy_listings.core.errors import ConflictError, RefusedError, UserFacingErr
 from etsy_listings.core.imaging.checks import print_file_problems, print_gate_problems
 from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.imaging.realesrgan import UpscaleError, Upscaler
-from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, new_event, transitions
 from etsy_listings.core.orders.events import AppNote, NoteImage
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
@@ -59,7 +59,7 @@ def make_print_files(workspace: Workspace, upscaler: Upscaler, *, now: datetime)
     time. An order
     that moves on meanwhile (cancelled on Etsy while it upscales) keeps its new status."""
     store = OrderStore(workspace)
-    for order in store.all():
+    for order in store.all_custom():
         if not transitions.allows(order, "print_file_ready"):
             continue
         try:
@@ -77,12 +77,12 @@ def make_print_files(workspace: Workspace, upscaler: Upscaler, *, now: datetime)
 
 def make_print_file(
     workspace: Workspace, receipt: int, upscaler: Upscaler | None, *, at: datetime | None = None
-) -> Order:
+) -> CustomPart:
     """Steps 1 to 3 for one approved order. ``upscaler`` is ``None`` when the caller knows a
     print file was supplied for the approved version."""
     at = at or datetime.now(UTC)
     store = OrderStore(workspace)
-    order = store.require(receipt)
+    order = store.require_custom(receipt)
     transitions.require(order, "print_file_ready")
     folder = workspace.order_dir(receipt) / layout.ORDER_PRINT_DIR
     supplied = folder / layout.ORDER_SUPPLIED_PRINT_FILE
@@ -138,7 +138,7 @@ class _PrintArea:
     """The least a print file may have: the print area less the resolution tolerance."""
 
 
-def _print_area(workspace: Workspace, order: Order) -> _PrintArea:
+def _print_area(workspace: Workspace, order: CustomPart) -> _PrintArea:
     """From the listing's garment profile, the same print area its stock listings print on."""
     try:
         profile = workspace.load_garment_profile(
@@ -164,46 +164,48 @@ def save_supplied_print_file(
 
 
 class PrintFileNotBlockedError(ConflictError):
-    def __init__(self, order: Order) -> None:
+    def __init__(self, order: CustomPart) -> None:
         super().__init__(f"order {order.receipt} is {order.status}, not blocked on its print file")
 
 
-def _print_file_blocked(order: Order) -> str:
+def _print_file_blocked(order: CustomPart) -> str:
     """The approved version, while the order is blocked on its print file."""
     if transitions.blocked_on(order) != "print_file" or order.current_version is None:
         raise PrintFileNotBlockedError(order)
     return order.current_version
 
 
-def supply_print_file(workspace: Workspace, receipt: int, image: bytes, *, at: datetime) -> Order:
+def supply_print_file(
+    workspace: Workspace, receipt: int, image: bytes, *, at: datetime
+) -> CustomPart:
     """**Supply a print file** on an order blocked on its print file: the PNG the seller
     uploaded, checked like the app's own; the Printify order follows when it passes."""
     print_file_problems(image)  # refuses what isn't an image
     store = OrderStore(workspace)
     with store.lock(receipt):
-        version = _print_file_blocked(store.require(receipt))
+        version = _print_file_blocked(store.require_custom(receipt))
         save_supplied_print_file(workspace, receipt, image, version)
         note = f"You supplied a print file for {version}."
         store.append(receipt, new_event(AppNote(note=note), at))
     return recheck_supplied(workspace, receipt, at=at)
 
 
-def recheck_supplied(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
+def recheck_supplied(workspace: Workspace, receipt: int, *, at: datetime) -> CustomPart:
     """A print file was supplied for an order blocked on its print file: back to approved,
     and step 3 at once, so the seller sees the checks pass or fail without waiting."""
     store = OrderStore(workspace)
     with store.lock(receipt):
-        _print_file_blocked(store.require(receipt))
+        _print_file_blocked(store.require_custom(receipt))
         transitions.retried(store, receipt, at=at)
         return make_print_file(workspace, receipt, None, at=at)
 
 
-def print_anyway(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
+def print_anyway(workspace: Workspace, receipt: int, *, at: datetime) -> CustomPart:
     """**Print anyway**: the print file that failed its checks goes to Printify as it is, and
     the timeline records the override with the checks it failed."""
     store = OrderStore(workspace)
     with store.lock(receipt):
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         _print_file_blocked(order)
         transitions.require(order, "print_anyway")
         problems = list(order.blocked_reason.problems) if order.blocked_reason else []
@@ -220,11 +222,11 @@ def print_anyway(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
 
 
 class NothingToPrintError(ConflictError):
-    def __init__(self, order: Order) -> None:
+    def __init__(self, order: CustomPart) -> None:
         super().__init__(f"order {order.receipt} has no print file that failed its checks to print")
 
 
-def _failed_file(folder: Path, order: Order) -> Path | None:
+def _failed_file(folder: Path, order: CustomPart) -> Path | None:
     supplied = folder / layout.ORDER_SUPPLIED_PRINT_FILE
     if _supplied_for(folder) == order.current_version and supplied.is_file():
         return supplied
@@ -243,7 +245,7 @@ def _supplied_for(folder: Path) -> str | None:
 
 
 def _upscaled_and_cut(
-    order: Order, folder: Path, upscaler: Upscaler | None, area: _PrintArea
+    order: CustomPart, folder: Path, upscaler: Upscaler | None, area: _PrintArea
 ) -> Path:
     version = order.current_version
     source = folder.parent / layout.ORDER_VERSIONS_DIR / f"{version}.png"
@@ -287,7 +289,7 @@ def fulfil_orders(
     Printify order, then the Printify orders cancelled orders left. An order that fails for a
     reason that may pass (a timeout, Printify busy) is logged and tried again next run."""
     make_print_files(workspace, upscaler, now=now)
-    for order in OrderStore(workspace).all():
+    for order in OrderStore(workspace).all_custom():
         try:
             if order.status == "finishing":
                 place_printify_order(workspace, order.receipt, printify, at=now)

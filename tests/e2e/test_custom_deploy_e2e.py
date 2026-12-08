@@ -541,13 +541,8 @@ def _agent(workspace: Workspace) -> DesignAgent:
 
     return DesignAgent(
         workspace,
-        {
-            "photo-check": photo_check,
-            "generate": generate,
-            "classify": lambda _run: turn_finished(
-                {"summary": "The buyer approves.", "classification": "approval"}
-            ),
-        },
+        {"photo-check": photo_check, "generate": generate},
+        reading=lambda _brief: ("approval", "The buyer approves."),
     )
 
 
@@ -726,7 +721,7 @@ def _order_and_approve(shops: Shops, etsy_shop: int, listing_id: int) -> None:
     app.buy(etsy_shop, listing_id, cell=CELL, quantity=QUANTITY_BOUGHT, **TEST_BUYER)
     sync = app.api.post("/api/orders/sync")
     assert sync.status_code == 200, sync.text
-    order = app.store.require(app.receipt)
+    order = app.store.require_custom(app.receipt)
     assert (order.listing, order.variant.colour, order.variant.size) == (LISTING, *CELL)
     assert order.quantity == QUANTITY_BOUGHT
     assert order.answers == {"photo": "photo/1.jpg", "name": BUYER_TEXT}
@@ -734,8 +729,9 @@ def _order_and_approve(shops: Shops, etsy_shop: int, listing_id: int) -> None:
     assert app.shown() == ("awaiting_review", "Pick a proof")
     assert app.sent("proof", "1302199000101")["proof"] == 1
     app.reply("1302199155201", "Perfect, thank you!")
+    app.read_replies()
     app.design_runs()
-    assert app.store.require(app.receipt).status == "approved"
+    assert app.store.require_custom(app.receipt).status == "approved"
 
 
 def _expected_address() -> ShippingAddress:
@@ -875,9 +871,10 @@ def _finish(shops: Shops, leftovers: Leftovers, garment: Garment, prices: dict[s
     upload, and the order (real only when asked)."""
     app = shops.app
     app.jobs["print_files"].run()
-    order = app.store.require(app.receipt)
-    if _real_order() and order.printify_order_id is not None:
-        leftovers.orders.append(order.printify_order_id)
+    order = app.store.require_custom(app.receipt)
+    printify_order = app.store.require(app.receipt).printify_order_id
+    if _real_order() and printify_order is not None:
+        leftovers.orders.append(printify_order)
     assert order.status == "on_hold_in_printify", order
     printed = (app.workspace.order_dir(app.receipt) / "print" / "print.png").read_bytes()
     assert_print_file(printed, ART)

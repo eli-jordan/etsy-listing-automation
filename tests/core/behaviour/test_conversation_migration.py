@@ -13,6 +13,7 @@ import pytest
 from etsy_listings.core.application import conversation_migration
 from etsy_listings.core.application.conversation_migration import (
     UnmigratedWorkspaceError,
+    follow_up_file,
     migrate,
     pending,
     refuse_unmigrated,
@@ -20,6 +21,7 @@ from etsy_listings.core.application.conversation_migration import (
 from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.timeline import receipt_timeline
+from etsy_listings.core.application.records_move import record_name
 from etsy_listings.core.conversations import (
     CHECKOUT_NOTE,
     ConversationStore,
@@ -27,13 +29,14 @@ from etsy_listings.core.conversations import (
     FollowUpRead,
     Message,
 )
-from etsy_listings.core.follow_ups import FollowUpStore, replies
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.follow_ups import FollowUp, replies
+from etsy_listings.core.orders import CustomPart, OrderStore, ReceiptFields, Variant, transitions
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support import old_records as old
 from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.follow_ups import FollowUps
 
 RECEIPT = 4269902218
 REGULAR = 4270000001
@@ -55,14 +58,17 @@ def _minutes(n: float) -> datetime:
 def _custom_order(workspace: Workspace) -> None:
     """A custom order whose log holds the lines every earlier version wrote."""
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
-        ordered_at=AT,
-        buyer_first_name="Lena",
         variant=Variant(colour="Ivory", size="M"),
     )
-    transitions.intake(store, order, at=AT)
+    transitions.intake(
+        store,
+        order,
+        at=AT,
+        fields=ReceiptFields(receipt=RECEIPT, ordered_at=AT, buyer_first_name="Lena"),
+    )
     events = workspace.order_events_file(RECEIPT)
     kept = events.read_bytes()
     old.write_log(
@@ -152,7 +158,7 @@ def _regular_follow_up(workspace: Workspace) -> None:
 
 def _bytes(workspace: Workspace) -> dict[str, bytes]:
     root = workspace.root
-    folders = ("orders", "follow-ups", "conversations", ".state")
+    folders = ("follow-ups", ".state")
     return {
         p.relative_to(root).as_posix(): p.read_bytes()
         for folder in folders
@@ -170,8 +176,8 @@ def test_an_orders_only_workspace_moves_every_message_and_reading_out_of_the_log
     summary = migrate(workspace, dry_run=False, now=NOW)
 
     assert (summary.receipts, summary.moved, summary.kept) == ([RECEIPT], 7, [])
-    assert summary.changed == [f"orders/{RECEIPT}/events.jsonl"]
-    assert summary.created == [f"conversations/{RECEIPT}.jsonl"]
+    assert summary.changed == [f".state/orders/{RECEIPT}/events.jsonl"]
+    assert summary.created == [f".state/conversations/{RECEIPT}.jsonl"]
     assert pending(workspace) == []
     kinds = [e.kind for e in OrderStore(workspace).events(RECEIPT)]
     assert "buyer_message" not in str(kinds)
@@ -229,7 +235,7 @@ def test_a_follow_ups_only_workspace_keeps_pointers_and_moves_the_words(
 
     assert summary.receipts == [REGULAR]
     assert summary.changed == [f"follow-ups/{REGULAR}.json"]
-    f = FollowUpStore(workspace).require(REGULAR)
+    f = _migrated_follow_up(workspace, REGULAR)
     assert f.schema_version == 2
     assert [(t.message_id, t.read_attempts) for t in f.replies] == [("m20", 1)]
     assert f.message("shipped").message_id == "e10"
@@ -249,7 +255,7 @@ def test_a_follow_ups_only_workspace_keeps_pointers_and_moves_the_words(
         "marked",
         "Did it arrive safely?",
     )
-    raw = workspace.follow_up_file(REGULAR).read_bytes()
+    raw = follow_up_file(workspace, REGULAR).read_bytes()
     assert b'"custom"' not in raw
     assert b"Love it" not in raw
     assert b"On its way" not in raw
@@ -323,7 +329,7 @@ def test_two_buyer_messages_with_the_same_words_keep_their_etsy_ids(workspace: W
         "m1",
         "m2",
     ]
-    assert FollowUpStore(workspace).require(RECEIPT).replies[0].message_id == "m2"
+    assert _migrated_follow_up(workspace, RECEIPT).replies[0].message_id == "m2"
 
 
 def test_retry_of_a_hand_marked_send_preserves_the_link_and_first_backup(
@@ -337,7 +343,7 @@ def test_retry_of_a_hand_marked_send_preserves_the_link_and_first_backup(
     )
     first = migrate(workspace, dry_run=False, now=NOW)
     assert first.backup is not None
-    follow_up = workspace.follow_up_file(RECEIPT)
+    follow_up = follow_up_file(workspace, RECEIPT)
     follow_up.write_bytes((first.backup / follow_up.relative_to(workspace.root)).read_bytes())
     original = workspace.conversation_file(RECEIPT).read_bytes()
 
@@ -397,7 +403,10 @@ def test_every_file_it_changes_is_copied_first_and_the_rewrites_stay_lf(
         for p in summary.backup.rglob("*")
         if p.is_file()
     }
-    assert copied == {path: before[path] for path in summary.changed}
+    # Named from .state/, as copies made before orders moved there were named from the root.
+    assert copied == {
+        record_name(workspace, workspace.root / path): before[path] for path in summary.changed
+    }
     for path in [*summary.changed, *summary.created]:
         assert b"\r" not in (workspace.root / path).read_bytes(), path
 
@@ -429,7 +438,7 @@ def test_the_app_refuses_a_workspace_still_in_the_old_format(workspace: Workspac
 
     with pytest.raises(UnmigratedWorkspaceError, match="migrate conversations"):
         refuse_unmigrated(workspace)
-    assert FollowUpStore(workspace).load(REGULAR) is None
+    assert FollowUps(workspace).load(REGULAR) is None
 
     migrate(workspace, dry_run=False, now=NOW)
     refuse_unmigrated(workspace)
@@ -447,3 +456,9 @@ def test_new_entries_are_typed_and_schema_versioned(workspace: Workspace) -> Non
     ]
     assert {e.schema_version for e in entries} == {1}
     assert {type(e) for e in entries} >= {Message, CustomRead, FollowUpRead}
+
+
+def _migrated_follow_up(workspace: Workspace, receipt: int) -> FollowUp:
+    """The follow-up as this migration leaves it, before ``migrate orders`` moves it into its
+    order (ADR-0070)."""
+    return FollowUp.model_validate_json(follow_up_file(workspace, receipt).read_bytes())

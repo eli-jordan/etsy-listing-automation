@@ -138,19 +138,33 @@ found again by name.
 _Avoid_: variant (Printify's word for the blank alone), offering (Etsy's word
 for the priced row)
 
+**App record**:
+Something the app keeps about the shop that losing would lose work, a state the seller relies
+on, or an id other work names: an order, a conversation, a confirmed batch, an AI proposal. Kept in the
+workspace's `.state/` and backed up. Anything the app can make again for time or credits is
+cache instead, kept in `.cache/` and safe to wipe.
+_Avoid_: cache record, cached batch
+
+**Order**:
+One paid Etsy receipt, stock or custom, kept as `.state/orders/<receipt_id>/` in the workspace.
+The receipt's own facts (buyer, items, ship-by, parcels, Printify order, shipped,
+delivered and cancelled) belong to the order, which also holds its **follow-up** and, for
+a custom listing, its **custom order**. One order per receipt, whatever it sells.
+_Avoid_: receipt (Etsy's record, which the order is made from), sale, follow-up record
+
 **Custom order**:
-One Etsy receipt for a custom listing, kept as `orders/<receipt_id>/` in the
-workspace from intake until it ships and is closed. Its status changes only
-through the app's transition table.
+The design part of an order with an item from a custom listing: the buyer's answers,
+the versions, proofs and revisions, and a status that changes only through the app's
+transition table. A receipt with no custom item is a regular order and has none.
 _Avoid_: job, request, ticket
 
 **Order log**:
-A custom order's `events.jsonl`: what happened to the order itself, oldest first,
-one typed event a line (a status change, a design run's step and the versions it
-saved, a warning, the app's note). It is only appended to; a correction is a new
-event. What the buyer and the seller said, and how each reply read, is the
-receipt's **conversation**, not the log; the order page's timeline is the two
-merged, with the follow-up's.
+An order's `events.jsonl`: what happened to the order itself, oldest first, one typed
+event a line (ordered, shipped, delivered, reviewed, cancelled, a status change, a design
+run's step and the versions it saved, a warning, the app's note). It is only appended to;
+a correction is a new event. What the buyer and the seller said, and how each message
+read, is the receipt's **conversation**, not the log; the order page's timeline is the
+two merged.
 _Avoid_: history, activity, events (the code's word for the lines)
 
 **Version**:
@@ -167,8 +181,7 @@ _Avoid_: preview, mockup (only half of a proof)
 
 **Design run**:
 One piece of design-skill work on one order or listing, in that owner's agent
-thread: checking the photo, generating, editing, classifying a reply, making
-samples or a print file (one turn the app sends, which the agent ends with
+thread: checking the photo, generating, editing, making samples or a print file (one turn the app sends, which the agent ends with
 `design finish`), or a seller session the agent opens when the seller asks for
 changes in the thread. It adds versions and log lines through the app and never
 changes an order's status.
@@ -177,13 +190,14 @@ _Avoid_: generation (one model call within a run), job (a timed job), session
 
 **Agent thread**:
 The one T3 Code thread an order, or a custom listing's samples, has for all its
-design runs: started by its first job, which every later job is sent into. The
-order page and the samples panel link to it.
+agent work: its design runs, the turns that read a buyer's reply and the turns that
+place a seller message the classifier couldn't. Started by the first, which every later
+turn is sent into. The order page and the samples panel link to it.
 _Avoid_: session (a run), conversation (the buyer's Etsy messages)
 
 **Conversation**:
 One receipt's Etsy messages as the app knows them, custom or regular, kept as
-`conversations/<receipt>.jsonl`: each message once by Etsy's id, each send the app
+`.state/conversations/<receipt>.jsonl`: each message once by Etsy's id, each send the app
 recorded (the message it drafted, and whether the extension saw it go or the seller
 marked it sent), and each **reading** of a reply. It is only appended to, except that
 the retention job empties its words. The custom order and the follow-up point into it
@@ -191,30 +205,41 @@ by message id; neither keeps the words.
 _Avoid_: thread (the agent's), inbox, messages (the code's word for one entry kind)
 
 **Reading**:
-How a buyer's reply reads, in the vocabulary of the record that owns the phase. Before
-shipping, the custom order's: approval, changes requested, question, or a note needing
-no reply; the classify run gives the first, the seller's *Not right?* a new one, and
+How a buyer's reply reads, in the vocabulary of the order's **phase**. Before shipping,
+the custom order's: approval, changes requested, question, or a note needing no reply;
 applying it is what moves the order on. After, the follow-up's, for a reply to the
-check-in: happy, unhappy, question or unclear; only happy asks for a review. Either is
-an entry in the **conversation** naming the messages it reads, and the latest in a
-vocabulary is how the reply reads now.
+check-in: happy, unhappy, question or unclear; only happy asks for a review. A turn in the
+order's **agent thread** gives the first in either phase; after three unanswered turns the
+seller is asked, and the seller's *Not right?* gives a new one. Either is an entry in the
+**conversation** naming the messages it reads, and the latest in a vocabulary is how the
+reply reads now.
 _Avoid_: classification (the custom vocabulary's field, not the concept), verdict (a
 version's check)
 
+**Message kind**:
+What a message the seller sent was: one of the drafts the order could send then (a proof,
+a reminder, the shipped note, the check-in, the review request and the others) or the
+seller's own words. One classifier gives it, whether the extension reported the send or
+the app found the message in the conversation: the draft the seller inserted, else the
+draft the words match best. A message it can't place goes to a turn in the order's
+**agent thread**, then to the seller as *What was this message?*. The kind is what moves
+the order.
+_Avoid_: type, recognised message, tag (the timeline's label for it)
+
 **Follow-up**:
-One Etsy order's after-shipping messages, stock or custom: the shipped note, the delivered
-check-in and the review request, kept as `follow-ups/<receipt>.json` with what the app knows
-of the parcel and the review, whether each message was sent or skipped, and which messages
-of the **conversation** are replies to the check-in, with the turns sent to read them. Their
-words and readings are the conversation's. Only one message is due at a time, and the
+An order's after-shipping messages, stock or custom: the shipped note, the delivered
+check-in and the review request. It is part of the **order**: whether each message was sent
+or skipped, the review, and which messages of the **conversation** are replies to the
+check-in, with the turns sent to read them. Their words and readings are the
+conversation's. Only one message is due at a time, and the
 seller always presses Send on Etsy. A regular order is listed by its follow-up on the Orders
 page; a custom order is, once it ships.
 _Avoid_: aftercare, campaign, automation (nothing sends by itself)
 
 **Phase**:
-Which of a receipt's records the app shows it by and lets act on the buyer's reply: `custom`
-while its custom order hasn't shipped, `follow_ups` once its follow-up exists and the custom
-order, if any, is shipped or closed. A regular order is always in its follow-ups phase. The
+Which part of an order the app shows it by and reads the buyer's reply for: `custom`
+while its custom order hasn't shipped, `follow_ups` once the custom order, if any, is
+shipped or closed. A regular order is always in its follow-ups phase. The
 conversation keeps every message in either phase.
 _Avoid_: stage (the order page's stepper), mode
 

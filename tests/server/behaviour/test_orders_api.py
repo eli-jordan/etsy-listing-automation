@@ -24,7 +24,15 @@ from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.follow_ups import FollowUp
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunRecord,
@@ -43,6 +51,7 @@ from etsy_listings.server.api.orders import OrderEventLog
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
+from tests.support.follow_ups import FollowUps
 from tests.support.print_files import approved_order
 from tests.support.print_files import key_design as print_key_design
 from tests.support.t3 import (
@@ -83,15 +92,18 @@ def client(workspace: Workspace) -> TestClient:
 
 
 def _order(store: OrderStore, receipt: int = RECEIPT, *, at: datetime = NOW) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=LISTING,
-        ordered_at=at,
-        buyer_first_name="Ana",
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )
-    transitions.intake(store, order, at=at)
+    transitions.intake(
+        store,
+        order,
+        at=at,
+        fields=ReceiptFields(receipt=receipt, ordered_at=at, buyer_first_name="Ana"),
+    )
 
 
 def _with_versions(store: OrderStore, receipt: int = RECEIPT, count: int = 2) -> None:
@@ -99,7 +111,7 @@ def _with_versions(store: OrderStore, receipt: int = RECEIPT, count: int = 2) ->
     transitions.run_requested(store, receipt, job="photo-check", at=NOW)
     transitions.photo_checked(store, receipt, problem=None, at=NOW)
     versions = [Version(id=f"v{n}", model=MODEL, made_at=NOW) for n in range(1, count + 1)]
-    store.update(receipt, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, receipt, at=NOW)
 
 
@@ -276,7 +288,7 @@ def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(
     store: OrderStore, client: TestClient
 ) -> None:
     _order(store)
-    store.update(
+    store.update_custom(
         RECEIPT, lambda o: o.model_copy(update={"variant": Variant(colour="Blue Jean", size="L")})
     )
 
@@ -288,7 +300,7 @@ def test_the_ordered_colour_follows_the_workspace_s_colour_exceptions(
 ) -> None:
     workspace.exceptions_file().write_bytes(b"Heather Prism Peach: prism-peach\n")
     _order(store)
-    store.update(
+    store.update_custom(
         RECEIPT,
         lambda o: o.model_copy(update={"variant": Variant(colour="Heather Prism Peach", size="L")}),
     )
@@ -300,7 +312,7 @@ def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     _order(store)
-    store.update(RECEIPT, lambda o: o.model_copy(update={"listing": "retired-and-deleted"}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"listing": "retired-and-deleted"}))
 
     body = client.get(f"/api/orders/{RECEIPT}").json()
 
@@ -365,7 +377,7 @@ def test_an_order_whose_listing_has_no_style_reference_serves_none(
 
 def test_a_row_ships_by_the_order_s_date(store: OrderStore, client: TestClient) -> None:
     _order(store)
-    store.update(RECEIPT, lambda o: o.model_copy(update={"ship_by": NOW + timedelta(days=5)}))
+    store.update_custom(RECEIPT, lambda o: o, shared={"ship_by": NOW + timedelta(days=5)})
 
     (row,) = client.get("/api/orders").json()["orders"]
 
@@ -427,7 +439,7 @@ def test_picking_a_version_makes_it_current_for_the_proof(
         "v2",
         "proof_ready",
     )
-    assert store.require(RECEIPT).current_version == "v2"
+    assert store.require_custom(RECEIPT).current_version == "v2"
 
 
 def test_picking_a_version_is_refused_once_the_buyer_approved(
@@ -440,7 +452,7 @@ def test_picking_a_version_is_refused_once_the_buyer_approved(
 
     assert response.status_code == 409
     assert "approved" in response.json()["detail"]
-    assert store.require(RECEIPT).current_version == "v1"
+    assert store.require_custom(RECEIPT).current_version == "v1"
 
 
 def test_picking_a_version_the_order_does_not_have_is_refused(
@@ -452,7 +464,7 @@ def test_picking_a_version_the_order_does_not_have_is_refused(
     response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v9"})
 
     assert response.status_code == 409
-    assert store.require(RECEIPT).current_version is None
+    assert store.require_custom(RECEIPT).current_version is None
 
 
 def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
@@ -469,14 +481,14 @@ def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
 
     assert adjusted.status_code == 200
     assert adjusted.json()["order"]["mockup"] == {"template": "flat-lay-01", "position": position}
-    mockup = store.require(RECEIPT).mockup
+    mockup = store.require_custom(RECEIPT).mockup
     assert mockup is not None
     assert mockup.template == "flat-lay-01"
 
     reset = client.delete(f"/api/orders/{RECEIPT}/mockup")
 
     assert reset.status_code == 200
-    assert store.require(RECEIPT).mockup is None
+    assert store.require_custom(RECEIPT).mockup is None
 
 
 def test_a_mockup_change_signals_other_pages_silently(
@@ -505,7 +517,7 @@ def test_a_mockup_template_the_workspace_does_not_have_is_refused(
     response = client.put(f"/api/orders/{RECEIPT}/mockup", json={"template": "no-such-template"})
 
     assert response.status_code == 422
-    assert store.require(RECEIPT).mockup is None
+    assert store.require_custom(RECEIPT).mockup is None
 
 
 def test_the_mockup_is_locked_once_the_buyer_approved(
@@ -535,7 +547,7 @@ def test_not_right_re_runs_the_transition_as_the_seller_classified_the_reply(
 
     assert response.status_code == 200
     # design.md, *Revise*: a change request queues the edit run, on the buyer's words.
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
     [run] = order_runs(store.workspace, RECEIPT)
     assert (run.job, run.notes) == ("edit", "Could her eyes be greener?")
     note = _rerun(store)
@@ -579,7 +591,7 @@ def test_not_right_after_the_order_moved_on_records_the_reading_and_changes_noth
     transitions.reply_classified(
         store, RECEIPT, classification="changes", at=NOW, settings=CustomDesignsSettings()
     )
-    before = store.require(RECEIPT).status
+    before = store.require_custom(RECEIPT).status
 
     response = client.post(
         f"/api/orders/{RECEIPT}/messages/{message}/classification",
@@ -587,7 +599,7 @@ def test_not_right_after_the_order_moved_on_records_the_reading_and_changes_noth
     )
 
     assert response.status_code == 200
-    assert store.require(RECEIPT).status == before
+    assert store.require_custom(RECEIPT).status == before
     note = _rerun(store)
     assert note.value == "question"
     assert "Nothing changed" in str(note.note)
@@ -604,7 +616,7 @@ def test_a_seller_message_cannot_be_reclassified(store: OrderStore, client: Test
     )
 
     assert response.status_code == 409
-    assert store.require(RECEIPT).status == "proof_sent"
+    assert store.require_custom(RECEIPT).status == "proof_sent"
 
 
 def test_reclassifying_a_message_the_order_does_not_have_is_404(
@@ -633,7 +645,7 @@ def test_not_right_on_an_approved_order_only_corrects_the_reading(
     )
 
     assert response.status_code == 200
-    assert store.require(RECEIPT).status == "approved"
+    assert store.require_custom(RECEIPT).status == "approved"
     assert order_runs(store.workspace, RECEIPT) == []
 
 
@@ -696,7 +708,7 @@ def test_a_model_the_listing_does_not_allow_is_refused_before_the_run_queues(
 
     assert response.status_code == 422
     assert "gpt-image-2" in response.json()["detail"]
-    assert store.require(RECEIPT).status == "awaiting_review"
+    assert store.require_custom(RECEIPT).status == "awaiting_review"
     assert order_runs(store.workspace, RECEIPT) == []
 
 
@@ -711,7 +723,7 @@ def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
 
     assert response.status_code == 201
     assert response.json()["runs"][-1]["job"] == "generate"
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
 
 
 def test_a_design_run_is_refused_once_the_buyer_approved(
@@ -723,7 +735,7 @@ def test_a_design_run_is_refused_once_the_buyer_approved(
     response = client.post(f"/api/orders/{RECEIPT}/runs", json={"job": "generate", "notes": "x"})
 
     assert response.status_code == 409
-    assert store.require(RECEIPT).status == "approved"
+    assert store.require_custom(RECEIPT).status == "approved"
 
 
 def _t3_project(root: Path) -> None:
@@ -785,7 +797,7 @@ def test_retry_now_queues_a_failed_edit_run_again_with_its_notes_and_budget(
     response = client.post(f"/api/orders/{RECEIPT}/retry")
 
     assert response.status_code == 200
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
     failed, again = order_runs(store.workspace, RECEIPT)
     assert (failed.id, failed.state) == (run.id, "failed")
     assert (again.job, again.state, again.notes) == ("edit", "queued", "Greener eyes")
@@ -804,7 +816,7 @@ def test_retry_now_is_refused_for_an_order_that_is_not_blocked(
     response = client.post(f"/api/orders/{RECEIPT}/retry")
 
     assert response.status_code == 409
-    assert store.require(RECEIPT).status == "awaiting_review"
+    assert store.require_custom(RECEIPT).status == "awaiting_review"
 
 
 def test_finishing_a_resumed_generate_run_moves_the_order_to_pick_a_proof(
@@ -836,7 +848,7 @@ def test_finishing_a_resumed_photo_check_applies_the_sentence_it_saved(
     response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
 
     assert response.status_code == 200
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.status, order.photo_problem) == (
         "needs_photo",
         "The photo is too dark to see her eyes.",
@@ -852,7 +864,7 @@ def test_a_run_that_has_not_resumed_cannot_be_finished(
 
     assert response.status_code == 409
     assert "resumed" in response.json()["detail"]
-    assert (load_run(store.workspace, run.id).state, store.require(RECEIPT).status) == (
+    assert (load_run(store.workspace, run.id).state, store.require_custom(RECEIPT).status) == (
         "asking",
         "generating",
     )
@@ -867,7 +879,7 @@ def test_a_resumed_generate_run_without_a_version_cannot_be_finished(
     response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
 
     assert response.status_code == 409
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
 
 
 def test_only_a_run_that_stopped_to_ask_can_be_finished(
@@ -965,6 +977,37 @@ def test_the_order_stream_says_when_the_conversation_grows(store: OrderStore) ->
     assert (done, quiet) == (False, [])
 
 
+def test_a_regular_order_s_stream_tells_its_page_of_a_new_fact(store: OrderStore) -> None:
+    """Every order has a log (ADR-0070): a regular order's page hears its delivery."""
+    follow_ups = FollowUps(store.workspace)
+    follow_ups.save(FollowUp(receipt=RECEIPT, ordered_at=NOW, shipped_at=NOW))
+    seen = len(store.events(RECEIPT))
+    log = OrderEventLog(store, RECEIPT)
+    delivered = NOW + timedelta(days=3)
+    follow_ups.update(RECEIPT, lambda f: f.model_copy(update={"delivered_at": delivered}))
+
+    told, done = log.wait_for_events(seen, timeout=1)
+
+    assert [(e.seq, e.id, e.at) for e in told] == [(seen + 1, "follow-up-delivered", delivered)]
+    assert done is False
+
+
+def test_a_cancelled_regular_order_s_stream_replays_its_log_and_ends(
+    store: OrderStore, client: TestClient
+) -> None:
+    FollowUps(store.workspace).save(
+        FollowUp(receipt=RECEIPT, ordered_at=NOW, cancelled_at=NOW + timedelta(hours=1))
+    )
+
+    response = client.get(f"/api/orders/{RECEIPT}/events")
+
+    assert response.status_code == 200
+    assert [f["data"]["id"] for f in _frames(response.text)] == [
+        "follow-up-ordered",
+        "follow-up-cancelled",
+    ]
+
+
 def test_streaming_an_unknown_order_is_404(client: TestClient) -> None:
     assert client.get(f"/api/orders/{RECEIPT}/events").status_code == 404
 
@@ -1011,7 +1054,7 @@ def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo
     folder = store.workspace.order_dir(RECEIPT)
     for name in ("photo", "versions"):
         shutil.rmtree(folder / name)
-    store.update(RECEIPT, lambda o: o.model_copy(update={"buyer_data_deleted_at": NOW}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"buyer_data_deleted_at": NOW}))
 
     for path in paths:
         for size in ("file", "thumbnail"):
@@ -1115,7 +1158,7 @@ def test_fix_with_an_agent_queues_a_print_file_job_whose_file_is_checked_at_once
 
     agent_api.print_file(workspace, run["id"], _print_png())
 
-    assert store.require(RECEIPT).status == "finishing"
+    assert store.require_custom(RECEIPT).status == "finishing"
 
 
 def test_a_print_file_job_needs_an_order_blocked_on_its_print_file(

@@ -16,7 +16,7 @@ GITIGNORE_ENTRIES: tuple[tuple[str, str], ...] = (
     (layout.ENV_FILE, "API tokens -- never commit"),
     (f"{layout.AUTH_DIR}/", "OAuth tokens -- never commit"),
     (f"{layout.CACHE_DIR}/", "derived: catalog, renders, run history"),
-    (f"{layout.STATE_DIR}/", "the server's timed-job record, rewritten every minute"),
+    (f"{layout.STATE_DIR}/", "the server's records: orders, buyer messages, timed jobs"),
 )
 """What must not reach a repository, and why.
 
@@ -24,7 +24,8 @@ A workspace is not a git repository by default, but people put one around it
 -- the listings and pricing are worth versioning. The two that would leak a
 credential are the reason this file is written at all; ``.cache/`` is there
 because it is large and fully derivable, ``.state/`` because the server
-rewrites it all day. Backups still include ``.state/``.
+rewrites it all day and it holds the buyers' orders and messages. Backups still include
+``.state/``.
 """
 
 

@@ -18,9 +18,9 @@ from etsy_listings.cli import design
 from etsy_listings.cli.app import app
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.conversations import ConversationStore, Message
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, SentOrSkipped
+from etsy_listings.core.follow_ups import FollowUp, SentOrSkipped
 from etsy_listings.core.follow_ups.model import ReplyTurn
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import load_run, new_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -28,6 +28,7 @@ from etsy_listings.server.api.app import create_app
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
 from tests.support.clients import FakeClients
+from tests.support.follow_ups import FollowUps
 from tests.support.t3 import key_design
 
 RECEIPT = 4270811257
@@ -40,9 +41,7 @@ runner = CliRunner()
 def workspace(workspace_root: Path) -> Workspace:
     edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
     workspace = Workspace.discover(root_override=workspace_root)
-    order = Order(
-        receipt=RECEIPT, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
-    )
+    order = CustomPart(receipt=RECEIPT, listing=LISTING, variant=Variant(colour="Black", size="L"))
     transitions.intake(OrderStore(workspace), order, at=NOW)
     return workspace
 
@@ -104,7 +103,7 @@ def test_add_version_uploads_the_image_with_what_the_agent_says(
     )
 
     assert result.exit_code == 0, result.output
-    [version] = OrderStore(workspace).require(RECEIPT).versions
+    [version] = OrderStore(workspace).require_custom(RECEIPT).versions
     assert (version.model, version.verdict, version.warning) == (MODEL, "Likeness ok", "Ears")
     assert json.loads(result.stdout)["id"] == "v1"
 
@@ -135,7 +134,9 @@ def test_print_file_reaches_its_endpoint(
     workspace: Workspace, design_run: str, image: Path
 ) -> None:
     version = Version(id="v1", model=MODEL, made_at=NOW)
-    OrderStore(workspace).update(RECEIPT, lambda o: o.model_copy(update={"versions": [version]}))
+    OrderStore(workspace).update_custom(
+        RECEIPT, lambda o: o.model_copy(update={"versions": [version]})
+    )
 
     assert _design("print-file", design_run, image).exit_code == 0
     assert (workspace.order_dir(RECEIPT) / "print" / "supplied.png").exists()
@@ -227,7 +228,7 @@ def test_finish_ends_the_turn_and_prints_nothing(workspace: Workspace, run: str)
     assert result.exit_code == 0, result.output
     assert result.stdout.strip() == ""
     assert load_run(workspace, run).state == "finished"
-    assert OrderStore(workspace).require(RECEIPT).status == "needs_photo"
+    assert OrderStore(workspace).require_custom(RECEIPT).status == "needs_photo"
 
 
 def test_finish_says_why_the_server_refused(run: str) -> None:
@@ -245,9 +246,10 @@ def test_session_prints_the_seller_session_s_run(workspace: Workspace, run: str)
     assert load_run(workspace, opened).job == "session"
 
 
-def test_reply_reading_records_a_check_in_replys_reading(workspace: Workspace, run: str) -> None:
-    """The follow-ups' turn ends with it; ``run`` only points the CLI at this server."""
-    store = FollowUpStore(workspace)
+def test_reading_records_a_check_in_replys_reading(workspace: Workspace, run: str) -> None:
+    """A reading turn ends with it, in the vocabulary of the reply's turn; ``reply-reading`` is
+    its old name for one release. ``run`` only points the CLI at this server."""
+    store = FollowUps(workspace)
     store.save(
         FollowUp(
             receipt=RECEIPT,
@@ -260,12 +262,22 @@ def test_reply_reading_records_a_check_in_replys_reading(workspace: Workspace, r
     said = Message(message_id="m1", sender="buyer", text="Love it", at=NOW, recorded_at=NOW)
     ConversationStore(workspace).append(RECEIPT, said)
 
-    result = _design(
-        "reply-reading", RECEIPT, "--message", "m1", "--reading", "happy", "--note", "loves it"
-    )
+    wrong = _design("reading", RECEIPT, "m1", "approval")
+    result = _design("reading", RECEIPT, "m1", "happy", "--note", "loves it")
     again = _design("reply-reading", RECEIPT, "--message", "m1", "--reading", "unhappy")
 
+    assert wrong.exit_code == 1
+    assert "happy, unhappy, question, unclear" in wrong.output
     assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["due"] == "review-request"
+    assert json.loads(result.output) == {"vocabulary": "follow_up", "value": "happy"}
     assert again.exit_code == 1
     assert "already read" in again.output
+
+
+def test_reply_reading_is_marked_deprecated_in_help() -> None:
+    listed = _design("--help")
+    help_ = _design("reply-reading", "--help")
+
+    assert "reply-reading" in listed.output
+    assert "deprecated" in listed.output.lower()
+    assert "use design reading" in " ".join(help_.output.split()).lower()

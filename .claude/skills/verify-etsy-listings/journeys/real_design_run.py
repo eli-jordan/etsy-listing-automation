@@ -40,7 +40,7 @@ def run(j: Any) -> None:
     )
     order = j.order(RECEIPT)
     j.note(f"new version: {json.dumps(order['versions'][-1])}")
-    entries = real_steps.run_ledgers(j.workspace / "orders" / str(RECEIPT))
+    entries = real_steps.run_ledgers(j.workspace / ".state" / "orders" / str(RECEIPT))
     j.note(f"generations reserved: {json.dumps(entries)}")
     reserved = [e for e in entries if e.get("state") == "reserved"]
     j.check(0 < len(reserved) <= real.RUN_GENERATIONS, f"at most two images: {len(reserved)}")

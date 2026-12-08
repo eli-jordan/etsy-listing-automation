@@ -265,7 +265,8 @@ never race each other over it.
 ### Where they live
 
 Each order is a folder in the workspace, not under `.cache/`, because it is
-real state that lasts days:
+real state that lasts days. Since [ADR-0070](../../adr/0070-keep-one-order-record-per-receipt.md)
+every paid receipt has one, custom or not; only a custom order has the design files:
 
 ```
 orders/<receipt_id>/
@@ -333,24 +334,32 @@ project needs its own environment until T3 passes one through.
 
 ### Model
 
-`core/orders/model.py` (new package `core/orders`):
+`core/orders/model.py` (package `core/orders`), revised by ADR-0070 to one
+record per receipt:
 
-- `Order`: receipt id, listing name, buyer first name, variant (colour,
-  size), answers (question id → value or photo path), `status`, `versions`
-  (ids with model, made-at, verdict, warning, role: candidate / sent / approved),
+- `Order` (schema 2): the receipt's own fields (receipt id, buyer first name and
+  user id, items, ship-by, `parcels` with each tracking number's push, the
+  Printify order id and label, shipped, delivered and cancelled times), the
+  follow-up part `follow_up`, and `custom`, the custom part, `None` for a regular
+  order.
+- `CustomPart`: listing name, variant (colour, size), quantity, answers
+  (question id → value or photo path), `status`, `versions` (ids with model,
+  made-at, verdict, warning, role: candidate / sent / approved),
   `current_version`, `mockup` (template and position, or null to use the
   listing's), `revisions_used`, `proofs_sent` (timestamps, version ids),
-  `printify_order_id`, `tracking` (pushed numbers), `deadlines` (reminder,
-  print anyway), `blocked_reason`, `schema` version.
-- `Event`: id, at, kind (`order`, `buyer_message`, `seller_message`, `app`,
-  `agent_run`, `warning`, `status`), payload. Buyer messages carry the Etsy
-  message id, text, classification, and the action taken. Agent runs carry the
-  T3 thread id and a summary.
+  `deadlines` (reminder, print anyway), `blocked_reason`.
+- `Event`: id, at, kind (`order`, `status`, `agent_run`, `warning`, `app` and the
+  order's facts: shipped, delivered, reviewed, cancelled), payload. Agent runs
+  carry the T3 thread id and a summary. Messages and their readings are the
+  receipt's conversation's (ADR-0069), not events.
 
 `core/orders/store.py` reuses the batch record-store pattern
 (`core/batches/records.py`): pydantic model, schema version, per-order lock,
 `write_json_atomic` for the snapshot. Events append one JSON line under the
-same lock and are never rewritten; a reader tolerates a torn last line.
+same lock and are never rewritten; a reader tolerates a torn last line. The
+store's `load`, `require`, `all`, `save`, `update` and `upsert` act on the whole
+order; `load_custom`, `update_custom`, `create_custom`, `commit_custom` and the
+rest on the custom part, so no custom-order sweep reaches a regular order.
 
 ### Statuses
 
@@ -376,13 +385,13 @@ the API agree.
 Every timed job can run twice or stop halfway, so each step checks before it
 acts:
 
-- Intake creates `orders/<receipt>/` only if it does not exist.
+- Intake adds an order's custom part only if it has none.
 - A captured message is ignored if its Etsy message id is already in the
   events.
 - The Printify order is created only when `printify_order_id` is empty, with
   `external_id` = receipt id, and a create that times out is resolved by
   looking the order up by `external_id` before retrying.
-- Each tracking number is pushed to Etsy once and recorded in `tracking`.
+- Each tracking number is pushed to Etsy once and recorded on its parcel.
 
 ## Timed work
 
@@ -450,14 +459,16 @@ Design work runs as T3 Code agent sessions of one skill,
 | `photo-check` | Intake | Crop or a `needs_photo` reason |
 | `generate` | Intake, or *Generate new* in the design editor | One version per proof slot |
 | `edit` | A classified change request, or *Edit* in the design editor | One version edited from the current one |
-| `classify` | A captured buyer message | approval / changes / question / note, a one-line summary, and change notes when it's a change |
 | `samples` | *Generate* on the Customisation tab | Versions for each sample on the listing |
 
-Classifying through the agent keeps every model call in one place with one
-log: each classification is a turn in the order's T3 thread, which the seller
-can open. The app applies
-the result through the transition table; a wrong classification is fixed with
-"Not right?", which re-runs the transition, not the agent.
+A buyer's reply is not a job. Since ADR-0070 the one reading job sends it as a
+reading turn into the order's thread, and the agent answers with `etsy-listings
+design reading <receipt> <message> <value>`: approval, changes, question or note
+before shipping (with the change notes in `--note`), the follow-up's four after.
+A seller message the classifier couldn't place gets a turn the same way. The app
+applies the reading through the transition table; a wrong one is fixed with
+"Not right?", which re-runs the transition, not the agent. The old `classify` job
+is gone; a classify run left on disk from before is never sent.
 
 ### Threads and turns
 
@@ -465,7 +476,7 @@ Revised 2026-12-04 (seller): one T3 thread per order and one per custom listing'
 samples, in place of one thread per run.
 
 - **One thread per order** holds all its agent work: the photo check, generate,
-  edit, print-file and classify jobs. **One thread per custom listing** holds
+  edit and print-file jobs and the reading turns. **One thread per custom listing** holds
   all its samples work. An order or listing with no agent job has no thread.
 - The owner's thread is `thread.json` in its runs folder
   (`orders/<receipt>/runs/thread.json`, `listings/<name>/samples/runs/thread.json`):
@@ -490,7 +501,7 @@ t3 thread send <thread> - --json < brief.txt
 
 Neither waits: `start` prints the new `threadId`, and `send` queues the brief
 as the thread's next turn when it is busy ("nothing is interrupted"), so a
-classification can wait behind design work. `t3 thread show <thread> --json`
+reading turn can wait behind design work. `t3 thread show <thread> --json`
 gives the link and the thread's state: `thread.activeRunId` is set while a turn
 runs and `null` once the thread is idle. T3 not running fails within a second
 with exit 1 and a known message, which puts the order in `blocked` with "Start
@@ -507,8 +518,7 @@ sample edited in the app needs no message to the thread.
 
 The agent ends each app turn with `etsy-listings design finish <run>
 --summary …`, which carries what the run's output used to: `--spend`, and
-`--photo-problem` for the photo check, `--classification` and
-`--change-notes` for classify. The server ends the run there, under the
+`--photo-problem` for the photo check. The server ends the run there, under the
 owner's lock: it records the end, appends the timeline entry and moves the
 order on, as a finished process did before. While the run is `running`, the
 queue's thread for it polls `thread show`. A thread idle for a short grace
@@ -527,7 +537,7 @@ version cap, until it calls `finish` again (or `--asking` again with the next
 question). A question with no answer for 4 hours (no write since) is ended
 `timed_out` by the `design_runs` job: the order is blocked with cause
 `run_failed` and the timeline says "Stopped: the design agent's question went
-unanswered for 4 hours"; a classify run warns instead, as a failed one does.
+unanswered for 4 hours".
 The order page's **Finish** on a resumed run stays, for a run the agent never
 finished.
 
@@ -580,13 +590,14 @@ running server, so the server stays the only writer (locks are per process):
 | `etsy-listings design add-version <run> <image> --model … --verdict … [--warning …]` | Saves a version, re-runs the checks server-side, refuses past the version cap or a model the listing doesn't allow |
 | `etsy-listings design log <run> <text>` | Adds a line to the run's timeline step |
 | `etsy-listings design print-file <run> <image>` | Override: supplies a hand-made print file instead of the app's; from a seller session on an order blocked on its print file, for the approved version, checked at once |
-| `etsy-listings design finish <run> --summary … [--spend …] [--photo-problem …] [--classification … --change-notes …]` | Ends the app's turn: the run's end, its timeline entry and the order's next step |
+| `etsy-listings design finish <run> --summary … [--spend …] [--photo-problem …]` | Ends the app's turn: the run's end, its timeline entry and the order's next step |
 | `etsy-listings design finish <run> --asking "<question>"` | Ends the turn to ask the seller; the run waits in `asking` and the seller's answer continues it |
 | `etsy-listings design session <receipt\|listing>` | Opens a seller session (or answers the open one) and prints its run id |
 | `etsy-listings design generate <session run> [--notes …]` | From a seller session, queues a generate run as the order page's Generate anyway does (such as past a failed photo check); the transition table decides |
 | `etsy-listings design edit <session run> [--notes …]` | From a seller session, queues an edit run on the current version; with no notes on an extra revision request, Make it anyway |
 | `etsy-listings design pick <session run> <version>` | From a seller session, picks the version the next proof sends, as the version strip does |
 | `etsy-listings design reclassify <session run> <message id> <classification>` | From a seller session, the order page's Not right? on a misread buyer message |
+| `etsy-listings design reading <receipt> <message> <value> [--note …]` | Ends a reading turn: how a buyer's reply reads, or what a seller message was (`reply-reading` is its deprecated old name for one release) |
 | `etsy-listings design photo-crop <session run> …` | From a seller session on an order that needs a photo: a crop accepts the photo and queues the generate run; `--problem` rewrites the photo request |
 
 They map to `/api/design-runs/{run}/…` endpoints, and `session` to

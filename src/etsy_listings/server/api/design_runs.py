@@ -183,7 +183,7 @@ def save_photo_check(
         _MISSING
         | {
             409: "The run has ended already, or is a seller session",
-            422: "No summary (or question), or a classification on a run that isn't classify",
+            422: "No summary (or question)",
         }
     ),
 )

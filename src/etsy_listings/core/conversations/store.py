@@ -1,6 +1,6 @@
-"""Conversations on disk: one append-only ``conversations/<receipt>.jsonl`` per receipt, appended
-under the receipt's conversation lock (``locks.hold``), which is per process: the UI server is
-the only writer (ADR-0065).
+"""Conversations on disk: one append-only ``.state/conversations/<receipt>.jsonl`` per receipt,
+appended under the receipt's conversation lock (``locks.hold``), which is per process: the UI
+server is the only writer (ADR-0065).
 
 Lock order: a caller may take this lock while holding its order's or follow-up's lock, never the
 other way round; nothing here takes another lock."""
@@ -136,7 +136,7 @@ def _new(before: Conversation, entries: tuple[Entry, ...]) -> list[Entry]:
 def _recorded(seen: Conversation, entry: Entry) -> bool:
     if isinstance(entry, Message):
         return seen.known(entry.message_id)
-    if isinstance(entry, Sent) and entry.message_id is not None:
+    if isinstance(entry, Sent) and entry.message_id is not None and entry.replaces is None:
         return any(s.message_id == entry.message_id for s in seen.sends())
     return False
 

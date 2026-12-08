@@ -58,20 +58,7 @@ LISTING_TEMPLATES_DIR = "listing-templates"
 template. A sibling of :data:`LISTINGS_DIR`, never inside it, which is what
 keeps a listing template out of listing discovery, ``plan --all`` and deploy
 without a filter anywhere (spec, *Product invariants* 1)."""
-ORDERS_DIR = "orders"
-"""ADR-0063: one folder per custom order, ``orders/<receipt_id>/``. Workspace data,
-not cache: an order is the seller's real state and lasts days."""
-
-FOLLOW_UPS_DIR = "follow-ups"
-"""One ``<receipt_id>.json`` per Etsy order the app follows up after shipping: every order,
-stock or custom. Workspace data: the record of what each buyer was sent."""
-
-CONVERSATIONS_DIR = "conversations"
-"""ADR-0069: one append-only ``<receipt_id>.jsonl`` per Etsy receipt the app has heard the
-buyer's conversation of, custom or regular: each Etsy message once, each send the app recorded
-and each reading of a reply. Workspace data, and the buyer's words."""
-
-# Per custom order, inside ORDERS_DIR/<receipt_id>/
+# Per order, inside STATE_DIR/ORDERS_DIR/<receipt_id>/
 ORDER_FILE = "order.json"
 """The snapshot, written atomically under the order's lock."""
 ORDER_EVENTS_FILE = "events.jsonl"
@@ -109,20 +96,42 @@ STATE_DIR = ".state"
 but are not the seller's content."""
 SCHEDULE_FILE = "schedule.json"
 """Inside :data:`STATE_DIR`: each timed job's last completed run (ADR-0067)."""
-RECEIPTS_FILE = "etsy-receipts.json"
+RECEIPTS_FILE = "receipts-sync.json"
 """Inside :data:`STATE_DIR`: when intake last read the shop's receipts, so a restart
 asks Etsy only for what changed since."""
+OLD_RECEIPTS_FILE = "etsy-receipts.json"
+"""Inside :data:`STATE_DIR`: the custom intake's watermark before the one intake (ADR-0070),
+read once for the first run's starting point and then removed."""
 INTAKE_HEALTH_FILE = "intake-health.json"
 """Inside :data:`STATE_DIR`: how many order syncs with Etsy failed in a row, and why the
 last one did."""
 FOLLOW_UPS_SYNC_FILE = "follow-ups-sync.json"
-"""Inside :data:`STATE_DIR`: when the follow-ups sync last read the shop's receipts, and
-whether its last run failed."""
+"""Inside :data:`STATE_DIR`: when the follow-ups sync last ran, whether it failed, and the
+listings' images. Its ``read_at`` from before the one intake (ADR-0070) is read once."""
 EXTENSION_HEALTH_FILE = "extension-health.json"
 """Inside :data:`STATE_DIR`: the Chrome extension's last capture report, and its alert."""
 BACKUP_REWRITES_FILE = "backup-rewrites.json"
 """Inside :data:`STATE_DIR`: paths deleted from the workspace that the next backup rewrites
 out of every snapshot (ADR-0063)."""
+ORDERS_DIR = "orders"
+"""Inside :data:`STATE_DIR` (ADR-0063, ADR-0070): one folder per Etsy receipt,
+``.state/orders/<receipt_id>/``. Not cache: an order is the seller's real state and lasts
+days, so ``.state`` is backed up. At the workspace's top level before 2026-12-08."""
+CONVERSATIONS_DIR = "conversations"
+"""Inside :data:`STATE_DIR` (ADR-0069): one append-only ``<receipt_id>.jsonl`` per Etsy receipt
+the app has heard the buyer's conversation of, custom or regular: each Etsy message once, each
+send the app recorded and each reading of a reply. The buyer's words. At the workspace's top
+level before 2026-12-08."""
+BATCHES_DIR = "batches"
+"""Inside :data:`STATE_DIR` (ADR-0071): confirmed batches. ``<id>.json`` is the record, and
+``<id>/`` beside it keeps the frozen listing template for Retry, plus the upload of any row
+whose creation failed, so the staging session can go. In ``.cache/`` before 2026-12-08."""
+PROPOSALS_DIR = "proposals"
+"""Inside :data:`STATE_DIR` (ADR-0071): the latest AI SEO proposal per listing,
+``<listing>.json``, with the seller's accept or dismiss choice per section until it is
+applied (ADR-0049). The exact name, like the market snapshot, so two listings that differ
+only in case -- possible on a case-sensitive filesystem -- never share a record. Moves and
+goes with the listing. In ``.cache/`` before 2026-12-08."""
 MIGRATIONS_DIR = "migrations"
 """Inside :data:`STATE_DIR`: a copy of every file a one-off ``etsy-listings migrate`` command
 rewrote, one folder per run, so the run can be undone by hand."""
@@ -151,7 +160,8 @@ listing template copied, which its ``./assets/...`` refs name. ADR-0047
 calls it ``TEMPLATE_ASSETS_DIR``; qualified here because a bare "template"
 means a mockup template (spec, *Terms*)."""
 
-# Inside CACHE_DIR (gitignored, fully derivable -- render-cache storage)
+# Inside CACHE_DIR: derived data, safe to wipe (ADR-0071). Losing any of it costs only the
+# time or credits to make it again; a record the app or the seller relies on goes in STATE_DIR.
 CATALOG_DIR = "catalog"
 RENDERS_DIR = "renders"
 PREVIEWS_DIR = "previews"
@@ -183,7 +193,8 @@ STAGING_DIR = "staging"
 :data:`STAGING_SESSION_FILE`, the frozen listing template's own files in
 :data:`FROZEN_TEMPLATE_DIR` and every upload in :data:`STAGING_UPLOADS_DIR`
 as ``<sha256>.png``. Cache, not workspace data: a session expires seven days
-after its last edit, and clearing ``.cache`` loses only unconfirmed uploads."""
+after its last edit, and clearing ``.cache`` loses only unconfirmed uploads. Confirming one
+moves what it still needs into :data:`BATCHES_DIR`."""
 STAGING_SESSION_FILE = "session.json"
 STAGING_UPLOADS_DIR = "uploads"
 STAGING_ARCHIVE_FILE = "upload.zip"
@@ -193,15 +204,6 @@ FROZEN_TEMPLATE_DIR = "template"
 """Inside a staging session's or a batch's directory: the listing
 template's owned files as they were when staging began, where the frozen
 document's ``./`` refs resolve (spec, *Frozen staging*)."""
-BATCHES_DIR = "batches"
-"""Confirmed batches: ``<id>.json`` is the record, and ``<id>/`` beside
-it keeps the frozen listing template for Retry, plus the upload of any row
-whose creation failed, so the staging session can go."""
-PROPOSALS_DIR = "proposals"
-"""The latest AI SEO proposal per listing, ``<listing>.json`` (cache-record persistence,
-ADR-0003's layout): the exact name, like the market snapshot, so two listings that
-differ only in case -- possible on a case-sensitive filesystem -- never share
-a record. Moves and goes with the listing."""
 AI_IMAGES_DIR = "ai-images"
 """Designs flattened onto an opaque background for an AI provider to look at
 (``core/ai/viewable.py``), one directory per source content hash."""

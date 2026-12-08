@@ -192,8 +192,10 @@ def test_a_requested_rewrite_takes_an_order_s_photos_out_of_every_snapshot(
 ) -> None:
     """The retention job's patterns name the order's folders relative to the workspace, so they
     match in snapshots taken before the workspace moved (customizable designs technical design,
-    *Retention and backups*). The order's record stays."""
-    order = workspace.root / "orders" / "4630158848"
+    *Retention and backups*), and named from ``.state/`` so they match an order's files on
+    either side of their move there (``records_move.record_name``). The order's record
+    stays."""
+    order = workspace.orders_dir() / "4630158848"
     (order / "photo").mkdir(parents=True)
     (order / "photo" / "buyer.jpg").write_bytes(b"\xff\xd8 a pet")
     (order / "order.json").write_bytes(b"{}")
@@ -213,5 +215,5 @@ def test_a_requested_rewrite_takes_an_order_s_photos_out_of_every_snapshot(
         target = tmp_path / f"restored-{number}"
         repository.restore(snapshot, target)
         restored = _files(target)
-        assert "orders/4630158848/order.json" in restored
+        assert ".state/orders/4630158848/order.json" in restored
         assert not [path for path in restored if "/photo/" in path]

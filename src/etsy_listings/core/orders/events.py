@@ -160,6 +160,20 @@ class AppNote(EventBody):
     """What the step made, such as the upscaled design and the print file, to look at."""
 
 
+Fact = Literal["ordered", "shipped", "delivered", "review_chosen", "review", "cancelled"]
+
+
+class FollowUpFact(EventBody):
+    """Something that happened to the order outside its custom part, written once when the app
+    learns it, dated as the order's field says, under the id ``follow-up-<fact>`` (ADR-0070,
+    *Consequences*; ``core/orders/facts.py``). Who it was follows from the fact."""
+
+    kind: ClassVar[EventKind] = "app"
+    fact: Fact
+    title: str
+    detail: str | None = None
+
+
 def tracking_sent_note(number: str, carrier: str) -> str:
     return f"Sent tracking {number} ({carrier}) to Etsy, which emailed the buyer."
 
@@ -181,6 +195,7 @@ _APP_BY_KEY: Final[tuple[tuple[str, type[EventBody]], ...]] = (
     ("step", RunProgress),
     ("drafted", Drafted),
     ("photo", AttachmentSaved),
+    ("fact", FollowUpFact),
 )
 """An ``app`` line is told apart by the key only its variant writes."""
 

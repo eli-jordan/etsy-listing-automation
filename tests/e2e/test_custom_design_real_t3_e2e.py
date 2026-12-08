@@ -35,6 +35,7 @@ from etsy_listings.core.clients.etsy.fakes import FakeEtsyListingClient
 from etsy_listings.core.clients.etsy.models import ProductionPartner, ReturnPolicy, ShippingProfile
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.clients.printify.models import Shop
+from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR, RealEsrganBinaries
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
@@ -212,7 +213,7 @@ def _wait_for(app: CustomOrderApp, wanted: set[str], step: str, timings: dict[st
     deadline = began + STEP_MINUTES * 60
     status = ""
     while time.monotonic() < deadline:
-        status = app.store.require(app.receipt).status
+        status = app.store.require_custom(app.receipt).status
         if status in wanted:
             timings[step] = time.monotonic() - began
             return status
@@ -239,20 +240,22 @@ def test_real_t3_runs_take_an_order_from_photo_to_print_file(real_t3: RealT3) ->
     assert app.api.post("/api/orders/sync").status_code == 200
 
     _wait_for(app, {"awaiting_review"}, "photo check and design", timings)
-    order = app.store.require(app.receipt)
+    order = app.store.require_custom(app.receipt)
     assert order.versions, "the generate run added a version"
     assert real_t3.kie.tasks, "the skill's helper called the fake Kie"
 
     assert app.sent("proof", "1302199000101")["proof"] == 1
     app.reply("1302199155201", "Perfect, thank you! Please print it.")
-    _wait_for(app, {"approved", "finishing", "on_hold_in_printify"}, "classify", timings)
+    _wait_for(app, {"approved", "finishing", "on_hold_in_printify"}, "reading", timings)
     _wait_for(app, {"on_hold_in_printify"}, "print file", timings)
 
     printed = (app.workspace.order_dir(app.receipt) / "print" / "print.png").read_bytes()
     assert_print_file(printed, ART)
     runs = _runs(app)
     print(json.dumps({"timings_seconds": timings, "runs": runs}, indent=1, default=str))
-    assert {r["job"] for r in runs} >= {"photo-check", "generate", "classify"}
+    assert {r["job"] for r in runs} >= {"photo-check", "generate"}
+    readings = ConversationStore(app.workspace).load(app.receipt).custom_readings()
+    assert ("1302199155201", "approval") in {(m, r.value) for r in readings for m in r.messages}
     assert all(r["state"] == "finished" and r["thread_id"] for r in runs), runs
     outcomes = [
         e.payload["outcome"] for e in app.store.events(app.receipt) if e.kind == "agent_run"

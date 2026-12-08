@@ -18,13 +18,14 @@ from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import (
     STATUSES,
     BlockedReason,
+    CustomPart,
     Deadlines,
-    Order,
     OrderNotFoundError,
     OrderStore,
+    Parcel,
     ProofSent,
+    ReceiptFields,
     Status,
-    Tracking,
     Variant,
     Version,
     new_event,
@@ -37,9 +38,10 @@ RECEIPT = 4270811257
 ORDERED = datetime(2026, 12, 1, 18, 38, tzinfo=UTC)
 SENT = datetime(2026, 12, 2, 9, 12, tzinfo=UTC)
 NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
+LATER = NOW + timedelta(days=2)
 SETTINGS = CustomDesignsSettings()
 
-Trigger = Callable[[OrderStore], Order]
+Trigger = Callable[[OrderStore], CustomPart]
 
 TRIGGERS: dict[str, Trigger] = {
     "run_requested photo-check": lambda s: transitions.run_requested(
@@ -87,7 +89,7 @@ TRIGGERS: dict[str, Trigger] = {
         s, RECEIPT, status="in_production", printify_order_id="6748F2C1", at=NOW
     ),
     "shipment": lambda s: transitions.shipment(
-        s, RECEIPT, tracking=Tracking(number="1Z999AA10123456784", carrier="ups"), at=NOW
+        s, RECEIPT, parcel=Parcel(number="1Z999AA10123456784", carrier="ups"), at=NOW
     ),
     "closed": lambda s: transitions.closed(s, RECEIPT, at=NOW),
     "cancelled": lambda s: transitions.cancelled(s, RECEIPT, at=NOW),
@@ -152,14 +154,12 @@ def store(workspace_root: Path) -> OrderStore:
     return OrderStore(Workspace.discover(root_override=workspace_root))
 
 
-def _order(status: Status = "paid", **fields: object) -> Order:
+def _order(status: Status = "paid", **fields: object) -> CustomPart:
     """An order far enough along that every trigger's own preconditions hold: two versions,
     one proof sent, its deadlines passed, and a block that came from generating."""
     values: dict[str, object] = {
         "receipt": RECEIPT,
         "listing": "metal-pet-portrait-tee",
-        "ordered_at": ORDERED,
-        "buyer_first_name": "Marco",
         "variant": Variant(colour="Crimson", size="M"),
         "status": status,
         "versions": [
@@ -179,12 +179,18 @@ def _order(status: Status = "paid", **fields: object) -> Order:
             else None
         ),
     }
-    return Order.model_validate(values | fields)
+    return CustomPart.model_validate(values | fields)
 
 
-def _at(store: OrderStore, status: Status, **fields: object) -> Order:
-    order = _order(status, **fields)
-    store.create(order, new_event("status", ORDERED, to=status, trigger="test"))
+def _at(store: OrderStore, status: Status, **fields: object) -> CustomPart:
+    """``fields`` on the custom part, or on the order for the order's own (plan P2)."""
+    shared = {k: v for k, v in fields.items() if k in ReceiptFields.model_fields}
+    order = _order(status, **{k: v for k, v in fields.items() if k not in shared})
+    receipt = {"receipt": RECEIPT, "ordered_at": ORDERED, "buyer_first_name": "Marco"}
+    start = ReceiptFields.model_validate(receipt | shared)
+    store.create_custom(
+        order, new_event("status", ORDERED, to=status, trigger="test"), fields=start
+    )
     return order
 
 
@@ -200,13 +206,13 @@ def test_each_trigger_moves_only_from_its_source_states(
     if target is None:
         with pytest.raises(TransitionRefusedError):
             TRIGGERS[trigger](store)
-        assert store.require(RECEIPT) == before
+        assert store.require_custom(RECEIPT) == before
         assert store.events(RECEIPT) == events_before
         return
 
     after = TRIGGERS[trigger](store)
     assert after.status == target
-    assert store.require(RECEIPT) == after
+    assert store.require_custom(RECEIPT) == after
     status_events = [e for e in store.events(RECEIPT)[len(events_before) :] if e.kind == "status"]
     if target == status:
         assert status_events == []
@@ -221,15 +227,15 @@ def test_intake_creates_a_paid_order_once(store: OrderStore) -> None:
     assert transitions.intake(store, placed, at=ORDERED)
     assert not transitions.intake(store, placed.model_copy(update={"listing": "x"}), at=NOW)
 
-    assert store.require(RECEIPT).status == "paid"
-    assert store.require(RECEIPT).listing == "metal-pet-portrait-tee"
+    assert store.require_custom(RECEIPT).status == "paid"
+    assert store.require_custom(RECEIPT).listing == "metal-pet-portrait-tee"
     assert [(e.kind, e.payload["to"]) for e in store.events(RECEIPT)] == [("status", "paid")]
 
 
 def test_intake_refuses_an_order_past_paid(store: OrderStore) -> None:
     with pytest.raises(TransitionRefusedError):
         transitions.intake(store, _order("generating"), at=ORDERED)
-    assert store.load(RECEIPT) is None
+    assert store.load_custom(RECEIPT) is None
 
 
 def test_a_failed_photo_check_keeps_its_sentence_and_a_passing_one_clears_it(
@@ -408,7 +414,7 @@ def test_a_deadline_not_yet_due_is_refused(store: OrderStore, deadline: str) -> 
 
     with pytest.raises(TransitionRefusedError):
         transitions.deadline_passed(store, RECEIPT, deadline=deadline, now=early)  # type: ignore[arg-type]  # -- the parametrised literal
-    assert store.require(RECEIPT).status == "proof_sent"
+    assert store.require_custom(RECEIPT).status == "proof_sent"
 
 
 def test_print_anyway_approves_the_latest_proof(store: OrderStore) -> None:
@@ -443,27 +449,27 @@ def test_a_retry_returns_a_blocked_order_where_it_was(store: OrderStore, source:
 def test_printify_on_hold_records_the_printify_order(store: OrderStore) -> None:
     _at(store, "finishing")
 
-    held = transitions.printify_status(
-        store, RECEIPT, status="on_hold", printify_order_id="6748F2C1", at=NOW
+    transitions.printify_status(
+        store, RECEIPT, status="on_hold", printify_order_id="6748F2C1", label="28877318.6", at=NOW
     )
 
-    assert held.printify_order_id == "6748F2C1"
+    order = store.require(RECEIPT)
+    assert (order.printify_order_id, order.printify_order_label) == ("6748F2C1", "28877318.6")
 
 
-def test_each_tracking_number_is_recorded_once(store: OrderStore) -> None:
-    _at(store, "in_production")
-    first = Tracking(number="1Z999AA10123456784", carrier="ups")
-    second = Tracking(number="9400111899223197428490", carrier="usps")
+def test_each_parcel_is_recorded_once_on_the_order(store: OrderStore) -> None:
+    _at(store, "in_production", printify_approval_url="https://printify.example/1")
+    first = Parcel(number="1Z999AA10123456784", carrier="ups", pushed_at=NOW)
+    second = Parcel(number="9400111899223197428490", carrier="usps", pushed_at=LATER)
 
-    transitions.shipment(store, RECEIPT, tracking=first, at=NOW)
-    transitions.shipment(store, RECEIPT, tracking=first, at=NOW)
-    shipped = transitions.shipment(store, RECEIPT, tracking=second, at=NOW)
+    transitions.shipment(store, RECEIPT, parcel=first, at=NOW)
+    transitions.shipment(store, RECEIPT, parcel=first, at=LATER)
+    shipped = transitions.shipment(store, RECEIPT, parcel=second, at=LATER)
 
     assert shipped.status == "shipped"
-    assert [(t.number, t.at) for t in shipped.tracking] == [
-        (first.number, NOW),
-        (second.number, NOW),
-    ]
+    order = store.require(RECEIPT)
+    assert order.parcels == [first, second]
+    assert (order.shipped_at, order.printify_approval_url) == (NOW, None)
     assert [e.payload["to"] for e in store.events(RECEIPT) if e.kind == "status"] == [
         "in_production",
         "shipped",

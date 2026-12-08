@@ -1,8 +1,9 @@
-"""Intake, run by the ``etsy_receipts`` job: paid Etsy receipts on ``kind: custom``
-listings become orders (technical design, *Intake*; design.md, *Flow*).
+"""Intake, run by the ``etsy_receipts`` job: every paid Etsy receipt becomes an order, and a
+transaction on a ``kind: custom`` listing adds its custom part (ADR-0070, *One intake*;
+technical design, *Intake*; design.md, *Flow*).
 
 Every step checks before it acts, so a run that repeats or stops halfway does
-no harm (technical design, *Orders › Idempotency*): ``order.json`` is written
+no harm (technical design, *Orders › Idempotency*): the custom part is written
 only after the photos are on disk, and an order that has it is never made again.
 """
 
@@ -18,6 +19,10 @@ from typing import Final, Literal
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.application.orders.receipt_fields import (
+    listing_names_by_id,
+    record_receipt,
+)
 from etsy_listings.core.clients.etsy.receipts import (
     EtsyReceiptClient,
     Receipt,
@@ -34,7 +39,7 @@ from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.garment_shape.offerings import receipt_cell
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import OrderPlaced, Warned
-from etsy_listings.core.orders.model import Event, Order, Variant, new_event
+from etsy_listings.core.orders.model import CustomPart, Event, ReceiptFields, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import intake_event
 from etsy_listings.core.workspace import layout
@@ -47,6 +52,9 @@ PhotoFetch = Callable[[str], bytes]
 """A buyer upload's bytes from its public ``i.etsystatic.com`` URL (spike 1)."""
 
 FIRST_LOOKBACK = timedelta(days=30)
+"""The first run reads a month of receipts: long enough for any order still waiting on a
+proof. Orders that shipped or arrived long ago are taken in with their follow-up messages
+skipped as too late, so nobody gets a stale message."""
 _OVERLAP = int(timedelta(hours=1).total_seconds())
 
 PHOTO_SUFFIX = ".jpg"
@@ -162,21 +170,21 @@ def _take_in_receipts(
     fetch_photo: PhotoFetch,
     now: Callable[[], datetime],
 ) -> tuple[IntakeResult, list[str]]:
-    listings = custom_listings(workspace)
     shop_id = workspace.defaults.etsy.shop_id
-    if not listings or shop_id is None:
+    if shop_id is None:
         return IntakeResult(), []
     started = now()
-    watermark = _Watermark(workspace.receipts_file())
+    watermark = _Watermark(workspace)
     intake = _Intake(OrderStore(workspace), fetch_photo, started)
     failed: list[int] = []
     done: dict[Outcome, list[int]] = {"created": [], "cancelled": [], "unchanged": [], "failed": []}
     since = watermark.since(started)
+    listings: _Listings | None = None
     for receipt in etsy.receipts_changed_since(shop_id, since):
-        items = _custom_items(receipt, listings)
-        if not items:
+        if not receipt.is_paid and not receipt.is_cancelled:
             continue
-        outcome = intake.handle(receipt, items)
+        listings = listings or _Listings.read(workspace)
+        outcome = intake.handle(receipt, listings)
         done[outcome].append(receipt.receipt_id)
         if outcome == "failed":
             # Without Etsy's change time, hold the watermark where this run read from.
@@ -186,28 +194,77 @@ def _take_in_receipts(
     return result, intake.errors
 
 
+@dataclass(frozen=True)
+class _Listings:
+    """The workspace's deployed listings by Etsy listing id, read once a run that has a
+    receipt to take in."""
+
+    names: dict[int, str]
+    custom: dict[int, CustomListing]
+
+    @classmethod
+    def read(cls, workspace: Workspace) -> _Listings:
+        return cls(listing_names_by_id(workspace), custom_listings(workspace))
+
+
 class _Record(BaseModel):
     read_at: int
     """Epoch seconds, as ``min_last_modified`` takes them."""
 
 
+class _OldFollowUpsRecord(BaseModel):
+    read_at: datetime | None = None
+
+
 @dataclass(frozen=True)
 class _Watermark:
-    path: Path
+    workspace: Workspace
 
     def since(self, now: datetime) -> int:
         """An hour before the last run started, so a receipt Etsy had not yet listed,
         or a clock a little ahead of Etsy's, is not missed; intake is idempotent, so
         reading a receipt twice costs nothing. The first run looks back
-        ``FIRST_LOOKBACK``, long enough for any order still waiting on a proof."""
-        try:
-            return _Record.model_validate_json(read_bytes_retrying(self.path)).read_at - _OVERLAP
-        except (OSError, ValidationError):
+        :data:`FIRST_LOOKBACK`."""
+        read_at = self._read_at()
+        if read_at is None:
             return int((now - FIRST_LOOKBACK).timestamp())
+        return read_at - _OVERLAP
+
+    def _read_at(self) -> int | None:
+        """This job's own record; before its first run, the earlier of the two the custom
+        intake and the follow-ups sync kept before ADR-0070, so neither misses a receipt."""
+        try:
+            return _Record.model_validate_json(read_bytes_retrying(self._path)).read_at
+        except (OSError, ValidationError):
+            pass
+        old = [stamp for stamp in (self._old_intake(), self._old_follow_ups()) if stamp]
+        return min(old, default=None)
+
+    def _old_intake(self) -> int | None:
+        try:
+            raw = read_bytes_retrying(self.workspace.old_receipts_file())
+            return _Record.model_validate_json(raw).read_at
+        except (OSError, ValidationError):
+            return None
+
+    def _old_follow_ups(self) -> int | None:
+        try:
+            raw = read_bytes_retrying(self.workspace.follow_ups_sync_file())
+            read_at = _OldFollowUpsRecord.model_validate_json(raw).read_at
+        except (OSError, ValidationError):
+            return None
+        return int(read_at.timestamp()) if read_at else None
+
+    @property
+    def _path(self) -> Path:
+        return self.workspace.receipts_file()
 
     def advance(self, started: datetime, failed: list[int]) -> None:
-        """To the run's start, or back to the earliest receipt that failed."""
-        write_json_atomic(self.path, {"read_at": min([int(started.timestamp()), *failed])})
+        """To the run's start, or back to the earliest receipt that failed. The custom
+        intake's old record goes once this one is written; the follow-ups sync drops its
+        ``read_at`` the next time it records a run."""
+        write_json_atomic(self._path, {"read_at": min([int(started.timestamp()), *failed])})
+        self.workspace.old_receipts_file().unlink(missing_ok=True)
 
 
 _Item = tuple[Transaction, CustomListing]
@@ -229,25 +286,33 @@ class _Intake:
     errors: list[str] = field(default_factory=list)
     """Why each receipt this run failed on did."""
 
-    def handle(self, receipt: Receipt, items: Sequence[_Item]) -> Outcome:
-        """A receipt not yet paid is left for a later run, which sees it change."""
+    def handle(self, receipt: Receipt, listings: _Listings) -> Outcome:
+        """The receipt's order, with its custom part for a transaction on a custom listing. A
+        paid custom receipt gets its custom part first: one whose part fails (a photo that
+        won't download) has no order yet, so it never reads as a regular order, with
+        follow-ups due or replies read, before the next run makes it. A receipt not yet paid
+        is left for a later run, which sees it change."""
         try:
+            items = _custom_items(receipt, listings.custom)
+            outcome: Outcome = "unchanged"
+            if receipt.is_paid and not receipt.is_cancelled and items:
+                outcome = self.take_in(receipt, items)
+            record_receipt(self.store, receipt, listings=listings.names, now=self.at)
             if receipt.is_cancelled:
                 return self.cancel(receipt)
-            if receipt.is_paid:
-                return self.take_in(receipt, items)
         except Exception as exc:
             logger.exception(
                 "intake of receipt %s failed; it is read again next run", receipt.receipt_id
             )
             self.errors.append(f"receipt {receipt.receipt_id}: {exc}")
             return "failed"
-        return "unchanged"
+        return outcome
 
     def cancel(self, receipt: Receipt) -> Outcome:
-        """design.md, *Flow*: a cancellation reaches any state before in production. An
-        order already there is flagged to the seller, once; one never taken in is left."""
-        order = self.store.load(receipt.receipt_id)
+        """The one cancellation path: :func:`record_receipt` has marked the order cancelled,
+        and its custom part follows design.md, *Flow*: a cancellation reaches any state before
+        in production; an order already there is flagged to the seller, once."""
+        order = self.store.load_custom(receipt.receipt_id)
         if order is None or order.status == "cancelled":
             return "unchanged"
         if order.status in transitions.RULES["cancelled"]:
@@ -263,9 +328,9 @@ class _Intake:
         what it is missing: its order event and the photo check's run."""
         created = False
         self._checkout_note(receipt)
-        if self.store.load(receipt.receipt_id) is None:
+        if self.store.load_custom(receipt.receipt_id) is None:
             created = self._create(receipt, items)
-        order = self.store.require(receipt.receipt_id)
+        order = self.store.require_custom(receipt.receipt_id)
         if order.status == "paid":
             self._repair(order, items)
             request_run(self.store.workspace, order.receipt, job="photo-check", at=self.at)
@@ -285,7 +350,7 @@ class _Intake:
         )
         ConversationStore(self.store.workspace).append(receipt.receipt_id, note)
 
-    def _repair(self, order: Order, items: Sequence[_Item]) -> None:
+    def _repair(self, order: CustomPart, items: Sequence[_Item]) -> None:
         """A crash between ``order.json`` and its events left the order without them: they
         are made again from the receipt, with the photos already saved."""
         events = self.store.events(order.receipt)
@@ -296,32 +361,37 @@ class _Intake:
         status = (
             [] if any(e.kind == "status" for e in events) else [intake_event(order, at=self.at)]
         )
-        self.store.append(order.receipt, *status, *self._intake_events(order, items, answers))
+        ordered_at = self.store.require(order.receipt).ordered_at
+        later = self._intake_events(order, items, answers, ordered_at)
+        self.store.append(order.receipt, *status, *later)
 
     def _create(self, receipt: Receipt, items: Sequence[_Item]) -> bool:
         """An order is one receipt, so it designs the first custom item; the seller is
         warned about any other, which would otherwise be lost silently."""
         transaction, listing = items[0]
         answers = self._download_answers(receipt.receipt_id, transaction, listing)
-        order = Order(
+        order = CustomPart(
             receipt=receipt.receipt_id,
             listing=listing.name,
-            ordered_at=_ordered_at(receipt, self.at),
-            buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
             variant=_variant(transaction),
             quantity=max(transaction.quantity, 1),
-            ship_by=_ship_by(transaction),
             answers=answers.matched,
         )
-        events = self._intake_events(order, items, answers)
-        return transitions.intake(self.store, order, at=self.at, events=events)
+        fields = ReceiptFields(
+            receipt=receipt.receipt_id,
+            ordered_at=_ordered_at(receipt, self.at),
+            buyer_first_name=receipt.name.split()[0] if receipt.name.strip() else None,
+            buyer_user_id=receipt.buyer_user_id,
+        )
+        events = self._intake_events(order, items, answers, fields.ordered_at)
+        return transitions.intake(self.store, order, at=self.at, events=events, fields=fields)
 
     def _intake_events(
-        self, order: Order, items: Sequence[_Item], answers: _Answers
+        self, order: CustomPart, items: Sequence[_Item], answers: _Answers, ordered_at: datetime
     ) -> list[Event]:
         """Order placed, and the warnings about answers and items this order doesn't
         design."""
-        events = [_placed(order, answers.photos)]
+        events = [_placed(order, answers.photos, ordered_at)]
         if answers.unmatched:
             title = "Answers that match none of the listing's questions"
             events.append(new_event(Warned(title=title, unmatched=[*answers.unmatched]), self.at))
@@ -377,7 +447,7 @@ class _Answers:
     photos: int = 0
 
 
-def _placed(order: Order, photos: int) -> Event:
+def _placed(order: CustomPart, photos: int, ordered_at: datetime) -> Event:
     """interactions.md, *Timeline*: Order placed shows the variant, photo count and answers."""
     placed = OrderPlaced(
         title="Order placed",
@@ -386,12 +456,7 @@ def _placed(order: Order, photos: int) -> Event:
         photos=photos,
         answers=dict(order.answers),
     )
-    return new_event(placed, order.ordered_at)
-
-
-def _ship_by(transaction: Transaction) -> datetime | None:
-    stamp = transaction.expected_ship_date
-    return None if stamp is None else datetime.fromtimestamp(stamp, UTC)
+    return new_event(placed, ordered_at)
 
 
 def _ordered_at(receipt: Receipt, fallback: datetime) -> datetime:

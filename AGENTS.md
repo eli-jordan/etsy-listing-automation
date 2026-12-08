@@ -46,7 +46,7 @@ scripts/ agent_lint.py (lint hook) + agent_lint_gate.py and agent_lint_rules.txt
 
 Each package's `__all__` lists its exports, and its `__init__.py` docstring states its purpose and anything it withholds that the Import Linter contracts in `pyproject.toml` do not already enforce. Read both, and those contracts, before reaching into a submodule.
 
-The tool lives here; user data (`shop.yaml`, `designs/`, `listings/`, `mockup-templates/`, `.cache/`) lives in a separate workspace directory found by walking up from cwd for `shop.yaml` (`ADR-0013`). Never write user data into this repo or assume cwd is the workspace.
+The tool lives here; user data (`shop.yaml`, `designs/`, `listings/`, `mockup-templates/`, `.state/`, `.cache/`) lives in a separate workspace directory found by walking up from cwd for `shop.yaml` (`ADR-0013`). Never write user data into this repo or assume cwd is the workspace.
 
 <important if="you need to run commands to build, test, lint, or generate code">
 
@@ -93,6 +93,8 @@ simulator [--workspace --reset --port --host] serve a buyer simulator: fake Etsy
 backup init|run|check|snapshots|restore|status the workspace's restic backup
 marigold setup|status|update install or check the native Windows template-preparation worker
 migrate conversations [--root --dry-run] once, with the server stopped: move an older workspace's buyer conversations out of the order logs and follow-ups into conversations/ (ADR-0069); the app refuses to start until it has run
+migrate orders [--root --dry-run] once, after migrate conversations, with the server stopped: move orders/ and conversations/ under .state/, then each follow-ups/<receipt>.json into its order, .state/orders/<receipt>/order.json (ADR-0070); the app refuses to start until it has run
+migrate cache-records [--root --dry-run] once, last when all three are due, with the server stopped: move the app's records out of .cache/ into .state/, .cache/batches/ and .cache/proposals/ to .state/ (ADR-0071); the app refuses to start until it has run
 ```
 </important>
 

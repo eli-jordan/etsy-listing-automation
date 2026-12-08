@@ -26,7 +26,7 @@ Preconditions:
 
 - **New batch.** Open `/batches/new`, choose the template in radiogroup `Listing template`, then set all three files on `get_by_label("Design files")`. The URL becomes `/batches/staging/<id>` with heading `Review 3 designs`; `.bc-counts` reads `2 ready`, `1 name to fix` and `0 won't be created`.
 - **Fix a name.** Fill `Listing name for ★★★.png` with a name and press Enter. `.bc-counts` reads `3 ready`.
-- **Create.** Choose `Create 3 listings`. The URL becomes `/batches/<id>`; the h1 reads `Batch` while it loads, then the batch label (`heavyweight-tee · <day> <month> <hh:mm>`). Each `listings/<name>/listing.yaml` exists with `design.default: designs/<name>.png`; `.cache/batches/<id>.json` holds the batch.
+- **Create.** Choose `Create 3 listings`. The URL becomes `/batches/<id>`; the h1 reads `Batch` while it loads, then the batch label (`heavyweight-tee · <day> <month> <hh:mm>`). Each `listings/<name>/listing.yaml` exists with `design.default: designs/<name>.png`; `.state/batches/<id>.json` holds the batch.
 - **Briefs.** `.bc-counts` reads `3 drafted`, and each `listing.yaml` has a non-empty `brief` from the chain provider.
 - **Review.** Open a row, choose `Mark reviewed`, then `Back to batch`. `.bc-counts` reads `1 of 3 reviewed`.
 - **Proof.** Screenshot staging and the summary, and read back the new listings and the batch record.

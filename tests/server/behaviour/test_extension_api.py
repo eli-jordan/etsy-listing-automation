@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import itertools
 import json
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -21,11 +22,19 @@ from PIL import Image
 from etsy_listings.core.application.orders.agent_api import AgentVersion, add_version
 from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.application.orders.design_runs import DesignRuns
-from etsy_listings.core.clients.t3 import T3Client
+from etsy_listings.core.application.receipts.readings import send_readings
+from etsy_listings.core.clients.t3 import T3Client, ThreadRun, ThreadStart
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead, Message
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
-from etsy_listings.core.orders.runs import order_runs, run_dir
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    transitions,
+)
+from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -75,19 +84,22 @@ def store(workspace: Workspace) -> OrderStore:
 
 def _picked(store: OrderStore, receipt: int = RECEIPT) -> None:
     """An order at Pick a proof with two candidates and ``v1`` picked."""
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=LISTING,
-        ordered_at=NOW,
-        buyer_first_name="Marco",
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )
-    transitions.intake(store, order, at=NOW)
+    transitions.intake(
+        store,
+        order,
+        at=NOW,
+        fields=ReceiptFields(receipt=receipt, ordered_at=NOW, buyer_first_name="Marco"),
+    )
     transitions.run_requested(store, receipt, job="photo-check", at=NOW)
     transitions.photo_checked(store, receipt, problem=None, at=NOW)
     versions = [Version(id=f"v{n}", model=MODEL, made_at=NOW) for n in (1, 2)]
-    store.update(receipt, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, receipt, at=NOW)
     transitions.version_picked(store, receipt, version="v1", at=NOW)
 
@@ -220,12 +232,12 @@ def _capture(client: TestClient, *messages: dict[str, Any], receipt: int = RECEI
     )
 
 
-def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
+def test_a_buyer_reply_is_recorded_once_and_read_in_a_turn_of_the_orders_thread(
     client: TestClient, store: OrderStore
 ) -> None:
     """design.md, *Reply*; technical design, *Idempotency*: a captured message is ignored if
-    its Etsy message id is already in the receipt's conversation. The classify brief carries the
-    buyer's words in its Notes, as the skill reads them."""
+    its Etsy message id is already in the receipt's conversation. The reading job sends the
+    buyer's words as a turn (ADR-0070)."""
     _proof_sent(store)
     reply = {"id": "13021991552", "sender": "buyer", "text": REPLY}
 
@@ -242,17 +254,12 @@ def test_a_buyer_reply_is_recorded_once_and_queues_one_classify_run(
     }
     messages = _conversation(store).buyer_messages()
     assert [(m.message_id, m.text) for m in messages] == [("13021991552", REPLY)]
-    (run,) = order_runs(store.workspace, RECEIPT)
-    assert (run.id, run.job, run.state, run.messages) == (
-        first["classify_run"],
-        "classify",
-        "queued",
-        ["13021991552"],
-    )
-    brief = (run_dir(store.workspace, run) / "brief.txt").read_text(encoding="utf-8")
-    assert "Job: classify" in brief
+    assert order_runs(store.workspace, RECEIPT) == []
+    threads = _Threads()
+    send_readings(store.workspace, threads, now=NOW)
+    [brief] = threads.briefs
     assert f"\n> {REPLY}\n" in brief
-    assert store.require(RECEIPT).status == "proof_sent"
+    assert store.require_custom(RECEIPT).status == "proof_sent"
 
 
 def test_a_capture_that_brings_the_proof_and_the_reply_together_moves_the_order_on(
@@ -269,14 +276,14 @@ def test_a_capture_that_brings_the_proof_and_the_reply_together_moves_the_order_
 
     captured = _capture(client, proof, reply).json()
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.status == "proof_sent"
     assert [p.version for p in order.proofs_sent] == ["v1"]
     said = _conversation(store).sends()
     assert [(s.message_id, s.kind, s.proof) for s in said] == [("seller-abc", "proof", 1)]
-    (run,) = order_runs(store.workspace, RECEIPT)
-    assert (run.id, run.job) == (captured["classify_run"], "classify")
-    assert run.messages == ["13021991552"]
+    assert captured["classify_run"] is None
+    turns = store.require(RECEIPT).turns("custom")
+    assert [t.message_id for t in turns] == ["13021991552"]
     assert _capture(client, proof, reply).json()["duplicates"] == ["seller-abc", "13021991552"]
 
 
@@ -288,7 +295,7 @@ def test_a_seller_message_unlike_the_proof_is_only_a_message(
 
     _capture(client, note)
 
-    assert store.require(RECEIPT).status == "proof_ready"
+    assert store.require_custom(RECEIPT).status == "proof_ready"
 
 
 def test_the_sellers_own_messages_are_recorded_and_classify_nothing(
@@ -329,21 +336,29 @@ def test_messages_for_an_order_the_app_doesnt_have_are_refused(client: TestClien
 CHANGE_NOTES = "Make his collar red instead of blue; change nothing else."
 
 
-def _agent(workspace: Workspace, classification: str, briefs: list[str]) -> DesignRuns:
-    """The custom-order-design skill as a scripted ``t3``: classify answers ``classification``
-    with the skill's output shape; an edit saves one version."""
+@dataclass
+class _Threads:
+    """T3 Code as the reading job meets it: every turn is taken."""
 
-    def classify(_run: str) -> Turn:
-        output = {"summary": "The buyer read the proof.", "classification": classification}
-        if classification == "changes":
-            output["change_notes"] = CHANGE_NOTES
-        return turn_finished({**output, "spend": 0})
+    briefs: list[str] = field(default_factory=list)
+
+    def start_thread(self, start: ThreadStart) -> ThreadRun:
+        self.briefs.append(start.brief)
+        return ThreadRun("started", "reading-thread", "http://t3/reading-thread")
+
+    def send(self, thread_id: str, message: str) -> ThreadRun:
+        self.briefs.append(message)
+        return ThreadRun("started", thread_id)
+
+
+def _agent(workspace: Workspace, briefs: list[str]) -> DesignRuns:
+    """The custom-order-design skill as a scripted ``t3``: an edit saves one version."""
 
     def edit(run: str) -> Turn:
         add_version(workspace, run, key_design(), AgentVersion(MODEL, "Collar now red"))
         return turn_finished({"summary": "Collar recoloured."})
 
-    agent = DesignAgent(workspace, {"classify": classify, "edit": edit}, briefs)
+    agent = DesignAgent(workspace, {"edit": edit}, briefs)
     return DesignRuns(
         workspace,
         T3Client(agent.host()),
@@ -362,9 +377,20 @@ def _run_agent(queue: DesignRuns) -> None:
 def _reply_and_classify(
     client: TestClient, workspace: Workspace, classification: str, message: str = "13021991552"
 ) -> list[str]:
-    briefs: list[str] = []
+    """The reading job's turn answered with ``design reading``, as the agent records it, then
+    the design runs the reading queued."""
     _capture(client, {"id": message, "sender": "buyer", "text": REPLY})
-    _run_agent(_agent(workspace, classification, briefs))
+    threads = _Threads()
+    assert send_readings(workspace, threads, now=NOW) == 1
+    note = CHANGE_NOTES if classification == "changes" else "The buyer read the proof."
+    read = client.post(
+        f"/api/orders/{RECEIPT}/messages/{message}/reading",
+        json={"value": classification, "note": note},
+    )
+    assert read.status_code == 200, read.text
+    assert read.json() == {"vocabulary": "custom", "value": classification}
+    briefs = threads.briefs
+    _run_agent(_agent(workspace, briefs))
     return briefs
 
 
@@ -378,7 +404,7 @@ def _conversation(store: OrderStore) -> Conversation:
 
 
 def _classified(store: OrderStore) -> dict[str, Any]:
-    """The classify run's one reading, under the names its log line had."""
+    """The reading turn's one reading, under the names its log line had."""
     (read,) = [r for r in _conversation(store).custom_readings() if r.by == "ai"]
     return {
         "classification": read.value,
@@ -395,7 +421,7 @@ def test_an_approval_approves_the_proof_the_buyer_saw(
 
     _reply_and_classify(client, workspace, "approval")
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.status, order.current_version, order.deadlines) == ("approved", "v1", None)
     assert order.version("v1").role == "approved"
     assert _classified(store)["classification"] == "approval"
@@ -405,7 +431,7 @@ def test_an_approval_approves_the_proof_the_buyer_saw(
 def test_a_change_request_edits_the_proof_and_comes_back_as_review_revision(
     client: TestClient, workspace: Workspace, store: OrderStore
 ) -> None:
-    """design.md, *Revise*: the edit run takes the classify run's change notes."""
+    """design.md, *Revise*: the edit run takes the reading's change notes."""
     _proof_sent(store)
 
     briefs = _reply_and_classify(client, workspace, "changes")
@@ -413,7 +439,7 @@ def test_a_change_request_edits_the_proof_and_comes_back_as_review_revision(
     assert _shown(client) == ("awaiting_review", "Review revision")
     edit_brief = next(b for b in briefs if "Job: edit" in b)
     assert f"\n> {CHANGE_NOTES}\n" in edit_brief
-    assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["classify", "edit"]
+    assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["edit"]
     assert "Revision 1 of 2" in _classified(store)["action"]
 
 
@@ -425,18 +451,18 @@ def test_a_question_waits_on_the_seller(
     _reply_and_classify(client, workspace, "question")
 
     assert _shown(client) == ("question", "Buyer asked a question")
-    assert store.require(RECEIPT).deadlines is None
+    assert store.require_custom(RECEIPT).deadlines is None
 
 
 def test_a_note_is_logged_and_changes_nothing(
     client: TestClient, workspace: Workspace, store: OrderStore
 ) -> None:
     _proof_sent(store)
-    before = store.require(RECEIPT)
+    before = store.require_custom(RECEIPT)
 
     _reply_and_classify(client, workspace, "note")
 
-    assert store.require(RECEIPT) == before
+    assert store.require_custom(RECEIPT) == before
     assert _classified(store)["classification"] == "note"
 
 
@@ -450,7 +476,7 @@ def _revised(store: OrderStore, times: int) -> None:
         transitions.run_requested(store, RECEIPT, job="edit", at=NOW)
         transitions.run_finished(store, RECEIPT, at=NOW)
         transitions.proof_sent(store, RECEIPT, at=NOW, settings=SETTINGS)
-        assert store.require(RECEIPT).revisions_used == revision
+        assert store.require_custom(RECEIPT).revisions_used == revision
 
 
 def test_the_first_change_request_past_the_free_revisions_is_still_made(
@@ -464,7 +490,7 @@ def test_the_first_change_request_past_the_free_revisions_is_still_made(
     _reply_and_classify(client, workspace, "changes")
 
     assert _shown(client) == ("awaiting_review", "Review revision")
-    assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["classify", "edit"]
+    assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["edit"]
     assert "Revision 3 past the 2 free, at no extra cost" in _classified(store)["action"]
     message = _panel(client)["message"]
     assert message["kind"] == "extra-revised-proof"
@@ -481,7 +507,7 @@ def test_a_later_change_request_waits_on_the_seller_as_an_extra_revision(
     _reply_and_classify(client, workspace, "changes")
 
     assert _shown(client) == ("extra_revision_requested", "Extra revision requested")
-    assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["classify"]
+    assert order_runs(store.workspace, RECEIPT) == []
     classified = _classified(store)
     assert "reply with the price or make it" in classified["action"]
     assert classified["change_notes"] == CHANGE_NOTES
@@ -585,7 +611,7 @@ def test_no_revision_path_changes_a_message_already_on_the_order(
     assert after_price.startswith(after_revision)
     assert after_making.startswith(after_price)
     assert _message_lines(store)[: len(messages)] == messages
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
 
 
 SETTINGS_REMINDER = timedelta(hours=24)
@@ -595,7 +621,13 @@ SENT_AT = "2026-12-02T18:30:00Z"
 
 
 def _sent(client: TestClient, kind: str | None, message: str, **extra: Any) -> Any:
-    body = {"receipt": RECEIPT, "message_id": message, "kind": kind, "text": "Hi Marco"}
+    """The seller sends what the panel inserted for ``kind``: the app checks the words against
+    the kind's draft (ADR-0070)."""
+    text = "Hi Marco"
+    if kind is not None:
+        shown = _panel(client, f"?message={kind}")["message"]
+        text = shown["text"] if shown and shown["kind"] == kind else text
+    body = {"receipt": RECEIPT, "message_id": message, "kind": kind, "text": text}
     return client.post("/api/extension/sent", json={**body, "at": SENT_AT, **extra})
 
 
@@ -625,7 +657,7 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
 
     assert answer.status_code == 200
     assert answer.json() == {"status": "proof_sent", "proof": 1, "duplicate": False}
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.deadlines is not None
     assert order.deadlines.reminder.isoformat() == "2026-12-03T06:30:00+00:00"
     assert order.deadlines.print_anyway.isoformat() == "2026-12-04T00:30:00+00:00"
@@ -639,7 +671,9 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
         "Black",
     )
     said = _conversation(store)
-    assert [(m.message_id, m.text) for m in said.messages()] == [("13021990001", "Hi Marco")]
+    [message] = said.messages()
+    assert message.message_id == "13021990001"
+    assert message.text.startswith("Hi Marco,\n\nHere is the proof")
     assert [(s.message_id, s.kind, s.proof, s.versions) for s in said.sends()] == [
         ("13021990001", "proof", 1, ["v1"])
     ]
@@ -653,7 +687,7 @@ def test_a_sent_message_is_applied_once(client: TestClient, store: OrderStore) -
     again = _sent(client, "proof", "13021990001").json()
 
     assert again == {"status": "proof_sent", "proof": None, "duplicate": True}
-    assert len(store.require(RECEIPT).proofs_sent) == 1
+    assert len(store.require_custom(RECEIPT).proofs_sent) == 1
 
 
 def test_a_revision_is_the_next_proof_and_uses_a_free_revision(
@@ -670,7 +704,7 @@ def test_a_revision_is_the_next_proof_and_uses_a_free_revision(
     answer = _sent(client, "revised-proof", "13021990002").json()
 
     assert answer["proof"] == 2
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.revisions_used, [p.version for p in order.proofs_sent]) == (1, ["v1", "v2"])
 
 
@@ -693,7 +727,7 @@ def test_answering_the_buyers_question_waits_on_them_again(
     answer = _sent(client, None, "13021990004", text="It's screen printed, so it lasts.")
 
     assert answer.json()["status"] == "proof_sent"
-    deadlines = store.require(RECEIPT).deadlines
+    deadlines = store.require_custom(RECEIPT).deadlines
     assert deadlines is not None
     assert deadlines.reminder.isoformat() == "2026-12-03T18:30:00+00:00"
 
@@ -710,7 +744,7 @@ def test_a_proof_sent_while_none_is_being_picked_is_recorded_with_a_warning(
     assert answer.status_code == 200
     assert answer.json() == {"status": "proof_sent", "proof": None, "duplicate": False}
     assert again.json()["duplicate"] is True
-    assert len(store.require(RECEIPT).proofs_sent) == 1
+    assert len(store.require_custom(RECEIPT).proofs_sent) == 1
     assert store.events(RECEIPT)[-1].kind == "warning"
     assert [s.message_id for s in _conversation(store).sends()] == ["13021990005"]
 
@@ -867,10 +901,9 @@ PHOTO_URL = "https://i.etsystatic.com/biscuit-again.jpg"
 
 
 def _needs_photo(store: OrderStore) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=NOW,
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg", "name": "Biscuit"},
     )
@@ -907,7 +940,7 @@ def test_a_new_photo_from_the_buyer_replaces_the_one_that_needed_a_clearer_photo
     saved = _attach(client, "13021991600")
     assert saved.status_code == 200
     assert saved.json() == {"status": "photo_check"}
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.answers["photo"] == "photo/message-1.jpg"
     folder = store.workspace.order_dir(RECEIPT)
     assert (folder / "photo" / "message-1.jpg").read_bytes() == _jpeg()
@@ -930,7 +963,7 @@ def test_a_photo_on_an_order_that_has_its_photo_is_only_recorded(
 
     _attach(client, "13021991601")
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.answers["photo"] == "photo/1.jpg"
     assert order.status == "proof_sent"
     [note] = [e.payload for e in store.events(RECEIPT) if e.payload.get("attachment")]
@@ -946,4 +979,4 @@ def test_an_attachment_no_captured_message_named_is_refused(
     assert _attach(client, "13021999999").status_code == 404
     _capture(client, {"id": "1302", "sender": "buyer", "text": "", "attachments": [PHOTO_URL]})
     assert _attach(client, "1302", image=b"not an image").status_code == 422
-    assert store.require(RECEIPT).status == "needs_photo"
+    assert store.require_custom(RECEIPT).status == "needs_photo"

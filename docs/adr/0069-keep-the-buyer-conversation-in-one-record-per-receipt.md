@@ -1,6 +1,7 @@
 # ADR-0069: Keep the buyer conversation in one record per receipt
 
-Status: accepted. First recorded 2026-12-06. Amends ADR-0063.
+Status: accepted. First recorded 2026-12-06. Amends ADR-0063. Amended 2026-12-08 by
+ADR-0070: the conversation record is `.state/conversations/<receipt>.jsonl`.
 
 ADR-0063 made a custom order's `events.jsonl` everything that happened to it, buyer
 messages and their readings included. Follow-ups (every paid receipt, stock or custom) then

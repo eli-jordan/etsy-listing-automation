@@ -195,7 +195,7 @@ def test_printify_uploads_are_recorded(ledger) -> None:
 def test_spend_sums_every_run_s_reservations_less_refunds(tmp_path: Path) -> None:
     import real
 
-    run = tmp_path / "orders" / "1" / "runs" / "1-1"
+    run = tmp_path / ".state" / "orders" / "1" / "runs" / "1-1"
     run.mkdir(parents=True)
     lines = [
         {"id": "a", "state": "reserved", "cost": 0.03},
@@ -245,7 +245,7 @@ def test_the_seed_has_two_orders_blocked_on_their_print_file(tmp_path: Path) -> 
     store = OrderStore(workspace)
     for status in ("supply", "print anyway"):
         receipt = seed.RECEIPTS[f"Blocked on its print file ({status})"]
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         assert (order.status, order.blocked_reason.cause) == ("blocked", "print_file")
         assert (workspace.order_dir(receipt) / "print" / "cut.png").is_file()
 

@@ -35,8 +35,16 @@ def live(tmp_path: Path) -> Path:
     (root / ".env").write_text(
         "PRINTIFY_API_TOKEN=t\nETSY_LISTINGS_BACKUP_PASSWORD=secret\nKIE_API_KEY=k\n"
     )
-    left_out_dirs = (".cache/renders", ".state", ".auth", "orders/123", "follow-ups/456")
-    for left_out in (*left_out_dirs, "conversations/789"):
+    left_out_dirs = (
+        ".cache/renders",
+        ".state/orders/1",
+        ".state/conversations",
+        ".state/batches/b1",
+        ".state/proposals",
+        ".auth",
+    )
+    unmigrated = ("orders/123", "follow-ups/456", "conversations/789")
+    for left_out in (*left_out_dirs, *unmigrated):
         (root / left_out).mkdir(parents=True)
         (root / left_out / "file").write_text("x")
     return root
@@ -51,8 +59,12 @@ def test_copies_the_workspace_and_its_caches_without_what_could_reach_the_live_s
     assert prepared.copied
     assert copy == live.with_name("shop-workspace-sim").resolve()
     assert (copy / "listings" / "tee" / "listing.yaml").is_file()
-    for left_out in (".state", ".auth", "orders", "follow-ups", "conversations"):
+    for left_out in (".state/orders", ".state/conversations", ".auth", "orders", "follow-ups"):
         assert not (copy / left_out).exists(), left_out
+    assert not (copy / "conversations").exists()
+    assert sorted(p.name for p in (copy / ".state").iterdir()) == ["batches", "proposals"]
+    assert (copy / ".state" / "proposals" / "file").is_file()
+    assert (copy / ".state" / "batches" / "b1" / "file").is_file()
     assert (copy / ".cache" / "renders" / "file").is_file()
     settings = yaml.safe_load((copy / "settings.yaml").read_text())
     assert "backup" not in settings

@@ -214,7 +214,7 @@ class ProposalStaleness(BaseModel):
 
 
 class ListingProposal(BaseModel):
-    """A listing's cached proposal, with ``stale`` computed on every read."""
+    """A listing's kept proposal, with ``stale`` computed on every read."""
 
     proposal: ProposalChoices
     snapshot: SeoProposalSnapshot

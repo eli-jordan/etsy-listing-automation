@@ -21,13 +21,14 @@ import re
 import subprocess
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime
 
 from PIL import Image, ImageDraw
 from pydantic import JsonValue
 
 from etsy_listings.core.application.orders.agent_api import finish
 from etsy_listings.core.application.orders.design_runs import TurnEnd
+from etsy_listings.core.application.receipts.readings import record_reading
 from etsy_listings.core.orders.runs import load_run
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -98,8 +99,6 @@ def turn_finished(output: Mapping[str, JsonValue]) -> Turn:
             summary=text("summary"),
             spend=float(spend) if isinstance(spend, int | float) else None,
             photo_problem=text("photo_problem"),
-            classification=text("classification"),
-            change_notes=text("change_notes"),
         )
     )
 
@@ -120,6 +119,8 @@ def turn_busy() -> Turn:
 
 JobAnswer = Callable[[str], Turn]
 """What the agent does for one job, given the run id, and how it ends the turn."""
+ReadingAnswer = Callable[[str], tuple[str, str]]
+"""How the agent reads a reading turn's reply, given the brief: the value and the note."""
 
 
 @dataclass
@@ -131,7 +132,8 @@ class DesignAgent:
     :func:`turn_busy`). ``jobs`` says what each job does; ``briefs`` keeps every brief sent,
     ``sent`` each ``(command, thread)`` and ``titles`` each started thread's title.
     ``refuse`` answers ``start`` and ``send`` instead, as T3 Code does when it isn't
-    running."""
+    running. A reading turn (ADR-0070) is answered at once with ``design reading``, as
+    ``reading`` says."""
 
     workspace: Workspace
     jobs: Mapping[str, JobAnswer]
@@ -143,6 +145,7 @@ class DesignAgent:
     refuse: subprocess.CompletedProcess[str] | None = None
     clock: Callable[[], datetime] | None = None
     """When the agent finishes its turns; the real time when ``None``."""
+    reading: ReadingAnswer | None = None
     thread: str = THREAD
     link: str = LINK
     _pending: list[str] = field(default_factory=list)
@@ -190,7 +193,16 @@ class DesignAgent:
     def _took(self, brief: str, sent: tuple[str, str]) -> None:
         self.briefs.append(brief)
         self.sent.append(sent)
-        self._pending.append(brief)
+        named = re.search(r"etsy-listings design reading (\d+) (\S+) ", brief)
+        if named is None:
+            self._pending.append(brief)
+            return
+        if self.reading is None:
+            raise AssertionError("the agent was not scripted for a reading turn")
+        value, note = self.reading(brief)
+        at = self.clock() if self.clock else datetime.now(UTC)
+        receipt, message = int(named.group(1)), named.group(2)
+        record_reading(self.workspace, receipt, message=message, value=value, note=note, at=at)
 
     def _show(self, argv: list[str]) -> subprocess.CompletedProcess[str]:
         del argv

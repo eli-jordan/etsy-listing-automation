@@ -1,6 +1,9 @@
 """``etsy-listings migrate conversations``: the one-off move of each receipt's buyer conversation
 out of its order log and its follow-up into ``conversations/<receipt>.jsonl`` (ADR-0069).
 
+It runs on each record where it is: before ``migrate orders`` moves ``orders/`` and
+``conversations/`` under ``.state/``, at the workspace's top level.
+
 Old records are read as raw JSON, so no current model has to read the shapes they had. Every file
 a run changes is first copied under ``.state/migrations/conversations-<UTC time>/``; the
 conversation is written before the log and the follow-up are rewritten, so a run cut short
@@ -12,7 +15,7 @@ import json
 import logging
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -21,6 +24,7 @@ from typing import Final, cast
 
 from pydantic import ValidationError
 
+from etsy_listings.core.application import records_move
 from etsy_listings.core.config.custom_designs import as_buyer_message_kind
 from etsy_listings.core.config.follow_ups import FollowUpKind, as_follow_up_kind
 from etsy_listings.core.conversations.conversation import Conversation, alike
@@ -39,11 +43,15 @@ from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import SCHEMA as FOLLOW_UP_SCHEMA
 from etsy_listings.core.follow_ups.model import FollowUp
-from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import jsonl
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
+
+OLD_FOLLOW_UPS_DIR: Final = "follow-ups"
+"""Where a workspace kept before ADR-0070 held one ``<receipt>.json`` per order it followed up.
+Only the migrations and the startup refusal look here: ``migrate orders`` moves each file into
+its order."""
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +75,7 @@ class UnmigratedWorkspaceError(RefusedError):
 
 
 def refuse_unmigrated(workspace: Workspace) -> None:
-    """The app reads conversations only from ``conversations/``, so a workspace that still
+    """The app reads conversations only from ``.state/conversations/``, so a workspace that still
     keeps them in the old records would show orders without their messages."""
     if pending(workspace):
         raise UnmigratedWorkspaceError(workspace.root)
@@ -75,6 +83,7 @@ def refuse_unmigrated(workspace: Workspace) -> None:
 
 def pending(workspace: Workspace) -> list[int]:
     """The receipts whose order log or follow-up still holds conversation."""
+    workspace = records_move.where_kept(workspace)
     return [
         r for r in _receipts(workspace) if _old_events(workspace, r) or _old_follow_up(workspace, r)
     ]
@@ -99,6 +108,7 @@ class Summary:
 
 def migrate(workspace: Workspace, *, dry_run: bool, now: datetime) -> Summary:
     """Every receipt that needs it; ``dry_run`` works it all out and writes nothing."""
+    workspace = records_move.where_kept(workspace)
     summary = Summary()
     plans = [_plan(workspace, r) for r in pending(workspace)]
     summary.kept = [line for plan in plans for line in plan.kept]
@@ -119,7 +129,24 @@ def migrate(workspace: Workspace, *, dry_run: bool, now: datetime) -> Summary:
 
 
 def _receipts(workspace: Workspace) -> list[int]:
-    return sorted(set(workspace.order_receipts()) | set(FollowUpStore(workspace).receipts()))
+    return sorted(set(workspace.order_receipts()) | set(follow_up_files(workspace)))
+
+
+def follow_ups_dir(workspace: Workspace) -> Path:
+    return workspace.root / OLD_FOLLOW_UPS_DIR
+
+
+def follow_up_file(workspace: Workspace, receipt: int) -> Path:
+    return follow_ups_dir(workspace) / f"{receipt}.json"
+
+
+def follow_up_files(workspace: Workspace) -> list[int]:
+    """The receipts with a ``follow-ups/<receipt>.json``, which only a workspace kept before
+    ADR-0070 has: ``etsy-listings migrate orders`` moves each into its order."""
+    parent = follow_ups_dir(workspace)
+    if not parent.is_dir():
+        return []
+    return sorted(int(p.stem) for p in parent.glob("*.json") if p.is_file() and p.stem.isdigit())
 
 
 def _raw_lines(path: Path) -> list[_Raw]:
@@ -143,7 +170,7 @@ def _old_events(workspace: Workspace, receipt: int) -> bool:
 
 def _read_follow_up(workspace: Workspace, receipt: int) -> _Raw | None:
     try:
-        raw = json.loads(read_bytes_retrying(workspace.follow_up_file(receipt)))
+        raw = json.loads(read_bytes_retrying(follow_up_file(workspace, receipt)))
     except FileNotFoundError:
         return None
     return cast(_Raw, raw) if isinstance(raw, dict) else None
@@ -192,7 +219,7 @@ def _plan(workspace: Workspace, receipt: int) -> _Plan:
         added=len(builder.entries) - len(existing.entries),
         events=kept_events if moved else None,
         moved=moved,
-        kept=[f"orders/{receipt}/events.jsonl: {k}" for k in kept],
+        kept=[f"{_shown(workspace, workspace.order_events_file(receipt))}: {k}" for k in kept],
         follow_up=follow_up,
         conversation_existed=workspace.conversation_file(receipt).is_file(),
     )
@@ -481,30 +508,49 @@ def _changed_files(workspace: Workspace, plan: _Plan) -> Iterator[Path]:
     if plan.events is not None:
         yield workspace.order_events_file(plan.receipt)
     if plan.follow_up is not None:
-        yield workspace.follow_up_file(plan.receipt)
+        yield follow_up_file(workspace, plan.receipt)
 
 
 def _back_up(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
-    folder = workspace.migrations_dir() / f"conversations-{now.astimezone(UTC):%Y%m%dT%H%M%SZ}"
+    paths = [path for plan in plans for path in _changed_files(workspace, plan)]
+    return copy_before_change(workspace, "conversations", paths, now)
+
+
+def copy_before_change(
+    workspace: Workspace, name: str, paths: Iterable[Path], now: datetime
+) -> Path:
+    """Copies ``paths`` into a new :func:`migration_folder`; the folder."""
+    folder = migration_folder(workspace, name, now)
+    copy_into(workspace, folder, paths)
+    return folder
+
+
+def migration_folder(workspace: Workspace, name: str, now: datetime) -> Path:
+    """A new ``.state/migrations/<name>-<UTC time>/``, or a fresh one beside it when one of
+    that name exists."""
+    folder = workspace.migrations_dir() / f"{name}-{now.astimezone(UTC):%Y%m%dT%H%M%SZ}"
     try:
         folder.mkdir(parents=True)
     except FileExistsError:
         folder = Path(tempfile.mkdtemp(prefix=f"{folder.name}-", dir=folder.parent))
-    for plan in plans:
-        for path in _changed_files(workspace, plan):
-            target = folder / path.relative_to(workspace.root)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, target)
     return folder
 
 
+def copy_into(workspace: Workspace, folder: Path, paths: Iterable[Path]) -> None:
+    """Copies ``paths`` into ``folder`` under their :func:`records_move.record_name`, so an
+    order's file copied before the move and one copied after share a name."""
+    for path in paths:
+        target = folder / records_move.record_name(workspace, path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, target)
+
+
 def _apply(workspace: Workspace, plan: _Plan) -> None:
-    """Under the locks the app takes, in its order: the order's, the follow-up's, then the
-    conversation's."""
+    """Under the locks the app takes, in its order: the order's (the follow-up's too, since
+    ADR-0070), then the conversation's."""
     receipt = plan.receipt
     with ExitStack() as held:
         held.enter_context(OrderStore(workspace).lock(receipt))
-        held.enter_context(FollowUpStore(workspace).lock(receipt))
         held.enter_context(ConversationStore(workspace).lock(receipt))
         if plan.added:
             jsonl.replace_lines(
@@ -521,9 +567,13 @@ def _apply(workspace: Workspace, plan: _Plan) -> None:
             )
         if plan.follow_up is not None:
             write_json_atomic(
-                workspace.follow_up_file(receipt),
+                follow_up_file(workspace, receipt),
                 plan.follow_up.model_dump(mode="json", by_alias=True),
             )
+
+
+def _shown(workspace: Workspace, path: Path) -> str:
+    return path.relative_to(workspace.root).as_posix()
 
 
 def _count(summary: Summary, workspace: Workspace, plan: _Plan) -> None:

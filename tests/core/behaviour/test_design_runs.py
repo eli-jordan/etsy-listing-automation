@@ -28,7 +28,6 @@ from etsy_listings.core.application.orders.design_runs import (
     RunNotFinishableError,
     TurnEnd,
     TurnEndRefusedError,
-    request_classify,
     request_run,
 )
 from etsy_listings.core.application.orders.t3_project import (
@@ -38,10 +37,11 @@ from etsy_listings.core.application.orders.t3_project import (
 )
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import (
     RunLogLine,
     load_run,
+    new_run,
     order_runs,
     order_thread,
     save_run,
@@ -50,6 +50,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.t3 import (
     LINK,
     THREAD,
@@ -91,9 +92,7 @@ def workspace(workspace_root: Path) -> Workspace:
     _design_runs(workspace_root, t3_project="shop-workspace", provider="claudeAgent")
     workspace = Workspace.discover(root_override=workspace_root)
     store = OrderStore(workspace)
-    order = Order(
-        receipt=RECEIPT, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
-    )
+    order = CustomPart(receipt=RECEIPT, listing=LISTING, variant=Variant(colour="Black", size="L"))
     transitions.intake(store, order, at=NOW)
     return workspace
 
@@ -153,7 +152,7 @@ def _saves_a_version(workspace: Workspace) -> JobAnswer:
 
 
 def _status(workspace: Workspace) -> str:
-    return OrderStore(workspace).require(RECEIPT).status
+    return OrderStore(workspace).require_custom(RECEIPT).status
 
 
 def _agent_runs(workspace: Workspace) -> list[dict[str, Any]]:
@@ -182,7 +181,7 @@ def test_a_generate_run_adds_versions_and_moves_the_order_to_pick_a_proof(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "awaiting_review"
     assert [(v.model, v.verdict, v.warning) for v in order.versions] == [
         ("nano-banana-2.1", "Likeness ok", None)
@@ -254,7 +253,7 @@ def test_an_edit_run_makes_the_version_it_saved_current(
     request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     _run_until_idle(queue)
     store = OrderStore(workspace)
-    sent = store.require(RECEIPT).versions[0].id
+    sent = store.require_custom(RECEIPT).versions[0].id
     settings = CustomDesignsSettings()
     transitions.proof_sent(store, RECEIPT, at=NOW, settings=settings)
     transitions.reply_classified(
@@ -264,7 +263,7 @@ def test_an_edit_run_makes_the_version_it_saved_current(
     request_run(workspace, RECEIPT, job="edit", at=NOW, notes="Greener eyes")
     _run_until_idle(queue)
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert order.status == "awaiting_review"
     assert order.current_version not in (None, sent)
     assert order.current_version == order.versions[-1].id
@@ -288,7 +287,7 @@ def test_the_first_version_moves_the_order_to_proof_ready_while_the_run_works(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert seen == ["awaiting_review"]
     assert (order.status, order.current_version) == ("awaiting_review", "v1")
     assert [v.id for v in order.versions] == ["v1", "v2"]
@@ -309,7 +308,7 @@ def test_t3_not_running_blocks_the_order_and_blocked_retry_runs_it_once_t3_is_up
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     assert order.blocked_reason.cause == "t3_not_running"
@@ -328,83 +327,28 @@ def _waiting_on_the_buyer(workspace: Workspace, queue: DesignRuns) -> None:
     transitions.proof_sent(OrderStore(workspace), RECEIPT, at=NOW, settings=CustomDesignsSettings())
 
 
-def test_a_classify_turn_that_never_finishes_warns_at_its_time_limit_and_leaves_the_order(
+def test_a_classify_run_left_from_before_is_never_sent(
     workspace: Workspace, started: list[DesignRuns]
 ) -> None:
-    """The buyer's message is on the timeline either way; blocking the order would stop its
-    reply clock for a run that only reads."""
-    _design_runs(workspace.root, timeout_minutes=20)
-    clock = Clock()
+    """Reading turns read buyer replies now (ADR-0070): the reading job takes such a run over."""
     answers: dict[str, JobAnswer] = {
         "photo-check": _photo_ok(workspace),
         "generate": _saves_a_version(workspace),
-        "classify": lambda _run: turn_idle(),
-    }
-    queue = _queue(DesignAgent(workspace, answers), clock=clock)
-    started.append(queue)
-    _waiting_on_the_buyer(workspace, queue)
-
-    request_classify(workspace, RECEIPT, messages=["1"], notes="Looks great!", at=NOW)
-    queue.tick()
-    _until_sent(workspace)
-    for _ in range(100):  # a minute at a time, so the watch's deadline is running when it passes
-        clock.now += 60
-        if queue.wait(timeout=0.05):
-            break
-    assert queue.wait(timeout=10)
-
-    assert _status(workspace) == "proof_sent"
-    warnings = [e.payload for e in OrderStore(workspace).events(RECEIPT) if e.kind == "warning"]
-    assert warnings[-1]["title"] == "Couldn't read the buyer's message"
-    assert "20 minutes" in str(warnings[-1]["detail"])
-
-
-def test_a_classification_reaches_the_order_through_finish(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
-    answers: dict[str, JobAnswer] = {
-        "photo-check": _photo_ok(workspace),
-        "generate": _saves_a_version(workspace),
-        "classify": lambda _run: turn_finished(
-            {"summary": "Approves the proof.", "classification": "approval"}
-        ),
     }
     agent = DesignAgent(workspace, answers)
     queue = _queue(agent)
     started.append(queue)
     _waiting_on_the_buyer(workspace, queue)
+    sent = len(agent.sent)
+    left = new_run(workspace, RECEIPT, job="classify", notes="Approved!", at=NOW, messages=["1"])
 
-    request_classify(workspace, RECEIPT, messages=["1"], notes="Approved!", at=NOW)
     _run_until_idle(queue)
-
-    assert _status(workspace) == "approved"
-    assert [command for command, _ in agent.sent] == ["start", "send", "send"]
-
-
-def test_a_classify_run_t3_never_took_runs_again_at_blocked_retry(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
-    answers: dict[str, JobAnswer] = {
-        "photo-check": _photo_ok(workspace),
-        "generate": _saves_a_version(workspace),
-        "classify": lambda _run: turn_finished(
-            {"summary": "Approves the proof.", "classification": "approval"}
-        ),
-    }
-    agent = DesignAgent(workspace, answers)
-    queue = _queue(agent)
-    started.append(queue)
-    _waiting_on_the_buyer(workspace, queue)
-    agent.refuse = t3_refused()
-    request_classify(workspace, RECEIPT, messages=["1"], notes="Approved!", at=NOW)
-    _run_until_idle(queue)
-    assert _status(workspace) == "proof_sent"
-
-    agent.refuse = None
     queue.retry_blocked()
     _run_until_idle(queue)
 
-    assert _status(workspace) == "approved"
+    assert len(agent.sent) == sent
+    assert load_run(workspace, left.id).state == "queued"
+    assert _status(workspace) == "proof_sent"
 
 
 def test_a_turn_that_goes_idle_without_finish_keeps_its_run_open_and_says_so(
@@ -461,7 +405,7 @@ def test_a_stuck_run_is_stopped_at_its_timeout(
     clock.now += 60
     assert queue.wait(timeout=10)
 
-    reason = OrderStore(workspace).require(RECEIPT).blocked_reason
+    reason = OrderStore(workspace).require_custom(RECEIPT).blocked_reason
     assert reason is not None
     assert reason.cause == "run_failed"
     assert "20 minutes" in reason.detail
@@ -478,9 +422,7 @@ def _until_sent(workspace: Workspace) -> None:
 
 
 def _new_order(workspace: Workspace, receipt: int) -> None:
-    order = Order(
-        receipt=receipt, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
-    )
+    order = CustomPart(receipt=receipt, listing=LISTING, variant=Variant(colour="Black", size="L"))
     transitions.intake(OrderStore(workspace), order, at=NOW)
     request_run(workspace, receipt, job="photo-check", at=NOW)
 
@@ -560,7 +502,7 @@ def test_a_generate_run_that_saved_no_version_blocks_the_order(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     assert order.blocked_reason.detail == "The design run ended without saving a version."
@@ -637,8 +579,6 @@ def test_finish_is_refused_for_an_ended_run_and_without_a_summary(
 
     with pytest.raises(TurnEndRefusedError):
         finish(workspace, record.id, TurnEnd(summary=" "))
-    with pytest.raises(TurnEndRefusedError):
-        finish(workspace, record.id, TurnEnd(summary="ok", classification="approval"))
     finish(workspace, record.id, TurnEnd(summary="Too dark.", photo_problem="Too dark."))
     with pytest.raises(RunNotFinishableError):
         finish(workspace, record.id, TurnEnd(summary="Again."))
@@ -658,7 +598,7 @@ def test_a_photo_check_that_passed_the_photo_without_a_crop_blocks_the_order(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     assert (order.blocked_reason.cause, order.blocked_reason.resume) == (
@@ -705,7 +645,7 @@ def test_a_question_unanswered_for_four_hours_stops_the_run_and_blocks_the_order
 
     [record] = order_runs(workspace, RECEIPT)
     assert (record.state, record.thread_id) == ("timed_out", THREAD)
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert order.status == "blocked"
     assert order.blocked_reason is not None
     reason = order.blocked_reason
@@ -732,31 +672,6 @@ def test_a_question_the_seller_answered_is_not_stopped(
 
     assert [run.state for run in order_runs(workspace, RECEIPT)] == ["asking"]
     assert _status(workspace) == "photo_check"
-
-
-def test_an_unanswered_classify_run_warns_instead_of_blocking(
-    workspace: Workspace, started: list[DesignRuns]
-) -> None:
-    store = OrderStore(workspace)
-    wall = [NOW]
-    answers: dict[str, JobAnswer] = {
-        "photo-check": _photo_ok(workspace),
-        "generate": _saves_a_version(workspace),
-        "classify": lambda _run: turn_asking(),
-    }
-    queue = _queue(DesignAgent(workspace, answers, clock=lambda: wall[0]), wall=wall)
-    started.append(queue)
-    _waiting_on_the_buyer(workspace, queue)
-    request_classify(workspace, RECEIPT, messages=["m1"], notes="Can it be bigger?", at=NOW)
-    _run_until_idle(queue)
-
-    wall[0] = NOW + timedelta(hours=4)
-    queue.tick()
-
-    assert store.require(RECEIPT).status == "proof_sent"
-    warnings = [e.payload for e in store.events(RECEIPT) if e.kind == "warning"]
-    assert warnings[-1]["title"] == "Couldn't read the buyer's message"
-    assert "unanswered for 4 hours" in str(warnings[-1]["detail"])
 
 
 def test_the_queue_rewrites_a_run_only_under_its_order_s_lock(
@@ -865,7 +780,7 @@ def test_a_photo_check_ends_on_the_sentence_photo_crop_saved_with_its_log_lines(
 
     _run_until_idle(queue)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert (order.status, order.photo_problem) == ("needs_photo", sentence)
     assert _agent_runs(workspace)[0]["log"] == ["Two subjects found."]
 
@@ -910,3 +825,22 @@ def test_without_a_named_t3_project_the_thread_starts_in_the_workspace_s(
 
     [start] = agent.starts
     assert start[start.index("start") + 1] == str(workspace.root)
+
+
+def test_a_regular_order_beside_a_custom_one_is_never_tended(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    before = seed_regular_order(workspace, at=NOW)
+    agent = DesignAgent(
+        workspace,
+        {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace)},
+    )
+    queue = _queue(agent)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+    queue.retry_blocked()
+
+    assert _agent_runs(workspace)
+    assert_regular_order_untouched(workspace, before)

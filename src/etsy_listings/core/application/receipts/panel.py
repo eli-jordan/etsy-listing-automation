@@ -24,7 +24,7 @@ from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.model import CustomReading, FollowUpReading
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import Order, Status
+from etsy_listings.core.orders.model import CustomPart, Status
 from etsy_listings.core.orders.presentation import Group, present
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -55,7 +55,7 @@ class PanelReply(BaseModel):
 class Proof:
     """The version *Insert proof* attaches, with its mockup."""
 
-    order: Order
+    order: CustomPart
     version: str
 
 
@@ -80,11 +80,11 @@ def panel(
 ) -> Panel | None:
     """``requested`` is the kind a send button handed off. A follow-up kind shows the
     follow-up and a custom order's kind the custom order, whatever the phase, when the receipt
-    has that record. ``None`` when the workspace keeps no record of the receipt."""
+    has that record. ``None`` when the workspace has no order for the receipt."""
     found = load(workspace, receipt)
     if found is None:
         return None
-    if found.follow_up is not None and _shows_follow_up(found, requested):
+    if _shows_follow_up(found, requested):
         return _follow_up_panel(workspace, found, found.follow_up, requested, now)
     assert found.order is not None, "a receipt not shown by its follow-up has its custom order"
     return _custom_panel(
@@ -114,15 +114,19 @@ def _never_done(_: BuyerMessageKind) -> bool:
 
 def _custom_panel(
     workspace: Workspace,
-    order: Order,
+    order: CustomPart,
     conversation: Conversation,
     requested: BuyerMessageKind | None,
 ) -> Panel:
     """After the hand-off, a drafted reminder or printing notice not yet sent comes before the
     one the status suggests."""
-    log = OrderLog(OrderStore(workspace).events(order.receipt))
+    store = OrderStore(workspace)
+    log = OrderLog(store.events(order.receipt))
     settings = workspace.capture_settings().custom_designs
-    presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
+    shared = store.require(order.receipt)
+    presentation = present(
+        order, settings, shop_currency=workspace.defaults.etsy.currency, shared=shared
+    )
     primary = presentation.next.primary
     drafted = log.pending_draft(order.status, conversation)
     due = (drafted.drafted if drafted else None) or (primary.message if primary else None)
@@ -130,7 +134,12 @@ def _custom_panel(
     version = order.current_version if kind in PROOF_KINDS else None
     if kind in PROOF_KINDS and version is None:
         kind = None
-    text = order_messages.draft(workspace, order, kind, settings) if kind else None
+    name = shared.buyer_first_name
+    text = (
+        order_messages.draft(workspace, order, kind, settings, buyer_first_name=name)
+        if kind
+        else None
+    )
     message = PanelMessage(kind=kind, text=text) if kind and text is not None else None
     latest = buyer_replies.latest_reply(conversation)
     return Panel(

@@ -2,7 +2,7 @@
 run folder, and the owner's one T3 thread in ``thread.json`` beside them (technical
 design, *Orders › Where they live*, *Threads and turns*).
 
-An order's run is ``orders/<receipt>/runs/<receipt>-<n>/``; a samples run is
+An order's run is ``.state/orders/<receipt>/runs/<receipt>-<n>/``; a samples run is
 ``listings/<name>/samples/runs/samples-<name>-<n>/``. ``run.json`` is the run's state,
 which the queue is rebuilt from at start, and the caps the server enforces; the folder
 also holds the brief the agent was given and ``budget.json``, the skill's copy of the
@@ -269,6 +269,14 @@ def order_thread(workspace: Workspace, receipt: int) -> AgentThread | None:
     """The thread the order page links to: the saved one, else the one it will adopt."""
     folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
     return _read_thread(folder) or adopted_thread(order_runs(workspace, receipt))
+
+
+def save_order_thread(workspace: Workspace, receipt: int, thread: AgentThread) -> None:
+    """The order's one thread, started by a job with no run (a reply's reading turn) or
+    carried over by the orders migration; under the order's lock, which the caller holds."""
+    folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
+    write_json_atomic(folder / THREAD_FILE, thread.model_dump(mode="json"))
 
 
 def listing_thread(workspace: Workspace, listing: str) -> AgentThread | None:

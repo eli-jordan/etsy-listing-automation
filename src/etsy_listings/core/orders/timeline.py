@@ -1,6 +1,7 @@
 """How an order's log reads on the order page's timeline (interactions, *Timeline*): who did
 each thing, its title and detail, and the versions and photos it shows. The receipt's timeline
-(``core/application/receipts/timeline.py``) adds the conversation and the follow-up."""
+(``core/application/receipts/timeline.py``) adds the conversation. Every order has a log; a
+regular order's holds only the facts ``core/orders/facts.py`` writes (ADR-0070)."""
 
 from __future__ import annotations
 
@@ -19,13 +20,14 @@ from etsy_listings.core.orders.events import (
     Classification,
     Drafted,
     EventBody,
+    FollowUpFact,
     OrderPlaced,
     RunProgress,
     StatusChanged,
     Warned,
 )
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import Order
+from etsy_listings.core.orders.model import CustomPart
 
 Icon = Literal["buyer", "seller", "etsy", "app", "warning"]
 EntryKind = Literal[
@@ -40,11 +42,40 @@ class _Frozen(BaseModel):
 
 class BuyerReading(_Frozen):
     """How a buyer message reads now in the custom order's vocabulary: the seller's last
-    *Not right?*, else the classify run's reading."""
+    *Not right?*, else the reading turn's."""
 
     classification: Classification
     action: str | None
     """What the reading did to the order; ``None`` once the seller re-ran it."""
+
+
+class MessageKind(_Frozen):
+    """A kind a seller message may be tagged with, as the seller picks it."""
+
+    kind: str
+    """A message the app drafts, or ``own_words``."""
+    label: str
+
+
+PlacedBy = Literal["classifier", "ai", "seller"]
+
+
+class SellerTag(_Frozen):
+    """What the app took a seller message for, and the kinds *Not right?* offers instead."""
+
+    kind: str
+    label: str
+    by: PlacedBy
+    others: list[MessageKind]
+
+
+class AskingCard(_Frozen):
+    """*What was this message?* on the Next card: a seller message no T3 Code turn placed."""
+
+    message_id: str
+    text: str
+    kinds: list[MessageKind]
+    """One button each, the seller's own words last."""
 
 
 class EntryPhoto(_Frozen):
@@ -78,6 +109,8 @@ class TimelineEntry(_Frozen):
     reading: BuyerReading | None = None
     reply_reading: FollowUpReading | None = None
     """How a reply to the check-in reads: only a happy one leads to a review request."""
+    placed: SellerTag | None = None
+    """A seller message the classifier, a T3 Code turn or the seller placed."""
     hidden: bool = False
     """Status changes show in the head and silent changes nowhere; a finished run's progress
     lines fold into its summary."""
@@ -86,15 +119,19 @@ class TimelineEntry(_Frozen):
 _Draft = dict[str, object]
 
 
-def timeline(order: Order, log: OrderLog) -> list[TimelineEntry]:
-    """Every event, oldest first, as its entry."""
+def timeline(
+    order: CustomPart | None, log: OrderLog, *, buyer: str = "The buyer"
+) -> list[TimelineEntry]:
+    """Every event, oldest first, as its entry. ``order`` is the custom part, ``None`` for a
+    regular order; ``buyer`` names who placed the order and left the review."""
     ended = log.ended_runs()
+    deleted = order is not None and order.buyer_data_deleted_at is not None
     entries = []
     for logged in log:
         shown = _SHOWN.get(type(logged.body), _app)(logged.body)
-        shown |= _who(logged.body)
+        shown |= _who(logged.body, buyer)
         shown["hidden"] = _hidden(logged.body, ended)
-        if order.buyer_data_deleted_at is not None:
+        if deleted:
             shown |= {"versions": [], "photos": []}
         entries.append(
             TimelineEntry.model_validate(
@@ -104,7 +141,20 @@ def timeline(order: Order, log: OrderLog) -> list[TimelineEntry]:
     return entries
 
 
-def _who(body: EventBody) -> _Draft:
+_FACT_WHO: Final[dict[str, tuple[EntryKind, Icon]]] = {
+    "ordered": ("order", "etsy"),
+    "review": ("buyer_message", "buyer"),
+    "review_chosen": ("seller_message", "seller"),
+}
+"""Who a fact was, as the order page showed it: the buyer ordered and reviewed, the seller chose
+to ask early, and the app learned the rest."""
+
+
+def _who(body: EventBody, buyer: str) -> _Draft:
+    if isinstance(body, FollowUpFact):
+        kind, icon = _FACT_WHO.get(body.fact, ("status", "app"))
+        who = {"etsy": buyer, "buyer": buyer, "seller": "You"}.get(icon, "App")
+        return {"kind": kind, "who": who, "icon": icon}
     if isinstance(body, OrderPlaced):
         return {"who": "Etsy", "icon": "etsy"}
     return {"who": "App", "icon": "warning" if isinstance(body, Warned) else "app"}
@@ -186,6 +236,11 @@ def _attachment(body: EventBody) -> _Draft:
     return {"title": _text(body.note), "photos": photos}
 
 
+def _fact(body: EventBody) -> _Draft:
+    assert isinstance(body, FollowUpFact)
+    return {"title": body.title, "detail": body.detail}
+
+
 def _note(body: EventBody) -> _Draft:
     assert isinstance(body, AppNote)
     photos = [EntryPhoto(path=image.path, alt=image.alt) for image in body.images or []]
@@ -208,4 +263,5 @@ _SHOWN: Final[dict[type[EventBody], Callable[[EventBody], _Draft]]] = {
     Drafted: _drafted,
     AttachmentSaved: _attachment,
     AppNote: _note,
+    FollowUpFact: _fact,
 }

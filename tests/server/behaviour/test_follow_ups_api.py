@@ -11,20 +11,25 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from etsy_listings.core.application.custom_design_jobs import RECEIPTS_JOB, custom_design_jobs
+from etsy_listings.core.application.dependencies import ClientFactories
 from etsy_listings.core.application.follow_up_jobs import follow_up_jobs
+from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
 from etsy_listings.core.clients.etsy.models import MarketListing
 from etsy_listings.core.clients.etsy.receipts import Receipt, ReceiptShipment, Transaction
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.conversations import ConversationStore, Entry, FollowUpRead, Message
-from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, SentOrSkipped
-from etsy_listings.core.follow_ups.model import Item, Parcel, ReadingThread
-from etsy_listings.core.orders import OrderStore, Tracking, transitions
+from etsy_listings.core.follow_ups import FollowUp, ReplyTurn, SentOrSkipped
+from etsy_listings.core.follow_ups.model import Item
+from etsy_listings.core.orders import OrderStore, Parcel, transitions
+from etsy_listings.core.orders.runs import AgentThread, save_order_thread
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import set_etsy_shop_id
 from tests.support.clients import FakeClients
+from tests.support.follow_ups import FollowUps
 from tests.support.print_files import finishing_order, key_design
 
 ETSY_SHOP = 67961328
@@ -49,23 +54,29 @@ def fakes(market: FakeEtsyMarketClient) -> FakeClients:
     return FakeClients(etsy_market=market)
 
 
+def _order_jobs(workspace: Workspace, clients: ClientFactories) -> tuple[TimedJob, ...]:
+    """The receipts job, which takes every order in (ADR-0070), and the follow-ups' jobs."""
+    receipts = [job for job in custom_design_jobs(workspace, clients) if job.name == RECEIPTS_JOB]
+    return (*receipts, *follow_up_jobs(workspace, clients))
+
+
 @pytest.fixture
 def client(workspace: Workspace, fakes: FakeClients, tmp_path: Path) -> TestClient:
     folder = tmp_path / "chrome"
     folder.mkdir()
     (folder / "build.json").write_bytes(json.dumps({"version": BUILD}).encode())
     app = create_app(
-        workspace, clients=fakes.factories(), extension_dir=folder, timed_jobs=follow_up_jobs
+        workspace, clients=fakes.factories(), extension_dir=folder, timed_jobs=_order_jobs
     )
     return TestClient(app, headers={"X-Extension-Version": BUILD})
 
 
 @pytest.fixture
-def store(workspace: Workspace) -> FollowUpStore:
-    return FollowUpStore(workspace)
+def store(workspace: Workspace) -> FollowUps:
+    return FollowUps(workspace)
 
 
-def _shipped(store: FollowUpStore, receipt: int = RECEIPT, **fields: object) -> FollowUp:
+def _shipped(store: FollowUps, receipt: int = RECEIPT, **fields: object) -> FollowUp:
     found = FollowUp(
         receipt=receipt,
         ordered_at=NOW - timedelta(days=3),
@@ -77,7 +88,7 @@ def _shipped(store: FollowUpStore, receipt: int = RECEIPT, **fields: object) -> 
     return found
 
 
-def _checked_in(store: FollowUpStore, *replies: list[Entry], receipt: int = RECEIPT) -> FollowUp:
+def _checked_in(store: FollowUps, *replies: list[Entry], receipt: int = RECEIPT) -> FollowUp:
     for said in replies:
         ConversationStore(store.workspace).append(receipt, *said)
     return _shipped(
@@ -123,7 +134,7 @@ def _stage(row: dict, name: str) -> tuple[str, str | None, datetime | None]:
 
 
 def test_a_regular_row_carries_its_stages_with_what_happened_and_when(
-    client: TestClient, store: FollowUpStore
+    client: TestClient, store: FollowUps
 ) -> None:
     shipped = _shipped(store, parcels=[Parcel(number="1Z9", carrier="UPS")])
 
@@ -142,7 +153,7 @@ def test_a_regular_row_carries_its_stages_with_what_happened_and_when(
 
 
 def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
-    client: TestClient, store: FollowUpStore
+    client: TestClient, store: FollowUps
 ) -> None:
     _shipped(store)
     _shipped(store, RECEIPT + 1, delivered_at=NOW - timedelta(days=2))
@@ -185,7 +196,7 @@ def test_regular_orders_list_with_the_message_due_and_count_as_needing_you(
 
 
 def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
-    client: TestClient, store: FollowUpStore, workspace: Workspace
+    client: TestClient, store: FollowUps, workspace: Workspace
 ) -> None:
     orders = OrderStore(workspace)
     finishing_order(orders, RECEIPT, key_design())
@@ -193,8 +204,8 @@ def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
     _shipped(store)
     before = _listed(client)[RECEIPT]
     page_before = client.get(f"/api/orders/{RECEIPT}").json()
-    tracking = Tracking(carrier="USPS", number="9400")
-    transitions.shipment(orders, RECEIPT, tracking=tracking, at=NOW)
+    tracking = Parcel(carrier="USPS", number="9400")
+    transitions.shipment(orders, RECEIPT, parcel=tracking, at=NOW)
     after = _listed(client)[RECEIPT]
     page_after = client.get(f"/api/orders/{RECEIPT}").json()
 
@@ -230,7 +241,7 @@ def test_a_custom_order_lists_by_its_follow_ups_once_it_ships(
     ],
 )
 def test_saved_order_titles_show_as_plain_text(
-    client: TestClient, store: FollowUpStore, etsy_title: str, title: str
+    client: TestClient, store: FollowUps, etsy_title: str, title: str
 ) -> None:
     _shipped(store, items=[Item(transaction_id=1, title=f"{etsy_title}, Gift")])
 
@@ -241,7 +252,7 @@ def test_saved_order_titles_show_as_plain_text(
 
 
 def test_the_order_page_gets_the_follow_up_with_its_timeline(
-    client: TestClient, store: FollowUpStore
+    client: TestClient, store: FollowUps
 ) -> None:
     _checked_in(store, _reply("unhappy"))
 
@@ -260,6 +271,7 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
         "Review request",
     ]
     assert [e["title"] for e in shown["entries"]] == ["Ordered", "Delivered", "Shipped", None]
+    assert shown["logged"] == 3, "the order page's event stream picks up after its facts"
     reply = shown["entries"][-1]
     assert (reply["id"], reply["who"], reply["message"], reply["reply_reading"]) == (
         "m1",
@@ -322,7 +334,7 @@ def test_a_server_without_the_order_jobs_cannot_sync(workspace: Workspace) -> No
 
 
 def test_sync_backfills_listing_images_for_existing_orders(
-    client: TestClient, store: FollowUpStore, market: FakeEtsyMarketClient
+    client: TestClient, store: FollowUps, market: FakeEtsyMarketClient
 ) -> None:
     image = "https://i.etsystatic.com/il_570xN.123.jpg"
     market.seed_listing(MarketListing(listing_id=555, shop_id=ETSY_SHOP, image_url=image))
@@ -342,7 +354,7 @@ def test_sync_backfills_listing_images_for_existing_orders(
     assert _listed(client)[RECEIPT]["listing_image_url"] == image
 
 
-def test_skipping_and_undoing(client: TestClient, store: FollowUpStore) -> None:
+def test_skipping_and_undoing(client: TestClient, store: FollowUps) -> None:
     _shipped(store)
 
     skipped = client.post(f"/api/follow-ups/{RECEIPT}/skip", json={"kind": "shipped"})
@@ -354,7 +366,7 @@ def test_skipping_and_undoing(client: TestClient, store: FollowUpStore) -> None:
     assert _row(client)["due"] == "shipped"
 
 
-def test_marking_sent_by_hand(client: TestClient, store: FollowUpStore) -> None:
+def test_marking_sent_by_hand(client: TestClient, store: FollowUps) -> None:
     _shipped(store)
 
     client.post(f"/api/follow-ups/{RECEIPT}/sent", json={"kind": "shipped"})
@@ -371,7 +383,7 @@ def test_marking_sent_by_hand(client: TestClient, store: FollowUpStore) -> None:
 
 
 def test_the_sellers_reading_queues_the_review_request(
-    client: TestClient, store: FollowUpStore
+    client: TestClient, store: FollowUps
 ) -> None:
     _checked_in(store, _reply("unclear"))
 
@@ -383,7 +395,7 @@ def test_the_sellers_reading_queues_the_review_request(
 
 
 def test_the_seller_can_prepare_a_review_request_while_waiting(
-    client: TestClient, store: FollowUpStore
+    client: TestClient, store: FollowUps
 ) -> None:
     _checked_in(store)
     route = f"/api/follow-ups/{RECEIPT}/prepare-review-request"
@@ -408,11 +420,11 @@ def test_the_seller_can_prepare_a_review_request_while_waiting(
 
 
 def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
-    client: TestClient, store: FollowUpStore
+    client: TestClient, store: FollowUps
 ) -> None:
-    checked_in = _checked_in(store, _reply())
-    thread = ReadingThread(thread_id="t-1", link="http://t3/t-1")
-    store.save(checked_in.model_copy(update={"thread": thread}))
+    _checked_in(store, _reply())
+    thread = AgentThread(thread_id="t-1", link="http://t3/t-1")
+    save_order_thread(store.workspace, RECEIPT, thread)
 
     read = client.post(
         f"/api/follow-ups/{RECEIPT}/agent-reading",
@@ -429,7 +441,7 @@ def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
     assert missing.status_code == 404
 
 
-def test_refusals_and_unknown_orders(client: TestClient, store: FollowUpStore) -> None:
+def test_refusals_and_unknown_orders(client: TestClient, store: FollowUps) -> None:
     _shipped(store)
 
     reading = client.post(f"/api/follow-ups/{RECEIPT}/reading", json={"reading": "happy"})
@@ -530,9 +542,7 @@ def test_the_send_switches_and_the_delay_are_saved_through_settings(client: Test
 # The extension, on a followed-up order
 
 
-def test_the_panel_offers_the_handed_off_follow_up(
-    client: TestClient, store: FollowUpStore
-) -> None:
+def test_the_panel_offers_the_handed_off_follow_up(client: TestClient, store: FollowUps) -> None:
     _shipped(store)
 
     shown = client.get(f"/api/extension/orders/{RECEIPT}", params={"message": "shipped"}).json()
@@ -562,7 +572,7 @@ def test_a_receipt_neither_custom_nor_followed_is_404(client: TestClient) -> Non
 
 
 def test_a_reply_captured_on_a_stock_order_is_recorded(
-    client: TestClient, store: FollowUpStore
+    client: TestClient, store: FollowUps
 ) -> None:
     _checked_in(store)
     message = {"id": "m9", "sender": "buyer", "text": "It's great", "at": NOW.isoformat()}
@@ -578,13 +588,14 @@ def test_a_reply_captured_on_a_stock_order_is_recorded(
     assert store.require(RECEIPT).conversation_id == 1489203317
 
 
-def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: FollowUpStore) -> None:
+def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: FollowUps) -> None:
     _shipped(store)
+    inserted = client.get(f"/api/extension/orders/{RECEIPT}?message=shipped").json()["message"]
     body = {
         "receipt": RECEIPT,
         "message_id": "e1",
         "kind": "shipped",
-        "text": "Hi Sam",
+        "text": inserted["text"],
         "at": NOW.isoformat(),
     }
 
@@ -593,12 +604,12 @@ def test_a_follow_up_sent_on_etsy_is_marked_sent(client: TestClient, store: Foll
     assert sent.json() == {"status": None, "proof": None, "duplicate": False}
     assert store.require(RECEIPT).message("shipped") == SentOrSkipped(sent_at=NOW, message_id="e1")
     said = ConversationStore(store.workspace).load(RECEIPT)
-    assert [(m.message_id, m.text) for m in said.messages()] == [("e1", "Hi Sam")]
-    assert [(s.kind, s.message_id) for s in said.sends()] == [("shipped", "e1")]
+    assert [(m.message_id, m.text) for m in said.messages()] == [("e1", inserted["text"])]
+    assert [(s.kind, s.message_id, s.how) for s in said.sends()] == [("shipped", "e1", "extension")]
 
 
 def test_the_popup_lists_follow_ups_with_the_message_to_hand_off(
-    client: TestClient, store: FollowUpStore
+    client: TestClient, store: FollowUps
 ) -> None:
     _shipped(store)
 
@@ -615,12 +626,12 @@ def test_the_popup_lists_follow_ups_with_the_message_to_hand_off(
 
 
 def test_a_reply_to_a_shipped_custom_orders_check_in_is_read_by_its_follow_up(
-    client: TestClient, store: FollowUpStore, workspace: Workspace
+    client: TestClient, store: FollowUps, workspace: Workspace
 ) -> None:
     orders = OrderStore(workspace)
     finishing_order(orders, RECEIPT, key_design())
     transitions.printify_status(orders, RECEIPT, status="on_hold", printify_order_id="p1", at=NOW)
-    transitions.shipment(orders, RECEIPT, tracking=Tracking(carrier="USPS", number="9400"), at=NOW)
+    transitions.shipment(orders, RECEIPT, parcel=Parcel(carrier="USPS", number="9400"), at=NOW)
     _shipped(
         store,
         delivered_at=NOW - timedelta(days=2),

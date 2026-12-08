@@ -1,6 +1,6 @@
 """Buyer replies to the delivered check-in, taken from the extension's captures once the receipt's
 conversation holds them. The ``follow_up_replies`` job then has them read in T3 Code
-(``reading_turns``)."""
+(``receipts/readings``)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Final
 
 from etsy_listings.core.conversations.model import Message, ThreadOrder
 from etsy_listings.core.follow_ups.model import FollowUp, ReplyTurn
-from etsy_listings.core.follow_ups.store import FollowUpStore
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -32,21 +32,24 @@ def capture_replies(
     """The buyer messages the follow-up points at as replies to its check-in, from ``messages``
     as the conversation recorded them, and the conversation they came from remembered; ``None``
     when the app doesn't follow this receipt up."""
-    store = FollowUpStore(workspace)
+    store = OrderStore(workspace)
     with store.lock(receipt):
-        found = store.load(receipt)
-        if found is None:
+        order = store.load(receipt)
+        if order is None:
             return None
+        found = FollowUp.of(order)
         update: dict[str, object] = {}
         if conversation_id is not None and conversation_id != found.conversation_id:
             update["conversation_id"] = conversation_id
+        before = found.turns("follow_up")
         kept, new = _replies(found, messages, observation)
-        if kept != found.replies or new:
-            update["replies"] = [*kept, *(ReplyTurn(message_id=m) for m in new)]
-        if found.replies and found.replies[-1] not in kept:
+        if kept != before or new:
+            custom = found.turns("custom")
+            update["replies"] = [*custom, *kept, *(ReplyTurn(message_id=m) for m in new)]
+        if before and before[-1] not in kept:
             update["handled_at"] = None
         if update:
-            store.save(found.model_copy(update=update))
+            store.save(found.model_copy(update=update).onto(order))
         return new
 
 
@@ -55,9 +58,11 @@ def _replies(
 ) -> tuple[list[ReplyTurn], list[str]]:
     sent = f.message("delivered").sent_at
     if sent is None:
-        return f.replies, []
+        return f.turns("follow_up"), []
     before_check_in = _before_check_in(f, observation)
-    kept = [reply for reply in f.replies if reply.message_id not in (before_check_in or ())]
+    kept = [
+        reply for reply in f.turns("follow_up") if reply.message_id not in (before_check_in or ())
+    ]
     known = {reply.message_id for reply in kept}
     new = [
         m.message_id

@@ -1,5 +1,5 @@
-"""What each line of ``conversations/<receipt>.jsonl`` says: one typed entry a line, each carrying
-the schema it was written in (ADR-0069)."""
+"""What each line of ``.state/conversations/<receipt>.jsonl`` says: one typed entry a line, each
+carrying the schema it was written in (ADR-0069)."""
 
 from __future__ import annotations
 
@@ -26,9 +26,10 @@ Vocabulary = Literal["custom", "follow_up"]
 
 Sender = Literal["buyer", "seller"]
 ReadBy = Literal["ai", "seller"]
-SentHow = Literal["extension", "marked"]
-"""How the app learned of a send: the extension saw the seller press Send, or the seller
-marked it sent by hand."""
+SentHow = Literal["extension", "marked", "recognised", "ai", "seller"]
+"""How the app learned of a send: the extension saw the seller press Send and the panel's kind
+held, the seller marked it sent by hand, the classifier gave the message its kind from its
+words (``receipts.sent``), a T3 Code turn named it, or the seller said what it was."""
 
 SentKind = BuyerMessageKind | FollowUpKind
 """The message the app drafted: a custom order's, or a follow-up any order gets."""
@@ -85,9 +86,11 @@ class Sent(_Entry):
     """The message as drafted, for a send marked by hand; Etsy's words are its message's."""
     how: SentHow
     proof: int | None = None
-    """``n`` of the ``orders/<receipt>/proofs/<n>/`` a sent proof recorded."""
+    """``n`` of the ``.state/orders/<receipt>/proofs/<n>/`` a sent proof recorded."""
     versions: list[str] = []
     """The custom order's versions the message carried."""
+    replaces: str | None = None
+    """The send this one corrects: the seller re-tagged the message (*Not right?*)."""
 
 
 class _Read(_Entry):
@@ -100,7 +103,7 @@ class _Read(_Entry):
 
 
 class CustomRead(_Read):
-    """A custom order's reading: the classify run's, or the seller's *Not right?*."""
+    """A custom order's reading: a reading turn's, or the seller's *Not right?*."""
 
     vocabulary: Literal["custom"] = "custom"
     value: CustomReading

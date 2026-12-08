@@ -88,6 +88,15 @@ def _segment(name: str) -> str:
     return name
 
 
+def _entries(parent: Path, *, directories: bool) -> list[str]:
+    """The names of ``parent``'s folders, or the stems of its ``.json`` files."""
+    if not parent.is_dir():
+        return []
+    if directories:
+        return sorted(p.name for p in parent.iterdir() if p.is_dir())
+    return sorted(p.stem for p in parent.glob("*.json") if p.is_file())
+
+
 def _placement_segment(placement_id: str) -> str:
     return TypeAdapter(PlacementId).validate_python(placement_id)
 
@@ -152,6 +161,9 @@ def _without_extended_length_prefix(path: Path) -> Path:
 
 
 _SCENE_STEM = "scene"
+ORDER_DESIGN_REF = "orders"
+"""How a mockup design ref names an order's picture, ``orders/<receipt>/<path>``. A name, not
+the folder: orders live under ``.state/`` since 2026-12-08."""
 """The fixed filename a ``multiple``/``single``-kind template's one photo
 takes. Named once because two accessors turn on it: the scene image itself,
 and :meth:`Workspace.template_photos`, which is everything *but* it."""
@@ -354,7 +366,8 @@ class Workspace:
     def resolve_frozen_template_ref(self, ref: str, *, frozen_dir: Path) -> Path:
         return self._resolve_owned_ref(ref, frozen_dir, layout.TEMPLATE_FILE)
 
-    # Batch creation's cache records: ids come from URLs, so each one is a `_segment`.
+    # Batch creation's staging sessions (cache) and batches (state): ids come from URLs, so each
+    # one is a `_segment`.
 
     def staging_ids(self) -> list[str]:
         return self._cache_entries(layout.STAGING_DIR, directories=True)
@@ -374,14 +387,17 @@ class Workspace:
     def staging_template_dir(self, session: str) -> Path:
         return self.staging_dir(session) / layout.FROZEN_TEMPLATE_DIR
 
+    def batches_dir(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.BATCHES_DIR
+
     def batch_ids(self) -> list[str]:
-        return self._cache_entries(layout.BATCHES_DIR, directories=False)
+        return _entries(self.batches_dir(), directories=False)
 
     def batch_file(self, batch: str) -> Path:
-        return self.cache(layout.BATCHES_DIR, f"{_segment(batch)}.json")
+        return self.batches_dir() / f"{_segment(batch)}.json"
 
     def batch_dir(self, batch: str) -> Path:
-        return self.cache(layout.BATCHES_DIR, _segment(batch))
+        return self.batches_dir() / _segment(batch)
 
     def batch_template_dir(self, batch: str) -> Path:
         return self.batch_dir(batch) / layout.FROZEN_TEMPLATE_DIR
@@ -389,10 +405,10 @@ class Workspace:
     def batch_upload_file(self, batch: str, sha256: str) -> Path:
         return self.batch_dir(batch) / layout.STAGING_UPLOADS_DIR / f"{_segment(sha256)}.png"
 
-    # Custom orders (ADR-0063): workspace data, one folder per Etsy receipt id.
+    # Orders (ADR-0063, ADR-0070): the app's records, one folder per Etsy receipt id.
 
     def orders_dir(self) -> Path:
-        return self.root / layout.ORDERS_DIR
+        return self.root / layout.STATE_DIR / layout.ORDERS_DIR
 
     def order_dir(self, receipt: int) -> Path:
         return self.orders_dir() / str(receipt)
@@ -415,12 +431,13 @@ class Workspace:
         return self._media_file_in(directory, path)
 
     def mockup_design(self, ref: str) -> Path:
-        """A design a mockup preview prints, named from the workspace root: a picture of an
-        order (:meth:`order_image`) or an image among a listing's files, where its samples
-        live (:meth:`listing_media_file`). A missing file is the caller's 404."""
+        """A design a mockup preview prints: a picture of an order, ``orders/<receipt>/<path>``
+        (:meth:`order_image`), or an image among a listing's files, named from the workspace
+        root, where its samples live (:meth:`listing_media_file`). A missing file is the
+        caller's 404."""
         owner, _, rest = ref.partition("/")
         name, _, path = rest.partition("/")
-        if owner == layout.ORDERS_DIR and name.isdigit():
+        if owner == ORDER_DESIGN_REF and name.isdigit():
             found = self.order_image(int(name), path)
         elif owner == layout.LISTINGS_DIR:
             found = self.listing_media_file(name, path)
@@ -436,35 +453,14 @@ class Workspace:
             return []
         return sorted(int(p.name) for p in parent.iterdir() if p.is_dir() and p.name.isdigit())
 
-    def follow_ups_dir(self) -> Path:
-        return self.root / layout.FOLLOW_UPS_DIR
-
-    def follow_up_file(self, receipt: int | str) -> Path:
-        return self.follow_ups_dir() / f"{_segment(str(receipt))}.json"
-
     def conversations_dir(self) -> Path:
-        return self.root / layout.CONVERSATIONS_DIR
+        return self.root / layout.STATE_DIR / layout.CONVERSATIONS_DIR
 
     def conversation_file(self, receipt: int | str) -> Path:
         return self.conversations_dir() / f"{_segment(str(receipt))}.jsonl"
 
     def migrations_dir(self) -> Path:
         return self.root / layout.STATE_DIR / layout.MIGRATIONS_DIR
-
-    def conversation_migration_copies(self, receipt: int) -> list[tuple[Path, Path]]:
-        originals = (
-            self.order_events_file(receipt),
-            self.follow_up_file(receipt),
-            self.conversation_file(receipt),
-        )
-        folders = sorted(self.migrations_dir().glob("conversations-*"))
-        return [
-            (source, copy)
-            for source in originals
-            for folder in folders
-            if (copy := folder / source.relative_to(self.root)).is_file()
-            and copy.resolve().is_relative_to(self.migrations_dir())
-        ]
 
     def follow_ups_sync_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.FOLLOW_UPS_SYNC_FILE
@@ -474,6 +470,9 @@ class Workspace:
 
     def receipts_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.RECEIPTS_FILE
+
+    def old_receipts_file(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.OLD_RECEIPTS_FILE
 
     def intake_health_file(self) -> Path:
         return self.root / layout.STATE_DIR / layout.INTAKE_HEALTH_FILE
@@ -485,12 +484,7 @@ class Workspace:
         return self.root / layout.STATE_DIR / layout.BACKUP_REWRITES_FILE
 
     def _cache_entries(self, directory: str, *, directories: bool) -> list[str]:
-        parent = self.cache(directory)
-        if not parent.is_dir():
-            return []
-        if directories:
-            return sorted(p.name for p in parent.iterdir() if p.is_dir())
-        return sorted(p.stem for p in parent.glob("*.json") if p.is_file())
+        return _entries(self.cache(directory), directories=directories)
 
     def preparation_jobs(self) -> list[str]:
         return self._cache_entries("preparation/jobs", directories=False)
@@ -904,8 +898,11 @@ class Workspace:
             layout.MARKET_DIR, layout.MARKET_SNAPSHOTS_DIR, f"{_segment(listing)}.json"
         )
 
+    def proposals_dir(self) -> Path:
+        return self.root / layout.STATE_DIR / layout.PROPOSALS_DIR
+
     def proposal_file(self, listing: str) -> Path:
-        return self.cache(layout.PROPOSALS_DIR, f"{_segment(listing)}.json")
+        return self.proposals_dir() / f"{_segment(listing)}.json"
 
     def preview_dir(self, listing: str) -> Path:
         return self.cache(layout.PREVIEWS_DIR, _segment(listing))

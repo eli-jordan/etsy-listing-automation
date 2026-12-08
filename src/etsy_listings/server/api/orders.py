@@ -23,6 +23,7 @@ from etsy_listings.core.application.orders import (
     proofs,
     seller_actions,
 )
+from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import Phase, Receipt
 from etsy_listings.core.application.receipts.stages import (
@@ -31,7 +32,7 @@ from etsy_listings.core.application.receipts.stages import (
     custom_stages,
     follow_up_stages,
 )
-from etsy_listings.core.application.receipts.timeline import receipt_timeline
+from etsy_listings.core.application.receipts.timeline import asking_card, receipt_timeline
 from etsy_listings.core.application.style_references import style_reference_file
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.config.custom_listing import (
@@ -43,10 +44,12 @@ from etsy_listings.core.config.custom_listing import (
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import (
+    CustomPart,
     Event,
-    Order,
     OrderMockup,
     OrderStore,
+    Parcel,
+    ReceiptFields,
     Status,
     new_event,
     transitions,
@@ -64,15 +67,18 @@ from etsy_listings.core.orders.runs import (
     order_thread,
     receipt_of,
 )
-from etsy_listings.core.orders.timeline import TimelineEntry
+from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.media_files import serve_file
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
+    MessageKindRequest,
     PickVersionRequest,
+    ReadingRequest,
     ReclassifyRequest,
+    RecordedReading,
     StartRunRequest,
 )
 from etsy_listings.server.api.sse import event_stream
@@ -145,11 +151,28 @@ class DesignEditorFacts(BaseModel):
     """Whether ``/style-reference`` serves the listing's reference image."""
 
 
+class OrderView(CustomPart):
+    """The custom part with the order's own fields the page shows (plan P2): the buyer, the
+    dates, Printify's order and the parcels."""
+
+    ordered_at: datetime
+    buyer_first_name: str | None = None
+    ship_by: datetime | None = None
+    printify_order_id: str | None = None
+    printify_order_label: str | None = None
+    parcels: list[Parcel]
+
+    @classmethod
+    def of(cls, custom: CustomPart, order: ReceiptFields) -> OrderView:
+        shared = order.model_dump(include=set(cls.model_fields) - set(CustomPart.model_fields))
+        return cls.model_validate({**custom.model_dump(), **shared})
+
+
 class OrderPage(BaseModel):
     """The order page: the snapshot with its versions, how its status reads, the timeline
     (oldest first) and the order's design runs (oldest first)."""
 
-    order: Order
+    order: OrderView
     conversation_id: int | None = None
     """The buyer's Etsy conversation, once the extension has read it."""
     questions: list[OrderQuestion]
@@ -176,6 +199,8 @@ class OrderPage(BaseModel):
     thread: AgentThread | None
     """The order's one T3 thread, which **Open agent session** links to once it exists."""
     editor: DesignEditorFacts
+    asking: AskingCard | None = None
+    """A message the seller sent that no T3 Code turn could place."""
 
 
 class OrderStreamEvent(Event):
@@ -192,7 +217,8 @@ class OrderStreamEvent(Event):
 class OrderEventLog:
     """``events.jsonl`` as the blocking log ``sse.event_stream`` reads. Events are only
     appended and a torn last line is never counted, so a position names one event for good.
-    The log is done once the order is closed or cancelled; nothing it shows happens after.
+    Every order has a log (ADR-0070): a custom order's is done once it is closed or cancelled,
+    a regular order's once it is cancelled; nothing it shows happens after.
 
     The receipt's conversation grows beside it: each time it does, a silent ``changed`` frame
     carrying the log's position tells the page to reload, and a reconnect reloads anyway."""
@@ -213,12 +239,18 @@ class OrderEventLog:
         changed = new_event(Changed(what="conversation"), datetime.now(UTC))
         return [OrderStreamEvent(seq=after, **changed.model_dump())]
 
+    def _done(self) -> bool:
+        order = self._store.require(self._receipt)
+        if order.custom is None:
+            return order.cancelled_at is not None
+        return order.custom.status in _STREAM_ENDS
+
     def wait_for_events(
         self, after: int, /, *, timeout: float
     ) -> tuple[list[OrderStreamEvent], bool]:
         end = time.monotonic() + timeout
         while True:
-            done = self._store.require(self._receipt).status in _STREAM_ENDS
+            done = self._done()
             events = self._store.events(self._receipt)[after:]
             grew = [] if events else self._conversation_grew(after)
             if events or grew or done or time.monotonic() >= end:
@@ -284,10 +316,54 @@ def reclassify_message(
     """*Not right?* on a buyer message: re-runs the transition, not the agent. Once the order
     has moved past the reply, only the reading is corrected and the order stays."""
     workspace = app_state.workspace(request)
-    reading = buyer_replies.SellerReading(message=message, classification=body.classification)
-    runs = design_runs.QueuedReplyRuns(workspace)
-    buyer_replies.apply_reading(workspace, receipt, reading, runs, at=_now())
+    value = body.classification
+    readings.read_as_seller(workspace, receipt, "custom", value, message=message, at=_now())
     return _page(OrderStore(workspace), receipt)
+
+
+@router.post(
+    "/{receipt}/messages/{message}/kind",
+    status_code=204,
+    responses=refusals(
+        {
+            404: "No such order, or no seller message with that id",
+            422: "A kind the message couldn't be",
+        }
+    ),
+)
+def set_message_kind(
+    request: Request, receipt: int, message: str, body: MessageKindRequest
+) -> None:
+    """*What was this message?* or *Not right?* on a seller message, for any order: applied as
+    any send. A re-tag makes a follow-up the message marked sent due again; a custom message's
+    move stays and the timeline says so (ADR-0070)."""
+    workspace = app_state.workspace(request)
+    readings.read_as_seller(workspace, receipt, "sent", body.kind, message=message, at=_now())
+
+
+@router.post(
+    "/{receipt}/messages/{message}/reading",
+    responses=refusals(
+        {
+            404: "No such order, or no reply being read with that message id",
+            422: "Read already, or a value outside the reply's vocabulary",
+        }
+    ),
+)
+def record_reading(
+    request: Request, receipt: int, message: str, body: ReadingRequest
+) -> RecordedReading:
+    """``etsy-listings design reading``: a T3 Code turn's reading of the reply it named, in the
+    vocabulary the order's phase gave the reply (ADR-0070)."""
+    vocabulary = readings.record_reading(
+        app_state.workspace(request),
+        receipt,
+        message=message,
+        value=body.value,
+        note=body.note,
+        at=_now(),
+    )
+    return RecordedReading(vocabulary=vocabulary, value=body.value)
 
 
 @router.post(
@@ -405,7 +481,8 @@ def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
 def stream_events(request: Request, receipt: int) -> StreamingResponse:
     """``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
     as it is appended (status changes, agent runs, messages), until the order is closed or
-    cancelled (technical design, *UI › Live updates*)."""
+    cancelled (technical design, *UI › Live updates*). A regular order's log holds its facts,
+    so its page hears them too (ADR-0070)."""
     store = OrderStore(app_state.workspace(request))
     store.require(receipt)
     return event_stream(request, OrderEventLog(store, receipt), lambda event: event.seq)
@@ -443,7 +520,7 @@ def order_image_thumbnail(request: Request, receipt: int, path: str) -> Response
 def style_reference(request: Request, receipt: int) -> FileResponse:
     """The listing's style reference, which the Design editor shows beside the buyer's photo."""
     workspace = app_state.workspace(request)
-    listing = OrderStore(workspace).require(receipt).listing
+    listing = OrderStore(workspace).require_custom(receipt).listing
     found = style_reference_file(workspace, listing, _custom_listing(workspace, listing))
     if found is None:
         raise HTTPException(status_code=404, detail=f"order {receipt}'s listing has no reference")
@@ -469,15 +546,20 @@ def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
 
 
 def _page(store: OrderStore, receipt: int) -> OrderPage:
-    order = store.require(receipt)
+    order = store.require_custom(receipt)
     workspace = store.workspace
     found = receipts.load(workspace, receipt)
     assert found is not None, "an order's receipt has its custom order"
     settings = workspace.capture_settings().custom_designs
     custom = _custom_listing(workspace, order.listing)
-    presentation = present(order, settings, shop_currency=workspace.defaults.etsy.currency)
+    presentation = present(
+        order,
+        settings,
+        shop_currency=workspace.defaults.etsy.currency,
+        shared=found.follow_up,
+    )
     return OrderPage(
-        order=order,
+        order=OrderView.of(order, found.follow_up),
         conversation_id=found.conversation_id,
         questions=[
             OrderQuestion(id=q.id, type=q.type, label=q.label)
@@ -494,14 +576,15 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
         runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
         thread=order_thread(workspace, receipt),
         editor=_editor(workspace, order, custom, settings),
+        asking=asking_card(found),
     )
 
 
 def _stages(
-    workspace: Workspace, found: Receipt, order: Order, presentation: Presentation
+    workspace: Workspace, found: Receipt, order: CustomPart, presentation: Presentation
 ) -> list[Stage]:
-    own = custom_stages(order, presentation)
-    if found.phase != "follow_ups" or found.follow_up is None:
+    own = custom_stages(order, presentation, found.follow_up)
+    if found.phase != "follow_ups":
         return own
     settings = workspace.capture_settings().follow_ups
     shown = view(workspace, found.follow_up, found.conversation, settings, _now())
@@ -510,7 +593,7 @@ def _stages(
 
 def _editor(
     workspace: Workspace,
-    order: Order,
+    order: CustomPart,
     custom: CustomListing | None,
     settings: CustomDesignsSettings,
 ) -> DesignEditorFacts:

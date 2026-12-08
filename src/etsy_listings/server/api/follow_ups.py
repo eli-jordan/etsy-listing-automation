@@ -14,15 +14,19 @@ from pydantic import BaseModel
 from etsy_listings.core.application import message_files
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.messages import draft, preview, product_name
-from etsy_listings.core.application.follow_ups.reading_turns import record_reading
 from etsy_listings.core.application.follow_ups.sync import sync_state
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
 from etsy_listings.core.application.follow_ups.views import FollowUpView, view
 from etsy_listings.core.application.message_files import MessageFile
+from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.application.receipts.stages import Stage, follow_up_stages
-from etsy_listings.core.application.receipts.timeline import receipt_timeline, reply_thread_link
+from etsy_listings.core.application.receipts.timeline import (
+    asking_card,
+    order_thread_link,
+    receipt_timeline,
+)
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
     FOLLOW_UP_PLACEHOLDERS,
@@ -30,7 +34,7 @@ from etsy_listings.core.config.follow_ups import (
     FollowUpKind,
 )
 from etsy_listings.core.conversations.model import ReadBy
-from etsy_listings.core.follow_ups.model import Reading
+from etsy_listings.core.follow_ups.model import FollowUp, Reading
 from etsy_listings.core.follow_ups.progress import (
     Group,
     ReplyAction,
@@ -38,9 +42,9 @@ from etsy_listings.core.follow_ups.progress import (
     StepSkip,
     StepState,
 )
-from etsy_listings.core.follow_ups.store import FollowUpNotFoundError, FollowUpStore
 from etsy_listings.core.orders.presentation import Tone
-from etsy_listings.core.orders.timeline import TimelineEntry
+from etsy_listings.core.orders.store import OrderNotFoundError, OrderStore
+from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.message_previews import MessagePreview, message_preview
@@ -133,10 +137,14 @@ class FollowUpRow(BaseModel):
     stages: list[Stage]
     """A regular order's stepper: ordered to the review."""
     entries: list[TimelineEntry]
-    """The receipt's timeline, oldest first: what the follow-up knows happened and the
+    """The receipt's timeline, oldest first: what the order's log says happened and the
     conversation, each message once."""
     thread_link: str | None
-    """The T3 Code thread its replies are read in, once one is."""
+    """The order's one T3 Code thread, once a reply to the check-in is read there."""
+    logged: int
+    """Lines in the order's log: where the order page's event stream picks up (ADR-0070)."""
+    asking: AskingCard | None = None
+    """A message the seller sent that no T3 Code turn could place."""
 
 
 class FollowUpKindBody(BaseModel):
@@ -287,7 +295,7 @@ def mark_sent(request: Request, receipt: int, body: FollowUpKindBody) -> FollowU
     """**Mark as sent**: the seller sent it some other way than through the extension. The
     timeline keeps the message as drafted now, until the extension reads it on Etsy."""
     workspace = app_state.workspace(request)
-    f = FollowUpStore(workspace).require(receipt)
+    f = FollowUp.of(OrderStore(workspace).require(receipt))
     text = draft(workspace, f, body.kind, workspace.capture_settings().follow_ups)
     actions.mark_sent_by_hand(workspace, receipt, body.kind, text=text, at=_now())
     return _detail(request, receipt)
@@ -317,18 +325,20 @@ def unskip(request: Request, receipt: int, body: FollowUpKindBody) -> FollowUpRo
 def read_as(request: Request, receipt: int, body: ReadingBody) -> FollowUpRow:
     """The seller's reading of the buyer's reply: *happy* queues the review request, and any
     other closes the order."""
-    actions.read_as(app_state.workspace(request), receipt, body.reading, at=_now())
+    workspace = app_state.workspace(request)
+    readings.read_as_seller(workspace, receipt, "follow_up", body.reading, message=None, at=_now())
     return _detail(request, receipt)
 
 
 @router.post("/{receipt}/agent-reading", responses=refusals(_REFUSED))
 def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> FollowUpRow:
-    """A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``."""
-    record_reading(
+    """A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at
+    ``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070)."""
+    readings.record_reading(
         app_state.workspace(request),
         receipt,
         message=body.message_id,
-        reading=body.reading,
+        value=body.reading,
         note=body.note,
         at=_now(),
     )
@@ -338,8 +348,8 @@ def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> Fol
 def _detail(request: Request, receipt: int) -> FollowUpRow:
     workspace = app_state.workspace(request)
     found = receipts.load(workspace, receipt)
-    if found is None or found.follow_up is None:
-        raise FollowUpNotFoundError(receipt)
+    if found is None:
+        raise OrderNotFoundError(receipt, custom=False)
     shown = view(
         workspace,
         found.follow_up,
@@ -402,7 +412,9 @@ def _row(workspace: Workspace, v: FollowUpView, found: Receipt) -> FollowUpRow:
         ],
         stages=follow_up_stages(f, shown),
         entries=receipt_timeline(workspace, found),
-        thread_link=reply_thread_link(workspace, found),
+        thread_link=order_thread_link(workspace, found),
+        asking=asking_card(found),
+        logged=len(OrderStore(workspace).events(f.receipt)),
     )
 
 

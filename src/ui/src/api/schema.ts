@@ -1147,8 +1147,8 @@ export interface paths {
     /**
      * Capture Messages
      * @description Messages read from the buyer's conversation, deduplicated by Etsy message id. The
-     *     custom order's log keeps them all; a new buyer reply is classified by a custom order
-     *     before it ships, and read by the follow-up after.
+     *     custom order's log keeps them all; a new buyer reply is read in the custom order's words
+     *     before it ships, and in the follow-up's after (ADR-0070).
      */
     post: operations["capture_messages_api_extension_messages_post"];
     delete?: never;
@@ -1211,10 +1211,11 @@ export interface paths {
     put?: never;
     /**
      * Message Sent
-     * @description The seller pressed Send on Etsy: a follow-up is marked sent; on a custom order a proof
-     *     moves it to Proof sent and starts the reply clock, a reminder or an answer moves it on,
-     *     anything else is logged. A message the order's status doesn't take is logged with a
-     *     warning.
+     * @description The seller pressed Send on Etsy. The message's kind is the panel's while the words read
+     *     alike its draft, else the draft of what the order could send now that they read alike
+     *     (ADR-0070): a follow-up is marked sent; on a custom order a proof moves it to Proof sent
+     *     and starts the reply clock, a reminder or an answer moves it on, anything else is logged.
+     *     A message the order's status doesn't take is logged with a warning.
      */
     post: operations["message_sent_api_extension_sent_post"];
     delete?: never;
@@ -1334,7 +1335,8 @@ export interface paths {
     put?: never;
     /**
      * Agent Reading
-     * @description A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``.
+     * @description A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at
+     *     ``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).
      */
     post: operations["agent_reading_api_follow_ups__receipt__agent_reading_post"];
     delete?: never;
@@ -2442,7 +2444,8 @@ export interface paths {
      * Stream Events
      * @description ``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one
      *     as it is appended (status changes, agent runs, messages), until the order is closed or
-     *     cancelled (technical design, *UI › Live updates*).
+     *     cancelled (technical design, *UI › Live updates*). A regular order's log holds its facts,
+     *     so its page hears them too (ADR-0070).
      */
     get: operations["stream_events_api_orders__receipt__events_get"];
     put?: never;
@@ -2527,6 +2530,49 @@ export interface paths {
      *     has moved past the reply, only the reading is corrected and the order stays.
      */
     post: operations["reclassify_message_api_orders__receipt__messages__message__classification_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/messages/{message}/kind": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Set Message Kind
+     * @description *What was this message?* or *Not right?* on a seller message, for any order: applied as
+     *     any send. A re-tag makes a follow-up the message marked sent due again; a custom message's
+     *     move stays and the timeline says so (ADR-0070).
+     */
+    post: operations["set_message_kind_api_orders__receipt__messages__message__kind_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/orders/{receipt}/messages/{message}/reading": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Record Reading
+     * @description ``etsy-listings design reading``: a T3 Code turn's reading of the reply it named, in the
+     *     vocabulary the order's phase gave the reply (ADR-0070).
+     */
+    post: operations["record_reading_api_orders__receipt__messages__message__reading_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4000,6 +4046,18 @@ export interface components {
        */
       waiting_for_backup: boolean;
     };
+    /**
+     * AskingCard
+     * @description *What was this message?* on the Next card: a seller message no T3 Code turn placed.
+     */
+    AskingCard: {
+      /** Kinds */
+      kinds: components["schemas"]["MessageKind"][];
+      /** Message Id */
+      message_id: string;
+      /** Text */
+      text: string;
+    };
     /** AssignKindRequest */
     AssignKindRequest: {
       /**
@@ -4876,7 +4934,7 @@ export interface components {
     /**
      * BuyerReading
      * @description How a buyer message reads now in the custom order's vocabulary: the seller's last
-     *     *Not right?*, else the classify run's reading.
+     *     *Not right?*, else the reading turn's.
      */
     BuyerReading: {
       /** Action */
@@ -4925,7 +4983,7 @@ export interface components {
        */
       attachments: components["schemas"]["WantedAttachment"][];
       /** Classify Run */
-      classify_run: string | null;
+      classify_run?: string | null;
       /** Duplicates */
       duplicates: string[];
       /** History Verified */
@@ -5421,6 +5479,90 @@ export interface components {
       style_reference?: string | null;
     };
     /**
+     * CustomPart
+     * @description A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.
+     *
+     *     ``receipt`` is the order's, filled in when the order is read and not written twice. The
+     *     buyer, dates, parcels and Printify's order are the order's own fields (plan P2).
+     */
+    CustomPart: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: {
+        [key: string]: string;
+      };
+      blocked_reason?: components["schemas"]["BlockedReason"] | null;
+      /** Buyer Data Deleted At */
+      buyer_data_deleted_at?: string | null;
+      /** Current Version */
+      current_version?: string | null;
+      deadlines?: components["schemas"]["Deadlines"] | null;
+      /** Listing */
+      listing: string;
+      mockup?: components["schemas"]["OrderMockup"] | null;
+      /** Photo Problem */
+      photo_problem?: string | null;
+      /**
+       * Printify Cancel Needed
+       * @default false
+       */
+      printify_cancel_needed: boolean;
+      /** Printify Create Started */
+      printify_create_started?: string | null;
+      /**
+       * Proofs Sent
+       * @default []
+       */
+      proofs_sent: components["schemas"]["ProofSent"][];
+      /**
+       * Quantity
+       * @default 1
+       */
+      quantity: number;
+      /** Receipt */
+      receipt: number;
+      /**
+       * Revisions Used
+       * @default 0
+       */
+      revisions_used: number;
+      /**
+       * Status
+       * @default paid
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+      variant: components["schemas"]["Variant"];
+      /**
+       * Versions
+       * @default []
+       */
+      versions: components["schemas"]["Version"][];
+    };
+    /**
      * CustomQuestion
      * @description One Etsy personalization question and the brief variable it fills.
      */
@@ -5591,16 +5733,6 @@ export interface components {
     DesignRunFinishRequest: {
       /** Asking */
       asking?: string | null;
-      /**
-       * Change Notes
-       * @description classify only, for changes: what to change, as the edit run's notes.
-       */
-      change_notes?: string | null;
-      /**
-       * Classification
-       * @description classify only: what the buyer's message is.
-       */
-      classification?: ("approval" | "changes" | "question" | "note") | null;
       /**
        * Photo Problem
        * @description photo-check only: the sentence the photo request quotes.
@@ -6422,6 +6554,7 @@ export interface components {
      * @description One order's follow-ups, as its order page shows them.
      */
     FollowUpRow: {
+      asking?: components["schemas"]["AskingCard"] | null;
       /** Buyer First Name */
       buyer_first_name: string | null;
       /**
@@ -6450,6 +6583,8 @@ export interface components {
       items: components["schemas"]["FollowUpItem"][];
       /** Label */
       label: string;
+      /** Logged */
+      logged: number;
       /** Message */
       message: string | null;
       /** Next */
@@ -7026,7 +7161,7 @@ export interface components {
     };
     /**
      * ListingProposal
-     * @description A listing's cached proposal, with ``stale`` computed on every read.
+     * @description A listing's kept proposal, with ``stale`` computed on every read.
      */
     ListingProposal: {
       /**
@@ -7542,6 +7677,16 @@ export interface components {
       /** Used By Others */
       used_by_others: number;
     };
+    /**
+     * MessageKind
+     * @description A kind a seller message may be tagged with, as the seller picks it.
+     */
+    MessageKind: {
+      /** Kind */
+      kind: string;
+      /** Label */
+      label: string;
+    };
     /** MessageKindInfo */
     MessageKindInfo: {
       /** Default Ref */
@@ -7560,6 +7705,14 @@ export interface components {
         | "printing-notice";
       /** Title */
       title: string;
+    };
+    /** MessageKindRequest */
+    MessageKindRequest: {
+      /**
+       * Kind
+       * @description A message the app drafts, as the seller's choices name it, or ``own_words``.
+       */
+      kind: string;
     };
     /** MessagePreview */
     MessagePreview: {
@@ -7760,107 +7913,6 @@ export interface components {
        */
       tool: "design" | "mockup";
     };
-    /** Order */
-    Order: {
-      /**
-       * Answers
-       * @default {}
-       */
-      answers: {
-        [key: string]: string;
-      };
-      blocked_reason?: components["schemas"]["BlockedReason"] | null;
-      /** Buyer Data Deleted At */
-      buyer_data_deleted_at?: string | null;
-      /** Buyer First Name */
-      buyer_first_name?: string | null;
-      /** Current Version */
-      current_version?: string | null;
-      deadlines?: components["schemas"]["Deadlines"] | null;
-      /** Listing */
-      listing: string;
-      mockup?: components["schemas"]["OrderMockup"] | null;
-      /**
-       * Ordered At
-       * Format: date-time
-       */
-      ordered_at: string;
-      /** Photo Problem */
-      photo_problem?: string | null;
-      /**
-       * Printify Cancel Needed
-       * @default false
-       */
-      printify_cancel_needed: boolean;
-      /** Printify Create Started */
-      printify_create_started?: string | null;
-      /** Printify Order Id */
-      printify_order_id?: string | null;
-      /** Printify Order Label */
-      printify_order_label?: string | null;
-      /**
-       * Proofs Sent
-       * @default []
-       */
-      proofs_sent: components["schemas"]["ProofSent"][];
-      /**
-       * Quantity
-       * @default 1
-       */
-      quantity: number;
-      /** Receipt */
-      receipt: number;
-      /**
-       * Revisions Used
-       * @default 0
-       */
-      revisions_used: number;
-      /**
-       * Schema
-       * @default 1
-       */
-      schema: number;
-      /** Ship By */
-      ship_by?: string | null;
-      /**
-       * Status
-       * @default paid
-       * @enum {string}
-       */
-      status:
-        | "paid"
-        | "photo_check"
-        | "needs_photo"
-        | "generating"
-        | "awaiting_review"
-        | "proof_ready"
-        | "proof_sent"
-        | "changes_requested"
-        | "question"
-        | "awaiting_seller"
-        | "extra_revision_requested"
-        | "silent"
-        | "reminder_sent"
-        | "approved"
-        | "finishing"
-        | "on_hold_in_printify"
-        | "in_production"
-        | "shipped"
-        | "closed"
-        | "cancelled"
-        | "blocked";
-      /**
-       * Tracking
-       * @default []
-       */
-      tracking: components["schemas"]["Tracking"][];
-      variant: components["schemas"]["Variant"];
-      /**
-       * Versions
-       * @default []
-       */
-      versions: components["schemas"]["Version"][];
-    };
     /**
      * OrderEvent
      * @description A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
@@ -7960,6 +8012,7 @@ export interface components {
      *     (oldest first) and the order's design runs (oldest first).
      */
     OrderPage: {
+      asking?: components["schemas"]["AskingCard"] | null;
       /** Change Request */
       change_request: string;
       /** Colour Slug */
@@ -7970,7 +8023,7 @@ export interface components {
       /** Entries */
       entries: components["schemas"]["TimelineEntry"][];
       listing_mockup: components["schemas"]["ProofMockup"] | null;
-      order: components["schemas"]["Order"];
+      order: components["schemas"]["OrderView"];
       /**
        * Phase
        * @enum {string}
@@ -8166,6 +8219,103 @@ export interface components {
       /** Status */
       status: string;
     };
+    /**
+     * OrderView
+     * @description The custom part with the order's own fields the page shows (plan P2): the buyer, the
+     *     dates, Printify's order and the parcels.
+     */
+    OrderView: {
+      /**
+       * Answers
+       * @default {}
+       */
+      answers: {
+        [key: string]: string;
+      };
+      blocked_reason?: components["schemas"]["BlockedReason"] | null;
+      /** Buyer Data Deleted At */
+      buyer_data_deleted_at?: string | null;
+      /** Buyer First Name */
+      buyer_first_name?: string | null;
+      /** Current Version */
+      current_version?: string | null;
+      deadlines?: components["schemas"]["Deadlines"] | null;
+      /** Listing */
+      listing: string;
+      mockup?: components["schemas"]["OrderMockup"] | null;
+      /**
+       * Ordered At
+       * Format: date-time
+       */
+      ordered_at: string;
+      /** Parcels */
+      parcels: components["schemas"]["Parcel"][];
+      /** Photo Problem */
+      photo_problem?: string | null;
+      /**
+       * Printify Cancel Needed
+       * @default false
+       */
+      printify_cancel_needed: boolean;
+      /** Printify Create Started */
+      printify_create_started?: string | null;
+      /** Printify Order Id */
+      printify_order_id?: string | null;
+      /** Printify Order Label */
+      printify_order_label?: string | null;
+      /**
+       * Proofs Sent
+       * @default []
+       */
+      proofs_sent: components["schemas"]["ProofSent"][];
+      /**
+       * Quantity
+       * @default 1
+       */
+      quantity: number;
+      /** Receipt */
+      receipt: number;
+      /**
+       * Revisions Used
+       * @default 0
+       */
+      revisions_used: number;
+      /** Ship By */
+      ship_by?: string | null;
+      /**
+       * Status
+       * @default paid
+       * @enum {string}
+       */
+      status:
+        | "paid"
+        | "photo_check"
+        | "needs_photo"
+        | "generating"
+        | "awaiting_review"
+        | "proof_ready"
+        | "proof_sent"
+        | "changes_requested"
+        | "question"
+        | "awaiting_seller"
+        | "extra_revision_requested"
+        | "silent"
+        | "reminder_sent"
+        | "approved"
+        | "finishing"
+        | "on_hold_in_printify"
+        | "in_production"
+        | "shipped"
+        | "closed"
+        | "cancelled"
+        | "blocked";
+      variant: components["schemas"]["Variant"];
+      /**
+       * Versions
+       * @default []
+       */
+      versions: components["schemas"]["Version"][];
+    };
     /** PanelMessage */
     PanelMessage: {
       /** Kind */
@@ -8196,6 +8346,20 @@ export interface components {
       message_id: string | null;
       /** Text */
       text: string;
+    };
+    /** Parcel */
+    Parcel: {
+      /**
+       * Carrier
+       * @default
+       */
+      carrier: string;
+      /** Number */
+      number: string;
+      /** Pushed At */
+      pushed_at?: string | null;
+      /** Url */
+      url?: string | null;
     };
     /**
      * PhaseEvent
@@ -9017,6 +9181,21 @@ export interface components {
        */
       reading: "happy" | "unhappy" | "question" | "unclear";
     };
+    /** ReadingRequest */
+    ReadingRequest: {
+      /**
+       * Note
+       * @description Why, in a few words; for a custom order's changes, what the edit changes.
+       * @default
+       */
+      note: string;
+      /**
+       * Value
+       * @description Before shipping: approval, changes, question or note; after: happy, unhappy, question
+       *     or unclear.
+       */
+      value: string;
+    };
     /** ReclassifyRequest */
     ReclassifyRequest: {
       /**
@@ -9025,6 +9204,16 @@ export interface components {
        * @enum {string}
        */
       classification: "approval" | "changes" | "question" | "note";
+    };
+    /** RecordedReading */
+    RecordedReading: {
+      /** Value */
+      value: string;
+      /**
+       * Vocabulary
+       * @enum {string}
+       */
+      vocabulary: "custom" | "follow_up" | "sent";
     };
     /**
      * Refusal
@@ -9310,7 +9499,7 @@ export interface components {
        */
       buyer_messages: components["schemas"]["ContextBuyerMessage"][];
       custom: components["schemas"]["CustomListing"] | null;
-      order: components["schemas"]["Order"] | null;
+      order: components["schemas"]["CustomPart"] | null;
       /** Paths */
       paths: {
         [key: string]: string;
@@ -9618,6 +9807,23 @@ export interface components {
       url: string | null;
       /** Views Per Day */
       views_per_day: number | null;
+    };
+    /**
+     * SellerTag
+     * @description What the app took a seller message for, and the kinds *Not right?* offers instead.
+     */
+    SellerTag: {
+      /**
+       * By
+       * @enum {string}
+       */
+      by: "classifier" | "ai" | "seller";
+      /** Kind */
+      kind: string;
+      /** Label */
+      label: string;
+      /** Others */
+      others: components["schemas"]["MessageKind"][];
     };
     /** Sent */
     Sent: {
@@ -10638,6 +10844,7 @@ export interface components {
        * @default []
        */
       photos: components["schemas"]["EntryPhoto"][];
+      placed?: components["schemas"]["SellerTag"] | null;
       reading?: components["schemas"]["BuyerReading"] | null;
       /** Reply Reading */
       reply_reading?: ("happy" | "unhappy" | "question" | "unclear") | null;
@@ -10659,18 +10866,6 @@ export interface components {
       versions: string[];
       /** Who */
       who: string;
-    };
-    /**
-     * Tracking
-     * @description A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).
-     */
-    Tracking: {
-      /** At */
-      at?: string | null;
-      /** Carrier */
-      carrier: string;
-      /** Number */
-      number: string;
     };
     /** Undo */
     Undo: {
@@ -12555,7 +12750,7 @@ export interface operations {
           "application/json": components["schemas"]["Refusal"];
         };
       };
-      /** @description No summary (or question), or a classification on a run that isn't classify */
+      /** @description No summary (or question) */
       422: {
         headers: {
           [name: string]: unknown;
@@ -16192,6 +16387,94 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  set_message_kind_api_orders__receipt__messages__message__kind_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        message: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessageKindRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description No such order, or no seller message with that id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description A kind the message couldn't be */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+    };
+  };
+  record_reading_api_orders__receipt__messages__message__reading_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        receipt: number;
+        message: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReadingRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RecordedReading"];
+        };
+      };
+      /** @description No such order, or no reply being read with that message id */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
+        };
+      };
+      /** @description Read already, or a value outside the reply's vocabulary */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Refusal"];
         };
       };
     };

@@ -4,7 +4,7 @@ proposals*; ADR-0003 as amended by ADR-0047).
 Each ``TestClient`` block is one server lifetime: ``create_app`` builds a
 fresh AI run registry, so nothing held in memory crosses from one to the
 next. What the second server can read is only what the first left in
-``.cache/proposals/``.
+``.state/proposals/``.
 """
 
 from __future__ import annotations

@@ -16,9 +16,10 @@ from etsy_listings.core.application.follow_up_jobs import FOLLOW_UPS_JOB
 from etsy_listings.core.application.simulator import order_controls
 from etsy_listings.core.application.simulator.order_controls import Action, Controls
 from etsy_listings.core.conversations.store import ConversationStore
+from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import progress
 from etsy_listings.core.follow_ups.replies import replies
-from etsy_listings.core.follow_ups.store import FollowUpStore
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.simulator import Mode, simulator_controls
@@ -29,8 +30,9 @@ PRINTIFY_JOB: Final = "printify_orders"
 PRINT_FILES_JOB: Final = "print_files"
 _JOBS: Final[dict[Action, tuple[str, ...]]] = {
     "approve": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
-    "ship": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
-    "deliver": (PRINTIFY_JOB, FOLLOW_UPS_JOB),
+    # Etsy reports the shipment on the receipt, which the receipts job reads (ADR-0070).
+    "ship": (PRINTIFY_JOB, RECEIPTS_JOB, FOLLOW_UPS_JOB),
+    "deliver": (PRINTIFY_JOB, RECEIPTS_JOB, FOLLOW_UPS_JOB),
     "review": (FOLLOW_UPS_JOB,),
     "cancel": (RECEIPTS_JOB, PRINT_FILES_JOB, FOLLOW_UPS_JOB),
     "skip-wait": (),
@@ -87,9 +89,10 @@ def order_controls_for(request: Request, receipt: int) -> SimOrderControls:
 
 def follow_up_status(request: Request, receipt: int, now: datetime) -> SimFollowUp | None:
     workspace = app_state.workspace(request)
-    found = FollowUpStore(workspace).load(receipt)
-    if found is None:
+    order = OrderStore(workspace).load(receipt)
+    if order is None:
         return None
+    found = FollowUp.of(order)
     said = replies(found, ConversationStore(workspace).load(receipt))
     shown = progress(found, said, workspace.capture_settings().follow_ups, now)
     return SimFollowUp(label=shown.label, next=shown.next)

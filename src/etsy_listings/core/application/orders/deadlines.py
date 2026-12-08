@@ -4,8 +4,8 @@ A sent proof sets the order's reply clock. When the stated reply time passes wit
 the order falls silent and a reminder is drafted for the seller to send; when the
 print-anyway time passes, the latest proof counts as approved and a printing notice is
 drafted. A classified reply clears the clock (``transitions.reply_classified``), which is
-how a reply before either cancels it; a reply still waiting on its classify run holds the
-clock, so a slow or blocked run can't let the order print over it. The job runs every ten
+how a reply before either cancels it; a reply still waiting on its reading turn holds the
+clock, so a slow turn can't let the order print over it. The job runs every ten
 minutes and may run twice: each step is a transition, refused once the order has moved on.
 """
 
@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 def check_deadlines(workspace: Workspace, *, now: datetime) -> None:
     store = OrderStore(workspace)
-    for order in store.all():
+    for order in store.all_custom():
         due = transitions.deadline_due(order, now)
         if due is None or buyer_replies.unread(workspace, order.receipt):
             continue
@@ -61,7 +61,8 @@ def _pass(store: OrderStore, receipt: int, deadline: Deadline, now: datetime) ->
     with store.lock(receipt):
         order = transitions.deadline_passed(store, receipt, deadline=deadline, now=now)
         kind, title, detail = _DRAFTS[deadline]
-        text = draft(store.workspace, order, kind, settings)
+        name = store.require(receipt).buyer_first_name
+        text = draft(store.workspace, order, kind, settings, buyer_first_name=name)
         filled = detail.format(
             within=settings.reply_within_hours, anyway=settings.print_anyway_after_hours
         )

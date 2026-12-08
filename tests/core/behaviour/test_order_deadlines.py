@@ -13,14 +13,24 @@ import pytest
 import yaml
 
 from etsy_listings.core.application.orders import deadlines
+from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.orders.deadlines import check_deadlines
+from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -48,19 +58,23 @@ def workspace(workspace_root: Path) -> Workspace:
 @pytest.fixture
 def store(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    order = Order(
+    ordered = SENT - timedelta(days=1)
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=SENT - timedelta(days=1),
-        buyer_first_name="Lena",
         variant=Variant(colour="Ivory", size="M"),
     )
-    transitions.intake(store, order, at=order.ordered_at)
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=order.ordered_at)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=order.ordered_at)
-    versions = [Version(id=f"v{n}", model=MODEL, made_at=order.ordered_at) for n in (1, 2)]
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, RECEIPT, at=order.ordered_at, current="v2")
+    transitions.intake(
+        store,
+        order,
+        at=ordered,
+        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ordered, buyer_first_name="Lena"),
+    )
+    transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
+    transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
+    versions = [Version(id=f"v{n}", model=MODEL, made_at=ordered) for n in (1, 2)]
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
+    transitions.run_finished(store, RECEIPT, at=ordered, current="v2")
     return store
 
 
@@ -81,12 +95,12 @@ def test_a_reminder_is_drafted_once_the_stated_reply_time_passes(store: OrderSto
     _send_proof(store)
 
     check_deadlines(store.workspace, now=_after(23.9))
-    assert (store.require(RECEIPT).status, _drafts(store)) == ("proof_sent", [])
+    assert (store.require_custom(RECEIPT).status, _drafts(store)) == ("proof_sent", [])
 
     check_deadlines(store.workspace, now=_after(24))
     check_deadlines(store.workspace, now=_after(24.2))
 
-    assert store.require(RECEIPT).status == "silent"
+    assert store.require_custom(RECEIPT).status == "silent"
     (draft,) = _drafts(store)
     assert draft["drafted"] == "reminder"
     assert draft["text"].startswith("Hi Lena,")
@@ -99,11 +113,11 @@ def test_the_latest_proof_prints_once_the_print_anyway_time_passes(store: OrderS
     transitions.reminder_sent(store, RECEIPT, at=_after(25))
 
     check_deadlines(store.workspace, now=_after(47.9))
-    assert store.require(RECEIPT).status == "reminder_sent"
+    assert store.require_custom(RECEIPT).status == "reminder_sent"
 
     check_deadlines(store.workspace, now=_after(48))
 
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.status, order.current_version, order.deadlines) == ("approved", "v2", None)
     assert order.version("v2").role == "approved"
     assert [d["drafted"] for d in _drafts(store)] == ["reminder", "printing-notice"]
@@ -115,10 +129,10 @@ def test_both_times_come_from_the_settings(store: OrderStore) -> None:
     _send_proof(store)
 
     check_deadlines(store.workspace, now=_after(6))
-    assert store.require(RECEIPT).status == "silent"
+    assert store.require_custom(RECEIPT).status == "silent"
 
     check_deadlines(store.workspace, now=_after(10))
-    assert store.require(RECEIPT).status == "approved"
+    assert store.require_custom(RECEIPT).status == "approved"
 
 
 def test_a_server_down_past_both_times_prints_and_drafts_only_the_notice(
@@ -130,7 +144,7 @@ def test_a_server_down_past_both_times_prints_and_drafts_only_the_notice(
     check_deadlines(store.workspace, now=_after(60))
     check_deadlines(store.workspace, now=_after(61))
 
-    assert store.require(RECEIPT).status == "approved"
+    assert store.require_custom(RECEIPT).status == "approved"
     assert [d["drafted"] for d in _drafts(store)] == ["printing-notice"]
 
 
@@ -144,12 +158,12 @@ def test_a_reply_before_the_reminder_cancels_both(store: OrderStore, classificat
         at=_after(2),
         settings=CustomDesignsSettings(),
     )
-    before = store.require(RECEIPT)
+    before = store.require_custom(RECEIPT)
 
     check_deadlines(store.workspace, now=_after(24))
     check_deadlines(store.workspace, now=_after(48))
 
-    assert store.require(RECEIPT) == before
+    assert store.require_custom(RECEIPT) == before
     assert _drafts(store) == []
 
 
@@ -162,14 +176,32 @@ def test_a_reply_after_the_reminder_cancels_the_print_anyway(store: OrderStore) 
 
     check_deadlines(store.workspace, now=_after(48))
 
-    assert store.require(RECEIPT).status == "question"
+    assert store.require_custom(RECEIPT).status == "question"
     assert [d["drafted"] for d in _drafts(store)] == ["reminder"]
 
 
+@pytest.mark.parametrize("attempts", [0, 1, 2])
+def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, attempts: int) -> None:
+    """The buyer replied in time; its reading turn is waiting, out in T3 Code, or sent again
+    (ADR-0070). The old proof mustn't print meanwhile."""
+    _send_proof(store)
+    said = CapturedMessage(id="m1", sender="buyer", text="please change the ears")
+    reports.record_captured(store.workspace, RECEIPT, [said], at=_after(47))
+    order = store.require(RECEIPT)
+    tried = order.with_turn("m1", lambda t: t.model_copy(update={"read_attempts": attempts}))
+    store.save(tried)
+
+    check_deadlines(store.workspace, now=_after(48))
+
+    assert store.require_custom(RECEIPT).status == "proof_sent"
+    assert _drafts(store) == []
+
+
 @pytest.mark.parametrize("state", ["queued", "running", "asking", "blocked"])
-def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, state: Any) -> None:
-    """The buyer replied in time; the classify run that reads it is queued, working, waiting
-    on the seller, or blocked until T3 Code runs. The old proof mustn't print meanwhile."""
+def test_a_classify_run_left_from_before_holds_the_print_anyway(
+    store: OrderStore, state: Any
+) -> None:
+    """Until the reading job takes such a run over, its reply counts as still being read."""
     _send_proof(store)
     new_run(
         store.workspace,
@@ -182,7 +214,7 @@ def test_a_reply_still_being_read_holds_the_print_anyway(store: OrderStore, stat
 
     check_deadlines(store.workspace, now=_after(48))
 
-    assert store.require(RECEIPT).status == "proof_sent"
+    assert store.require_custom(RECEIPT).status == "proof_sent"
     assert _drafts(store) == []
 
 
@@ -201,3 +233,13 @@ def test_a_deadline_that_fails_is_logged_and_tried_next_run(
     check_deadlines(store.workspace, now=_after(48))
 
     assert passed == [RECEIPT]
+
+
+def test_a_regular_order_has_no_reply_clock(store: OrderStore) -> None:
+    _send_proof(store)
+    before = seed_regular_order(store.workspace, at=_after(24))
+
+    check_deadlines(store.workspace, now=_after(24))
+
+    assert store.require_custom(RECEIPT).status == "silent"
+    assert_regular_order_untouched(store.workspace, before)

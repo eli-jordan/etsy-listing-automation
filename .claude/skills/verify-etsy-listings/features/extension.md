@@ -30,7 +30,7 @@ Preconditions:
 - **Popup.** Open `chrome-extension://gldimlijihppolajjcnaokplbapnimfj/popup.html` in a new page of the run's context. In `region "Studio assist"`, `Connected to` and `Waiting on you` show, and `get_by_label("App URL")` holds the run's URL.
 - **Chip.** Answer `https://www.etsy.com/messages/1234567890` with `conversation.html` and open it. Button `Studio assist: Pick a proof` appears in the reply toolbar. Click it unless its `aria-expanded` is already `true`.
 - **Tray.** The tray shows `get_by_text("#4271093384", exact=True)`, `img "proof-4271093384.png"` and button `Insert proof`.
-- **Capture.** Opening the conversation adds the buyer's message `Just ordered the western tee` to `conversations/4271093384.jsonl`.
+- **Capture.** Opening the conversation adds the buyer's message `Just ordered the western tee` to `.state/conversations/4271093384.jsonl`.
 - **Proof.** `evidence/extension_panel/` holds the popup and tray screenshots and snapshots, and the log shows every Etsy request blocked or answered from a fixture.
 
 ## Gotchas

@@ -117,7 +117,7 @@ export function NextCard({
     if (does === "retry") return retry();
     if (does === "etsy") openIn(etsyOrderUrl(order.receipt, message));
     if (does === "printify") openIn(url ?? PRINTIFY_ORDERS_URL);
-    if (does === "track") openIn(trackingUrl(order.receipt, order.tracking));
+    if (does === "track") openIn(trackingUrl(order.receipt, order.parcels));
     setOpened({ does, on: title });
   }
 

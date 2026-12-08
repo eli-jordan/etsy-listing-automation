@@ -955,6 +955,34 @@
         "title": "ApplyRunSummary",
         "type": "object"
       },
+      "AskingCard": {
+        "additionalProperties": false,
+        "description": "*What was this message?* on the Next card: a seller message no T3 Code turn placed.",
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/MessageKind"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "text",
+          "kinds"
+        ],
+        "title": "AskingCard",
+        "type": "object"
+      },
       "AssignKindRequest": {
         "properties": {
           "kind": {
@@ -2705,7 +2733,7 @@
       },
       "BuyerReading": {
         "additionalProperties": false,
-        "description": "How a buyer message reads now in the custom order's vocabulary: the seller's last\n*Not right?*, else the classify run's reading.",
+        "description": "How a buyer message reads now in the custom order's vocabulary: the seller's last\n*Not right?*, else the reading turn's.",
         "properties": {
           "action": {
             "anyOf": [
@@ -2870,8 +2898,7 @@
         },
         "required": [
           "recorded",
-          "duplicates",
-          "classify_run"
+          "duplicates"
         ],
         "title": "Captured",
         "type": "object"
@@ -3982,6 +4009,174 @@
         "title": "CustomListing",
         "type": "object"
       },
+      "CustomPart": {
+        "additionalProperties": false,
+        "description": "A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.\n\n``receipt`` is the order's, filled in when the order is read and not written twice. The\nbuyer, dates, parcels and Printify's order are the order's own fields (plan P2).",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buyer_data_deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Data Deleted At"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "deadlines": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deadlines"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Problem"
+          },
+          "printify_cancel_needed": {
+            "default": false,
+            "title": "Printify Cancel Needed",
+            "type": "boolean"
+          },
+          "printify_create_started": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Create Started"
+          },
+          "proofs_sent": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofSent"
+            },
+            "title": "Proofs Sent",
+            "type": "array"
+          },
+          "quantity": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "revisions_used": {
+            "default": 0,
+            "title": "Revisions Used",
+            "type": "integer"
+          },
+          "status": {
+            "default": "paid",
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "extra_revision_requested",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/Variant"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "receipt",
+          "listing",
+          "variant"
+        ],
+        "title": "CustomPart",
+        "type": "object"
+      },
       "CustomQuestion": {
         "additionalProperties": false,
         "description": "One Etsy personalization question and the brief variable it fills.",
@@ -4327,36 +4522,6 @@
               }
             ],
             "title": "Asking"
-          },
-          "change_notes": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "classify only, for changes: what to change, as the edit run's notes.",
-            "title": "Change Notes"
-          },
-          "classification": {
-            "anyOf": [
-              {
-                "enum": [
-                  "approval",
-                  "changes",
-                  "question",
-                  "note"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "classify only: what the buyer's message is.",
-            "title": "Classification"
           },
           "photo_problem": {
             "anyOf": [
@@ -6312,6 +6477,16 @@
       "FollowUpRow": {
         "description": "One order's follow-ups, as its order page shows them.",
         "properties": {
+          "asking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskingCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "buyer_first_name": {
             "anyOf": [
               {
@@ -6409,6 +6584,10 @@
           "label": {
             "title": "Label",
             "type": "string"
+          },
+          "logged": {
+            "title": "Logged",
+            "type": "integer"
           },
           "message": {
             "anyOf": [
@@ -6606,7 +6785,8 @@
           "steps",
           "stages",
           "entries",
-          "thread_link"
+          "thread_link",
+          "logged"
         ],
         "title": "FollowUpRow",
         "type": "object"
@@ -7788,7 +7968,7 @@
         "type": "object"
       },
       "ListingProposal": {
-        "description": "A listing's cached proposal, with ``stale`` computed on every read.",
+        "description": "A listing's kept proposal, with ``stale`` computed on every read.",
         "properties": {
           "generated_at": {
             "format": "date-time",
@@ -8979,6 +9159,26 @@
         "title": "MessageFileBody",
         "type": "object"
       },
+      "MessageKind": {
+        "additionalProperties": false,
+        "description": "A kind a seller message may be tagged with, as the seller picks it.",
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label"
+        ],
+        "title": "MessageKind",
+        "type": "object"
+      },
       "MessageKindInfo": {
         "properties": {
           "default_ref": {
@@ -9009,6 +9209,21 @@
           "default_ref"
         ],
         "title": "MessageKindInfo",
+        "type": "object"
+      },
+      "MessageKindRequest": {
+        "properties": {
+          "kind": {
+            "description": "A message the app drafts, as the seller's choices name it, or ``own_words``.",
+            "minLength": 1,
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "MessageKindRequest",
         "type": "object"
       },
       "MessagePreview": {
@@ -9478,237 +9693,6 @@
         "title": "NextTool",
         "type": "object"
       },
-      "Order": {
-        "additionalProperties": false,
-        "properties": {
-          "answers": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "default": {},
-            "title": "Answers",
-            "type": "object"
-          },
-          "blocked_reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/BlockedReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "buyer_data_deleted_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Buyer Data Deleted At"
-          },
-          "buyer_first_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Buyer First Name"
-          },
-          "current_version": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Current Version"
-          },
-          "deadlines": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Deadlines"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "mockup": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/OrderMockup"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "ordered_at": {
-            "format": "date-time",
-            "title": "Ordered At",
-            "type": "string"
-          },
-          "photo_problem": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Photo Problem"
-          },
-          "printify_cancel_needed": {
-            "default": false,
-            "title": "Printify Cancel Needed",
-            "type": "boolean"
-          },
-          "printify_create_started": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printify Create Started"
-          },
-          "printify_order_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printify Order Id"
-          },
-          "printify_order_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Printify Order Label"
-          },
-          "proofs_sent": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ProofSent"
-            },
-            "title": "Proofs Sent",
-            "type": "array"
-          },
-          "quantity": {
-            "default": 1,
-            "minimum": 1.0,
-            "title": "Quantity",
-            "type": "integer"
-          },
-          "receipt": {
-            "title": "Receipt",
-            "type": "integer"
-          },
-          "revisions_used": {
-            "default": 0,
-            "title": "Revisions Used",
-            "type": "integer"
-          },
-          "schema": {
-            "default": 1,
-            "title": "Schema",
-            "type": "integer"
-          },
-          "ship_by": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ship By"
-          },
-          "status": {
-            "default": "paid",
-            "enum": [
-              "paid",
-              "photo_check",
-              "needs_photo",
-              "generating",
-              "awaiting_review",
-              "proof_ready",
-              "proof_sent",
-              "changes_requested",
-              "question",
-              "awaiting_seller",
-              "extra_revision_requested",
-              "silent",
-              "reminder_sent",
-              "approved",
-              "finishing",
-              "on_hold_in_printify",
-              "in_production",
-              "shipped",
-              "closed",
-              "cancelled",
-              "blocked"
-            ],
-            "title": "Status",
-            "type": "string"
-          },
-          "tracking": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Tracking"
-            },
-            "title": "Tracking",
-            "type": "array"
-          },
-          "variant": {
-            "$ref": "#/components/schemas/Variant"
-          },
-          "versions": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/Version"
-            },
-            "title": "Versions",
-            "type": "array"
-          }
-        },
-        "required": [
-          "receipt",
-          "listing",
-          "ordered_at",
-          "variant"
-        ],
-        "title": "Order",
-        "type": "object"
-      },
       "OrderEvent": {
         "additionalProperties": false,
         "description": "A timeline entry: one line of ``events.jsonl``. Named apart from the preparation\njob's ``Event`` in the contract.",
@@ -9944,6 +9928,16 @@
       "OrderPage": {
         "description": "The order page: the snapshot with its versions, how its status reads, the timeline\n(oldest first) and the order's design runs (oldest first).",
         "properties": {
+          "asking": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AskingCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "change_request": {
             "title": "Change Request",
             "type": "string"
@@ -9984,7 +9978,7 @@
             ]
           },
           "order": {
-            "$ref": "#/components/schemas/Order"
+            "$ref": "#/components/schemas/OrderView"
           },
           "phase": {
             "enum": [
@@ -10503,6 +10497,233 @@
         "title": "OrderState",
         "type": "object"
       },
+      "OrderView": {
+        "additionalProperties": false,
+        "description": "The custom part with the order's own fields the page shows (plan P2): the buyer, the\ndates, Printify's order and the parcels.",
+        "properties": {
+          "answers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "title": "Answers",
+            "type": "object"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BlockedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buyer_data_deleted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Data Deleted At"
+          },
+          "buyer_first_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer First Name"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "deadlines": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Deadlines"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "listing": {
+            "title": "Listing",
+            "type": "string"
+          },
+          "mockup": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderMockup"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ordered_at": {
+            "format": "date-time",
+            "title": "Ordered At",
+            "type": "string"
+          },
+          "parcels": {
+            "items": {
+              "$ref": "#/components/schemas/Parcel"
+            },
+            "title": "Parcels",
+            "type": "array"
+          },
+          "photo_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Photo Problem"
+          },
+          "printify_cancel_needed": {
+            "default": false,
+            "title": "Printify Cancel Needed",
+            "type": "boolean"
+          },
+          "printify_create_started": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Create Started"
+          },
+          "printify_order_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Order Id"
+          },
+          "printify_order_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Printify Order Label"
+          },
+          "proofs_sent": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProofSent"
+            },
+            "title": "Proofs Sent",
+            "type": "array"
+          },
+          "quantity": {
+            "default": 1,
+            "minimum": 1.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "receipt": {
+            "title": "Receipt",
+            "type": "integer"
+          },
+          "revisions_used": {
+            "default": 0,
+            "title": "Revisions Used",
+            "type": "integer"
+          },
+          "ship_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ship By"
+          },
+          "status": {
+            "default": "paid",
+            "enum": [
+              "paid",
+              "photo_check",
+              "needs_photo",
+              "generating",
+              "awaiting_review",
+              "proof_ready",
+              "proof_sent",
+              "changes_requested",
+              "question",
+              "awaiting_seller",
+              "extra_revision_requested",
+              "silent",
+              "reminder_sent",
+              "approved",
+              "finishing",
+              "on_hold_in_printify",
+              "in_production",
+              "shipped",
+              "closed",
+              "cancelled",
+              "blocked"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/Variant"
+          },
+          "versions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Version"
+            },
+            "title": "Versions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "receipt",
+          "listing",
+          "variant",
+          "ordered_at",
+          "parcels"
+        ],
+        "title": "OrderView",
+        "type": "object"
+      },
       "PanelMessage": {
         "properties": {
           "kind": {
@@ -10604,6 +10825,48 @@
           "action"
         ],
         "title": "PanelReply",
+        "type": "object"
+      },
+      "Parcel": {
+        "additionalProperties": false,
+        "properties": {
+          "carrier": {
+            "default": "",
+            "title": "Carrier",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "string"
+          },
+          "pushed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pushed At"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "title": "Parcel",
         "type": "object"
       },
       "PhaseEvent": {
@@ -12529,6 +12792,27 @@
         "title": "ReadingBody",
         "type": "object"
       },
+      "ReadingRequest": {
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "Why, in a few words; for a custom order's changes, what the edit changes.",
+            "title": "Note",
+            "type": "string"
+          },
+          "value": {
+            "description": "Before shipping: approval, changes, question or note; after: happy, unhappy, question\nor unclear.",
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "title": "ReadingRequest",
+        "type": "object"
+      },
       "ReclassifyRequest": {
         "properties": {
           "classification": {
@@ -12547,6 +12831,29 @@
           "classification"
         ],
         "title": "ReclassifyRequest",
+        "type": "object"
+      },
+      "RecordedReading": {
+        "properties": {
+          "value": {
+            "title": "Value",
+            "type": "string"
+          },
+          "vocabulary": {
+            "enum": [
+              "custom",
+              "follow_up",
+              "sent"
+            ],
+            "title": "Vocabulary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vocabulary",
+          "value"
+        ],
+        "title": "RecordedReading",
         "type": "object"
       },
       "Refusal": {
@@ -13158,7 +13465,7 @@
           "order": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Order"
+                "$ref": "#/components/schemas/CustomPart"
               },
               {
                 "type": "null"
@@ -13858,6 +14165,44 @@
           "lead"
         ],
         "title": "ScoredListing",
+        "type": "object"
+      },
+      "SellerTag": {
+        "additionalProperties": false,
+        "description": "What the app took a seller message for, and the kinds *Not right?* offers instead.",
+        "properties": {
+          "by": {
+            "enum": [
+              "classifier",
+              "ai",
+              "seller"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/MessageKind"
+            },
+            "title": "Others",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "by",
+          "others"
+        ],
+        "title": "SellerTag",
         "type": "object"
       },
       "Sent": {
@@ -16262,6 +16607,16 @@
             "title": "Photos",
             "type": "array"
           },
+          "placed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SellerTag"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reading": {
             "anyOf": [
               {
@@ -16348,38 +16703,6 @@
           "icon"
         ],
         "title": "TimelineEntry",
-        "type": "object"
-      },
-      "Tracking": {
-        "additionalProperties": false,
-        "description": "A tracking number pushed to Etsy, recorded so it is pushed once (*Idempotency*).",
-        "properties": {
-          "at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "At"
-          },
-          "carrier": {
-            "title": "Carrier",
-            "type": "string"
-          },
-          "number": {
-            "title": "Number",
-            "type": "string"
-          }
-        },
-        "required": [
-          "number",
-          "carrier"
-        ],
-        "title": "Tracking",
         "type": "object"
       },
       "Undo": {
@@ -19082,7 +19405,7 @@
                 }
               }
             },
-            "description": "No summary (or question), or a classification on a run that isn't classify"
+            "description": "No summary (or question)"
           }
         },
         "summary": "Finish Turn",
@@ -19960,7 +20283,7 @@
     },
     "/api/extension/messages": {
       "post": {
-        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id. The\ncustom order's log keeps them all; a new buyer reply is classified by a custom order\nbefore it ships, and read by the follow-up after.",
+        "description": "Messages read from the buyer's conversation, deduplicated by Etsy message id. The\ncustom order's log keeps them all; a new buyer reply is read in the custom order's words\nbefore it ships, and in the follow-up's after (ADR-0070).",
         "operationId": "capture_messages_api_extension_messages_post",
         "parameters": [
           {
@@ -20212,7 +20535,7 @@
     },
     "/api/extension/sent": {
       "post": {
-        "description": "The seller pressed Send on Etsy: a follow-up is marked sent; on a custom order a proof\nmoves it to Proof sent and starts the reply clock, a reminder or an answer moves it on,\nanything else is logged. A message the order's status doesn't take is logged with a\nwarning.",
+        "description": "The seller pressed Send on Etsy. The message's kind is the panel's while the words read\nalike its draft, else the draft of what the order could send now that they read alike\n(ADR-0070): a follow-up is marked sent; on a custom order a proof moves it to Proof sent\nand starts the reply clock, a reminder or an answer moves it on, anything else is logged.\nA message the order's status doesn't take is logged with a warning.",
         "operationId": "message_sent_api_extension_sent_post",
         "parameters": [
           {
@@ -20531,7 +20854,7 @@
     },
     "/api/follow-ups/{receipt}/agent-reading": {
       "post": {
-        "description": "A T3 Code turn's reading of a reply, by ``etsy-listings design reply-reading``.",
+        "description": "A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at\n``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).",
         "operationId": "agent_reading_api_follow_ups__receipt__agent_reading_post",
         "parameters": [
           {
@@ -23981,7 +24304,7 @@
     },
     "/api/orders/{receipt}/events": {
       "get": {
-        "description": "``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one\nas it is appended (status changes, agent runs, messages), until the order is closed or\ncancelled (technical design, *UI \u203a Live updates*).",
+        "description": "``text/event-stream`` of the order's events past ``Last-Event-ID``, then each new one\nas it is appended (status changes, agent runs, messages), until the order is closed or\ncancelled (technical design, *UI \u203a Live updates*). A regular order's log holds its facts,\nso its page hears them too (ADR-0070).",
         "operationId": "stream_events_api_orders__receipt__events_get",
         "parameters": [
           {
@@ -24309,6 +24632,143 @@
           }
         },
         "summary": "Reclassify Message",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/messages/{message}/kind": {
+      "post": {
+        "description": "*What was this message?* or *Not right?* on a seller message, for any order: applied as\nany send. A re-tag makes a follow-up the message marked sent due again; a custom message's\nmove stays and the timeline says so (ADR-0070).",
+        "operationId": "set_message_kind_api_orders__receipt__messages__message__kind_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message",
+            "required": true,
+            "schema": {
+              "title": "Message",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MessageKindRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order, or no seller message with that id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "A kind the message couldn't be"
+          }
+        },
+        "summary": "Set Message Kind",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/orders/{receipt}/messages/{message}/reading": {
+      "post": {
+        "description": "``etsy-listings design reading``: a T3 Code turn's reading of the reply it named, in the\nvocabulary the order's phase gave the reply (ADR-0070).",
+        "operationId": "record_reading_api_orders__receipt__messages__message__reading_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "receipt",
+            "required": true,
+            "schema": {
+              "title": "Receipt",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message",
+            "required": true,
+            "schema": {
+              "title": "Message",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordedReading"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "No such order, or no reply being read with that message id"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            },
+            "description": "Read already, or a value outside the reply's vocabulary"
+          }
+        },
+        "summary": "Record Reading",
         "tags": [
           "orders"
         ]

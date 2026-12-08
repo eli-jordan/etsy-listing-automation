@@ -1,6 +1,6 @@
-"""A receipt's records, what it is (custom or regular), its phase and how it reads in a list:
-by its custom order until that ships, by its follow-up from then on and for a regular order.
-Both records point into the receipt's one conversation, loaded with them."""
+"""A receipt's order, what it is (custom or regular), its phase and how it reads in a list:
+by its custom part until that ships, by its follow-up from then on and for a regular order.
+Both point into the receipt's one conversation, loaded with them."""
 
 from __future__ import annotations
 
@@ -13,8 +13,7 @@ from etsy_listings.core.config.settings import Settings
 from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.model import FollowUp
-from etsy_listings.core.follow_ups.store import FollowUpStore
-from etsy_listings.core.orders.model import Order, Status
+from etsy_listings.core.orders.model import MAX_READ_ATTEMPTS, CustomPart, Order, Status
 from etsy_listings.core.orders.presentation import Group, Presentation, Tone, present
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -25,13 +24,26 @@ Phase = Literal["custom", "follow_ups"]
 _AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
 """A custom order in one of these hands the receipt to its follow-up."""
 
+ASKING: Final = "What was this message?"
+
+
+@dataclass(frozen=True)
+class Asking:
+    """A seller message no turn could place: the Next card asks the seller what it was."""
+
+    message_id: str
+    text: str
+    kinds: list[str]
+    """What it could be, the seller's own words last."""
+
 
 @dataclass(frozen=True)
 class Receipt:
     receipt: int
-    order: Order | None
-    """Its custom order: the one record that makes the receipt custom."""
-    follow_up: FollowUp | None
+    order: CustomPart | None
+    """Its custom part: what makes the receipt custom."""
+    follow_up: FollowUp
+    """The one intake takes every order in with its follow-up (ADR-0070)."""
     conversation: Conversation
 
     @property
@@ -40,49 +52,56 @@ class Receipt:
 
     @property
     def phase(self) -> Phase:
-        """The follow-up's once it exists and the custom order, if any, has shipped. The record
-        that owns the phase always exists."""
-        if self.follow_up is not None and (
-            self.order is None or self.order.status in _AFTER_SHIPPING
-        ):
+        """The follow-up's for a regular order and once the custom part has shipped."""
+        if self.order is None or self.order.status in _AFTER_SHIPPING:
             return "follow_ups"
         return "custom"
 
     @property
     def buyer_first_name(self) -> str | None:
-        record = self.order or self.follow_up
-        return record.buyer_first_name if record else None
+        return self.follow_up.buyer_first_name
+
+    @property
+    def asking(self) -> Asking | None:
+        """The oldest seller message still unplaced after its last reading turn."""
+        for turn in self.follow_up.turns("sent"):
+            message = self.conversation.message(turn.message_id)
+            if message is None or self.conversation.send_of(message) is not None:
+                continue
+            if turn.read_attempts >= MAX_READ_ATTEMPTS:
+                return Asking(turn.message_id, message.text, turn.kinds)
+        return None
 
     @property
     def conversation_id(self) -> int | None:
-        if self.follow_up and self.follow_up.conversation_id is not None:
+        if self.follow_up.conversation_id is not None:
             return self.follow_up.conversation_id
         thread = self.conversation.thread_order
         return thread.conversation_id if thread else None
 
 
 def is_custom(workspace: Workspace, receipt: int) -> bool:
-    return OrderStore(workspace).load(receipt) is not None
+    return OrderStore(workspace).load_custom(receipt) is not None
 
 
 def load(workspace: Workspace, receipt: int) -> Receipt | None:
-    """``None`` when the workspace keeps neither record for the receipt."""
+    """``None`` when the workspace has no order for the receipt."""
     order = OrderStore(workspace).load(receipt)
-    follow_up = FollowUpStore(workspace).load(receipt)
-    if order is None and follow_up is None:
+    if order is None:
         return None
-    return Receipt(receipt, order, follow_up, ConversationStore(workspace).load(receipt))
+    return _receipt(order, ConversationStore(workspace))
 
 
 def load_all(workspace: Workspace) -> list[Receipt]:
-    """Every receipt with a record, by receipt number."""
-    orders = {o.receipt: o for o in OrderStore(workspace).all()}
-    follow_ups = {f.receipt: f for f in FollowUpStore(workspace).all()}
+    """Every order, by receipt number."""
     conversations = ConversationStore(workspace)
-    return [
-        Receipt(r, orders.get(r), follow_ups.get(r), conversations.load(r))
-        for r in sorted(orders | follow_ups)
-    ]
+    return [_receipt(order, conversations) for order in OrderStore(workspace).all()]
+
+
+def _receipt(order: Order, conversations: ConversationStore) -> Receipt:
+    return Receipt(
+        order.receipt, order.custom, FollowUp.of(order), conversations.load(order.receipt)
+    )
 
 
 @dataclass(frozen=True)
@@ -91,12 +110,12 @@ class CustomStatus:
 
     phase: ClassVar[Phase] = "custom"
     receipt: Receipt
-    order: Order
+    order: CustomPart
     presentation: Presentation
 
     @property
     def group(self) -> Group:
-        return self.presentation.group
+        return "needs_you" if self.receipt.asking else self.presentation.group
 
     @property
     def tone(self) -> Tone:
@@ -104,7 +123,7 @@ class CustomStatus:
 
     @property
     def label(self) -> str:
-        return self.presentation.label
+        return ASKING if self.receipt.asking else self.presentation.label
 
     @property
     def next(self) -> str:
@@ -121,7 +140,7 @@ class FollowUpStatus:
 
     @property
     def group(self) -> Group:
-        return self.view.progress.group
+        return "needs_you" if self.receipt.asking else self.view.progress.group
 
     @property
     def tone(self) -> Tone:
@@ -129,7 +148,7 @@ class FollowUpStatus:
 
     @property
     def label(self) -> str:
-        return self.view.progress.label
+        return ASKING if self.receipt.asking else self.view.progress.label
 
     @property
     def next(self) -> str:
@@ -148,12 +167,14 @@ def listed(workspace: Workspace, *, now: datetime) -> list[ReceiptStatus]:
 def _status(
     workspace: Workspace, settings: Settings, found: Receipt, now: datetime
 ) -> ReceiptStatus:
-    if found.phase == "follow_ups" and found.follow_up is not None:
+    if found.phase == "follow_ups":
         shown = view(workspace, found.follow_up, found.conversation, settings.follow_ups, now)
         return FollowUpStatus(found, shown)
     assert found.order is not None, "a receipt in its custom phase has its custom order"
     currency = workspace.defaults.etsy.currency
-    presented = present(found.order, settings.custom_designs, shop_currency=currency)
+    presented = present(
+        found.order, settings.custom_designs, shop_currency=currency, shared=found.follow_up
+    )
     return CustomStatus(found, found.order, presented)
 
 
@@ -162,5 +183,5 @@ def waiting_on_seller(workspace: Workspace, *, now: datetime) -> list[ReceiptSta
     follow-ups by receipt number."""
     waiting = [s for s in listed(workspace, now=now) if s.group == "needs_you"]
     custom = [s for s in waiting if isinstance(s, CustomStatus)]
-    custom.sort(key=lambda s: s.order.ordered_at, reverse=True)
+    custom.sort(key=lambda s: s.receipt.follow_up.ordered_at, reverse=True)
     return [*custom, *(s for s in waiting if isinstance(s, FollowUpStatus))]

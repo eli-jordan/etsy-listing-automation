@@ -1,5 +1,5 @@
 """A receipt's one timeline, oldest first (interactions, *Timeline*; order follow-ups spec, *Order
-page*): its custom order's log, what its follow-up knows happened, and its conversation, each
+page*): its order's log, which holds what happened to it (ADR-0070), and its conversation, each
 message once by its id, with the send it was and how it reads. The pages only lay it out."""
 
 from __future__ import annotations
@@ -10,16 +10,24 @@ from datetime import datetime
 from typing import Final
 
 from etsy_listings.core.application.orders.buyer_replies import reading_of
+from etsy_listings.core.application.receipts import sent
 from etsy_listings.core.application.receipts.receipt import Receipt
 from etsy_listings.core.config.follow_ups import FOLLOW_UP_TITLES, as_follow_up_kind
 from etsy_listings.core.conversations.model import CustomRead, Message, Sent
-from etsy_listings.core.follow_ups.history import Fact, HistoryEntry, history
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders.events import tracking_sent_note
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.runs import order_thread
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.orders.timeline import BuyerReading, TimelineEntry, timeline
+from etsy_listings.core.orders.timeline import (
+    AskingCard,
+    BuyerReading,
+    MessageKind,
+    PlacedBy,
+    SellerTag,
+    TimelineEntry,
+    timeline,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 
 TAGS: Final = {
@@ -29,15 +37,18 @@ TAGS: Final = {
 }
 """The follow-up message a seller message is, as its tag reads."""
 
-_BESIDE_AN_ORDER: Final[frozenset[Fact]] = frozenset({"delivered", "handled", "review"})
-"""What a follow-up adds to a custom order's own log, which has the order, its shipment and
-its cancellation already."""
-
 REDACTED: Final = "Words deleted with the buyer's data"
+
+_PLACED_BY: Final[dict[str, PlacedBy]] = {
+    "recognised": "classifier",
+    "ai": "ai",
+    "seller": "seller",
+}
 
 
 @dataclass(frozen=True)
 class _Context:
+    workspace: Workspace
     found: Receipt
     buyer: str
     thread_link: str | None
@@ -48,70 +59,47 @@ class _Context:
 
 def receipt_timeline(workspace: Workspace, found: Receipt) -> list[TimelineEntry]:
     context = _Context(
+        workspace=workspace,
         found=found,
         buyer=found.buyer_first_name
         or ("The buyer" if found.custom else f"Order #{found.receipt}"),
-        thread_link=reply_thread_link(workspace, found),
-        replies=frozenset(t.message_id for t in found.follow_up.replies)
-        if found.follow_up
-        else frozenset(),
+        thread_link=order_thread_link(workspace, found),
+        replies=frozenset(t.message_id for t in found.follow_up.turns("follow_up")),
         designs_deleted=found.order is not None and found.order.buyer_data_deleted_at is not None,
     )
-    events = [*_order_entries(workspace, found), *_follow_up_entries(context)]
-    entries = [(event.at, event) for event in events]
+    entries = [(event.at, event) for event in _order_entries(workspace, context)]
     entries.extend(_conversation_entries(context))
     return [entry for _, entry in sorted(entries, key=lambda pair: pair[0])]
 
 
-def reply_thread_link(workspace: Workspace, found: Receipt) -> str | None:
-    """The T3 Code thread the follow-up reads replies in: its own, else the custom order's design
-    thread once it has replies to read."""
-    f = found.follow_up
-    if f is None:
+def asking_card(found: Receipt) -> AskingCard | None:
+    asking = found.asking
+    if asking is None:
         return None
-    if f.thread is not None:
-        return f.thread.link
-    design = order_thread(workspace, f.receipt) if found.custom and f.replies else None
-    return design.link if design else None
+    kinds = [sent.as_placed(k) for k in asking.kinds]
+    shown = [MessageKind(kind=k, label=sent.label(k)) for k in kinds]
+    return AskingCard(message_id=asking.message_id, text=asking.text, kinds=shown)
 
 
-def _order_entries(workspace: Workspace, found: Receipt) -> Iterator[TimelineEntry]:
-    if found.order is None:
-        return
+def order_thread_link(workspace: Workspace, found: Receipt) -> str | None:
+    """The order's one T3 Code thread, where every reading of the order's messages happens;
+    shown once the buyer has replied to the check-in, the reading the follow-up page waits on."""
+    f = found.follow_up
+    thread = order_thread(workspace, f.receipt) if f.turns("follow_up") else None
+    return thread.link if thread else None
+
+
+def _order_entries(workspace: Workspace, context: _Context) -> Iterator[TimelineEntry]:
+    found = context.found
     log = OrderLog(OrderStore(workspace).events(found.receipt))
-    parcels = found.follow_up.parcels if found.follow_up else []
-    urls = {parcel.number: parcel.url for parcel in parcels if parcel.url}
     links = {
-        tracking_sent_note(t.number, t.carrier): url
-        for t in found.order.tracking
-        if (url := urls.get(t.number) or carrier_tracking_url(t.carrier, t.number))
+        tracking_sent_note(p.number, p.carrier): url
+        for p in found.follow_up.parcels
+        if (url := p.url or carrier_tracking_url(p.carrier, p.number))
     }
-    for entry in timeline(found.order, log):
+    for entry in timeline(found.order, log, buyer=context.buyer):
         url = links.get(entry.title) if entry.kind == "app" and entry.title else None
         yield entry.model_copy(update={"title_link": url}) if url else entry
-
-
-def _follow_up_entries(context: _Context) -> Iterator[TimelineEntry]:
-    f = context.found.follow_up
-    if f is None:
-        return
-    for fact in history(f):
-        if context.found.order is None or fact.fact in _BESIDE_AN_ORDER:
-            yield _fact(fact, context.buyer)
-
-
-def _fact(fact: HistoryEntry, buyer: str) -> TimelineEntry:
-    shown: dict[str, object] = {"id": fact.id, "at": fact.at, "title": fact.title}
-    shown["detail"] = fact.detail
-    if fact.who == "you":
-        shown |= {"kind": "seller_message", "who": "You", "icon": "seller"}
-    elif fact.who == "app":
-        shown |= {"kind": "status", "who": "App", "icon": "app"}
-    elif fact.fact == "ordered":
-        shown |= {"kind": "order", "who": buyer, "icon": "etsy"}
-    else:
-        shown |= {"kind": "buyer_message", "who": buyer, "icon": "buyer"}
-    return TimelineEntry.model_validate(shown)
 
 
 def _conversation_entries(context: _Context) -> Iterator[tuple[datetime, TimelineEntry]]:
@@ -131,8 +119,7 @@ def _message_entries(context: _Context) -> Iterator[tuple[datetime, TimelineEntr
     if conversation.thread_order is None:
         yield from ((message.at, _message(message, context)) for message in messages)
         return
-    record = found.order or found.follow_up
-    assert record is not None
+    record = found.follow_up
     times = [conversation.message_time(message) for message in messages]
     first_known = next((at for at in times if at is not None), record.ordered_at)
     position = min(record.ordered_at, first_known)
@@ -186,7 +173,19 @@ def _seller(m: Message, context: _Context) -> TimelineEntry:
         "icon": "seller",
         **_words(m.text, context),
     }
-    return TimelineEntry.model_validate(shown | _sent(send, context))
+    placed = _placed(m, send, context) if send is not None else None
+    return TimelineEntry.model_validate(shown | _sent(send, context) | {"placed": placed})
+
+
+def _placed(m: Message, send: Sent, context: _Context) -> SellerTag | None:
+    """The tag *Not right?* corrects: the classifier's, a turn's or the seller's own."""
+    by = _PLACED_BY.get(send.how)
+    if by is None:
+        return None
+    kind = sent.as_placed(send.kind)
+    choices = sent.choices(context.workspace, context.found, m.message_id)
+    others = [MessageKind(kind=k, label=sent.label(k)) for k in choices if k != kind]
+    return SellerTag(kind=kind, label=sent.label(kind), by=by, others=others)
 
 
 def _unmatched(send: Sent, context: _Context) -> TimelineEntry:

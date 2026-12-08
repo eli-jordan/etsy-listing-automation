@@ -19,7 +19,7 @@ from typer.testing import CliRunner
 from etsy_listings.cli import design
 from etsy_listings.cli.app import app
 from etsy_listings.core.application.orders.design_runs import _queue_run, request_run
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import load_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -72,10 +72,9 @@ def run(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     }
     edit_listing(workspace_root, kind="custom", custom=custom)
     workspace = Workspace.discover(root_override=workspace_root)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=NOW,
         variant=Variant(colour="Black", size="L"),
         answers={"name": "REX"},
     )
@@ -130,12 +129,12 @@ def test_a_generate_run_ends_with_design_finish(
     assert kie_calls == ["nano-banana-2-1", "gpt-image-2-image-to-image"]
     assert [v["id"] for v in versions] == ["v1", "v2"]
     assert spend == pytest.approx(0.08)
-    workspace = Workspace.discover(root_override=Path(context["paths"]["order"]).parents[1])
+    workspace = Workspace.discover(root_override=Path(context["paths"]["order"]).parents[2])
     ended = load_run(workspace, run)
     assert (ended.state, ended.summary, ended.spend) == (
         "finished",
         "Two proofs, both checked.",
         pytest.approx(0.08),
     )
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert (order.status, order.current_version) == ("awaiting_review", "v1")

@@ -26,6 +26,7 @@ from PIL import Image
 from etsy_listings.core.ai.process import ProcessResult
 from etsy_listings.core.application.custom_design_jobs import custom_design_jobs
 from etsy_listings.core.application.orders.design_runs import DesignRuns
+from etsy_listings.core.application.receipts.readings import send_readings
 from etsy_listings.core.clients.etsy.listings import EtsyDeployClient
 from etsy_listings.core.clients.etsy.models import InventoryProduct
 from etsy_listings.core.clients.etsy.personalization import PersonalizationQuestion
@@ -306,13 +307,19 @@ class CustomOrderApp:
             self.runs.tick()
             assert self.runs.wait(timeout=10)
 
+    def read_replies(self) -> None:
+        """The reading job: each unread buyer reply as a turn in the order's thread."""
+        send_readings(self.workspace, T3Client(self.clients.cli_host), now=datetime.now(UTC))
+
     def sent(self, kind: str, message_id: str) -> dict[str, Any]:
-        """The extension reports a proof the seller sent in the Etsy conversation."""
+        """The extension reports a message the seller sent in the Etsy conversation, as the
+        panel inserted it."""
+        shown = self.api.get(f"/api/extension/orders/{self.receipt}?message={kind}").json()
         body = {
             "receipt": self.receipt,
             "message_id": message_id,
             "kind": kind,
-            "text": "Hi! Here's your design.",
+            "text": shown["message"]["text"],
             "at": datetime.now(UTC).isoformat(),
         }
         answer = self.api.post("/api/extension/sent", json=body)

@@ -14,16 +14,22 @@ from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.buyer_replies import (
     AgentReading,
     CapturedMessage,
-    ClassifyEnded,
     MessageMissingError,
     NotABuyerMessageError,
     Reading,
     SellerReading,
 )
+from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead
-from etsy_listings.core.orders import Order, OrderStore, Status, Variant, Version, transitions
-from etsy_listings.core.orders.events import Warned
-from etsy_listings.core.orders.log import OrderLog
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Status,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -42,10 +48,6 @@ class RecordedRuns:
 
     asked: list[tuple[str, str]] = field(default_factory=list)
 
-    def classify(self, receipt: int, *, messages: list[str], notes: str, at: datetime) -> str:
-        self.asked.append(("classify", notes))
-        return f"{receipt}-9"
-
     def edit(self, receipt: int, *, notes: str, at: datetime) -> None:
         self.asked.append(("edit", notes))
 
@@ -60,19 +62,23 @@ def workspace(workspace_root: Path) -> Workspace:
 def store(workspace: Workspace) -> OrderStore:
     """An order with its first proof sent, waiting on the buyer."""
     store = OrderStore(workspace)
-    order = Order(
+    ordered = SENT - timedelta(days=1)
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=SENT - timedelta(days=1),
-        buyer_first_name="Lena",
         variant=Variant(colour="Ivory", size="M"),
     )
-    transitions.intake(store, order, at=order.ordered_at)
-    transitions.run_requested(store, RECEIPT, job="photo-check", at=order.ordered_at)
-    transitions.photo_checked(store, RECEIPT, problem=None, at=order.ordered_at)
-    versions = [Version(id="v1", model=MODEL, made_at=order.ordered_at)]
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
-    transitions.run_finished(store, RECEIPT, at=order.ordered_at, current="v1")
+    transitions.intake(
+        store,
+        order,
+        at=ordered,
+        fields=ReceiptFields(receipt=RECEIPT, ordered_at=ordered, buyer_first_name="Lena"),
+    )
+    transitions.run_requested(store, RECEIPT, job="photo-check", at=ordered)
+    transitions.photo_checked(store, RECEIPT, problem=None, at=ordered)
+    versions = [Version(id="v1", model=MODEL, made_at=ordered)]
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
+    transitions.run_finished(store, RECEIPT, at=ordered, current="v1")
     settings = workspace.capture_settings().custom_designs
     transitions.proof_sent(store, RECEIPT, at=SENT, settings=settings)
     return store
@@ -85,7 +91,7 @@ def _buyer(message_id: str, text: str, **fields: object) -> CapturedMessage:
 
 
 def _status(store: OrderStore) -> Status:
-    return store.require(RECEIPT).status
+    return store.require_custom(RECEIPT).status
 
 
 def _conversation(workspace: Workspace) -> Conversation:
@@ -100,19 +106,20 @@ def _last_read(workspace: Workspace) -> CustomRead:
     return _conversation(workspace).custom_readings()[-1]
 
 
-def test_new_buyer_messages_are_recorded_once_and_read_by_one_classify_run(
+def test_new_buyer_messages_are_recorded_once_and_wait_to_be_read(
     workspace: Workspace, store: OrderStore
 ) -> None:
-    runs = RecordedRuns()
     first = [_buyer("m1", "Could his collar be red?"), _buyer("m2", "And bigger ears")]
 
     repeated = _buyer("m1", "Could his collar be red?")
-    captured = buyer_replies.capture(workspace, RECEIPT, [*first, repeated], runs, at=NOW)
-    again = buyer_replies.capture(workspace, RECEIPT, first, runs, at=NOW)
+    captured = reports.record_captured(workspace, RECEIPT, [*first, repeated], at=NOW)
+    again = reports.record_captured(workspace, RECEIPT, first, at=NOW)
 
-    assert (captured.recorded, captured.classify_run) == (["m1", "m2"], f"{RECEIPT}-9")
-    assert (again.recorded, again.duplicates, again.classify_run) == ([], ["m1", "m2"], None)
-    assert runs.asked == [("classify", "Could his collar be red?\n\nAnd bigger ears")]
+    assert (captured.recorded, captured.classify_run) == (["m1", "m2"], None)
+    assert (again.recorded, again.duplicates) == ([], ["m1", "m2"])
+    turns = store.require(RECEIPT).turns("custom")
+    assert [t.message_id for t in turns] == ["m1", "m2"]
+    assert buyer_replies.unread(workspace, RECEIPT)
     said = _conversation(workspace).messages()
     assert [(m.message_id, m.sender, m.recorded_at) for m in said] == [
         ("m1", "buyer", NOW),
@@ -129,9 +136,10 @@ def test_a_message_on_an_order_not_waiting_on_the_buyer_is_only_recorded(
         workspace, RECEIPT, AgentReading(["m0"], "approval", "", None), runs, at=NOW
     )
 
-    captured = buyer_replies.capture(workspace, RECEIPT, [_buyer("m1", "Thanks!")], runs, at=NOW)
+    captured = reports.record_captured(workspace, RECEIPT, [_buyer("m1", "Thanks!")], at=NOW)
 
-    assert (captured.recorded, captured.classify_run, runs.asked) == (["m1"], None, [])
+    assert (captured.recorded, runs.asked) == (["m1"], [])
+    assert store.require(RECEIPT).replies == []
 
 
 def test_a_capture_asks_for_the_attachments_not_yet_saved(
@@ -139,7 +147,7 @@ def test_a_capture_asks_for_the_attachments_not_yet_saved(
 ) -> None:
     photo = _buyer("m1", "", attachments=["https://i.etsystatic.com/1.jpg"])
 
-    captured = buyer_replies.capture(workspace, RECEIPT, [photo], RecordedRuns(), at=NOW)
+    captured = reports.record_captured(workspace, RECEIPT, [photo], at=NOW)
 
     assert [(a.message_id, a.url) for a in captured.attachments] == [
         ("m1", "https://i.etsystatic.com/1.jpg")
@@ -150,17 +158,10 @@ def test_a_change_request_within_the_free_revisions_starts_the_edit(
     workspace: Workspace, store: OrderStore
 ) -> None:
     runs = RecordedRuns()
-    buyer_replies.capture(workspace, RECEIPT, [_buyer("m1", "Red collar?")], runs, at=NOW)
-    ended = ClassifyEnded(
-        run=f"{RECEIPT}-9",
-        messages=["m1"],
-        notes="Red collar?",
-        completed=True,
-        output={"classification": "changes", "change_notes": "Make the collar red."},
-        error=None,
-    )
+    reports.record_captured(workspace, RECEIPT, [_buyer("m1", "Red collar?")], at=NOW)
+    reading = AgentReading(["m1"], "changes", "Make the collar red.", None)
 
-    buyer_replies.classify_ended(workspace, RECEIPT, ended, runs, at=NOW)
+    buyer_replies.apply_reading(workspace, RECEIPT, reading, runs, at=NOW)
 
     assert _status(store) == "changes_requested"
     assert runs.asked[-1] == ("edit", "Make the collar red.")
@@ -176,7 +177,7 @@ def test_a_change_request_within_the_free_revisions_starts_the_edit(
     assert not [e for e in store.events(RECEIPT) if "classified" in e.payload]
 
 
-def test_a_reply_stays_unread_while_its_classify_run_is_in_hand(
+def test_a_reply_stays_unread_while_a_classify_run_left_from_before_is_in_hand(
     workspace: Workspace, store: OrderStore
 ) -> None:
     assert not buyer_replies.unread(workspace, RECEIPT)
@@ -186,44 +187,11 @@ def test_a_reply_stays_unread_while_its_classify_run_is_in_hand(
     assert buyer_replies.unread(workspace, RECEIPT)
 
 
-@pytest.mark.parametrize(
-    "ended",
-    [
-        ClassifyEnded(
-            run=f"{RECEIPT}-9",
-            messages=["m1"],
-            notes="?",
-            completed=True,
-            output={"summary": "No idea"},
-            error=None,
-        ),
-        ClassifyEnded(
-            run=f"{RECEIPT}-9",
-            messages=["m1"],
-            notes="?",
-            completed=False,
-            output=None,
-            error="The run failed.",
-        ),
-    ],
-    ids=["no-classification", "failed"],
-)
-def test_a_classify_run_that_reads_nothing_warns_and_leaves_the_order_waiting(
-    workspace: Workspace, store: OrderStore, ended: ClassifyEnded
-) -> None:
-    buyer_replies.classify_ended(workspace, RECEIPT, ended, RecordedRuns(), at=NOW)
-
-    [warning] = OrderLog(store.events(RECEIPT)).of(Warned)
-    assert warning.body.title == "Couldn't read the buyer's message"
-    assert warning.body.run == f"{RECEIPT}-9"
-    assert _status(store) == "proof_sent"
-
-
 def test_not_right_reruns_the_reply_as_the_seller_reads_it(
     workspace: Workspace, store: OrderStore
 ) -> None:
     runs = RecordedRuns()
-    buyer_replies.capture(workspace, RECEIPT, [_buyer("m1", "Is the collar red?")], runs, at=NOW)
+    reports.record_captured(workspace, RECEIPT, [_buyer("m1", "Is the collar red?")], at=NOW)
     buyer_replies.apply_reading(
         workspace, RECEIPT, AgentReading(["m1"], "note", "Is the collar red?", None), runs, at=NOW
     )
@@ -246,7 +214,7 @@ def test_a_reading_after_the_order_moved_on_is_recorded_and_changes_nothing(
     workspace: Workspace, store: OrderStore
 ) -> None:
     runs = RecordedRuns()
-    buyer_replies.capture(workspace, RECEIPT, [_buyer("m1", "Love it")], runs, at=NOW)
+    reports.record_captured(workspace, RECEIPT, [_buyer("m1", "Love it")], at=NOW)
     buyer_replies.apply_reading(
         workspace, RECEIPT, AgentReading(["m1"], "approval", "", None), runs, at=NOW
     )
@@ -263,7 +231,7 @@ def test_not_right_names_a_buyer_message_on_the_order(
     workspace: Workspace, store: OrderStore
 ) -> None:
     seller = CapturedMessage(id="s1", sender="seller", text="An answer.")
-    buyer_replies.capture(workspace, RECEIPT, [seller], RecordedRuns(), at=NOW)
+    reports.record_captured(workspace, RECEIPT, [seller], at=NOW)
 
     with pytest.raises(MessageMissingError):
         buyer_replies.apply_reading(
@@ -278,7 +246,7 @@ def test_not_right_names_a_buyer_message_on_the_order(
 def test_the_latest_reply_says_whether_the_seller_answered_it(
     workspace: Workspace, store: OrderStore
 ) -> None:
-    buyer_replies.capture(workspace, RECEIPT, [_buyer("m1", "A question?")], RecordedRuns(), at=NOW)
+    reports.record_captured(workspace, RECEIPT, [_buyer("m1", "A question?")], at=NOW)
     seller = CapturedMessage(id="s1", sender="seller", text="An answer.")
 
     latest = buyer_replies.latest_reply(_conversation(workspace))
@@ -288,7 +256,7 @@ def test_the_latest_reply_says_whether_the_seller_answered_it(
         None,
         False,
     )
-    buyer_replies.capture(workspace, RECEIPT, [seller], RecordedRuns(), at=NOW)
+    reports.record_captured(workspace, RECEIPT, [seller], at=NOW)
     answered = buyer_replies.latest_reply(_conversation(workspace))
     assert answered is not None
     assert answered.answered

@@ -18,13 +18,14 @@ if str(REPO) not in sys.path:
 
 from etsy_listings.core.conversations import ConversationStore, CustomRead, CustomReading, Message
 from etsy_listings.core.orders import (
-    Order,
+    CustomPart,
     OrderStore,
+    Parcel,
+    ReceiptFields,
     Variant,
     Version,
     transitions,
 )
-from etsy_listings.core.orders.model import Tracking
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -106,16 +107,19 @@ def _pricing_plan(root: Path) -> None:
 def _proofed_order(store: OrderStore, status: str, at: datetime) -> int:
     """An order whose first proof went to the buyer."""
     receipt = RECEIPTS[status]
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=FIXTURE_LISTING,
-        ordered_at=at,
-        buyer_first_name=BUYERS[status],
         variant=Variant(colour="Ivory", size="L"),
-        ship_by=at + timedelta(days=7),
         answers={"photo": "photo/1.jpg", "name": "Pepper"},
     )
-    transitions.intake(store, order, at=at)
+    fields = ReceiptFields(
+        receipt=receipt,
+        ordered_at=at,
+        buyer_first_name=BUYERS[status],
+        ship_by=at + timedelta(days=7),
+    )
+    transitions.intake(store, order, at=at, fields=fields)
     folder = store.workspace.order_dir(receipt)
     (folder / "photo").mkdir(parents=True, exist_ok=True)
     (folder / "versions").mkdir(exist_ok=True)
@@ -124,7 +128,7 @@ def _proofed_order(store: OrderStore, status: str, at: datetime) -> int:
     transitions.run_requested(store, receipt, job="photo-check", at=at)
     transitions.photo_checked(store, receipt, problem=None, at=at)
     version = Version(id="v1", model="nano-banana-2.1", made_at=at)
-    store.update(receipt, lambda o: o.model_copy(update={"versions": [version]}))
+    store.update_custom(receipt, lambda o: o.model_copy(update={"versions": [version]}))
     transitions.run_finished(store, receipt, at=at, current="v1")
     transitions.proof_sent(store, receipt, at=at, settings=orders.SETTINGS)
     proof = Message(
@@ -207,8 +211,8 @@ def _in_printify(store: OrderStore, status: str, at: datetime) -> int:
 
 def _shipped(store: OrderStore, at: datetime) -> None:
     receipt = _in_printify(store, "Shipped", at)
-    tracking = Tracking(number="9400111899223197428490", carrier="USPS")
-    transitions.shipment(store, receipt, tracking=tracking, at=at)
+    parcel = Parcel(number="9400111899223197428490", carrier="USPS", pushed_at=at)
+    transitions.shipment(store, receipt, parcel=parcel, at=at)
 
 
 def _silent(store: OrderStore, at: datetime) -> None:

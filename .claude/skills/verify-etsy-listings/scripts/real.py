@@ -435,7 +435,7 @@ def finishing_orders_job(workspace: Workspace, clients: ClientFactories) -> Call
 
     def place() -> None:
         store = OrderStore(workspace)
-        for order in store.all():
+        for order in store.all_custom():
             if order.status == "finishing":
                 place_printify_order(workspace, order.receipt, fulfilment, at=datetime.now(UTC))
 

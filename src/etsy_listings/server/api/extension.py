@@ -19,7 +19,6 @@ from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.orders import attachments
 from etsy_listings.core.application.orders.buyer_replies import Captured
-from etsy_listings.core.application.orders.design_runs import QueuedReplyRuns
 from etsy_listings.core.application.orders.proofs import Sent, colour_slug, proof_mockup
 from etsy_listings.core.application.receipts import panel, reports
 from etsy_listings.core.application.receipts import receipt as receipts
@@ -27,7 +26,7 @@ from etsy_listings.core.application.receipts.panel import PanelKind, Proof
 from etsy_listings.core.application.receipts.receipt import FollowUpStatus
 from etsy_listings.core.application.receipts.reports import SentReport
 from etsy_listings.core.browser_extension import CaptureReport, Health, built_version, report_health
-from etsy_listings.core.workspace.workspace import Workspace
+from etsy_listings.core.workspace.workspace import ORDER_DESIGN_REF, Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
@@ -145,7 +144,7 @@ def _attachments(workspace: Workspace, proof: Proof) -> list[ExtensionAttachment
     mockup = proof_mockup(workspace, order)
     if mockup is not None:
         query = {
-            "design": f"orders/{order.receipt}/{path}",
+            "design": f"{ORDER_DESIGN_REF}/{order.receipt}/{path}",
             "template": mockup.template,
             "colour": colour_slug(workspace, order.variant.colour),
         }
@@ -160,14 +159,13 @@ def _attachments(workspace: Workspace, proof: Proof) -> list[ExtensionAttachment
 @checked.post("/messages", responses=refusals(_NO_ORDER))
 def capture_messages(request: Request, body: CapturedMessages) -> Captured:
     """Messages read from the buyer's conversation, deduplicated by Etsy message id. The
-    custom order's log keeps them all; a new buyer reply is classified by a custom order
-    before it ships, and read by the follow-up after."""
+    custom order's log keeps them all; a new buyer reply is read in the custom order's words
+    before it ships, and in the follow-up's after (ADR-0070)."""
     workspace = app_state.workspace(request)
     captured = reports.record_captured(
         workspace,
         body.receipt,
         body.messages,
-        QueuedReplyRuns(workspace),
         at=_now(),
         conversation_id=body.conversation_id,
         history_complete=body.history_complete,
@@ -211,10 +209,11 @@ async def save_attachment(
 
 @checked.post("/sent", responses=refusals(_NO_ORDER))
 def message_sent(request: Request, body: SentReport) -> Sent:
-    """The seller pressed Send on Etsy: a follow-up is marked sent; on a custom order a proof
-    moves it to Proof sent and starts the reply clock, a reminder or an answer moves it on,
-    anything else is logged. A message the order's status doesn't take is logged with a
-    warning."""
+    """The seller pressed Send on Etsy. The message's kind is the panel's while the words read
+    alike its draft, else the draft of what the order could send now that they read alike
+    (ADR-0070): a follow-up is marked sent; on a custom order a proof moves it to Proof sent
+    and starts the reply clock, a reminder or an answer moves it on, anything else is logged.
+    A message the order's status doesn't take is logged with a warning."""
     sent = reports.record_sent(app_state.workspace(request), body, now=_now())
     if sent is None:
         raise HTTPException(status_code=404, detail=_NO_RECORD)

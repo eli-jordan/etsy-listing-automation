@@ -137,7 +137,7 @@
     {
       "name": "order-list-phone-layouts",
       "title": "Order list phone layouts",
-      "description": "Three calmer phone Orders rows (A tidy stack, B progress ring, C stage cards) beside today's six-line row."
+      "description": "Three calmer phone Orders rows beside the old six-line row; C (stage cards) won and is built in the app."
     },
     {
       "name": "order-list-progress",
@@ -616,8 +616,8 @@
       "name": "order-list-phone-layouts",
       "frames": 4,
       "brief": "design/scenes/order-list-phone-layouts/_brief.md",
-      "description": "Three calmer layouts for the phone Orders row, beside today's six-line row.",
-      "note": "**Phone order rows** — today's row, then three calmer layouts.\n\n- **A · Tidy stack** — three aligned lines: buyer and item, status, chain. The order number,\n  variant and Next sentence live on the order page. Smallest change.\n- **B · Progress ring** — the chain wraps the picture as a ring. The densest: two lines plus a step\n  line. A buyer's complaint still shows as a quote.\n- **C · Stage cards** — cards with the chain as the header. Keeps the Next sentence and a real\n  Send button, at the cost of height.\n\nAll three put custom/regular on the picture or step line instead of its own tag."
+      "description": "Three calmer layouts for the phone Orders row, beside the old six-line row. C (stage cards) won and is built.",
+      "note": "**Phone order rows** — the old row, then three calmer layouts. **C won** and is built in the app.\n\n- **A · Tidy stack** — three aligned lines: buyer and item, status, chain. The order number,\n  variant and Next sentence live on the order page. Smallest change.\n- **B · Progress ring** — the chain wraps the picture as a ring. The densest: two lines plus a step\n  line. A buyer's complaint still shows as a quote.\n- **C · Stage cards** — cards with the chain as the header. Keeps the Next sentence and a real\n  Send button, at the cost of height.\n\nAll three put custom/regular on the picture or step line instead of its own tag."
     },
     {
       "name": "order-list-progress",
@@ -634,7 +634,7 @@
     },
     {
       "name": "orders-follow-ups",
-      "frames": 10,
+      "frames": 12,
       "brief": "design/scenes/orders-follow-ups/_brief.md",
       "description": "Orders with follow-ups - one Orders page for every Etsy order: regular orders get the shipped, delivered and review messages; custom orders get their proof steps, then the same follow-ups",
       "note": "### Orders with follow-ups\n\nOne **Orders** page replaces *Custom orders* and *Follow-ups*.\n\n- **Regular orders** get the three follow-up messages: shipped, delivered check-in, review request.\n- **Custom orders** go through their proof steps, then get the same follow-ups once they ship ([Luis](goto:orders-follow-ups/custom-shipped)).\n- A due message puts the order under **Needs you**, and **Send** on its row opens Etsy with the message filled in, so you never have to open the order.\n- Thumbnails: the pet photo for a custom order, the shirt for a regular one. The *Custom* tag says which is which.\n- **Done** shows the latest few, with the rest folded away.\n- **Phone:** *Copy & open in Etsy* copies the message and opens the conversation in the Sell on Etsy app ([phone](goto:orders-follow-ups/phone-order)).\n- The message wording is a **Follow-up messages** tab on the Orders page ([tab](goto:orders-follow-ups/messages-tab)).\n\nDecided: Send works from the list and from the order page; the wording is a tab on Orders."
@@ -5506,9 +5506,9 @@
       "file": "design/scenes/order-list-phone-layouts/today.tsx",
       "kind": "tsx",
       "scene": "order-list-phone-layouts",
-      "title": "Today",
+      "title": "Before",
       "viewport": "mobile",
-      "description": "The phone row as built now, for comparison: number and kind, status, chain, buyer and item, next, ship by."
+      "description": "The phone row before C was built, for comparison: number and kind, status, chain, buyer and item, next, ship by."
     },
     {
       "id": "order-list-progress-v1/desktop/a-dot-track",
@@ -5764,6 +5764,15 @@
       "variant": "d"
     },
     {
+      "id": "orders-follow-ups/asking-message",
+      "file": "design/scenes/orders-follow-ups/asking-message.tsx",
+      "kind": "tsx",
+      "scene": "orders-follow-ups",
+      "title": "Regular order · what was this message?",
+      "viewport": "laptop",
+      "description": "A message the seller sent that neither the classifier nor three T3 Code turns could place: the Next card quotes it and asks what it was."
+    },
+    {
       "id": "orders-follow-ups/custom-shipped",
       "file": "design/scenes/orders-follow-ups/custom-shipped.tsx",
       "kind": "tsx",
@@ -5789,6 +5798,15 @@
       "title": "Orders · Follow-up messages tab · retired",
       "viewport": "laptop",
       "description": "Retired: the first card-per-message take. The built tab uses the custom listing's Buyer messages layout (list on the left, Preview or Edit on the right)."
+    },
+    {
+      "id": "orders-follow-ups/phone-asking-message",
+      "file": "design/scenes/orders-follow-ups/phone-asking-message.tsx",
+      "kind": "tsx",
+      "scene": "orders-follow-ups",
+      "title": "What was this message? · phone",
+      "viewport": "mobile",
+      "description": "The same question on a phone: the quoted words, then one full-width button per message it could be and My own words."
     },
     {
       "id": "orders-follow-ups/phone-list",

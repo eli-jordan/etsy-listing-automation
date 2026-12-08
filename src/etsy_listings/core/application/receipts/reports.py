@@ -1,7 +1,5 @@
-"""What the extension reports from the buyer's Etsy conversation, taken to the receipt: every
-message goes into the receipt's conversation once, by Etsy message id, a sent message also
-settles the record whose kind it is, and only the record that owns the phase acts on a buyer's
-reply (the custom order classifies it, the follow-up reads it)."""
+"""What the extension reports from the buyer's Etsy conversation, taken to the receipt's
+conversation once per Etsy message id and to the record that owns the phase."""
 
 from __future__ import annotations
 
@@ -9,27 +7,24 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from etsy_listings.core.application.follow_ups import actions as follow_up_actions
 from etsy_listings.core.application.follow_ups.replies import capture_replies
-from etsy_listings.core.application.orders import buyer_replies, proofs
+from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.buyer_replies import (
     Captured,
     CapturedMessage,
-    ReplyRuns,
+    WantedAttachment,
     message_entry,
 )
-from etsy_listings.core.application.orders.proofs import Sent, SentMessage
+from etsy_listings.core.application.orders.proofs import Sent
+from etsy_listings.core.application.receipts import sent
 from etsy_listings.core.application.receipts.panel import PanelKind
 from etsy_listings.core.application.receipts.receipt import Receipt, load
-from etsy_listings.core.config.custom_designs import as_buyer_message_kind
-from etsy_listings.core.config.follow_ups import FollowUpKind, as_follow_up_kind
-from etsy_listings.core.conversations.model import Message, ThreadOrder, aware
-from etsy_listings.core.conversations.model import Sent as SendEntry
+from etsy_listings.core.conversations.model import ThreadOrder, aware
 from etsy_listings.core.conversations.store import ConversationStore
-from etsy_listings.core.follow_ups.model import SentOrSkipped
+from etsy_listings.core.orders import transitions
+from etsy_listings.core.orders.log import OrderLog
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
-
-_NOTHING_SENT = Sent(status=None, proof=None, duplicate=False)
 
 
 class SentReport(BaseModel):
@@ -41,63 +36,25 @@ class SentReport(BaseModel):
     message_id: str = Field(min_length=1)
     """Etsy's id for the sent message: the same message is applied once."""
     kind: PanelKind | None
-    """The template the panel filled, or ``None`` for the seller's own words."""
+    """The template the panel inserted, checked against the words; ``None`` when it inserted
+    none."""
     text: str
     at: datetime | None = None
     """When Etsy shows it sent."""
 
 
 def record_sent(workspace: Workspace, report: SentReport, *, now: datetime) -> Sent | None:
-    """A follow-up's message marks the follow-up sent; a custom order's message, or the
-    seller's own words, goes on the custom order. Either way the conversation records it once.
-    ``None`` when the workspace keeps no record of the receipt."""
-    found = load(workspace, report.receipt)
-    if found is None:
-        return None
-    follow_kind = as_follow_up_kind(report.kind)
-    if follow_kind is None and found.order is not None:
-        custom = SentMessage(
-            receipt=report.receipt,
-            message_id=report.message_id,
-            kind=as_buyer_message_kind(report.kind),
-            text=report.text,
-            at=report.at,
-        )
-        return proofs.record_sent(workspace, custom, at=now)
-    if follow_kind is not None and found.follow_up is not None:
-        _follow_up_sent(workspace, report, follow_kind, now=now)
-    else:
-        ConversationStore(workspace).append(report.receipt, _message(report, now))
-    return _NOTHING_SENT
+    """The message gets its kind and is applied by ``sent`` (ADR-0070): the panel's kind is
+    checked against the words, not trusted. The conversation records it once. ``None`` when
+    the workspace keeps no record of the receipt."""
+    said = sent.SellerMessage(message_id=report.message_id, text=report.text, at=report.at)
+    return sent.place(workspace, report.receipt, said, inserted=report.kind, reported=True, at=now)
 
 
-def _message(report: SentReport, now: datetime) -> Message:
-    return Message(
-        message_id=report.message_id,
-        sender="seller",
-        text=report.text,
-        at=aware(report.at or now),
-        recorded_at=now,
-    )
-
-
-def _follow_up_sent(
-    workspace: Workspace, report: SentReport, kind: FollowUpKind, *, now: datetime
-) -> None:
-    message = _message(report, now)
-    send = SendEntry(
-        at=message.at, recorded_at=now, kind=kind, message_id=report.message_id, how="extension"
-    )
-    ConversationStore(workspace).append(report.receipt, message, send)
-    sent = SentOrSkipped(sent_at=message.at, message_id=report.message_id)
-    follow_up_actions.mark_sent(workspace, report.receipt, kind, sent)
-
-
-def record_captured(  # noqa: PLR0913 -- the conversation as captured, and the runs a reply asks for
+def record_captured(  # noqa: PLR0913 -- the conversation as captured, and how it was read
     workspace: Workspace,
     receipt: int,
     messages: list[CapturedMessage],
-    runs: ReplyRuns,
     *,
     at: datetime,
     conversation_id: int | None = None,
@@ -108,7 +65,7 @@ def record_captured(  # noqa: PLR0913 -- the conversation as captured, and the r
     found = load(workspace, receipt)
     if found is None:
         return None
-    captured = _capture(workspace, found, messages, runs, at=at)
+    captured = _capture(workspace, found, messages, at=at)
     times = {m.id: aware(m.at) if m.at is not None else None for m in messages}
     observation = ThreadOrder(
         at=at,
@@ -136,24 +93,39 @@ def _capture(
     workspace: Workspace,
     found: Receipt,
     messages: list[CapturedMessage],
-    runs: ReplyRuns,
     *,
     at: datetime,
 ) -> Captured:
-    if found.order is None:
-        return _recorded(workspace, found.receipt, messages, at=at)
-    classifier = runs if found.phase == "custom" else None
-    return buyer_replies.capture(workspace, found.receipt, messages, classifier, at=at)
-
-
-def _recorded(
-    workspace: Workspace, receipt: int, messages: list[CapturedMessage], *, at: datetime
-) -> Captured:
-    """A receipt with no custom order: the messages are only recorded."""
-    store = ConversationStore(workspace)
+    """Record the messages the conversation lacks, in the thread's order, placing each new
+    seller message as a send report would: a capture can be the first the app hears of a send.
+    Buyer messages after the last proof, on a custom order waiting on the buyer, become
+    reading turns."""
+    receipt = found.receipt
+    store = OrderStore(workspace)
+    conversations = ConversationStore(workspace)
     with store.lock(receipt):
-        before = store.load(receipt)
-        written = store.append(receipt, *(message_entry(m, at) for m in messages))
-    recorded = [e.message_id for e in written if isinstance(e, Message)]
-    duplicates = [m.id for m in messages if before.known(m.id)]
-    return Captured(recorded=recorded, duplicates=duplicates, classify_run=None)
+        before = conversations.load(receipt)
+        fresh = buyer_replies.fresh(messages, before)
+        replies: list[CapturedMessage] = []
+        for m in fresh:
+            conversations.append(receipt, message_entry(m, at))
+            if m.sender == "buyer":
+                replies.append(m)
+                continue
+            said = sent.SellerMessage(message_id=m.id, text=m.text, at=m.at)
+            placed = sent.place(workspace, receipt, said, inserted=None, reported=False, at=at)
+            if placed is not None and placed.proof is not None:
+                replies = []
+        captured = Captured(
+            recorded=[m.id for m in fresh],
+            duplicates=[m.id for m in messages if before.known(m.id)],
+        )
+        if found.order is None:
+            return captured
+        custom = store.require_custom(receipt)
+        if replies and found.phase == "custom" and transitions.allows(custom, "reply_classified"):
+            buyer_replies.to_read(store, receipt, replies)
+        log = OrderLog(store.events(receipt))
+        missing = buyer_replies.missing_attachments(conversations.load(receipt), log)
+        wanted = [WantedAttachment(message_id=m, url=url) for m, url in missing]
+        return captured.model_copy(update={"attachments": wanted})

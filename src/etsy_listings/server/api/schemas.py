@@ -1346,10 +1346,6 @@ class DesignRunFinishRequest(ApiModel):
     """US dollars the run spent; the run's ledger when absent."""
     photo_problem: str | None = None
     """photo-check only: the sentence the photo request quotes."""
-    classification: Literal["approval", "changes", "question", "note"] | None = None
-    """classify only: what the buyer's message is."""
-    change_notes: str | None = None
-    """classify only, for changes: what to change, as the edit run's notes."""
     asking: str | None = None
 
 
@@ -1395,6 +1391,24 @@ class PickVersionRequest(ApiModel):
 class ReclassifyRequest(ApiModel):
     classification: Classification
     """What the buyer's message really was; the order updates as if it had been classified so."""
+
+
+class MessageKindRequest(ApiModel):
+    kind: str = Field(min_length=1)
+    """A message the app drafts, as the seller's choices name it, or ``own_words``."""
+
+
+class ReadingRequest(ApiModel):
+    value: str = Field(min_length=1)
+    """Before shipping: approval, changes, question or note; after: happy, unhappy, question
+    or unclear."""
+    note: str = ""
+    """Why, in a few words; for a custom order's changes, what the edit changes."""
+
+
+class RecordedReading(ApiModel):
+    vocabulary: Literal["custom", "follow_up", "sent"]
+    value: str
 
 
 class StartRunRequest(ApiModel):

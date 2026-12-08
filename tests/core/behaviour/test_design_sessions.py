@@ -34,7 +34,7 @@ from etsy_listings.core.application.orders.design_sessions import (
 )
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import load_run, order_runs, run_dir
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -65,9 +65,7 @@ def workspace(workspace_root: Path) -> Workspace:
         custom={"questions": [PHOTO], "proofs": [{"model": NB}]},
     )
     workspace = Workspace.discover(root_override=workspace_root)
-    order = Order(
-        receipt=RECEIPT, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
-    )
+    order = CustomPart(receipt=RECEIPT, listing=LISTING, variant=Variant(colour="Black", size="L"))
     transitions.intake(OrderStore(workspace), order, at=NOW)
     return workspace
 
@@ -148,7 +146,7 @@ def test_a_session_s_first_version_moves_the_order_to_proof_ready(
 
     _add(workspace, record.id)
 
-    order = OrderStore(workspace).require(RECEIPT)
+    order = OrderStore(workspace).require_custom(RECEIPT)
     assert (order.status, order.current_version) == ("awaiting_review", "v1")
 
 

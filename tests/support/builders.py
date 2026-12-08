@@ -244,3 +244,13 @@ def write_sample(
     }
     (folder / "sample.json").write_bytes(json.dumps(record).encode())
     return folder
+
+
+def set_follow_up_message(root: Path, kind: str, body: str) -> Path:
+    """The shop's ``kind`` follow-up message reads ``body``, so a test that sends it can send
+    these words: the app checks a sent message's words against its draft (ADR-0070)."""
+    path = root / "common-copy" / "follow_up_messages" / f"{kind}.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    head = f"---\ntitle: {kind}\ntargets: [follow-up-message, {kind}]\n---\n"
+    path.write_bytes(f"{head}{body}\n".encode())
+    return path

@@ -14,6 +14,7 @@ from typing import Any, override
 import pytest
 
 from etsy_listings.core.application.orders.intake import intake_alert, take_in_receipts
+from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
 from etsy_listings.core.clients.etsy.personalization import PersonalizationQuestion
 from etsy_listings.core.clients.etsy.receipts import Receipt
@@ -23,13 +24,22 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
     AppliedQuestion,
     record_question_texts,
 )
-from etsy_listings.core.orders import Order, OrderStore, Status, Variant, new_event, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    ReceiptFields,
+    Status,
+    Variant,
+    new_event,
+    transitions,
+)
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing, set_etsy_shop_id
 from tests.support.etsy_cassettes import cassette
+from tests.support.follow_ups import FollowUps
 from tests.support.listings import applied
 
 SHOP_ID = 67961328
@@ -133,13 +143,67 @@ def test_a_paid_receipt_on_a_custom_listing_becomes_one_order_with_its_photo_and
 
     store = OrderStore(workspace)
     assert store.receipts() == [receipt.receipt_id]
-    order = store.require(receipt.receipt_id)
-    assert (order.listing, order.buyer_first_name) == (LISTING, "Test")
+    order = store.require_custom(receipt.receipt_id)
+    assert order.listing == LISTING
+    assert store.require(receipt.receipt_id).buyer_first_name == "Test"
     assert (order.variant.colour, order.variant.size) == ("Black", "S")
     assert order.answers == {"photo": "photo/1.jpg", "name": "Biscuit"}
     folder = workspace.order_dir(receipt.receipt_id)
     assert (folder / "photo" / "1.jpg").read_bytes() == b"main-jpeg"
     assert (folder / "photo" / "2.jpg").read_bytes() == b"extra-jpeg"
+
+
+def test_a_receipt_with_a_custom_and_a_stock_item_is_one_order_with_both_and_a_custom_part(
+    workspace: Workspace,
+) -> None:
+    """ADR-0070, *One intake*: every paid receipt is one order; a custom listing on it adds the
+    custom part."""
+    custom = cassette("receipt-paid.json")["transactions"][0]
+    stock = {**custom, "transaction_id": 5328706840, "listing_id": 4630158849, "variations": []}
+    receipt = _paid(transactions=[custom, stock])
+    etsy = _etsy(receipt)
+
+    _intake(workspace, etsy)
+
+    store = OrderStore(workspace)
+    order = store.require(receipt.receipt_id)
+    assert [i.transaction_id for i in order.items] == [custom["transaction_id"], 5328706840]
+    assert order.custom is not None
+    assert order.custom.listing == LISTING
+    snapshot = workspace.order_file(receipt.receipt_id).read_bytes()
+    events = store.events(receipt.receipt_id)
+
+    _intake(workspace, etsy)
+
+    assert workspace.order_file(receipt.receipt_id).read_bytes() == snapshot
+    assert store.events(receipt.receipt_id) == events
+
+
+def test_a_receipt_with_only_stock_items_is_an_order_without_a_custom_part(
+    workspace: Workspace,
+) -> None:
+    stock_transaction = {
+        **cassette("receipt-paid.json")["transactions"][0],
+        "listing_id": 4630158849,
+    }
+    stock = _paid(receipt_id=4259189704, transactions=[stock_transaction])
+    etsy = _etsy(stock)
+    photos = Photos()
+
+    result = _intake(workspace, etsy, photos)
+
+    store = OrderStore(workspace)
+    order = store.require(stock.receipt_id)
+    assert (order.buyer_first_name, order.custom) == ("Test", None)
+    assert [i.transaction_id for i in order.items] == [stock_transaction["transaction_id"]]
+    assert (result.created, photos.fetched) == ((), [])
+    folder = workspace.order_dir(stock.receipt_id)
+    snapshot = {p.name: p.read_bytes() for p in folder.iterdir()}
+
+    _intake(workspace, etsy)
+
+    assert {p.name: p.read_bytes() for p in folder.iterdir()} == snapshot
+    assert sorted(snapshot) == ["events.jsonl", "order.json"]
 
 
 def test_the_order_keeps_how_many_shirts_the_buyer_paid_for(workspace: Workspace) -> None:
@@ -148,7 +212,7 @@ def test_the_order_keeps_how_many_shirts_the_buyer_paid_for(workspace: Workspace
 
     _intake(workspace, _etsy(_paid(transactions=[transaction])))
 
-    assert OrderStore(workspace).require(receipt["receipt_id"]).quantity == 2
+    assert OrderStore(workspace).require_custom(receipt["receipt_id"]).quantity == 2
 
 
 def test_a_second_run_creates_nothing_and_downloads_nothing(workspace: Workspace) -> None:
@@ -165,21 +229,7 @@ def test_a_second_run_creates_nothing_and_downloads_nothing(workspace: Workspace
     assert OrderStore(workspace).events(receipt.receipt_id) == events
 
 
-def test_a_receipt_on_a_stock_listing_is_ignored(workspace: Workspace) -> None:
-    stock_transaction = {
-        **cassette("receipt-paid.json")["transactions"][0],
-        "listing_id": 4630158849,
-    }
-    stock = _paid(receipt_id=4259189704, transactions=[stock_transaction])
-    custom = _paid()
-
-    result = _intake(workspace, _etsy(stock, custom))
-
-    assert result.created == (custom.receipt_id,)
-    assert OrderStore(workspace).receipts() == [custom.receipt_id]
-
-
-def test_a_listing_set_back_to_stock_takes_no_orders(
+def test_a_listing_set_back_to_stock_takes_orders_without_a_custom_part(
     workspace: Workspace, workspace_root: Path
 ) -> None:
     edit_listing(workspace_root, kind="stock", custom=None)
@@ -187,7 +237,7 @@ def test_a_listing_set_back_to_stock_takes_no_orders(
     result = _intake(workspace, _etsy(_paid()))
 
     assert result.created == ()
-    assert not workspace.orders_dir().exists()
+    assert OrderStore(workspace).require(_paid().receipt_id).custom is None
 
 
 def test_answers_match_by_the_text_the_buyer_saw_after_the_questions_were_reworded(
@@ -211,7 +261,7 @@ def test_answers_match_by_the_text_the_buyer_saw_after_the_questions_were_reword
 
     store = OrderStore(workspace)
     for receipt in (before, after):
-        assert store.require(receipt.receipt_id).answers == {
+        assert store.require_custom(receipt.receipt_id).answers == {
             "photo": "photo/1.jpg",
             "name": "Biscuit",
         }
@@ -226,7 +276,7 @@ def test_an_answer_under_an_id_no_deploy_recorded_matches_by_its_question_text(
 
     _intake(workspace, _etsy(_paid()))
 
-    order = OrderStore(workspace).require(_paid().receipt_id)
+    order = OrderStore(workspace).require_custom(_paid().receipt_id)
     assert order.answers["name"] == "Biscuit"
 
 
@@ -239,7 +289,7 @@ def test_an_answer_that_matches_no_question_is_kept_with_a_warning(
     _intake(workspace, _etsy(receipt))
 
     store = OrderStore(workspace)
-    assert "photo" not in store.require(receipt.receipt_id).answers
+    assert "photo" not in store.require_custom(receipt.receipt_id).answers
     [warning] = [e for e in store.events(receipt.receipt_id) if e.kind == "warning"]
     assert warning.payload["unmatched"] == ["Main photo: photo/1.jpg", "Extra angle: photo/2.jpg"]
     assert (
@@ -264,7 +314,7 @@ def test_a_new_order_records_what_was_ordered_and_asks_for_its_photo_check(
     _intake(workspace, _etsy(receipt))
 
     store = OrderStore(workspace)
-    assert store.require(receipt.receipt_id).status == "photo_check"
+    assert store.require_custom(receipt.receipt_id).status == "photo_check"
     events = store.events(receipt.receipt_id)
     assert [(e.kind, e.payload.get("to")) for e in events] == [
         ("status", "paid"),
@@ -302,10 +352,9 @@ def test_an_order_a_crash_left_at_paid_gets_its_order_event_and_photo_check(
 ) -> None:
     receipt = _paid()
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=receipt.receipt_id,
         listing=LISTING,
-        ordered_at=NOW,
         variant=Variant(colour="Black", size="S"),
         answers={"name": "Biscuit"},
     )
@@ -314,7 +363,7 @@ def test_an_order_a_crash_left_at_paid_gets_its_order_event_and_photo_check(
     result = _intake(workspace, _etsy(receipt))
 
     assert result.created == ()
-    assert store.require(receipt.receipt_id).status == "photo_check"
+    assert store.require_custom(receipt.receipt_id).status == "photo_check"
     kinds = [e.kind for e in store.events(receipt.receipt_id)]
     assert kinds == ["status", "order", "status"]
 
@@ -349,6 +398,33 @@ def test_each_run_asks_only_for_receipts_changed_since_the_last_with_an_hour_s_o
     ]
 
 
+def test_the_first_run_starts_from_the_earlier_of_the_two_old_watermarks_then_removes_them(
+    workspace: Workspace,
+) -> None:
+    """ADR-0070: the custom intake and the follow-ups sync each kept a watermark; the one intake
+    reads from the earlier, so neither misses a receipt, and keeps its own from then on."""
+    custom_read = NOW - timedelta(hours=3)
+    follow_ups_read = NOW - timedelta(hours=5)
+    state = workspace.root / ".state"
+    state.mkdir(exist_ok=True)
+    (state / "etsy-receipts.json").write_bytes(
+        json.dumps({"read_at": int(custom_read.timestamp())}).encode()
+    )
+    (state / "follow-ups-sync.json").write_bytes(
+        json.dumps({"read_at": follow_ups_read.isoformat(), "listing_images": {}}).encode()
+    )
+    etsy = Asked()
+
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW)
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))
+
+    assert etsy.since == [
+        int((follow_ups_read - timedelta(hours=1)).timestamp()),
+        int((NOW - timedelta(hours=1)).timestamp()),
+    ]
+    assert not (state / "etsy-receipts.json").exists()
+
+
 def test_a_receipt_whose_photo_failed_is_read_again_next_run_and_the_rest_go_ahead(
     workspace: Workspace,
 ) -> None:
@@ -365,12 +441,40 @@ def test_a_receipt_whose_photo_failed_is_read_again_next_run_and_the_rest_go_ahe
     result = take_in_receipts(workspace, etsy, fetch_photo=broken, now=lambda: NOW)
 
     assert result.created == (other.receipt_id,)
-    assert OrderStore(workspace).load(failing.receipt_id) is None
+    assert OrderStore(workspace).load_custom(failing.receipt_id) is None
 
     take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))
 
     assert etsy.since[-1] <= failing.updated_timestamp
-    assert OrderStore(workspace).require(failing.receipt_id).status == "photo_check"
+    assert OrderStore(workspace).require_custom(failing.receipt_id).status == "photo_check"
+
+
+def test_a_custom_receipt_whose_custom_part_failed_is_no_order_until_the_retry_makes_it(
+    workspace: Workspace,
+) -> None:
+    """A custom receipt never reads as a regular order: no follow-up becomes due or is read
+    for it, and the Orders page doesn't list it, until its custom part exists."""
+    failing = _paid(updated_timestamp=int(NOW.timestamp()) - 600)
+    etsy = _etsy(failing)
+    broken = Photos()
+    del broken.files[MAIN_PHOTO]
+
+    _intake(workspace, etsy, broken)
+
+    assert OrderStore(workspace).load(failing.receipt_id) is None
+    assert FollowUps(workspace).load(failing.receipt_id) is None
+    assert receipts.listed(workspace, now=NOW) == []
+
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))
+
+    order = OrderStore(workspace).require(failing.receipt_id)
+    assert order.custom is not None
+    assert [i.transaction_id for i in order.items] == [
+        t.transaction_id for t in failing.transactions
+    ]
+    found = receipts.load(workspace, failing.receipt_id)
+    assert found is not None
+    assert found.phase == "custom"
 
 
 def test_a_failed_receipt_without_a_change_time_doesn_t_rewind_to_the_shop_s_history(
@@ -402,15 +506,12 @@ def _cancelled(status: str = "Canceled") -> Receipt:
 
 def _ordered(workspace: Workspace, status: Status, **fields: Any) -> None:
     """An order already at ``status``, as the steps after intake would leave it."""
-    order = Order(
-        receipt=_paid().receipt_id,
-        listing=LISTING,
-        ordered_at=NOW,
-        variant=Variant(colour="Black", size="S"),
-        status=status,
-        **fields,
+    receipt = _paid().receipt_id
+    order = CustomPart(
+        receipt=receipt, listing=LISTING, variant=Variant(colour="Black", size="S"), status=status
     )
-    OrderStore(workspace).create(order, new_event("status", NOW, to=status))
+    start = ReceiptFields(receipt=receipt, ordered_at=NOW, **fields)
+    OrderStore(workspace).create_custom(order, new_event("status", NOW, to=status), fields=start)
 
 
 @pytest.mark.parametrize("status", ["Canceled", "Fully Refunded"])
@@ -421,7 +522,7 @@ def test_a_cancelled_receipt_moves_its_order_to_cancelled(
 
     _intake(workspace, _etsy(_cancelled(status)))
 
-    order = OrderStore(workspace).require(_paid().receipt_id)
+    order = OrderStore(workspace).require_custom(_paid().receipt_id)
     assert order.status == "cancelled"
     assert not order.printify_cancel_needed
 
@@ -433,14 +534,17 @@ def test_cancelling_an_order_on_hold_in_printify_records_that_printify_s_needs_c
 
     _intake(workspace, _etsy(_cancelled()))
 
-    order = OrderStore(workspace).require(_paid().receipt_id)
+    order = OrderStore(workspace).require_custom(_paid().receipt_id)
     assert (order.status, order.printify_cancel_needed) == ("cancelled", True)
 
 
-def test_a_receipt_cancelled_before_intake_makes_no_order(workspace: Workspace) -> None:
+def test_a_receipt_cancelled_before_intake_is_a_cancelled_order_with_no_custom_part(
+    workspace: Workspace,
+) -> None:
     _intake(workspace, _etsy(_cancelled()))
 
-    assert OrderStore(workspace).receipts() == []
+    order = OrderStore(workspace).require(_paid().receipt_id)
+    assert (order.cancelled_at, order.custom) == (NOW, None)
 
 
 def test_an_order_cancelled_in_production_is_flagged_to_the_seller_once(
@@ -454,7 +558,7 @@ def test_an_order_cancelled_in_production_is_flagged_to_the_seller_once(
     _intake(workspace, etsy)
 
     store = OrderStore(workspace)
-    assert store.require(_paid().receipt_id).status == "in_production"
+    assert store.require_custom(_paid().receipt_id).status == "in_production"
     warnings = [e for e in store.events(_paid().receipt_id) if e.kind == "warning"]
     assert [w.payload["title"] for w in warnings] == [
         "Cancelled on Etsy while in production: cancel it in Printify yourself"
@@ -499,7 +603,7 @@ def test_a_crash_before_the_events_landed_gets_them_all_back_on_the_next_run(
     store = OrderStore(workspace)
     order_file = workspace.order_file(receipt.receipt_id)
     snapshot = json.loads(order_file.read_bytes())
-    snapshot["status"] = "paid"
+    snapshot["custom"]["status"] = "paid"
     order_file.write_bytes(json.dumps(snapshot).encode())
     workspace.order_events_file(receipt.receipt_id).write_bytes(b"")
     photos = Photos()

@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import Progress, Step
-from etsy_listings.core.orders.model import Order
+from etsy_listings.core.orders.model import CustomPart, ReceiptFields
 from etsy_listings.core.orders.presentation import STAGES, Presentation
 
 StageState = Literal["done", "now", "warn", "todo", "skipped"]
@@ -35,11 +35,14 @@ class Stage(BaseModel):
     """When the stage happened, when the record knows."""
 
 
-def custom_stages(order: Order, presentation: Presentation) -> list[Stage]:
+def custom_stages(
+    order: CustomPart, presentation: Presentation, shared: ReceiptFields
+) -> list[Stage]:
+    """``shared`` is the order's own fields: its parcels name the Shipped stage's carrier."""
     shipped = order.status in ("shipped", "closed")
     current = presentation.stage
     now: StageState = "warn" if presentation.stage_warning else "now"
-    details = _custom_details(order)
+    details = _custom_details(order, shared)
     return [
         Stage(
             name=name,
@@ -54,16 +57,16 @@ def custom_stages(order: Order, presentation: Presentation) -> list[Stage]:
     ]
 
 
-def _custom_details(order: Order) -> dict[str, _Detail]:
+def _custom_details(order: CustomPart, shared: ReceiptFields) -> dict[str, _Detail]:
     details: dict[str, _Detail] = {}
     if order.proofs_sent:
         last = order.proofs_sent[-1]
         details["Proof"] = {"note": f"Proof {len(order.proofs_sent)} sent", "at": last.at}
     if order.printify_create_started:
         details["Printing"] = {"note": "Sent to Printify", "at": order.printify_create_started}
-    if order.tracking:
-        first = order.tracking[0]
-        details["Shipped"] = {"note": first.carrier, "at": first.at}
+    if shared.parcels:
+        first = shared.parcels[0]
+        details["Shipped"] = {"note": first.carrier, "at": first.pushed_at or shared.shipped_at}
     return details
 
 

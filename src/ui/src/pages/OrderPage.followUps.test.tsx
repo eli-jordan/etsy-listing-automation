@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import type { Stage } from "../api/orders";
 import { listingDetail } from "../test/listings";
-import { NOW, orderPage, timelineEntry } from "../test/orders";
+import { NOW, orderEvent, orderPage, timelineEntry } from "../test/orders";
 import { onPhone } from "../test/touch";
 import { OrderPage } from "./OrderPage";
 
@@ -101,6 +101,7 @@ function followUp(overrides: Partial<FollowUpRow> = {}): FollowUpRow {
     stages: stagesAre("done", "done", "now", "todo", "todo"),
     entries: [ORDERED, SHIPPED],
     thread_link: null,
+    logged: 2,
     ...overrides,
   };
 }
@@ -153,6 +154,55 @@ afterEach(() => {
 });
 
 describe("a regular order", () => {
+  it("loads again when its log streams a new fact, and follows on from it", async () => {
+    let options: Parameters<typeof ordersApi.openOrderEvents>[1] | undefined;
+    vi.mocked(ordersApi.openOrderEvents).mockImplementation((_receipt, given) => {
+      options = given;
+      return { close: vi.fn() };
+    });
+    renderOrder(followUp());
+    await screen.findByRole("region", { name: "Next step" });
+    await waitFor(() =>
+      expect(ordersApi.openOrderEvents).toHaveBeenCalledWith(
+        RECEIPT,
+        expect.objectContaining({ lastEventId: 2 }),
+      ),
+    );
+    vi.mocked(followUpsApi.getFollowUp).mockResolvedValue(
+      followUp({ label: "Check-in on 8 Dec", standing: "check_in_scheduled" }),
+    );
+
+    act(() =>
+      options?.onEvent({
+        ...orderEvent("app", { fact: "delivered" }, "2026-12-05T10:00:00Z", "follow-up-delivered"),
+        seq: 3,
+      }),
+    );
+
+    expect((await screen.findAllByText("Check-in on 8 Dec"))[0]).toHaveClass("co-state");
+    act(() => options?.onError?.(new Error("network")));
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(ordersApi.openOrderEvents).toHaveBeenLastCalledWith(
+      RECEIPT,
+      expect.objectContaining({ lastEventId: 3 }),
+    );
+  });
+
+  it("stops following a cancelled order once its stream ends", async () => {
+    let options: Parameters<typeof ordersApi.openOrderEvents>[1] | undefined;
+    vi.mocked(ordersApi.openOrderEvents).mockImplementation((_receipt, given) => {
+      options = given;
+      return { close: vi.fn() };
+    });
+    renderOrder(followUp({ standing: "cancelled" }));
+    await screen.findByRole("region", { name: "Next step" });
+
+    act(() => options?.onDone?.());
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+
+    expect(ordersApi.openOrderEvents).toHaveBeenCalledTimes(1);
+  });
+
   it("links to the held order from the Next card", async () => {
     const url = "https://printify.com/app/store/123/orders/1?searchKey=123.4";
     renderOrder(
@@ -460,7 +510,7 @@ describe("a regular order", () => {
     );
 
     expect(
-      await screen.findByRole("link", { name: "Open the reading in T3 Code" }),
+      await screen.findByRole("link", { name: "Open the order's thread in T3 Code" }),
     ).toHaveAttribute("href", link);
     const timeline = screen.getByTestId("timeline-scroll");
     expect(within(timeline).getByRole("link", { name: "Open agent session" })).toHaveAttribute(

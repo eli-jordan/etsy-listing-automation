@@ -30,6 +30,7 @@ from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing
+from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.print_files import AT, approved_order, key_design
 
 RECEIPT = 4271093384
@@ -188,7 +189,7 @@ def test_an_unexpected_failure_blocks_that_order_and_the_job_goes_on(
     make_print_files(store.workspace, FakeUpscaler(), now=AT)
 
     for receipt in (RECEIPT, OTHER):
-        order = store.require(receipt)
+        order = store.require_custom(receipt)
         assert order.status == "blocked"
         assert order.blocked_reason is not None
         assert "open in another program" in order.blocked_reason.detail
@@ -211,8 +212,8 @@ def test_the_job_makes_print_files_only_for_approved_orders(store: OrderStore) -
 
     make_print_files(store.workspace, upscaler, now=AT)
 
-    assert store.require(RECEIPT).status == "finishing"
-    assert store.require(OTHER).status == "blocked"
+    assert store.require_custom(RECEIPT).status == "finishing"
+    assert store.require_custom(OTHER).status == "blocked"
     assert len(upscaler.calls) == 1
 
 
@@ -232,8 +233,8 @@ def test_an_order_cancelled_while_it_upscales_is_left_cancelled_and_the_job_goes
 
     make_print_files(store.workspace, upscaler, now=AT)
 
-    assert store.require(first).status == "cancelled"
-    assert store.require(max(RECEIPT, OTHER)).status == "finishing"
+    assert store.require_custom(first).status == "cancelled"
+    assert store.require_custom(max(RECEIPT, OTHER)).status == "finishing"
     assert len(upscaler.calls) == 2
 
 
@@ -301,7 +302,7 @@ def _failed_its_gate(workspace: Workspace) -> None:
     store = OrderStore(workspace)
     approved_order(store, OTHER, key_design(hatched=True))
     make_print_file(workspace, OTHER, FakeUpscaler(), at=AT)
-    assert store.require(OTHER).status == "blocked"
+    assert store.require_custom(OTHER).status == "blocked"
 
 
 def test_a_supplied_print_file_that_passes_moves_the_blocked_order_on(
@@ -346,7 +347,7 @@ def test_print_anyway_sends_the_failed_file_and_records_the_override(
     store = OrderStore(workspace)
     folder = workspace.order_dir(OTHER) / layout.ORDER_PRINT_DIR
     failed = (folder / "cut.png").read_bytes()
-    reason = store.require(OTHER).blocked_reason
+    reason = store.require_custom(OTHER).blocked_reason
     assert reason is not None
     problems = reason.problems
     assert problems
@@ -370,4 +371,13 @@ def test_print_anyway_needs_a_file_that_failed_its_checks(workspace: Workspace) 
     with pytest.raises(TransitionRefusedError, match="no print file failed its checks"):
         print_anyway(workspace, OTHER, at=AT)
 
-    assert store.require(OTHER).status == "blocked"
+    assert store.require_custom(OTHER).status == "blocked"
+
+
+def test_a_regular_order_gets_no_print_file(store: OrderStore) -> None:
+    before = seed_regular_order(store.workspace, at=AT)
+
+    make_print_files(store.workspace, FakeUpscaler(), now=AT)
+
+    assert store.require_custom(RECEIPT).status == "finishing"
+    assert_regular_order_untouched(store.workspace, before)

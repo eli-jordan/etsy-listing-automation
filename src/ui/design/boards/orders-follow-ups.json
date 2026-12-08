@@ -28,6 +28,13 @@
               "space": 2
             },
             "messages-tab"
+          ],
+          [
+            "asking-message",
+            {
+              "space": 2
+            },
+            "phone-asking-message"
           ]
         ]
       }
@@ -63,6 +70,12 @@
     },
     {
       "frame": "orders-follow-ups/regular-order/d-conversation"
+    },
+    {
+      "frame": "orders-follow-ups/asking-message"
+    },
+    {
+      "frame": "orders-follow-ups/phone-asking-message"
     }
   ]
 }

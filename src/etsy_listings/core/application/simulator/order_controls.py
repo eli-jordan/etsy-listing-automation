@@ -21,9 +21,9 @@ from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify.fakes import CANCELLABLE
 from etsy_listings.core.config.follow_ups import DELIVERY_WAIT, REPLY_WAIT, FollowUpsSettings
 from etsy_listings.core.errors import MissingError, RefusedError
-from etsy_listings.core.follow_ups.model import FollowUp
+from etsy_listings.core.follow_ups.model import FollowUp, on_follow_up
 from etsy_listings.core.follow_ups.progress import check_in_at
-from etsy_listings.core.follow_ups.store import FollowUpStore
+from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
 
 Action = Literal["approve", "ship", "deliver", "review", "cancel", "skip-wait"]
@@ -268,7 +268,8 @@ class _Wait:
 
 
 def _waits(workspace: Workspace, receipt: int, now: datetime) -> list[Available]:
-    f = FollowUpStore(workspace).load(receipt)
+    order = OrderStore(workspace).load(receipt)
+    f = FollowUp.of(order) if order is not None else None
     wait = _wait(f, workspace.capture_settings().follow_ups, now) if f else None
     return [Available("skip-wait", wait.label, wait.hint)] if wait else []
 
@@ -284,7 +285,7 @@ def _wait(f: FollowUp, settings: FollowUpsSettings, now: datetime) -> _Wait | No
         hint = "Moves the order back in time so the check-in is due now."
         return _Wait("Skip the check-in delay", hint, at - now + _JUST_PAST)
     sent = check_in.sent_at
-    if sent is not None and now - sent <= REPLY_WAIT and not f.replies:
+    if sent is not None and now - sent <= REPLY_WAIT and not f.turns("follow_up"):
         hint = (
             f"Moves the order back {REPLY_WAIT.days} days past the check-in, "
             "so the buyer never replied."
@@ -318,6 +319,7 @@ def _earlier(f: FollowUp, by: timedelta) -> FollowUp:
             "ship_by": back(f.ship_by),
             "shipped_at": back(f.shipped_at),
             "delivered_at": back(f.delivered_at),
+            "parcels": [p.model_copy(update={"pushed_at": back(p.pushed_at)}) for p in f.parcels],
             "handled_at": back(f.handled_at),
             "messages": messages,
         }
@@ -326,10 +328,11 @@ def _earlier(f: FollowUp, by: timedelta) -> FollowUp:
 
 def skip_wait(workspace: Workspace, receipt: int, *, now: datetime) -> str:
     settings = workspace.capture_settings().follow_ups
-    store = FollowUpStore(workspace)
-    found = store.load(receipt)
+    store = OrderStore(workspace)
+    order = store.load(receipt)
+    found = FollowUp.of(order) if order is not None else None
     wait = _wait(found, settings, now) if found else None
     if wait is None:
         raise ControlRefusedError(f"order {receipt} has no follow-up wait running")
-    store.update(receipt, lambda f: _earlier(f, wait.by))
+    store.update(receipt, on_follow_up(lambda f: _earlier(f, wait.by)))
     return f"{wait.label}: done."

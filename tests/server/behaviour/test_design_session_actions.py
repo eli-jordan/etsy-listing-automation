@@ -12,12 +12,12 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw
 
-from etsy_listings.core.application.orders import buyer_replies
 from etsy_listings.core.application.orders.agent_api import open_session
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
-from etsy_listings.core.application.orders.design_runs import QueuedReplyRuns, request_run
+from etsy_listings.core.application.orders.design_runs import request_run
+from etsy_listings.core.application.receipts import reports
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -64,10 +64,9 @@ def _now() -> datetime:
 
 
 def _awaiting_review(store: OrderStore) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=_now(),
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )
@@ -75,7 +74,7 @@ def _awaiting_review(store: OrderStore) -> None:
     request_run(store.workspace, RECEIPT, job="photo-check", at=_now())
     transitions.photo_checked(store, RECEIPT, problem=None, at=_now())
     versions = [Version(id=f"v{n}", model=MODEL, made_at=_now()) for n in (1, 2)]
-    store.update(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"versions": versions}))
     transitions.run_finished(store, RECEIPT, at=_now(), current="v1")
 
 
@@ -125,23 +124,23 @@ def test_a_session_queues_an_edit_run_on_the_current_version(
         "queued",
         "Make the collar red.",
     )
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
 
 
 def test_a_session_makes_an_extra_revision_anyway(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     _proof_sent(store)
-    store.update(RECEIPT, lambda o: o.model_copy(update={"revisions_used": 99}))
+    store.update_custom(RECEIPT, lambda o: o.model_copy(update={"revisions_used": 99}))
     transitions.reply_classified(
         store, RECEIPT, classification="changes", at=_now(), settings=SETTINGS
     )
-    assert store.require(RECEIPT).status == "extra_revision_requested"
+    assert store.require_custom(RECEIPT).status == "extra_revision_requested"
 
     queued = client.post(f"/api/design-runs/{_session(workspace)}/edit", json={"notes": ""})
 
     assert queued.status_code == 201, queued.text
-    assert store.require(RECEIPT).status == "generating"
+    assert store.require_custom(RECEIPT).status == "generating"
     [edit] = [r for r in order_runs(workspace, RECEIPT) if r.job == "edit"]
     assert (edit.id, edit.state) == (queued.json()["run"], "queued")
 
@@ -151,14 +150,14 @@ def test_a_session_reads_a_buyer_message_again(
 ) -> None:
     _proof_sent(store)
     said = CapturedMessage(id="1302", sender="buyer", text="Love it!")
-    buyer_replies.capture(workspace, RECEIPT, [said], QueuedReplyRuns(workspace), at=_now())
+    reports.record_captured(workspace, RECEIPT, [said], at=_now())
     read = client.post(
         f"/api/design-runs/{_session(workspace)}/reclassify",
         json={"message": "1302", "classification": "approval"},
     )
 
     assert read.status_code == 200, read.text
-    assert store.require(RECEIPT).status == "approved"
+    assert store.require_custom(RECEIPT).status == "approved"
 
 
 def _print_png() -> bytes:
@@ -195,7 +194,7 @@ def test_a_session_fixes_the_print_file_of_an_approved_order_blocked_on_it(
 
     assert added.status_code == 409
     assert supplied.status_code == 201, supplied.text
-    assert store.require(RECEIPT).status == "finishing"
+    assert store.require_custom(RECEIPT).status == "finishing"
 
 
 def test_no_session_opens_on_an_approved_order_with_nothing_to_fix(
@@ -211,10 +210,9 @@ def test_no_session_opens_on_an_approved_order_with_nothing_to_fix(
 def test_a_design_the_seller_has_made_on_the_photo_overrides_the_photo_check(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
-        ordered_at=_now(),
         variant=Variant(colour="Black", size="L"),
         answers={"photo": "photo/1.jpg"},
     )
@@ -229,7 +227,7 @@ def test_a_design_the_seller_has_made_on_the_photo_overrides_the_photo_check(
     )
 
     assert added.status_code == 201, added.text
-    order = store.require(RECEIPT)
+    order = store.require_custom(RECEIPT)
     assert (order.status, order.current_version, order.photo_problem) == (
         "awaiting_review",
         "v1",
