@@ -38,8 +38,9 @@ def serve_simulator(
 ) -> None:
     """The buyer simulator: this machine only unless ``host`` says otherwise (``0.0.0.0`` for
     a phone on the network), fake Etsy and Printify kept in ``workspace``, the real timed jobs,
-    and deploys that never reach the shop. Pushes reach the copied devices only with ``push``
-    (plan, P5), for trying them on the phone through the simulator's own HTTPS port."""
+    and deploys that never reach the shop. With ``push`` it sends real pushes to its own devices
+    (its workspace has its own VAPID key and none of the live devices; plan, P5), for trying
+    them on the phone through the simulator's own HTTPS port."""
     base_url = f"http://localhost:{port}"
     os.environ[SERVER_VAR] = f"http://{SIMULATOR_HOST}:{port}"
     app = create_app(
