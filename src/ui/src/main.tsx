@@ -25,9 +25,11 @@ import { NewBatchPage } from "./pages/NewBatchPage";
 import { OrderPage } from "./pages/OrderPage";
 import { OrdersPage } from "./pages/OrdersPage";
 import { StagingPage } from "./pages/StagingPage";
+import { registerServiceWorker } from "./push/support";
 import "./phone/index.css";
 
 void loadAppConfig();
+registerServiceWorker();
 
 const container = document.getElementById("root");
 if (!container) {

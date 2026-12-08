@@ -11,6 +11,8 @@ import { useOrderList } from "../pages/orders/useOrderList";
 import "../pages/orders/orders.css";
 import { PullToRefresh } from "../phone/PullToRefresh";
 import { useIsPhone } from "../phone/usePhone";
+import { useAppBadge } from "../push/useAppBadge";
+import { useOpenFromPush } from "../push/useOpenFromPush";
 import { useBackupStatus } from "./backupStatus";
 import { BackupStatusProvider } from "./BackupStatusProvider";
 import { pageTitle } from "./pageTitle";
@@ -42,7 +44,10 @@ function Shell() {
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
   const mockupTemplates = navLabel(isPhone, "Mockup Templates", "Mockups");
-  const needsYou = useOrderList({ page: false }).list?.needs_you ?? 0;
+  const loadedNeedsYou = useOrderList({ page: false }).list?.needs_you;
+  const needsYou = loadedNeedsYou ?? 0;
+  useAppBadge(loadedNeedsYou ?? null);
+  useOpenFromPush();
   const refreshable = useRefreshable();
 
   useEffect(() => {
