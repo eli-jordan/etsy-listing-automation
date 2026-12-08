@@ -22,6 +22,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing, set_etsy_shop_id, set_shop_id
 from tests.support.etsy_cassettes import cassette
+from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.print_files import AT, finishing_order, key_design
 
 RECEIPT = 4271093384
@@ -225,3 +226,13 @@ def test_an_order_cancelled_in_printify_is_flagged_to_the_seller_once(
     assert store.require(RECEIPT).status == "on_hold_in_printify"
     warnings = [e.payload["title"] for e in store.events(RECEIPT) if e.kind == "warning"]
     assert warnings == ["Printify order 28877318.5 was cancelled in Printify"]
+
+
+def test_a_regular_order_beside_a_custom_one_is_never_followed(
+    store: OrderStore, printify: FakePrintifyOrderClient, etsy: FakeEtsyReceiptClient
+) -> None:
+    before = seed_regular_order(store.workspace, at=AT)
+
+    _follow(store, printify, etsy)
+
+    assert_regular_order_untouched(store.workspace, before)

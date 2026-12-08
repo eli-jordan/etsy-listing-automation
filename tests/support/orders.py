@@ -22,6 +22,7 @@ from etsy_listings.core.conversations import (
     Message,
     Sent,
 )
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Item, Parcel
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
@@ -51,6 +52,35 @@ PICK, REVISION, NEEDS_PHOTO, PRINTIFY, BLOCKED, PROOF_SENT, GENERATING = (
     4269902218,
     4271240006,
 )
+
+
+REGULAR_ORDER = 4270999001
+"""A regular order: no custom listing on it, so no custom part (ADR-0070)."""
+
+
+def seed_regular_order(workspace: Workspace, *, at: datetime) -> bytes:
+    """A regular order shipped, delivered and cancelled long before ``at``: every sweep over
+    custom orders would act on it if it read it as one. Its ``order.json`` as written."""
+    long_ago = at - timedelta(days=365)
+    FollowUpStore(workspace).save(
+        FollowUp(
+            receipt=REGULAR_ORDER,
+            ordered_at=long_ago,
+            buyer_first_name="Sam",
+            items=[Item(transaction_id=1, title="Stock tee")],
+            shipped_at=long_ago,
+            parcels=[Parcel(number="1Z999", carrier="UPS")],
+            delivered_at=long_ago,
+            cancelled_at=long_ago,
+        )
+    )
+    return workspace.order_file(REGULAR_ORDER).read_bytes()
+
+
+def assert_regular_order_untouched(workspace: Workspace, before: bytes) -> None:
+    folder = workspace.order_dir(REGULAR_ORDER)
+    assert workspace.order_file(REGULAR_ORDER).read_bytes() == before
+    assert sorted(p.name for p in folder.iterdir()) == ["order.json"]
 
 
 @dataclass(frozen=True)

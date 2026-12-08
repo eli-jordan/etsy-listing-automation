@@ -30,6 +30,7 @@ from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_listing
+from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.print_files import AT, approved_order, key_design
 
 RECEIPT = 4271093384
@@ -371,3 +372,12 @@ def test_print_anyway_needs_a_file_that_failed_its_checks(workspace: Workspace) 
         print_anyway(workspace, OTHER, at=AT)
 
     assert store.require(OTHER).status == "blocked"
+
+
+def test_a_regular_order_gets_no_print_file(store: OrderStore) -> None:
+    before = seed_regular_order(store.workspace, at=AT)
+
+    make_print_files(store.workspace, FakeUpscaler(), now=AT)
+
+    assert store.require(RECEIPT).status == "finishing"
+    assert_regular_order_untouched(store.workspace, before)

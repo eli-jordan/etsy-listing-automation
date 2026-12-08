@@ -50,6 +50,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 from tests.support.t3 import (
     LINK,
     THREAD,
@@ -910,3 +911,22 @@ def test_without_a_named_t3_project_the_thread_starts_in_the_workspace_s(
 
     [start] = agent.starts
     assert start[start.index("start") + 1] == str(workspace.root)
+
+
+def test_a_regular_order_beside_a_custom_one_is_never_tended(
+    workspace: Workspace, started: list[DesignRuns]
+) -> None:
+    before = seed_regular_order(workspace, at=NOW)
+    agent = DesignAgent(
+        workspace,
+        {"photo-check": _photo_ok(workspace), "generate": _saves_a_version(workspace)},
+    )
+    queue = _queue(agent)
+    started.append(queue)
+    request_run(workspace, RECEIPT, job="photo-check", at=NOW)
+
+    _run_until_idle(queue)
+    queue.retry_blocked()
+
+    assert _agent_runs(workspace)
+    assert_regular_order_untouched(workspace, before)

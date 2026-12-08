@@ -21,6 +21,7 @@ from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
+from tests.support.orders import assert_regular_order_untouched, seed_regular_order
 
 RECEIPT = 4269902218
 SENT = datetime(2026, 12, 2, 18, 30, tzinfo=UTC)
@@ -201,3 +202,13 @@ def test_a_deadline_that_fails_is_logged_and_tried_next_run(
     check_deadlines(store.workspace, now=_after(48))
 
     assert passed == [RECEIPT]
+
+
+def test_a_regular_order_has_no_reply_clock(store: OrderStore) -> None:
+    _send_proof(store)
+    before = seed_regular_order(store.workspace, at=_after(24))
+
+    check_deadlines(store.workspace, now=_after(24))
+
+    assert store.require(RECEIPT).status == "silent"
+    assert_regular_order_untouched(store.workspace, before)
