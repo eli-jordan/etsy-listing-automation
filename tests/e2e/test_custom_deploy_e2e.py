@@ -541,13 +541,8 @@ def _agent(workspace: Workspace) -> DesignAgent:
 
     return DesignAgent(
         workspace,
-        {
-            "photo-check": photo_check,
-            "generate": generate,
-            "classify": lambda _run: turn_finished(
-                {"summary": "The buyer approves.", "classification": "approval"}
-            ),
-        },
+        {"photo-check": photo_check, "generate": generate},
+        reading=lambda _brief: ("approval", "The buyer approves."),
     )
 
 
@@ -734,6 +729,7 @@ def _order_and_approve(shops: Shops, etsy_shop: int, listing_id: int) -> None:
     assert app.shown() == ("awaiting_review", "Pick a proof")
     assert app.sent("proof", "1302199000101")["proof"] == 1
     app.reply("1302199155201", "Perfect, thank you!")
+    app.read_replies()
     app.design_runs()
     assert app.store.require_custom(app.receipt).status == "approved"
 
