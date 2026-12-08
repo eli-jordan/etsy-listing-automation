@@ -72,8 +72,10 @@
   color: color-mix(in srgb, var(--color-text) 64%, transparent);
 }
 
+/* The mockup's 96px clipped "10:00" beside Chrome's clock button; Safari draws no button. */
 .pn-time {
-  width: 96px;
+  width: auto;
+  min-width: 96px;
   flex: none;
   text-align: center;
 }
