@@ -1379,19 +1379,25 @@ the receipt's conversation once: the receipt is custom exactly when its order ha
 part, and its **phase** is `follow_ups` once the custom part, if any, is shipped or closed,
 else `custom`. A list status is the phase's record's (`present` or `progress`), and
 the extension popup's *Waiting on you* list is the receipts whose status is
-*Needs you*. `panel.py` builds one panel model for both records: the phase picks
+*Needs you*. `sendable.py` is the one answer to what the seller may send now, which the
+panel and the classifier both read so they never disagree: the message due (a reminder or
+printing notice the deadlines job drafted, else the one the custom part's status allows,
+`transitions.message_allowed`, which also fills the Next card's Etsy button; after shipping,
+the follow-up due), every message the order could send (`could`), and the kind *Insert*
+fills after a hand-off (`inserts`): a handed-off follow-up beats the one due until it is
+sent, a custom order's message can always go again, and no proof kind goes without a
+version to attach. `panel.py` builds one panel model for both records: the phase picks
 the record, except that a handed-off follow-up kind shows the follow-up and a
 handed-off custom-order kind the custom order whenever the receipt has that
-record, and in either record the handed-off kind beats the one due until it is
-sent (a custom order's message can always go again). `reports.py` routes what
+record. `reports.py` routes what
 the extension reports: every message into the conversation once, whatever the phase. A
 capture is one pass under the order's lock: it appends the new messages, places each new
 seller message, records Etsy's order, then reads the phase and lets the vocabularies claim
 the buyer messages they read as reading turns (`vocabularies.claimed`).
 `sent.py` gives every seller message its kind with one classifier, whichever way the app
 heard of it (the extension's `/sent` report or a captured message): the kinds the order
-could send now (`candidates`), then the kind the seller inserted, else the draft the words
-match best (`classify`); `apply_sent` is the one place a kind moves the order (a follow-up
+could send now (`candidates`, from `sendable`), then the kind the seller inserted while the
+panel would insert it, else the draft the words match best (`classify`); `apply_sent` is the one place a kind moves the order (a follow-up
 message marked sent, a custom message through `orders/proofs.py`, the seller's own words
 recorded). `readings.py` is the one reading job (`follow_up_replies`, every minute): each
 unread buyer reply, and each seller message the classifier couldn't place, goes as a turn

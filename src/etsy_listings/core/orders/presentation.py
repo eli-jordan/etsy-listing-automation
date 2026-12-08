@@ -321,7 +321,7 @@ def _photo_card(order: CustomPart, name: str, _settings: CustomDesignsSettings) 
         title=f"Ask {name} for a new photo",
         body=f"{order.photo_problem or 'The photo check failed.'} Nothing was generated. Send "
         "the drafted message, or generate anyway if you think the photo is good enough.",
-        primary=NextAction(label="Ask for a new photo", does="etsy", message="photo-request"),
+        primary=NextAction(label="Ask for a new photo", does="etsy"),
         secondary=[NextTool(label="Generate anyway", tool="design")],
     )
 
@@ -343,7 +343,7 @@ def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) ->
             body=f"Pick a version and check the mockup. Sending opens the order on Etsy: open "
             f"{_possessive(name)} conversation from it, and the Etsy extension attaches both "
             "images and fills in the message; you press Send there.",
-            primary=NextAction(label="Send proof for approval", does="etsy", message="proof"),
+            primary=NextAction(label="Send proof for approval", does="etsy"),
             secondary=[NextTool(label="Refine design", tool="design"), _ADJUST_MOCKUP],
         )
     left = transitions.revisions(order, settings)
@@ -360,11 +360,7 @@ def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) ->
     return NextCard(
         title=f"Check revision {revision}, then send it to {name}",
         body=f"Revision {revision} answers {_possessive(name)} change request. {uses}",
-        primary=NextAction(
-            label=f"Send revision {revision} for approval",
-            does="etsy",
-            message="extra-revised-proof" if first_extra else "revised-proof",
-        ),
+        primary=NextAction(label=f"Send revision {revision} for approval", does="etsy"),
         secondary=[_EDIT_AGAIN, _ADJUST_MOCKUP],
     )
 
@@ -381,7 +377,7 @@ def _waiting_card(order: CustomPart, name: str, settings: CustomDesignsSettings)
             title=f"No reply from {name} yet",
             body=f"{name} hasn't replied within {within} hours, so a reminder is drafted. "
             f"{prints}.",
-            primary=NextAction(label="Send the reminder", does="etsy", message="reminder"),
+            primary=NextAction(label="Send the reminder", does="etsy"),
         )
     elif order.status == "reminder_sent":
         card = NextCard(title=f"Reminder sent to {name}", body=f"{prints}.")
@@ -390,7 +386,7 @@ def _waiting_card(order: CustomPart, name: str, settings: CustomDesignsSettings)
             title=f"Waiting for {name} to reply",
             body=f"If {name} hasn't replied within {within} hours, the app drafts a reminder. "
             f"{prints}, as the listing says.",
-            primary=NextAction(label="Send a reminder now", does="etsy", message="reminder"),
+            primary=NextAction(label="Send a reminder now", does="etsy"),
         )
     if order.deadlines is None:
         return card
@@ -424,7 +420,7 @@ def _extra_revision_card(
         f"another change. Reply with the price, then create a custom order in the conversation "
         f"{_custom_order_price(settings, shop_currency)}, with free shipping. Once {name} has "
         "paid, press Make it anyway.",
-        primary=NextAction(label="Reply with price", does="etsy", message="extra-revision-price"),
+        primary=NextAction(label="Reply with price", does="etsy"),
         make_anyway=True,
     )
 
@@ -473,6 +469,22 @@ def printify_order_url(label: str | None) -> str:
 
 
 def _card(
+    order: CustomPart,
+    shared: ReceiptFields,
+    name: str,
+    settings: CustomDesignsSettings,
+    shop_currency: str,
+) -> NextCard:
+    """The status's card; its Etsy button fills the message the status allows."""
+    card = _status_card(order, shared, name, settings, shop_currency)
+    primary = card.primary
+    if primary is None or primary.does != "etsy":
+        return card
+    message = transitions.message_allowed(order, settings)
+    return card.model_copy(update={"primary": primary.model_copy(update={"message": message})})
+
+
+def _status_card(
     order: CustomPart,
     shared: ReceiptFields,
     name: str,
