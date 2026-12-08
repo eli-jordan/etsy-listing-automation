@@ -115,15 +115,21 @@ opens All Messages so the seller can find it.
 The extension's hourly inbox check, and opening a conversation, post its messages to
 `/api/extension/messages` as before. Every message goes into the receipt's conversation once;
 the follow-up points at each buyer message dated at or after the check-in's minute as a reply,
-and records the conversation's id. The `follow_up_replies` job
-(every minute) sends each open reply to T3 Code as a turn: into a custom order's design thread,
-else into a thread of the follow-up's own ("Order <receipt> follow-ups"), started with its
-first reply. The turn quotes the check-in and the buyer's words and asks for one of *happy*,
-*unhappy*, *question* or *unclear*, leaning away from *happy*; the agent records it with
-`etsy-listings design reply-reading <receipt> --message <id> --reading <reading> --note
-"<why>"`. A turn that records nothing in 20 minutes, or that T3 Code doesn't take, is sent
-again, three times at most; then the reply waits on the seller. The order page's timeline links
-the reply to its thread. The seller's reading always wins.
+and records the conversation's id. The one reading job, `follow_up_replies` (every minute),
+sends each open reply as a turn into the order's one T3 Code thread, the same thread a custom
+order's design work runs in, started with the order's first turn when it has none. The turn
+quotes the check-in and the buyer's words and asks for one of *happy*, *unhappy*, *question*
+or *unclear*, leaning away from *happy*; the agent records it with `etsy-listings design
+reading <receipt> <message> <reading> --note "<why>"` (`reply-reading` is the deprecated old
+name, kept for one release). A turn that records nothing in 20 minutes, or that T3 Code
+doesn't take, is sent again, three times at most; then the reply waits on the seller. The
+order page's timeline links the reply to the order's thread. The seller's reading always
+wins.
+
+A message the seller sent goes through one classifier, whether the extension reported the
+send or the app found it in the conversation: the message the seller inserted, else the
+draft its words match best. One it can't place gets a turn in the same thread, then the Next
+card asks *What was this message?*.
 
 ## Testing in the simulator
 
@@ -136,8 +142,8 @@ Printify**, **Ship**, **Deliver**, **Leave a review**, **Cancel on Etsy**, and *
 follow-ups' running wait (the check-in delay, the 14 days for a reply, the 45 days for a
 delivery). Each runs the jobs that notice it, so the Orders page shows the result at once. The
 buyer's replies are written in the conversation and read by the shop's AI providers as on the
-real shop. The simulator's copy of the workspace leaves out the live follow-ups and the buyers'
-conversations, as it leaves out the orders.
+real shop. The simulator's copy of the workspace leaves out the live orders, with their
+follow-ups, and the buyers' conversations.
 
 The Orders page and its sync use the same code in both modes. The simulator supplies Etsy and
 Printify responses through their test clients and runs the same jobs to read them.
@@ -146,13 +152,14 @@ Printify responses through their test clients and runs the same jobs to read the
 
 The `follow_ups` job (hourly, and **Sync orders**), `core/application/follow_ups/sync.py`:
 
-1. Etsy receipts changed since an hour before the last full read: each paid one becomes or
-   updates `follow-ups/<receipt>.json` (buyer's first name, items with their titles, colour and
-   size, quantity and the workspace listing deployed as their Etsy listing, the ship-by date,
-   parcels with a carrier tracking link, shipped time, cancellation).
+1. The receipts job (`etsy_receipts`) reads Etsy receipts changed since an hour before the
+   last full read first: each paid one becomes or updates its order, `orders/<receipt>/
+   order.json` (buyer's first name, items with their titles, colour and size, quantity and the
+   workspace listing deployed as their Etsy listing, the ship-by date, parcels with a carrier
+   tracking link, shipped time, cancellation; ADR-0070). The follow-up is part of that order.
 2. Printify orders since the oldest receipt still awaiting shipment or delivery, matched by
-   `metadata.shop_order_id`. An unshipped receipt with an order held for approval needs the
-   seller. A receipt is delivered once every Printify order for it has every package delivered.
+   `metadata.shop_order_id`. A regular order keeps the first Printify order's id and number.
+   An unshipped receipt with an order held for approval needs the seller. A receipt is delivered once every Printify order for it has every package delivered.
    Printify's tracking page fills a parcel with no carrier link.
 3. Etsy reviews since the oldest order that may still be reviewed (120 days), matched by
    transaction id. `getReviewsByShop` needs only the app key.
@@ -162,8 +169,8 @@ others still run.
 
 ## Custom orders
 
-A receipt that is also a custom order is followed up too (`custom: true`), and lists by its
-follow-ups once it ships. On its Etsy
+A receipt that is also a custom order is the same order with a custom part, followed up too,
+and lists by its follow-ups once it ships. On its Etsy
 conversation the extension shows the custom order's panel, unless a follow-up was handed off,
 or one is due and the custom order has nothing to send or read. Buyer messages go to both.
 
@@ -174,6 +181,15 @@ or one is due and the custom order has nothing to send or read. Buyer messages g
 page, where Etsy takes reviews), `{shop_name}`, `{signature}`. A line whose placeholder has
 nothing to fill it is left out, as in custom orders' messages. A template naming anything
 else is refused when saved.
+
+## Moving an older workspace
+
+A workspace from before 2026-12-08 keeps each follow-up in `follow-ups/<receipt>.json`, apart
+from its order. The app refuses to start on it and names the command. Stop the app, then run
+`etsy-listings migrate conversations` if it hasn't run, then `etsy-listings migrate orders`
+(add `--dry-run` first to see what it would change). It moves each follow-up into its order,
+`orders/<receipt>/order.json`, creating the folder for a regular order, and copies every file
+it changes to `.state/migrations/orders-<time>/` first. Running it twice changes nothing.
 
 ## Not done
 

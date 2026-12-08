@@ -32,7 +32,7 @@ and each listing's SEO can target its own style niche.
 | Generate | A design agent run, started through T3 Code, generates the listing's candidate list (default one Nano Banana, one GPT Image) from the prompt, style reference, cropped photo and buyer text. It inspects each output and regenerates failures within the run's budget. The output is the printed design alone on a key-colour background | App, design agent |
 | Review | Seller picks a candidate on the order page, or starts another agent run with notes. Only failed checks show, as a warning on that version: misspelled buyer text, any text when the buyer gave none, any word from the style reference | Seller |
 | Proof | The app builds the proof: the low-resolution design image and a mockup of it on the shirt colour the buyer ordered, made by the existing mockup pipeline. The Chrome extension attaches both and fills the message on the Etsy conversation; the seller presses Send | Seller with extension |
-| Reply | The extension captures the buyer's reply; the app classifies it as approve, changes or question | Extension, app |
+| Reply | The extension captures the buyer's reply; a turn in the order's T3 Code thread reads it as approval, changes or question | Extension, app |
 | Revise | On changes, a design agent run edits the sent proof with the buyer's notes and queues it for review. Regenerating from scratch is also offered, and text fixes always regenerate or use a masked edit. The free revisions (a shop setting, 2 by default) are included, and the first change request past them is still made: its proof says it comes at no additional cost, but further revisions will cost extra. A later change request waits on the seller, who replies with the price and makes it once the buyer has paid (see *Revision limits*) | App, design agent, seller |
 | Silence | The proof asks for a reply within the stated time (default 24 hours). When it passes, the app drafts a reminder. At the print-anyway time (default 48 hours) the latest proof counts as approved and goes to print, and the app drafts a printing notice. Both times are shop settings, and the listing description states the policy (see *Buyer messages*) | App, seller sends reminder and notice |
 | Post-approval | Upscale, cutout and print-area gate run automatically, then the app uploads the print file to Printify and creates an on-hold order | App |
@@ -87,7 +87,7 @@ revisions 1 to 3 are made on their own. From the next change request on
 `extra_revision_requested`, shown as Extra revision requested in Needs you. Its
 Next card offers **Reply with price**, which drafts the *Extra revision price*
 message through the usual Etsy hand-off, and **Make it anyway**, which runs the
-edit on the change notes the classify run kept for the request, the same notes an
+edit on the change notes the reading kept for the request, the same notes an
 automatic revision works from. Only an order classified before the notes were
 kept falls back to the buyer's own words.
 
