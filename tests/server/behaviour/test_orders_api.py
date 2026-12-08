@@ -221,6 +221,13 @@ def test_the_list_carries_each_order_with_its_presentation_and_the_needs_you_cou
     assert (rows[RECEIPT]["custom"], rows[RECEIPT]["follow_up"]) == (True, None)
     assert rows[RECEIPT]["next_body"]
     assert rows[RECEIPT]["action"]["label"] == "Send proof for approval"
+    assert [(s["name"], s["state"]) for s in rows[RECEIPT]["stages"]] == [
+        ("Photo", "done"),
+        ("Proof", "now"),
+        ("Buyer approval", "todo"),
+        ("Printing", "todo"),
+        ("Shipped", "todo"),
+    ]
 
 
 def test_the_order_page_carries_its_versions_timeline_and_next_card(
