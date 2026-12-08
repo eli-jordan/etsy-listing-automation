@@ -138,7 +138,7 @@ def test_a_row_opens_its_order_and_the_design_editor_sheet_runs_an_edit(
     page.goto(f"{calibrator_server}/orders")
     page.get_by_role("list", name="Needs you orders").wait_for()
     assert_mobile_page_fits(page)
-    page.get_by_role("button", name=f"#{orders.REVISION}").tap()
+    page.get_by_role("button").filter(has_text="Review revision").tap()
 
     page.get_by_role("heading", name=f"#{orders.REVISION}").wait_for()
     assert page.get_by_role("group", name="Step 2 of 5: Proof").is_visible()

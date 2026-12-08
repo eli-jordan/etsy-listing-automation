@@ -1,5 +1,7 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
+import { PaintBrushIcon } from "@phosphor-icons/react/dist/csr/PaintBrush";
 import { PaperPlaneTiltIcon } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
+import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { orderImageUrl, type OrderRow } from "../api/orders";
@@ -8,6 +10,8 @@ import { useIsPhone } from "../phone/usePhone";
 import { MessagesTab } from "./followUps/MessagesTab";
 import { NextCell, OrderKind } from "./orders/NextCell";
 import { OrderStatusTag } from "./orders/OrderStatusTag";
+import { CompactStageChain, StageChain, StageIcon } from "./orders/StageChain";
+import { stageName } from "./orders/stages";
 import { buyerName, isPhotoAnswer, monthDay, since } from "./orders/orderText";
 import { ItemPicture } from "./orders/RegularOrder";
 import { IntakeAlert, SyncButton } from "./orders/SyncOrders";
@@ -71,16 +75,14 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
   return (
     <table className="listings co-table">
       <colgroup>
-        <col style={{ width: "22%" }} />
-        <col style={{ width: "18%" }} />
-        <col style={{ width: "14%" }} />
+        <col style={{ width: "25%" }} />
+        <col style={{ width: "30%" }} />
         <col />
         <col style={{ width: "72px" }} />
       </colgroup>
       <thead>
         <tr>
           <th>Order</th>
-          <th>Item</th>
           <th>Status</th>
           <th>Next</th>
           <th>Ship by</th>
@@ -109,16 +111,20 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
                   <span className="co-muted co-small">
                     {`${buyerName(row.buyer_first_name)} · ${since(row.ordered_at, now)}`}
                   </span>
+                  <span className="co-muted co-small co-order-cell__item">
+                    {[row.listing, row.variant].filter(Boolean).join(" · ")}
+                  </span>
                 </span>
               </span>
             </td>
             <td>
-              {row.listing}
-              <br />
-              <span className="co-muted co-small">{row.variant}</span>
-            </td>
-            <td>
-              <OrderStatusTag tone={row.tone} label={row.label} />
+              <span className="co-status">
+                <span className="co-status__line">
+                  <OrderStatusTag tone={row.tone} label={row.label} />
+                  <span className="co-status__stage">{stageName(row.stages)}</span>
+                </span>
+                <StageChain stages={row.stages} waiting={row.group === "waiting"} />
+              </span>
             </td>
             <td className="co-small">
               <NextCell row={row} />
@@ -138,11 +144,81 @@ const GROUP_LABELS = Object.fromEntries(GROUPS.map(({ key, title }) => [key, tit
   string
 >;
 
-/** The phone's list (interactions, *Phone*): one stacked row per order under the status chips,
- * on what needs you until the seller picks another chip. A row opens its order, where a due
- * message is copied and opened in the Sell on Etsy app. */
-function PhoneOrders({ rows }: { rows: OrderRow[] }) {
+/** Custom or regular as a badge on the picture's corner. */
+function KindBadge({ custom }: { custom: boolean }) {
+  return (
+    <span
+      className={custom ? "co-card__kind co-card__kind--custom" : "co-card__kind"}
+      title={custom ? "Custom" : "Regular"}
+    >
+      {custom ? <PaintBrushIcon weight="bold" /> : <TShirtIcon weight="bold" />}
+    </span>
+  );
+}
+
+/** One order on the phone as a card: the stage chain heads it with the current stage named,
+ * then who, what and what's next, then the status. A message due now has its own Send button,
+ * which opens the order, where the message is copied and opened in the Sell on Etsy app. */
+function cardTint(row: OrderRow): "warn" | "now" | "quiet" {
+  if (row.tone === "warn") return "warn";
+  return row.group === "needs_you" ? "now" : "quiet";
+}
+
+function OrderCard({ row }: { row: OrderRow }) {
   const navigate = useNavigate();
+  const open = () => navigate(`/orders/${row.receipt}`);
+  const stage = stageName(row.stages);
+  return (
+    <li className={`co-card co-card--${cardTint(row)}`}>
+      <button type="button" className="co-card__open" onClick={open}>
+        <span className="co-card__head">
+          <CompactStageChain stages={row.stages} waiting={row.group === "waiting"} />
+          <span className="co-card__stage">
+            {stage !== "Complete" && <StageIcon name={stage} />}
+            {stage}
+          </span>
+        </span>
+        <span className="co-card__body">
+          <span className="co-card__thumb">
+            <Thumb row={row} />
+            <KindBadge custom={row.custom} />
+          </span>
+          <span className="co-card__text">
+            <span className="co-card__top">
+              <strong>{buyerName(row.buyer_first_name) || `#${row.receipt}`}</strong>
+              {row.ship_by && (
+                <span className="co-card__ship co-num">Ship by {monthDay(row.ship_by)}</span>
+              )}
+            </span>
+            <span className="co-card__item">
+              {[row.listing, row.variant].filter(Boolean).join(" · ")}
+            </span>
+            <span
+              className={
+                row.tone === "warn" ? "co-card__next co-card__next--quote" : "co-card__next"
+              }
+            >
+              {row.next}
+            </span>
+          </span>
+        </span>
+        <span className="co-card__foot">
+          <OrderStatusTag tone={row.tone} label={row.label} />
+        </span>
+      </button>
+      {row.follow_up?.due && (
+        <button type="button" className="btn btn-primary btn-sm co-card__send" onClick={open}>
+          <PaperPlaneTiltIcon aria-hidden="true" />
+          Send
+        </button>
+      )}
+    </li>
+  );
+}
+
+/** The phone's list (interactions, *Phone*): one card per order under the status chips, on
+ * what needs you until the seller picks another chip. */
+function PhoneOrders({ rows }: { rows: OrderRow[] }) {
   const [picked, setPicked] = useState<"all" | Group | null>(null);
   const filter = picked ?? (rows.some((row) => row.group === "needs_you") ? "needs_you" : "all");
   const listed = rows.filter((row) => filter === "all" || row.group === filter);
@@ -157,39 +233,11 @@ function PhoneOrders({ rows }: { rows: OrderRow[] }) {
         />
       </div>
       <ul
-        className="m-list co-list"
+        className="co-cards"
         aria-label={`${filter === "all" ? "All" : GROUP_LABELS[filter]} orders`}
       >
         {listed.map((row) => (
-          <li key={row.receipt} className="m-row">
-            <button
-              type="button"
-              className="m-row__main"
-              onClick={() => navigate(`/orders/${row.receipt}`)}
-            >
-              <Thumb row={row} />
-              <span className="co-list__text">
-                <span className="co-list__id co-num">
-                  #{row.receipt} <OrderKind custom={row.custom} />
-                </span>
-                <OrderStatusTag tone={row.tone} label={row.label} />
-                <span className="co-list__sub">
-                  {[buyerName(row.buyer_first_name), row.listing, row.variant]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <span className="co-list__next">
-                  {row.follow_up?.due && <PaperPlaneTiltIcon aria-hidden="true" />} {row.next}
-                </span>
-              </span>
-              {row.ship_by && (
-                <span className="co-list__ship co-num">
-                  <span className="co-muted">Ship by</span>
-                  <strong>{monthDay(row.ship_by)}</strong>
-                </span>
-              )}
-            </button>
-          </li>
+          <OrderCard key={row.receipt} row={row} />
         ))}
       </ul>
     </>

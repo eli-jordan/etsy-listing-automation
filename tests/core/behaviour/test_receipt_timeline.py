@@ -444,6 +444,32 @@ def test_the_stepper_carries_a_shipped_order_on_from_delivered(workspace: Worksp
     ]
 
 
+def test_a_shipped_order_s_stages_say_what_happened_and_when(workspace: Workspace) -> None:
+    store = _custom(workspace)
+    _ship(workspace, store)
+    order = store.require(RECEIPT).model_copy(update={"printify_create_started": NOW})
+
+    stages = custom_stages(
+        order, present(order, workspace.capture_settings().custom_designs, shop_currency="USD")
+    )
+
+    notes = {s.name: (s.note, s.at) for s in stages}
+    assert notes["Proof"] == ("Proof 1 sent", ORDERED)
+    assert notes["Printing"] == ("Sent to Printify", NOW)
+    assert notes["Shipped"][0] == "USPS"
+    assert notes["Photo"] == (None, None)
+
+
+def test_a_reviewed_order_s_review_stage_shows_its_stars(workspace: Workspace) -> None:
+    review = Review(rating=4, at=NOW)
+    f = _follow_up(workspace, review=review)
+    shown = view(workspace, f, ConversationStore(workspace).load(RECEIPT), FollowUpsSettings(), NOW)
+
+    last = follow_up_stages(f, shown.progress)[-1]
+
+    assert (last.name, last.state, last.note, last.at) == ("Review", "done", "★★★★", NOW)
+
+
 def test_a_cancelled_order_s_stepper_stops_where_it_was(workspace: Workspace) -> None:
     f = FollowUp(receipt=RECEIPT, ordered_at=ORDERED, cancelled_at=NOW)
     replies = [ReplyTurn(message_id="none")]

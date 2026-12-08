@@ -10223,6 +10223,13 @@
             ],
             "title": "Ship By"
           },
+          "stages": {
+            "items": {
+              "$ref": "#/components/schemas/Stage"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
           "status": {
             "anyOf": [
               {
@@ -10297,7 +10304,8 @@
           "next",
           "photo",
           "design",
-          "follow_up"
+          "follow_up",
+          "stages"
         ],
         "title": "OrderRow",
         "type": "object"
@@ -15010,9 +15018,32 @@
       "Stage": {
         "additionalProperties": false,
         "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
           },
           "state": {
             "enum": [
