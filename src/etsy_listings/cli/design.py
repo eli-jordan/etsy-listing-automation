@@ -251,8 +251,9 @@ def reading(
     value: Annotated[
         str,
         typer.Argument(
-            help="Before shipping: approval, changes, question or note. After: happy, "
-            "unhappy, question or unclear.",
+            help="A buyer reply before shipping: approval, changes, question or note; after: "
+            "happy, unhappy, question or unclear. A seller message: a kind the brief names, or "
+            "own_words.",
             metavar="VALUE",
         ),
     ],
@@ -260,8 +261,8 @@ def reading(
     note: Note = "",
     server: Server = DEFAULT_SERVER,
 ) -> None:
-    """Record how a buyer's reply reads, in the words the brief gives: the app moves the order
-    as the reading says (ADR-0070)."""
+    """Record how a buyer's reply reads, or what a message the seller sent was, in the words the
+    brief gives: the app moves the order as the reading says (ADR-0070)."""
     _record_reading(server, receipt, message, value, note)
 
 

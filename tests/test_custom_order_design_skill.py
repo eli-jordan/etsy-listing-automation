@@ -87,13 +87,24 @@ def test_each_example_sends_a_request_the_server_accepts(
 def test_the_reading_example_records_a_change_request_with_its_notes(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    [command] = examples("etsy-listings design reading")
+    [command, _] = examples("etsy-listings design reading")
     path = "/api/orders/4270811257/messages/13021991552/reading"
 
     said = ReadingRequest.model_validate(sent(command, monkeypatch, path))
 
     assert said.value == "changes"
     assert said.note
+
+
+def test_the_placing_example_names_a_kind_with_the_same_command(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    [_, command] = examples("etsy-listings design reading")
+    path = "/api/orders/4270811257/messages/13021991552/reading"
+
+    said = ReadingRequest.model_validate(sent(command, monkeypatch, path))
+
+    assert said.value == "proof"
 
 
 def test_the_skill_names_the_session_command() -> None:

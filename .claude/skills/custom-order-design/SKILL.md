@@ -1,6 +1,6 @@
 ---
 name: custom-order-design
-description: Design work on a custom order, or on a custom listing's samples, in that order's or listing's one T3 thread - each job the app sends (photo-check, generate, edit, samples or print-file) is a turn ended with `etsy-listings design finish`, a buyer reply to read is a turn ended with `etsy-listings design reading`, and the seller's own requests go through a seller session. Use when a brief names this skill or a design run id (<receipt>-<n>), or the seller wants to work on a custom order's design with an agent.
+description: Design work on a custom order, or on a custom listing's samples, in that order's or listing's one T3 thread - each job the app sends (photo-check, generate, edit, samples or print-file) is a turn ended with `etsy-listings design finish`, a buyer reply to read or a seller message to place is a turn ended with `etsy-listings design reading`, and the seller's own requests go through a seller session. Use when a brief names this skill or a design run id (<receipt>-<n>), or the seller wants to work on a custom order's design with an agent.
 ---
 
 # Custom order design
@@ -153,6 +153,16 @@ etsy-listings design reading RECEIPT MESSAGE changes --note "On the second proof
 ```
 
 For `changes`, `--note` is the instruction the edit run follows; for any other reading, why it reads so, in a few words. The app refuses a reading outside the brief's list, and one for a reply already read. A turn that records nothing is sent again later, then left to the seller.
+
+## Placing a message the seller sent
+
+A message the seller sent that reads like none of the shop's drafts comes as the same kind of turn: the brief quotes the seller's words and each draft it could be, reworded, with its kind. Choose the kind whose job the message does, or `own_words` when it does none of their jobs, and record it with the same command:
+
+```sh
+etsy-listings design reading RECEIPT MESSAGE proof
+```
+
+The app moves the order as that message would, so choose a draft's kind only when the message really is it.
 
 ## The seller's own requests
 
