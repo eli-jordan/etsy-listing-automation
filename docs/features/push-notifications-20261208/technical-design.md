@@ -91,9 +91,10 @@ Screen, or the subscription expired).
   "app_badge": str(badge)}}`. Network errors return `ok=False` and never raise into the job.
 - `RecordingSender`: the test fake; keeps every `(device, push)` and can be told to answer 410.
 - `NoSender`: sends nothing. The simulator's app is built with it (`etsy-listings simulator`
-  and any other non-live hosting path), so a simulator workspace copied from the live one never
-  reaches the seller's phone. `etsy-listings simulator --push` opts in to `WebPushSender`, for
-  testing on the phone from a simulator workspace on its own HTTPS port.
+  and any other non-live hosting path), so a simulator never reaches a phone unless asked. Its
+  workspace copy leaves out `.state/` except batches and proposals, so it has its own VAPID key
+  and no devices. `etsy-listings simulator --push` opts in to `WebPushSender`, for testing on
+  the phone: the phone subscribes again from the simulator's own HTTPS port.
 
 `create_app` takes the sender as a dependency next to `timed_jobs`; `hosting.serve` passes
 `WebPushSender`.

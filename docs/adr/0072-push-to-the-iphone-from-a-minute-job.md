@@ -33,6 +33,8 @@ catch-up after downtime, and the daily roll-up without hooking every place an or
   and the badge with it; the badge never showed in the POC until the worker stopped doing that.
 
 **Consequences.** Push only works from an HTTPS origin the phone trusts, so the live app needs
-Tailscale Serve. The simulator copies `.state/` (ADR-0071), including the devices, so it must
-not send by accident: it gets a sender that does nothing unless started with `--push`. Losing `.state/push/vapid.json` orphans every
-subscription, and each phone turns on again with one tap.
+Tailscale Serve. The simulator's copy leaves out `.state/` except batches and proposals
+(ADR-0071), so it has its own VAPID key and devices. It still gets a sender that does nothing
+unless started with `--push`; with it, a phone subscribes again from the simulator's own HTTPS
+port. Losing `.state/push/vapid.json` orphans every subscription, and each phone turns on again
+with one tap.
