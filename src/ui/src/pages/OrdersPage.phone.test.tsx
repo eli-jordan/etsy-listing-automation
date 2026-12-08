@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe("Orders on a phone", () => {
-  it("opens on what needs you, one card per order with its stage, item, next step and ship-by", async () => {
+  it("opens on what needs you, one card per order with its status, item, next step and ship-by", async () => {
     renderPage();
 
     const list = await screen.findByRole("list", { name: "Needs you orders" });
@@ -71,13 +71,40 @@ describe("Orders on a phone", () => {
     expect(rows).toHaveLength(1);
     const row = must(rows[0]);
     expect(within(row).getByText("Hannah")).toBeInTheDocument();
-    expect(within(row).getByText("Proof")).toBeInTheDocument();
-    expect(within(row).getByText("Pick a proof")).toBeInTheDocument();
+    expect(within(row).getAllByText("Pick a proof")).toHaveLength(1);
     expect(within(row).getByText("Western Pet Portrait Tee · Ivory · L")).toBeInTheDocument();
     expect(within(row).getByText("Pick the design for Hannah's proof")).toBeInTheDocument();
     expect(within(row).getByText("Ship by 9 Dec")).toBeInTheDocument();
     expect(within(row).queryByRole("button", { name: /Send/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("heads a card with its status, not the name of a stage still to come", async () => {
+    vi.mocked(ordersApi.listOrders).mockResolvedValue({
+      ...LIST,
+      orders: [
+        orderRow({
+          custom: false,
+          phase: "follow_ups",
+          label: "Waiting to ship",
+          group: "waiting",
+          next: "Printify ships it by 12 Dec",
+          stages: [
+            { name: "Ordered", state: "done" },
+            { name: "Shipped", state: "now" },
+            { name: "Delivered", state: "todo" },
+            { name: "Check-in", state: "todo" },
+            { name: "Review", state: "todo" },
+          ],
+        }),
+      ],
+    });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "All orders" });
+    const card = must(within(list).getAllByRole("listitem")[0]);
+    expect(within(card).getAllByText("Waiting to ship")).toHaveLength(1);
+    expect(within(card).queryByText("Shipped")).not.toBeInTheDocument();
   });
 
   it("sends a due message from the order its card's Send button opens", async () => {

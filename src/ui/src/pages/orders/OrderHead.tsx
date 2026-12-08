@@ -3,7 +3,7 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { Link } from "react-router-dom";
 import type { OrderPage, OrderTone, Stage } from "../../api/orders";
 import { StageChain } from "./StageChain";
-import { currentStage, stageName } from "./stages";
+import { currentStage } from "./stages";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { etsyOrderUrl } from "./links";
 import { buyerName, monthDay } from "./orderText";
@@ -66,8 +66,9 @@ export function OrderHeadRow({
   );
 }
 
-/** The order page's stages across the top; a phone, with no room for the names, says the
- * current one under the chain. */
+/** The order page's stages across the top; a phone, with no room for the names, says which
+ * step the order is at under the chain. Not the stage's name: that names the step still to
+ * come ("Shipped" for an order not shipped yet), and the status above says where it stands. */
 export function OrderStages({
   stages,
   phone,
@@ -81,15 +82,7 @@ export function OrderStages({
   return (
     <>
       <StageChain stages={stages} waiting={waiting} size="page" />
-      {phone && (
-        <div
-          className="ox-stage-caption"
-          role="group"
-          aria-label={`Step ${at + 1} of ${stages.length}: ${stageName(stages)}`}
-        >
-          {`Step ${at + 1} of ${stages.length} ·`} <strong>{stageName(stages)}</strong>
-        </div>
-      )}
+      {phone && <div className="ox-stage-caption">{`Step ${at + 1} of ${stages.length}`}</div>}
     </>
   );
 }

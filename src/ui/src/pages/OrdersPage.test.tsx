@@ -156,14 +156,14 @@ describe("OrdersPage", () => {
     expect(within(row).getByText("Hannah · Yesterday")).toBeInTheDocument();
   });
 
-  it("shows each row's stages as a chain beside its status, naming the current one", async () => {
+  it("shows each row's stages as a chain under its status, without naming a stage beside it", async () => {
     renderPage();
 
     const row = (await screen.findByText("#4271093384")).closest("tr") as HTMLElement;
     const chain = within(row).getByRole("list", { name: "Order progress" });
     expect(within(chain).getAllByRole("listitem")).toHaveLength(5);
     expect(within(chain).getByLabelText("Proof: Your move")).toBeInTheDocument();
-    expect(within(row).getByText("Proof", { selector: ".co-status__stage" })).toBeInTheDocument();
+    expect(row.querySelector(".co-status__stage")).toBeNull();
   });
 
   it("says when it last synced with Etsy", async () => {

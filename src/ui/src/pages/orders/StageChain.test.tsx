@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { Stage } from "../../api/orders";
 import { CompactStageChain, StageChain } from "./StageChain";
-import { currentStage, stageName } from "./stages";
+import { currentStage } from "./stages";
 
 const SHIPPED: Stage[] = [
   { name: "Ordered", state: "done", note: "Paid", at: "2026-11-18T10:00:00Z" },
@@ -58,11 +58,9 @@ describe("StageChain", () => {
 describe("the current stage", () => {
   it("is the first not behind the order, or the last once all are", () => {
     expect(currentStage(SHIPPED)).toBe(1);
-    expect(stageName(SHIPPED)).toBe("Shipped");
     const later = SHIPPED.map((s, i) => (i < 3 ? { ...s, state: "done" as const } : s));
     expect(currentStage(later)).toBe(3);
     const finished = SHIPPED.map((s) => ({ ...s, state: "done" as const }));
     expect(currentStage(finished)).toBe(4);
-    expect(stageName(finished)).toBe("Complete");
   });
 });
