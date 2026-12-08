@@ -10,17 +10,17 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable, Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, time
 
 from pydantic import BaseModel, ValidationError
 
 from etsy_listings.core.application.backup_overview import BackupOverview
 from etsy_listings.core.config.notifications import NotificationsSettings
 from etsy_listings.core.push.alerts import Alert, AlertId, open_alerts
-from etsy_listings.core.push.devices import DeviceStore
+from etsy_listings.core.push.devices import Device, DeviceStore
 from etsy_listings.core.push.needs import Need, Reason, kind_of, needs_you
 from etsy_listings.core.push.sender import Push, PushSender, deliver
-from etsy_listings.core.push.wording import alert_push, needs_you_push, summary
+from etsy_listings.core.push.wording import alert_push, needs_you_push, rollup, summary
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -48,6 +48,8 @@ class NotifiedState(BaseModel):
     alerts: list[AlertId] = []
     """The shop alerts open at the last check, pushed about or muted."""
     rollup_sent_on: date | None = None
+    """The last day the roll-up's time came, on the PC's clock: sent, or skipped because
+    nothing was waiting or no device was on, so it goes at most once a day."""
 
 
 class Notifier:
@@ -84,8 +86,19 @@ class Notifier:
         if before is not None and devices:
             pushes += _pushes(before, needs, settings)
             pushes += _alert_pushes(before, alerts, settings, badge=len(needs))
+        after = _seen(before, needs, alerts, now)
+        if _rollup_due(after, settings, now):
+            # Step 7, after the rest. A quiet check passes the day's roll-up too, or the first
+            # device to turn on after the roll-up time would hear everything already waiting.
+            today = now.astimezone().date()
+            if before is not None and devices:
+                pushes += _rollup(after, needs, alerts, settings, today)
+            after = after.model_copy(update={"rollup_sent_on": today})
         # Step 9 before any send: a push that fails is not retried, the roll-up reminds.
-        self._write(_seen(before, needs, alerts, now))
+        self._write(after)
+        self._send(pushes, devices, now)
+
+    def _send(self, pushes: Sequence[Push], devices: Sequence[Device], now: datetime) -> None:
         for push in pushes:
             for device in devices:
                 deliver(self._devices, self._sender, device, push, now=now)
@@ -133,6 +146,38 @@ def _alert_pushes(
     if not settings.alerts:
         return []
     return [alert_push(alert, badge=badge) for alert in alerts if alert.id not in before.alerts]
+
+
+def _rollup_due(state: NotifiedState, settings: NotificationsSettings, now: datetime) -> bool:
+    """At or past the roll-up time on the PC's clock, and not yet today. A day the server was
+    down for never gets its roll-up: only today's is compared."""
+    if not settings.rollup:
+        return False
+    local = now.astimezone()
+    return local.time() >= time.fromisoformat(settings.rollup_time) and (
+        state.rollup_sent_on != local.date()
+    )
+
+
+def _rollup(
+    state: NotifiedState,
+    needs: Sequence[Need],
+    alerts: Sequence[Alert],
+    settings: NotificationsSettings,
+    today: date,
+) -> list[Push]:
+    """Muted kinds are neither counted nor named; no push when nothing is left to say."""
+    audible = [need for need in needs if _on(settings, need)]
+    shown = list(alerts) if settings.alerts else []
+    if not audible and not shown:
+        return []
+    oldest = None
+    if audible:
+        oldest = min(
+            ((need, state.orders[need.receipt].since) for need in audible),
+            key=lambda pair: pair[1],
+        )
+    return [rollup(oldest, len(audible), shown, today=today, badge=len(needs))]
 
 
 def _joined(before: NotifiedState, need: Need) -> bool:

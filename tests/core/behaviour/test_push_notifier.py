@@ -31,11 +31,19 @@ class Shop:
         self.orders = Orders(self.workspace, NOW)
         self.devices = DeviceStore(self.workspace)
         self.sender = RecordingSender()
-        self.now = NOW
         self.alerts = ShopAlerts(self.workspace, lambda: self.now)
         self.settings: dict[str, bool | str] = {"rollup": False}
         """The roll-up has its own tests: off here, so other pushes are the only ones."""
         self._write_settings()
+
+    @property
+    def now(self) -> datetime:
+        return self.orders.now
+
+    @now.setter
+    def now(self, now: datetime) -> None:
+        """The orders added from now on are written as of then, too."""
+        self.orders.now = now
 
     def phone(self, endpoint: str = "https://web.push.apple.com/QAbc") -> Device:
         subscription = Subscription.model_validate(
@@ -343,3 +351,162 @@ def test_an_alert_comes_after_the_orders_and_carries_the_badge(seeded: Shop) -> 
         (f"/orders/{sarah}", 1),
         ("/admin?section=backup", 1),
     ]
+
+
+def local(day: int, hour: int, minute: int = 0) -> datetime:
+    """December 2026 on the PC's clock, where the roll-up time is read. The 8th is a Tuesday."""
+    return datetime(2026, 12, day, hour, minute).astimezone()
+
+
+@pytest.fixture
+def morning(shop: Shop) -> Shop:
+    """The roll-up on at 10:00, a phone on and one check made at 09:00 on Monday the 7th."""
+    shop.mute(rollup=True, rollup_time="10:00")
+    shop.now = local(7, 9)
+    shop.phone()
+    assert shop.check() == []
+    return shop
+
+
+def rollup(title: str, body: str, badge: int) -> Push:
+    return Push(title=title, body=body, path="/orders", badge=badge)
+
+
+def test_the_rollup_goes_once_a_day_at_its_time(morning: Shop) -> None:
+    morning.orders.add("question", "Sarah")
+    assert len(morning.check()) == 1
+
+    morning.now = local(8, 9, 59)
+    assert morning.check() == []
+    morning.now = local(8, 10)
+    assert morning.check() == [
+        rollup("1 order needs you", "Oldest: Sarah's question, since yesterday.", 1)
+    ]
+    for later in (local(8, 10, 1), local(8, 23, 59)):
+        morning.now = later
+        assert morning.check() == []
+
+    morning.now = local(9, 10, 30)
+    assert morning.check() == [
+        rollup("1 order needs you", "Oldest: Sarah's question, since Monday.", 1)
+    ]
+
+
+def test_a_rollup_missed_earlier_today_goes_at_start(morning: Shop) -> None:
+    morning.orders.add("question", "Sarah")
+    morning.check()
+    # The server stops at 09:00 and starts again at 13:00.
+    morning.now = local(7, 13)
+    assert morning.check() == [
+        rollup("1 order needs you", "Oldest: Sarah's question, since today.", 1)
+    ]
+
+
+def test_a_rollup_from_a_day_the_server_was_down_never_goes(morning: Shop) -> None:
+    morning.orders.add("question", "Sarah")
+    morning.check()
+    # Down from Monday 09:00 until Tuesday 08:00: Monday's roll-up is gone.
+    morning.now = local(8, 8)
+    assert morning.check() == []
+    morning.now = local(8, 10)
+    assert [push.title for push in morning.check()] == ["1 order needs you"]
+
+
+def test_a_day_with_nothing_waiting_has_no_rollup(morning: Shop) -> None:
+    morning.now = local(7, 10)
+    assert morning.check() == []
+
+    morning.now = local(7, 11)
+    sarah = morning.orders.add("question", "Sarah")
+    assert [push.path for push in morning.check()] == [f"/orders/{sarah}"]
+
+
+def test_the_rollup_counts_the_orders_and_names_the_oldest(shop: Shop) -> None:
+    shop.mute(rollup=True, rollup_time="10:00")
+    shop.now = local(1, 9)
+    shop.phone()
+    shop.check()
+    shop.orders.add("shipped", "Tom")
+    shop.check()
+    shop.now = local(7, 9)
+    shop.orders.add("proof_ready", "Priya")
+    shop.orders.add("needs_photo", "Mei")
+    shop.check()
+
+    shop.now = local(8, 10)
+    assert shop.check() == [
+        rollup("3 orders need you", "Oldest: Tom's shipped note, since Dec 1.", 3)
+    ]
+
+
+def test_the_rollup_adds_each_open_alert(morning: Shop) -> None:
+    morning.orders.add("question", "Sarah")
+    morning.alerts.open("etsy_sign_in", sign_in_days=12)
+    morning.alerts.open("backup")
+    morning.check()
+
+    morning.now = local(8, 10)
+    assert morning.check() == [
+        rollup(
+            "1 order needs you",
+            "Oldest: Sarah's question, since yesterday. Also: Etsy sign-in ends in 11 days. "
+            "Also: Backups need attention.",
+            1,
+        )
+    ]
+
+
+def test_the_rollup_leaves_out_muted_kinds_but_the_badge_counts_them(morning: Shop) -> None:
+    morning.orders.add("shipped", "Tom")
+    morning.alerts.open("backup")
+    morning.check()
+    morning.now = local(7, 9, 30)
+    morning.orders.add("question", "Sarah")
+    morning.check()
+    morning.mute(follow_ups=False, alerts=False)
+
+    morning.now = local(8, 10)
+    assert morning.check() == [
+        rollup("1 order needs you", "Oldest: Sarah's question, since yesterday.", 2)
+    ]
+
+
+def test_a_day_with_only_muted_orders_has_no_rollup(morning: Shop) -> None:
+    morning.orders.add("shipped", "Tom")
+    morning.check()
+    morning.mute(follow_ups=False)
+
+    morning.now = local(8, 10)
+    assert morning.check() == []
+
+
+def test_with_no_orders_waiting_the_rollup_leads_with_an_alert(morning: Shop) -> None:
+    morning.alerts.open("etsy_sign_in", sign_in_days=12)
+    morning.alerts.open("backup")
+    morning.check()
+
+    morning.now = local(8, 10)
+    [push] = morning.check()
+    assert (push.title, push.path, push.badge) == ("Etsy sign-in ends in 11 days", "/orders", 0)
+    assert push.body.endswith(", or orders stop syncing. Also: Backups need attention.")
+
+
+def test_a_rollup_due_with_a_new_order_goes_after_it(morning: Shop) -> None:
+    morning.orders.add("question", "Sarah")
+    morning.check()
+
+    morning.now = local(8, 10)
+    mei = morning.orders.add("needs_photo", "Mei")
+    assert morning.check() == [
+        Push(title="Mei's order needs a photo", body=ITEM, path=f"/orders/{mei}", badge=2),
+        rollup("2 orders need you", "Oldest: Sarah's question, since yesterday.", 2),
+    ]
+
+
+def test_the_rollup_switched_off_never_goes(morning: Shop) -> None:
+    morning.orders.add("question", "Sarah")
+    morning.check()
+    morning.mute(rollup=False)
+
+    morning.now = local(8, 10)
+    assert morning.check() == []

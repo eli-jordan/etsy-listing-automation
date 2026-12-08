@@ -5,6 +5,7 @@ a pronoun, because the lock screen shows it to anyone holding the phone."""
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import date, datetime
 from typing import Final
 
 from etsy_listings.core.push.alerts import Alert
@@ -16,6 +17,8 @@ ORDERS_PATH = "/orders"
 
 SUMMARY_NAMES: Final = 4
 """A summary names at most this many orders, then counts the rest."""
+WEEK: Final = 7
+"""The roll-up names the weekday an order joined within a week, else its date."""
 
 # Title, body and the summary's noun. ``{name}`` is the first name or "A buyer", ``{whose}``
 # its possessive; ``{item}`` the shortened listing title. Kept consistent with the Orders list's
@@ -63,6 +66,40 @@ def summary(needs: Sequence[Need], *, badge: int) -> Push:
         named.append(f"{rest} more")
     body = named[0] if len(named) == 1 else f"{', '.join(named[:-1])} and {named[-1]}"
     return Push(title=f"{len(needs)} orders need you", body=body, path=ORDERS_PATH, badge=badge)
+
+
+def rollup(
+    oldest: tuple[Need, datetime] | None,
+    orders: int,
+    alerts: Sequence[Alert],
+    *,
+    today: date,
+    badge: int,
+) -> Push:
+    """The morning roll-up: the orders that need the seller and the oldest of them, then each
+    open alert. With no orders, the first alert leads. ``today`` and the order's ``since`` are
+    read on the PC's clock."""
+    also = [f"Also: {alert.title}." for alert in alerts]
+    if oldest is None:
+        title, sentences = alerts[0].title, [alerts[0].body, *also[1:]]
+    else:
+        need, since = oldest
+        title = "1 order needs you" if orders == 1 else f"{orders} orders need you"
+        noun = _WORDS[need.reason][2]
+        when = _since(since.astimezone().date(), today)
+        sentences = [f"Oldest: {_whose(need)} {noun}, since {when}.", *also]
+    return Push(title=title, body=" ".join(sentences), path=ORDERS_PATH, badge=badge)
+
+
+def _since(day: date, today: date) -> str:
+    days = (today - day).days
+    if days <= 0:
+        return "today"
+    if days == 1:
+        return "yesterday"
+    if days < WEEK:
+        return f"{day:%A}"
+    return f"{day:%b} {day.day}"
 
 
 def alert_push(alert: Alert, *, badge: int) -> Push:
