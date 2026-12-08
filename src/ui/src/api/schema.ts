@@ -7161,7 +7161,7 @@ export interface components {
     };
     /**
      * ListingProposal
-     * @description A listing's cached proposal, with ``stale`` computed on every read.
+     * @description A listing's kept proposal, with ``stale`` computed on every read.
      */
     ListingProposal: {
       /**
