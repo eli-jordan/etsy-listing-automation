@@ -1,9 +1,10 @@
-"""`OrderStore`: custom orders as workspace records (ADR-0063; technical design,
-*Orders › Where they live* and *Model*).
+"""`OrderStore`: every receipt's order as a workspace record (ADR-0063, ADR-0070; technical
+design, *Orders › Where they live* and *Model*).
 
 Each order is ``orders/<receipt>/`` with ``order.json`` (the snapshot, written
 atomically under a per-order lock) and ``events.jsonl`` (append-only, read
-back even when the last line was torn by a crash mid-write).
+back even when the last line was torn by a crash mid-write). A custom order's design state is
+the snapshot's ``custom`` part; the follow-up's state is its ``follow_up`` part.
 """
 
 from __future__ import annotations
@@ -15,9 +16,11 @@ from pathlib import Path
 
 import pytest
 
+from etsy_listings.core.follow_ups.model import FollowUp, Item, SentOrSkipped
+from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders import (
+    CustomPart,
     Event,
-    Order,
     OrderNotFoundError,
     OrderStore,
     StatusWriteError,
@@ -41,8 +44,8 @@ def store(workspace: Workspace) -> OrderStore:
     return OrderStore(workspace)
 
 
-def _order(receipt: int = RECEIPT) -> Order:
-    return Order(
+def _order(receipt: int = RECEIPT) -> CustomPart:
+    return CustomPart(
         receipt=receipt,
         listing="western-pet-portrait-tee",
         ordered_at=ORDERED,
@@ -52,7 +55,7 @@ def _order(receipt: int = RECEIPT) -> Order:
     )
 
 
-def _placed(store: OrderStore, receipt: int = RECEIPT) -> Order:
+def _placed(store: OrderStore, receipt: int = RECEIPT) -> CustomPart:
     order = _order(receipt)
     created = store.create(order, new_event("status", ORDERED, to="paid", trigger="intake"))
     assert created
@@ -71,8 +74,10 @@ def test_a_created_order_loads_back_with_its_schema_version(
 
     assert store.load(RECEIPT) == order
     written = json.loads((workspace.order_dir(RECEIPT) / "order.json").read_text("utf-8"))
-    assert written["schema"] == 1
-    assert written["status"] == "paid"
+    assert written["schema"] == 2
+    assert written["receipt"] == RECEIPT
+    assert written["custom"]["status"] == "paid"
+    assert "receipt" not in written["custom"]
 
 
 def test_creating_an_order_that_exists_changes_nothing(store: OrderStore) -> None:
@@ -99,7 +104,7 @@ def test_a_missing_order_or_another_schema_does_not_load(
 
     _placed(store)
     file = workspace.order_dir(RECEIPT) / "order.json"
-    file.write_bytes(file.read_bytes().replace(b'"schema": 1', b'"schema": 99'))
+    file.write_bytes(file.read_bytes().replace(b'"schema": 2', b'"schema": 99'))
     assert store.load(RECEIPT) is None
 
 
@@ -205,3 +210,58 @@ def test_an_unreadable_order_is_logged_not_silently_dropped(
 
     assert store.load(RECEIPT) is None
     assert str(RECEIPT) in caplog.text
+
+
+def _follow_up(receipt: int = RECEIPT) -> FollowUp:
+    return FollowUp(
+        receipt=receipt,
+        ordered_at=ORDERED,
+        buyer_first_name="Hannah",
+        items=[Item(transaction_id=1, title="Western pet portrait tee")],
+        shipped_at=ORDERED + timedelta(days=2),
+    )
+
+
+def test_a_regular_order_is_an_order_with_no_custom_part(
+    store: OrderStore, workspace: Workspace
+) -> None:
+    FollowUpStore(workspace).save(_follow_up(4269902218))
+    _placed(store, RECEIPT)
+
+    written = json.loads(workspace.order_file(4269902218).read_bytes())
+    assert written["schema"] == 2
+    assert written["custom"] is None
+    assert written["shipped_at"] is not None
+    assert not workspace.follow_ups_dir().exists()
+    assert store.load(4269902218) is None
+    assert [order.receipt for order in store.all()] == [RECEIPT]
+    assert [order.receipt for order in store.all_orders()] == [4269902218, RECEIPT]
+
+
+def test_a_custom_order_and_its_follow_up_share_one_snapshot(
+    store: OrderStore, workspace: Workspace
+) -> None:
+    follow_ups = FollowUpStore(workspace)
+    follow_ups.save(_follow_up())
+    _placed(store)
+    follow_ups.update(RECEIPT, lambda f: f.with_message("shipped", SentOrSkipped(sent_at=ORDERED)))
+    store.update(RECEIPT, lambda order: order.model_copy(update={"current_version": "a"}))
+
+    order = store.require_order(RECEIPT)
+    assert order.custom is not None
+    assert order.custom.current_version == "a"
+    assert order.follow_up is not None
+    assert order.follow_up.messages["shipped"].sent_at == ORDERED
+    assert order.items[0].title == "Western pet portrait tee"
+    assert follow_ups.require(RECEIPT).message("shipped").sent_at == ORDERED
+
+
+def test_a_custom_order_has_no_follow_up_until_the_follow_ups_take_it_in(
+    store: OrderStore, workspace: Workspace
+) -> None:
+    _placed(store)
+
+    assert FollowUpStore(workspace).load(RECEIPT) is None
+    assert FollowUpStore(workspace).receipts() == []
+    order = store.require_order(RECEIPT)
+    assert (order.ordered_at, order.buyer_first_name) == (ORDERED, "Hannah")

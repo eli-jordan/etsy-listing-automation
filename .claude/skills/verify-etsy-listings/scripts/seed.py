@@ -18,7 +18,7 @@ if str(REPO) not in sys.path:
 
 from etsy_listings.core.conversations import ConversationStore, CustomRead, CustomReading, Message
 from etsy_listings.core.orders import (
-    Order,
+    CustomPart,
     OrderStore,
     Variant,
     Version,
@@ -106,7 +106,7 @@ def _pricing_plan(root: Path) -> None:
 def _proofed_order(store: OrderStore, status: str, at: datetime) -> int:
     """An order whose first proof went to the buyer."""
     receipt = RECEIPTS[status]
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=FIXTURE_LISTING,
         ordered_at=at,

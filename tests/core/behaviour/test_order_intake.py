@@ -23,7 +23,14 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
     AppliedQuestion,
     record_question_texts,
 )
-from etsy_listings.core.orders import Order, OrderStore, Status, Variant, new_event, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    Status,
+    Variant,
+    new_event,
+    transitions,
+)
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -302,7 +309,7 @@ def test_an_order_a_crash_left_at_paid_gets_its_order_event_and_photo_check(
 ) -> None:
     receipt = _paid()
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=receipt.receipt_id,
         listing=LISTING,
         ordered_at=NOW,
@@ -402,7 +409,7 @@ def _cancelled(status: str = "Canceled") -> Receipt:
 
 def _ordered(workspace: Workspace, status: Status, **fields: Any) -> None:
     """An order already at ``status``, as the steps after intake would leave it."""
-    order = Order(
+    order = CustomPart(
         receipt=_paid().receipt_id,
         listing=LISTING,
         ordered_at=NOW,
@@ -499,7 +506,7 @@ def test_a_crash_before_the_events_landed_gets_them_all_back_on_the_next_run(
     store = OrderStore(workspace)
     order_file = workspace.order_file(receipt.receipt_id)
     snapshot = json.loads(order_file.read_bytes())
-    snapshot["status"] = "paid"
+    snapshot["custom"]["status"] = "paid"
     order_file.write_bytes(json.dumps(snapshot).encode())
     workspace.order_events_file(receipt.receipt_id).write_bytes(b"")
     photos = Photos()

@@ -28,7 +28,7 @@ from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Classification, Warned
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import Order, new_event
+from etsy_listings.core.orders.model import CustomPart, new_event
 from etsy_listings.core.orders.runs import ACTIVE, RunState, order_runs, output_text
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -146,7 +146,7 @@ def missing_attachments(conversation: Conversation, log: OrderLog) -> list[tuple
 
 
 def _record_as_proof(
-    workspace: Workspace, order: Order, message: CapturedMessage, *, at: datetime
+    workspace: Workspace, order: CustomPart, message: CapturedMessage, *, at: datetime
 ) -> bool:
     """Whether ``message`` was the proof's send, now recorded through ``/sent``'s path."""
     if not transitions.allows(order, "proof_sent"):
@@ -297,7 +297,7 @@ def apply_reading(
     runs: ReplyRuns,
     *,
     at: datetime,
-) -> Order:
+) -> CustomPart:
     """The reply transition as the reading says, then what follows it (an edit run on a change
     request the revision limits allow). Once the order has moved past waiting on the reply,
     only the reading is recorded and the order stays where it is. Buyer messages are never
@@ -356,7 +356,7 @@ def _reply(  # noqa: PLR0913 -- the reply, its reading and the runs it may ask f
 
 
 def _follow_up(  # noqa: PLR0913 -- the order, its reading and the runs it may ask for
-    order: Order,
+    order: CustomPart,
     classification: Classification,
     notes: str,
     runs: ReplyRuns,

@@ -29,7 +29,7 @@ from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, ReplyTurn, Re
 from etsy_listings.core.follow_ups.model import Parcel, ReadingThread
 from etsy_listings.core.follow_ups.replies import replies
 from etsy_listings.core.orders import (
-    Order,
+    CustomPart,
     OrderStore,
     Tracking,
     Variant,
@@ -66,7 +66,7 @@ def workspace(workspace_root: Path) -> Workspace:
 
 def _custom(workspace: Workspace, *, buyer: str | None = "Lena") -> OrderStore:
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
         ordered_at=ORDERED,

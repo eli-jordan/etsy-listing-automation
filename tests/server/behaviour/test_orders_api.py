@@ -24,7 +24,7 @@ from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.application.scheduler import TimedJob
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings, DesignBudgetSettings
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Entry, Message
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import (
     AgentThread,
     RunRecord,
@@ -83,7 +83,7 @@ def client(workspace: Workspace) -> TestClient:
 
 
 def _order(store: OrderStore, receipt: int = RECEIPT, *, at: datetime = NOW) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=LISTING,
         ordered_at=at,

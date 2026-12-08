@@ -22,7 +22,7 @@ from etsy_listings.core.config.custom_designs import (
 )
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.model import Order
+from etsy_listings.core.orders.model import CustomPart
 from etsy_listings.core.orders.samples import Sample, sample_number
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -31,7 +31,7 @@ _TITLE_BREAK: Final = re.compile(r"\s*[,|–—-]\s+|\s+[|–—-]\s*")
 
 
 def draft(
-    workspace: Workspace, order: Order, kind: BuyerMessageKind, settings: CustomDesignsSettings
+    workspace: Workspace, order: CustomPart, kind: BuyerMessageKind, settings: CustomDesignsSettings
 ) -> str | None:
     """The ``kind`` message for ``order`` from its listing's text, or ``None`` when that text
     can't be filled."""
@@ -58,7 +58,7 @@ class _Facts:
 
 
 def message_values(
-    workspace: Workspace, order: Order, kind: BuyerMessageKind, settings: CustomDesignsSettings
+    workspace: Workspace, order: CustomPart, kind: BuyerMessageKind, settings: CustomDesignsSettings
 ) -> dict[str, Value]:
     """design.md's placeholders for ``order``, and its listing's question fills from the
     buyer's answers. ``{revisions_left}`` counts what is left after the proof being sent: a

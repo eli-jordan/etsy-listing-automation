@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from etsy_listings.core.application.orders.agent_api import open_session
 from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.conversations import CHECKOUT_NOTE, ConversationStore, Message
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import (
     RunCaps,
     RunRecord,
@@ -61,7 +61,7 @@ def workspace(workspace_root: Path) -> Workspace:
         },
     )
     workspace = Workspace.discover(root_override=workspace_root)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
         ordered_at=NOW,

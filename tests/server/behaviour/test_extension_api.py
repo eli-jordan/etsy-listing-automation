@@ -24,7 +24,7 @@ from etsy_listings.core.application.orders.design_runs import DesignRuns
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead, Message
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import order_runs, run_dir
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -75,7 +75,7 @@ def store(workspace: Workspace) -> OrderStore:
 
 def _picked(store: OrderStore, receipt: int = RECEIPT) -> None:
     """An order at Pick a proof with two candidates and ``v1`` picked."""
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=LISTING,
         ordered_at=NOW,
@@ -867,7 +867,7 @@ PHOTO_URL = "https://i.etsystatic.com/biscuit-again.jpg"
 
 
 def _needs_photo(store: OrderStore) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
         ordered_at=NOW,

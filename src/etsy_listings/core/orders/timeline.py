@@ -25,7 +25,7 @@ from etsy_listings.core.orders.events import (
     Warned,
 )
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import Order
+from etsy_listings.core.orders.model import CustomPart
 
 Icon = Literal["buyer", "seller", "etsy", "app", "warning"]
 EntryKind = Literal[
@@ -86,7 +86,7 @@ class TimelineEntry(_Frozen):
 _Draft = dict[str, object]
 
 
-def timeline(order: Order, log: OrderLog) -> list[TimelineEntry]:
+def timeline(order: CustomPart, log: OrderLog) -> list[TimelineEntry]:
     """Every event, oldest first, as its entry."""
     ended = log.ended_runs()
     entries = []

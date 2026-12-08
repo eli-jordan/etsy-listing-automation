@@ -20,7 +20,7 @@ from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.orders.events import AttachmentSaved
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import Order, new_event
+from etsy_listings.core.orders.model import CustomPart, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -48,7 +48,7 @@ def save_attachment(  # noqa: PLR0913 -- the order, the message, the photo and w
     url: str,
     image: bytes,
     at: datetime,
-) -> Order:
+) -> CustomPart:
     """Save one attachment, once per message and URL."""
     suffix = _suffix(image)
     store = OrderStore(workspace)
@@ -82,7 +82,7 @@ def save_attachment(  # noqa: PLR0913 -- the order, the message, the photo and w
         return store.require(receipt)
 
 
-def _photo_question(order: Order) -> str:
+def _photo_question(order: CustomPart) -> str:
     """The answer that names a photo in the order folder; ``photo`` when none does yet."""
     prefix = f"{layout.ORDER_PHOTO_DIR}/"
     return next((qid for qid, value in order.answers.items() if value.startswith(prefix)), "photo")

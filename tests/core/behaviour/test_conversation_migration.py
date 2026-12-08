@@ -27,8 +27,8 @@ from etsy_listings.core.conversations import (
     FollowUpRead,
     Message,
 )
-from etsy_listings.core.follow_ups import FollowUpStore, replies
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, replies
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -55,7 +55,7 @@ def _minutes(n: float) -> datetime:
 def _custom_order(workspace: Workspace) -> None:
     """A custom order whose log holds the lines every earlier version wrote."""
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
         ordered_at=AT,
@@ -229,7 +229,7 @@ def test_a_follow_ups_only_workspace_keeps_pointers_and_moves_the_words(
 
     assert summary.receipts == [REGULAR]
     assert summary.changed == [f"follow-ups/{REGULAR}.json"]
-    f = FollowUpStore(workspace).require(REGULAR)
+    f = _migrated_follow_up(workspace, REGULAR)
     assert f.schema_version == 2
     assert [(t.message_id, t.read_attempts) for t in f.replies] == [("m20", 1)]
     assert f.message("shipped").message_id == "e10"
@@ -323,7 +323,7 @@ def test_two_buyer_messages_with_the_same_words_keep_their_etsy_ids(workspace: W
         "m1",
         "m2",
     ]
-    assert FollowUpStore(workspace).require(RECEIPT).replies[0].message_id == "m2"
+    assert _migrated_follow_up(workspace, RECEIPT).replies[0].message_id == "m2"
 
 
 def test_retry_of_a_hand_marked_send_preserves_the_link_and_first_backup(
@@ -447,3 +447,9 @@ def test_new_entries_are_typed_and_schema_versioned(workspace: Workspace) -> Non
     ]
     assert {e.schema_version for e in entries} == {1}
     assert {type(e) for e in entries} >= {Message, CustomRead, FollowUpRead}
+
+
+def _migrated_follow_up(workspace: Workspace, receipt: int) -> FollowUp:
+    """The follow-up as this migration leaves it, before ``migrate orders`` moves it into its
+    order (ADR-0070)."""
+    return FollowUp.model_validate_json(workspace.follow_up_file(receipt).read_bytes())

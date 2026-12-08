@@ -30,7 +30,7 @@ from etsy_listings.core.clients.printify.fakes import (
     FakePrintifyClient,
     FakePrintifyOrderClient,
 )
-from etsy_listings.core.orders import Order, OrderStore, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, transitions
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import edit_garment_profile, edit_listing, set_etsy_shop_id, set_shop_id
@@ -84,7 +84,7 @@ MINUTE = timedelta(minutes=1)
 GRACE = timedelta(minutes=10)
 
 
-def _place(store: OrderStore, printify: Printify) -> Order:
+def _place(store: OrderStore, printify: Printify) -> CustomPart:
     return place_printify_order(store.workspace, RECEIPT, printify.fulfilment, at=AT)
 
 
@@ -276,7 +276,7 @@ def test_a_colour_the_provider_does_not_make_blocks_the_order(
     assert printify.orders.created == []
 
 
-def _cancel(store: OrderStore, printify: Printify) -> Order:
+def _cancel(store: OrderStore, printify: Printify) -> CustomPart:
     return cancel_printify_order(store.workspace, RECEIPT, printify.fulfilment, at=AT)
 
 

@@ -39,7 +39,6 @@ from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.follow_ups.model import SCHEMA as FOLLOW_UP_SCHEMA
 from etsy_listings.core.follow_ups.model import FollowUp
-from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import jsonl
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
@@ -119,7 +118,16 @@ def migrate(workspace: Workspace, *, dry_run: bool, now: datetime) -> Summary:
 
 
 def _receipts(workspace: Workspace) -> list[int]:
-    return sorted(set(workspace.order_receipts()) | set(FollowUpStore(workspace).receipts()))
+    return sorted(set(workspace.order_receipts()) | set(follow_up_files(workspace)))
+
+
+def follow_up_files(workspace: Workspace) -> list[int]:
+    """The receipts with a ``follow-ups/<receipt>.json``, which only a workspace kept before
+    ADR-0070 has: ``etsy-listings migrate orders`` moves each into its order."""
+    parent = workspace.follow_ups_dir()
+    if not parent.is_dir():
+        return []
+    return sorted(int(p.stem) for p in parent.glob("*.json") if p.is_file() and p.stem.isdigit())
 
 
 def _raw_lines(path: Path) -> list[_Raw]:
@@ -499,12 +507,11 @@ def _back_up(workspace: Workspace, plans: list[_Plan], now: datetime) -> Path:
 
 
 def _apply(workspace: Workspace, plan: _Plan) -> None:
-    """Under the locks the app takes, in its order: the order's, the follow-up's, then the
-    conversation's."""
+    """Under the locks the app takes, in its order: the order's (the follow-up's too, since
+    ADR-0070), then the conversation's."""
     receipt = plan.receipt
     with ExitStack() as held:
         held.enter_context(OrderStore(workspace).lock(receipt))
-        held.enter_context(FollowUpStore(workspace).lock(receipt))
         held.enter_context(ConversationStore(workspace).lock(receipt))
         if plan.added:
             jsonl.replace_lines(

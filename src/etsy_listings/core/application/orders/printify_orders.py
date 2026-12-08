@@ -32,7 +32,7 @@ from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.garment_shape.cells import garment_variants
 from etsy_listings.core.garment_shape.facts import CellKey
-from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, new_event, transitions
 from etsy_listings.core.orders.events import AppNote, Warned
 from etsy_listings.core.orders.transitions import TransitionRefusedError
 from etsy_listings.core.workspace import layout
@@ -66,7 +66,7 @@ class _RefusedError(Exception):
 
 def place_printify_order(
     workspace: Workspace, receipt: int, printify: PrintifyFulfilment, *, at: datetime
-) -> Order:
+) -> CustomPart:
     """Step 4, once per order (technical design, *Idempotency*): the order is created only
     while ``printify_order_id`` is empty, with ``external_id`` = receipt id, and a create that
     may have landed is looked up by that id before it is tried again. A refusal blocks the
@@ -100,7 +100,7 @@ class _Step:
     receipt: int
     at: datetime
 
-    def create(self, spec: OrderSpec) -> Order:
+    def create(self, spec: OrderSpec) -> CustomPart:
         """Marked started before the call, so a timeout or a crash leaves the next run looking
         before it creates."""
         self._started(self.at)
@@ -134,7 +134,7 @@ class _Step:
             self.store.append(self.receipt, warning)
         return oldest
 
-    def on_hold(self, order_id: str) -> Order:
+    def on_hold(self, order_id: str) -> CustomPart:
         """Records the Printify order, with its own number when Printify answers with it. An
         order cancelled on Etsy meanwhile keeps the id, so its cancellation cancels this one."""
         try:
@@ -164,7 +164,7 @@ class _Step:
         )
 
 
-def _order_spec(workspace: Workspace, order: Order, printify: PrintifyFulfilment) -> OrderSpec:
+def _order_spec(workspace: Workspace, order: CustomPart, printify: PrintifyFulfilment) -> OrderSpec:
     """The garment profile's blueprint and provider, named explicitly because Printify Choice
     may otherwise reroute the order (design.md, *Fulfilment*; spike report, *Decisions for the
     seller* 2), the ordered variant, the uploaded print file and the receipt's address.
@@ -227,7 +227,7 @@ def _address(receipt: Receipt) -> ShippingAddress:
 
 def cancel_printify_order(
     workspace: Workspace, receipt: int, printify: PrintifyFulfilment, *, at: datetime
-) -> Order:
+) -> CustomPart:
     """design.md, *Flow*: a cancellation cancels an on-hold Printify order through the API, and
     one Printify already makes is flagged to the seller. One not yet on hold (``pending``,
     ``cost-calculation``) is left for the next run, since Printify cancels only from on hold."""
@@ -254,7 +254,7 @@ def cancel_printify_order(
     return store.update(receipt, lambda o: o.model_copy(update={"printify_cancel_needed": False}))
 
 
-def _held(order: Order, orders: PrintifyOrderClient, shop_id: int) -> list[PrintifyOrder]:
+def _held(order: CustomPart, orders: PrintifyOrderClient, shop_id: int) -> list[PrintifyOrder]:
     """The Printify orders a cancelled order may have: its recorded one, or what a create that
     never resolved may have made."""
     if order.printify_order_id is not None:
@@ -265,7 +265,7 @@ def _held(order: Order, orders: PrintifyOrderClient, shop_id: int) -> list[Print
     return []
 
 
-def _blocked(store: OrderStore, receipt: int, detail: str, at: datetime) -> Order:
+def _blocked(store: OrderStore, receipt: int, detail: str, at: datetime) -> CustomPart:
     return transitions.blocked(store, receipt, cause="printify", detail=detail, at=at)
 
 

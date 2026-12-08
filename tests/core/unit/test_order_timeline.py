@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 from pydantic import JsonValue
 
-from etsy_listings.core.orders import Event, Order, Variant
+from etsy_listings.core.orders import CustomPart, Event, Variant
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.timeline import EntryPhoto, TimelineEntry, timeline
 
@@ -16,7 +16,7 @@ AT = datetime(2026, 12, 2, 14, 0, tzinfo=UTC)
 RUN = "4271093384-1"
 
 
-def _order(**fields: object) -> Order:
+def _order(**fields: object) -> CustomPart:
     values: dict[str, object] = {
         "receipt": 4271093384,
         "listing": "western-pet-portrait-tee",
@@ -24,7 +24,7 @@ def _order(**fields: object) -> Order:
         "buyer_first_name": "Hannah",
         "variant": Variant(colour="Ivory", size="L"),
     }
-    return Order.model_validate(values | fields)
+    return CustomPart.model_validate(values | fields)
 
 
 def _event(kind: str, n: int = 0, **payload: JsonValue) -> Event:
@@ -33,11 +33,11 @@ def _event(kind: str, n: int = 0, **payload: JsonValue) -> Event:
     )
 
 
-def _entries(*events: Event, order: Order | None = None) -> list[TimelineEntry]:
+def _entries(*events: Event, order: CustomPart | None = None) -> list[TimelineEntry]:
     return timeline(order or _order(), OrderLog(events))
 
 
-def _shown(*events: Event, order: Order | None = None) -> list[TimelineEntry]:
+def _shown(*events: Event, order: CustomPart | None = None) -> list[TimelineEntry]:
     return [e for e in _entries(*events, order=order) if not e.hidden]
 
 

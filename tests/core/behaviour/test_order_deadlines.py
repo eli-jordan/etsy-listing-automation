@@ -15,7 +15,7 @@ import yaml
 from etsy_listings.core.application.orders import deadlines
 from etsy_listings.core.application.orders.deadlines import check_deadlines
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import new_run
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -48,7 +48,7 @@ def workspace(workspace_root: Path) -> Workspace:
 @pytest.fixture
 def store(workspace: Workspace) -> OrderStore:
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
         ordered_at=SENT - timedelta(days=1),

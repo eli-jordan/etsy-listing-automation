@@ -1,21 +1,34 @@
-"""A custom order and its events (technical design, *Orders › Model*; ADR-0063).
+"""An order and its events (technical design, *Orders › Model*; ADR-0063, ADR-0070).
 
-``Order`` is the snapshot in ``order.json``; ``Event`` is one line of
-``events.jsonl``. Only ``transitions`` changes ``status``.
+``Order`` is the snapshot in ``order.json``, one per paid receipt: what every order has at
+the top level, the follow-up's state in ``follow_up`` and, for a custom order, the design
+state in ``custom`` (``CustomPart``). ``Event`` is one line of ``events.jsonl``. Only
+``transitions`` changes the custom part's ``status``.
 """
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from html import unescape
 from typing import Final, Literal, get_args, overload
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    SerializationInfo,
+    field_serializer,
+    model_validator,
+)
 
+from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.config.template_positions import BoxPosition, PlacementPositions
 from etsy_listings.core.orders.events import EventBody, EventKind, read_body
 
-SCHEMA = 1
+SCHEMA = 2
+"""Schema 1 was a custom order alone; ``etsy-listings migrate orders`` rewrites it (ADR-0070)."""
 
 Status = Literal[
     "paid",
@@ -113,10 +126,16 @@ class BlockedReason(_Frozen):
     before it sends the file to Printify as it is."""
 
 
-class Order(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+class CustomPart(BaseModel):
+    """A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.
 
-    schema_version: int = Field(SCHEMA, alias="schema")
+    ``receipt`` is the order's, filled in when the order is read and not written twice.
+    ``ordered_at``, ``buyer_first_name``, ``ship_by``, ``tracking`` and the Printify ids
+    still duplicate the order's own fields until the one intake writes them once (plan P2,
+    PR 4)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
     receipt: int
     listing: str
     ordered_at: datetime
@@ -156,6 +175,134 @@ class Order(BaseModel):
 
     def version(self, version_id: str) -> Version | None:
         return next((v for v in self.versions if v.id == version_id), None)
+
+
+SkipReason = Literal["seller", "late"]
+"""Why a follow-up message was never sent: the seller skipped it, or the app learned of the
+shipment or delivery too late for it to make sense (``SHIPPED_TOO_LATE``,
+``DELIVERED_TOO_LATE``)."""
+
+
+class Item(_Frozen):
+    transaction_id: int
+    listing_id: int | None = None
+    listing: str | None = None
+    """The workspace listing deployed as ``listing_id``, for the order's picture."""
+    title: str = ""
+    """Etsy sends this title HTML-escaped."""
+    variant: str | None = None
+    """The buyer's choices, as Etsy formats them: "Crimson · M"."""
+    quantity: int = 1
+
+    @property
+    def display_title(self) -> str:
+        return unescape(self.title)
+
+
+class Parcel(_Frozen):
+    number: str
+    carrier: str = ""
+    url: str | None = None
+    """The carrier's tracking page, from Printify, else built from the carrier's name."""
+
+
+class SentOrSkipped(_Frozen):
+    sent_at: datetime | None = None
+    message_id: str | None = None
+    """Etsy's id for the sent message, when the extension saw it go; its words are the
+    conversation's."""
+    skipped: SkipReason | None = None
+
+    @property
+    def settled(self) -> bool:
+        return self.sent_at is not None or self.skipped is not None
+
+
+class ReplyTurn(_Frozen):
+    """A buyer message after the check-in went out, by its id in the conversation, and the
+    T3 Code turns sent to read it."""
+
+    message_id: str
+    read_attempts: int = 0
+    read_error: str | None = None
+    sent_at: datetime | None = None
+    """When the reply went to a T3 Code thread to be read; the agent records its reading."""
+
+
+class ReadingThread(_Frozen):
+    """The T3 Code thread a regular order's replies are read in. A custom order's are read
+    in its own design thread."""
+
+    thread_id: str
+    link: str | None = None
+
+
+class Review(_Frozen):
+    rating: int = Field(ge=1, le=5)
+    text: str | None = None
+    at: datetime
+
+
+class FollowUpPart(_Frozen):
+    """The follow-ups' own state on an order (order follow-ups spec, *Model*): each message
+    sent or skipped, the replies being read and the review."""
+
+    messages: dict[FollowUpKind, SentOrSkipped] = {}
+    replies: list[ReplyTurn] = []
+    review: Review | None = None
+    review_request_queued_at: datetime | None = None
+    thread: ReadingThread | None = None
+    handled_at: datetime | None = None
+    """When the seller marked a reply that needed them as dealt with. Kept for orders marked
+    before a reply that isn't happy closed the order by itself."""
+
+
+class ReceiptFields(BaseModel):
+    """What every order has, whatever it sold: the order's own fields, which the follow-ups
+    read too (``core/follow_ups/model.py`` ``FollowUp``)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True)
+
+    receipt: int
+    ordered_at: datetime
+    buyer_first_name: str | None = None
+    buyer_user_id: int | None = None
+    items: list[Item] = []
+    ship_by: datetime | None = None
+    """Etsy's expected ship date: the earliest of the receipt's items."""
+    conversation_id: int | None = None
+    """The buyer's Etsy conversation, once the extension has read it: a phone opens it in the
+    Sell on Etsy app."""
+    shipped_at: datetime | None = None
+    printify_approval_url: str | None = None
+    parcels: list[Parcel] = []
+    delivered_at: datetime | None = None
+    cancelled_at: datetime | None = None
+
+
+class Order(ReceiptFields):
+    """One paid receipt's record (ADR-0070). ``follow_up`` is ``None`` until the follow-ups
+    sync takes the receipt in, and ``custom`` for an order with no custom listing on it."""
+
+    schema_version: int = Field(SCHEMA, alias="schema")
+    follow_up: FollowUpPart | None = None
+    custom: CustomPart | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _custom_receipt(cls, data: object) -> object:
+        """The custom part is written without the receipt and read with it."""
+        if isinstance(data, dict) and isinstance(custom := data.get("custom"), dict):
+            return {**data, "custom": {"receipt": data.get("receipt"), **custom}}
+        return data
+
+    @field_serializer("custom")
+    def _custom_without_receipt(
+        self, custom: CustomPart | None, info: SerializationInfo
+    ) -> dict[str, object] | None:
+        if custom is None:
+            return None
+        return custom.model_dump(mode=info.mode, by_alias=info.by_alias, exclude={"receipt"})
 
 
 class Event(_Frozen):

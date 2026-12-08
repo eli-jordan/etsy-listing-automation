@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.progress import Progress, Step
-from etsy_listings.core.orders.model import Order
+from etsy_listings.core.orders.model import CustomPart
 from etsy_listings.core.orders.presentation import STAGES, Presentation
 
 StageState = Literal["done", "now", "warn", "todo", "skipped"]
@@ -25,7 +25,7 @@ class Stage(BaseModel):
     state: StageState
 
 
-def custom_stages(order: Order, presentation: Presentation) -> list[Stage]:
+def custom_stages(order: CustomPart, presentation: Presentation) -> list[Stage]:
     shipped = order.status in ("shipped", "closed")
     current = presentation.stage
     now: StageState = "warn" if presentation.stage_warning else "now"

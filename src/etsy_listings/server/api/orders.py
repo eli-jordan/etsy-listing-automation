@@ -43,8 +43,8 @@ from etsy_listings.core.config.custom_listing import (
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import (
+    CustomPart,
     Event,
-    Order,
     OrderMockup,
     OrderStore,
     Status,
@@ -149,7 +149,7 @@ class OrderPage(BaseModel):
     """The order page: the snapshot with its versions, how its status reads, the timeline
     (oldest first) and the order's design runs (oldest first)."""
 
-    order: Order
+    order: CustomPart
     conversation_id: int | None = None
     """The buyer's Etsy conversation, once the extension has read it."""
     questions: list[OrderQuestion]
@@ -498,7 +498,7 @@ def _page(store: OrderStore, receipt: int) -> OrderPage:
 
 
 def _stages(
-    workspace: Workspace, found: Receipt, order: Order, presentation: Presentation
+    workspace: Workspace, found: Receipt, order: CustomPart, presentation: Presentation
 ) -> list[Stage]:
     own = custom_stages(order, presentation)
     if found.phase != "follow_ups" or found.follow_up is None:
@@ -510,7 +510,7 @@ def _stages(
 
 def _editor(
     workspace: Workspace,
-    order: Order,
+    order: CustomPart,
     custom: CustomListing | None,
     settings: CustomDesignsSettings,
 ) -> DesignEditorFacts:

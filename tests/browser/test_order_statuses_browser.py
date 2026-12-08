@@ -11,7 +11,7 @@ import pytest
 from PIL import Image
 
 from etsy_listings.core.conversations import ConversationStore, CustomRead, Message
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -28,7 +28,7 @@ NOTES = "Recolour the collar red; change nothing else."
 
 
 def _order(store: OrderStore, receipt: int, buyer: str, at: datetime) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=FIXTURE_LISTING,
         ordered_at=at,

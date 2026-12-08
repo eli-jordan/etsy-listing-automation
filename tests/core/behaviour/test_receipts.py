@@ -27,7 +27,14 @@ from etsy_listings.core.follow_ups import (
     SentOrSkipped,
     progress,
 )
-from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, Version, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    Tracking,
+    Variant,
+    Version,
+    transitions,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -49,7 +56,7 @@ def _proof_sent(workspace: Workspace) -> OrderStore:
     """A custom order with its proof sent, waiting on the buyer's reply."""
     store = OrderStore(workspace)
     ordered = NOW - timedelta(days=6)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
         ordered_at=ordered,
@@ -543,5 +550,5 @@ def test_a_sent_check_in_captured_later_is_one_message_neither_record_holds(
     assert (captured.recorded, captured.duplicates) == ([], ["e7"])
     said = _conversation(workspace)
     assert ([m.message_id for m in said.messages()], len(said.sends())) == (["e7"], 1)
-    assert b"Hi Lena" not in workspace.follow_up_file(RECEIPT).read_bytes()
+    assert b"Hi Lena" not in workspace.order_file(RECEIPT).read_bytes()
     assert not [e for e in orders.events(RECEIPT) if "Hi Lena" in e.model_dump_json()]

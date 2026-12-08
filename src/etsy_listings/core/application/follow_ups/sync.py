@@ -30,9 +30,10 @@ from etsy_listings.core.config.follow_ups import (
 )
 from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.follow_ups.model import FollowUp, Item, Parcel, Review, SentOrSkipped
-from etsy_listings.core.follow_ups.store import FollowUpStore, UnreadableFollowUpError
+from etsy_listings.core.follow_ups.store import FollowUpStore
 from etsy_listings.core.follow_ups.tracking import carrier_tracking_url
 from etsy_listings.core.orders.presentation import printify_order_url
+from etsy_listings.core.orders.store import UnreadableOrderError
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -131,7 +132,7 @@ def _take_in(
                 create=partial(_new, receipt, now),
                 change=partial(_from_receipt, receipt=receipt, now=now, listings=listings),
             )
-        except UnreadableFollowUpError:
+        except UnreadableOrderError:
             logger.exception("follow-ups sync: receipt %s left as it is", receipt.receipt_id)
     return True
 

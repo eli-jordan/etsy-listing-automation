@@ -8,13 +8,13 @@ from pydantic import JsonValue
 
 from etsy_listings.core.config.custom_designs import DesignBudgetSettings
 from etsy_listings.core.config.custom_listing import PROOF_MODEL_COSTS
-from etsy_listings.core.orders.model import Order
+from etsy_listings.core.orders.model import CustomPart
 from etsy_listings.core.workspace.workspace import Workspace
 
 
 def run_budget(
     workspace: Workspace,
-    order: Order,
+    order: CustomPart,
     budget: DesignBudgetSettings | None = None,
     models: list[str] | None = None,
 ) -> dict[str, JsonValue]:

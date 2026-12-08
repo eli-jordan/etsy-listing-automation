@@ -14,7 +14,7 @@ from etsy_listings.core.clients.etsy.receipts import Receipt
 from etsy_listings.core.clients.printify import OrderLineItemSpec, OrderSpec, ShippingAddress
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient, FakePrintifyOrderClient
 from etsy_listings.core.imaging.realesrgan import REALESRGAN_BINARY_ENV_VAR
-from etsy_listings.core.orders import Order, OrderStore, Tracking, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Tracking, Variant, transitions
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -83,7 +83,7 @@ def test_the_design_runs_job_starts_queued_runs_through_the_app_s_t3(
     (workspace_root / "settings.yaml").write_bytes(settings)
     workspace = Workspace.discover(root_override=workspace_root)
     store = OrderStore(workspace)
-    order = Order(receipt=1, listing="x", ordered_at=NOW, variant=Variant(colour="", size=""))
+    order = CustomPart(receipt=1, listing="x", ordered_at=NOW, variant=Variant(colour="", size=""))
     transitions.intake(store, order, at=NOW)
     record = request_run(workspace, 1, job="photo-check", at=NOW)
     agent = DesignAgent(workspace, {"photo-check": lambda _run: turn_asking()})

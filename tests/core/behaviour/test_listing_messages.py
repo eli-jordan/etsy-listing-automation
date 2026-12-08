@@ -24,7 +24,7 @@ from etsy_listings.core.application.message_files import (
 )
 from etsy_listings.core.application.orders.messages import draft, message_values
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
-from etsy_listings.core.orders import Order, Variant
+from etsy_listings.core.orders import CustomPart, Variant
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -63,8 +63,8 @@ def _workspace(root: Path) -> Workspace:
     return Workspace.discover(root_override=root)
 
 
-def _order(**answers: str) -> Order:
-    return Order(
+def _order(**answers: str) -> CustomPart:
+    return CustomPart(
         receipt=1,
         listing=FIXTURE_LISTING,
         ordered_at=datetime(2026, 12, 1, tzinfo=UTC),

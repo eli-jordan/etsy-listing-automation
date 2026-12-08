@@ -19,7 +19,7 @@ from typer.testing import CliRunner
 from etsy_listings.cli import design
 from etsy_listings.cli.app import app
 from etsy_listings.core.application.orders.design_runs import _queue_run, request_run
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import load_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -72,7 +72,7 @@ def run(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> str:
     }
     edit_listing(workspace_root, kind="custom", custom=custom)
     workspace = Workspace.discover(root_override=workspace_root)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
         ordered_at=NOW,

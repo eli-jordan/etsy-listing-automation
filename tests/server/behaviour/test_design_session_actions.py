@@ -17,7 +17,7 @@ from etsy_listings.core.application.orders.agent_api import open_session
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.orders.design_runs import QueuedReplyRuns, request_run
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import order_runs
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -64,7 +64,7 @@ def _now() -> datetime:
 
 
 def _awaiting_review(store: OrderStore) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
         ordered_at=_now(),
@@ -211,7 +211,7 @@ def test_no_session_opens_on_an_approved_order_with_nothing_to_fix(
 def test_a_design_the_seller_has_made_on_the_photo_overrides_the_photo_check(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
         ordered_at=_now(),

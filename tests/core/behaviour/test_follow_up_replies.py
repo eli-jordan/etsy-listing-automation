@@ -27,7 +27,7 @@ from etsy_listings.core.conversations import ConversationStore
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, Reply, SentOrSkipped, replies
 from etsy_listings.core.follow_ups.model import ReadingThread
 from etsy_listings.core.follow_ups.progress import MAX_READ_ATTEMPTS
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import AgentThread, save_thread
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -200,7 +200,7 @@ def test_a_later_reply_goes_into_the_same_thread(
 def test_a_custom_orders_reply_goes_into_its_design_thread(
     workspace: Workspace, store: FollowUpStore
 ) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=FIXTURE_LISTING,
         ordered_at=NOW,

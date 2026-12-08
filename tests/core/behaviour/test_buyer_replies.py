@@ -21,7 +21,7 @@ from etsy_listings.core.application.orders.buyer_replies import (
     SellerReading,
 )
 from etsy_listings.core.conversations import Conversation, ConversationStore, CustomRead
-from etsy_listings.core.orders import Order, OrderStore, Status, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Status, Variant, Version, transitions
 from etsy_listings.core.orders.events import Warned
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.runs import new_run
@@ -60,7 +60,7 @@ def workspace(workspace_root: Path) -> Workspace:
 def store(workspace: Workspace) -> OrderStore:
     """An order with its first proof sent, waiting on the buyer."""
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT,
         listing=LISTING,
         ordered_at=SENT - timedelta(days=1),

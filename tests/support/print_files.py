@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw
 
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.imaging.checks import MAGENTA
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.workspace import layout
 
 from tests.support.builders import FIXTURE_LISTING
@@ -34,7 +34,7 @@ def key_design(*, hatched: bool = False, background: tuple[int, int, int] = MAGE
 
 
 def approved_order(store: OrderStore, receipt: int, design: bytes) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=FIXTURE_LISTING,
         ordered_at=AT - timedelta(days=2),

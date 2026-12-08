@@ -25,7 +25,7 @@ from etsy_listings.core.application.receipts.receipt import (
 from etsy_listings.core.browser_extension import capture_alert
 from etsy_listings.core.config.follow_ups import FollowUpKind
 from etsy_listings.core.follow_ups.progress import ReplyAction, Standing
-from etsy_listings.core.orders import Order, Status
+from etsy_listings.core.orders import CustomPart, Status
 from etsy_listings.core.orders.presentation import Group, NextAction, Tone
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.workspace import Workspace
@@ -160,7 +160,7 @@ def _row(workspace: Workspace, shown: ReceiptStatus, images: dict[int, str]) -> 
     return _regular_row(shown, images)
 
 
-def _custom_row(workspace: Workspace, order: Order, shown: ReceiptStatus) -> OrderRow:
+def _custom_row(workspace: Workspace, order: CustomPart, shown: ReceiptStatus) -> OrderRow:
     card = shown.presentation.next if isinstance(shown, CustomStatus) else None
     return OrderRow(
         receipt=order.receipt,
@@ -225,7 +225,7 @@ def _follow_up(v: FollowUpView) -> OrderFollowUp:
     )
 
 
-def _row_photo(workspace: Workspace, order: Order) -> str | None:
+def _row_photo(workspace: Workspace, order: CustomPart) -> str | None:
     """None once retention deleted the photo folder, so the list asks for no deleted file."""
     if order.buyer_data_deleted_at is not None:
         return None

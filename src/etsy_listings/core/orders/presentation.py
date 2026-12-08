@@ -22,7 +22,7 @@ from etsy_listings.core.config.custom_designs import (
     quoted_extra_revision_price,
 )
 from etsy_listings.core.orders import transitions
-from etsy_listings.core.orders.model import Order, Status
+from etsy_listings.core.orders.model import CustomPart, Status
 
 Group = Literal["needs_you", "waiting", "done"]
 """The Custom orders page's groups, in order; the nav badge counts ``needs_you``."""
@@ -189,7 +189,9 @@ _ADJUST_MOCKUP = NextTool(label="Adjust mockup", tool="mockup")
 _EDIT_AGAIN = NextTool(label="Edit again", tool="design")
 
 
-def present(order: Order, settings: CustomDesignsSettings, *, shop_currency: str) -> Presentation:
+def present(
+    order: CustomPart, settings: CustomDesignsSettings, *, shop_currency: str
+) -> Presentation:
     """``shop_currency`` is what Etsy prices the seller's custom orders in."""
     blocked_at = order.blocked_reason.resume if order.blocked_reason else None
     stage = _STAGE[blocked_at] if order.status == "blocked" and blocked_at else _STAGE[order.status]
@@ -211,7 +213,7 @@ def present(order: Order, settings: CustomDesignsSettings, *, shop_currency: str
     )
 
 
-def _tools(order: Order, settings: CustomDesignsSettings) -> DesignTools:
+def _tools(order: CustomPart, settings: CustomDesignsSettings) -> DesignTools:
     return DesignTools(
         edit_pills=not transitions.design_settled(order),
         design_lock=_design_lock(order),
@@ -226,7 +228,7 @@ def _tools(order: Order, settings: CustomDesignsSettings) -> DesignTools:
 _CANCELLED_LOCK: Final = "Locked: the order was cancelled."
 
 
-def _design_lock(order: Order) -> str | None:
+def _design_lock(order: CustomPart) -> str | None:
     if order.status == "cancelled":
         return _CANCELLED_LOCK
     if transitions.design_settled(order):
@@ -240,7 +242,7 @@ def _design_lock(order: Order) -> str | None:
     return None
 
 
-def _blocked_design_lock(order: Order) -> str:
+def _blocked_design_lock(order: CustomPart) -> str:
     if transitions.blocked_on(order) == "t3_not_running":
         return (
             "T3 Code isn't running, so the design agent can't start. Start T3 Code, then retry "
@@ -250,7 +252,7 @@ def _blocked_design_lock(order: Order) -> str:
     return f"The order is blocked: {detail} Retry the order first."
 
 
-def _mockup_lock(order: Order) -> str | None:
+def _mockup_lock(order: CustomPart) -> str | None:
     if order.status == "cancelled":
         return _CANCELLED_LOCK
     if transitions.design_settled(order):
@@ -262,7 +264,7 @@ def _mockup_lock(order: Order) -> str | None:
     return "Locked while the order is blocked: retry the order first."
 
 
-def _revision_line(order: Order, settings: CustomDesignsSettings) -> str:
+def _revision_line(order: CustomPart, settings: CustomDesignsSettings) -> str:
     if not order.proofs_sent:
         return "Free until the first proof is sent."
     left = transitions.revisions(order, settings)
@@ -274,7 +276,7 @@ def _revision_line(order: Order, settings: CustomDesignsSettings) -> str:
     return f"{uses}, past the {left.free} free."
 
 
-def _version_labels(order: Order) -> dict[str, str]:
+def _version_labels(order: CustomPart) -> dict[str, str]:
     first = order.proofs_sent[0] if order.proofs_sent else None
     labels: dict[str, str] = {}
     candidates = revisions = 0
@@ -292,7 +294,7 @@ def _version_labels(order: Order) -> dict[str, str]:
     return labels
 
 
-def _label(order: Order) -> str:
+def _label(order: CustomPart) -> str:
     if order.status in ("awaiting_review", "proof_ready") and order.proofs_sent:
         return "Review revision"
     return _LABEL[order.status]
@@ -304,7 +306,7 @@ def _group(status: Status) -> Group:
     return "done" if status in _DONE else "waiting"
 
 
-def _checking_card(_order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _checking_card(_order: CustomPart, name: str, _settings: CustomDesignsSettings) -> NextCard:
     return NextCard(
         title="Checking the photo",
         body=f"The design agent checks {_possessive(name)} photo and crops it to the subject, "
@@ -313,7 +315,7 @@ def _checking_card(_order: Order, name: str, _settings: CustomDesignsSettings) -
     )
 
 
-def _photo_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _photo_card(order: CustomPart, name: str, _settings: CustomDesignsSettings) -> NextCard:
     return NextCard(
         title=f"Ask {name} for a new photo",
         body=f"{order.photo_problem or 'The photo check failed.'} Nothing was generated. Send "
@@ -323,7 +325,7 @@ def _photo_card(order: Order, name: str, _settings: CustomDesignsSettings) -> Ne
     )
 
 
-def _generating_card(order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _generating_card(order: CustomPart, _name: str, _settings: CustomDesignsSettings) -> NextCard:
     then = "Review revision" if order.proofs_sent else "Pick a proof"
     return NextCard(
         title="The design agent is working",
@@ -333,7 +335,7 @@ def _generating_card(order: Order, _name: str, _settings: CustomDesignsSettings)
     )
 
 
-def _pick_card(order: Order, name: str, settings: CustomDesignsSettings) -> NextCard:
+def _pick_card(order: CustomPart, name: str, settings: CustomDesignsSettings) -> NextCard:
     if not order.proofs_sent:
         return NextCard(
             title=f"Pick the design for {_possessive(name)} proof",
@@ -366,7 +368,7 @@ def _pick_card(order: Order, name: str, settings: CustomDesignsSettings) -> Next
     )
 
 
-def _waiting_card(order: Order, name: str, settings: CustomDesignsSettings) -> NextCard:
+def _waiting_card(order: CustomPart, name: str, settings: CustomDesignsSettings) -> NextCard:
     """P5: the hours come from ``custom_designs``; the times are the order's own clock."""
     within, anyway = settings.reply_within_hours, settings.print_anyway_after_hours
     prints = (
@@ -399,7 +401,7 @@ def _waiting_card(order: Order, name: str, settings: CustomDesignsSettings) -> N
     )
 
 
-def _question_card(_order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _question_card(_order: CustomPart, name: str, _settings: CustomDesignsSettings) -> NextCard:
     return NextCard(
         title=f"Answer {_possessive(name)} question",
         body=f"{name} asked a question about the proof. Answer on Etsy; the order waits on "
@@ -410,7 +412,7 @@ def _question_card(_order: Order, name: str, _settings: CustomDesignsSettings) -
 
 
 def _extra_revision_card(
-    order: Order, name: str, settings: CustomDesignsSettings, shop_currency: str
+    order: CustomPart, name: str, settings: CustomDesignsSettings, shop_currency: str
 ) -> NextCard:
     """Payment is an Etsy custom order each time: the seller creates it in the conversation,
     waits for the buyer to pay, then makes the revision."""
@@ -438,7 +440,9 @@ def _custom_order_price(settings: CustomDesignsSettings, shop_currency: str) -> 
     return f"for {quoted} (Etsy prices it in the shop's currency{about})"
 
 
-def _preparing_print_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _preparing_print_card(
+    order: CustomPart, name: str, _settings: CustomDesignsSettings
+) -> NextCard:
     step = (
         "The app upscales the design, removes the background and checks the print area, then "
         "creates the Printify order on hold."
@@ -467,7 +471,7 @@ def printify_order_url(label: str | None) -> str:
     return f"https://printify.com/app/store/{store}/orders/1?{query}"
 
 
-def _printify_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _printify_card(order: CustomPart, name: str, _settings: CustomDesignsSettings) -> NextCard:
     number = order.printify_order_label or order.printify_order_id
     return NextCard(
         title="Approve the order in Printify",
@@ -481,14 +485,14 @@ def _printify_card(order: Order, name: str, _settings: CustomDesignsSettings) ->
     )
 
 
-def _production_card(_order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _production_card(_order: CustomPart, _name: str, _settings: CustomDesignsSettings) -> NextCard:
     return NextCard(
         title="In production",
         body="Printify is making the shirt. The tracking goes to Etsy when it ships.",
     )
 
 
-def _shipped_card(order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _shipped_card(order: CustomPart, _name: str, _settings: CustomDesignsSettings) -> NextCard:
     carrier = order.tracking[-1].carrier if order.tracking else None
     known = carrier is not None and carrier != "other"
     return NextCard(
@@ -500,17 +504,17 @@ def _shipped_card(order: Order, _name: str, _settings: CustomDesignsSettings) ->
     )
 
 
-def _delivered_card(_order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _delivered_card(_order: CustomPart, _name: str, _settings: CustomDesignsSettings) -> NextCard:
     return NextCard(title="Delivered", body="Etsy completed the order.")
 
 
-def _cancelled_card(_order: Order, _name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _cancelled_card(_order: CustomPart, _name: str, _settings: CustomDesignsSettings) -> NextCard:
     return NextCard(
         title="Cancelled", body="The order was cancelled on Etsy. Nothing more happens to it."
     )
 
 
-def _blocked_card(order: Order, name: str, _settings: CustomDesignsSettings) -> NextCard:
+def _blocked_card(order: CustomPart, name: str, _settings: CustomDesignsSettings) -> NextCard:
     retry = NextAction(label="Retry now", does="retry")
     reason = order.blocked_reason
     if reason is None or reason.cause == "t3_not_running":
@@ -545,7 +549,7 @@ def _blocked_card(order: Order, name: str, _settings: CustomDesignsSettings) -> 
     )
 
 
-_CARDS: Final[dict[Status, Callable[[Order, str, CustomDesignsSettings], NextCard]]] = {
+_CARDS: Final[dict[Status, Callable[[CustomPart, str, CustomDesignsSettings], NextCard]]] = {
     "paid": _checking_card,
     "photo_check": _checking_card,
     "needs_photo": _photo_card,

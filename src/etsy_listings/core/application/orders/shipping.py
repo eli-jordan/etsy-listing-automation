@@ -21,7 +21,7 @@ from etsy_listings.core.clients.etsy.receipts import EtsyReceiptClient, Shipment
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 from etsy_listings.core.clients.printify import BEFORE_ON_HOLD, PrintifyOrderClient
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
-from etsy_listings.core.orders import Order, OrderStore, Tracking, new_event, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Tracking, new_event, transitions
 from etsy_listings.core.orders.events import AppNote, Warned, tracking_sent_note
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.workspace.workspace import Workspace
@@ -65,7 +65,7 @@ class _Follow:
     etsy_shop_id: int
     at: datetime
 
-    def order(self, order: Order) -> None:
+    def order(self, order: CustomPart) -> None:
         live = self.orders.get_order(self.shop_id, order.printify_order_id or "")
         if live is None or live.status == "canceled":
             gone = "has no such order" if live is None else "was cancelled in Printify"
@@ -75,7 +75,7 @@ class _Follow:
         if order.status == "shipped" and _delivered(live):
             transitions.closed(self.store, order.receipt, at=self.at)
 
-    def _approval(self, order: Order, live: PrintifyOrder) -> Order:
+    def _approval(self, order: CustomPart, live: PrintifyOrder) -> CustomPart:
         """The seller approved the order in Printify, which design.md leaves to them."""
         if order.status != "on_hold_in_printify" or not _approved(live):
             return order
@@ -88,7 +88,7 @@ class _Follow:
             at=self.at,
         )
 
-    def _push(self, order: Order, live: PrintifyOrder) -> Order:
+    def _push(self, order: CustomPart, live: PrintifyOrder) -> CustomPart:
         """Each number not yet recorded to Etsy, unless the receipt already shows it."""
         pushed = {t.number for t in order.tracking}
         shipments = [s for s in live.distinct_shipments if s.number not in pushed]
@@ -106,7 +106,7 @@ class _Follow:
             self.store.append(order.receipt, new_event(AppNote(note=note), self.at))
         return order
 
-    def _posted(self, order: Order, number: str, carrier: str) -> bool:
+    def _posted(self, order: CustomPart, number: str, carrier: str) -> bool:
         """``False`` when Etsy refuses it: retried hourly, but a refusal won't pass on its own,
         so the seller is told once."""
         request = ShipmentRequest(tracking_code=number, carrier_name=carrier)
@@ -119,7 +119,7 @@ class _Follow:
             return False
         return True
 
-    def _warn_once(self, order: Order, title: str) -> None:
+    def _warn_once(self, order: CustomPart, title: str) -> None:
         if not OrderLog(self.store.events(order.receipt)).warned(title):
             self.store.append(order.receipt, new_event(Warned(title=title), self.at))
 
@@ -142,6 +142,6 @@ def _delivered(live: PrintifyOrder) -> bool:
     return live.status == _FULFILLED and bool(shipments) and all(s.delivered_at for s in shipments)
 
 
-def _name(order: Order, live: PrintifyOrder | None) -> str:
+def _name(order: CustomPart, live: PrintifyOrder | None) -> str:
     label = live.app_order_id if live is not None else None
     return label or order.printify_order_label or order.printify_order_id or "?"

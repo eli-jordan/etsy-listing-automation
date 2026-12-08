@@ -24,7 +24,7 @@ from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.model import CustomReading, FollowUpReading
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.orders.log import OrderLog
-from etsy_listings.core.orders.model import Order, Status
+from etsy_listings.core.orders.model import CustomPart, Status
 from etsy_listings.core.orders.presentation import Group, present
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -55,7 +55,7 @@ class PanelReply(BaseModel):
 class Proof:
     """The version *Insert proof* attaches, with its mockup."""
 
-    order: Order
+    order: CustomPart
     version: str
 
 
@@ -114,7 +114,7 @@ def _never_done(_: BuyerMessageKind) -> bool:
 
 def _custom_panel(
     workspace: Workspace,
-    order: Order,
+    order: CustomPart,
     conversation: Conversation,
     requested: BuyerMessageKind | None,
 ) -> Panel:

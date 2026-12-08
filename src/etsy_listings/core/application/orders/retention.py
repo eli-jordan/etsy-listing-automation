@@ -28,7 +28,7 @@ from etsy_listings.core.application.backup_rewrites import BackupRewrites
 from etsy_listings.core.clients.printify import Order as PrintifyOrder
 from etsy_listings.core.clients.printify import PrintifyClient, PrintifyOrderClient
 from etsy_listings.core.conversations.store import ConversationStore
-from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, new_event, transitions
 from etsy_listings.core.orders.events import AppNote
 from etsy_listings.core.orders.log import OrderLog
 from etsy_listings.core.orders.runs import BUDGET_FILE, LEDGER_FILE, RUN_FILE
@@ -91,7 +91,7 @@ def close_unreported(store: OrderStore, *, now: datetime) -> None:
         store.append(order.receipt, new_event(AppNote(note=note), now))
 
 
-def _last_shipment(store: OrderStore, order: Order) -> datetime | None:
+def _last_shipment(store: OrderStore, order: CustomPart) -> datetime | None:
     """The last tracking push; for one recorded without its time, the order's move to
     shipped."""
     pushed = [t.at for t in order.tracking if t.at is not None]
@@ -100,7 +100,7 @@ def _last_shipment(store: OrderStore, order: Order) -> datetime | None:
     return OrderLog(store.events(order.receipt)).last_moved_to("shipped")
 
 
-def _finished_at(store: OrderStore, order: Order) -> datetime | None:
+def _finished_at(store: OrderStore, order: CustomPart) -> datetime | None:
     """When the order closed (the ``printify_orders`` job closes it once Printify reports every
     package delivered) or was cancelled."""
     if order.status not in ("closed", "cancelled"):
@@ -110,7 +110,7 @@ def _finished_at(store: OrderStore, order: Order) -> datetime | None:
 
 def _clear(
     store: OrderStore,
-    order: Order,
+    order: CustomPart,
     orders: PrintifyOrderClient,
     products: PrintifyClient,
     *,
@@ -171,7 +171,7 @@ def _remove(path: Path) -> None:
         path.unlink(missing_ok=True)
 
 
-def _note(order: Order) -> str:
+def _note(order: CustomPart) -> str:
     after = "cancellation" if order.status == "cancelled" else "delivery"
     product = " and the order's product in Printify" if order.printify_order_id else ""
     return (
@@ -181,7 +181,7 @@ def _note(order: Order) -> str:
 
 
 def _delete_product(
-    workspace: Workspace, order: Order, orders: PrintifyOrderClient, products: PrintifyClient
+    workspace: Workspace, order: CustomPart, orders: PrintifyOrderClient, products: PrintifyClient
 ) -> bool:
     """True once the order has no product left in Printify. Printify answers absent for a
     product already deleted, so a repeat is harmless, and an order Printify no longer has leaves
@@ -203,7 +203,7 @@ def _delete_product(
 
 
 def _printify_orders(
-    order: Order, orders: PrintifyOrderClient, shop_id: int
+    order: CustomPart, orders: PrintifyOrderClient, shop_id: int
 ) -> list[PrintifyOrder]:
     """By its id, or by the receipt as external id when a create timed out before the id came
     back and the order was cancelled meanwhile (*Idempotency*)."""

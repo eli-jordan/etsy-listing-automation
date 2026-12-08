@@ -45,7 +45,7 @@ from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.imaging.checks import design_problems, print_file_problems
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AppNote, Classification, RunProgress
-from etsy_listings.core.orders.model import Order, Version, new_event
+from etsy_listings.core.orders.model import CustomPart, Version, new_event
 from etsy_listings.core.orders.runs import (
     BRIEF_FILE,
     BUDGET_FILE,
@@ -131,7 +131,7 @@ class DesignSettledError(ConflictError):
 
 
 class NotWaitingForPhotoError(ConflictError):
-    def __init__(self, record: RunRecord, order: Order) -> None:
+    def __init__(self, record: RunRecord, order: CustomPart) -> None:
         super().__init__(
             f"order {order.receipt} is {order.status}, not waiting for a photo: seller session "
             f"{record.id} saves a photo check only for an order that needs a photo"
@@ -192,7 +192,7 @@ class RunContext(BaseModel):
     A ``samples`` run has no order: it works on the listing's ``samples`` instead."""
 
     run: ContextRun
-    order: Order | None
+    order: CustomPart | None
     buyer_messages: list[ContextBuyerMessage] = []
     samples: list[ContextSample] = []
     custom: CustomListing | None
@@ -272,7 +272,7 @@ def _run_context(  # noqa: PLR0913 -- what the context gathers
     budget: dict[str, JsonValue],
     paths: dict[str, Path],
     *,
-    order: Order | None = None,
+    order: CustomPart | None = None,
     listed: list[ContextSample] | None = None,
 ) -> RunContext:
     listing = record.listing or (order.listing if order else None)
@@ -461,7 +461,7 @@ def print_file(
         return PrintFileSaved(path=str(path), problems=problems)
 
 
-def _printed_version(record: RunRecord, order: Order) -> str:
+def _printed_version(record: RunRecord, order: CustomPart) -> str:
     if record.job == "print-file" and order.current_version is not None:
         return order.current_version
     if not order.versions:
@@ -547,7 +547,7 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
 
 
 def _check_session(
-    workspace: Workspace, record: RunRecord, order: Order | None, at: datetime
+    workspace: Workspace, record: RunRecord, order: CustomPart | None, at: datetime
 ) -> None:
     """A seller session takes writes until it closes, and within its spend cap."""
     why = design_sessions.closed_why(record, order, at)
@@ -610,7 +610,7 @@ def request_edit(
 
 def pick_version(
     workspace: Workspace, run: str, version: str, *, at: datetime | None = None
-) -> Order:
+) -> CustomPart:
     """``design pick``: from a seller session, the version the order page shows and the next
     proof sends, as the version strip picks it (only while a proof is being chosen)."""
     at = at or datetime.now(UTC)
@@ -627,7 +627,7 @@ def reclassify(
     classification: Classification,
     *,
     at: datetime | None = None,
-) -> Order:
+) -> CustomPart:
     """``design reclassify``: from a seller session, the order page's *Not right?* on a buyer
     message (named by its message id) the classify run misread; the transition runs again."""
     at = at or datetime.now(UTC)
@@ -673,7 +673,7 @@ def _designing(store: OrderStore, run: str, at: datetime) -> RunRecord:
     return record
 
 
-def _budget(store: OrderStore, record: RunRecord, order: Order) -> dict[str, JsonValue]:
+def _budget(store: OrderStore, record: RunRecord, order: CustomPart) -> dict[str, JsonValue]:
     """The caps the run was queued with, from ``run.json``; a run saved without them gets
     today's. Never ``budget.json``, which the agent can write."""
     return _caps_budget(record) or run_budget(store.workspace, order)

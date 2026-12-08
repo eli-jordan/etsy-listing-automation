@@ -20,7 +20,7 @@ from etsy_listings.core.application.orders.design_runs import request_run
 from etsy_listings.core.conversations import ConversationStore, Message
 from etsy_listings.core.follow_ups import FollowUp, FollowUpStore, SentOrSkipped
 from etsy_listings.core.follow_ups.model import ReplyTurn
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, Version, transitions
 from etsy_listings.core.orders.runs import load_run, new_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
@@ -40,7 +40,7 @@ runner = CliRunner()
 def workspace(workspace_root: Path) -> Workspace:
     edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": MODEL}]})
     workspace = Workspace.discover(root_override=workspace_root)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
     )
     transitions.intake(OrderStore(workspace), order, at=NOW)

@@ -18,8 +18,8 @@ from etsy_listings.core.orders import (
     STATUSES,
     BlockCause,
     BlockedReason,
+    CustomPart,
     Deadlines,
-    Order,
     ProofSent,
     Status,
     Tracking,
@@ -39,7 +39,7 @@ SENT = datetime(2026, 12, 2, 9, 41, tzinfo=UTC)
 SETTINGS = CustomDesignsSettings()
 
 
-def _order(status: Status, **fields: object) -> Order:
+def _order(status: Status, **fields: object) -> CustomPart:
     values: dict[str, object] = {
         "receipt": 4269902218,
         "listing": "western-pet-portrait-tee",
@@ -50,7 +50,7 @@ def _order(status: Status, **fields: object) -> Order:
         "versions": [Version(id="a", model="gpt-image-2", made_at=SENT)],
         "current_version": "a",
     }
-    return Order.model_validate(values | fields)
+    return CustomPart.model_validate(values | fields)
 
 
 def _show(status: Status, **fields: object) -> Presentation:
@@ -575,14 +575,14 @@ def _offered(shown: Presentation) -> set[str]:
     return rules
 
 
-def _blocked(cause: BlockCause, resume: Status, problems: list[str] | None = None) -> Order:
+def _blocked(cause: BlockCause, resume: Status, problems: list[str] | None = None) -> CustomPart:
     reason = BlockedReason(
         cause=cause, detail="It stopped.", resume=resume, problems=problems or []
     )
     return _order("blocked", blocked_reason=reason)
 
 
-_EVERY_ORDER: list[Order] = [
+_EVERY_ORDER: list[CustomPart] = [
     *(_order(status) for status in STATUSES if status != "blocked"),
     *(_order(status, **_SENT_V1) for status in ("awaiting_review", "proof_ready")),
     _order("extra_revision_requested", revisions_used=3),
@@ -596,7 +596,7 @@ _EVERY_ORDER: list[Order] = [
 
 
 @pytest.mark.parametrize("order", _EVERY_ORDER, ids=lambda o: o.status)
-def test_every_action_present_offers_is_one_the_transition_table_allows(order: Order) -> None:
+def test_every_action_present_offers_is_one_the_transition_table_allows(order: CustomPart) -> None:
     shown = present(order, SETTINGS, shop_currency="USD")
 
     refused = {rule for rule in _offered(shown) if not transitions.allows(order, rule)}

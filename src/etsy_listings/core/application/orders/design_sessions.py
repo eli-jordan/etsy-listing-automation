@@ -19,7 +19,7 @@ from etsy_listings.core.application.orders.run_budgets import allowed_models, ru
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AgentRunStep
-from etsy_listings.core.orders.model import Order, new_event
+from etsy_listings.core.orders.model import CustomPart, new_event
 from etsy_listings.core.orders.runs import (
     BRIEF_FILE,
     BUDGET_FILE,
@@ -110,7 +110,7 @@ def _open_samples_session(workspace: Workspace, listing: str, at: datetime) -> R
 
 
 def _open_one(
-    workspace: Workspace, runs: list[RunRecord], at: datetime, order: Order | None
+    workspace: Workspace, runs: list[RunRecord], at: datetime, order: CustomPart | None
 ) -> RunRecord | None:
     """The newest session that still takes writes. One whose budget is spent closes, so the
     seller's "carry on" gets a fresh session; others past their time are left to the tick."""
@@ -145,7 +145,7 @@ def _brief(record: RunRecord) -> str:
     )
 
 
-def closed_why(record: RunRecord, order: Order | None, now: datetime) -> str | None:
+def closed_why(record: RunRecord, order: CustomPart | None, now: datetime) -> str | None:
     """Why the session takes no more writes, or ``None`` while it does. A session opened
     before 2026-12-04 (a job's own ``print-file`` session) keeps its old rule."""
     if order is not None and _settled(record, order):
@@ -156,13 +156,13 @@ def closed_why(record: RunRecord, order: Order | None, now: datetime) -> str | N
     return None
 
 
-def _settled(record: RunRecord, order: Order) -> bool:
+def _settled(record: RunRecord, order: CustomPart) -> bool:
     if record.job == "print-file":
         return transitions.blocked_on(order) != "print_file"
     return _settled_for_session(order)
 
 
-def _settled_for_session(order: Order) -> bool:
+def _settled_for_session(order: CustomPart) -> bool:
     """Settled, unless a failed print file waits on the seller: a session supplies one."""
     return transitions.design_settled(order) and transitions.blocked_on(order) != "print_file"
 
@@ -212,7 +212,7 @@ def close_finished(workspace: Workspace, *, now: datetime) -> None:
 
 
 def _close_finished(
-    workspace: Workspace, runs: list[RunRecord], order: Order | None, now: datetime
+    workspace: Workspace, runs: list[RunRecord], order: CustomPart | None, now: datetime
 ) -> None:
     for record in runs:
         why = closed_why(record, order, now) if record.state == "interactive" else None

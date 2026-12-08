@@ -18,8 +18,8 @@ from etsy_listings.core.config.custom_designs import CustomDesignsSettings
 from etsy_listings.core.orders import (
     STATUSES,
     BlockedReason,
+    CustomPart,
     Deadlines,
-    Order,
     OrderNotFoundError,
     OrderStore,
     ProofSent,
@@ -39,7 +39,7 @@ SENT = datetime(2026, 12, 2, 9, 12, tzinfo=UTC)
 NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
 SETTINGS = CustomDesignsSettings()
 
-Trigger = Callable[[OrderStore], Order]
+Trigger = Callable[[OrderStore], CustomPart]
 
 TRIGGERS: dict[str, Trigger] = {
     "run_requested photo-check": lambda s: transitions.run_requested(
@@ -152,7 +152,7 @@ def store(workspace_root: Path) -> OrderStore:
     return OrderStore(Workspace.discover(root_override=workspace_root))
 
 
-def _order(status: Status = "paid", **fields: object) -> Order:
+def _order(status: Status = "paid", **fields: object) -> CustomPart:
     """An order far enough along that every trigger's own preconditions hold: two versions,
     one proof sent, its deadlines passed, and a block that came from generating."""
     values: dict[str, object] = {
@@ -179,10 +179,10 @@ def _order(status: Status = "paid", **fields: object) -> Order:
             else None
         ),
     }
-    return Order.model_validate(values | fields)
+    return CustomPart.model_validate(values | fields)
 
 
-def _at(store: OrderStore, status: Status, **fields: object) -> Order:
+def _at(store: OrderStore, status: Status, **fields: object) -> CustomPart:
     order = _order(status, **fields)
     store.create(order, new_event("status", ORDERED, to=status, trigger="test"))
     return order

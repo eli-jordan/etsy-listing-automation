@@ -1,6 +1,12 @@
-"""Custom orders on disk (ADR-0063), on the batch record-store pattern
+"""Orders on disk (ADR-0063, ADR-0070), on the batch record-store pattern
 (``core/batches/records.py``): a pydantic snapshot with a schema version,
 written atomically under a per-order lock, beside an append-only event log.
+
+Every paid receipt has an order. ``load``, ``require``, ``all``, ``update``, ``create`` and
+``commit`` read and write a custom order's ``custom`` part, as the custom order code did
+before the merge, so a regular order is never among them; ``load_order``, ``require_order``,
+``all_orders`` and ``save_order`` read and write the whole order (``FollowUpStore`` is the
+follow-ups' view of it). Both write under the order's one lock.
 
 The lock is per process, like the batch stores' and ``core/workspace/locks.py``'s:
 the UI server is the only writer (ADR-0065), so it does not reach the CLI.
@@ -16,9 +22,9 @@ from contextlib import contextmanager
 
 from pydantic import ValidationError
 
-from etsy_listings.core.errors import MissingError
+from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.orders.events import StatusChanged
-from etsy_listings.core.orders.model import SCHEMA, Event, Order
+from etsy_listings.core.orders.model import SCHEMA, CustomPart, Event, Order
 from etsy_listings.core.workspace import jsonl
 from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
 from etsy_listings.core.workspace.workspace import Workspace
@@ -32,6 +38,15 @@ _LOCKS: dict[str, threading.RLock] = {}
 class OrderNotFoundError(MissingError):
     def __init__(self, receipt: int) -> None:
         super().__init__(f"no custom order {receipt}")
+        self.receipt = receipt
+
+
+class UnreadableOrderError(RefusedError):
+    def __init__(self, receipt: int) -> None:
+        super().__init__(
+            f"orders/{receipt}/order.json doesn't read as schema {SCHEMA}, so it is left as it "
+            "is; an older workspace needs `etsy-listings migrate orders`"
+        )
         self.receipt = receipt
 
 
@@ -59,12 +74,65 @@ class OrderStore:
             yield
 
     def receipts(self) -> list[int]:
+        """Every order folder, custom or regular."""
         return self._workspace.order_receipts()
 
-    def all(self) -> list[Order]:
-        return [order for receipt in self.receipts() if (order := self.load(receipt))]
+    def all(self) -> list[CustomPart]:
+        """Every custom order's custom part: no sweep over these reaches a regular order."""
+        return [order.custom for order in self.all_orders() if order.custom is not None]
 
-    def load(self, receipt: int) -> Order | None:
+    def load(self, receipt: int) -> CustomPart | None:
+        """The custom part; ``None`` for a regular order and as :meth:`load_order` says."""
+        order = self.load_order(receipt)
+        return order.custom if order is not None else None
+
+    def require(self, receipt: int) -> CustomPart:
+        order = self.load(receipt)
+        if order is None:
+            raise OrderNotFoundError(receipt)
+        return order
+
+    def update(self, receipt: int, change: Callable[[CustomPart], CustomPart]) -> CustomPart:
+        """Rewrite the custom part with ``change`` applied, refusing a change of status."""
+        with self.lock(receipt):
+            before = self.require(receipt)
+            after = change(before)
+            if after.status != before.status:
+                raise StatusWriteError(
+                    f"order {receipt}: status {before.status} -> {after.status} outside a "
+                    f"transition"
+                )
+            self._save(after)
+            return after
+
+    def create(self, order: CustomPart, status_event: Event, later: Sequence[Event] = ()) -> bool:
+        """Write the custom part, then its first status event and the ``later`` events in one
+        append, only if the order has no custom part yet (*Idempotency*). A regular order the
+        follow-ups took in first gains the part; a folder a crash left without ``order.json``
+        is finished, not skipped. ``transitions.intake`` is the caller."""
+        _check_status_event(order, status_event)
+        with self.lock(order.receipt):
+            found = self.load_order(order.receipt)
+            if found is None and self._workspace.order_file(order.receipt).exists():
+                return False
+            if found is not None and found.custom is not None:
+                return False
+            self._save(order)
+            self.append(order.receipt, status_event, *later)
+            return True
+
+    def commit(self, order: CustomPart, status_event: Event) -> None:
+        """Write a status change with the event that records it. Only ``transitions`` calls
+        this, holding the order's lock."""
+        _check_status_event(order, status_event)
+        with self.lock(order.receipt):
+            self._save(order)
+            self.append(order.receipt, status_event)
+
+    def all_orders(self) -> list[Order]:
+        return [order for receipt in self.receipts() if (order := self.load_order(receipt))]
+
+    def load_order(self, receipt: int) -> Order | None:
         """``None`` for no snapshot, and for one that doesn't read, which is logged: every job
         and page skips it."""
         try:
@@ -83,44 +151,20 @@ class OrderStore:
             _log.warning("order %s: its order.json doesn't validate: %s", receipt, exc)
             return None
 
-    def require(self, receipt: int) -> Order:
-        order = self.load(receipt)
+    def require_order(self, receipt: int) -> Order:
+        order = self.load_order(receipt)
         if order is None:
             raise OrderNotFoundError(receipt)
         return order
 
-    def update(self, receipt: int, change: Callable[[Order], Order]) -> Order:
-        """Rewrite the snapshot with ``change`` applied, refusing a change of status."""
-        with self.lock(receipt):
-            before = self.require(receipt)
-            after = change(before)
-            if after.status != before.status:
-                raise StatusWriteError(
-                    f"order {receipt}: status {before.status} -> {after.status} outside a "
-                    f"transition"
-                )
-            self._save(after)
-            return after
-
-    def create(self, order: Order, status_event: Event, later: Sequence[Event] = ()) -> bool:
-        """Write the order, then its first status event and the ``later`` events in one
-        append, only if it has no snapshot yet (*Idempotency*). A folder a crash left without
-        ``order.json`` is finished, not skipped. ``transitions.intake`` is the caller."""
-        _check_status_event(order, status_event)
+    def save_order(self, order: Order) -> None:
+        """Write the whole order. The caller holds :meth:`lock` around the read it changed,
+        so a custom part written meanwhile is not lost."""
         with self.lock(order.receipt):
-            if self._workspace.order_file(order.receipt).exists():
-                return False
-            self._save(order)
-            self.append(order.receipt, status_event, *later)
-            return True
-
-    def commit(self, order: Order, status_event: Event) -> None:
-        """Write a status change with the event that records it. Only ``transitions`` calls
-        this, holding the order's lock."""
-        _check_status_event(order, status_event)
-        with self.lock(order.receipt):
-            self._save(order)
-            self.append(order.receipt, status_event)
+            write_json_atomic(
+                self._workspace.order_file(order.receipt),
+                order.model_dump(mode="json", by_alias=True),
+            )
 
     def append(self, receipt: int, event: Event, *more: Event) -> None:
         """One write for every event given, so a crash keeps all of them or none whole."""
@@ -134,14 +178,24 @@ class OrderStore:
             lines = jsonl.read_lines(self._workspace.order_events_file(receipt))
         return [Event.model_validate_json(line) for line in lines]
 
-    def _save(self, order: Order) -> None:
-        write_json_atomic(
-            self._workspace.order_file(order.receipt),
-            order.model_dump(mode="json", by_alias=True),
-        )
+    def _save(self, custom: CustomPart) -> None:
+        """The custom part into its order, which it starts when there is none: the follow-ups
+        fill in the rest of the order when they take the receipt in."""
+        with self.lock(custom.receipt):
+            order = self.load_order(custom.receipt)
+            if order is None and self._workspace.order_file(custom.receipt).exists():
+                raise UnreadableOrderError(custom.receipt)
+            if order is None:
+                order = Order(
+                    receipt=custom.receipt,
+                    ordered_at=custom.ordered_at,
+                    buyer_first_name=custom.buyer_first_name,
+                    ship_by=custom.ship_by,
+                )
+            self.save_order(order.model_copy(update={"custom": custom}))
 
 
-def _check_status_event(order: Order, event: Event) -> None:
+def _check_status_event(order: CustomPart, event: Event) -> None:
     body = event.body
     if not isinstance(body, StatusChanged) or body.to != order.status:
         raise StatusWriteError(

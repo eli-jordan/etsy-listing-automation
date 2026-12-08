@@ -38,7 +38,7 @@ from etsy_listings.core.application.orders.t3_project import (
 )
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.orders import Order, OrderStore, Variant, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import (
     RunLogLine,
     load_run,
@@ -91,7 +91,7 @@ def workspace(workspace_root: Path) -> Workspace:
     _design_runs(workspace_root, t3_project="shop-workspace", provider="claudeAgent")
     workspace = Workspace.discover(root_override=workspace_root)
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=RECEIPT, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
     )
     transitions.intake(store, order, at=NOW)
@@ -478,7 +478,7 @@ def _until_sent(workspace: Workspace) -> None:
 
 
 def _new_order(workspace: Workspace, receipt: int) -> None:
-    order = Order(
+    order = CustomPart(
         receipt=receipt, listing=LISTING, ordered_at=NOW, variant=Variant(colour="Black", size="L")
     )
     transitions.intake(OrderStore(workspace), order, at=NOW)

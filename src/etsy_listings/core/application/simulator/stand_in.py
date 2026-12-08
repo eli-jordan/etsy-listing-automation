@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 
 from etsy_listings.core.application.simulator.shop import ShopListing
 from etsy_listings.core.imaging.checks import MAGENTA
-from etsy_listings.core.orders import Order, OrderStore, new_event, transitions
+from etsy_listings.core.orders import CustomPart, OrderStore, new_event, transitions
 from etsy_listings.core.orders.events import AppNote, OrderPlaced
 from etsy_listings.core.orders.model import Variant, Version
 from etsy_listings.core.workspace import layout
@@ -41,10 +41,10 @@ def approve_with_stand_in(  # noqa: PLR0913 -- the order as the receipt describe
     answers: dict[str, str],
     ship_by: datetime,
     now: datetime,
-) -> Order:
+) -> CustomPart:
     """The order made before intake reads the receipt, so intake leaves it be."""
     store = OrderStore(workspace)
-    order = Order(
+    order = CustomPart(
         receipt=receipt,
         listing=listing.name,
         ordered_at=now,

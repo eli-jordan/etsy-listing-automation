@@ -14,7 +14,7 @@ from etsy_listings.core.conversations.conversation import Conversation
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.follow_ups.model import FollowUp
 from etsy_listings.core.follow_ups.store import FollowUpStore
-from etsy_listings.core.orders.model import Order, Status
+from etsy_listings.core.orders.model import CustomPart, Status
 from etsy_listings.core.orders.presentation import Group, Presentation, Tone, present
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace.workspace import Workspace
@@ -29,7 +29,7 @@ _AFTER_SHIPPING: Final[frozenset[Status]] = frozenset({"shipped", "closed"})
 @dataclass(frozen=True)
 class Receipt:
     receipt: int
-    order: Order | None
+    order: CustomPart | None
     """Its custom order: the one record that makes the receipt custom."""
     follow_up: FollowUp | None
     conversation: Conversation
@@ -91,7 +91,7 @@ class CustomStatus:
 
     phase: ClassVar[Phase] = "custom"
     receipt: Receipt
-    order: Order
+    order: CustomPart
     presentation: Presentation
 
     @property

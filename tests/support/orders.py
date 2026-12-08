@@ -22,7 +22,14 @@ from etsy_listings.core.conversations import (
     Message,
     Sent,
 )
-from etsy_listings.core.orders import Order, OrderStore, Variant, Version, new_event, transitions
+from etsy_listings.core.orders import (
+    CustomPart,
+    OrderStore,
+    Variant,
+    Version,
+    new_event,
+    transitions,
+)
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
@@ -138,7 +145,7 @@ class _Seeder:
         (folder / "photo").mkdir(parents=True)
         (folder / "photo" / "1.jpg").write_bytes(self.pictures.photo(receipt))
         placed = self.at(hours_ago)
-        order = Order(
+        order = CustomPart(
             receipt=receipt,
             listing=FIXTURE_LISTING,
             ordered_at=placed,

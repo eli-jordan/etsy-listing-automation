@@ -24,7 +24,7 @@ from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import Warned
-from etsy_listings.core.orders.model import Order, Status, new_event
+from etsy_listings.core.orders.model import CustomPart, Status, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.atomic import write_json_atomic
@@ -78,7 +78,7 @@ def record_sent(workspace: Workspace, sent: SentMessage, *, at: datetime) -> Sen
 
 
 def _said(
-    sent: SentMessage, order: Order, proof: int | None, *, when: datetime, at: datetime
+    sent: SentMessage, order: CustomPart, proof: int | None, *, when: datetime, at: datetime
 ) -> tuple[Message, SendEntry]:
     """The message as Etsy shows it, and the send: the template it filled, and the proof it
     recorded."""
@@ -102,8 +102,8 @@ _UNEXPECTED = "Sent a message the order wasn't waiting for"
 
 
 def _apply(
-    workspace: Workspace, store: OrderStore, order: Order, sent: SentMessage, *, when: datetime
-) -> tuple[Order, int | None]:
+    workspace: Workspace, store: OrderStore, order: CustomPart, sent: SentMessage, *, when: datetime
+) -> tuple[CustomPart, int | None]:
     """Move the order as the sent message says, with the ``n`` of the proof it recorded."""
     receipt = sent.receipt
     if sent.kind in PROOF_KINDS:
@@ -124,7 +124,7 @@ def colour_slug(workspace: Workspace, colour: str) -> str:
     return workspace.load_exceptions().get(colour) or slugify(colour)
 
 
-def proof_mockup(workspace: Workspace, order: Order) -> ProofMockup | None:
+def proof_mockup(workspace: Workspace, order: CustomPart) -> ProofMockup | None:
     """The order's own mockup, else its listing's ``proof_mockup``."""
     if order.mockup is not None:
         return ProofMockup(template=order.mockup.template, position=order.mockup.position)
@@ -135,7 +135,7 @@ def proof_mockup(workspace: Workspace, order: Order) -> ProofMockup | None:
     return custom.proof_mockup if custom else None
 
 
-def _keep_proof(workspace: Workspace, order: Order, sent: SentMessage, at: datetime) -> int:
+def _keep_proof(workspace: Workspace, order: CustomPart, sent: SentMessage, at: datetime) -> int:
     """``proofs/<n>/``: the design the buyer saw (its key colour cut out, as sent), and the
     mockup it was shown on (template, position and colour, which re-render it)."""
     n = len(order.proofs_sent)

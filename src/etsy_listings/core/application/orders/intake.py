@@ -34,7 +34,7 @@ from etsy_listings.core.engine.status import remote_ids
 from etsy_listings.core.garment_shape.offerings import receipt_cell
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import OrderPlaced, Warned
-from etsy_listings.core.orders.model import Event, Order, Variant, new_event
+from etsy_listings.core.orders.model import CustomPart, Event, Variant, new_event
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.orders.transitions import intake_event
 from etsy_listings.core.workspace import layout
@@ -285,7 +285,7 @@ class _Intake:
         )
         ConversationStore(self.store.workspace).append(receipt.receipt_id, note)
 
-    def _repair(self, order: Order, items: Sequence[_Item]) -> None:
+    def _repair(self, order: CustomPart, items: Sequence[_Item]) -> None:
         """A crash between ``order.json`` and its events left the order without them: they
         are made again from the receipt, with the photos already saved."""
         events = self.store.events(order.receipt)
@@ -303,7 +303,7 @@ class _Intake:
         warned about any other, which would otherwise be lost silently."""
         transaction, listing = items[0]
         answers = self._download_answers(receipt.receipt_id, transaction, listing)
-        order = Order(
+        order = CustomPart(
             receipt=receipt.receipt_id,
             listing=listing.name,
             ordered_at=_ordered_at(receipt, self.at),
@@ -317,7 +317,7 @@ class _Intake:
         return transitions.intake(self.store, order, at=self.at, events=events)
 
     def _intake_events(
-        self, order: Order, items: Sequence[_Item], answers: _Answers
+        self, order: CustomPart, items: Sequence[_Item], answers: _Answers
     ) -> list[Event]:
         """Order placed, and the warnings about answers and items this order doesn't
         design."""
@@ -377,7 +377,7 @@ class _Answers:
     photos: int = 0
 
 
-def _placed(order: Order, photos: int) -> Event:
+def _placed(order: CustomPart, photos: int) -> Event:
     """interactions.md, *Timeline*: Order placed shows the variant, photo count and answers."""
     placed = OrderPlaced(
         title="Order placed",

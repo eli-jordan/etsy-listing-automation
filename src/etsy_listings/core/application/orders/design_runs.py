@@ -44,7 +44,7 @@ from etsy_listings.core.config.custom_designs import (
 from etsy_listings.core.errors import ConflictError, RefusedError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AgentRunStep, Changed, RunProgress
-from etsy_listings.core.orders.model import Order, Status, new_event
+from etsy_listings.core.orders.model import CustomPart, Status, new_event
 from etsy_listings.core.orders.runs import (
     ACTIVE,
     BRIEF_FILE,
@@ -138,7 +138,7 @@ class ModelNotOnListingError(RefusedError):
         )
 
 
-def _chosen_models(workspace: Workspace, order: Order, models: list[str] | None) -> list[str]:
+def _chosen_models(workspace: Workspace, order: CustomPart, models: list[str] | None) -> list[str]:
     """The listing's models the run may use: those the seller ticked, in the listing's order."""
     allowed = allowed_models(workspace, order.listing)
     if models is None:
@@ -189,7 +189,7 @@ def _queue_run(  # noqa: PLR0913 -- the run's job, notes, budget and messages
     return record
 
 
-def retry(workspace: Workspace, receipt: int, *, at: datetime) -> Order:
+def retry(workspace: Workspace, receipt: int, *, at: datetime) -> CustomPart:
     """**Retry now**, and the hourly retry: the blocked order goes back to its step, and the
     run that stopped it is queued again. A run T3 Code never started is the same run; a
     failed or timed-out run stays on record and a new one takes its job, notes and budget.
@@ -262,7 +262,7 @@ def request_print_file(workspace: Workspace, receipt: int, *, at: datetime) -> R
         return _queue_run(store, receipt, job="print-file", notes="", at=at, words=words)
 
 
-def _wanted(record: RunRecord, order: Order) -> bool:
+def _wanted(record: RunRecord, order: CustomPart) -> bool:
     """Whether the run's job is still wanted. A run whose first version moved its order on to
     ``awaiting_review`` carries on; a ``print-file`` job, once sent, is left to finish."""
     if record.job == "classify":
@@ -439,7 +439,7 @@ class DesignRuns:
                 logger.info("design run %s was sent before a restart; watched again", record.id)
                 self._spawn(record, settings, send=False)
 
-    def _tend(self, order: Order) -> list[RunRecord]:
+    def _tend(self, order: CustomPart) -> list[RunRecord]:
         """Under the order's lock, so a transition or a run's write can't land between what
         the queue reads and what it writes."""
         with self._store.lock(order.receipt):
@@ -457,7 +457,7 @@ class DesignRuns:
                 tended.append(_queue_run(self._store, order.receipt, job=job, notes="", at=at))
             return tended
 
-    def _tended(self, record: RunRecord, order: Order) -> RunRecord:
+    def _tended(self, record: RunRecord, order: CustomPart) -> RunRecord:
         """A run a previous server left ``running`` before its turn was sent is queued again;
         one whose order moved on is dropped, or its watch stopped when it is watched here."""
         mine = self._running.get(record.id)
@@ -814,7 +814,7 @@ def _ask(workspace: Workspace, run: str, question: str, at: datetime) -> RunReco
         return record
 
 
-def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> Order:
+def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> CustomPart:
     """The seller finishes a run that stopped to ask and then carried on in the thread
     without ``design finish``. The run ends on what it saved through ``etsy-listings
     design`` (its versions, or the photo check's sentence), the way a finished run's end

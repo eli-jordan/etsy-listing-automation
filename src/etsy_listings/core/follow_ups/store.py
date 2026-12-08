@@ -1,22 +1,25 @@
-"""Follow-ups on disk: one snapshot per Etsy receipt, written atomically under the receipt's
-lock (``locks.hold``), which is per process; the UI server is the only writer (ADR-0065)."""
+"""Follow-ups on disk: the follow-ups' view of each order (ADR-0070). A follow-up reads an
+order's shared fields and its ``follow_up`` part and writes them back into
+``orders/<receipt>/order.json``, leaving a custom order's ``custom`` part as it is, under the
+order's one lock (``OrderStore.lock``), which is per process; the UI server is the only writer
+(ADR-0065)."""
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Final
 
-from pydantic import ValidationError
-
-from etsy_listings.core.errors import MissingError, RefusedError
-from etsy_listings.core.follow_ups.model import SCHEMA, FollowUp
-from etsy_listings.core.workspace import locks
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.errors import MissingError
+from etsy_listings.core.follow_ups.model import FollowUp
+from etsy_listings.core.orders.model import FollowUpPart, Order, ReceiptFields
+from etsy_listings.core.orders.store import OrderStore, UnreadableOrderError
 from etsy_listings.core.workspace.workspace import Workspace
 
-_log = logging.getLogger(__name__)
+_SHARED: Final = tuple(ReceiptFields.model_fields)
+"""The order's own fields a follow-up reads: the receipt, its buyer, items, parcels and dates."""
+_PART: Final = tuple(FollowUpPart.model_fields)
 
 
 class FollowUpNotFoundError(MissingError):
@@ -25,49 +28,50 @@ class FollowUpNotFoundError(MissingError):
         self.receipt = receipt
 
 
-class UnreadableFollowUpError(RefusedError):
-    def __init__(self, receipt: int) -> None:
-        super().__init__(
-            f"follow-ups/{receipt}.json doesn't read as schema {SCHEMA}, so it is left as it is; "
-            "an older workspace needs `etsy-listings migrate conversations`"
-        )
+def follow_up_of(order: Order) -> FollowUp | None:
+    """``None`` until the follow-ups sync takes the receipt in."""
+    if order.follow_up is None:
+        return None
+    fields = {name: getattr(order, name) for name in _SHARED}
+    part = {name: getattr(order.follow_up, name) for name in _PART}
+    return FollowUp(**fields, **part)
+
+
+def _onto(follow_up: FollowUp, order: Order | None) -> Order:
+    shared = {name: getattr(follow_up, name) for name in _SHARED}
+    part = FollowUpPart(**{name: getattr(follow_up, name) for name in _PART})
+    if order is None:
+        return Order(**shared, follow_up=part)
+    return order.model_copy(update={**shared, "follow_up": part})
 
 
 @dataclass(frozen=True)
 class FollowUpStore:
     workspace: Workspace
 
+    @property
+    def _orders(self) -> OrderStore:
+        return OrderStore(self.workspace)
+
     @contextmanager
     def lock(self, receipt: int) -> Iterator[None]:
-        """Re-entrant, so an update holding it can save."""
-        with locks.hold(self.workspace, "follow-up", str(receipt)):
+        """The order's lock, re-entrant, so an update holding it can save and a custom order's
+        transition can run inside it."""
+        with self._orders.lock(receipt):
             yield
 
     def receipts(self) -> list[int]:
-        parent = self.workspace.follow_ups_dir()
-        if not parent.is_dir():
-            return []
-        return sorted(
-            int(p.stem) for p in parent.glob("*.json") if p.is_file() and p.stem.isdigit()
-        )
+        return [found.receipt for found in self.all()]
 
     def all(self) -> list[FollowUp]:
-        return [found for receipt in self.receipts() if (found := self.load(receipt))]
+        orders = self._orders.all_orders()
+        return [found for order in orders if (found := follow_up_of(order)) is not None]
 
     def load(self, receipt: int) -> FollowUp | None:
-        """``None`` for no snapshot, and for one that doesn't read, which is logged."""
-        try:
-            data = read_bytes_retrying(self.workspace.follow_up_file(receipt))
-            found = FollowUp.model_validate_json(data)
-        except FileNotFoundError:
-            return None
-        except (OSError, ValidationError) as exc:
-            _log.warning("follow-up %s doesn't read: %s", receipt, exc)
-            return None
-        if found.schema_version != SCHEMA:
-            _log.warning("follow-up %s isn't schema %s", receipt, SCHEMA)
-            return None
-        return found
+        """``None`` for no order or one the follow-ups haven't taken in, and for an order that
+        doesn't read, which is logged."""
+        order = self._orders.load_order(receipt)
+        return follow_up_of(order) if order is not None else None
 
     def require(self, receipt: int) -> FollowUp:
         found = self.load(receipt)
@@ -88,20 +92,25 @@ class FollowUpStore:
     def upsert(
         self, receipt: int, create: Callable[[], FollowUp], change: Callable[[FollowUp], FollowUp]
     ) -> FollowUp:
-        """``change`` applied to the snapshot, or to ``create()`` when there is none; written only
-        when it differs, so a sync that learns nothing new writes nothing. A snapshot that is
+        """``change`` applied to the follow-up, or to ``create()`` when there is none; written
+        only when it differs, so a sync that learns nothing new writes nothing. An order that is
         there but doesn't read is refused, never written over."""
         with self.lock(receipt):
-            before = self.load(receipt)
-            if before is None and self.workspace.follow_up_file(receipt).exists():
-                raise UnreadableFollowUpError(receipt)
+            order = self._readable(receipt)
+            before = follow_up_of(order) if order is not None else None
             after = change(before if before is not None else create())
             if after != before:
                 self._save_locked(after)
             return after
 
+    def _readable(self, receipt: int) -> Order | None:
+        order = self._orders.load_order(receipt)
+        if order is None and self.workspace.order_file(receipt).exists():
+            raise UnreadableOrderError(receipt)
+        return order
+
     def _save_locked(self, follow_up: FollowUp) -> None:
-        write_json_atomic(
-            self.workspace.follow_up_file(follow_up.receipt),
-            follow_up.model_dump(mode="json", by_alias=True),
-        )
+        """Reads the order again, so a custom part a transition wrote inside the change is
+        kept."""
+        order = self._readable(follow_up.receipt)
+        self._orders.save_order(_onto(follow_up, order))
