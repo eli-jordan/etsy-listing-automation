@@ -285,24 +285,28 @@ class _Intake:
     """Why each receipt this run failed on did."""
 
     def handle(self, receipt: Receipt, listings: _Listings) -> Outcome:
-        """The receipt's order, then its custom part for a transaction on a custom listing. A
-        receipt not yet paid is left for a later run, which sees it change."""
+        """The receipt's order, with its custom part for a transaction on a custom listing. A
+        paid custom receipt gets its custom part first: one whose part fails (a photo that
+        won't download) has no order yet, so it never reads as a regular order, with
+        follow-ups due or replies read, before the next run makes it. A receipt not yet paid
+        is left for a later run, which sees it change."""
         try:
+            items = _custom_items(receipt, listings.custom)
+            outcome: Outcome = "unchanged"
+            if receipt.is_paid and not receipt.is_cancelled and items:
+                outcome = self.take_in(receipt, items)
             record_receipt(
                 FollowUpStore(self.store.workspace), receipt, listings=listings.names, now=self.at
             )
-            items = _custom_items(receipt, listings.custom)
             if receipt.is_cancelled:
                 return self.cancel(receipt)
-            if receipt.is_paid and items:
-                return self.take_in(receipt, items)
         except Exception as exc:
             logger.exception(
                 "intake of receipt %s failed; it is read again next run", receipt.receipt_id
             )
             self.errors.append(f"receipt {receipt.receipt_id}: {exc}")
             return "failed"
-        return "unchanged"
+        return outcome
 
     def cancel(self, receipt: Receipt) -> Outcome:
         """The one cancellation path: :func:`record_receipt` has marked the order cancelled,

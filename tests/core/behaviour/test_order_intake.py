@@ -14,6 +14,7 @@ from typing import Any, override
 import pytest
 
 from etsy_listings.core.application.orders.intake import intake_alert, take_in_receipts
+from etsy_listings.core.application.receipts import receipt as receipts
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyReceiptClient
 from etsy_listings.core.clients.etsy.personalization import PersonalizationQuestion
 from etsy_listings.core.clients.etsy.receipts import Receipt
@@ -23,6 +24,7 @@ from etsy_listings.core.engine.stages.etsy_personalization import (
     AppliedQuestion,
     record_question_texts,
 )
+from etsy_listings.core.follow_ups import FollowUpStore
 from etsy_listings.core.orders import (
     CustomPart,
     OrderStore,
@@ -443,6 +445,34 @@ def test_a_receipt_whose_photo_failed_is_read_again_next_run_and_the_rest_go_ahe
 
     assert etsy.since[-1] <= failing.updated_timestamp
     assert OrderStore(workspace).require(failing.receipt_id).status == "photo_check"
+
+
+def test_a_custom_receipt_whose_custom_part_failed_is_no_order_until_the_retry_makes_it(
+    workspace: Workspace,
+) -> None:
+    """A custom receipt never reads as a regular order: no follow-up becomes due or is read
+    for it, and the Orders page doesn't list it, until its custom part exists."""
+    failing = _paid(updated_timestamp=int(NOW.timestamp()) - 600)
+    etsy = _etsy(failing)
+    broken = Photos()
+    del broken.files[MAIN_PHOTO]
+
+    _intake(workspace, etsy, broken)
+
+    assert OrderStore(workspace).load_order(failing.receipt_id) is None
+    assert FollowUpStore(workspace).load(failing.receipt_id) is None
+    assert receipts.listed(workspace, now=NOW) == []
+
+    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))
+
+    order = OrderStore(workspace).require_order(failing.receipt_id)
+    assert order.custom is not None
+    assert [i.transaction_id for i in order.items] == [
+        t.transaction_id for t in failing.transactions
+    ]
+    found = receipts.load(workspace, failing.receipt_id)
+    assert found is not None
+    assert found.phase == "custom"
 
 
 def test_a_failed_receipt_without_a_change_time_doesn_t_rewind_to_the_shop_s_history(

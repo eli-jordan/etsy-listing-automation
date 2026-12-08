@@ -24,7 +24,8 @@ This plan owns the delivery sequence; cite the spec and ADR rather than restatin
 | 1 | Review-request status and follow-up recognition (done) | — | `fix/order-review-status` |
 | 2 | Docs: ADR-0070, spec, plan | — | `feat/one-order-2-docs` |
 | 3 | One order record and its migration | hard | `feat/one-order-3-record` |
-| 4 | One intake and shared fields | hard | `feat/one-order-4-intake` |
+| 4 | One intake | hard | `feat/one-order-4-intake` |
+| 4b | Shared fields | hard | `feat/one-order-4b-fields` |
 | 5 | One event log and timeline | hard | `feat/one-order-5-log` |
 | 6 | One way to read a buyer's reply | hard | `feat/one-order-6-readings` |
 | 7 | One classifier for the seller's messages | hard | `feat/one-order-7-classifier` |
@@ -51,16 +52,28 @@ Success conditions:
 - No sweep acts on a regular order: tests seed one regular order beside custom ones for deadlines, design runs, fulfilment, shipping and retention and assert it is untouched.
 - The app refuses to start on an unmigrated fixture workspace with the command named.
 
-### PR 4 — One intake and shared fields
+### PR 4 — One intake
+
+ADR-0070 *One intake*, decisions P2–P4. Split from PR 4b because the two together passed the
+size target.
 
 Scope:
-- One receipts job takes in every paid receipt as an order (the follow-ups `_take_in` rules: items, ship_by, cancelled_at, parcels, shipped_at) and adds the custom part with its photo check and checkout note for a transaction on a custom listing (`orders/intake.py` rules). Cancellation goes through one path that also runs `transitions.cancelled` on a custom part. One watermark file; the old two are read once for the starting point and then removed.
+- One receipts job takes in every paid receipt as an order (the follow-ups `_take_in` rules: items, ship_by, cancelled_at, parcels, shipped_at) and adds the custom part with its photo check and checkout note for a transaction on a custom listing (`orders/intake.py` rules). A paid custom receipt gets its custom part before the receipt's fields are written, so one whose part fails has no order until the retry makes it and never reads as a regular order. Cancellation goes through one path that also runs `transitions.cancelled` on a custom part. One watermark file (`.state/receipts-sync.json`); the old two are read once for the starting point (the earlier) and then removed.
 - The follow-ups sync keeps Printify (`_sync_printify`) and reviews, on the order record.
-- Remove duplicated fields from the custom part: `buyer_first_name`, `ship_by`, `quantity`/`variant` derive from the custom item, `tracking` merges into `parcels` (keep `pushed_at` so a push happens once and the 60-day unreported close still works), delivery uses `delivered_at`. `printify_order_id`/`printify_order_label` move to the order top level, used by both regular and custom orders.
-- Migration from PR 3 writes the merged shape directly (no second migration): PR 4 updates the migration and its fixtures.
+- Every order has its follow-up part (`Order.follow_up` defaults empty); the "custom order without a follow-up" branches go. The migration writes the follow-up part on every order.
 
 Success conditions:
 - One Etsy receipt with a custom item and a stock item creates one order with both items and a custom part; a stock-only receipt creates an order with no custom part; re-running the job changes nothing.
+- A custom receipt whose custom part fails is not an order (no follow-up, not listed) until the retry makes it.
+- Existing intake and follow-ups sync tests pass against the one intake.
+
+### PR 4b — Shared fields
+
+Scope:
+- Remove duplicated fields from the custom part: `ordered_at`, `buyer_first_name`, `ship_by`; `tracking` merges into `parcels` (keep `pushed_at` so a push happens once and the 60-day unreported close still works); delivery uses `delivered_at`. `printify_order_id`/`printify_order_label` move to the order top level, used by both regular and custom orders. `variant`/`quantity` stay on the custom part (deriving them from `Item.variant`'s formatted string would lose `receipt_cell`'s parsing).
+- Migration from PR 3 writes the merged shape directly (no second migration): PR 4b updates the migration and its fixtures.
+
+Success conditions:
 - Shipping a custom order sets `shipped_at` and its parcel, pushes tracking to Etsy once, and the follow-up shipped note is due from the same fields.
 - Existing intake, shipping, fulfilment, retention and follow-ups sync tests pass against the shared fields.
 
