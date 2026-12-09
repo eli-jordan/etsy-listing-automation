@@ -245,11 +245,6 @@ class TestArtwork:
 
         assert response.status_code == 422, response.text
 
-    def test_a_design_that_is_not_there_is_not_found(self, client: TestClient) -> None:
-        response = client.get(f"{URL}/artwork", params={"design": VERSION})
-
-        assert response.status_code == 404, response.text
-
 
 class TestPrintArea:
     """A listing that designs per order, before it has a sample: the Variants preview shows

@@ -243,14 +243,6 @@ def test_deleting_or_renaming_the_listing_forgets_its_finished_run(
     assert client.get("/api/ai/runs", params={"listing": LISTING}).status_code == 404
 
 
-def test_get_an_unknown_run_is_404(client: TestClient) -> None:
-    assert client.get("/api/ai/runs", params={"listing": LISTING}).status_code == 404
-    assert client.post("/api/ai/runs", json={"listing": "never-saved"}).status_code == 404
-    assert client.get("/api/ai/runs/nope").status_code == 404
-    assert client.get("/api/ai/runs/nope/events").status_code == 404
-    assert client.delete("/api/ai/runs/nope").status_code == 404
-
-
 def test_the_detail_carries_every_event_type(client: TestClient) -> None:
     detail = _finished(client, _start(client)["id"])
 

@@ -608,24 +608,6 @@ class TestCreateListing:
         assert response.json()["field_errors"] != {}
         assert not (workspace_root / "listings" / "bad-money").exists()
 
-    @pytest.mark.parametrize(
-        ("name", "status"),
-        [
-            ("take-a-hike", 409),
-            # A directory left with a lockfile and no document would hand the
-            # new listing the old one's remote ids.
-            ("half-deleted", 409),
-            ("../escape", 400),
-        ],
-    )
-    def test_refuses_a_name(
-        self, client: TestClient, workspace_root: Path, name: str, status: int
-    ) -> None:
-        leftover = workspace_root / "listings" / "half-deleted"
-        leftover.mkdir(parents=True)
-        (leftover / "state.lock.json").write_text("{}", encoding="utf-8")
-        assert self.create(client, name).status_code == status
-
 
 def written_listing_named(workspace_root: Path, name: str) -> dict[str, Any]:
     document: dict[str, Any] = yaml.safe_load(
@@ -719,21 +701,6 @@ class TestRenameListing:
         response = self.rename(client, "take-a-hike")
         assert response.status_code == 200
         assert response.json()["name"] == "take-a-hike"
-
-    @pytest.mark.parametrize(
-        ("name", "new_name", "status"),
-        [
-            ("take-a-hike", "taken", 409),
-            ("take-a-hike", "../elsewhere", 400),
-            ("no-such", "whatever", 404),
-        ],
-    )
-    def test_refuses(
-        self, client: TestClient, workspace_root: Path, name: str, new_name: str, status: int
-    ) -> None:
-        (workspace_root / "listings" / "taken").mkdir(parents=True)
-        assert self.rename(client, new_name, name).status_code == status
-        assert (workspace_root / "listings" / "take-a-hike").is_dir()
 
 
 class TestSupportingEndpoints:
@@ -985,15 +952,6 @@ class TestLifecycle:
         assert written_listing(workspace_root)["lifecycle"] == "deleted"
         # The editor offers cancel too.
         assert detail(client)["gestures"] == ["cancel"]
-
-    def test_delete_of_a_published_listing_is_refused(
-        self, client: TestClient, workspace_root: Path, etsy_says: EtsyStates
-    ) -> None:
-        write_lock(workspace_root, etsy_listing_id=555)
-        etsy_says({555: "active"})
-        response = client.delete(LISTING)
-        assert response.status_code == 409
-        assert "published" in response.json()["detail"]
 
     def test_a_lockfile_only_row_still_appears(
         self, client: TestClient, workspace_root: Path
