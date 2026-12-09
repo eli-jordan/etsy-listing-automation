@@ -62,7 +62,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
         />
         <div className="design-row__text">
           <div className="design-row__name">Preview design: {label}</div>
-          <div className="design-row__file">
+          <div className="text-xs [font-family:ui-monospace,'Cascadia_Mono',Menlo,monospace] text-ink-soft phone:[overflow-wrap:anywhere]">
             Only for previewing this template — each listing in a batch gets its own design
           </div>
         </div>

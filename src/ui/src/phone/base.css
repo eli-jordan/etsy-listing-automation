@@ -228,6 +228,17 @@
     border-radius: 999px;
     background: color-mix(in srgb, var(--color-text) 22%, transparent);
   }
+
+  .app__status:empty {
+    margin: 0;
+  }
+
+  /* A table that is still a table on a phone scrolls sideways inside the page. */
+  table.listings {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
 }
 
 /* — A phone on its side —
@@ -244,6 +255,11 @@
   .page-head:not(.page-head--editor) > .page-head__actions {
     width: auto;
     margin-left: auto;
+  }
+
+  /* Every page head keeps its actions on one row (Listings: Deploy changes and New listing). */
+  .page-head__actions {
+    flex-wrap: nowrap;
   }
 
   .modal-root {

@@ -24,6 +24,7 @@ import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
 import { keepWhile, loadFailure, queryClient, showAnswer, useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
+import { CARD_HEAD, CARD_LINK, CARDS, card, ROW_NAME } from "./phoneLists/styles";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
 import {
@@ -152,13 +153,16 @@ function ReviewedSwitch({ row, onReview }: { row: BatchRow; onReview: (next: boo
       type="button"
       role="switch"
       aria-checked={row.reviewed}
-      className="m-switch"
+      className="group/switch inline-flex items-center gap-2 min-h-[44px] py-0 pr-2 pl-0 mr-auto [border:0] rounded-none [background:none] [color:inherit] [font-family:inherit] leading-[inherit] text-base font-semibold cursor-pointer [-webkit-tap-highlight-color:transparent] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2"
       onClick={() => onReview(!row.reviewed)}
     >
-      <span className="m-switch__track" aria-hidden="true">
-        <span className="m-switch__thumb" />
+      <span
+        className="relative flex-none w-[46px] h-[28px] rounded-pill bg-ink-22 group-aria-checked/switch:[background:var(--color-accent-2-600,var(--color-accent))]"
+        aria-hidden="true"
+      >
+        <span className="absolute top-[3px] left-[3px] size-[22px] rounded-pill bg-[#fff] [box-shadow:0_1px_3px_rgb(40_30_20/0.3)] group-aria-checked/switch:[transform:translateX(18px)] motion-safe:[transition:transform_0.15s]" />
       </span>
-      <span className="m-switch__label">Reviewed</span>
+      <span>Reviewed</span>
     </button>
   );
 }
@@ -236,20 +240,20 @@ function PhoneRowCard({
   );
   const name = row.deleted ? <s>{row.name}</s> : row.name;
   return (
-    <li className={open ? "m-card" : "m-card m-card--muted"}>
+    <li className={card(!open)}>
       {open ? (
-        <Link className="m-card__head" to={editorUrl(batch, row)}>
+        <Link className={CARD_LINK} to={editorUrl(batch, row)}>
           {thumb}
-          <span className="m-row__name">{name}</span>
-          <span className="m-chevron" aria-hidden="true" />
+          <span className={`${ROW_NAME} flex-1`}>{name}</span>
+          <span className="chevron" aria-hidden="true" />
         </Link>
       ) : (
-        <span className="m-card__head">
+        <span className={CARD_HEAD}>
           {thumb}
-          <span className="m-row__name">{name}</span>
+          <span className={`${ROW_NAME} flex-1`}>{name}</span>
         </span>
       )}
-      <dl className="m-card__facts">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-y-[6px] gap-x-3 m-0 text-md [&_dt]:text-2xs [&_dt]:font-bold [&_dt]:tracking-[0.06em] [&_dt]:uppercase [&_dt]:text-ink-faint [&_dt]:pt-[2px] [&_dd]:m-0 [&_dd]:min-w-0">
         <dt>Status</dt>
         <dd>
           <StatusCell listing={listing} />
@@ -260,7 +264,7 @@ function PhoneRowCard({
         </dd>
       </dl>
       {(row.reviewable || retryable) && (
-        <div className="m-card__actions">
+        <div className="flex justify-end gap-2 [&_.btn]:min-h-[40px] [&_.btn]:py-0 [&_.btn]:px-4 [&_.btn]:text-md">
           {row.reviewable && <ReviewedSwitch row={row} onReview={onReview} />}
           {retryable && (
             <button type="button" className="btn btn-secondary" onClick={onRetry}>
@@ -509,7 +513,7 @@ export function BatchSummaryPage() {
           </p>
 
           {isPhone ? (
-            <ul className="m-cards" aria-label="Listings in this batch">
+            <ul className={CARDS} aria-label="Listings in this batch">
               {rows.map((row, index) => (
                 <PhoneRowCard
                   key={row.id}
