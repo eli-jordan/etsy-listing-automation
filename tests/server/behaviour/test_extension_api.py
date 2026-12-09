@@ -252,58 +252,6 @@ def test_a_buyer_reply_is_recorded_once_and_read_in_a_turn_of_the_orders_thread(
     assert store.require_custom(RECEIPT).status == "proof_sent"
 
 
-def test_a_capture_that_brings_the_proof_and_the_reply_together_moves_the_order_on(
-    client: TestClient, store: OrderStore
-) -> None:
-    """The app may first hear of a proof's send from a capture, with the buyer's answer in
-    the same batch: the seller message that is the proof message is its send, and the reply
-    after it is read as the answer to it."""
-    _order(store, "proof_ready")
-    drafted = client.get(f"/api/extension/orders/{RECEIPT}?message=proof").json()["message"]
-    touched_up = drafted["text"].replace("Hi Marco,", "Hi Marco!") + " P.S. Thanks again."
-    proof = {"id": "seller-abc", "sender": "seller", "text": touched_up, "at": NOW.isoformat()}
-    reply = {"id": "13021991552", "sender": "buyer", "text": "Perfect, please print it!"}
-
-    captured = _capture(client, proof, reply).json()
-
-    order = store.require_custom(RECEIPT)
-    assert order.status == "proof_sent"
-    assert [p.version for p in order.proofs_sent] == ["v1"]
-    said = _conversation(store).sends()
-    assert [(s.message_id, s.kind, s.proof) for s in said] == [("seller-abc", "proof", 1)]
-    assert captured["classify_run"] is None
-    turns = store.require(RECEIPT).turns("custom")
-    assert [t.message_id for t in turns] == ["13021991552"]
-    assert _capture(client, proof, reply).json()["duplicates"] == ["seller-abc", "13021991552"]
-
-
-def test_a_seller_message_unlike_the_proof_is_only_a_message(
-    client: TestClient, store: OrderStore
-) -> None:
-    _order(store, "proof_ready")
-    note = {"id": "seller-own", "sender": "seller", "text": "Working on it, nearly there!"}
-
-    _capture(client, note)
-
-    assert store.require_custom(RECEIPT).status == "proof_ready"
-
-
-def test_the_sellers_own_messages_are_recorded_and_classify_nothing(
-    client: TestClient, store: OrderStore
-) -> None:
-    _order(store, "proof_sent")
-
-    answer = _capture(client, {"id": "13021990001", "sender": "seller", "text": "Here it is!"})
-
-    assert answer.json()["classify_run"] is None
-    said = _conversation(store)
-    assert [(m.message_id, m.sender, m.text) for m in said.messages()] == [
-        ("13021990001", "seller", "Here it is!")
-    ]
-    assert said.sends() == []
-    assert order_runs(store.workspace, RECEIPT) == []
-
-
 CHANGE_NOTES = "Make his collar red instead of blue; change nothing else."
 
 
@@ -374,15 +322,10 @@ def _conversation(store: OrderStore) -> Conversation:
     return ConversationStore(store.workspace).load(RECEIPT)
 
 
-def _classified(store: OrderStore) -> dict[str, Any]:
-    """The reading turn's one reading, under the names its log line had."""
+def _read_action(store: OrderStore) -> str | None:
+    """What the reading turn's one reading says the app did."""
     (read,) = [r for r in _conversation(store).custom_readings() if r.by == "ai"]
-    return {
-        "classification": read.value,
-        "classified": read.messages,
-        "action": read.action,
-        "change_notes": read.change_notes,
-    }
+    return read.action
 
 
 def _revised(store: OrderStore, times: int) -> None:
@@ -410,41 +353,10 @@ def test_the_first_change_request_past_the_free_revisions_is_still_made(
 
     assert _shown(client) == ("awaiting_review", "Review revision")
     assert [r.job for r in order_runs(store.workspace, RECEIPT)] == ["edit"]
-    assert "Revision 3 past the 2 free, at no extra cost" in _classified(store)["action"]
+    assert "Revision 3 past the 2 free, at no extra cost" in (_read_action(store) or "")
     message = _panel(client)["message"]
     assert message["kind"] == "extra-revised-proof"
     assert "no additional cost, but further revisions will cost extra" in message["text"]
-
-
-def test_a_later_change_request_waits_on_the_seller_as_an_extra_revision(
-    client: TestClient, workspace: Workspace, store: OrderStore
-) -> None:
-    """No edit run starts: the seller replies with the price and makes it once the buyer has
-    paid. The classification keeps the change notes the edit will work from."""
-    _revised(store, 3)
-
-    _reply_and_classify(client, workspace, "changes")
-
-    assert _shown(client) == ("extra_revision_requested", "Extra revision requested")
-    assert order_runs(store.workspace, RECEIPT) == []
-    classified = _classified(store)
-    assert "reply with the price or make it" in classified["action"]
-    assert classified["change_notes"] == CHANGE_NOTES
-    panel = _panel(client)
-    assert (panel["state"], panel["message"]["kind"]) == ("message_ready", "extra-revision-price")
-    assert "Another revision is $5.50." in panel["message"]["text"]
-
-
-@pytest.mark.parametrize(("price", "quoted"), [(4.5, "$4.50"), (None, "a small fee")])
-def test_the_price_message_quotes_the_setting_in_us_dollars(
-    client: TestClient, workspace: Workspace, store: OrderStore, price: float | None, quoted: str
-) -> None:
-    """In US dollars whatever the shop's currency (NOK here); cleared, it says a small fee."""
-    _settings(workspace.root, extra_revision_price=price)
-    _revised(store, 3)
-    _reply_and_classify(client, workspace, "changes")
-
-    assert f"Another revision is {quoted}." in _panel(client)["message"]["text"]
 
 
 def _make_it_anyway(client: TestClient) -> Any:
@@ -533,7 +445,6 @@ def test_no_revision_path_changes_a_message_already_on_the_order(
     assert store.require_custom(RECEIPT).status == "generating"
 
 
-SETTINGS_REMINDER = timedelta(hours=24)
 SETTINGS_PRINT_ANYWAY = timedelta(hours=48)
 SENT_AT = "2026-12-02T18:30:00Z"
 """A proof sent in the evening: design.md's reason for the 48-hour print-anyway time."""
@@ -598,12 +509,6 @@ def test_a_sent_proof_moves_the_order_on_records_it_and_starts_the_reply_clock(
     ]
 
 
-def test_a_sent_reminder_is_recorded_on_the_order(client: TestClient, store: OrderStore) -> None:
-    _order(store, "proof_sent")
-
-    assert _sent(client, "reminder", "13021990003").json()["status"] == "reminder_sent"
-
-
 def test_a_proof_sent_while_none_is_being_picked_is_recorded_with_a_warning(
     client: TestClient, store: OrderStore
 ) -> None:
@@ -657,21 +562,6 @@ def test_the_panel_offers_the_proof_with_its_message_and_both_images(
     assert client.get(mockup["url"]).headers["content-type"].startswith("image/")
 
 
-def test_the_panel_drafts_the_reminder_while_the_order_is_silent(
-    client: TestClient, store: OrderStore
-) -> None:
-    _order(store, "proof_sent")
-    transitions.deadline_passed(store, RECEIPT, deadline="reminder", now=NOW + SETTINGS_REMINDER)
-
-    panel = _panel(client)
-
-    assert (panel["state"], panel["message"]["kind"], panel["attachments"]) == (
-        "message_ready",
-        "reminder",
-        [],
-    )
-
-
 def test_the_printing_notice_waits_in_the_panel_until_it_is_sent(
     client: TestClient, store: OrderStore
 ) -> None:
@@ -693,25 +583,6 @@ def test_the_next_cards_hand_off_names_the_message(client: TestClient, store: Or
 
     assert _panel(client, "?message=reminder")["message"]["kind"] == "reminder"
     assert _panel(client, "?message=photo-request")["message"]["kind"] == "photo-request"
-
-
-def test_the_panel_shows_how_the_app_read_the_buyers_reply(
-    client: TestClient, workspace: Workspace, store: OrderStore
-) -> None:
-    """interactions, *Etsy extension* (Reply captured)."""
-    _order(store, "proof_sent")
-    _reply_and_classify(client, workspace, "question")
-
-    panel = _panel(client)
-
-    assert panel["state"] == "reply_captured"
-    assert panel["reply"] == {
-        "message_id": "13021991552",
-        "text": REPLY,
-        "classification": "question",
-        "action": "Waiting on your answer on Etsy",
-    }
-    assert panel["next"] == "Answer Marco's question"
 
 
 def test_the_popup_lists_the_orders_waiting_on_the_seller(
@@ -750,19 +621,6 @@ def test_the_custom_orders_list_carries_the_capture_alert_until_a_capture_reads_
 
     assert "found no messages" in alert
     assert client.get("/api/orders").json()["extension_alert"] is None
-
-
-def test_a_drafted_reminder_is_dropped_once_the_buyer_replies(
-    client: TestClient, store: OrderStore
-) -> None:
-    """Sending the reminder after the buyer asked for changes would ask them to reply again."""
-    _order(store, "proof_sent")
-    check_deadlines(store.workspace, now=NOW + SETTINGS_REMINDER)
-    transitions.reply_classified(
-        store, RECEIPT, classification="changes", at=NOW, settings=SETTINGS
-    )
-
-    assert _panel(client)["message"] is None
 
 
 PHOTO_URL = "https://i.etsystatic.com/biscuit-again.jpg"

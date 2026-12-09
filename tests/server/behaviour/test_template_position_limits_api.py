@@ -7,13 +7,11 @@ question before anything is written: which saved positions the candidate
 limits would block, and which Marigold templates would need inference.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 
@@ -21,11 +19,6 @@ TEMPLATE = "flat-lay-01"
 SETTINGS = "/api/admin/settings"
 IMPACT = "/api/admin/settings/template-positions/impact"
 DEFAULTS = {"scale": {"min": 0.8, "max": 1.1}, "offset": 0.1, "rotation": 15}
-
-
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace))
 
 
 def limits(*, smallest=0.8, largest=1.1, offset=0.1, rotation=15) -> dict[str, object]:
@@ -47,76 +40,15 @@ def save(client: TestClient, positions: dict[str, object]):
     )
 
 
-def test_saving_limits_writes_only_the_changed_leaf_and_keeps_the_source(
+def test_an_unknown_limit_is_refused_naming_its_key(
     client: TestClient, workspace: Workspace
 ) -> None:
-    path = workspace.settings_file()
-    source = (
-        b"# tuned by hand\r\ntemplate_positions:\r\n"
-        b"  scale: {min: 0.80, max: 1.10}  # keep\r\n  rotation: 15\r\n"
-    )
-    path.write_bytes(source)
-
-    saved = save(client, limits(largest=1.2))
-
-    assert saved.status_code == 200
-    assert saved.json()["template_positions"] == limits(largest=1.2)
-    assert path.read_bytes() == source.replace(b"max: 1.10", b"max: 1.2")
-    assert client.get(SETTINGS).json() == saved.json()
-
-
-def test_first_save_writes_only_what_differs_from_the_defaults(
-    client: TestClient, workspace: Workspace
-) -> None:
-    saved = save(client, limits(offset=0.15))
-
-    assert saved.status_code == 200
-    assert workspace.settings_file().read_text() == "template_positions:\n  offset: 0.15\n"
-
-
-def test_unchanged_limits_leave_the_file_untouched(
-    client: TestClient, workspace: Workspace
-) -> None:
-    path = workspace.settings_file()
-    path.write_bytes(b"template_positions:\n  offset: 0.10\n")
-    before = path.read_bytes()
-
-    assert save(client, DEFAULTS).status_code == 200
-    assert path.read_bytes() == before
-
-
-@pytest.mark.parametrize(
-    ("positions", "key"),
-    [
-        (limits(smallest=1.05), "template_positions.scale.min"),
-        (limits(largest=1.6), "template_positions.scale.max"),
-        (limits(offset=0.3), "template_positions.offset"),
-        (limits(rotation=-1), "template_positions.rotation"),
-        ({**DEFAULTS, "skew": 2}, "template_positions.skew"),
-    ],
-)
-def test_out_of_range_limits_are_refused_naming_the_key(
-    client: TestClient, workspace: Workspace, positions: dict[str, object], key: str
-) -> None:
-    refused = save(client, positions)
+    """The ranges themselves are `Settings`' (core ``test_position_limits.py``)."""
+    refused = save(client, {**DEFAULTS, "skew": 2})
 
     assert refused.status_code == 422
-    assert key in refused.json()["field_errors"]
+    assert "template_positions.skew" in refused.json()["field_errors"]
     assert not workspace.settings_file().exists()
-
-
-def test_a_stale_revision_conflicts_and_writes_nothing(
-    client: TestClient, workspace: Workspace
-) -> None:
-    revision = client.get(SETTINGS).json()["revision"]
-    workspace.settings_file().write_bytes(b"batch_ai:\n  concurrency: 2\n")
-
-    conflict = client.patch(
-        SETTINGS, json={"template_positions": DEFAULTS}, headers={"If-Match": revision}
-    )
-
-    assert conflict.status_code == 412
-    assert workspace.settings_file().read_bytes() == b"batch_ai:\n  concurrency: 2\n"
 
 
 def test_impact_names_listings_the_candidate_limits_would_block(

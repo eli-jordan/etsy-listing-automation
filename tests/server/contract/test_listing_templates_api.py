@@ -11,22 +11,15 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 
 NAME = "heavyweight-tee"
 BLACK = {"template": "flat-lay-01", "colour": "black"}
-
-
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace))
 
 
 def _create(client: TestClient, name: str = NAME, **source: str) -> Any:

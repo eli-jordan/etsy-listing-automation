@@ -11,6 +11,19 @@ from etsy_listings.core.config.secrets import BACKUP_PASSWORD_VAR
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batches import Staging
+from tests.support.builders import edit_listing
+
+PROOF_MODEL = "nano-banana-2.1"
+
+
+@pytest.fixture
+def workspace(workspace_root: Path, request: pytest.FixtureRequest) -> Workspace:
+    """The fixture workspace's copy, discovered; under the ``custom_listing`` mark its listing
+    is a custom listing proofed with one model. A test module that needs more in it overrides
+    this fixture."""
+    if request.node.get_closest_marker("custom_listing"):
+        edit_listing(workspace_root, kind="custom", custom={"proofs": [{"model": PROOF_MODEL}]})
+    return Workspace.discover(root_override=workspace_root)
 
 
 @pytest.fixture

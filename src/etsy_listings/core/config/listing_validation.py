@@ -58,7 +58,14 @@ class TemplateInfo:
     config: AnyTemplate | None = None
 
 
+def _issue(severity: Severity, tab: Tab, where: str, message: str, *, unless: bool) -> list[Issue]:
+    """No issue when ``unless`` holds, else the one ``message`` describes."""
+    return [] if unless else [Issue(severity, tab, where, message)]
+
+
 _GARMENT_PROFILE_WHERE = "Variants › Garment profile"
+_PROFILE: Final[tuple[Severity, Tab, str]] = ("block", "variants", _GARMENT_PROFILE_WHERE)
+_GALLERY: Final[tuple[Severity, Tab, str]] = ("block", "images", "Listing Images")
 _DESIGN_WHERE = "Design"
 _COPY_WHERE = {"title": "Listing Details › Title", "description": "Listing Details › Description"}
 _LIFECYCLE_WHERE = "lifecycle"
@@ -142,18 +149,12 @@ def check_design_resolution(design: Path, profile: GarmentProfile) -> list[Issue
 def check_garment_profile_chosen(garment_profile: str) -> list[Issue]:
     """Refuse a listing with a blank garment profile name before it reaches ``_segment``, whose
     plain ``ValueError`` would end a whole ``--all`` batch."""
-    if garment_profile.strip():
-        return []
-    return [
-        Issue(
-            "block",
-            "variants",
-            _GARMENT_PROFILE_WHERE,
-            "no garment_profile set, and every stage needs one to know what is being "
-            "printed.\n"
-            "Pick one in the listings editor's Variants tab, or write it in listing.yaml.",
-        )
-    ]
+    return _issue(
+        *_PROFILE,
+        "no garment_profile set, and every stage needs one to know what is being printed.\n"
+        "Pick one in the listings editor's Variants tab, or write it in listing.yaml.",
+        unless=bool(garment_profile.strip()),
+    )
 
 
 def check_copy_is_concrete(*, title: str, lead: str) -> list[Issue]:
@@ -194,29 +195,21 @@ def _check_design(design_paths: Mapping[str, Path], profile: GarmentProfile) -> 
 
 
 def _check_media_present(listing: Production) -> list[Issue]:
-    if listing.media:
-        return []
-    return [
-        Issue(
-            "block",
-            "images",
-            "Listing Images",
-            "No listing images -- Etsy will not publish a listing without one.",
-        )
-    ]
+    return _issue(
+        *_GALLERY,
+        "No listing images -- Etsy will not publish a listing without one.",
+        unless=bool(listing.media),
+    )
 
 
 def _check_colours_enabled(listing: Production) -> list[Issue]:
-    if listing.colors:
-        return []
-    return [
-        Issue(
-            "block",
-            "variants",
-            "Variants › Colours",
-            "No colours enabled -- the product would have no variants to sell.",
-        )
-    ]
+    return _issue(
+        "block",
+        "variants",
+        "Variants › Colours",
+        "No colours enabled -- the product would have no variants to sell.",
+        unless=bool(listing.colors),
+    )
 
 
 def _check_printify_variant_limit(listing: Production, profile: GarmentProfile) -> list[Issue]:
@@ -248,16 +241,11 @@ def _check_garment_profile_exists(
     unchosen = check_garment_profile_chosen(listing.garment_profile)
     if unchosen:
         return unchosen
-    if listing.garment_profile in set(garment_profile_names):
-        return []
-    return [
-        Issue(
-            "block",
-            "variants",
-            _GARMENT_PROFILE_WHERE,
-            f"Garment profile {listing.garment_profile!r} does not exist in this workspace.",
-        )
-    ]
+    return _issue(
+        *_PROFILE,
+        f"Garment profile {listing.garment_profile!r} does not exist in this workspace.",
+        unless=listing.garment_profile in set(garment_profile_names),
+    )
 
 
 CUSTOM_T_SHIRTS_ONLY: Final = "Custom designs work on T-shirts only for now"
@@ -266,34 +254,26 @@ CUSTOM_T_SHIRTS_ONLY: Final = "Custom designs work on T-shirts only for now"
 def check_custom_garment(kind: str, garment_profile: str, profile: GarmentProfile) -> list[Issue]:
     """A custom listing is created in its garment shape's Etsy category with its sizes, so a
     hoodie, a mug or a sticker would deploy as a T-shirt."""
-    if kind != "custom" or garment_shape(profile) is not None:
-        return []
     title = profile.blueprint.title
     what = f"is a {title}" if title else f"({profile.blueprint}) has no blueprint title saying"
-    return [
-        Issue(
-            "block",
-            "variants",
-            _GARMENT_PROFILE_WHERE,
-            f"{CUSTOM_T_SHIRTS_ONLY}: garment profile {garment_profile!r} {what}, and a custom "
-            "listing goes on Etsy in the T-shirts category with T-shirt sizes. Choose a T-shirt "
-            "garment profile.",
-        )
-    ]
+    return _issue(
+        *_PROFILE,
+        f"{CUSTOM_T_SHIRTS_ONLY}: garment profile {garment_profile!r} {what}, and a custom "
+        "listing goes on Etsy in the T-shirts category with T-shirt sizes. Choose a T-shirt "
+        "garment profile.",
+        unless=kind != "custom" or garment_shape(profile) is not None,
+    )
 
 
 def check_price_source(*, pricing_plan: str | None, priced_sizes: bool) -> list[Issue]:
-    if pricing_plan is not None or priced_sizes:
-        return []
-    return [
-        Issue(
-            "block",
-            "pricing",
-            "Pricing",
-            "No pricing plan and no prices -- pick a plan, or set a price for every size. "
-            "Deployment is blocked until one of them is set.",
-        )
-    ]
+    return _issue(
+        "block",
+        "pricing",
+        "Pricing",
+        "No pricing plan and no prices -- pick a plan, or set a price for every size. "
+        "Deployment is blocked until one of them is set.",
+        unless=pricing_plan is not None or priced_sizes,
+    )
 
 
 def _check_price_source(listing: Production) -> list[Issue]:
@@ -332,32 +312,22 @@ def check_scene_colour(template: str, kind: str, colour: str | None) -> list[Iss
 
 
 def check_render_template(template: str, path: Path, *, present: bool) -> list[Issue]:
-    if present:
-        return []
-    return [
-        Issue(
-            "block",
-            "images",
-            "Listing Images",
-            f"media references template {template!r}, but no template.yaml exists at {path}",
-        )
-    ]
+    return _issue(
+        *_GALLERY,
+        f"media references template {template!r}, but no template.yaml exists at {path}",
+        unless=present,
+    )
 
 
 def check_render_photo(
     template: str, colour: str | None, path: Path, *, present: bool
 ) -> list[Issue]:
-    if present:
-        return []
     where = f"colour {colour!r}" if colour is not None else "its scene"
-    return [
-        Issue(
-            "block",
-            "images",
-            "Listing Images",
-            f"template {template!r}: no mockup base image for {where} at {path}",
-        )
-    ]
+    return _issue(
+        *_GALLERY,
+        f"template {template!r}: no mockup base image for {where} at {path}",
+        unless=present,
+    )
 
 
 def _check_variation_images(listing: Production) -> list[Issue]:
@@ -368,45 +338,32 @@ def _check_variation_images(listing: Production) -> list[Issue]:
         entry.template for entry in listing.media if isinstance(entry, TemplateMediaEntry)
     }
     if name not in referenced:
-        return [
-            Issue(
-                "block",
-                "images",
-                "Listing Images",
-                f"{name!r} is set as the colour-swatch template, but nothing in media: "
-                f"references it.",
-            )
-        ]
+        message = f"{name!r} is set as the colour-swatch template, but nothing in media: "
+        return [Issue(*_GALLERY, f"{message}references it.")]
     covered = {
         entry.colour
         for entry in listing.media
         if isinstance(entry, TemplateMediaEntry) and entry.template == name and entry.colour
     }
     missing = [colour for colour in listing.colors if colour not in covered]
-    if not missing:
-        return []
-    return [
-        Issue(
-            "warn",
-            "images",
-            "Listing Images",
-            f"{name!r} has no image for: {', '.join(missing)} -- those colours will have "
-            f"no Etsy swatch.",
-        )
-    ]
+    return _issue(
+        "warn",
+        "images",
+        "Listing Images",
+        f"{name!r} has no image for: {', '.join(missing)} -- those colours will have "
+        f"no Etsy swatch.",
+        unless=not missing,
+    )
 
 
 def _check_tags(listing: Listing) -> list[Issue]:
-    if not listing.etsy.tags:
-        return [
-            Issue(
-                "warn",
-                "details",
-                "Listing Details › Tags",
-                "No tags -- Etsy search has nothing to match this listing on.",
-            )
-        ]
-    return []
+    return _issue(
+        "warn",
+        "details",
+        "Listing Details › Tags",
+        "No tags -- Etsy search has nothing to match this listing on.",
+        unless=bool(listing.etsy.tags),
+    )
 
 
 _ARTWORK_WHERE = "Artwork"
@@ -676,20 +633,14 @@ def _video_issues(ref: str, facts: VideoFacts | ProbeFailure) -> list[Issue]:
 
 def check_lifecycle_verb(lifecycle: str | None, *, published: bool) -> list[Issue]:
     if lifecycle == "deleted" and published:
-        return [
-            Issue("block", "details", _LIFECYCLE_WHERE, DELETED_ON_PUBLISHED),
-        ]
+        return [Issue("block", "details", _LIFECYCLE_WHERE, DELETED_ON_PUBLISHED)]
     if lifecycle == "retired" and not published:
-        return [
-            Issue("block", "details", _LIFECYCLE_WHERE, RETIRED_ON_NEVER_LIVE),
-        ]
+        return [Issue("block", "details", _LIFECYCLE_WHERE, RETIRED_ON_NEVER_LIVE)]
     return []
 
 
 def check_listing_yaml_present(*, present: bool) -> list[Issue]:
-    if present:
-        return []
-    return [Issue("block", "details", _LIFECYCLE_WHERE, MISSING_LISTING_YAML)]
+    return _issue("block", "details", _LIFECYCLE_WHERE, MISSING_LISTING_YAML, unless=present)
 
 
 _POSITION_RESIDUAL_PIXELS = 1.0
@@ -874,8 +825,11 @@ _MOCKUP_WHERE = "Customisation › Proof mockup"
 _PLACEHOLDER = re.compile(r"\{(" + VARIABLE.pattern + r")\}")
 
 
+_CUSTOM: Final[tuple[Severity, Tab]] = ("block", "customisation")
+
+
 def _custom_issue(where: str, message: str) -> Issue:
-    return Issue("block", "customisation", where, message)
+    return Issue(*_CUSTOM, where, message)
 
 
 def _check_questions(custom: CustomListing) -> list[Issue]:
@@ -917,9 +871,8 @@ def _check_brief(custom: CustomListing) -> list[Issue]:
 
 def _check_style_reference(custom: CustomListing, resolved: Path | None) -> list[Issue]:
     ref = custom.style_reference
-    if ref is None or (resolved is not None and resolved.is_file()):
-        return []
-    return [_custom_issue(_REFERENCE_WHERE, f"Style reference not found: {ref}.")]
+    found = ref is None or (resolved is not None and resolved.is_file())
+    return _issue(*_CUSTOM, _REFERENCE_WHERE, f"Style reference not found: {ref}.", unless=found)
 
 
 def _check_proofs(custom: CustomListing) -> list[Issue]:

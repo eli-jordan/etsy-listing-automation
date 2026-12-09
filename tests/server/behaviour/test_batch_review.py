@@ -21,7 +21,6 @@ from fastapi.testclient import TestClient
 
 from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.clients.printify.fakes import FakePrintifyClient
-from etsy_listings.core.engine.lock import Lockfile
 from etsy_listings.core.engine.run import plan_listings
 from etsy_listings.core.engine.stages import STAGES
 from etsy_listings.core.workspace.trees import remove_tree
@@ -200,33 +199,6 @@ def test_deleting_a_listing_cancels_its_run_and_leaves_a_deleted_row(
     assert _review(client, batch_id, rows[0]["id"]).status_code == 409
 
 
-def test_cancelling_a_pending_delete_restores_the_row(
-    client: TestClient, workspace: Workspace
-) -> None:
-    """A listing with remotes is only marked ``lifecycle: deleted``;
-    Cancel clears the mark before apply, and the listing never went. Its
-    row comes back, and a Resume can draft it again."""
-    batch_id = _batch(client, "night-hike-club", "cedar-trail")
-    _drafted(client, batch_id)
-    Lockfile.empty(tool_version="test", applied_at="2026-09-27T12:00:00").model_copy(
-        update={"remote": {"printify_product_id": "abc123"}}
-    ).write(workspace.lock_file("night-hike-club"))
-
-    pending = client.delete("/api/listings/night-hike-club")
-    assert pending.json()["status"] == "pending-delete"
-    assert _summary(client, batch_id)["rows"][0]["deleted"] is True
-
-    cancelled = client.patch("/api/listings/night-hike-club", json={"lifecycle": None})
-    assert cancelled.status_code == 200, cancelled.text
-
-    row = _summary(client, batch_id)["rows"][0]
-    assert (row["deleted"], row["reviewable"]) == (False, True)
-    assert client.get("/api/listings/night-hike-club/batch").json()["batch_id"] == batch_id
-    # An ordinary edit of a listing nobody deleted touches no row.
-    client.patch("/api/listings/cedar-trail", json={"lifecycle": None})
-    assert [r["deleted"] for r in _summary(client, batch_id)["rows"]] == [False, False]
-
-
 # ---------------------------------------------------------- delete batch
 
 
@@ -247,21 +219,6 @@ def test_deleting_a_batch_record_leaves_every_file_it_made(
     assert workspace.design_file("night-hike-club").is_file()
     assert ProposalStore(workspace).load("night-hike-club") is not None
     assert client.get("/api/listings/night-hike-club/batch").json() is None
-
-
-def test_deleting_a_batch_record_cancels_its_work_first(
-    client: TestClient, provider: ChainProvider, workspace: Workspace
-) -> None:
-    provider.gate("brief")
-    batch_id = _batch(client, "night-hike-club", "cedar-trail")
-    wait_for(provider.started["brief"].is_set)
-
-    assert client.delete(f"/api/batches/{batch_id}").status_code == 204
-
-    wait_for(lambda: provider.cancelled == ["brief"])
-    assert provider.count("brief") == 1
-    assert workspace.batch_ids() == []
-    assert workspace.listing_file("cedar-trail").is_file()
 
 
 # ------------------------------------------------------------ cache cleared

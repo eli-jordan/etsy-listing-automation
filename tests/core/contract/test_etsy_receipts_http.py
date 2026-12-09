@@ -26,11 +26,12 @@ from etsy_listings.core.clients.etsy.receipts import (
 from etsy_listings.core.clients.etsy.transport import EtsyApiError
 
 from tests.support.etsy_cassettes import cassette
-from tests.support.http import etsy_transport
+from tests.support.http import Recorder, etsy_transport
 
 SHOP_ID = 67961328
 RECEIPT_ID = 4259189703
 OUTSIDE_THE_SHOP = 1111111111
+RECEIPTS = f"/v3/application/shops/{SHOP_ID}/receipts"
 SINCE = 1796217700
 """Just before the test order was paid."""
 
@@ -68,93 +69,63 @@ def _page(*receipts: dict, count: int) -> dict:
 
 
 def test_changed_receipts_are_read_page_by_page_since_a_time() -> None:
-    seen: list[dict[str, str]] = []
-    pages = {
-        "0": _page(cassette("receipt-paid.json"), _stock_receipt(4259189704), count=3),
-        "2": _page(_stock_receipt(4259189705), count=3),
-    }
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert request.method == "GET"
-        assert request.url.path == f"/v3/application/shops/{SHOP_ID}/receipts"
-        params = dict(request.url.params)
-        seen.append(params)
-        return httpx.Response(200, json=pages[params["offset"]])
-
-    client = HttpEtsyReceiptClient(etsy_transport(handler), page_size=2)
+    seen = Recorder(
+        _page(cassette("receipt-paid.json"), _stock_receipt(4259189704), count=3),
+        _page(_stock_receipt(4259189705), count=3),
+    )
+    client = HttpEtsyReceiptClient(etsy_transport(seen), page_size=2)
 
     receipts = client.receipts_changed_since(SHOP_ID, SINCE)
 
     assert [r.receipt_id for r in receipts] == [RECEIPT_ID, 4259189704, 4259189705]
-    assert seen == [
-        {"min_last_modified": str(SINCE), "limit": "2", "offset": "0"},
-        {"min_last_modified": str(SINCE), "limit": "2", "offset": "2"},
+    assert [(r.method, r.url.path, dict(r.url.params)) for r in seen.requests] == [
+        ("GET", RECEIPTS, {"min_last_modified": str(SINCE), "limit": "2", "offset": "0"}),
+        ("GET", RECEIPTS, {"min_last_modified": str(SINCE), "limit": "2", "offset": "2"}),
     ]
 
 
 def test_a_receipt_pushed_onto_the_next_page_is_returned_once() -> None:
     """Etsy lists newest first, so an order placed while the pages are read
     pushes a row already seen onto the next page."""
-    pages = {
-        "0": _page(_stock_receipt(4259189705), _stock_receipt(4259189704), count=4),
-        "2": _page(_stock_receipt(4259189704), cassette("receipt-paid.json"), count=4),
-    }
-    client = HttpEtsyReceiptClient(
-        etsy_transport(lambda r: httpx.Response(200, json=pages[r.url.params["offset"]])),
-        page_size=2,
+    seen = Recorder(
+        _page(_stock_receipt(4259189705), _stock_receipt(4259189704), count=4),
+        _page(_stock_receipt(4259189704), cassette("receipt-paid.json"), count=4),
     )
+    client = HttpEtsyReceiptClient(etsy_transport(seen), page_size=2)
 
     receipts = client.receipts_changed_since(SHOP_ID, SINCE)
 
+    assert [r.url.params["offset"] for r in seen.requests] == ["0", "2"]
     assert [r.receipt_id for r in receipts] == [4259189705, 4259189704, RECEIPT_ID]
 
 
 def test_tracking_is_posted_as_the_json_body_spike_2_sent() -> None:
-    seen: dict = {}
+    seen = Recorder(cassette("receipt-shipped.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["method"] = request.method
-        seen["path"] = request.url.path
-        seen["body"] = httpx.Response(200, content=request.content).json()
-        return httpx.Response(200, json=cassette("receipt-shipped.json"))
-
-    HttpEtsyReceiptClient(etsy_transport(handler)).create_receipt_shipment(
+    HttpEtsyReceiptClient(etsy_transport(seen)).create_receipt_shipment(
         SHOP_ID, RECEIPT_ID, SHIPMENT
     )
 
-    assert seen["method"] == "POST"
-    assert seen["path"] == f"/v3/application/shops/{SHOP_ID}/receipts/{RECEIPT_ID}/tracking"
-    assert seen["body"] == cassette("receipt-shipment-request.json")
+    assert (seen.method, seen.path) == ("POST", f"{RECEIPTS}/{RECEIPT_ID}/tracking")
+    assert seen.body == cassette("receipt-shipment-request.json")
 
 
 def test_a_shipment_without_a_note_sends_none() -> None:
-    seen: dict = {}
+    seen = Recorder(cassette("receipt-shipped.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["body"] = httpx.Response(200, content=request.content).json()
-        return httpx.Response(200, json=cassette("receipt-shipped.json"))
-
-    HttpEtsyReceiptClient(etsy_transport(handler)).create_receipt_shipment(
+    HttpEtsyReceiptClient(etsy_transport(seen)).create_receipt_shipment(
         SHOP_ID, RECEIPT_ID, ShipmentRequest(tracking_code="1Z999", carrier_name="ups")
     )
 
-    assert seen["body"] == {"tracking_code": "1Z999", "carrier_name": "ups", "send_bcc": False}
+    assert seen.body == {"tracking_code": "1Z999", "carrier_name": "ups", "send_bcc": False}
 
 
 def test_one_receipt_is_read_by_its_id() -> None:
-    seen: dict = {}
+    seen = Recorder(cassette("receipt-paid.json"))
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["method"] = request.method
-        seen["path"] = request.url.path
-        return httpx.Response(200, json=cassette("receipt-paid.json"))
+    receipt = HttpEtsyReceiptClient(etsy_transport(seen)).get_receipt(SHOP_ID, RECEIPT_ID)
 
-    receipt = HttpEtsyReceiptClient(etsy_transport(handler)).get_receipt(SHOP_ID, RECEIPT_ID)
-
-    assert seen == {
-        "method": "GET",
-        "path": f"/v3/application/shops/{SHOP_ID}/receipts/{RECEIPT_ID}",
-    }
+    assert (seen.method, seen.path) == ("GET", f"{RECEIPTS}/{RECEIPT_ID}")
     assert receipt.receipt_id == RECEIPT_ID
 
 

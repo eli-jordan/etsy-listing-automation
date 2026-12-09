@@ -22,7 +22,7 @@ from etsy_listings.core.clients.etsy import oauth
 from etsy_listings.core.clients.etsy.tokens import EtsyAuthError
 from etsy_listings.core.clients.etsy.transport import PING_PATH, EtsyApiError
 
-from tests.support.http import etsy_oauth_client, etsy_transport
+from tests.support.http import Recorder, etsy_oauth_client, etsy_transport
 
 TOKEN_PAYLOAD = {
     "access_token": "12345678.O1zLuwveeKjpIqCQFfmR-PaMMpBmagH6DljRAkK9qt05OtRKiANJOyZ",
@@ -37,40 +37,30 @@ TOKEN_PAYLOAD = {
 
 
 def test_every_request_carries_the_colon_joined_app_key() -> None:
-    seen: list[str] = []
+    seen = Recorder({"application_id": 1234})
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.headers["x-api-key"])
-        return httpx.Response(200, json={"application_id": 1234})
+    etsy_transport(seen).ping()
 
-    etsy_transport(handler).ping()
-
-    assert seen == ["test-keystring:test-secret"]
+    assert [r.headers["x-api-key"] for r in seen.requests] == ["test-keystring:test-secret"]
 
 
 def test_a_scoped_request_carries_the_bearer_as_well() -> None:
-    seen: dict[str, str] = {}
+    seen = Recorder({"application_id": 1234})
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.update(request.headers)
-        return httpx.Response(200, json={"application_id": 1234})
+    etsy_transport(seen).get("/v3/application/shops/1/sections")
 
-    etsy_transport(handler).get("/v3/application/shops/1/sections")
-
-    assert seen["authorization"] == "Bearer 12345678.test-access"
-    assert seen["x-api-key"] == "test-keystring:test-secret"
+    assert seen.headers["authorization"] == "Bearer 12345678.test-access"
+    assert seen.headers["x-api-key"] == "test-keystring:test-secret"
 
 
 def test_ping_needs_no_bearer_at_all() -> None:
     """The check `auth` makes before a token exists -- so a transport built
     without one must not invent an `Authorization` header."""
+    seen = Recorder({"application_id": 1234})
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        assert "authorization" not in request.headers
-        assert request.url.path == PING_PATH
-        return httpx.Response(200, json={"application_id": 1234})
-
-    assert etsy_transport(handler, bearer=None).ping() == 1234
+    assert etsy_transport(seen, bearer=None).ping() == 1234
+    assert "authorization" not in seen.headers
+    assert seen.path == PING_PATH
 
 
 def test_a_ping_without_an_application_id_is_not_taken_as_success() -> None:
@@ -137,21 +127,13 @@ def test_a_non_json_failure_still_reports_something_readable() -> None:
 
 
 def test_the_code_exchange_posts_a_form_to_the_documented_url() -> None:
-    seen: dict[str, object] = {}
+    seen = Recorder(TOKEN_PAYLOAD)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen["url"] = str(request.url)
-        seen["type"] = request.headers.get("content-type")
-        seen["body"] = request.content.decode()
-        seen["auth"] = request.headers.get("authorization")
-        seen["key"] = request.headers.get("x-api-key")
-        return httpx.Response(200, json=TOKEN_PAYLOAD)
+    etsy_oauth_client(seen).exchange(code="c0de", verifier="v3rifier")
 
-    etsy_oauth_client(handler).exchange(code="c0de", verifier="v3rifier")
-
-    assert seen["url"] == oauth.TOKEN_URL
-    assert seen["type"] == "application/x-www-form-urlencoded"
-    body = str(seen["body"])
+    assert str(seen.last.url) == oauth.TOKEN_URL
+    assert seen.content_type == "application/x-www-form-urlencoded"
+    body = seen.last.content.decode()
     assert "grant_type=authorization_code" in body
     assert "client_id=test-keystring" in body
     assert "code=c0de" in body
@@ -159,8 +141,8 @@ def test_the_code_exchange_posts_a_form_to_the_documented_url() -> None:
     # Neither credential belongs here: the token endpoint authenticates by
     # `client_id` in the body, and sending a stale bearer to it is a failure
     # that only appears once the bearer expires.
-    assert seen["auth"] is None
-    assert seen["key"] is None
+    assert seen.headers.get("authorization") is None
+    assert seen.headers.get("x-api-key") is None
 
 
 def test_the_exchange_returns_the_parsed_pair() -> None:
@@ -174,15 +156,12 @@ def test_the_exchange_returns_the_parsed_pair() -> None:
 
 
 def test_a_refresh_posts_the_refresh_grant_and_nothing_else() -> None:
-    seen: list[str] = []
+    seen = Recorder(TOKEN_PAYLOAD)
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.content.decode())
-        return httpx.Response(200, json=TOKEN_PAYLOAD)
+    etsy_oauth_client(seen).refresh("12345678.old-refresh")
 
-    etsy_oauth_client(handler).refresh("12345678.old-refresh")
-
-    body = seen[0]
+    assert seen.calls == 1
+    body = seen.last.content.decode()
     assert "grant_type=refresh_token" in body
     assert "refresh_token=12345678.old-refresh" in body
     assert "redirect_uri" not in body

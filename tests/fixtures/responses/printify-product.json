@@ -1,0 +1,103 @@
+{
+  "id": "6a9ffdbfecfdc9324d023442",
+  "title": "Take A Hike Tee",
+  "description": "A retro sunset.",
+  "blueprint_id": 706,
+  "print_provider_id": 29,
+  "visible": false,
+  "is_locked": false,
+  "tags": [
+    "Unisex",
+    "DTG",
+    "Streetwear"
+  ],
+  "variants": [
+    {
+      "id": 73196,
+      "sku": "auto-1",
+      "cost": 1304,
+      "price": 29900,
+      "title": "Colour / 73196",
+      "grams": 130,
+      "is_enabled": true,
+      "is_default": false,
+      "is_available": true,
+      "is_printify_express_eligible": false,
+      "options": [
+        2767,
+        14
+      ],
+      "quantity": 1
+    },
+    {
+      "id": 73200,
+      "sku": "auto-1",
+      "cost": 1304,
+      "price": 29900,
+      "title": "Colour / 73200",
+      "grams": 130,
+      "is_enabled": true,
+      "is_default": false,
+      "is_available": true,
+      "is_printify_express_eligible": false,
+      "options": [
+        2767,
+        14
+      ],
+      "quantity": 1
+    },
+    {
+      "id": 99999,
+      "sku": "auto-1",
+      "cost": 1304,
+      "price": 1304,
+      "title": "Colour / 99999",
+      "grams": 130,
+      "is_enabled": false,
+      "is_default": false,
+      "is_available": true,
+      "is_printify_express_eligible": false,
+      "options": [
+        2767,
+        14
+      ],
+      "quantity": 1
+    }
+  ],
+  "print_areas": [
+    {
+      "variant_ids": [
+        73196,
+        73200,
+        99999
+      ],
+      "placeholders": [
+        {
+          "position": "front",
+          "images": [
+            {
+              "id": "6a9ffd8a2c8e5a0d3f1b0c11",
+              "x": 0.5,
+              "y": 0.5,
+              "scale": 1.0,
+              "angle": 0,
+              "name": "probe.png",
+              "type": "image/png",
+              "width": 4200,
+              "height": 4800,
+              "flipX": false,
+              "flipY": false,
+              "src": "https://images.printify.com/...",
+              "layerType": "image",
+              "imageId": "a-different-id-entirely"
+            }
+          ]
+        },
+        {
+          "position": "back",
+          "images": []
+        }
+      ]
+    }
+  ]
+}

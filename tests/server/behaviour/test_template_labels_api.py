@@ -52,11 +52,6 @@ def summary(client: TestClient, template: str) -> dict[str, Any]:
     return next(t for t in client.get("/api/templates").json() if t["name"] == template)
 
 
-@pytest.fixture
-def client(workspace_root: Path) -> TestClient:
-    return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
-
-
 def test_a_template_with_no_labels_answers_an_empty_list(client: TestClient) -> None:
     assert summary(client, "flat-lay-01")["labels"] == []
     assert client.get(config_url("flat-lay-01")).json()["labels"] == []
