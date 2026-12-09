@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import * as runsApi from "../api/runs";
@@ -10,6 +10,7 @@ import { orderRow } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
 import { resetLoadedListingsForTests } from "./loadedListings";
 import { initialRunView } from "./deploy/deployState";
+import { renderAt } from "../test/router";
 
 function Probe({ label }: { label: string }) {
   return <p>{`${label} ${useLocation().search}`}</p>;
@@ -46,17 +47,13 @@ function rowFor(name: string): HTMLElement {
 }
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/listings"]}>
-      <Routes>
-        <Route path="/listings" element={<ListingsPage />} />
-        <Route path="/listings/deploy/:runId" element={<p>batch review route</p>} />
-        <Route path="/listings/new" element={<Probe label="new-listing page" />} />
-        <Route path="/orders" element={<Probe label="orders page" />} />
-        <Route path="/listings/:name" element={<EditorStub />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/listings", {
+    "/listings": <ListingsPage />,
+    "/listings/deploy/:runId": <p>batch review route</p>,
+    "/listings/new": <Probe label="new-listing page" />,
+    "/orders": <Probe label="orders page" />,
+    "/listings/:name": <EditorStub />,
+  });
 }
 
 afterEach(() => {

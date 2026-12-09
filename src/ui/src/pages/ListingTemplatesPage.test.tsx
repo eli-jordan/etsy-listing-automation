@@ -1,10 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import { fakeApi } from "../test/api";
 import type { ListingTemplateSummary } from "../types";
 import { ListingTemplatesPage } from "./ListingTemplatesPage";
+import { renderAt } from "../test/router";
 
 function card(over: Partial<ListingTemplateSummary> & { name: string }): ListingTemplateSummary {
   return {
@@ -23,13 +24,9 @@ function card(over: Partial<ListingTemplateSummary> & { name: string }): Listing
 }
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/listing-templates"]}>
-      <Routes>
-        <Route path="/listing-templates" element={<ListingTemplatesPage />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/listing-templates", {
+    "/listing-templates": <ListingTemplatesPage />,
+  });
 }
 
 function cardFor(name: string): HTMLElement {
@@ -248,15 +245,11 @@ describe("a listing-template card as a drop target (UI doc §2)", () => {
   }
 
   function renderRoutes() {
-    return render(
-      <MemoryRouter initialEntries={["/listing-templates"]}>
-        <Routes>
-          <Route path="/listing-templates" element={<ListingTemplatesPage />} />
-          <Route path="/batches/staging/:id" element={<p>staging review</p>} />
-          <Route path="/batches/new" element={<RefusalProbe />} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    return renderAt("/listing-templates", {
+      "/listing-templates": <ListingTemplatesPage />,
+      "/batches/staging/:id": <p>staging review</p>,
+      "/batches/new": <RefusalProbe />,
+    });
   }
 
   beforeEach(() => {

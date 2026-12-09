@@ -1,6 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import * as listingsApi from "../api/listings";
 import * as runsApi from "../api/runs";
@@ -9,6 +8,7 @@ import { onPhone } from "../test/touch";
 import type { BatchDetail, BatchRow } from "../api/batches";
 import type { ListingSummary, WorkflowStep } from "../types";
 import { BatchSummaryPage, POLL_MS } from "./BatchSummaryPage";
+import { renderAt } from "../test/router";
 
 function row(name: string, over: Partial<BatchRow> = {}): BatchRow {
   return {
@@ -90,15 +90,11 @@ const IN_REVIEW = [
 ];
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/batches/b1"]}>
-      <Routes>
-        <Route path="/batches/:id" element={<BatchSummaryPage />} />
-        <Route path="/batches" element={<p>Batches page</p>} />
-        <Route path="/listings/deploy/:runId" element={<p>Deploy review page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/batches/b1", {
+    "/batches/:id": <BatchSummaryPage />,
+    "/batches": <p>Batches page</p>,
+    "/listings/deploy/:runId": <p>Deploy review page</p>,
+  });
 }
 
 function rowFor(name: string): HTMLElement {

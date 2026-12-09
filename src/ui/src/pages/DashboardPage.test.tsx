@@ -1,10 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { fakeApi } from "../test/api";
 import { installPush } from "../test/push";
 import type { ListingSummary } from "../types";
 import { DashboardPage } from "./DashboardPage";
+import { renderAt } from "../test/router";
 
 function summary(over: Partial<ListingSummary> & { name: string }): ListingSummary {
   return {
@@ -22,14 +22,10 @@ function summary(over: Partial<ListingSummary> & { name: string }): ListingSumma
 }
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/"]}>
-      <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/listings/new" element={<p>new-listing page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/", {
+    "/": <DashboardPage />,
+    "/listings/new": <p>new-listing page</p>,
+  });
 }
 
 function card(label: string): HTMLElement {

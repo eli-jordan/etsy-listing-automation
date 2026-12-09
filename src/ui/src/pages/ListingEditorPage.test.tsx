@@ -16,6 +16,7 @@ import { AUTOSAVE_DEBOUNCE_MS } from "../hooks/writeLoop";
 import { controlledClock } from "../test/clock";
 import { type Deferred, deferred, must } from "../test/helpers";
 import { onPhone } from "../test/touch";
+import { renderAt } from "../test/router";
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -23,18 +24,14 @@ function NewTemplateProbe() {
   return <p>new listing template from {useLocation().search}</p>;
 }
 
-function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/listings" element={<p>listings page</p>} />
-        <Route path="/listings/new" element={<ListingEditorPage />} />
-        <Route path="/listings/:name" element={<ListingEditorPage />} />
-        <Route path="/listing-templates/new" element={<NewTemplateProbe />} />
-        <Route path="/batches/:id" element={<p>batch summary</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+function openAt(path: string) {
+  return renderAt(path, {
+    "/listings": <p>listings page</p>,
+    "/listings/new": <ListingEditorPage />,
+    "/listings/:name": <ListingEditorPage />,
+    "/listing-templates/new": <NewTemplateProbe />,
+    "/batches/:id": <p>batch summary</p>,
+  });
 }
 
 function listed(over: Partial<ListingDetail> = {}) {
@@ -44,7 +41,7 @@ function listed(over: Partial<ListingDetail> = {}) {
 /** `take-a-hike` with `over`, opened at `path` and loaded. */
 async function openListing(over: Partial<ListingDetail> = {}, path = "/listings/take-a-hike") {
   listed(over);
-  const view = renderAt(path);
+  const view = openAt(path);
   await screen.findByRole("heading", { name: "take-a-hike" });
   return view;
 }
@@ -275,7 +272,7 @@ describe("ListingEditorPage", () => {
 
   it("offers no actions before the listing exists", async () => {
     vi.spyOn(listingsApi, "getListingDraft").mockResolvedValue(detail({ name: "" }));
-    renderAt("/listings/new");
+    openAt("/listings/new");
 
     await screen.findByLabelText("Listing name");
     expect(screen.queryByRole("button", { name: "Create listing template" })).toBeNull();
@@ -431,7 +428,7 @@ describe("ListingEditorPage", () => {
     ],
   ])("summarises %s in the issues banner", async (_, issues, summary) => {
     listed({ issues });
-    renderAt("/listings/take-a-hike");
+    openAt("/listings/take-a-hike");
 
     expect(await screen.findByText(summary)).toBeInTheDocument();
     expect(screen.getByText(must(issues[0]).message)).toBeInTheDocument();
@@ -471,7 +468,7 @@ describe("ListingEditorPage", () => {
       ],
     });
     const patchSpy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail());
-    renderAt("/listings/take-a-hike");
+    openAt("/listings/take-a-hike");
 
     const remove = await screen.findByRole("button", {
       name: "Remove template_positions.old-scene",
@@ -493,7 +490,7 @@ describe("ListingEditorPage", () => {
        note beside the focused clip. It is not an editor-wide warning. */
     const audio = issue("info", "images", "sound is stripped", "Clip");
     listed({ issues: [issue("warn", "details", "no tags", "Tags"), audio] });
-    const first = renderAt("/listings/take-a-hike");
+    const first = openAt("/listings/take-a-hike");
 
     await screen.findByText("1 warning");
     expect(screen.queryByText("sound is stripped")).not.toBeInTheDocument();
@@ -533,7 +530,7 @@ describe("ListingEditorPage", () => {
   it("carries the design strip above the tabs, where both tabs can see it", async () => {
     designs("take-a-hike");
     listed();
-    renderAt("/listings/take-a-hike");
+    openAt("/listings/take-a-hike");
 
     expect(await screen.findByText("For all shirts")).toBeInTheDocument();
     expect(screen.getByText("Prints on every colour you sell")).toBeInTheDocument();
@@ -545,7 +542,7 @@ describe("ListingEditorPage", () => {
     designs("take-a-hike", "cosmic-cat");
     listed();
     const patchSpy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail(saved));
-    renderAt("/listings/take-a-hike");
+    openAt("/listings/take-a-hike");
     await screen.findByText("For all shirts");
     return { ...clock, patchSpy };
   }
@@ -727,7 +724,7 @@ describe("ListingEditorPage", () => {
       withSamples(3);
       const patch = patchAnswers({ kind: "stock", custom: SETUP });
       listed({ kind: "custom", design: {}, custom: SETUP });
-      const { container } = renderAt("/listings/take-a-hike");
+      const { container } = openAt("/listings/take-a-hike");
       expect(await screen.findByText("3 samples")).toBeInTheDocument();
 
       fireEvent.click(radio("One design file"));
@@ -750,7 +747,7 @@ describe("ListingEditorPage", () => {
       withSamples(0);
       const patch = patchAnswers({ kind: "stock" });
       listed({ kind: "custom", design: {}, custom: { ...SETUP, brief: "", questions: [] } });
-      renderAt("/listings/take-a-hike");
+      openAt("/listings/take-a-hike");
       expect(await screen.findByText("No samples yet")).toBeInTheDocument();
 
       fireEvent.click(radio("One design file"));
@@ -772,7 +769,7 @@ describe("ListingEditorPage", () => {
     const draft = vi
       .spyOn(listingsApi, "getListingDraft")
       .mockResolvedValue(detail({ name: "", kind: "custom", design: {} }));
-    renderAt("/listings/new?kind=custom");
+    openAt("/listings/new?kind=custom");
     await waitFor(() => expect(draft).toHaveBeenCalledWith("custom"));
   });
 
@@ -783,7 +780,7 @@ describe("ListingEditorPage", () => {
     listed();
     const { user, advance } = controlledClock();
     const patchSpy = vi.spyOn(listingsApi, "patchListing").mockResolvedValue(detail());
-    renderAt("/listings/take-a-hike");
+    openAt("/listings/take-a-hike");
     await screen.findByText("For all shirts");
 
     await user.click(
@@ -804,7 +801,7 @@ describe("ListingEditorPage", () => {
     garmentColours({ black: "dark", ivory: "light" });
     listed({ colors: ["ivory"], design: { "on-light": null, "on-dark": "designs/x.png" } });
     const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
-    const { container } = renderAt("/listings/take-a-hike");
+    const { container } = openAt("/listings/take-a-hike");
     const card = await colorPrintsCard(container);
 
     fireEvent.click(within(card).getByRole("button", { name: "Choose design for light shirts" }));
@@ -821,7 +818,7 @@ describe("ListingEditorPage", () => {
       colors: ["black", "moss"],
       design: { default: "designs/take-a-hike.png", moss: "designs/moss.png" },
     });
-    const { container } = renderAt("/listings/take-a-hike");
+    const { container } = openAt("/listings/take-a-hike");
     await screen.findByText(/Also printing their own design:/);
     fireEvent.click(screen.getByText("Listing Details"));
 
@@ -842,7 +839,7 @@ describe("ListingEditorPage", () => {
       .spyOn(listingsApi, "patchListing")
       .mockResolvedValue(detail({ colors: ["black", "moss"], design: saved }));
     const { user, advance } = controlledClock();
-    renderAt("/listings/take-a-hike");
+    openAt("/listings/take-a-hike");
 
     await user.click(
       await screen.findByRole("button", { name: "Select different design for Moss" }),
@@ -931,7 +928,7 @@ describe("ListingEditorPage at /listings/new", () => {
     vi.spyOn(listingsApi, "getListingDraft").mockResolvedValue(draft(design));
     designs("cosmic-cat");
     const clock = controlledClock();
-    renderAt("/listings/new");
+    openAt("/listings/new");
     await screen.findByLabelText("Listing name");
     return clock;
   }
@@ -1088,7 +1085,7 @@ describe("ListingEditorPage at /listings/new", () => {
 
   it("explains a draft that cannot be started at all", async () => {
     vi.spyOn(listingsApi, "getListingDraft").mockRejectedValue(new Error("nope"));
-    renderAt("/listings/new");
+    openAt("/listings/new");
 
     expect(await screen.findByText("could not start a new listing")).toBeInTheDocument();
   });
@@ -1175,7 +1172,7 @@ describe("ListingEditorPage's AI chain follows the representative artwork (PRD 6
       writes.push(write);
       return write.promise;
     });
-    renderAt("/listings/take-a-hike");
+    openAt("/listings/take-a-hike");
     await act_(user);
 
     // The debounce has run out, the one save it sent has landed with what it sent, and
@@ -1224,12 +1221,12 @@ describe("ListingEditorPage renaming", () => {
 
   it("stays on the tab it was on after a refresh", async () => {
     listed();
-    const first = renderAt("/listings/take-a-hike");
+    const first = openAt("/listings/take-a-hike");
     fireEvent.click(await screen.findByText("Listing Images"));
     expect(await screen.findByText("Add media")).toBeInTheDocument();
     first.unmount();
 
-    renderAt("/listings/take-a-hike");
+    openAt("/listings/take-a-hike");
 
     expect(await screen.findByText("Add media")).toBeInTheDocument();
   });
@@ -1238,11 +1235,11 @@ describe("ListingEditorPage renaming", () => {
     vi.spyOn(listingsApi, "getListing").mockImplementation((name) =>
       Promise.resolve(detail({ name })),
     );
-    const first = renderAt("/listings/take-a-hike");
+    const first = openAt("/listings/take-a-hike");
     fireEvent.click(await screen.findByText("Listing Images"));
     first.unmount();
 
-    renderAt("/listings/other-shirt");
+    openAt("/listings/other-shirt");
 
     await screen.findByRole("heading", { name: "other-shirt" });
     expect(screen.queryByText("Add media")).not.toBeInTheDocument();
