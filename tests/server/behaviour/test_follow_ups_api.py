@@ -485,20 +485,18 @@ def test_the_messages_take_their_text_from_common_copy_files(
     shown = client.get("/api/follow-ups/messages").json()
     [shipped] = [f for f in shown["files"] if f["ref"] == shown["templates"][0]["default_ref"]]
 
-    saved = client.put(
-        "/api/follow-ups/files",
-        json={"ref": shipped["ref"], "text": "On its way: {tracking_url}", "revision": "absent"},
+    files = "/api/message-files/follow-ups"
+    absent = {"If-Match": "absent"}
+    saved = client.patch(
+        files, json={"ref": shipped["ref"], "body": "On its way: {tracking_url}"}, headers=absent
     )
-    stale = client.put(
-        "/api/follow-ups/files",
-        json={"ref": shipped["ref"], "text": "Again", "revision": "absent"},
+    stale = client.patch(files, json={"ref": shipped["ref"], "body": "Again"}, headers=absent)
+    missing = client.patch(
+        files, json={"ref": "common-copy/follow_up_messages/gone.md", "body": "Hi"}, headers=absent
     )
-    missing = client.put(
-        "/api/follow-ups/files",
-        json={"ref": "common-copy/follow_up_messages/gone.md", "text": "Hi", "revision": "absent"},
-    )
-    made = client.post("/api/follow-ups/files", json={"kind": "shipped", "text": "Hi {oops}"})
-    created = client.post("/api/follow-ups/files", json={"kind": "shipped", "text": "Hi there"})
+    made = client.post(files, json={"kind": "shipped", "body": "Hi {oops}"})
+    wrong_kind = client.post(files, json={"kind": "proof", "body": "Hi"})
+    created = client.post(files, json={"kind": "shipped", "body": "Hi there"})
 
     assert shipped["ref"] == "common-copy/follow_up_messages/shipped.md"
     assert shipped["kinds"] == ["shipped"]
@@ -508,6 +506,7 @@ def test_the_messages_take_their_text_from_common_copy_files(
     assert stale.status_code == 412
     assert missing.status_code == 404
     assert made.status_code == 422
+    assert wrong_kind.status_code == 422
     assert created.json()["ref"] == "common-copy/follow_up_messages/shipped-2.md"
     refs = [f["ref"] for f in client.get("/api/follow-ups/messages").json()["files"]]
     assert "common-copy/follow_up_messages/shipped-2.md" in refs

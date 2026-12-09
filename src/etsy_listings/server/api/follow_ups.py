@@ -16,7 +16,6 @@ from etsy_listings.core.application import message_files
 from etsy_listings.core.application.follow_ups import actions
 from etsy_listings.core.application.follow_ups.messages import draft, preview
 from etsy_listings.core.application.follow_ups.templates import FOLLOW_UP_MESSAGES
-from etsy_listings.core.application.message_files import MessageFile
 from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.config.follow_ups import (
     FOLLOW_UP_KINDS,
@@ -27,6 +26,7 @@ from etsy_listings.core.config.follow_ups import (
 from etsy_listings.core.follow_ups.model import FollowUp, Reading
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.message_files import MessageFileBody, file_body
 from etsy_listings.server.api.message_previews import MessagePreview, message_preview
 from etsy_listings.server.api.order_page import OrderPage, order_page
 from etsy_listings.server.api.refusal_status import refusals
@@ -55,30 +55,6 @@ class FollowUpTemplate(BaseModel):
     default_text: str
 
 
-class FollowUpTemplateFile(BaseModel):
-    """A common-copy file a follow-up can take its text from."""
-
-    ref: str
-    title: str
-    summary: str | None
-    kinds: list[FollowUpKind]
-    """The follow-ups it serves."""
-    text: str
-    revision: str
-    """What a save names, so it never overwrites an edit made meanwhile."""
-
-
-class FileSave(BaseModel):
-    ref: str
-    text: str
-    revision: str
-
-
-class FileCreate(BaseModel):
-    kind: FollowUpKind
-    text: str
-
-
 class FollowUpPlaceholder(BaseModel):
     name: str
     label: str
@@ -93,7 +69,7 @@ class FollowUpMessages(BaseModel):
     the packaged defaults and the common-copy files the messages can use."""
 
     templates: list[FollowUpTemplate]
-    files: list[FollowUpTemplateFile]
+    files: list[MessageFileBody]
     """Every common-copy file that serves a follow-up; ``settings.yaml``'s
     ``follow_ups.<kind>.ref`` picks one per message."""
     placeholders: list[FollowUpPlaceholder]
@@ -112,7 +88,7 @@ def follow_up_messages(request: Request) -> FollowUpMessages:
             )
             for k in FOLLOW_UP_KINDS
         ],
-        files=[_file(f) for f in message_files.list_files(FOLLOW_UP_MESSAGES, workspace)],
+        files=[file_body(f) for f in message_files.list_files(FOLLOW_UP_MESSAGES, workspace)],
         placeholders=[
             FollowUpPlaceholder(name=n, label=label) for n, label in FOLLOW_UP_PLACEHOLDERS.items()
         ],
@@ -124,47 +100,6 @@ def preview_follow_up_message(request: Request, body: FollowUpPreviewBody) -> Me
     """``text`` filled for a sample order, signed as ``settings.yaml`` says, by the rule drafts
     use: a line whose placeholder is empty is left out."""
     return message_preview(preview(app_state.workspace(request), body.text))
-
-
-_FILE_REFUSALS: Final = {
-    404: "No such file",
-    412: "Changed on disk since it was read",
-    422: "Refused, with the reason",
-}
-
-
-@router.put("/files", responses=refusals(_FILE_REFUSALS))
-def save_follow_up_file(request: Request, body: FileSave) -> FollowUpTemplateFile:
-    """A follow-up file's text, its front matter kept."""
-    saved = message_files.save_file(
-        FOLLOW_UP_MESSAGES,
-        app_state.workspace(request),
-        body.ref,
-        body=body.text,
-        expected_revision=body.revision,
-    )
-    return _file(saved)
-
-
-@router.post("/files", responses=refusals({422: "Refused, with the reason"}))
-def create_follow_up_file(request: Request, body: FileCreate) -> FollowUpTemplateFile:
-    """A new common-copy file for the message, holding ``text``; choosing it is a settings
-    change."""
-    workspace = app_state.workspace(request)
-    return _file(
-        message_files.create_file(FOLLOW_UP_MESSAGES, workspace, body.kind, body=body.text)
-    )
-
-
-def _file(f: MessageFile[FollowUpKind]) -> FollowUpTemplateFile:
-    return FollowUpTemplateFile(
-        ref=f.ref,
-        title=f.document.title,
-        summary=f.document.summary,
-        kinds=list(f.kinds),
-        text=f.document.body,
-        revision=f.revision,
-    )
 
 
 @router.post("/{receipt}/sent", responses=refusals(_MISSING))
