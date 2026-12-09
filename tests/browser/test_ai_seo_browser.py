@@ -25,8 +25,8 @@ from __future__ import annotations
 import re
 import threading
 import time
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,7 +44,6 @@ from etsy_listings.core.ai.errors import (
 from etsy_listings.core.ai.models import Deadline, ProviderReadiness, RawProviderResult
 from etsy_listings.core.ai.prompt import CUSTOM_LISTING_NOTE
 from etsy_listings.core.ai.providers import AiProvider, FakeAiProvider
-from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
 from etsy_listings.core.orders.model import Version
 from etsy_listings.core.orders.samples import PROOFS_DIR, Sample
 from etsy_listings.core.workspace.layout import (
@@ -66,6 +65,7 @@ from tests.support.server import serve
 
 pytestmark = pytest.mark.browser
 
+LISTING_PATH = f"/listings/{LISTING}"
 DEFAULT_TIMEOUT_MS = 60_000
 """Same headroom as `conftest.py`'s own `DEFAULT_TIMEOUT_MS` -- every wait
 here sits behind the real render/orchestration pipeline, under `pytest --cov`."""
@@ -232,47 +232,56 @@ class _CancelAwareProvider:
         raise ProviderCancelledError(self.name)
 
 
-@contextmanager
-def _seo_server(
-    workspace_root: Path,
-    prerequisite_missing: Any,
-    *,
-    providers: list[AiProvider],
-    market: FakeEtsyMarketClient | None = None,
-) -> Iterator[str]:
+SeoApp = Callable[..., AbstractContextManager[Page]]
+"""Opens the app for one test: ``seo_app(providers, path=...)``."""
+
+
+@pytest.fixture
+def seo_app(browser_type: Any, workspace_root: Path, prerequisite_missing: Any) -> SeoApp:
     """The real app -- built SPA served by FastAPI, exactly as `etsy-listings
     ui` runs it -- over `create_app(seo_provider_factory=...,
     clients=...)`, so a test drives AI Mode's readiness and its
     AI runs against doubles instead of a real Codex or Claude CLI, and the
-    in-memory Etsy market (three comparable listings unless ``market`` says
-    otherwise) instead of Etsy."""
+    in-memory Etsy market (three comparable listings) instead of Etsy.
+
+    The page opens at ``path`` with relative URLs resolving against the
+    server. On the listing's own page it waits for the listing's heading."""
     if not FRONTEND_DIST.is_dir():
         prerequisite_missing(
             "src/ui/dist is absent -- run `npm run build` in src/ui to exercise the browser tests"
         )
 
-    workspace = Workspace.discover(root_override=workspace_root)
-    etsy_market = market if market is not None else seeded_market()
-    kwargs: dict[str, Any] = {
-        "seo_provider_factory": lambda _workspace, _ai: providers,
-        "clients": FakeClients(etsy_market=etsy_market).factories(),
-    }
-    app = create_app(workspace, **kwargs)
-    with serve(app, name="ai-seo server") as url:
-        yield url
+    @contextmanager
+    def open_app(providers: list[AiProvider], *, path: str = LISTING_PATH) -> Iterator[Page]:
+        workspace = Workspace.discover(root_override=workspace_root)
+        app = create_app(
+            workspace,
+            seo_provider_factory=lambda _workspace, _ai: providers,
+            clients=FakeClients(etsy_market=seeded_market()).factories(),
+        )
+        with serve(app, name="ai-seo server") as url:
+            context = browser_type.new_context(
+                base_url=url, viewport={"width": 1280, "height": 1000}
+            )
+            context.set_default_timeout(DEFAULT_TIMEOUT_MS)
+            context.set_default_navigation_timeout(DEFAULT_TIMEOUT_MS)
+            page = context.new_page()
+            page.goto(path)
+            if path == LISTING_PATH:
+                page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+            yield page
+            context.close()
+
+    return open_app
 
 
-@contextmanager
-def _seo_page(
-    browser_type: Any, base_url: str, path: str = f"/listings/{LISTING}"
-) -> Iterator[Page]:
-    context = browser_type.new_context(viewport={"width": 1280, "height": 1000})
-    context.set_default_timeout(DEFAULT_TIMEOUT_MS)
-    context.set_default_navigation_timeout(DEFAULT_TIMEOUT_MS)
-    page = context.new_page()
-    page.goto(f"{base_url}{path}")
-    yield page
-    context.close()
+def _until(page: Page, check: Callable[[], object], failure: str, *, tries: int = 100) -> None:
+    """Polls ``check`` every 100ms until it holds; a write lands asynchronously."""
+    for _ in range(tries):
+        if check():
+            return
+        page.wait_for_timeout(100)
+    raise AssertionError(failure)
 
 
 def _open_details_tab(page: Page) -> None:
@@ -293,7 +302,7 @@ def _open_details_tab(page: Page) -> None:
 
 
 def test_full_workflow_independent_title_tags_and_lead_acceptance(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     _seed_prompt(workspace_root)
     provider = _ready_provider(
@@ -307,11 +316,7 @@ def test_full_workflow_independent_title_tags_and_lead_acceptance(
         ]
     )
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         ai_mode = page.get_by_role("button", name="AI Mode")
         ai_mode.wait_for(state="visible")
@@ -385,16 +390,16 @@ def _assert_autosaved(page, workspace_root: Path) -> None:
     # -- Every accepted value went through ordinary autosave: reload
     # and confirm it is really on disk, not only in React state --
     page.wait_for_timeout(500)  # autosave's own debounce
-    for _ in range(50):
-        written = _listing_yaml(workspace_root)
-        if (
-            written["etsy"]["title"] == "Retro Sunset Hike Tee"
-            and len(written["etsy"]["tags"]) == 13
-        ):
-            break
-        page.wait_for_timeout(100)
-    else:
-        raise AssertionError(f"autosave never wrote the accepted values: {written}")
+    _until(
+        page,
+        lambda: (
+            _listing_yaml(workspace_root)["etsy"]["title"] == "Retro Sunset Hike Tee"
+            and len(_listing_yaml(workspace_root)["etsy"]["tags"]) == 13
+        ),
+        "autosave never wrote the accepted values",
+        tries=50,
+    )
+    written = _listing_yaml(workspace_root)
     assert written["etsy"]["title"] == "Retro Sunset Hike Tee"
     assert sorted(written["etsy"]["tags"]) == sorted(f"tag{i}" for i in range(13))
     assert written["etsy"]["description"]["lead"] == ""  # rejected, untouched
@@ -408,17 +413,13 @@ def _assert_autosaved(page, workspace_root: Path) -> None:
 
 
 def test_editing_an_empty_brief_enables_ai_mode_after_autosave(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     _seed_prompt(workspace_root)
     edit_listing(workspace_root, brief="")
     provider = _ready_provider()
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         ai_mode = page.get_by_role("button", name="AI Mode")
         assert ai_mode.is_disabled()
@@ -439,15 +440,14 @@ def test_editing_an_empty_brief_enables_ai_mode_after_autosave(
         brief.fill("A retro sunset tee that says TAKE A HIKE.")
         page.locator("#details-title").click()  # blur and flush the brief
 
-        for _ in range(100):
-            if (
+        _until(
+            page,
+            lambda: (
                 _listing_yaml(workspace_root)["brief"]
                 == "A retro sunset tee that says TAKE A HIKE."
-            ):
-                break
-            page.wait_for_timeout(100)
-        else:
-            raise AssertionError("brief edit never reached listing.yaml")
+            ),
+            "brief edit never reached listing.yaml",
+        )
 
         # The first readiness request may have raced the write and seen the
         # old empty brief; the saved response must trigger another check.
@@ -465,7 +465,7 @@ def test_editing_an_empty_brief_enables_ai_mode_after_autosave(
 
 
 def test_ai_mode_drafts_an_empty_brief_and_a_failed_draft_can_be_retried(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """An empty brief does not disable the button. The click drafts one, and
     a draft that fails can be started again from the same button."""
@@ -475,11 +475,7 @@ def test_ai_mode_drafts_an_empty_brief_and_a_failed_draft_can_be_retried(
     provider = _ready_provider()
     provider.failures["brief"] = ProviderGenerationError("codex", 1, "not valid json")
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         ai_mode = page.get_by_role("button", name="AI Mode")
         page.wait_for_function("document.querySelector('.seo-ai-mode')?.disabled === false")
@@ -506,7 +502,7 @@ def test_ai_mode_drafts_an_empty_brief_and_a_failed_draft_can_be_retried(
 
 
 def test_ai_mode_is_disabled_when_no_provider_is_ready(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     _seed_prompt(workspace_root)
     providers: list[AiProvider] = [
@@ -514,15 +510,11 @@ def test_ai_mode_is_disabled_when_no_provider_is_ready(
         _unready_provider("claude", "claude was not found on PATH"),
     ]
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=providers) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app(providers) as page:
         _open_details_tab(page)
 
         # The readiness endpoint explains why the visible control is disabled.
-        readiness = page.request.get(f"{base_url}/api/listings/{LISTING}/ai-seo/readiness")
+        readiness = page.request.get(f"/api/listings/{LISTING}/ai-seo/readiness")
         body = readiness.json()
         assert body["ready"] is False
         assert "codex is not authenticated" in body["reason"]
@@ -534,20 +526,14 @@ def test_ai_mode_is_disabled_when_no_provider_is_ready(
         assert "no AI provider is ready" in page.get_by_role("tooltip").inner_text()
 
 
-def test_ai_mode_is_disabled_without_prompts_seo_md(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
-) -> None:
+def test_ai_mode_is_disabled_without_prompts_seo_md(seo_app: SeoApp, workspace_root: Path) -> None:
     # Deliberately no `_seed_prompt` call -- `prompts/` does not even exist.
     provider = FakeAiProvider(name="codex", ready=ProviderReadiness(ready=True))
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
 
-        readiness = page.request.get(f"{base_url}/api/listings/{LISTING}/ai-seo/readiness")
+        readiness = page.request.get(f"/api/listings/{LISTING}/ai-seo/readiness")
         body = readiness.json()
         assert body["ready"] is False
         assert "seo.md" in body["reason"]
@@ -568,7 +554,7 @@ def test_ai_mode_is_disabled_without_prompts_seo_md(
 
 
 def test_a_changed_input_marks_the_proposal_out_of_date_and_it_stays_usable(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     provider = _ready_provider(
         responses=[
@@ -585,11 +571,7 @@ def test_a_changed_input_marks_the_proposal_out_of_date_and_it_stays_usable(
     )
     _seed_prompt(workspace_root)
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         ai_mode = page.get_by_role("button", name="AI Mode")
         ai_mode.wait_for(state="visible")
@@ -667,17 +649,13 @@ def test_a_changed_input_marks_the_proposal_out_of_date_and_it_stays_usable(
 
 
 def test_cancel_during_generation_retains_no_proposal_and_frees_the_listing(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     _seed_prompt(workspace_root)
     provider = _CancelAwareProvider()
     providers: list[AiProvider] = [provider]
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=providers) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app(providers) as page:
         _open_details_tab(page)
         ai_mode = page.get_by_role("button", name="AI Mode")
         ai_mode.wait_for(state="visible")
@@ -727,17 +705,13 @@ def test_cancel_during_generation_retains_no_proposal_and_frees_the_listing(
 
 
 def test_malformed_output_is_repaired_once_then_try_again_recovers(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     _seed_prompt(workspace_root)
     provider = _ready_provider(responses=["not json at all", '{"still": "not a proposal"}'])
     providers: list[AiProvider] = [provider]
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=providers) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app(providers) as page:
         _open_details_tab(page)
         ai_mode = page.get_by_role("button", name="AI Mode")
         ai_mode.wait_for(state="visible")
@@ -783,17 +757,13 @@ def _cached_proposal(page: Page) -> dict[str, Any]:
 
 
 def test_generate_then_reload_and_the_suggestions_are_still_waiting(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     _seed_prompt(workspace_root)
     persisted_titles = ["Persisted Title One", "Persisted Title Two", "Persisted Title Three"]
     provider = _ready_provider(responses=[_valid_json(titles=persisted_titles)])
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         page.get_by_role("button", name="AI Mode").click()
         title_drawer = page.get_by_role("region", name="title AI suggestions")
@@ -805,12 +775,12 @@ def test_generate_then_reload_and_the_suggestions_are_still_waiting(
             "button", name="Reject all"
         ).click()
         expect(page.get_by_role("region", name="description lead AI suggestions")).to_have_count(0)
-        for _ in range(50):
-            if _cached_proposal(page)["resolution"]["lead"] == "dismissed":
-                break
-            page.wait_for_timeout(100)
-        else:
-            raise AssertionError("the dismissal never reached the server")
+        _until(
+            page,
+            lambda: _cached_proposal(page)["resolution"]["lead"] == "dismissed",
+            "the dismissal never reached the server",
+            tries=50,
+        )
 
         # -- An ordinary refresh restores the open drawers in place, with no
         # second run, and the dismissed one stays closed even though the
@@ -865,7 +835,7 @@ def _saved_description(workspace_root: Path) -> Any:
 
 
 def test_choosing_common_copy_saves_its_ref_and_previews_the_literal_description(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     _write_common_copy(workspace_root)
     edit_listing(
@@ -878,13 +848,7 @@ def test_choosing_common_copy_saves_its_ref_and_previews_the_literal_description
         },
     )
 
-    with (
-        _seo_server(
-            workspace_root, prerequisite_missing, providers=[_ready_provider()]
-        ) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([_ready_provider()]) as page:
         _open_details_tab(page)
 
         page.locator("#details-description-source").click()
@@ -897,13 +861,14 @@ def test_choosing_common_copy_saves_its_ref_and_previews_the_literal_description
         expect(preview).to_contain_text("Machine wash cold", timeout=DEFAULT_TIMEOUT_MS)
         assert preview.inner_text() == _EXPECTED_PREVIEW
 
-        for _ in range(100):
-            saved = _saved_description(workspace_root)
-            if saved["ref"] == "common-copy/comfort-colors.md" and saved["lead"] == _LEAD:
-                break
-            page.wait_for_timeout(100)
-        else:
-            raise AssertionError(f"never saved: {_saved_description(workspace_root)!r}")
+        _until(
+            page,
+            lambda: (
+                _saved_description(workspace_root)["ref"] == "common-copy/comfort-colors.md"
+                and _saved_description(workspace_root)["lead"] == _LEAD
+            ),
+            "the common copy was never saved",
+        )
 
 
 # ===========================================================================
@@ -928,6 +893,16 @@ def _seed_brief_prompt(workspace_root: Path) -> Path:
 
 
 _DRAFTED_BRIEF = DRAFTED_BRIEF
+
+
+def _drafted(workspace_root: Path, name: str = LISTING) -> Callable[[], bool]:
+    """Whether the run's drafted brief has reached the listing's file yet."""
+    document = workspace_root / "listings" / name / "listing.yaml"
+    return lambda: (
+        document.is_file() and _listing_yaml(workspace_root, name).get("brief") == _DRAFTED_BRIEF
+    )
+
+
 """What :class:`ChainProvider` drafts."""
 
 
@@ -940,7 +915,7 @@ def _pick_another_design(page: Page, name: str) -> None:
 
 
 def test_attaching_a_design_drafts_a_brief_and_leaves_suggestions_waiting(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """The whole chain, from the Variants tab, without the seller asking for
     any of it (`docs/features/ai-seo-20260922/interactions.md` section 1a)."""
@@ -950,10 +925,7 @@ def test_attaching_a_design_drafts_a_brief_and_leaves_suggestions_waiting(
     write_design(workspace_root, (4000, 4000), name="second-design")
     provider = _ready_provider()
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
+    with seo_app([provider]) as page:
         # The seller is on Variants -- the editor's own default tab -- when
         # they attach the design. Nothing about this flow requires them to
         # visit Listing Details first, which is the point of it.
@@ -962,12 +934,12 @@ def test_attaching_a_design_drafts_a_brief_and_leaves_suggestions_waiting(
 
         # The run writes the drafted brief into the file itself, only
         # because the field was still empty.
-        for _ in range(200):
-            if _listing_yaml(workspace_root).get("brief") == _DRAFTED_BRIEF:
-                break
-            page.wait_for_timeout(100)
-        else:  # pragma: no cover - only on a pathologically slow machine
-            raise AssertionError("the drafted brief never reached listing.yaml")
+        _until(
+            page,
+            _drafted(workspace_root),
+            "the drafted brief never reached listing.yaml",
+            tries=200,
+        )
 
         # ... and the proposal follows in the same run, so the drawers are
         # already open the first time Listing Details is opened, with the
@@ -981,7 +953,7 @@ def test_attaching_a_design_drafts_a_brief_and_leaves_suggestions_waiting(
 
 
 def test_a_design_attached_to_a_listing_with_a_brief_changes_nothing(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """A brief the seller wrote is the authority on the design. Attaching a
     new design must not redraft it, and must not start a run."""
@@ -991,10 +963,7 @@ def test_a_design_attached_to_a_listing_with_a_brief_changes_nothing(
     write_design(workspace_root, (4000, 4000), name="second-design")
     provider = _ready_provider()
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
+    with seo_app([provider]) as page:
         page.locator(".design-row__name").first.wait_for(state="visible")
         _pick_another_design(page, "second-design")
 
@@ -1005,9 +974,9 @@ def test_a_design_attached_to_a_listing_with_a_brief_changes_nothing(
         assert provider.calls == []
 
 
-def _listing_thumbnail(page: Page, base_url: str) -> str:
+def _listing_thumbnail(page: Page) -> str:
     """The listings table's picture for the fixture listing, once decoded."""
-    page.goto(f"{base_url}/listings")
+    page.goto("/listings")
     row = page.locator("tr", has=page.get_by_role("button", name=LISTING, exact=True))
     thumb = row.locator("img.listing-thumb")
     thumb.wait_for(state="visible")
@@ -1018,15 +987,15 @@ def _listing_thumbnail(page: Page, base_url: str) -> str:
 
 
 def _wait_for_design(workspace_root: Path, page: Page, expected: object) -> None:
-    for _ in range(100):
-        if _listing_yaml(workspace_root).get("design") == expected:
-            return
-        page.wait_for_timeout(100)
-    raise AssertionError(f"design never reached {expected}")
+    _until(
+        page,
+        lambda: _listing_yaml(workspace_root).get("design") == expected,
+        f"design never reached {expected}",
+    )
 
 
 def test_only_the_representative_artwork_shows_in_the_table_and_starts_ai(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """Acceptance 8 (spec, *Representative artwork*): the listings table shows
     the first non-null of ``default``, ``on-light``, ``on-dark``; changing the
@@ -1041,13 +1010,10 @@ def test_only_the_representative_artwork_shows_in_the_table_and_starts_ai(
     edit_listing(workspace_root, brief="", design=pair)
     provider = _ready_provider()
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url, path="/listings") as page,
-    ):
-        assert "/listing-designs/a-light/thumbnail" in _listing_thumbnail(page, base_url)
+    with seo_app([provider], path="/listings") as page:
+        assert "/listing-designs/a-light/thumbnail" in _listing_thumbnail(page)
 
-        page.goto(f"{base_url}/listings/{LISTING}")
+        page.goto(LISTING_PATH)
         page.get_by_role("heading", name=LISTING).wait_for(state="visible")
 
         # The alternate slot: print treatment, not a new listing concept.
@@ -1071,22 +1037,22 @@ def test_only_the_representative_artwork_shows_in_the_table_and_starts_ai(
         # brief from the new file, and the proposal follows.
         page.get_by_role("button", name="Change design for light shirts").click()
         page.locator(".add-panel").get_by_role("button", name=re.compile(r"^b-light ")).click()
-        for _ in range(300):
-            if _listing_yaml(workspace_root).get("brief") == _DRAFTED_BRIEF:
-                break
-            page.wait_for_timeout(100)
-        else:  # pragma: no cover - only on a pathologically slow machine
-            raise AssertionError("the drafted brief never reached listing.yaml")
+        _until(
+            page,
+            _drafted(workspace_root),
+            "the drafted brief never reached listing.yaml",
+            tries=300,
+        )
         _open_details_tab(page)
         page.locator(".seo-choice-list").first.wait_for(state="visible")
         assert provider.calls == ["brief", "queries", "seo"]
         assert {task.design_image.name for task in provider.tasks} == {"b-light.png"}
 
-        assert "/listing-designs/b-light/thumbnail" in _listing_thumbnail(page, base_url)
+        assert "/listing-designs/b-light/thumbnail" in _listing_thumbnail(page)
 
 
 def test_a_workspace_without_the_brief_prompt_says_so_and_stops(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """A workspace that predates this feature. AI Mode by hand still works;
     only the automatic draft is unavailable: the run is refused, the Details
@@ -1096,10 +1062,7 @@ def test_a_workspace_without_the_brief_prompt_says_so_and_stops(
     write_design(workspace_root, (4000, 4000), name="second-design")
     provider = _ready_provider()
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
+    with seo_app([provider]) as page:
         page.locator(".design-row__name").first.wait_for(state="visible")
         _pick_another_design(page, "second-design")
 
@@ -1114,7 +1077,7 @@ def test_a_workspace_without_the_brief_prompt_says_so_and_stops(
 
 
 def test_the_create_flow_drafts_once_the_picked_design_is_saved(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """Create a listing and pick a design: that is the whole gesture.
 
@@ -1134,10 +1097,7 @@ def test_the_create_flow_drafts_once_the_picked_design_is_saved(
     (workspace_root / "listings" / LISTING / "listing.yaml").unlink()
     provider = _ready_provider()
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url, path="/listings/new") as page,
-    ):
+    with seo_app([provider], path="/listings/new") as page:
         page.get_by_label("Garment profile").wait_for(state="visible")
         page.get_by_label("Garment profile").select_option("comfort-colors-1717")
         assert provider.calls == []
@@ -1153,16 +1113,12 @@ def test_the_create_flow_drafts_once_the_picked_design_is_saved(
 
         # The drafted brief is in the file, and the proposal followed --
         # neither of which survives a remount, which is the point.
-        for _ in range(300):
-            document = workspace_root / "listings" / "second-design" / "listing.yaml"
-            if (
-                document.is_file()
-                and _listing_yaml(workspace_root, "second-design").get("brief") == _DRAFTED_BRIEF
-            ):
-                break
-            page.wait_for_timeout(100)
-        else:  # pragma: no cover - only on a pathologically slow machine
-            raise AssertionError("the drafted brief never reached the named listing")
+        _until(
+            page,
+            _drafted(workspace_root, "second-design"),
+            "the drafted brief never reached the named listing",
+            tries=300,
+        )
 
         page.locator(".tabs .seg-opt", has_text="Listing Details").click()
         page.locator(".seo-choice-list").first.wait_for(state="visible")
@@ -1170,7 +1126,7 @@ def test_the_create_flow_drafts_once_the_picked_design_is_saved(
 
 
 def test_a_reload_after_naming_shows_the_file_not_the_named_draft(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """Naming a draft hands the freshly written listing to the new route in
     the navigation's state, and a reload keeps that state. Found against a
@@ -1181,21 +1137,15 @@ def test_a_reload_after_naming_shows_the_file_not_the_named_draft(
     write_design(workspace_root, (4000, 4000), name="second-design")
     (workspace_root / "listings" / LISTING / "listing.yaml").unlink()
 
-    with (
-        _seo_server(
-            workspace_root, prerequisite_missing, providers=[_ready_provider()]
-        ) as base_url,
-        _seo_page(browser_type, base_url, path="/listings/new") as page,
-    ):
+    with seo_app([_ready_provider()], path="/listings/new") as page:
         _pick_another_design(page, "second-design")
         page.wait_for_url("**/listings/second-design")
         page.get_by_label("Garment profile").select_option("comfort-colors-1717")
-        for _ in range(100):
-            if _listing_yaml(workspace_root, "second-design").get("garment_profile"):
-                break
-            page.wait_for_timeout(100)
-        else:  # pragma: no cover - only on a pathologically slow machine
-            raise AssertionError("the garment profile never reached listing.yaml")
+        _until(
+            page,
+            lambda: _listing_yaml(workspace_root, "second-design").get("garment_profile"),
+            "the garment profile never reached listing.yaml",
+        )
 
         page.reload()
 
@@ -1205,7 +1155,7 @@ def test_a_reload_after_naming_shows_the_file_not_the_named_draft(
 
 
 def test_the_page_head_names_the_brief_step_while_it_runs(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """**Drafting brief…** beside the autosave line, on the Variants tab,
     which is where the seller is when they attach a design.
@@ -1218,10 +1168,7 @@ def test_the_page_head_names_the_brief_step_while_it_runs(
     provider = _ready_provider()
     held = provider.gate("brief")
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
+    with seo_app([provider]) as page:
         page.locator(".design-row__name").first.wait_for(state="visible")
         _pick_another_design(page, "second-design")
 
@@ -1247,7 +1194,7 @@ def test_the_page_head_names_the_brief_step_while_it_runs(
 
 
 def test_nothing_below_the_head_moves_when_the_indicator_comes_and_goes(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """The workflow indicator stays 4 seconds after the suggestions arrive,
     which is when the seller is clicking them. If its arrival or its fade
@@ -1257,11 +1204,7 @@ def test_nothing_below_the_head_moves_when_the_indicator_comes_and_goes(
     provider = _ready_provider()
     held = provider.gate("seo")
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         tabs = page.locator(".tabs")
 
@@ -1294,9 +1237,7 @@ def test_nothing_below_the_head_moves_when_the_indicator_comes_and_goes(
         assert tabs_top() == resting
 
 
-def test_a_reload_mid_run_shows_the_same_run_again(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
-) -> None:
+def test_a_reload_mid_run_shows_the_same_run_again(seo_app: SeoApp, workspace_root: Path) -> None:
     """Leaving or reloading never cancels a run (features/market-seo-20260924/spec.md, *AI runs*):
     the editor reattaches, the events replay, and the page head, the busy
     button, *Generating for…* and Cancel come back as they were -- then the
@@ -1305,11 +1246,7 @@ def test_a_reload_mid_run_shows_the_same_run_again(
     provider = _ready_provider()
     held = provider.gate("seo")
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         page.get_by_role("button", name="AI Mode").click()
         page.get_by_text("Generating for", exact=False).wait_for(state="visible")
@@ -1339,7 +1276,7 @@ def _market_panel(page: Page) -> Any:
 
 
 def test_a_saved_search_shows_beside_the_fields_and_after_a_reload(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     """The panel reads the snapshot on mount (``GET …/market``), so the last
     search is there again after a reload. It sits right of the fields on a
@@ -1347,10 +1284,7 @@ def test_a_saved_search_shows_beside_the_fields_and_after_a_reload(
     _seed_prompt(workspace_root)
     seed_snapshot(workspace_root, scored=12)
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[_ready_provider()]) as base,
-        _seo_page(browser_type, base) as page,
-    ):
+    with seo_app([_ready_provider()]) as page:
         _open_details_tab(page)
         panel = _market_panel(page)
         panel.wait_for(state="visible")
@@ -1376,9 +1310,7 @@ def test_a_saved_search_shows_beside_the_fields_and_after_a_reload(
         assert below["y"] >= fields["y"] + fields["height"]
 
 
-def test_a_run_fills_the_panel_as_it_researches(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
-) -> None:
+def test_a_run_fills_the_panel_as_it_researches(seo_app: SeoApp, workspace_root: Path) -> None:
     """No panel before the first search; *Searching Etsy for…* while the run
     searches; then what it found, from the run's own ``market`` event."""
     _seed_prompt(workspace_root)
@@ -1387,10 +1319,7 @@ def test_a_run_fills_the_panel_as_it_researches(
     )
     held = provider.gate("seo")
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base,
-        _seo_page(browser_type, base) as page,
-    ):
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         page.get_by_role("button", name="AI Mode").wait_for(state="visible")
         assert _market_panel(page).count() == 0
@@ -1433,7 +1362,7 @@ def _add_sample_proof(workspace_root: Path) -> Path:
 
 
 def test_a_custom_listing_runs_ai_mode_from_its_newest_sample_proof(
-    browser_type: Any, workspace_root: Path, prerequisite_missing: Any
+    seo_app: SeoApp, workspace_root: Path
 ) -> None:
     _seed_prompt(workspace_root)
     edit_listing(
@@ -1449,11 +1378,7 @@ def test_a_custom_listing_runs_ai_mode_from_its_newest_sample_proof(
     )
     provider = _ready_provider()
 
-    with (
-        _seo_server(workspace_root, prerequisite_missing, providers=[provider]) as base_url,
-        _seo_page(browser_type, base_url) as page,
-    ):
-        page.get_by_role("heading", name=LISTING).wait_for(state="visible")
+    with seo_app([provider]) as page:
         _open_details_tab(page)
         ai_mode = page.get_by_role("button", name="AI Mode")
         missing = page.locator(".is-missing", has_text="A sample or style reference")
