@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../../src/api/listingMessages";
+import * as files from "../../../src/api/messageFiles";
 import { fakeListingMessages as fake } from "./_fakeApi";
 import { ListingPrototype } from "./_Prototype";
 
@@ -26,10 +27,10 @@ beforeEach(() => {
   vi.spyOn(api, "previewMessage").mockImplementation(async (_l, _k, text, sample) =>
     fake.preview(text, sample),
   );
-  vi.spyOn(api, "saveMessageFile").mockImplementation(async (_l, f, body) =>
+  vi.spyOn(files, "saveMessageFile").mockImplementation(async (_family, f, body) =>
     fake.write("files/save", { ref: f.ref, body }),
   );
-  vi.spyOn(api, "createMessageFile").mockImplementation(async (_l, kind, body) =>
+  vi.spyOn(files, "createMessageFile").mockImplementation(async (_family, kind, body) =>
     fake.write("files", { kind, body }),
   );
 });

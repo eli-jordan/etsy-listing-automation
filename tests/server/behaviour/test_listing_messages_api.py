@@ -17,6 +17,7 @@ from etsy_listings.server.api.app import create_app
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 
 BASE = f"/api/listings/{FIXTURE_LISTING}/buyer-messages"
+FILES = f"/api/message-files/buyer-messages?listing={FIXTURE_LISTING}"
 PROOF = "common-copy/buyer_messages/default-proof.md"
 QUESTIONS = [
     {"id": "photo", "type": "photo", "label": "Photo of your pet", "fills": "subject"},
@@ -90,15 +91,11 @@ def test_previews_with_placeholder_names_without_samples(client: TestClient) -> 
 
 
 def test_saves_a_file_and_refuses_a_stale_revision(client: TestClient) -> None:
-    created = client.post(f"{BASE}/files", json={"kind": "proof", "body": "Hi"}).json()
-    ref, revision = created["ref"], created["revision"]
+    created = client.post(FILES, json={"kind": "proof", "body": "Hi"}).json()
+    ref, revision = created["ref"], {"If-Match": created["revision"]}
 
-    saved = client.post(
-        f"{BASE}/files/save", json={"ref": ref, "revision": revision, "body": "Hi {name}"}
-    )
-    stale = client.post(
-        f"{BASE}/files/save", json={"ref": ref, "revision": revision, "body": "Again"}
-    )
+    saved = client.patch(FILES, json={"ref": ref, "body": "Hi {name}"}, headers=revision)
+    stale = client.patch(FILES, json={"ref": ref, "body": "Again"}, headers=revision)
 
     assert saved.status_code == 200
     assert saved.json()["body"] == "Hi {name}"
@@ -107,7 +104,7 @@ def test_saves_a_file_and_refuses_a_stale_revision(client: TestClient) -> None:
 
 
 def test_creates_a_file(client: TestClient) -> None:
-    response = client.post(f"{BASE}/files", json={"kind": "reminder", "body": "Nudge {name}"})
+    response = client.post(FILES, json={"kind": "reminder", "body": "Nudge {name}"})
 
     assert response.status_code == 200
     assert response.json()["ref"] == "common-copy/buyer_messages/reminder-2.md"
@@ -123,9 +120,14 @@ def test_counts_other_listings_on_a_write(client: TestClient, workspace_root: Pa
 
     reminder = "common-copy/buyer_messages/default-reminder.md"
 
-    response = client.post(f"{BASE}/files", json={"kind": "reminder", "body": "Nudge"})
+    response = client.post(FILES, json={"kind": "reminder", "body": "Nudge"})
 
     # The copy writes its own proof and uses the shop-default reminder, not the new file.
     assert response.json()["used_by_others"] == 0
     assert _file(client, reminder)["used_by_others"] == 1
     assert _file(client, PROOF)["used_by_others"] == 0
+
+
+def test_an_unknown_listing_is_404(client: TestClient) -> None:
+    unknown = "/api/message-files/buyer-messages?listing=nope"
+    assert client.post(unknown, json={"kind": "proof", "body": "Hi"}).status_code == 404
