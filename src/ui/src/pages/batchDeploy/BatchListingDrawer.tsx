@@ -347,7 +347,7 @@ export function BatchListingDrawer({
   return (
     <dialog
       ref={dialogRef}
-      className={`batch-drawer-dialog${entered ? " batch-drawer-dialog--entered" : ""}`}
+      className="batch-drawer-dialog w-full h-full max-w-none max-h-none m-0 p-0 [border:0] [background:transparent] text-text overflow-hidden backdrop:[background:transparent]"
       aria-modal="true"
       aria-labelledby={titleId}
       aria-hidden={!open}
@@ -360,7 +360,7 @@ export function BatchListingDrawer({
     >
       <div
         ref={panelRef}
-        className={`batch-drawer-panel${expanded ? " batch-drawer-panel--expanded" : ""}${dragging ? " batch-drawer-panel--dragging" : ""}`}
+        className={`batch-drawer-panel absolute right-0 bottom-0 left-[var(--shell-sidebar-width)] flex flex-col [border-top:1px_solid_var(--color-divider)] rounded-t-md bg-bg [box-shadow:var(--shadow-lg)] [@media(max-width:1000px)]:left-0 phone:rounded-t-[18px] motion-reduce:[transition:none] motion-reduce:[&_.dv-spinner]:[animation:none] ${expanded ? "batch-drawer-panel--expanded h-[min(92vh,calc(100vh-var(--space-4)))]" : "h-[min(74vh,calc(100vh-var(--space-8)))]"} ${entered ? "[transform:translateY(0)]" : ""} ${dragging ? "[transition:none]" : ""}`}
         style={drawerHeight === null ? undefined : { height: `${drawerHeight}px` }}
         onClick={(event) => event.stopPropagation()}
       >
@@ -376,7 +376,7 @@ export function BatchListingDrawer({
         </header>
         <button
           type="button"
-          className="batch-drawer__handle"
+          className="batch-drawer__handle group/handle absolute top-0 left-1/2 grid place-items-center w-8 h-6 mt-2 mx-0 mb-0 p-0 [border:0] [background:transparent] cursor-ns-resize touch-none [transform:translateX(-50%)] phone:w-full phone:h-[22px] phone:m-0"
           aria-label={expanded ? "Collapse drawer" : "Expand drawer"}
           aria-expanded={expanded}
           aria-controls={`${titleId}-panel`}
@@ -386,7 +386,10 @@ export function BatchListingDrawer({
           onPointerUp={handleHandlePointerEnd}
           onPointerCancel={handleHandlePointerEnd}
         >
-          <span aria-hidden="true" />
+          <span
+            className="block w-8 h-1 rounded-pill bg-neutral-400 [transition:background-color_0.12s_ease] group-hover/handle:bg-text group-focus-visible/handle:bg-text phone:w-[40px] phone:h-[5px] phone:bg-ink-22"
+            aria-hidden="true"
+          />
         </button>
         <div
           id={`${titleId}-panel`}

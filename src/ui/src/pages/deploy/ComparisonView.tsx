@@ -444,7 +444,7 @@ function ColumnHeads({ sides, idLabel }: { sides: Side[]; idLabel: string }) {
     <div className="dv-row dv-row--head">
       {sides.map((side) => (
         <div key={side} className="dv-cell">
-          <div className="dv-col__head flex flex-wrap items-baseline justify-between gap-[8px] [&_h3]:m-0 [&_h3]:text-base">
+          <div className="dv-col__head flex flex-wrap items-baseline justify-between gap-[8px] [&_h3]:m-0 [&_h3]:text-base phone:grid phone:gap-[2px] phone:[&_.eyebrow]:[overflow-wrap:anywhere]">
             <h3>{side === "after" ? "After apply" : "On Etsy now"}</h3>
             <span className="eyebrow">{side === "after" ? "from this plan" : idLabel}</span>
           </div>
