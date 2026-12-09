@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import type { StagingDetail, StagingRow } from "../api/batches";
 import { StagingPage } from "./StagingPage";
+import { renderAt } from "../test/router";
 
 function row(over: Partial<StagingRow> & { id: string }): StagingRow {
   return {
@@ -63,16 +63,12 @@ const TAKEN = row({
 });
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/batches/staging/s1"]}>
-      <Routes>
-        <Route path="/batches/staging/:id" element={<StagingPage />} />
-        <Route path="/batches" element={<p>batches page</p>} />
-        <Route path="/batches/new" element={<p>new batch page</p>} />
-        <Route path="/batches/:id" element={<p>summary page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/batches/staging/s1", {
+    "/batches/staging/:id": <StagingPage />,
+    "/batches": <p>batches page</p>,
+    "/batches/new": <p>new batch page</p>,
+    "/batches/:id": <p>summary page</p>,
+  });
 }
 
 afterEach(() => vi.restoreAllMocks());

@@ -5,34 +5,15 @@ import * as followUpsApi from "../../api/followUps";
 import type { FollowUpMessages, FollowUpPreview } from "../../api/followUps";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { CUSTOM_DESIGNS_FIELDS, FOLLOW_UPS } from "../../test/customDesigns";
+import { FOLLOW_UPS } from "../../test/customDesigns";
+import { serveSettings, workspaceSettings } from "../../test/settings";
 import { MessagesTab } from "./MessagesTab";
 
 // The Orders page's Follow-up messages tab, laid out as a custom listing's Buyer messages tab:
 // the three messages in order on the left, the one picked on the right in Preview or Edit.
 
-const WEIGHTS = {
-  reviews: 30,
-  favourites_per_day: 30,
-  search_rank: 20,
-  views_per_day: 10,
-  shop_sales: 5,
-  shop_rating: 5,
-};
-
 function settings(followUps: Partial<WorkspaceSettings["follow_ups"]> = {}): WorkspaceSettings {
-  return {
-    revision: "s1",
-    template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-    concurrency: 1,
-    providers: [{ name: "codex", enabled: true }],
-    weights: WEIGHTS,
-    default_weights: WEIGHTS,
-    step_limit_minutes: 5,
-    run_limit_minutes: 20,
-    ...CUSTOM_DESIGNS_FIELDS,
-    follow_ups: { ...FOLLOW_UPS, signature: "Eli", ...followUps },
-  };
+  return workspaceSettings({ follow_ups: { ...FOLLOW_UPS, signature: "Eli", ...followUps } });
 }
 
 const SHIPPED = "Hi {buyer_first_name},\nTrack it here: {tracking_url}\n{signature}";
@@ -92,7 +73,6 @@ function echo(text: string): FollowUpPreview {
 let save: MockInstance<typeof api.saveSettings>;
 let preview: MockInstance<typeof followUpsApi.previewFollowUpMessage>;
 beforeEach(() => {
-  vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
   vi.spyOn(followUpsApi, "getFollowUpMessages").mockResolvedValue(CATALOG);
   preview = vi
     .spyOn(followUpsApi, "previewFollowUpMessage")
@@ -102,7 +82,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function open(loaded = settings()) {
-  vi.spyOn(api, "getSettings").mockResolvedValue(loaded);
+  serveSettings(loaded);
   render(<MessagesTab />);
   return screen.findByRole("list", { name: "Follow-up messages" });
 }

@@ -1,6 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as listingsApi from "../api/listings";
 import * as runsApi from "../api/runs";
@@ -24,6 +23,7 @@ import {
 } from "../test/runViews";
 import { listingDetail } from "../test/listings";
 import { stage } from "../test/plans";
+import { renderAt } from "../test/router";
 
 /**
  * The route: reattach or start, composing the run view/comparison/presentation
@@ -77,15 +77,11 @@ function answerCreate(...answers: CreateAnswer[]) {
 }
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/listings/take-a-hike/deploy"]}>
-      <Routes>
-        <Route path="/listings/:name/deploy" element={<DeployPage />} />
-        <Route path="/listings/:name" element={<p>editor page</p>} />
-        <Route path="/listings" element={<p>listings page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/listings/take-a-hike/deploy", {
+    "/listings/:name/deploy": <DeployPage />,
+    "/listings/:name": <p>editor page</p>,
+    "/listings": <p>listings page</p>,
+  });
 }
 
 type StreamHandle = { onEvent: (e: RunDelta) => void };

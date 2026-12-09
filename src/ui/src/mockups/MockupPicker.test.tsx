@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
-import * as settingsApi from "../api/workspaceSettings";
+import { serveSettings } from "../test/settings";
 import { must } from "../test/helpers";
 import type { TemplateConfigState, TemplateSummary } from "../types";
 import { createLiveRenderer } from "../pages/editor/positions/liveRenderer";
@@ -71,9 +71,7 @@ beforeEach(() => {
     modifiedAt: "",
     revision: "r1",
   });
-  vi.spyOn(settingsApi, "getSettings").mockResolvedValue({
-    template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-  } as unknown as settingsApi.WorkspaceSettings);
+  serveSettings();
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     left: 0,
     top: 0,

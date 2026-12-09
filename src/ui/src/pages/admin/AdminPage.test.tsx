@@ -15,10 +15,10 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import * as backupApi from "../../api/backup";
 import * as pushApi from "../../api/push";
 import type { BackupStatus } from "../../api/backup";
-import { BackupStatusProvider } from "../../shell/BackupStatusProvider";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
 import { AdminPage } from "./AdminPage";
-import { CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
+import { renderAdminPage } from "../../test/admin";
+import { serveSettings } from "../../test/settings";
 import { onPhone } from "../../test/touch";
 
 /** Its slowest tests take about 2.5 s alone, past vitest's 5 s default under
@@ -132,29 +132,7 @@ function saved(next: ShopSettings): SaveOutcome {
 }
 
 beforeEach(() => {
-  const weights = {
-    reviews: 30,
-    favourites_per_day: 30,
-    search_rank: 20,
-    views_per_day: 10,
-    shop_sales: 5,
-    shop_rating: 5,
-  };
-  vi.spyOn(settingsApi, "getSettings").mockResolvedValue({
-    revision: "s1",
-    template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-    concurrency: 1,
-    providers: [{ name: "codex", enabled: true }],
-    weights,
-    default_weights: weights,
-    step_limit_minutes: 5,
-    run_limit_minutes: 20,
-    ...CUSTOM_DESIGNS_FIELDS,
-  });
-  vi.spyOn(settingsApi, "getModelCatalogs").mockResolvedValue({
-    cache_seconds: 1800,
-    providers: {},
-  });
+  serveSettings();
   vi.spyOn(shopApi, "getShop").mockResolvedValue(shop());
   vi.spyOn(shopApi, "getShopConnections").mockResolvedValue(CONNECTED);
   getLookups = vi.spyOn(shopApi, "getShopLookups").mockResolvedValue(lookups());
@@ -180,14 +158,7 @@ function Where() {
 function renderAdmin(search = "", backup: BackupStatus = OFF) {
   vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(backup);
   vi.spyOn(backupApi, "getBackupHistory").mockResolvedValue([]);
-  return render(
-    <MemoryRouter initialEntries={[`/admin${search}`]}>
-      <BackupStatusProvider>
-        <AdminPage />
-        <Where />
-      </BackupStatusProvider>
-    </MemoryRouter>,
-  );
+  return renderAdminPage(search, <Where />);
 }
 
 function scrim(): HTMLElement {

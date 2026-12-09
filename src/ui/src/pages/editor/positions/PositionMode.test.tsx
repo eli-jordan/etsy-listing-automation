@@ -3,12 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../../api/calibrator";
 import * as listingsApi from "../../../api/listings";
 import * as preparationApi from "../../../api/preparation";
-import * as settingsApi from "../../../api/workspaceSettings";
+import { serveSettings, workspaceSettings } from "../../../test/settings";
 import { listingDetail } from "../../../test/listings";
 import type { ListingDetail, TemplateConfigState, TemplateSummary } from "../../../types";
 import { must } from "../../../test/helpers";
 import { onPhone } from "../../../test/touch";
-import { PHONE_LANDSCAPE_QUERY, PHONE_QUERY } from "../../../phone/usePhone";
 import { ImagesTab } from "../ImagesTab";
 import { type LiveRenderer, createLiveRenderer } from "./liveRenderer";
 import { type Pose, type Quad, compose, decompose } from "./pose";
@@ -122,9 +121,7 @@ beforeEach(() => {
   vi.spyOn(calibrator, "getTemplateConfig").mockImplementation((name) =>
     Promise.resolve({ config: must(CONFIGS[name]), modifiedAt: "", revision: "r1" }),
   );
-  vi.spyOn(settingsApi, "getSettings").mockResolvedValue({
-    template_positions: LIMITS,
-  } as unknown as settingsApi.WorkspaceSettings);
+  serveSettings(workspaceSettings({ template_positions: LIMITS }));
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     left: 0,
     top: 0,
@@ -779,13 +776,7 @@ describe("on a phone held upright", () => {
 });
 
 describe("on a phone held sideways", () => {
-  beforeEach(() => {
-    vi.stubGlobal("matchMedia", (query: string) => ({
-      matches: query === PHONE_QUERY || query === PHONE_LANDSCAPE_QUERY,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-    }));
-  });
+  beforeEach(() => onPhone({ sideways: true }));
   afterEach(() => vi.unstubAllGlobals());
 
   it("keeps the preview pane beside the gallery, and no Adjust", async () => {

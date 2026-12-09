@@ -1,15 +1,16 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../api/listings";
 import * as ordersApi from "../api/orders";
 import * as runsApi from "../api/runs";
 import type { ListingDetail, ListingSummary } from "../types";
-import { runSummary } from "../test/helpers";
+import { runDetail, runSummary } from "../test/helpers";
+import { listingSummary } from "../test/listings";
 import { orderRow } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
 import { resetLoadedListingsForTests } from "./loadedListings";
-import { initialRunView } from "./deploy/deployState";
+import { renderAt } from "../test/router";
 
 function Probe({ label }: { label: string }) {
   return <p>{`${label} ${useLocation().search}`}</p>;
@@ -18,19 +19,6 @@ function Probe({ label }: { label: string }) {
 function EditorStub() {
   const { name } = useParams();
   return <p>editor for {name}</p>;
-}
-
-function summary(over: Partial<ListingSummary> & { name: string }): ListingSummary {
-  return {
-    garment_profile: "comfort-colors-1717",
-    design: "take-a-hike",
-    colour_count: 2,
-    kind: "stock",
-    status: "draft",
-    issue_counts: { block: 0, warn: 0 },
-    gestures: [],
-    ...over,
-  };
 }
 
 /* A listing's name appears twice in its row -- once as the link, once inside
@@ -46,17 +34,13 @@ function rowFor(name: string): HTMLElement {
 }
 
 function renderPage() {
-  return render(
-    <MemoryRouter initialEntries={["/listings"]}>
-      <Routes>
-        <Route path="/listings" element={<ListingsPage />} />
-        <Route path="/listings/deploy/:runId" element={<p>batch review route</p>} />
-        <Route path="/listings/new" element={<Probe label="new-listing page" />} />
-        <Route path="/orders" element={<Probe label="orders page" />} />
-        <Route path="/listings/:name" element={<EditorStub />} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt("/listings", {
+    "/listings": <ListingsPage />,
+    "/listings/deploy/:runId": <p>batch review route</p>,
+    "/listings/new": <Probe label="new-listing page" />,
+    "/orders": <Probe label="orders page" />,
+    "/listings/:name": <EditorStub />,
+  });
 }
 
 afterEach(() => {
@@ -71,23 +55,16 @@ beforeEach(() => {
 describe("ListingsPage", () => {
   it("mounts the batch candidate control and navigates to a fresh workspace plan", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "new-shirt", status: "draft", etsy_listing_id: null }),
-      summary({ name: "dirty-shirt", status: "dirty" }),
+      listingSummary({ name: "new-shirt", status: "draft", etsy_listing_id: null }),
+      listingSummary({ name: "dirty-shirt", status: "dirty" }),
     ]);
     vi.spyOn(runsApi, "createRun").mockResolvedValue({
       kind: "created",
-      run: {
+      run: runSummary({
         id: "batch-1",
-        kind: "plan",
         scope: "workspace",
         listings: ["dirty-shirt", "new-shirt"],
-        phase: "queued",
-        seen: false,
-        reviewed_run_id: null,
-        created_at: "2026-09-21T10:00:00Z",
-        publish: false,
-        waiting_for_backup: false,
-      },
+      }),
     });
     renderPage();
 
@@ -106,21 +83,13 @@ describe("ListingsPage", () => {
   });
 
   it("opens the workspace run named by a conflict instead of retrying", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary({ name: "new-shirt" })]);
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+      listingSummary({ name: "new-shirt" }),
+    ]);
     vi.spyOn(runsApi, "createRun").mockResolvedValue({ kind: "conflict", activeRun: "batch-2" });
-    vi.spyOn(runsApi, "getRun").mockResolvedValue({
-      id: "batch-2",
-      kind: "plan",
-      scope: "workspace",
-      listings: ["new-shirt"],
-      phase: "planning",
-      seen: false,
-      reviewed_run_id: null,
-      created_at: "2026-09-21T10:00:00Z",
-      publish: false,
-      waiting_for_backup: false,
-      view: initialRunView,
-    });
+    vi.spyOn(runsApi, "getRun").mockResolvedValue(
+      runDetail({ id: "batch-2", scope: "workspace", listings: ["new-shirt"], phase: "planning" }),
+    );
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: /Deploy changes/ }));
@@ -133,7 +102,9 @@ describe("ListingsPage", () => {
     ["planning", "Planning… · View batch progress →"],
     ["applying", "Deploying… · View batch progress →"],
   ] as const)("offers to reattach to a workspace run in %s", async (phase, label) => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary({ name: "new-shirt" })]);
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+      listingSummary({ name: "new-shirt" }),
+    ]);
     vi.spyOn(runsApi, "currentWorkspaceRun").mockResolvedValue(
       runSummary({
         id: "batch-3",
@@ -154,7 +125,9 @@ describe("ListingsPage", () => {
     ["failed", "Deploy failed · View batch result →"],
     ["stale", "Deploy failed · View batch result →"],
   ] as const)("surfaces an unseen workspace %s result", async (phase, label) => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary({ name: "new-shirt" })]);
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+      listingSummary({ name: "new-shirt" }),
+    ]);
     vi.spyOn(runsApi, "currentWorkspaceRun").mockResolvedValue({
       id: "batch-4",
       kind: "apply",
@@ -174,8 +147,8 @@ describe("ListingsPage", () => {
 
   it("lists every listing with its garment and status", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "take-a-hike", status: "draft" }),
-      summary({ name: "wildflower-crew", status: "live" }),
+      listingSummary({ name: "take-a-hike", status: "draft" }),
+      listingSummary({ name: "wildflower-crew", status: "live" }),
     ]);
 
     renderPage();
@@ -187,7 +160,7 @@ describe("ListingsPage", () => {
 
   it("shows the listing's own artwork on its row", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "take-a-hike", design: "mountain-sunset" }),
+      listingSummary({ name: "take-a-hike", design: "mountain-sunset" }),
     ]);
     renderPage();
     await findRowLink("take-a-hike");
@@ -202,7 +175,7 @@ describe("ListingsPage", () => {
 
   it("falls back to a placeholder when no single design stands for the listing", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "two-inks", design: null }),
+      listingSummary({ name: "two-inks", design: null }),
     ]);
     renderPage();
     await findRowLink("two-inks");
@@ -216,7 +189,7 @@ describe("ListingsPage", () => {
        and the colour count the table has no column for. That it appears on
        hover is a CSS rule, checked in the browser layer. */
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "take-a-hike", colour_count: 4, status: "live" }),
+      listingSummary({ name: "take-a-hike", colour_count: 4, status: "live" }),
     ]);
     renderPage();
     await findRowLink("take-a-hike");
@@ -230,7 +203,7 @@ describe("ListingsPage", () => {
 
   it("says «1 colour» rather than «1 colours» on a single-colour listing", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "mono", colour_count: 1 }),
+      listingSummary({ name: "mono", colour_count: 1 }),
     ]);
     renderPage();
     await findRowLink("mono");
@@ -241,7 +214,7 @@ describe("ListingsPage", () => {
 
   it("links a row's open-on menu at the listing and product themselves", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({
+      listingSummary({
         name: "live-one",
         status: "live",
         etsy_listing_id: 4572960161,
@@ -266,7 +239,7 @@ describe("ListingsPage", () => {
 
   it("closes the open-on menu when clicking away", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "live-one", status: "live", etsy_listing_id: 555 }),
+      listingSummary({ name: "live-one", status: "live", etsy_listing_id: 555 }),
     ]);
     renderPage();
     await findRowLink("live-one");
@@ -284,7 +257,7 @@ describe("ListingsPage", () => {
 
   it("offers no open menu on a row with nothing to open", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "draft-one", status: "draft" }),
+      listingSummary({ name: "draft-one", status: "draft" }),
     ]);
     renderPage();
     await findRowLink("draft-one");
@@ -296,7 +269,7 @@ describe("ListingsPage", () => {
 
   it("shows a block-issue badge on a row that has one", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "broken-listing", issue_counts: { block: 2, warn: 0 } }),
+      listingSummary({ name: "broken-listing", issue_counts: { block: 2, warn: 0 } }),
     ]);
     renderPage();
     await findRowLink("broken-listing");
@@ -305,10 +278,10 @@ describe("ListingsPage", () => {
 
   it("filters by the status dropdown", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "draft-one", status: "draft" }),
-      summary({ name: "deployed-one", status: "deployed" }),
-      summary({ name: "live-one", status: "live" }),
-      summary({ name: "dirty-one", status: "dirty" }),
+      listingSummary({ name: "draft-one", status: "draft" }),
+      listingSummary({ name: "deployed-one", status: "deployed" }),
+      listingSummary({ name: "live-one", status: "live" }),
+      listingSummary({ name: "dirty-one", status: "dirty" }),
     ]);
     renderPage();
     await findRowLink("draft-one");
@@ -325,8 +298,8 @@ describe("ListingsPage", () => {
 
   it("filters by the search box", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "take-a-hike" }),
-      summary({ name: "wildflower-crew" }),
+      listingSummary({ name: "take-a-hike" }),
+      listingSummary({ name: "wildflower-crew" }),
     ]);
     renderPage();
     await findRowLink("take-a-hike");
@@ -340,7 +313,9 @@ describe("ListingsPage", () => {
   });
 
   it("navigates to the editor when a listing row is clicked", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary({ name: "take-a-hike" })]);
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+      listingSummary({ name: "take-a-hike" }),
+    ]);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "take-a-hike" }));
 
@@ -365,14 +340,16 @@ describe("ListingsPage", () => {
   });
 
   it("draws the last loaded list at once on returning, then refreshes it", async () => {
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary({ name: "take-a-hike" })]);
+    vi.spyOn(listingsApi, "listListings").mockResolvedValue([
+      listingSummary({ name: "take-a-hike" }),
+    ]);
     const first = renderPage();
     await findRowLink("take-a-hike");
     first.unmount();
 
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "take-a-hike" }),
-      summary({ name: "wildflower-crew" }),
+      listingSummary({ name: "take-a-hike" }),
+      listingSummary({ name: "wildflower-crew" }),
     ]);
     renderPage();
 
@@ -388,8 +365,8 @@ describe("ListingsPage", () => {
 
   it("puts lifecycle buttons in the rightmost column", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "draft-one", gestures: ["delete"] }),
-      summary({ name: "live-one", status: "live", gestures: ["retire"] }),
+      listingSummary({ name: "draft-one", gestures: ["delete"] }),
+      listingSummary({ name: "live-one", status: "live", gestures: ["retire"] }),
     ]);
     renderPage();
     await findRowLink("draft-one");
@@ -403,7 +380,7 @@ describe("ListingsPage", () => {
 
   it("confirms before deleting and skips when cancelled", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "draft-one", gestures: ["delete"] }),
+      listingSummary({ name: "draft-one", gestures: ["delete"] }),
     ]);
     const del = vi.spyOn(listingsApi, "deleteListing").mockResolvedValue(null);
     renderPage();
@@ -421,7 +398,7 @@ describe("ListingsPage", () => {
 
   it("deletes after confirm", async () => {
     vi.spyOn(listingsApi, "listListings")
-      .mockResolvedValueOnce([summary({ name: "draft-one", gestures: ["delete"] })])
+      .mockResolvedValueOnce([listingSummary({ name: "draft-one", gestures: ["delete"] })])
       .mockResolvedValueOnce([]);
     const del = vi.spyOn(listingsApi, "deleteListing").mockResolvedValue(null);
     renderPage();
@@ -436,7 +413,7 @@ describe("ListingsPage", () => {
 
   it("labels a remote draft Mark for deletion, with collapsed details", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({
+      listingSummary({
         name: "deployed-one",
         status: "deployed",
         gestures: ["delete"],
@@ -464,7 +441,7 @@ describe("ListingsPage", () => {
 
   it("explains a never-pushed wipe behind collapsed details", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "draft-one", gestures: ["delete"] }),
+      listingSummary({ name: "draft-one", gestures: ["delete"] }),
     ]);
     renderPage();
     fireEvent.click(
@@ -484,7 +461,7 @@ describe("ListingsPage", () => {
   it("marks for deletion after confirm", async () => {
     vi.spyOn(listingsApi, "listListings")
       .mockResolvedValueOnce([
-        summary({
+        listingSummary({
           name: "deployed-one",
           status: "deployed",
           gestures: ["delete"],
@@ -492,12 +469,12 @@ describe("ListingsPage", () => {
         }),
       ])
       .mockResolvedValueOnce([
-        summary({ name: "deployed-one", status: "pending-delete", gestures: ["cancel"] }),
+        listingSummary({ name: "deployed-one", status: "pending-delete", gestures: ["cancel"] }),
       ]);
     const del = vi
       .spyOn(listingsApi, "deleteListing")
       .mockResolvedValue(
-        summary({ name: "deployed-one", status: "pending-delete", gestures: ["cancel"] }),
+        listingSummary({ name: "deployed-one", status: "pending-delete", gestures: ["cancel"] }),
       );
     renderPage();
     fireEvent.click(
@@ -514,7 +491,7 @@ describe("ListingsPage", () => {
 
   it("puts an undo control next to pending-delete instead of a Cancel button", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({
+      listingSummary({
         name: "deployed-one",
         status: "pending-delete",
         gestures: ["cancel"],
@@ -539,7 +516,7 @@ describe("ListingsPage", () => {
 
   it("explains the status badge in a hover hint", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "draft-one", status: "draft" }),
+      listingSummary({ name: "draft-one", status: "draft" }),
     ]);
     renderPage();
     await findRowLink("draft-one");
@@ -552,7 +529,7 @@ describe("ListingsPage", () => {
 
   it("retires without a confirm dialog", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "live-one", status: "live", gestures: ["retire"] }),
+      listingSummary({ name: "live-one", status: "live", gestures: ["retire"] }),
     ]);
     const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({} as ListingDetail);
     renderPage();
@@ -566,7 +543,7 @@ describe("ListingsPage", () => {
 
   it("offers retire and renew when Etsy paused us", async () => {
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      summary({ name: "paused", status: "inactive", gestures: ["retire", "renew"] }),
+      listingSummary({ name: "paused", status: "inactive", gestures: ["retire", "renew"] }),
     ]);
     renderPage();
     await findRowLink("paused");
@@ -588,9 +565,9 @@ describe("ListingsPage", () => {
 
 describe("custom listings on the Listings page", () => {
   const ROWS = [
-    summary({ name: "Western Pet Portrait Tee", kind: "custom", status: "dirty" }),
-    summary({ name: "Camp Coffee Tee", status: "live" }),
-    summary({ name: "Metal Pet Tee", kind: "custom", status: "live" }),
+    listingSummary({ name: "Western Pet Portrait Tee", kind: "custom", status: "dirty" }),
+    listingSummary({ name: "Camp Coffee Tee", status: "live" }),
+    listingSummary({ name: "Metal Pet Tee", kind: "custom", status: "live" }),
   ];
 
   beforeEach(() => {

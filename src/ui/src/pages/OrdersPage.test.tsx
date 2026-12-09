@@ -1,6 +1,5 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as followUpsApi from "../api/followUps";
 import * as listingsApi from "../api/listings";
@@ -9,6 +8,7 @@ import type { OrderList } from "../api/orders";
 import { NOW, orderRow } from "../test/orders";
 import { listingDetail, listingEtsy } from "../test/listings";
 import { OrdersPage } from "./OrdersPage";
+import { renderAt } from "../test/router";
 
 /** A regular order with its shipped note due. */
 const REGULAR = orderRow({
@@ -73,14 +73,10 @@ const LIST: OrderList = {
 };
 
 function renderPage(path = "/orders") {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/orders" element={<OrdersPage />} />
-        <Route path="/orders/:receipt" element={<p>order page</p>} />
-      </Routes>
-    </MemoryRouter>,
-  );
+  return renderAt(path, {
+    "/orders": <OrdersPage />,
+    "/orders/:receipt": <p>order page</p>,
+  });
 }
 
 function group(name: string) {

@@ -1,12 +1,10 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import * as backupApi from "../../../api/backup";
 import type { HistoryEntry } from "../../../api/backup";
 import * as settingsApi from "../../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../../api/workspaceSettings";
-import { BackupStatusProvider } from "../../../shell/BackupStatusProvider";
 import {
   BACKUP_ICLOUD,
   BACKUP_REPOSITORY,
@@ -16,8 +14,8 @@ import {
   backupsMissing,
   hoursFromNow,
 } from "../../../test/backup";
-import { AdminPage } from "../AdminPage";
-import { CUSTOM_DESIGNS_FIELDS } from "../../../test/customDesigns";
+import { renderAdminPage } from "../../../test/admin";
+import { serveSettings, workspaceSettings } from "../../../test/settings";
 
 /** Its slowest tests take about 2.5 s alone, past vitest's 5 s default under
  * `test:coverage` on a busy machine. */
@@ -35,18 +33,7 @@ const iso = hoursFromNow;
 
 const weights = { reviews: 100 };
 function workspace(backup?: WorkspaceSettings["backup"]): WorkspaceSettings {
-  return {
-    revision: "s1",
-    template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-    concurrency: 1,
-    providers: [{ name: "codex", enabled: true }],
-    weights,
-    default_weights: weights,
-    step_limit_minutes: 5,
-    run_limit_minutes: 20,
-    ...CUSTOM_DESIGNS_FIELDS,
-    ...(backup && { backup }),
-  };
+  return workspaceSettings({ weights, default_weights: weights, ...(backup && { backup }) });
 }
 
 const SAVED_BLOCK = {
@@ -81,23 +68,14 @@ let status: MockInstance<typeof backupApi.getBackupStatus>;
 let history: MockInstance<typeof backupApi.getBackupHistory>;
 
 beforeEach(() => {
-  vi.spyOn(settingsApi, "getSettings").mockResolvedValue(workspace(SAVED_BLOCK));
-  vi.spyOn(settingsApi, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1, providers: {} });
+  serveSettings(workspace(SAVED_BLOCK));
   status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(healthy());
   history = vi.spyOn(backupApi, "getBackupHistory").mockResolvedValue([run(2)]);
 });
 
 afterEach(() => vi.restoreAllMocks());
 
-function open(search = "?section=backup") {
-  return render(
-    <MemoryRouter initialEntries={[`/admin${search}`]}>
-      <BackupStatusProvider>
-        <AdminPage />
-      </BackupStatusProvider>
-    </MemoryRouter>,
-  );
-}
+const open = (search = "?section=backup") => renderAdminPage(search);
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 

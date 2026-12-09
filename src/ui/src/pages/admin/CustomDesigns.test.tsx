@@ -5,34 +5,14 @@ import type { ProviderBalances } from "../../api/providerBalances";
 import * as t3Api from "../../api/t3Project";
 import type { T3ProjectStatus } from "../../api/t3Project";
 import * as api from "../../api/workspaceSettings";
-import type { SettingsOutcome, WorkspaceSettings } from "../../api/workspaceSettings";
-import { CUSTOM_DESIGNS, CUSTOM_DESIGNS_FIELDS } from "../../test/customDesigns";
+import type { SettingsOutcome } from "../../api/workspaceSettings";
+import { CUSTOM_DESIGNS } from "../../test/customDesigns";
+import { serveSettings, workspaceSettings as settings } from "../../test/settings";
 import { SettingsPanel } from "./SettingsPanel";
 
 // Admin → Settings → Custom designs: Orders (the policy beside the order's timeline) and
 // Design agent (the T3 project, the image providers with the balances the last run saw, and
 // each run's limits). Each field saves on leaving it.
-
-const WEIGHTS = {
-  reviews: 30,
-  favourites_per_day: 30,
-  search_rank: 20,
-  views_per_day: 10,
-  shop_sales: 5,
-  shop_rating: 5,
-};
-const settings = (changes: Partial<WorkspaceSettings> = {}): WorkspaceSettings => ({
-  revision: "s1",
-  template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-  concurrency: 1,
-  providers: [{ name: "codex", enabled: true }],
-  weights: WEIGHTS,
-  default_weights: WEIGHTS,
-  step_limit_minutes: 5,
-  run_limit_minutes: 20,
-  ...CUSTOM_DESIGNS_FIELDS,
-  ...changes,
-});
 
 const NOW = Date.parse("2026-12-03T12:00:00Z");
 const READY: T3ProjectStatus = { root: "C:/shop", title: "TakeAHikeTees", ready: true, gaps: [] };
@@ -57,7 +37,6 @@ const KITTL_LOW: ProviderBalances = {
 let save: MockInstance<typeof api.saveSettings>;
 beforeEach(() => {
   vi.spyOn(Date, "now").mockReturnValue(NOW);
-  vi.spyOn(api, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1800, providers: {} });
   save = vi
     .spyOn(api, "saveSettings")
     .mockResolvedValue({ kind: "saved", settings: settings({ revision: "s2" }) });
@@ -67,7 +46,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function open(loaded = settings()) {
-  vi.spyOn(api, "getSettings").mockResolvedValue(loaded);
+  serveSettings(loaded);
   render(<SettingsPanel section="custom" />);
   return screen.findByRole("region", { name: "Custom designs" });
 }
