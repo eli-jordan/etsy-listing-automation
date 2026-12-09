@@ -1,6 +1,12 @@
 import type { RunSummary } from "../../types";
 import { TERMINAL_PHASES } from "../deploy/runPhases";
 
+/** The review page of run `id`, with `listing`'s drawer open when one is named. */
+export function runReviewUrl(id: string, listing: string | null = null): string {
+  const url = `/listings/deploy/${encodeURIComponent(id)}`;
+  return listing === null ? url : `${url}?listing=${encodeURIComponent(listing)}`;
+}
+
 export interface ReviewRunAction {
   label: string;
   prefix: string;

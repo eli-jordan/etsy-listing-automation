@@ -58,11 +58,14 @@ capture.releasePointerCapture ??= () => {};
 capture.hasPointerCapture ??= () => false;
 
 // Node's Request takes only absolute URLs; the app's are relative to its own
-// origin, as a browser resolves them. Set before any test imports the client,
-// which keeps the Request it finds.
+// origin, as a browser resolves them. It also refuses jsdom's AbortSignal, which a
+// data router passes on every navigation; no test looks at it, so it is dropped.
+// Set before any test imports the client, which keeps the Request it finds.
 class RelativeRequest extends Request {
   constructor(input: RequestInfo | URL, init?: RequestInit) {
-    super(typeof input === "string" ? new URL(input, "http://localhost") : input, init);
+    const rest = { ...init };
+    delete rest.signal;
+    super(typeof input === "string" ? new URL(input, "http://localhost") : input, rest);
   }
 }
 globalThis.Request = RelativeRequest;

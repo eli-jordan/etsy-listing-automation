@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { matchRoutes } from "react-router-dom";
+import { routes } from "../routes";
 import { pageTitle } from "./pageTitle";
 
 describe("the tab title", () => {
@@ -23,6 +25,10 @@ describe("the tab title", () => {
     ["/orders/4271093384", "Order #4271093384 · Listings"],
     ["/somewhere-else", "Listings"],
   ])("is right for %s", (pathname, title) => {
-    expect(pageTitle(pathname)).toBe(title);
+    const matches = (matchRoutes(routes, pathname) ?? []).map((m) => ({
+      params: m.params,
+      handle: m.route.handle,
+    }));
+    expect(pageTitle(matches)).toBe(title);
   });
 });

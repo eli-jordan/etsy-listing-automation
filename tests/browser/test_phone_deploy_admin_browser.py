@@ -1,4 +1,4 @@
-"""Deploy, Deploy reviewed and Admin on a phone, driven with a finger.
+"""Deploy (a review of one listing), Deploy reviewed and Admin on a phone, driven with a finger.
 
 The real app serves the fixture workspace with fake vendor clients (the way
 ``test_deploy_view.py`` does), so a plan runs with no credentials. The
@@ -69,29 +69,35 @@ def _tab_bar_top(page) -> float:
 # -- Deploy -------------------------------------------------------------------
 
 
-def test_deploy_reads_as_a_back_link_and_keeps_apply_on_the_tab_bar(phone_page, expect) -> None:
+def test_deploy_opens_its_drawer_as_a_sheet_with_apply_in_reach(phone_page, expect) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/listings/take-a-hike/deploy")
-    page.get_by_role("heading", name="Deploy").wait_for(state="visible")
+    drawer = page.get_by_role("dialog", name="take-a-hike")
+    expect(drawer).to_be_visible()
+
+    # Apply sits at the foot of the sheet, on screen however long the plan is.
+    apply_button = drawer.get_by_role("button", name="Apply 1 listing")
+    expect(apply_button).to_be_enabled(timeout=60_000)
+    assert_mobile_page_fits(page)
+    # The sheet may still be sliding up: measure where it comes to rest.
+    sheet = page.locator(".batch-drawer-panel")
+    sheet.evaluate("panel => Promise.all(panel.getAnimations().map(a => a.finished))")
+    panel = sheet.bounding_box()
+    foot = page.locator(".batch-drawer__foot").bounding_box()
+    assert foot["y"] + foot["height"] == pytest.approx(panel["y"] + panel["height"], abs=1)
+    assert panel["y"] + panel["height"] <= page.viewport_size["height"] + 1
+    expect(apply_button).to_be_in_viewport()
+
+    apply_button.tap()
+    expect(drawer.get_by_text("Deployed.")).to_be_visible(timeout=60_000)
+    assert_mobile_page_fits(page)
+    drawer.get_by_role("button", name="Close").tap()
 
     # One back link named for where it goes, not a button and two crumbs.
     back = page.get_by_role("button", name="take-a-hike", exact=True)
     expect(back).to_be_visible()
-    expect(page.get_by_role("button", name="← Back")).to_have_count(0)
-
-    apply_button = page.get_by_role("button", name="Apply", exact=True)
-    expect(apply_button).to_be_enabled(timeout=60_000)
-    assert_mobile_page_fits(page)
-
-    # The page is taller than the screen, yet Apply sits on the tab bar.
-    assert page.evaluate("document.documentElement.scrollHeight") > page.viewport_size["height"]
-    foot = page.locator(".dv-foot").bounding_box()
-    assert foot["y"] + foot["height"] == pytest.approx(_tab_bar_top(page), abs=1)
-
-    apply_button.tap()
-    expect(page.get_by_text("Deployed.")).to_be_visible(timeout=60_000)
-    assert_mobile_page_fits(page)
-    page.get_by_role("button", name="take-a-hike", exact=True).tap()
+    expect(page.get_by_role("button", name="← Back", exact=True)).to_have_count(0)
+    back.tap()
     page.wait_for_url("**/listings/take-a-hike")
 
 
@@ -99,7 +105,8 @@ def test_a_drifted_priced_plan_fits_and_labels_each_side(phone_page, expect) -> 
     page = phone_page
     route_run(page, "r1", "listings", ["take-a-hike"])
     page.goto(f"{_origin(page)}/listings/take-a-hike/deploy")
-    expect(page.get_by_role("button", name="Apply", exact=True)).to_be_enabled()
+    drawer = page.get_by_role("dialog", name="take-a-hike")
+    expect(drawer.get_by_role("button", name="Apply 1 listing")).to_be_enabled()
 
     # Every column of the price table is on screen, with no sideways scroll.
     table = page.locator(".dv-prices table")
@@ -116,7 +123,7 @@ def test_a_drifted_priced_plan_fits_and_labels_each_side(phone_page, expect) -> 
     )
     assert labels[:2] == ['"Now"', '"After"'], labels
 
-    page.get_by_role("button", name="Compare Title").tap()
+    drawer.get_by_role("button", name="Compare Title").tap()
     expect(page.get_by_role("region", name="Title compared with this plan")).to_be_visible()
     assert_mobile_page_fits(page)
 

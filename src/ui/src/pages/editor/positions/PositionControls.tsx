@@ -24,14 +24,14 @@ export function PositionControls({
       {positioning.reset !== null && (
         <button
           type="button"
-          className="tp-link"
+          className="cursor-pointer whitespace-nowrap p-0 font-[inherit] text-[13px] leading-[inherit] text-accent-700 underline underline-offset-[3px] [background:none] [border:0] [font-weight:inherit] hover:text-text focus-visible:rounded-[2px] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2 phone:[.adjust-screen_&]:min-h-[44px] phone:[.adjust-screen_&]:text-[15px]"
           disabled={positioning.reset.run === null}
           onClick={positioning.reset.run ?? undefined}
         >
           {positioning.reset.label}
         </button>
       )}
-      <label className="tp-switch">
+      <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-[13px] text-neutral-700">
         <span>Adjust position</span>
         <button
           type="button"
@@ -51,12 +51,20 @@ export function PositionControls({
 
 function switchClass(on: boolean, unavailable: boolean): string {
   if (on) return "switch switch--on";
-  return unavailable ? "switch tp-switch--unavailable" : "switch";
+  return unavailable ? "switch cursor-not-allowed opacity-50" : "switch";
 }
 
 export function PositionNote({ note }: { note: Positioning["note"] }) {
   if (note === null) return null;
-  return <span className={note.warn ? "tp-note tp-note--warn" : "tp-note"}>{note.text}</span>;
+  return (
+    <span
+      className={
+        note.warn ? "text-[12px] font-semibold text-warning-ink" : "text-[12px] text-neutral-600"
+      }
+    >
+      {note.text}
+    </span>
+  );
 }
 
 export function PositionGlyph() {

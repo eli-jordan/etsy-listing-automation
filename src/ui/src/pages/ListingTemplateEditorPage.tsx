@@ -1,7 +1,7 @@
 import { CopySimpleIcon } from "@phosphor-icons/react/dist/csr/CopySimple";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   deleteListingTemplate,
   getListingTemplate,
@@ -20,6 +20,7 @@ import { listingTemplateTransport, templateAsListing } from "./editor/listingTem
 import { metaFor } from "./editor/saveMeta";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
 import { errorMessage } from "../errors";
+import { queryClient, useEditorDoc } from "../shell/query";
 
 const HOW_TO =
   "To make a listing template, open a finished listing and choose Create listing template.";
@@ -43,7 +44,6 @@ function ownerOf(template: ListingTemplateDetail): MediaOwner | null {
 }
 
 interface Loaded {
-  key: string;
   detail: ListingDetail;
   owner: MediaOwner | null;
 }
@@ -57,45 +57,19 @@ export function ListingTemplateEditorPage() {
   const sourceKey = source === null ? null : `${source.kind}:${source.name}`;
   const key = routeName ?? sourceKey;
 
-  // The template as the editor that just named it had it: `/new` to `/:name`
-  // remounts, so it is handed across as `ListingEditorPage` hands its listing.
-  const handed =
-    (useLocation().state as { listingTemplate?: ListingDetail } | null)?.listingTemplate ?? null;
-  const [fetched, setFetched] = useState<Loaded | null>(null);
-  const [loadError, setLoadError] = useState("");
-
-  const matchingFetched = fetched !== null && fetched.key === key ? fetched : null;
-  const initial: Loaded | null =
-    handed !== null && handed.name === routeName
-      ? {
-          key: routeName,
-          detail: handed,
-          owner: { kind: "listing-template", name: routeName },
-        }
-      : matchingFetched;
-
-  useEffect(() => {
-    if (initial !== null || key === null) return;
-    let current = true;
-    const load =
-      routeName !== null
+  // `/new` to `/:name` remounts, so the editor seeds the new address as `ListingEditorPage` does.
+  const read = useEditorDoc(
+    ["listing-template-editor", key],
+    async (): Promise<Loaded> => {
+      const loaded = await (routeName !== null
         ? getListingTemplate(routeName)
-        : getListingTemplateDraft(source as ListingTemplateSource);
-    load
-      .then((loaded) => {
-        if (!current) return;
-        setLoadError("");
-        setFetched({ key, detail: templateAsListing(loaded), owner: ownerOf(loaded) });
-      })
-      .catch((error: unknown) => {
-        if (current) setLoadError(errorMessage(error));
-      });
-    return () => {
-      current = false;
-    };
-    // `source` is rebuilt every render; `key` is what identifies it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, initial]);
+        : getListingTemplateDraft(source as ListingTemplateSource));
+      return { detail: templateAsListing(loaded), owner: ownerOf(loaded) };
+    },
+    key !== null,
+  );
+  const initial = read.data ?? null;
+  const loadError = read.error === null ? "" : errorMessage(read.error);
 
   if (key === null) return <p className="app__status">{HOW_TO}</p>;
   if (loadError) return <p className="app__status">{loadError}</p>;
@@ -107,12 +81,14 @@ export function ListingTemplateEditorPage() {
       initial={initial}
       source={source}
       onBack={() => navigate("/listing-templates")}
-      onNamed={(next, fresh) =>
-        navigate(`/listing-templates/${encodeURIComponent(next)}`, {
-          replace: true,
-          state: { listingTemplate: fresh },
-        })
-      }
+      onNamed={(next, fresh) => {
+        const owner: MediaOwner = { kind: "listing-template", name: next };
+        queryClient.setQueryData<Loaded>(["listing-template-editor", next], {
+          detail: fresh,
+          owner,
+        });
+        navigate(`/listing-templates/${encodeURIComponent(next)}`, { replace: true });
+      }}
     />
   );
 }

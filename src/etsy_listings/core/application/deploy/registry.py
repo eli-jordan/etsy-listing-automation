@@ -126,9 +126,9 @@ class Run(EventLog[AnyRunEvent]):
 
     @property
     def plan_mode(self) -> PlanMode:
-        if self.scope == "listings":
-            return "replace"
-        return "review" if self.kind == "plan" else "keep-reviewed"
+        if self.kind == "plan":
+            return "review"
+        return "replace" if self.scope == "listings" else "keep-reviewed"
 
     def _append_locked(self, make_event: Callable[[int], AnyRunEvent]) -> AnyRunEvent:
         event = super()._append_locked(make_event)
@@ -278,16 +278,19 @@ class RunRegistry:
             return reviewed.view if reviewed is not None else None
         if isinstance(command, ListingApply):
             shown = {name: self._shown_plan(name) for name in command.listings}
-            return RunView(listings={name: view for name, view in shown.items() if view})
+            listings = {name: view for name, view in shown.items() if view}
+            return RunView(reviewed_listing_order=tuple(listings), listings=listings)
         return None
 
     def _shown_plan(self, name: str) -> ListingRunView | None:
-        """The plan and fingerprint of ``name``'s current run, the ones its page shows."""
+        """The plans and fingerprint of ``name``'s current run, the ones its page shows."""
         shown = self._runs.get(self._holder.get(name, ""))
         planned = shown.view.listings.get(name) if shown is not None else None
         if planned is None:
             return None
-        return ListingRunView(plan=planned.plan, fingerprint=planned.fingerprint)
+        return ListingRunView(
+            reviewed_plan=planned.reviewed_plan, plan=planned.plan, fingerprint=planned.fingerprint
+        )
 
     def _blocking_run(self, command: RunCommand) -> Run | None:
         blocking = self._active(self._workspace_holder or "")

@@ -47,7 +47,6 @@ import {
   usePositioning,
   useSavedPositions,
 } from "./positions/usePositioning";
-import "./positions/positions.css";
 
 interface Props {
   detail: ListingDetail;

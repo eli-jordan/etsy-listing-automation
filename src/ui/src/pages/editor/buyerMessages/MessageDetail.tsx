@@ -15,6 +15,29 @@ import { insertAtCaret, isEdited, isShopDefault, pickerItems, WHEN } from "./mod
 import { MessageHead } from "./MessageParts";
 import { MessagePreview } from "./MessagePreview";
 import type { BuyerMessages, SaveState } from "./useBuyerMessages";
+import {
+  PANE,
+  EDITOR,
+  EDITOR_FOOT,
+  EDITOR_SPLIT,
+  EDITOR_TEXT,
+  FILE_PATH,
+  FILE_PLAIN,
+  LINK,
+  PREVIEW_ERROR,
+  SOURCE,
+  SOURCE_LABEL,
+} from "./ui";
+
+/** A file other listings share, or the shop default, in Edit. */
+const SHARED =
+  "flex items-center gap-3 rounded-sm bg-[color-mix(in_srgb,var(--color-warning)_16%,var(--color-bg))] px-3 py-2 text-[13.5px] text-warning-ink phone:flex-wrap [&_.btn]:flex-none [&>span]:flex-1";
+const CHIP_BASE =
+  "cursor-pointer rounded-pill border border-dashed px-[10px] py-[3px] font-[inherit] text-[12px] leading-[inherit] [font-weight:inherit]";
+const CHIP = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent)_55%,transparent)] text-accent-800 [background:color-mix(in_srgb,var(--color-accent)_8%,transparent)] hover:[background:color-mix(in_srgb,var(--color-accent)_18%,transparent)]`;
+const CHIP_QUESTION = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent-2)_70%,transparent)] text-accent-2-800 [background:var(--color-accent-2-100)] hover:[background:var(--color-accent-2-200)]`;
+const CHIPS_LABEL = "mr-[2px] text-[12.5px] font-semibold text-ink-60";
+const SAVE = "ml-auto inline-flex items-center gap-[5px] text-[12.5px] font-semibold";
 
 const OWN_TEXT = {
   title: "Written for this listing",
@@ -66,7 +89,7 @@ export function MessageDetail({
   );
 
   return (
-    <div className="bm-detail">
+    <div className={PANE}>
       <MessageHead
         title={info.title}
         edited={edited}
@@ -76,8 +99,8 @@ export function MessageDetail({
         onBack={onBack}
       />
 
-      <div className="bm-source">
-        <span className="bm-source__label">Text from</span>
+      <div className={SOURCE}>
+        <span className={SOURCE_LABEL}>Text from</span>
         <CommonCopyPicker
           value={source.kind === "file" ? source.ref : null}
           items={pickerItems(
@@ -105,13 +128,13 @@ export function MessageDetail({
       </div>
 
       {source.kind === "file" && !file && (
-        <p className="bm-preview__error" role="alert">
+        <p className={PREVIEW_ERROR} role="alert">
           {`${source.ref} can't be read: pick another source, or write the text for this listing.`}
         </p>
       )}
 
       {mode === "edit" && file && locked && (
-        <div className="bm-shared" role="note">
+        <div className={SHARED} role="note">
           <LockSimpleIcon size={18} />
           <span>{`${file.title} is the shop default, so it can't be edited here. Advanced users can edit ${file.ref} in the workspace.`}</span>
           <button type="button" className="btn btn-secondary" onClick={forThisListing}>
@@ -121,7 +144,7 @@ export function MessageDetail({
       )}
 
       {mode === "edit" && file && !locked && sharedWith > 1 && (
-        <div className="bm-shared" role="note">
+        <div className={SHARED} role="note">
           <UsersThreeIcon size={18} />
           <span>{`${sharedWith} custom listings use ${file.title}. Editing it changes their messages too.`}</span>
           <button type="button" className="btn btn-secondary" onClick={forThisListing}>
@@ -133,8 +156,8 @@ export function MessageDetail({
       {mode === "preview" ? (
         preview("As the buyer would read it")
       ) : (
-        <div className="bm-split">
-          <div className="bm-editor">
+        <div className={EDITOR_SPLIT}>
+          <div className={EDITOR}>
             {!locked && (
               <PlaceholderChips
                 order={data.placeholders.order}
@@ -149,7 +172,7 @@ export function MessageDetail({
             )}
             <textarea
               ref={textarea}
-              className="input bm-editor__text"
+              className={EDITOR_TEXT}
               aria-label={`${info.title} text`}
               rows={15}
               value={text}
@@ -189,7 +212,7 @@ export function PlaceholderChips({
     <button
       key={p.key}
       type="button"
-      className={question ? "bm-chip bm-chip--question" : "bm-chip"}
+      className={question ? CHIP_QUESTION : CHIP}
       title={`{${p.key}}`}
       onClick={() => onInsert(p.key)}
     >
@@ -197,11 +220,15 @@ export function PlaceholderChips({
     </button>
   );
   return (
-    <div className="bm-chips" role="group" aria-label="Insert a placeholder">
-      <span className="bm-chips__label">Order</span>
+    <div
+      className="flex flex-wrap items-center gap-[6px]"
+      role="group"
+      aria-label="Insert a placeholder"
+    >
+      <span className={CHIPS_LABEL}>Order</span>
       {order.map((p) => chip(p, false))}
       {questions.length > 0 && (
-        <span className="bm-chips__label bm-chips__label--break">This listing's questions</span>
+        <span className={`${CHIPS_LABEL} mt-[4px] basis-full`}>This listing's questions</span>
       )}
       {questions.map((p) => chip(p, true))}
     </div>
@@ -218,13 +245,13 @@ function EditorFoot({
   onUseDefault: () => void;
 }) {
   return (
-    <div className="bm-editor__foot">
+    <div className={EDITOR_FOOT}>
       {file ? (
-        <span className="bm-file">{file.ref}</span>
+        <span className={FILE_PATH}>{file.ref}</span>
       ) : (
         <>
-          <span className="bm-file bm-file--plain">Saved with this listing</span>
-          <button type="button" className="btn btn-ghost bm-link" onClick={onUseDefault}>
+          <span className={FILE_PLAIN}>Saved with this listing</span>
+          <button type="button" className={`btn btn-ghost ${LINK}`} onClick={onUseDefault}>
             <ArrowCounterClockwiseIcon size={14} /> Use the shop default
           </button>
         </>
@@ -238,25 +265,32 @@ function SaveTag({ state }: { state: SaveState }) {
   switch (state.kind) {
     case "saving":
       return (
-        <span className="bm-save bm-save--saving" role="status">
-          <CircleNotchIcon size={14} className="bm-spin" /> Saving…
+        <span className={`${SAVE} whitespace-nowrap text-ink-60`} role="status">
+          <CircleNotchIcon
+            size={14}
+            className="animate-[bm-spin_0.9s_linear_infinite] motion-reduce:animate-none"
+          />{" "}
+          Saving…
         </span>
       );
     case "saved":
       return (
-        <span className="bm-save bm-save--ok" role="status">
+        <span className={`${SAVE} whitespace-nowrap text-accent-2-700`} role="status">
           <CheckCircleIcon size={14} /> Saved
         </span>
       );
     case "unsaved":
       return (
-        <span className="bm-save bm-save--saving" role="status">
+        <span className={`${SAVE} whitespace-nowrap text-ink-60`} role="status">
           Saves when you leave the text
         </span>
       );
     case "error":
       return (
-        <span className="bm-save bm-save--error" role="alert">
+        <span
+          className={`${SAVE} whitespace-normal text-danger [overflow-wrap:anywhere]`}
+          role="alert"
+        >
           {state.message}
         </span>
       );

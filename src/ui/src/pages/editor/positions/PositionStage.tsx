@@ -15,6 +15,20 @@ interface Props {
 const HANDLE_HALF_SCREEN_PX = 5;
 const STEM_SCREEN_PX = 22;
 
+/** The scene drawn live while the position is ahead of the composite: it appears at once and
+ * fades, so the render's small differences don't snap. */
+const LIVE =
+  "tp-live pointer-events-none opacity-0 [transition:opacity_160ms_ease-out] [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full";
+const LIVE_ON =
+  "tp-live tp-live--on pointer-events-none opacity-100 [transition:none] [&_canvas]:block [&_canvas]:h-full [&_canvas]:w-full";
+/** A light band under the dashed outlines, so they read on a dark garment as well as a light. */
+const HALO =
+  "pointer-events-none [fill:none] [stroke:var(--color-bg)] [stroke-opacity:0.7] [stroke-width:3.5] [vector-effect:non-scaling-stroke]";
+const BOX_ON =
+  "cursor-move [fill:transparent] [stroke-width:1.5] [vector-effect:non-scaling-stroke] focus-visible:[outline:none] focus-visible:[stroke-width:3]";
+const HANDLE =
+  "[fill:var(--color-bg)] [stroke:var(--color-accent)] [stroke-width:1.5] [vector-effect:non-scaling-stroke] hover:[fill:var(--color-accent)]";
+
 const points = (quad: readonly Point[]) => quad.map((p) => `${p.x},${p.y}`).join(" ");
 
 function safeCompose(layer: Layer): PhotoQuad {
@@ -111,7 +125,7 @@ export function PositionStage({ positioning, composite, title, source }: Props) 
     <svg
       ref={svg}
       {...(phone ? { "data-swipe-ignore": "" } : {})}
-      className="tp-stage"
+      className="tp-stage block h-full w-auto max-w-full touch-none rounded-md"
       viewBox={`0 0 ${size.w} ${size.h}`}
       onPointerMove={(event) => positioning.move(photoPoint(event))}
       onPointerUp={positioning.end}
@@ -133,14 +147,17 @@ export function PositionStage({ positioning, composite, title, source }: Props) 
         y={0}
         width={size.w}
         height={size.h}
-        className={live && drawn ? "tp-live tp-live--on" : "tp-live"}
+        className={live && drawn ? LIVE_ON : LIVE}
       >
         <canvas ref={canvas} />
       </foreignObject>
       {positioning.ghost && active !== undefined && (
         <>
-          <polygon className="tp-halo" points={points(active.templateBox)} />
-          <polygon className="tp-ghost" points={points(active.templateBox)} />
+          <polygon className={HALO} points={points(active.templateBox)} />
+          <polygon
+            className="tp-ghost pointer-events-none [fill:none] [stroke:var(--color-text)] [stroke-dasharray:4_4] [stroke-opacity:0.45] [stroke-width:1.25] [vector-effect:non-scaling-stroke]"
+            points={points(active.templateBox)}
+          />
         </>
       )}
       {layers.map((layer) =>
@@ -220,7 +237,13 @@ function FlatPrint({
       layer.templateBox[3].y - layer.templateBox[0].y,
     ) || 1;
   return (
-    <foreignObject x={0} y={0} width={size.w} height={size.h} className="tp-overlay">
+    <foreignObject
+      x={0}
+      y={0}
+      width={size.w}
+      height={size.h}
+      className="tp-overlay pointer-events-none [&_img]:block [&_img]:h-full [&_img]:w-full"
+    >
       <div
         style={{
           width: w,
@@ -254,7 +277,9 @@ function Selected({
     <g>
       <polygon
         className={
-          layer.refusal === null ? "tp-box tp-box--on" : "tp-box tp-box--on tp-box--invalid"
+          layer.refusal === null
+            ? `${BOX_ON} [stroke:var(--color-accent)]`
+            : `tp-box--invalid ${BOX_ON} [stroke:var(--color-danger)] [stroke-dasharray:none]`
         }
         points={points(outline)}
         role="button"
@@ -263,9 +288,15 @@ function Selected({
         onPointerDown={(event) => onStart(event, "move", layer.id)}
         onKeyDown={onKey}
       />
-      <line className="tp-stem" x1={stem.top.x} y1={stem.top.y} x2={stem.end.x} y2={stem.end.y} />
+      <line
+        className="pointer-events-none [stroke:var(--color-accent)] [stroke-width:1.5] [vector-effect:non-scaling-stroke]"
+        x1={stem.top.x}
+        y1={stem.top.y}
+        x2={stem.end.x}
+        y2={stem.end.y}
+      />
       <circle
-        className="tp-handle tp-handle--rotate"
+        className={`${HANDLE} cursor-grab`}
         cx={stem.end.x}
         cy={stem.end.y}
         r={half * 1.1}
@@ -277,7 +308,7 @@ function Selected({
       {corners.map((corner, index) => (
         <rect
           key={index}
-          className="tp-handle tp-handle--scale"
+          className={`${HANDLE} cursor-nwse-resize`}
           x={corner.x - half}
           y={corner.y - half}
           width={half * 2}
@@ -305,9 +336,9 @@ function Other({
   const label = layer.placement ?? layer.id;
   return (
     <g>
-      <polygon className="tp-halo" points={points(corners)} />
+      <polygon className={HALO} points={points(corners)} />
       <polygon
-        className="tp-box tp-box--off"
+        className="cursor-pointer [fill:transparent] [stroke:var(--color-text)] [stroke-dasharray:3_3] [stroke-opacity:0.35] [stroke-width:1.5] [vector-effect:non-scaling-stroke] hover:[fill:color-mix(in_srgb,var(--color-accent)_8%,transparent)] hover:[outline:none] hover:[stroke-opacity:0.7] focus-visible:[fill:color-mix(in_srgb,var(--color-accent)_8%,transparent)] focus-visible:[outline:none] focus-visible:[stroke-opacity:0.7]"
         points={points(corners)}
         role="button"
         tabIndex={0}
@@ -324,7 +355,7 @@ function Other({
         }}
       />
       <text
-        className="tp-tag"
+        className="pointer-events-none font-semibold [fill:var(--color-text)] [font-family:var(--font-body)] [paint-order:stroke] [stroke:var(--color-bg)] [stroke-width:3px]"
         x={corners[0].x + 4 * photoPxPerScreenPx}
         y={corners[0].y - 6 * photoPxPerScreenPx}
         fontSize={13 * photoPxPerScreenPx}
