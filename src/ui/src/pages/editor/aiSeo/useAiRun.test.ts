@@ -72,10 +72,13 @@ function setup(initial: Partial<Props> = {}, handlers: AiRunHandlers = {}) {
   return renderHook((p: Props) => useAiRun(p.detail, p.save, handlers), { initialProps: props });
 }
 
-async function started(view: ReturnType<typeof setup>, draftBrief = false) {
+async function started(view: ReturnType<typeof setup>, draftBrief = false, phase = "running") {
   act(() => view.result.current.start({ draftBrief }));
-  await waitFor(() => expect(view.result.current.phase).toBe("running"));
+  await waitFor(() => expect(view.result.current.phase).toBe(phase));
 }
+
+/** Lets every pending effect and promise settle. */
+const settle = () => act(async () => {});
 
 describe("useAiRun starting and following a run", () => {
   it("is idle, with no steps, when the listing has no run", async () => {
@@ -191,9 +194,8 @@ describe("useAiRun starting and following a run", () => {
     runs.start.mockResolvedValue({ kind: "refused", reason: "the listing brief is empty" });
     const view = setup();
 
-    act(() => view.result.current.start({ draftBrief: false }));
+    await started(view, false, "failed");
 
-    await waitFor(() => expect(view.result.current.phase).toBe("failed"));
     expect(view.result.current.message).toBe("the listing brief is empty");
     expect(runs.streams).toEqual([]);
   });
@@ -202,9 +204,8 @@ describe("useAiRun starting and following a run", () => {
     runs.start.mockRejectedValue(new Error("network down"));
     const view = setup();
 
-    act(() => view.result.current.start({ draftBrief: false }));
+    await started(view, false, "failed");
 
-    await waitFor(() => expect(view.result.current.phase).toBe("failed"));
     expect(view.result.current.message).toMatch(/could not start/i);
   });
 
@@ -262,8 +263,7 @@ describe("useAiRun while a backup holds the run", () => {
     queued();
     const view = setup();
 
-    act(() => view.result.current.start({ draftBrief: true }));
-    await waitFor(() => expect(view.result.current.phase).toBe("queued"));
+    await started(view, true, "queued");
     expect(view.result.current.busy).toBe(true);
     expect(view.result.current.startedAt).toBeNull();
 
@@ -277,8 +277,7 @@ describe("useAiRun while a backup holds the run", () => {
     queued();
     const onBrief = vi.fn();
     const view = setup({}, { onBrief });
-    act(() => view.result.current.start({ draftBrief: true }));
-    await waitFor(() => expect(view.result.current.phase).toBe("queued"));
+    await started(view, true, "queued");
 
     runs.emit(stepEvent("brief", "active"), briefEvent("Retro sunset over mountains."));
 
@@ -288,8 +287,7 @@ describe("useAiRun while a backup holds the run", () => {
   it("cancels a held run", async () => {
     queued();
     const view = setup();
-    act(() => view.result.current.start({ draftBrief: false }));
-    await waitFor(() => expect(view.result.current.phase).toBe("queued"));
+    await started(view, false, "queued");
 
     act(() => view.result.current.cancel());
 
@@ -351,7 +349,7 @@ describe("useAiRun reattaching", () => {
   it("asks nothing for a listing that is not saved yet", async () => {
     setup({ detail: detail({ name: "" }), save: { kind: "unnamed" } });
 
-    await act(async () => {});
+    await settle();
     expect(runs.find).not.toHaveBeenCalled();
   });
 
@@ -361,7 +359,7 @@ describe("useAiRun reattaching", () => {
     const empty = { "on-light": null, "on-dark": null, black: "designs/black.png" };
     setup({ detail: detail({ design: empty }) });
 
-    await act(async () => {});
+    await settle();
     expect(runs.find).not.toHaveBeenCalled();
   });
 
@@ -419,7 +417,10 @@ describe("useAiRun auto chain", () => {
   function picked(over: Partial<ListingDetail> = {}) {
     const view = setup({ detail: detail({ brief: "", ...over }), save: saved(1) });
     act(() => view.result.current.arm());
-    return view;
+    /** The editor now shows the empty-brief listing with `over`, at `save`. */
+    const show = (save: SaveState, next: Partial<ListingDetail> = {}) =>
+      view.rerender({ detail: detail({ brief: "", ...next }), save });
+    return Object.assign(view, { show });
   }
 
   it("fires on the first successful save after the pick, drafting the brief", async () => {
@@ -427,7 +428,7 @@ describe("useAiRun auto chain", () => {
 
     view.rerender({ detail: detail({ brief: "" }), save: { kind: "saving" } });
     expect(runs.start).not.toHaveBeenCalled();
-    view.rerender({ detail: detail({ brief: "" }), save: saved(2) });
+    view.show(saved(2));
 
     await waitFor(() =>
       expect(runs.start).toHaveBeenCalledWith("take-a-hike", { draftBrief: true }),
@@ -442,29 +443,29 @@ describe("useAiRun auto chain", () => {
 
     view.rerender({ detail: detail({ brief: "" }), save: showing });
 
-    await act(async () => {});
+    await settle();
     expect(runs.start).not.toHaveBeenCalled();
   });
 
   it("fires only once", async () => {
     const view = picked();
 
-    view.rerender({ detail: detail({ brief: "" }), save: saved(2) });
+    view.show(saved(2));
     await waitFor(() => expect(runs.start).toHaveBeenCalledTimes(1));
-    view.rerender({ detail: detail({ brief: "" }), save: saved(3) });
+    view.show(saved(3));
 
-    await act(async () => {});
+    await settle();
     expect(runs.start).toHaveBeenCalledTimes(1);
   });
 
   it("waits for a garment profile before it fires", async () => {
     const view = picked({ garment_profile: "" });
 
-    view.rerender({ detail: detail({ brief: "", garment_profile: "" }), save: saved(2) });
-    await act(async () => {});
+    view.show(saved(2), { garment_profile: "" });
+    await settle();
     expect(runs.start).not.toHaveBeenCalled();
 
-    view.rerender({ detail: detail({ brief: "" }), save: saved(3) });
+    view.show(saved(3));
     await waitFor(() => expect(runs.start).toHaveBeenCalledTimes(1));
   });
 
@@ -474,14 +475,14 @@ describe("useAiRun auto chain", () => {
        showing was still the create's -- the file had no profile yet. */
     const created = saved(2);
     const view = picked({ garment_profile: "" });
-    view.rerender({ detail: detail({ brief: "", garment_profile: "" }), save: created });
-    await act(async () => {});
+    view.show(created, { garment_profile: "" });
+    await settle();
 
-    view.rerender({ detail: detail({ brief: "" }), save: created });
-    await act(async () => {});
+    view.show(created);
+    await settle();
     expect(runs.start).not.toHaveBeenCalled();
 
-    view.rerender({ detail: detail({ brief: "" }), save: saved(3) });
+    view.show(saved(3));
     await waitFor(() => expect(runs.start).toHaveBeenCalledTimes(1));
   });
 
@@ -489,10 +490,10 @@ describe("useAiRun auto chain", () => {
     const view = picked({ name: "" });
 
     view.rerender({ detail: detail({ brief: "", name: "" }), save: { kind: "unsaved" } });
-    await act(async () => {});
+    await settle();
     expect(runs.start).not.toHaveBeenCalled();
 
-    view.rerender({ detail: detail({ brief: "" }), save: saved(2) });
+    view.show(saved(2));
     await waitFor(() => expect(runs.start).toHaveBeenCalledTimes(1));
   });
 
@@ -500,8 +501,8 @@ describe("useAiRun auto chain", () => {
     const empty = { "on-light": null, "on-dark": null };
     const view = picked({ design: empty });
 
-    view.rerender({ detail: detail({ brief: "", design: empty }), save: saved(2) });
-    await act(async () => {});
+    view.show(saved(2), { design: empty });
+    await settle();
     expect(runs.start).not.toHaveBeenCalled();
 
     view.rerender({
@@ -527,22 +528,22 @@ describe("useAiRun auto chain", () => {
 
     view.rerender({ detail: detail({ brief: "Already here." }), save: saved(2) });
 
-    await act(async () => {});
+    await settle();
     expect(runs.start).not.toHaveBeenCalled();
   });
 
   it("never fires again after a failure without a new pick, and a new pick re-arms it", async () => {
     runs.start.mockResolvedValue({ kind: "refused", reason: "no AI provider is ready" });
     const view = picked();
-    view.rerender({ detail: detail({ brief: "" }), save: saved(2) });
+    view.show(saved(2));
     await waitFor(() => expect(view.result.current.phase).toBe("failed"));
 
-    view.rerender({ detail: detail({ brief: "" }), save: saved(3) });
-    await act(async () => {});
+    view.show(saved(3));
+    await settle();
     expect(runs.start).toHaveBeenCalledTimes(1);
 
     act(() => view.result.current.arm());
-    view.rerender({ detail: detail({ brief: "" }), save: saved(4) });
+    view.show(saved(4));
     await waitFor(() => expect(runs.start).toHaveBeenCalledTimes(2));
   });
 
@@ -551,7 +552,7 @@ describe("useAiRun auto chain", () => {
 
     view.unmount();
 
-    await act(async () => {});
+    await settle();
     expect(runs.start).not.toHaveBeenCalled();
   });
 });

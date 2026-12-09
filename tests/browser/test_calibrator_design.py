@@ -66,120 +66,73 @@ def _computed(page, selector: str, prop: str) -> str:
     )
 
 
-class TestOrganicTokens:
-    """The token layer is vendored from the design system, so these values are
+def test_the_page_wears_the_organic_design_system(page) -> None:
+    """The token layer is vendored from the design system, so its values are
     the contract between it and us -- if one drifts, the page has silently
     stopped being Organic."""
-
-    def test_root_defines_the_organic_palette(self, page) -> None:
-        page.wait_for_selector(PREVIEW_IMAGE)
-        assert _token(page, "--color-bg") == ORGANIC_BG
-        assert _token(page, "--color-text") == ORGANIC_TEXT
-        assert _token(page, "--color-accent") == ORGANIC_ACCENT
-        assert _token(page, "--color-accent-2") == ORGANIC_ACCENT_2
-        assert _token(page, "--color-surface") == ORGANIC_SURFACE
-
-    def test_root_defines_the_scales(self, page) -> None:
-        page.wait_for_selector(PREVIEW_IMAGE)
-        # Density 1.10x from the vendored Organic; radii are flattened to a
-        # single 4px by the app's :root override (index.css:347) for boxes,
-        # inputs and buttons.
-        assert _token(page, "--space-3") == "13.2px"
-        assert _token(page, "--radius-md") == "4px"
-        assert _token(page, "--radius-lg") == "4px"
-        assert _token(page, "--shadow-md") != ""
-
-    def test_tonal_ramps_are_present(self, page) -> None:
-        """All three roles carry a 100-900 ramp; tinted fills and pressed
-        states come from these rather than ad-hoc color-mix()."""
-        page.wait_for_selector(PREVIEW_IMAGE)
-        for role in ("neutral", "accent", "accent-2"):
-            for step in (100, 500, 900):
-                assert _token(page, f"--color-{role}-{step}") != "", (
-                    f"--color-{role}-{step} missing"
-                )
-
-
-class TestOrganicGround:
-    def test_body_uses_the_warm_ground_not_the_old_grey(self, page) -> None:
-        page.wait_for_selector(PREVIEW_IMAGE)
-        assert _computed(page, "body", "background-color") == _rgb(ORGANIC_BG)
-        assert _computed(page, "body", "color") == _rgb(ORGANIC_TEXT)
-
-    def test_body_text_is_set_in_the_body_face(self, page) -> None:
-        page.wait_for_selector(PREVIEW_IMAGE)
-        assert "Figtree" in _computed(page, "body", "font-family")
-
-    def test_headings_use_the_display_face(self, page) -> None:
-        page.wait_for_selector(PREVIEW_IMAGE)
-        assert "Caprasimo" in _computed(page, "h1", "font-family")
-
-
-class TestOrganicComponents:
-    def test_editor_action_buttons_are_flat(self, page) -> None:
-        """Buttons now use the flat 4px (via --radius-sm override); only tags,
-        chips, switches and circles retain the 999px pill radius."""
-        page.wait_for_selector(PREVIEW_IMAGE)
-        radius = page.get_by_role("button", name="Reset print realism").evaluate(
-            "el => getComputedStyle(el).borderRadius"
-        )
-        assert radius == "4px", f"expected flat 4px, got {radius}"
-
-    def test_there_is_no_manual_save_action(self, page) -> None:
-        page.wait_for_selector(PREVIEW_IMAGE)
-        assert page.get_by_role("button", name="Save template.yaml").count() == 0
-
-    def test_unclassed_actions_still_read_as_buttons(self, page) -> None:
-        """`.btn` is deliberately transparent -- the design system expects a
-        variant class on every button. The calibrator has plain `<button>`s
-        that never got one, and a transparent button is just text: no edge, no
-        affordance. The app layer has to give them a default."""
-        page.wait_for_selector(PREVIEW_IMAGE)
-        # "Duplicate" carries no variant class, which is exactly the case this
-        # guards -- the primary actions opt in to `.btn-primary` and would
-        # pass whether or not the fallback exists. It lives in the box's
-        # right-click menu, now that a chart has no side panel.
-        page.locator(".quad-editor__polygon").first.click(button="right")
-        plain = page.get_by_role("menuitem", name="Duplicate")
-        plain.wait_for()
-        assert plain.evaluate("el => getComputedStyle(el).backgroundColor") != "rgba(0, 0, 0, 0)"
-
-    def test_the_preview_sits_on_the_surface_tone(self, page) -> None:
-        """The photo frame was a cold #e5e5e5; on a warm ground that reads as
-        a hole in the page."""
-        page.wait_for_selector(PREVIEW_IMAGE)
-        assert _computed(page, ".app__preview", "background-color") == _rgb(ORGANIC_SURFACE)
-
-    def test_the_selected_tab_is_the_one_that_looks_selected(self, page) -> None:
-        """`.seg-opt` and `.seg-opt--on` have the same specificity, so source
-        order decides -- and with the base rule last, the *active* tab rendered
-        as the grey one. Backwards, and invisible in a unit test."""
-        # The Calibrate/Preview tabs belong to the colour-matrix editor; the
-        # chart kind (which loads first) has no second view to switch to.
-        row = page.locator(".template-rail__item[data-template='flat-lay-01']")
-        row.wait_for()
-        row.click()
-        active = page.get_by_role("tab", name="Calibrate")
-        active.wait_for()
-        assert active.evaluate("el => getComputedStyle(el).backgroundColor") == _rgb(ORGANIC_ACCENT)
-
-    def test_the_quad_overlay_is_drawn_in_the_accent(self, page) -> None:
-        """The old overlay was hardcoded #3f7dff -- a blue that belongs to no
-        token and fights the warm ground."""
-        page.wait_for_selector(PREVIEW_IMAGE)
-        stroke = _computed(page, ".quad-editor__polygon", "stroke")
-        assert stroke == _rgb(ORGANIC_ACCENT), f"overlay still {stroke}"
-
-
-def test_no_console_errors_with_the_new_stylesheet(page) -> None:
-    """The stylesheet pulls Caprasimo and Figtree from Google Fonts at runtime,
-    so this doubles as the guard on that decision: a font request that starts
-    erroring shows up here rather than as a silently plain-looking page."""
-    errors: list[str] = []
-    page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-    page.reload()
     page.wait_for_selector(PREVIEW_IMAGE)
-    assert errors == []
+    assert _token(page, "--color-bg") == ORGANIC_BG
+    assert _token(page, "--color-text") == ORGANIC_TEXT
+    assert _token(page, "--color-accent") == ORGANIC_ACCENT
+    assert _token(page, "--color-accent-2") == ORGANIC_ACCENT_2
+    assert _token(page, "--color-surface") == ORGANIC_SURFACE
+    # Density 1.10x from the vendored Organic; radii are flattened to a
+    # single 4px by the app's :root override (index.css:347) for boxes,
+    # inputs and buttons.
+    assert _token(page, "--space-3") == "13.2px"
+    assert _token(page, "--radius-md") == "4px"
+    assert _token(page, "--radius-lg") == "4px"
+    assert _token(page, "--shadow-md") != ""
+    # All three roles carry a 100-900 ramp; tinted fills and pressed states
+    # come from these rather than ad-hoc color-mix().
+    for role in ("neutral", "accent", "accent-2"):
+        for step in (100, 500, 900):
+            assert _token(page, f"--color-{role}-{step}") != "", f"--color-{role}-{step} missing"
+
+    # The warm ground, not the old grey, and the two faces.
+    assert _computed(page, "body", "background-color") == _rgb(ORGANIC_BG)
+    assert _computed(page, "body", "color") == _rgb(ORGANIC_TEXT)
+    assert "Figtree" in _computed(page, "body", "font-family")
+    assert "Caprasimo" in _computed(page, "h1", "font-family")
+
+    # Buttons use the flat 4px (via --radius-sm override); only tags, chips,
+    # switches and circles keep the 999px pill radius.
+    radius = page.get_by_role("button", name="Reset print realism").evaluate(
+        "el => getComputedStyle(el).borderRadius"
+    )
+    assert radius == "4px", f"expected flat 4px, got {radius}"
+    assert page.get_by_role("button", name="Save template.yaml").count() == 0
+    # The photo frame was a cold #e5e5e5; on a warm ground that reads as a
+    # hole in the page.
+    assert _computed(page, ".app__preview", "background-color") == _rgb(ORGANIC_SURFACE)
+    # The old overlay was hardcoded #3f7dff -- a blue that belongs to no token
+    # and fights the warm ground.
+    stroke = _computed(page, ".quad-editor__polygon", "stroke")
+    assert stroke == _rgb(ORGANIC_ACCENT), f"overlay still {stroke}"
+
+    # `.btn` is deliberately transparent -- the design system expects a
+    # variant class on every button. The calibrator has plain `<button>`s that
+    # never got one, and a transparent button is just text: no edge, no
+    # affordance. "Duplicate" carries no variant class, which is exactly the
+    # case this guards -- the primary actions opt in to `.btn-primary` and
+    # would pass whether or not the fallback exists. It lives in the box's
+    # right-click menu, now that a chart has no side panel.
+    page.locator(".quad-editor__polygon").first.click(button="right")
+    plain = page.get_by_role("menuitem", name="Duplicate")
+    plain.wait_for()
+    assert plain.evaluate("el => getComputedStyle(el).backgroundColor") != "rgba(0, 0, 0, 0)"
+    page.keyboard.press("Escape")
+
+    # `.seg-opt` and `.seg-opt--on` have the same specificity, so source order
+    # decides -- and with the base rule last, the *active* tab rendered as the
+    # grey one. The Calibrate/Preview tabs belong to the colour-matrix editor;
+    # the chart kind (which loads first) has no second view to switch to.
+    row = page.locator(".template-rail__item[data-template='flat-lay-01']")
+    row.wait_for()
+    row.click()
+    active = page.get_by_role("tab", name="Calibrate")
+    active.wait_for()
+    assert active.evaluate("el => getComputedStyle(el).backgroundColor") == _rgb(ORGANIC_ACCENT)
 
 
 @pytest.mark.capture

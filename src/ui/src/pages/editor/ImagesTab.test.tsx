@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../api/calibrator";
 import * as listingsApi from "../../api/listings";
@@ -26,6 +27,39 @@ function summary(over: Partial<TemplateSummary> & { name: string }): TemplateSum
   };
 }
 
+const FLAT_LAY = summary({ name: "flat-lay-01" });
+const flatLay = (colour: string) => ({ template: "flat-lay-01", colour });
+const BLACK_AND_WHITE = [flatLay("black"), flatLay("white")];
+
+function sharedFile(name: string): MediaFileSummary {
+  return { name, file: `common-media/${name}`, ref: `common-media/${name}`, kind: "image" };
+}
+
+function ownFile(name: string, kind: MediaFileSummary["kind"] = "image"): MediaFileSummary {
+  return { name, file: `listings/take-a-hike/${name}`, ref: `./${name}`, kind };
+}
+
+type TabOptions = { templates?: TemplateSummary[] } & Partial<ComponentProps<typeof ImagesTab>>;
+
+/** The tab over `detail(over)`, with `templates` as the calibrated library. */
+function renderTab(over: Partial<ListingDetail> = {}, options: TabOptions = {}) {
+  const { templates = [FLAT_LAY], ...props } = options;
+  vi.spyOn(calibrator, "listTemplates").mockResolvedValue(templates);
+  const onUpdate = vi.fn();
+  const view = render(<ImagesTab detail={detail(over)} onUpdate={onUpdate} {...props} />);
+  return { onUpdate, ...view };
+}
+
+async function openTemplate(name = "flat-lay-01") {
+  fireEvent.click(await screen.findByText(name));
+}
+
+async function openFiles() {
+  fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+}
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+
 beforeEach(() => {
   vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([]);
   vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([]);
@@ -35,18 +69,16 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("ImagesTab", () => {
   it("lists calibrated templates but not ones still needing calibration", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "flat-lay-01" }),
-      summary({ name: "unfinished", status: "needs-calibration" }),
-    ]);
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
+    renderTab(
+      {},
+      { templates: [FLAT_LAY, summary({ name: "unfinished", status: "needs-calibration" })] },
+    );
     await screen.findByText("flat-lay-01");
     expect(screen.queryByText("unfinished")).not.toBeInTheDocument();
   });
 
   it("lays out the stage's foot before there is anything to show, so the reel does not jump", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
+    renderTab({}, { templates: [] });
     await waitFor(() => expect(calibrator.listTemplates).toHaveBeenCalled());
 
     expect(screen.getByText("Point at something on the left")).toBeInTheDocument();
@@ -54,27 +86,20 @@ describe("ImagesTab", () => {
   });
 
   it("expands a colour-matrix template into colour chips and adds one on click", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    const onUpdate = vi.fn();
-    render(<ImagesTab detail={detail()} onUpdate={onUpdate} />);
+    const { onUpdate } = renderTab();
+    await openTemplate();
+    fireEvent.click(button("black"));
 
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-    fireEvent.click(screen.getByRole("button", { name: "black" }));
-
-    expect(onUpdate).toHaveBeenCalledWith({
-      media: [{ template: "flat-lay-01", colour: "black" }],
-    });
+    expect(onUpdate).toHaveBeenCalledWith({ media: [flatLay("black")] });
   });
 
   it("adds a multiple-kind template with a single click and no colour", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "colour-chart-01", kind: "multiple", colours: [] }),
-    ]);
-    const onUpdate = vi.fn();
-    render(<ImagesTab detail={detail()} onUpdate={onUpdate} />);
-
-    fireEvent.click(await screen.findByText("colour-chart-01"));
-    fireEvent.click(screen.getByRole("button", { name: "+ Add" }));
+    const { onUpdate } = renderTab(
+      {},
+      { templates: [summary({ name: "colour-chart-01", kind: "multiple", colours: [] })] },
+    );
+    await openTemplate("colour-chart-01");
+    fireEvent.click(button("+ Add"));
 
     expect(onUpdate).toHaveBeenCalledWith({
       media: [{ template: "colour-chart-01", colour: null }],
@@ -88,41 +113,17 @@ describe("ImagesTab", () => {
      than by an early return. */
 
   it("refuses to add past Etsy's 20-image limit", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "flat-lay-01", colours: ["black", "white"] }),
-    ]);
-    const onUpdate = vi.fn();
-    render(
-      <ImagesTab
-        detail={detail({
-          colors: ["black", "white"],
-          media: Array.from({ length: 20 }, (_, i) => ({
-            template: "flat-lay-01",
-            colour: `c${i}`,
-          })),
-        })}
-        onUpdate={onUpdate}
-      />,
-    );
-
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-    fireEvent.click(screen.getByRole("button", { name: "white" }));
+    const { onUpdate } = renderTab({
+      colors: ["black", "white"],
+      media: Array.from({ length: 20 }, (_, i) => flatLay(`c${i}`)),
+    });
+    await openTemplate();
+    fireEvent.click(button("white"));
     expect(onUpdate).not.toHaveBeenCalled();
   });
 
-  it("shows the reel with a position number and an Etsy-thumbnail marker on the first tile", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
-    const { container } = render(
-      <ImagesTab
-        detail={detail({
-          media: [
-            { template: "flat-lay-01", colour: "black" },
-            { template: "flat-lay-01", colour: "white" },
-          ],
-        })}
-        onUpdate={vi.fn()}
-      />,
-    );
+  it("shows the reel with a position number and an Etsy-thumbnail marker on the first tile", () => {
+    const { container } = renderTab({ media: BLACK_AND_WHITE }, { templates: [] });
     expect(screen.getByText("Etsy thumbnail")).toBeInTheDocument();
     const positions = Array.from(container.querySelectorAll(".rtile__pos")).map(
       (el) => el.textContent,
@@ -130,155 +131,68 @@ describe("ImagesTab", () => {
     expect(positions).toEqual(["1", "2"]);
   });
 
-  it("removes a reel tile when its × is clicked", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
-    const onUpdate = vi.fn();
-    render(
-      <ImagesTab
-        detail={detail({ media: [{ template: "flat-lay-01", colour: "black" }] })}
-        onUpdate={onUpdate}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Remove/ }));
+  it("removes a reel tile when its × is clicked", () => {
+    const { onUpdate } = renderTab({ media: [flatLay("black")] }, { templates: [] });
+    fireEvent.click(button(/Remove/));
     expect(onUpdate).toHaveBeenCalledWith({ media: [] });
   });
 
-  it("draws each reel tile in its own colour, not one photo for the whole set", async () => {
+  it("draws each reel tile in its own colour, not one photo for the whole set", () => {
     /* `template_preview_photo` answers "any one of them", so a reel keyed on
        the template name alone drew black and ivory identically. */
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    render(
-      <ImagesTab
-        detail={detail({
-          media: [
-            { template: "flat-lay-01", colour: "black" },
-            { template: "flat-lay-01", colour: "white" },
-          ],
-        })}
-        onUpdate={vi.fn()}
-      />,
-    );
+    renderTab({ media: BLACK_AND_WHITE });
 
-    expect(screen.getByAltText("flat-lay-01 · black")).toHaveAttribute(
-      "src",
-      "/api/templates/flat-lay-01/thumbnail?colour=black",
-    );
-    expect(screen.getByAltText("flat-lay-01 · white")).toHaveAttribute(
-      "src",
-      "/api/templates/flat-lay-01/thumbnail?colour=white",
-    );
+    for (const colour of ["black", "white"]) {
+      expect(screen.getByAltText(`flat-lay-01 · ${colour}`)).toHaveAttribute(
+        "src",
+        `/api/templates/flat-lay-01/thumbnail?colour=${colour}`,
+      );
+    }
   });
 
   it("shows how many of a template's entries the listing already has", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    render(
-      <ImagesTab
-        detail={detail({
-          media: [
-            { template: "flat-lay-01", colour: "black" },
-            { template: "flat-lay-01", colour: "white" },
-          ],
-        })}
-        onUpdate={vi.fn()}
-      />,
-    );
+    renderTab({ media: BLACK_AND_WHITE });
     expect(await screen.findByText("2 in listing")).toBeInTheDocument();
   });
 
   it("clicking a colour chip that is already in the listing takes it out again", async () => {
     /* The chip is a toggle, so the reel's × is not the only way back -- and a
        chip that looks pressed but does nothing on click reads as broken. */
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    const onUpdate = vi.fn();
-    render(
-      <ImagesTab
-        detail={detail({
-          media: [
-            { template: "flat-lay-01", colour: "black" },
-            { template: "flat-lay-01", colour: "white" },
-          ],
-        })}
-        onUpdate={onUpdate}
-      />,
-    );
+    const { onUpdate } = renderTab({ colors: ["black", "white"], media: BLACK_AND_WHITE });
+    await openTemplate();
+    fireEvent.click(button("black"));
 
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-    fireEvent.click(screen.getByRole("button", { name: "black" }));
-
-    expect(onUpdate).toHaveBeenCalledWith({
-      media: [{ template: "flat-lay-01", colour: "white" }],
-    });
+    expect(onUpdate).toHaveBeenCalledWith({ media: [flatLay("white")] });
   });
 
   it("adds every colour the listing sells but this template is missing, in one click", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "flat-lay-01", colours: ["black", "white", "moss"] }),
-    ]);
-    const onUpdate = vi.fn();
-    render(
-      <ImagesTab
-        detail={detail({
-          colors: ["black", "white", "moss"],
-          media: [{ template: "flat-lay-01", colour: "black" }],
-        })}
-        onUpdate={onUpdate}
-      />,
+    const { onUpdate } = renderTab(
+      { colors: ["black", "white", "moss"], media: [flatLay("black")] },
+      { templates: [summary({ name: "flat-lay-01", colours: ["black", "white", "moss"] })] },
     );
-
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-    fireEvent.click(screen.getByRole("button", { name: "+ Add all 2 remaining colours" }));
+    await openTemplate();
+    fireEvent.click(button("+ Add all 2 remaining colours"));
 
     expect(onUpdate).toHaveBeenCalledWith({
-      media: [
-        { template: "flat-lay-01", colour: "black" },
-        { template: "flat-lay-01", colour: "white" },
-        { template: "flat-lay-01", colour: "moss" },
-      ],
+      media: [flatLay("black"), flatLay("white"), flatLay("moss")],
     });
   });
 
   it("offers no add-all when only one colour is missing", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "flat-lay-01", colours: ["black", "white"] }),
-    ]);
-    render(
-      <ImagesTab
-        detail={detail({
-          colors: ["black", "white"],
-          media: [{ template: "flat-lay-01", colour: "black" }],
-        })}
-        onUpdate={vi.fn()}
-      />,
-    );
-
-    fireEvent.click(await screen.findByText("flat-lay-01"));
+    renderTab({ colors: ["black", "white"], media: [flatLay("black")] });
+    await openTemplate();
     expect(screen.queryByRole("button", { name: /Add all/ })).not.toBeInTheDocument();
   });
 
   it("opens the preview on the reel's first image before anything is clicked", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    render(
-      <ImagesTab
-        detail={detail({
-          colors: ["black", "white"],
-          media: [
-            { template: "flat-lay-01", colour: "white" },
-            { template: "flat-lay-01", colour: "black" },
-          ],
-        })}
-        onUpdate={vi.fn()}
-      />,
-    );
-
+    renderTab({ colors: ["black", "white"], media: [flatLay("white"), flatLay("black")] });
     expect(await screen.findByText("mockup-templates/flat-lay-01/white.png")).toBeInTheDocument();
   });
 
   it("previews what the pointer is over, naming the file it would render from", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    render(<ImagesTab detail={detail({ colors: ["black"] })} onUpdate={vi.fn()} />);
-
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "black" }));
+    renderTab({ colors: ["black"] });
+    await openTemplate();
+    fireEvent.mouseEnter(button("black"));
 
     expect(screen.getByAltText("flat-lay-01 · black")).toHaveAttribute(
       "src",
@@ -288,114 +202,75 @@ describe("ImagesTab", () => {
   });
 
   it("adds what is being previewed straight from the preview", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    const onUpdate = vi.fn();
-    render(<ImagesTab detail={detail({ colors: ["black"] })} onUpdate={onUpdate} />);
+    const { onUpdate } = renderTab({ colors: ["black"] });
+    await openTemplate();
+    fireEvent.mouseEnter(button("black"));
+    fireEvent.click(button("+ Add to listing"));
 
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "black" }));
-    fireEvent.click(screen.getByRole("button", { name: "+ Add to listing" }));
-
-    expect(onUpdate).toHaveBeenCalledWith({
-      media: [{ template: "flat-lay-01", colour: "black" }],
-    });
+    expect(onUpdate).toHaveBeenCalledWith({ media: [flatLay("black")] });
   });
 
   it("names a scene template's fixed photo, which carries no colour", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "sizing-chart", kind: "single", colours: [] }),
-    ]);
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
-
+    renderTab({}, { templates: [summary({ name: "sizing-chart", kind: "single", colours: [] })] });
     fireEvent.mouseEnter(await screen.findByText("sizing-chart"));
-
     expect(screen.getByText("mockup-templates/sizing-chart/scene.png")).toBeInTheDocument();
   });
 });
 
 describe("ImagesTab's Etsy colour-swatch toggle", () => {
-  function renderWith(over: Partial<ListingDetail> = {}, onUpdate = vi.fn()) {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "flat-lay-01", colours: ["black", "white", "moss"] }),
-    ]);
-    render(
-      <ImagesTab
-        detail={detail({
-          colors: ["black", "white"],
-          media: [{ template: "flat-lay-01", colour: "black" }],
-          ...over,
-        })}
-        onUpdate={onUpdate}
-      />,
+  const swatches = { etsy: { ...detail().etsy, variation_images: "flat-lay-01" } };
+
+  async function openWith(over: Partial<ListingDetail> = {}) {
+    const view = renderTab(
+      { colors: ["black", "white"], media: [flatLay("black")], ...over },
+      { templates: [summary({ name: "flat-lay-01", colours: ["black", "white", "moss"] })] },
     );
-    return onUpdate;
+    await openTemplate();
+    return view.onUpdate;
   }
+
+  const toggle = () => screen.queryByRole("switch", { name: /Etsy colour swatches/ });
 
   it("offers the toggle only on a template the listing's media already uses", async () => {
     /* `EtsyMediaStage.desired()` refuses a variation_images template that
        `media:` does not reference, so offering it on an unused template would
        be offering a state the engine will not accept. */
-    renderWith({ media: [] });
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-
-    expect(screen.queryByRole("switch", { name: /Etsy colour swatches/ })).not.toBeInTheDocument();
+    await openWith({ media: [] });
+    expect(toggle()).not.toBeInTheDocument();
   });
 
   it("turning it on names the template and fills in the colours it lacks", async () => {
-    const onUpdate = renderWith();
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-
-    fireEvent.click(screen.getByRole("switch", { name: /Etsy colour swatches/ }));
+    const onUpdate = await openWith();
+    fireEvent.click(toggle() as HTMLElement);
 
     expect(onUpdate).toHaveBeenCalledWith({
-      media: [
-        { template: "flat-lay-01", colour: "black" },
-        { template: "flat-lay-01", colour: "white" },
-      ],
+      media: BLACK_AND_WHITE,
       etsy: { variation_images: "flat-lay-01" },
     });
   });
 
   it("turning it off clears the field and leaves the media alone", async () => {
-    const onUpdate = renderWith({
-      media: [
-        { template: "flat-lay-01", colour: "black" },
-        { template: "flat-lay-01", colour: "white" },
-      ],
-      etsy: { ...detail().etsy, variation_images: "flat-lay-01" },
-    });
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-
-    fireEvent.click(screen.getByRole("switch", { name: /Etsy colour swatches/ }));
+    const onUpdate = await openWith({ media: BLACK_AND_WHITE, ...swatches });
+    fireEvent.click(toggle() as HTMLElement);
 
     expect(onUpdate).toHaveBeenCalledWith({ etsy: { variation_images: null } });
   });
 
   it("reports which colours the chosen template still cannot supply a swatch for", async () => {
-    renderWith({
-      colors: ["black", "white"],
-      media: [{ template: "flat-lay-01", colour: "black" }],
-      etsy: { ...detail().etsy, variation_images: "flat-lay-01" },
-    });
-    fireEvent.click(await screen.findByText("flat-lay-01"));
+    await openWith(swatches);
 
     expect(screen.getByText("1 of 2 covered")).toBeInTheDocument();
     expect(screen.getByText(/white has no image here/)).toBeInTheDocument();
   });
 
-  it("marks the reel tiles that supply a swatch", async () => {
-    const { container } = render(
-      <ImagesTab
-        detail={detail({
-          colors: ["black"],
-          media: [
-            { template: "flat-lay-01", colour: "black" },
-            { template: "sizing-chart", colour: null },
-          ],
-          etsy: { ...detail().etsy, variation_images: "flat-lay-01" },
-        })}
-        onUpdate={vi.fn()}
-      />,
+  it("marks the reel tiles that supply a swatch", () => {
+    const { container } = renderTab(
+      {
+        colors: ["black"],
+        media: [flatLay("black"), { template: "sizing-chart", colour: null }],
+        ...swatches,
+      },
+      { templates: [summary({ name: "flat-lay-01", colours: ["black", "white", "moss"] })] },
     );
 
     expect(container.querySelectorAll(".rtile__swatch")).toHaveLength(1);
@@ -403,26 +278,15 @@ describe("ImagesTab's Etsy colour-swatch toggle", () => {
 });
 
 describe("ImagesTab's shared images (common-media/)", () => {
-  const SHARED: MediaFileSummary[] = [
-    {
-      name: "size-guide.png",
-      file: "common-media/size-guide.png",
-      ref: "common-media/size-guide.png",
-      kind: "image",
-    },
-    {
-      name: "care-instructions.png",
-      file: "common-media/care-instructions.png",
-      ref: "common-media/care-instructions.png",
-      kind: "image",
-    },
-  ];
+  const SHARED = [sharedFile("size-guide.png"), sharedFile("care-instructions.png")];
 
-  function renderShared(over: Partial<ListingDetail> = {}, onUpdate = vi.fn()) {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
+  function renderShared(over: Partial<ListingDetail> = {}) {
     vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue(SHARED);
-    render(<ImagesTab detail={detail(over)} onUpdate={onUpdate} />);
-    return onUpdate;
+    return renderTab(over).onUpdate;
+  }
+
+  async function clickFile(name: string) {
+    fireEvent.click(await screen.findByRole("button", { name }));
   }
 
   it("browses templates until you ask for files", async () => {
@@ -430,7 +294,7 @@ describe("ImagesTab's shared images (common-media/)", () => {
     await screen.findByText("flat-lay-01");
     expect(screen.queryByText("size-guide.png")).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Files" }));
+    fireEvent.click(button("Files"));
 
     expect(await screen.findByText("size-guide.png")).toBeInTheDocument();
     expect(screen.queryByText("flat-lay-01")).not.toBeInTheDocument();
@@ -440,23 +304,23 @@ describe("ImagesTab's shared images (common-media/)", () => {
     /* `media:` holds these as a plain string ref (ADR-0046), not as a
        {template, colour} entry. */
     const onUpdate = renderShared();
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
-    fireEvent.click(await screen.findByRole("button", { name: "size-guide.png" }));
+    await openFiles();
+    await clickFile("size-guide.png");
 
     expect(onUpdate).toHaveBeenCalledWith({ media: ["common-media/size-guide.png"] });
   });
 
   it("takes one back out when it is already in the listing", async () => {
     const onUpdate = renderShared({ media: ["common-media/size-guide.png"] });
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
-    fireEvent.click(await screen.findByRole("button", { name: "size-guide.png" }));
+    await openFiles();
+    await clickFile("size-guide.png");
 
     expect(onUpdate).toHaveBeenCalledWith({ media: [] });
   });
 
   it("previews one, naming the file it would upload", async () => {
     renderShared();
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+    await openFiles();
     fireEvent.mouseEnter(await screen.findByRole("button", { name: "care-instructions.png" }));
 
     expect(screen.getByAltText("care-instructions")).toHaveAttribute(
@@ -480,7 +344,7 @@ describe("ImagesTab's shared images (common-media/)", () => {
 
   it("searches shared assets by name", async () => {
     renderShared();
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+    await openFiles();
     fireEvent.change(screen.getByPlaceholderText("Search files…"), {
       target: { value: "care" },
     });
@@ -490,11 +354,8 @@ describe("ImagesTab's shared images (common-media/)", () => {
   });
 
   it("omits the Shared section when the workspace has no shared media", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([]);
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+    renderTab({}, { templates: [] });
+    await openFiles();
     await waitFor(() =>
       expect(screen.queryByRole("group", { name: "Shared" })).not.toBeInTheDocument(),
     );
@@ -503,131 +364,111 @@ describe("ImagesTab's shared images (common-media/)", () => {
 });
 
 describe("ImagesTab's own files (./) and videos", () => {
-  const CLOSE_UP: MediaFileSummary = {
-    name: "close-up.mp4",
-    file: "listings/take-a-hike/close-up.mp4",
-    ref: "./close-up.mp4",
-    kind: "video",
-  };
+  const CLOSE_UP = ownFile("close-up.mp4", "video");
+
+  function withFiles(...files: MediaFileSummary[]) {
+    return vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue(files);
+  }
+
+  async function hover(name: string) {
+    fireEvent.mouseEnter(await screen.findByRole("button", { name }));
+  }
+
+  const stage = () => document.querySelector(".preview-stage") as HTMLElement;
 
   it("lists the listing's own files, asked for by the listing's name", async () => {
-    const list = vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([CLOSE_UP]);
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+    const list = withFiles(CLOSE_UP);
+    renderTab();
+    await openFiles();
 
     expect(await screen.findByRole("button", { name: "close-up.mp4" })).toBeInTheDocument();
     expect(list).toHaveBeenCalledWith("take-a-hike");
   });
 
   it("asks nothing for a draft, which has no directory of its own", async () => {
-    const list = vi.spyOn(listingsApi, "listListingMediaFiles");
-    render(<ImagesTab detail={detail({ name: "" })} onUpdate={vi.fn()} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+    renderTab({ name: "" });
+    await openFiles();
 
     expect(screen.queryByRole("group", { name: /This listing/ })).not.toBeInTheDocument();
-    expect(list).not.toHaveBeenCalled();
+    expect(listingsApi.listListingMediaFiles).not.toHaveBeenCalled();
   });
 
   it("puts a first video at position 2, behind the thumbnail", async () => {
-    vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([CLOSE_UP]);
-    const onUpdate = vi.fn();
-    render(<ImagesTab detail={detail({ media: ["a.png", "b.png"] })} onUpdate={onUpdate} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+    withFiles(CLOSE_UP);
+    const { onUpdate } = renderTab({ media: ["a.png", "b.png"] });
+    await openFiles();
     fireEvent.click(await screen.findByRole("button", { name: "close-up.mp4" }));
 
     expect(onUpdate).toHaveBeenCalledWith({ media: ["a.png", "./close-up.mp4", "b.png"] });
   });
 
   it("writes nothing for a video there is no thumbnail to go behind", async () => {
-    vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([CLOSE_UP]);
-    const onUpdate = vi.fn();
-    render(<ImagesTab detail={detail()} onUpdate={onUpdate} />);
-
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
+    withFiles(CLOSE_UP);
+    const { onUpdate } = renderTab();
+    await openFiles();
     fireEvent.click(await screen.findByRole("button", { name: "close-up.mp4" }));
 
     expect(onUpdate).not.toHaveBeenCalled();
   });
 
   it("previews a hovered video with a playable <video>, not an <img>", async () => {
-    vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([CLOSE_UP]);
-    render(
-      <ImagesTab detail={detail({ media: ["a.png", "./close-up.mp4"] })} onUpdate={vi.fn()} />,
-    );
+    withFiles(CLOSE_UP);
+    renderTab({ media: ["a.png", "./close-up.mp4"] });
+    await openFiles();
+    await hover("close-up.mp4");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
-    fireEvent.mouseEnter(await screen.findByRole("button", { name: "close-up.mp4" }));
-
-    const stage = document.querySelector(".preview-stage") as HTMLElement;
-    const clip = stage.querySelector("video");
+    const clip = stage().querySelector("video");
     expect(clip).toHaveAttribute("src", "/api/listings/take-a-hike/media-files/close-up.mp4/file");
     expect(clip).toHaveAttribute("controls");
-    expect(stage.querySelector("img")).toBeNull();
+    expect(stage().querySelector("img")).toBeNull();
   });
 
   it("starts another clip afresh rather than reusing the one playing", async () => {
-    vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([
-      CLOSE_UP,
-      { name: "wide.mp4", file: "listings/take-a-hike/wide.mp4", ref: "./wide.mp4", kind: "video" },
-    ]);
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
-    fireEvent.mouseEnter(await screen.findByRole("button", { name: "close-up.mp4" }));
-    const first = document.querySelector(".preview-stage video");
+    withFiles(CLOSE_UP, ownFile("wide.mp4", "video"));
+    renderTab();
+    await openFiles();
+    await hover("close-up.mp4");
+    const first = stage().querySelector("video");
 
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "wide.mp4" }));
+    await hover("wide.mp4");
 
-    const second = document.querySelector(".preview-stage video");
+    const second = stage().querySelector("video");
     expect(second).toHaveAttribute("src", "/api/listings/take-a-hike/media-files/wide.mp4/file");
     expect(second).not.toBe(first);
   });
 
   it("goes back to an <img> when an image is hovered after a video", async () => {
-    vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([
-      CLOSE_UP,
-      { name: "back.png", file: "listings/take-a-hike/back.png", ref: "./back.png", kind: "image" },
-    ]);
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
+    withFiles(CLOSE_UP, ownFile("back.png"));
+    renderTab();
+    await openFiles();
+    await hover("close-up.mp4");
+    await hover("back.png");
 
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
-    fireEvent.mouseEnter(await screen.findByRole("button", { name: "close-up.mp4" }));
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "back.png" }));
-
-    const stage = document.querySelector(".preview-stage") as HTMLElement;
-    expect(stage.querySelector("video")).toBeNull();
-    expect(stage.querySelector("img")).toHaveAttribute(
+    expect(stage().querySelector("video")).toBeNull();
+    expect(stage().querySelector("img")).toHaveAttribute(
       "src",
       "/api/listings/take-a-hike/media-files/back.png/file",
     );
   });
 
   it("shows the focused video's own notes under the preview -- Etsy strips its sound", async () => {
-    vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([CLOSE_UP]);
+    withFiles(CLOSE_UP);
     const note =
       "./close-up.mp4 has a sound track; Etsy strips the sound, so buyers see it silent.";
-    render(
-      <ImagesTab
-        detail={detail({
-          media: ["a.png", "./close-up.mp4"],
-          issues: [
-            {
-              severity: "info",
-              tab: "images",
-              where: "Listing Images › ./close-up.mp4",
-              message: note,
-            },
-            { severity: "warn", tab: "images", where: "Listing Images › a.png", message: "other" },
-          ],
-        })}
-        onUpdate={vi.fn()}
-      />,
-    );
-
-    fireEvent.click(await screen.findByRole("button", { name: "Files" }));
-    fireEvent.mouseEnter(await screen.findByRole("button", { name: "close-up.mp4" }));
+    renderTab({
+      media: ["a.png", "./close-up.mp4"],
+      issues: [
+        {
+          severity: "info",
+          tab: "images",
+          where: "Listing Images › ./close-up.mp4",
+          message: note,
+        },
+        { severity: "warn", tab: "images", where: "Listing Images › a.png", message: "other" },
+      ],
+    });
+    await openFiles();
+    await hover("close-up.mp4");
 
     const foot = document.querySelector(".preview-foot") as HTMLElement;
     expect(foot).toHaveTextContent(note);
@@ -635,10 +476,8 @@ describe("ImagesTab's own files (./) and videos", () => {
   });
 
   it("puts a clicked video from the reel on the stage as a playable clip", async () => {
-    vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([CLOSE_UP]);
-    const { container } = render(
-      <ImagesTab detail={detail({ media: ["a.png", "./close-up.mp4"] })} onUpdate={vi.fn()} />,
-    );
+    withFiles(CLOSE_UP);
+    const { container } = renderTab({ media: ["a.png", "./close-up.mp4"] });
     // The tile previews only once the file list says the clip is on disk.
     await waitFor(() => expect(listingsApi.listListingMediaFiles).toHaveBeenCalled());
 
@@ -650,9 +489,8 @@ describe("ImagesTab's own files (./) and videos", () => {
   });
 
   it("says so when the listing's files cannot be loaded", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
     vi.spyOn(listingsApi, "listListingMediaFiles").mockRejectedValue(new Error("boom"));
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
+    renderTab({}, { templates: [] });
 
     expect(await screen.findByText("failed to load this listing's files")).toBeInTheDocument();
   });
@@ -660,11 +498,7 @@ describe("ImagesTab's own files (./) and videos", () => {
 
 describe("ImagesTab's search", () => {
   it("filters templates by the search box", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "flat-lay-01" }),
-      summary({ name: "detail-chest" }),
-    ]);
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
+    renderTab({}, { templates: [FLAT_LAY, summary({ name: "detail-chest" })] });
     await screen.findByText("flat-lay-01");
 
     fireEvent.change(screen.getByRole("combobox", { name: /Search templates/ }), {
@@ -676,22 +510,14 @@ describe("ImagesTab's search", () => {
 });
 
 describe("ImagesTab's full-size carousel", () => {
-  const reel = detail({
+  const REEL: Partial<ListingDetail> = {
     design: { default: "designs/take-a-hike.png" },
     design_content_hash: "abc123",
     colors: ["black", "white"],
-    media: [
-      { template: "flat-lay-01", colour: "black" },
-      { template: "flat-lay-01", colour: "white" },
-      "common-media/size-guide.png",
-    ],
-  });
+    media: [...BLACK_AND_WHITE, "common-media/size-guide.png"],
+  };
 
-  function renderReel(onUpdate = vi.fn()) {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    const { container } = render(<ImagesTab detail={reel} onUpdate={onUpdate} />);
-    return { onUpdate, container };
-  }
+  const renderReel = (options: TabOptions = {}) => renderTab(REEL, options);
 
   /** The reel tile for a media entry. The pane and each tile draw the same
    * picture with the same alt text, and the tile is the first of them. */
@@ -710,6 +536,9 @@ describe("ImagesTab's full-size carousel", () => {
     return img as HTMLImageElement;
   }
 
+  const clickStage = (container: HTMLElement) =>
+    fireEvent.click(container.querySelector(".preview-stage__open") as HTMLElement);
+
   it("previews the real render at full size, not a 160px thumbnail", async () => {
     const { container } = renderReel();
     fireEvent.click(await tile("flat-lay-01 · black"));
@@ -727,18 +556,13 @@ describe("ImagesTab's full-size carousel", () => {
     /* Spec, *Previews*: every generated scene shows the file each depicted
        colour resolves to, a scene with several colours included -- so a
        light/dark pair is never the bare photo. */
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "colour-chart-01", kind: "multiple", colours: [] }),
-    ]);
-    const { container } = render(
-      <ImagesTab
-        detail={detail({
-          design: { "on-light": "designs/dark-ink.png", "on-dark": "designs/light-ink.png" },
-          design_content_hash: "pair",
-          media: [{ template: "colour-chart-01" }],
-        })}
-        onUpdate={vi.fn()}
-      />,
+    const { container } = renderTab(
+      {
+        design: { "on-light": "designs/dark-ink.png", "on-dark": "designs/light-ink.png" },
+        design_content_hash: "pair",
+        media: [{ template: "colour-chart-01" }],
+      },
+      { templates: [summary({ name: "colour-chart-01", kind: "multiple", colours: [] })] },
     );
     fireEvent.click(await tile("colour-chart-01"));
 
@@ -751,15 +575,13 @@ describe("ImagesTab's full-size carousel", () => {
   it("previews a listing template with its preview design and lists its own files", async () => {
     /* UI doc §3: the tab is the listing's, unchanged; what differs is the
        artwork it composites and whose `./` files it offers. */
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
     const own = vi.spyOn(templatesApi, "listListingTemplateMediaFiles").mockResolvedValue([]);
-    const { container } = render(
-      <ImagesTab
-        detail={{ ...reel, name: "heavyweight-tee", design: {} }}
-        onUpdate={vi.fn()}
-        artwork={{ testDesign: "bundled-grid" }}
-        owner={{ kind: "listing-template", name: "heavyweight-tee" }}
-      />,
+    const { container } = renderTab(
+      { ...REEL, name: "heavyweight-tee", design: {} },
+      {
+        artwork: { testDesign: "bundled-grid" },
+        owner: { kind: "listing-template", name: "heavyweight-tee" },
+      },
     );
     fireEvent.click(await tile("flat-lay-01 · black"));
 
@@ -785,7 +607,7 @@ describe("ImagesTab's full-size carousel", () => {
    * carousel. */
   async function openAt(alt: string, container: HTMLElement) {
     fireEvent.click(await tile(alt));
-    fireEvent.click(container.querySelector(".preview-stage__open") as HTMLElement);
+    clickStage(container);
   }
 
   it("previews a tile on click without opening the carousel", async () => {
@@ -808,8 +630,7 @@ describe("ImagesTab's full-size carousel", () => {
     const { container } = renderReel();
     await openAt("flat-lay-01 · white", container);
 
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveAccessibleName("flat-lay-01 · white, preview 2 of 3");
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("flat-lay-01 · white, preview 2 of 3");
   });
 
   it("steps through the reel with the arrow keys", async () => {
@@ -821,14 +642,7 @@ describe("ImagesTab's full-size carousel", () => {
   });
 
   it("shows a shared asset at its own size in the carousel too", async () => {
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([
-      {
-        name: "size-guide.png",
-        file: "common-media/size-guide.png",
-        ref: "common-media/size-guide.png",
-        kind: "image",
-      },
-    ]);
+    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([sharedFile("size-guide.png")]);
     const { container } = renderReel();
     // The tile previews only once the shared list says the file is there.
     const sizeGuide = await tile("size-guide");
@@ -836,7 +650,7 @@ describe("ImagesTab's full-size carousel", () => {
       fireEvent.click(sizeGuide);
       expect(container.querySelector(".preview-stage__open")).not.toBeNull();
     });
-    fireEvent.click(container.querySelector(".preview-stage__open") as HTMLElement);
+    clickStage(container);
 
     expect(screen.getByRole("dialog")).toHaveAccessibleName("size-guide, preview 3 of 3");
     const stage = screen.getByRole("dialog").querySelector(".lightbox__image");
@@ -854,14 +668,10 @@ describe("ImagesTab's full-size carousel", () => {
   it("clicking a preview of something not in the listing opens nothing", async () => {
     /* There is no carousel position for it -- adding it first is one click
        away, and is what the pane's own button is for. */
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([
-      summary({ name: "flat-lay-01" }),
-      summary({ name: "detail-chest" }),
-    ]);
-    const { container } = render(<ImagesTab detail={reel} onUpdate={vi.fn()} />);
+    const { container } = renderReel({ templates: [FLAT_LAY, summary({ name: "detail-chest" })] });
 
     fireEvent.mouseEnter(await screen.findByText("detail-chest"));
-    fireEvent.click(container.querySelector(".preview-stage__open") as HTMLElement);
+    clickStage(container);
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
@@ -869,11 +679,8 @@ describe("ImagesTab's full-size carousel", () => {
 
 describe("ImagesTab before any colours are chosen", () => {
   it("says to pick colours first rather than offering a colourless entry", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    const onUpdate = vi.fn();
-    render(<ImagesTab detail={detail({ colors: [], media: [] })} onUpdate={onUpdate} />);
-
-    fireEvent.click(await screen.findByText("flat-lay-01"));
+    const { onUpdate } = renderTab({ colors: [], media: [] });
+    await openTemplate();
 
     expect(screen.getByText("Pick colours on Variants first.")).toBeInTheDocument();
     expect(onUpdate).not.toHaveBeenCalled();
@@ -881,63 +688,55 @@ describe("ImagesTab before any colours are chosen", () => {
 });
 
 describe("ImagesTab after a refresh", () => {
-  const SIZING: MediaFileSummary = {
-    name: "sizing.png",
-    file: "common-media/sizing.png",
-    ref: "common-media/sizing.png",
-    kind: "image",
-  };
+  /** Hovers the black chip on a fresh tab, then leaves it, as a refresh does. */
+  async function hoverBlackThenLeave(over: Partial<ListingDetail> = {}) {
+    const first = renderTab(over);
+    await openTemplate();
+    fireEvent.mouseEnter(button("black"));
+    return first;
+  }
 
   it("comes back to the template colour on the stage", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    const first = render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "black" }));
+    const first = await hoverBlackThenLeave();
     expect(await screen.findByAltText("flat-lay-01 · black")).toBeInTheDocument();
     first.unmount();
 
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
+    renderTab();
 
     expect(await screen.findByAltText("flat-lay-01 · black")).toBeInTheDocument();
     // The template it was expanded on, too: the chip is still there to hover.
-    expect(screen.getByRole("button", { name: "black" })).toBeInTheDocument();
+    expect(button("black")).toBeInTheDocument();
   });
 
   it("comes back to a file, on the Files half of the locator", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([SIZING]);
-    const first = render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Files" }));
+    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([sharedFile("sizing.png")]);
+    const first = renderTab({}, { templates: [] });
+    fireEvent.click(button("Files"));
     fireEvent.mouseEnter(await screen.findByRole("button", { name: "sizing.png" }));
     first.unmount();
 
-    render(<ImagesTab detail={detail()} onUpdate={vi.fn()} />);
+    renderTab({}, { templates: [] });
 
     expect(await screen.findByAltText("sizing")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Files" })).toHaveAttribute("aria-pressed", "true");
+    expect(button("Files")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("leaves the stage empty when the picture has gone since", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
     sessionStorage.setItem(
       "editor-view:listing:take-a-hike:focus",
       JSON.stringify({ kind: "file", ref: "common-media/gone.png" }),
     );
 
-    render(<ImagesTab detail={detail({ name: "take-a-hike" })} onUpdate={vi.fn()} />);
+    renderTab({ name: "take-a-hike" }, { templates: [] });
 
     await waitFor(() => expect(calibrator.listTemplates).toHaveBeenCalled());
     expect(screen.getByText("Point at something on the left")).toBeInTheDocument();
   });
 
   it("remembers nothing for an unnamed draft", async () => {
-    vi.spyOn(calibrator, "listTemplates").mockResolvedValue([summary({ name: "flat-lay-01" })]);
-    const first = render(<ImagesTab detail={detail({ name: "" })} onUpdate={vi.fn()} />);
-    fireEvent.click(await screen.findByText("flat-lay-01"));
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "black" }));
-    first.unmount();
+    (await hoverBlackThenLeave({ name: "" })).unmount();
 
-    render(<ImagesTab detail={detail({ name: "" })} onUpdate={vi.fn()} />);
+    renderTab({ name: "" });
 
     await screen.findByText("flat-lay-01");
     expect(screen.getByText("Point at something on the left")).toBeInTheDocument();

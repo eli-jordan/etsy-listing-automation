@@ -1,5 +1,4 @@
-"""``ai/codex.py``: the Codex CLI adapter behind `AiProvider` (AI SEO
-implementation plan, PR4, items 1-4).
+"""``ai/codex.py``: the Codex CLI adapter behind `AiProvider`.
 
 Nothing here launches a real `codex` process. Every provider is built on a
 `tests/support/cli_host.py.ScriptedCliHost`: readiness tests script the
@@ -16,23 +15,20 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.ai import codex
-from etsy_listings.core.ai.errors import (
-    ProviderCancelledError,
-    ProviderGenerationError,
-    ProviderTimeoutError,
-    ProviderUnavailableError,
-)
-from etsy_listings.core.ai.models import (
-    Deadline,
-    GarmentContext,
-    ProviderReadiness,
-    ProviderTask,
-    RepairContext,
-    SeoRequest,
-)
+from etsy_listings.core.ai.errors import ProviderGenerationError, ProviderUnavailableError
+from etsy_listings.core.ai.models import Deadline, ProviderReadiness
 from etsy_listings.core.ai.process import ProcessResult
-from etsy_listings.core.ai.prompt import RESPONSE_SCHEMA, build_seo_task
+from etsy_listings.core.ai.prompt import RESPONSE_SCHEMA
 
+from tests.support.ai_providers import (
+    INTERRUPTED,
+    REPAIR,
+    assert_carries_the_repair,
+    assert_carries_the_request,
+    generate,
+    seo_request,
+    seo_task,
+)
 from tests.support.cli_host import (
     RunAnswer,
     ScriptedCliHost,
@@ -55,35 +51,12 @@ Options:
           Specifies file where the last message from the agent should be written
 """
 
-
-def _request(tmp_path: Path) -> SeoRequest:
-    design = tmp_path / "designs" / "front.png"
-    design.parent.mkdir(parents=True, exist_ok=True)
-    design.write_bytes(b"\x89PNG")
-    return SeoRequest(
-        brief="A retro sunset tee.",
-        product_type="t-shirt",
-        etsy_category="Clothing",
-        materials=("Comfort Colors 1717",),
-        colors=("navy",),
-        garment=GarmentContext(brand="Comfort Colors", model="1717"),
-        design_image=design,
-    )
+_LOGIN = ("login", "status")
+_HELP = ("exec", "--help")
 
 
 def _provider(tmp_path: Path, host: ScriptedCliHost) -> codex.CodexProvider:
     return codex.CodexProvider(workspace_root=tmp_path, host=host)
-
-
-def _task(tmp_path: Path) -> ProviderTask:
-    """An ordinary SEO task, assembled the way `server/api/seo.py` assembles one.
-
-    The adapter no longer reads a prompt file, so the seller prose
-    is a plain string here rather than something a fixture has to write to
-    disk -- which is the whole point of the change: an adapter test can say
-    what the CLI is asked to run without staging a workspace.
-    """
-    return build_seo_task("Write great SEO copy.", _request(tmp_path))
 
 
 # --------------------------------------------------------------- readiness
@@ -100,76 +73,33 @@ def test_readiness_fails_when_executable_is_missing(tmp_path: Path) -> None:
     assert readiness == ProviderReadiness(ready=False, reason="codex was not found on PATH")
 
 
-def test_readiness_fails_when_not_authenticated(tmp_path: Path) -> None:
-    host = _installed({("login", "status"): completed(returncode=1)})
-
-    readiness = _provider(tmp_path, host).readiness()
-
-    assert readiness.ready is False
-    assert "login status" in (readiness.reason or "")
-    assert host.ran == [["/usr/bin/codex", "login", "status"]]
-
-
-def test_readiness_fails_when_login_status_cannot_be_run(tmp_path: Path) -> None:
-    host = _installed({("login", "status"): OSError("boom")})
-
-    readiness = _provider(tmp_path, host).readiness()
-
-    assert readiness.ready is False
-    assert "boom" in (readiness.reason or "")
-
-
-def test_readiness_fails_when_exec_help_is_missing_required_flags(tmp_path: Path) -> None:
-    host = _installed(
-        {
-            ("login", "status"): completed(),
-            ("exec", "--help"): completed("Usage: codex exec [OPTIONS] [PROMPT]\n"),
-        }
-    )
-
-    readiness = _provider(tmp_path, host).readiness()
+@pytest.mark.parametrize(
+    ("runs", "said"),
+    [
+        ({_LOGIN: completed(returncode=1)}, "login status"),
+        ({_LOGIN: OSError("boom")}, "boom"),
+        ({_LOGIN: completed(), _HELP: completed("Usage: codex exec [OPTIONS]\n")}, "read-only"),
+        ({_LOGIN: completed(), _HELP: OSError("boom")}, "boom"),
+        ({_LOGIN: completed(), _HELP: completed(returncode=1)}, "exec --help"),
+    ],
+    ids=["not-signed-in", "login-unrunnable", "flags-missing", "help-raises", "help-exits"],
+)
+def test_readiness_fails_and_says_which_probe_failed(
+    tmp_path: Path, runs: dict[tuple[str, ...], RunAnswer], said: str
+) -> None:
+    readiness = _provider(tmp_path, _installed(runs)).readiness()
 
     assert readiness.ready is False
-    assert "read-only" in (readiness.reason or "") or "sandbox" in (readiness.reason or "")
-
-
-def test_readiness_fails_when_exec_help_check_raises(tmp_path: Path) -> None:
-    host = _installed({("login", "status"): completed(), ("exec", "--help"): OSError("boom")})
-
-    readiness = _provider(tmp_path, host).readiness()
-
-    assert readiness.ready is False
-    assert "boom" in (readiness.reason or "")
-
-
-def test_readiness_fails_when_exec_help_exits_nonzero(tmp_path: Path) -> None:
-    host = _installed(
-        {("login", "status"): completed(), ("exec", "--help"): completed(returncode=1)}
-    )
-
-    readiness = _provider(tmp_path, host).readiness()
-
-    assert readiness.ready is False
-    assert "exec --help" in (readiness.reason or "")
-
-
-def test_readiness_says_nothing_about_a_prompt_file(tmp_path: Path) -> None:
-    """A workspace with no `prompts/` directory at all still has a ready
-    codex. Which prompt a request uses -- and whether that file
-    exists -- is the request's business; answering it here said "codex is
-    not ready" about a file that has nothing to do with codex, and said it
-    twice, since `server/api/seo.py` checked the same thing itself."""
-    host = _installed({("login", "status"): completed(), ("exec", "--help"): completed(_EXEC_HELP)})
-
-    readiness = codex.CodexProvider(workspace_root=tmp_path, host=host).readiness()
-
-    assert readiness == ProviderReadiness(ready=True)
+    assert said in (readiness.reason or "")
 
 
 def test_readiness_is_ready_when_every_check_passes(tmp_path: Path) -> None:
-    host = _installed({("login", "status"): completed(), ("exec", "--help"): completed(_EXEC_HELP)})
+    """A workspace with no `prompts/` directory at all still has a ready codex: which prompt a
+    request uses, and whether that file exists, is the request's business."""
+    host = _installed({_LOGIN: completed(), _HELP: completed(_EXEC_HELP)})
 
     assert _provider(tmp_path, host).readiness() == ProviderReadiness(ready=True)
+    assert host.ran[0] == ["/usr/bin/codex", "login", "status"]
 
 
 # ------------------------------------------------------------------ generate
@@ -202,10 +132,9 @@ def _generating(cli: _Codex) -> ScriptedCliHost:
 def test_generate_builds_the_expected_argv(tmp_path: Path) -> None:
     cli = _Codex(finished('{"ok": true}'))
     host = _generating(cli)
-    request = _request(tmp_path)
     deadline = Deadline.starting_now(seconds=60)
 
-    result = _provider(tmp_path, host).generate(_task(tmp_path), deadline)
+    result = _provider(tmp_path, host).generate(seo_task(tmp_path), deadline)
 
     assert result.provider == "codex"
     assert result.raw_output == '{"ok": true}'
@@ -224,7 +153,7 @@ def test_generate_builds_the_expected_argv(tmp_path: Path) -> None:
         "-C",
         str(tmp_path),
         "-i",
-        str(request.design_image),
+        str(seo_request(tmp_path).design_image),
         "--output-schema",
         schema_file,
         "-o",
@@ -238,51 +167,39 @@ def test_generate_builds_the_expected_argv(tmp_path: Path) -> None:
     assert cli.schemas == [RESPONSE_SCHEMA]
 
 
-def test_generate_sends_the_seller_prompt_and_context_over_stdin(tmp_path: Path) -> None:
+def test_generate_sends_the_seller_prompt_context_and_repair_over_stdin(tmp_path: Path) -> None:
     host = _generating(_Codex(finished("{}")))
-    request = _request(tmp_path)
 
-    _provider(tmp_path, host).generate(_task(tmp_path), Deadline.starting_now(seconds=60))
+    generate(_provider(tmp_path, host), tmp_path, repair=REPAIR)
 
     stdin_text = host.last_managed.input_text
-    assert "Write great SEO copy." in stdin_text
-    assert request.brief in stdin_text
+    assert_carries_the_request(stdin_text, tmp_path)
     assert '"tags"' in stdin_text  # the response schema is echoed in the prompt text
-
-
-def test_generate_appends_the_repair_block_when_repairing(tmp_path: Path) -> None:
-    host = _generating(_Codex(finished("{}")))
-    repair = RepairContext(
-        prior_raw_output='{"titles": []}', reasons=("titles: expected exactly 3",)
-    )
-
-    _provider(tmp_path, host).generate(
-        _task(tmp_path), Deadline.starting_now(seconds=60), repair=repair
-    )
-
-    stdin_text = host.last_managed.input_text
-    assert '{"titles": []}' in stdin_text
-    assert "titles: expected exactly 3" in stdin_text
+    assert_carries_the_repair(stdin_text)
 
 
 @pytest.mark.parametrize(
     ("result", "error"),
     [
-        (ProcessResult(None, "", "", timed_out=False, cancelled=True), ProviderCancelledError),
-        (ProcessResult(None, "", "", timed_out=True, cancelled=False), ProviderTimeoutError),
+        *INTERRUPTED,
         # An availability failure, recognised by its text.
-        (finished(stderr="Error: not logged in.", returncode=1), ProviderUnavailableError),
-        (finished(stderr="panic: boom", returncode=1), ProviderGenerationError),
+        pytest.param(
+            finished(stderr="Error: not logged in.", returncode=1),
+            ProviderUnavailableError,
+            id="unavailable",
+        ),
+        pytest.param(
+            finished(stderr="panic: boom", returncode=1),
+            ProviderGenerationError,
+            id="unrecognised",
+        ),
     ],
-    ids=["cancelled", "timed-out", "unavailable", "unrecognised"],
 )
 def test_generate_classifies_how_the_process_ended(
     tmp_path: Path, result: ProcessResult, error: type[Exception]
 ) -> None:
-    host = _generating(_Codex(result))
-
     with pytest.raises(error):
-        _provider(tmp_path, host).generate(_task(tmp_path), Deadline.starting_now(seconds=60))
+        generate(_provider(tmp_path, _generating(_Codex(result))), tmp_path)
 
 
 def test_generate_with_no_binary_on_path_is_unavailable_so_the_next_provider_runs(
@@ -290,8 +207,8 @@ def test_generate_with_no_binary_on_path_is_unavailable_so_the_next_provider_run
 ) -> None:
     # A machine with only one of the two CLIs installed. Launching the bare
     # name fails with WinError 2, which is not an availability failure the
-    # orchestrator falls through on -- it used to end the whole run.
+    # orchestrator falls through on.
     host = ScriptedCliHost(managed={(): never_launched})
 
     with pytest.raises(ProviderUnavailableError, match="codex was not found on PATH"):
-        _provider(tmp_path, host).generate(_task(tmp_path), Deadline.starting_now(seconds=60))
+        generate(_provider(tmp_path, host), tmp_path)

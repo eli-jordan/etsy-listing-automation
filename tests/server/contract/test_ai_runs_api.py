@@ -12,7 +12,6 @@ they reach the wire.
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -24,12 +23,10 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.ai.models import ProviderReadiness
 from etsy_listings.core.application.ai.registry import AiRun
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
 from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
 from etsy_listings.core.engine.context import EventSink, RunContext
-from etsy_listings.core.workspace.layout import MARKET_QUERIES_PROMPT_FILE, PROMPTS_DIR
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import sse
 from etsy_listings.server.api.app import create_app
@@ -44,6 +41,7 @@ from tests.support.ai_runs import (
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import copy_listing, edit_listing
 from tests.support.clients import FakeClients
+from tests.support.sse import frame_ids, parse_sse
 
 
 def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
@@ -100,17 +98,6 @@ def _finished(client: TestClient, run_id: str, *, timeout: float = 15.0) -> dict
             return detail
         time.sleep(0.02)
     pytest.fail(f"AI run {run_id} never finished")
-
-
-def _parse_sse(raw: str) -> list[dict[str, Any]]:
-    frames = []
-    for block in raw.strip("\n").split("\n\n"):
-        frame: dict[str, Any] = {}
-        for line in block.splitlines():
-            key, _, value = line.partition(": ")
-            frame[key] = json.loads(value) if key == "data" else value
-        frames.append(frame)
-    return frames
 
 
 # --------------------------------------------------------------------- POST
@@ -177,40 +164,15 @@ def test_a_listing_a_deploy_holds_is_409_deploying_and_not_ready(client: TestCli
     }
 
 
-def test_post_for_an_unknown_listing_is_404(client: TestClient) -> None:
-    response = client.post("/api/ai/runs", json={"listing": "never-saved"})
+def test_post_refuses_with_the_readiness_reason(workspace_root: Path, client: TestClient) -> None:
+    """Which listings are ready is ``tests/core/behaviour/test_ai_readiness.py``'s;
+    this is how a refusal reaches the wire."""
+    edit_listing(workspace_root, brief=" ")
 
-    assert response.status_code == 404
-
-
-@pytest.mark.parametrize(
-    ("edit", "draft_brief", "reason"),
-    [
-        ({"design": {}}, True, "the listing has no selected design"),
-        (
-            {"design": {"on-light": None, "on-dark": None, "moss": "designs/take-a-hike.png"}},
-            True,
-            "the listing has no selected design",
-        ),
-        ({"brief": " "}, False, "the listing brief is empty"),
-        ({"garment_profile": ""}, False, "the listing has no usable garment profile"),
-        ({"garment_profile": "no-such-profile"}, True, "the listing has no usable garment profile"),
-    ],
-)
-def test_post_refuses_with_the_readiness_reason(
-    workspace_root: Path,
-    client: TestClient,
-    edit: dict[str, Any],
-    *,
-    draft_brief: bool,
-    reason: str,
-) -> None:
-    edit_listing(workspace_root, **edit)
-
-    response = client.post("/api/ai/runs", json={"listing": LISTING, "draft_brief": draft_brief})
+    response = client.post("/api/ai/runs", json={"listing": LISTING, "draft_brief": False})
 
     assert response.status_code == 409
-    assert response.json() == {"active_run": None, "reason": reason}
+    assert response.json() == {"active_run": None, "reason": "the listing brief is empty"}
 
 
 def test_an_empty_brief_is_allowed_when_the_run_drafts_it(
@@ -243,43 +205,6 @@ def test_an_autosave_that_lands_after_the_drafted_brief_keeps_it(
     assert client.get(f"/api/listings/{LISTING}").json()["brief"] == DRAFTED_BRIEF
 
 
-def test_post_refuses_without_the_market_queries_prompt(
-    workspace_root: Path, client: TestClient
-) -> None:
-    (workspace_root / PROMPTS_DIR / MARKET_QUERIES_PROMPT_FILE).unlink()
-
-    response = client.post("/api/ai/runs", json={"listing": LISTING})
-
-    assert response.status_code == 409
-    assert "market-queries.md" in response.json()["reason"]
-
-
-def test_post_refuses_without_the_brief_prompt_only_when_drafting(
-    workspace_root: Path, client: TestClient
-) -> None:
-    (workspace_root / PROMPTS_DIR / "brief.md").unlink()
-    edit_listing(workspace_root, brief="")
-
-    refused = client.post("/api/ai/runs", json={"listing": LISTING, "draft_brief": True})
-    assert refused.status_code == 409
-    assert "brief.md" in refused.json()["reason"]
-
-    edit_listing(workspace_root, brief="A brief the seller wrote.")
-    run = _start(client, draft_brief=True)
-    assert _finished(client, run["id"])["phase"] == "done"
-
-
-def test_post_refuses_when_no_provider_is_ready(workspace_root: Path) -> None:
-    seed_prompts(workspace_root)
-    provider = ChainProvider(ready=ProviderReadiness(ready=False, reason="codex is signed out"))
-
-    with _client(workspace_root, provider) as client:
-        response = client.post("/api/ai/runs", json={"listing": LISTING})
-
-    assert response.status_code == 409
-    assert "codex is signed out" in response.json()["reason"]
-
-
 # ---------------------------------------------------------------------- GET
 
 
@@ -301,30 +226,26 @@ def test_get_by_listing_reattaches_to_the_current_run(
     _finished(client, run["id"])
 
 
-def test_get_by_listing_is_404_without_a_run(client: TestClient) -> None:
-    assert client.get("/api/ai/runs", params={"listing": LISTING}).status_code == 404
-
-
-def test_deleting_the_listing_forgets_its_finished_run(client: TestClient) -> None:
-    _finished(client, _start(client)["id"])
-
-    assert client.delete(f"/api/listings/{LISTING}").status_code == 204
-
-    assert client.get("/api/ai/runs", params={"listing": LISTING}).status_code == 404
-
-
-def test_renaming_the_listing_forgets_the_finished_run_under_the_old_name(
-    client: TestClient,
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("DELETE", f"/api/listings/{LISTING}", None),
+        ("POST", f"/api/listings/{LISTING}/rename", {"new_name": "renamed"}),
+    ],
+)
+def test_deleting_or_renaming_the_listing_forgets_its_finished_run(
+    client: TestClient, method: str, path: str, body: dict[str, str] | None
 ) -> None:
     _finished(client, _start(client)["id"])
 
-    renamed = client.post(f"/api/listings/{LISTING}/rename", json={"new_name": "renamed"})
+    assert client.request(method, path, json=body).status_code in {200, 204}
 
-    assert renamed.status_code == 200
     assert client.get("/api/ai/runs", params={"listing": LISTING}).status_code == 404
 
 
 def test_get_an_unknown_run_is_404(client: TestClient) -> None:
+    assert client.get("/api/ai/runs", params={"listing": LISTING}).status_code == 404
+    assert client.post("/api/ai/runs", json={"listing": "never-saved"}).status_code == 404
     assert client.get("/api/ai/runs/nope").status_code == 404
     assert client.get("/api/ai/runs/nope/events").status_code == 404
     assert client.delete("/api/ai/runs/nope").status_code == 404
@@ -353,32 +274,27 @@ def test_the_detail_carries_every_event_type(client: TestClient) -> None:
 # ---------------------------------------------------------------------- SSE
 
 
-def test_the_stream_frames_every_event_and_ends_with_the_phase(client: TestClient) -> None:
+def test_the_stream_frames_every_event_and_replays_from_last_event_id(client: TestClient) -> None:
     run = _start(client)
     detail = _finished(client, run["id"])
 
     response = client.get(f"/api/ai/runs/{run['id']}/events")
 
     assert response.headers["content-type"].startswith("text/event-stream")
-    frames = _parse_sse(response.text)
-    assert [int(frame["id"]) for frame in frames] == list(range(1, len(frames) + 1))
+    frames = parse_sse(response.text)
+    assert frame_ids(frames) == list(range(1, len(frames) + 1))
     assert [frame["event"] for frame in frames] == [e["type"] for e in detail["events"]]
     assert [frame["data"] for frame in frames] == detail["events"]
     assert frames[-1]["data"]["phase"] == "done"
 
+    def replay(last_event_id: str) -> list[dict[str, Any]]:
+        stream = client.get(
+            f"/api/ai/runs/{run['id']}/events", headers={"Last-Event-ID": last_event_id}
+        )
+        return parse_sse(stream.text)
 
-def test_the_stream_replays_only_what_came_after_last_event_id(client: TestClient) -> None:
-    run = _start(client)
-    _finished(client, run["id"])
-    everything = _parse_sse(client.get(f"/api/ai/runs/{run['id']}/events").text)
-
-    replayed = _parse_sse(
-        client.get(f"/api/ai/runs/{run['id']}/events", headers={"Last-Event-ID": "4"}).text
-    )
-
-    assert replayed == everything[4:]
-    garbage = client.get(f"/api/ai/runs/{run['id']}/events", headers={"Last-Event-ID": "x"})
-    assert _parse_sse(garbage.text) == everything
+    assert replay("4") == frames[4:]
+    assert replay("x") == frames
 
 
 def test_closing_the_stream_does_not_cancel_the_run(
