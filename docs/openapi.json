@@ -709,6 +709,33 @@
         "title": "AppConfig",
         "type": "object"
       },
+      "Applied": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "applied",
+            "default": "applied",
+            "title": "Kind",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "Applied",
+        "type": "object"
+      },
       "ApplyRunDetail": {
         "properties": {
           "batch_id": {
@@ -727,59 +754,6 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
-          },
-          "events": {
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "listing_failed": "#/components/schemas/ListingFailedEvent",
-                  "listing_planned": "#/components/schemas/ListingPlannedEvent",
-                  "phase": "#/components/schemas/PhaseEvent",
-                  "preview_rendered": "#/components/schemas/PreviewRenderedEvent",
-                  "progress": "#/components/schemas/ProgressEvent",
-                  "stage_applied": "#/components/schemas/StageAppliedEvent",
-                  "stage_applying": "#/components/schemas/StageApplyingEvent",
-                  "stage_checking": "#/components/schemas/StageCheckingEvent",
-                  "stage_failed": "#/components/schemas/StageFailedEvent",
-                  "stage_planned": "#/components/schemas/StagePlannedEvent"
-                },
-                "propertyName": "type"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/PhaseEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageCheckingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StagePlannedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ListingPlannedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/PreviewRenderedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageApplyingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ProgressEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageAppliedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageFailedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ListingFailedEvent"
-                }
-              ]
-            },
-            "title": "Events",
-            "type": "array"
           },
           "id": {
             "title": "Id",
@@ -838,6 +812,9 @@
             "title": "Seen",
             "type": "boolean"
           },
+          "view": {
+            "$ref": "#/components/schemas/RunView"
+          },
           "waiting_for_backup": {
             "default": false,
             "description": "Held by a backup's pause: accepted and queued, starting once the backup\nstep ends. Never stored.",
@@ -854,7 +831,7 @@
           "created_at",
           "kind",
           "phase",
-          "events"
+          "view"
         ],
         "title": "ApplyRunDetail",
         "type": "object"
@@ -953,6 +930,39 @@
           "phase"
         ],
         "title": "ApplyRunSummary",
+        "type": "object"
+      },
+      "Applying": {
+        "properties": {
+          "kind": {
+            "const": "applying",
+            "default": "applying",
+            "title": "Kind",
+            "type": "string"
+          },
+          "log": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Log"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "log",
+          "started_at"
+        ],
+        "title": "Applying",
         "type": "object"
       },
       "AskingCard": {
@@ -6384,6 +6394,38 @@
         "title": "ExtensionVersion",
         "type": "object"
       },
+      "Failed": {
+        "properties": {
+          "finished_at": {
+            "format": "date-time",
+            "title": "Finished At",
+            "type": "string"
+          },
+          "kind": {
+            "const": "failed",
+            "default": "failed",
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "Failed",
+        "type": "object"
+      },
       "FieldChangeDTO": {
         "properties": {
           "after": {
@@ -7976,46 +8018,6 @@
         "title": "ListingDetail",
         "type": "object"
       },
-      "ListingFailedEvent": {
-        "description": "The engine's ``EngineListingFailed`` wire twin. ``message`` is the\n:class:`~etsy_listings.core.errors.UserFacingError`'s own text, word for\nword, or the generic internal-error text for a defect, which also fails\nthe run. ``stale_plan`` is set only when the error was a\n:class:`~etsy_listings.core.engine.run.StalePlanError`.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "stale_plan": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PlanDTO"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "type": {
-            "const": "listing_failed",
-            "default": "listing_failed",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "message"
-        ],
-        "title": "ListingFailedEvent",
-        "type": "object"
-      },
       "ListingMessage": {
         "properties": {
           "kind": {
@@ -8141,39 +8143,6 @@
         "title": "ListingPlanRequest",
         "type": "object"
       },
-      "ListingPlannedEvent": {
-        "properties": {
-          "fingerprint": {
-            "title": "Fingerprint",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "plan": {
-            "$ref": "#/components/schemas/PlanDTO"
-          },
-          "type": {
-            "const": "listing_planned",
-            "default": "listing_planned",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "plan",
-          "fingerprint"
-        ],
-        "title": "ListingPlannedEvent",
-        "type": "object"
-      },
       "ListingProposal": {
         "description": "A listing's kept proposal, with ``stale`` computed on every read.",
         "properties": {
@@ -8212,6 +8181,127 @@
           "stale"
         ],
         "title": "ListingProposal",
+        "type": "object"
+      },
+      "ListingRunView": {
+        "properties": {
+          "checking_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checking Stage"
+          },
+          "failure_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Message"
+          },
+          "fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fingerprint"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan_failure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the listing could not be planned, kept only while it has no plan to show.",
+            "title": "Plan Failure"
+          },
+          "previews_rendered": {
+            "default": [],
+            "description": "``template|colour`` of each scene a ``preview_rendered`` event named.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Previews Rendered",
+            "type": "array"
+          },
+          "reviewed_plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stage_runtime": {
+            "additionalProperties": {
+              "discriminator": {
+                "mapping": {
+                  "applied": "#/components/schemas/Applied",
+                  "applying": "#/components/schemas/Applying",
+                  "failed": "#/components/schemas/Failed"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/Applying"
+                },
+                {
+                  "$ref": "#/components/schemas/Applied"
+                },
+                {
+                  "$ref": "#/components/schemas/Failed"
+                }
+              ]
+            },
+            "title": "Stage Runtime",
+            "type": "object"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "reviewed_plan",
+          "plan",
+          "fingerprint",
+          "plan_failure",
+          "failure_message",
+          "stale",
+          "checking_stage",
+          "stage_runtime",
+          "previews_rendered"
+        ],
+        "title": "ListingRunView",
         "type": "object"
       },
       "ListingSummary": {
@@ -11102,59 +11192,6 @@
         "title": "Parcel",
         "type": "object"
       },
-      "PhaseEvent": {
-        "description": "The run (or one of the two run kinds) moved to a new phase. Always the\nfirst event of a run and always its last, whichever phase that turns out\nto be.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "phase": {
-            "anyOf": [
-              {
-                "enum": [
-                  "queued",
-                  "planning",
-                  "planned",
-                  "previewing",
-                  "ready",
-                  "failed",
-                  "cancelled"
-                ],
-                "type": "string"
-              },
-              {
-                "enum": [
-                  "queued",
-                  "applying",
-                  "applied",
-                  "failed",
-                  "stale"
-                ],
-                "type": "string"
-              }
-            ],
-            "title": "Phase"
-          },
-          "type": {
-            "const": "phase",
-            "default": "phase",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "phase"
-        ],
-        "title": "PhaseEvent",
-        "type": "object"
-      },
       "PhotoCheckSaved": {
         "properties": {
           "crop": {
@@ -11553,60 +11590,6 @@
             "title": "Created At",
             "type": "string"
           },
-          "events": {
-            "description": "Every event this run has produced so far, in order: what a client\nreattaching to the run replays.",
-            "items": {
-              "discriminator": {
-                "mapping": {
-                  "listing_failed": "#/components/schemas/ListingFailedEvent",
-                  "listing_planned": "#/components/schemas/ListingPlannedEvent",
-                  "phase": "#/components/schemas/PhaseEvent",
-                  "preview_rendered": "#/components/schemas/PreviewRenderedEvent",
-                  "progress": "#/components/schemas/ProgressEvent",
-                  "stage_applied": "#/components/schemas/StageAppliedEvent",
-                  "stage_applying": "#/components/schemas/StageApplyingEvent",
-                  "stage_checking": "#/components/schemas/StageCheckingEvent",
-                  "stage_failed": "#/components/schemas/StageFailedEvent",
-                  "stage_planned": "#/components/schemas/StagePlannedEvent"
-                },
-                "propertyName": "type"
-              },
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/PhaseEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageCheckingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StagePlannedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ListingPlannedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/PreviewRenderedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageApplyingEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ProgressEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageAppliedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/StageFailedEvent"
-                },
-                {
-                  "$ref": "#/components/schemas/ListingFailedEvent"
-                }
-              ]
-            },
-            "title": "Events",
-            "type": "array"
-          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -11659,6 +11642,10 @@
             "title": "Seen",
             "type": "boolean"
           },
+          "view": {
+            "$ref": "#/components/schemas/RunView",
+            "description": "What the deploy page shows of this run so far; its event stream sends what each\nlater event changes, from ``view.version`` on."
+          },
           "waiting_for_backup": {
             "default": false,
             "description": "Held by a backup's pause: accepted and queued, starting once the backup\nstep ends. Never stored.",
@@ -11674,7 +11661,7 @@
           "created_at",
           "kind",
           "phase",
-          "events"
+          "view"
         ],
         "title": "PlanRunDetail",
         "type": "object"
@@ -12152,47 +12139,6 @@
         "title": "PreviewBody",
         "type": "object"
       },
-      "PreviewRenderedEvent": {
-        "properties": {
-          "colour": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Colour"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "template": {
-            "title": "Template",
-            "type": "string"
-          },
-          "type": {
-            "const": "preview_rendered",
-            "default": "preview_rendered",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "template",
-          "colour"
-        ],
-        "title": "PreviewRenderedEvent",
-        "type": "object"
-      },
       "PriceChangeDTO": {
         "properties": {
           "after": {
@@ -12502,62 +12448,6 @@
           "price"
         ],
         "title": "ProductVariantSnapshot",
-        "type": "object"
-      },
-      "ProgressEvent": {
-        "description": "Stage progress after the engine has attached its run identity.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "swatches": {
-            "default": [],
-            "items": {
-              "maxItems": 3,
-              "minItems": 3,
-              "prefixItems": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "integer"
-                }
-              ],
-              "type": "array"
-            },
-            "title": "Swatches",
-            "type": "array"
-          },
-          "type": {
-            "const": "progress",
-            "default": "progress",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage",
-          "message"
-        ],
-        "title": "ProgressEvent",
         "type": "object"
       },
       "ProofMockup": {
@@ -14044,6 +13934,133 @@
           "outcome"
         ],
         "title": "RunRecord",
+        "type": "object"
+      },
+      "RunView": {
+        "properties": {
+          "apply_started": {
+            "default": false,
+            "title": "Apply Started",
+            "type": "boolean"
+          },
+          "current_listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Listing"
+          },
+          "current_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Stage"
+          },
+          "generated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated At"
+          },
+          "listings": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ListingRunView"
+            },
+            "title": "Listings",
+            "type": "object"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "queued",
+                  "planning",
+                  "planned",
+                  "previewing",
+                  "ready",
+                  "failed",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "queued",
+                  "applying",
+                  "applied",
+                  "failed",
+                  "stale"
+                ],
+                "type": "string"
+              }
+            ],
+            "default": "queued",
+            "title": "Phase"
+          },
+          "phase_times": {
+            "additionalProperties": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "title": "Phase Times",
+            "type": "object"
+          },
+          "result_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result At"
+          },
+          "reviewed_listing_order": {
+            "default": [],
+            "description": "The order listings were first reviewed in, which a JSON object's keys do not keep\nin JavaScript for integer-like names.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reviewed Listing Order",
+            "type": "array"
+          },
+          "version": {
+            "default": 0,
+            "description": "The id of the last event folded in: the ``Last-Event-ID`` to stream on from.",
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "phase",
+          "apply_started",
+          "phase_times",
+          "generated_at",
+          "result_at",
+          "reviewed_listing_order",
+          "listings",
+          "current_listing",
+          "current_stage"
+        ],
+        "title": "RunView",
         "type": "object"
       },
       "RunningBackup": {
@@ -15755,225 +15772,6 @@
           "state"
         ],
         "title": "Stage",
-        "type": "object"
-      },
-      "StageAppliedEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "type": {
-            "const": "stage_applied",
-            "default": "stage_applied",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage"
-        ],
-        "title": "StageAppliedEvent",
-        "type": "object"
-      },
-      "StageApplyingEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "type": {
-            "const": "stage_applying",
-            "default": "stage_applying",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage"
-        ],
-        "title": "StageApplyingEvent",
-        "type": "object"
-      },
-      "StageCheckingEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "type": {
-            "const": "stage_checking",
-            "default": "stage_checking",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage"
-        ],
-        "title": "StageCheckingEvent",
-        "type": "object"
-      },
-      "StageFailedEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "occurred_at": {
-            "format": "date-time",
-            "title": "Occurred At",
-            "type": "string"
-          },
-          "stage": {
-            "title": "Stage",
-            "type": "string"
-          },
-          "type": {
-            "const": "stage_failed",
-            "default": "stage_failed",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage",
-          "message"
-        ],
-        "title": "StageFailedEvent",
-        "type": "object"
-      },
-      "StagePlannedEvent": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "listing": {
-            "title": "Listing",
-            "type": "string"
-          },
-          "stage_plan": {
-            "discriminator": {
-              "mapping": {
-                "etsy_activate": "#/components/schemas/EtsyActivateStagePlanDTO",
-                "etsy_draft": "#/components/schemas/EtsyDraftStagePlanDTO",
-                "etsy_inventory": "#/components/schemas/EtsyInventoryStagePlanDTO",
-                "etsy_listing": "#/components/schemas/EtsyListingStagePlanDTO",
-                "etsy_media": "#/components/schemas/EtsyMediaStagePlanDTO",
-                "etsy_personalization": "#/components/schemas/EtsyPersonalizationStagePlanDTO",
-                "etsy_properties": "#/components/schemas/EtsyPropertiesStagePlanDTO",
-                "etsy_videos": "#/components/schemas/EtsyVideosStagePlanDTO",
-                "printify_product": "#/components/schemas/ProductStagePlanDTO",
-                "publish": "#/components/schemas/PublishStagePlanDTO",
-                "render": "#/components/schemas/RenderStagePlanDTO",
-                "retract": "#/components/schemas/RetractStagePlanDTO"
-              },
-              "propertyName": "stage"
-            },
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/RenderStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/ProductStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/PublishStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyListingStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyMediaStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyVideosStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/RetractStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyActivateStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyDraftStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyInventoryStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyPropertiesStagePlanDTO"
-              },
-              {
-                "$ref": "#/components/schemas/EtsyPersonalizationStagePlanDTO"
-              }
-            ],
-            "title": "Stage Plan"
-          },
-          "type": {
-            "const": "stage_planned",
-            "default": "stage_planned",
-            "title": "Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "listing",
-          "stage_plan"
-        ],
-        "title": "StagePlannedEvent",
         "type": "object"
       },
       "StagingDetail": {
@@ -26599,7 +26397,7 @@
     },
     "/api/runs/{run_id}/events": {
       "get": {
-        "description": "``text/event-stream`` over this run's own event buffer -- every event\nalready recorded past ``Last-Event-ID``, then whatever the worker thread\nappends next, until the run reaches a terminal phase.",
+        "description": "``text/event-stream`` of what each event past ``Last-Event-ID`` changed in the\nrun's view, then each one the worker appends next, until the run reaches a terminal\nphase.",
         "operationId": "stream_events_api_runs__run_id__events_get",
         "parameters": [
           {

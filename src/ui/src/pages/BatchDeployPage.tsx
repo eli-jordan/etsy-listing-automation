@@ -9,15 +9,13 @@ import {
   type ListingSummary,
   type PlanDTO,
   type RunDetail,
+  type RunView,
 } from "../types";
 import { BatchAggregateStages } from "./batchDeploy/BatchAggregateStages";
 import { BatchListingDrawer } from "./batchDeploy/BatchListingDrawer";
 import { BatchListingGroups } from "./batchDeploy/BatchListingGroups";
 import {
   batchDeployState,
-  applyBatchRunEvent,
-  type BatchRunSource,
-  initialBatchDeployState,
   type BatchDeployState,
   type BatchListingState,
 } from "./batchDeploy/batchDeployState";
@@ -33,6 +31,7 @@ import {
 } from "./batchDeploy/batchDeployView";
 import { useIsPhone } from "../phone/usePhone";
 import { PublishDraftsToggle } from "./deploy/PublishDraftsToggle";
+import { initialRunView, mergeDelta } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
 import { isPlanInProgress, MARK_SEEN_GRACE_MS, TERMINAL_PHASES } from "./deploy/runPhases";
 
@@ -106,24 +105,7 @@ const DRAWER_MODES: Record<BatchStage, "applying" | "applied" | "review"> = {
   review: "review",
 };
 
-async function loadReviewedRun(
-  id: string,
-): Promise<{ loaded: RunDetail; reviewed: RunDetail } | null> {
-  const loaded = await getRun(id);
-  if (!isReviewedScope(loaded)) return null;
-  if (loaded.kind !== "apply") return { loaded, reviewed: loaded };
-  if (loaded.reviewed_run_id === null) throw new Error("apply run has no reviewed plan");
-  const reviewed = await getRun(loaded.reviewed_run_id);
-  if (
-    reviewed.scope !== loaded.scope ||
-    (reviewed.batch_id ?? null) !== (loaded.batch_id ?? null) ||
-    reviewed.kind !== "plan" ||
-    reviewed.phase !== "ready"
-  ) {
-    throw new Error("apply run has no ready review");
-  }
-  return { loaded, reviewed };
-}
+const INITIAL_STATE = batchDeployState(initialRunView);
 
 function runBatchId(run: RunDetail | null, runId: string): string | null {
   if (run === null || run.id !== runId) return null;
@@ -190,7 +172,8 @@ export function BatchDeployPage() {
   const { runId = "" } = useParams<{ runId: string }>();
   const navigate = useNavigate();
   const [run, setRun] = useState<RunDetail | null>(null);
-  const [state, setState] = useState<BatchDeployState>(initialBatchDeployState);
+  const [view, setView] = useState<RunView>(initialRunView);
+  const state = useMemo(() => batchDeployState(view), [view]);
   const [summaries, setSummaries] = useState<ListingSummary[]>([]);
   const [selectedListing, setSelectedListing] = useState<string | null>(null);
   const [status, setStatus] = useState("");
@@ -206,13 +189,13 @@ export function BatchDeployPage() {
     null,
   );
 
-  const openStream = useCallback((id: string, lastEventId: number, source: BatchRunSource) => {
+  const openStream = useCallback((id: string, lastEventId: number) => {
     streamRef.current?.close();
     streamRef.current = openRunStream(id, {
       lastEventId,
-      onEvent: (event) => {
+      onEvent: (delta) => {
         if (activeRunRef.current !== id) return;
-        setState((current) => applyBatchRunEvent(current, event, source));
+        setView((current) => mergeDelta(current, delta));
       },
       onError: () => {
         if (activeRunRef.current !== id) return;
@@ -225,26 +208,19 @@ export function BatchDeployPage() {
   const attach = useCallback(
     async (id: string) => {
       try {
-        const runs = await loadReviewedRun(id);
+        const loaded = await getRun(id);
         if (activeRunRef.current !== id) return;
-        if (runs === null) {
+        if (!isReviewedScope(loaded)) {
           streamRef.current?.close();
           setRun(null);
-          setState(initialBatchDeployState);
+          setView(initialRunView);
           setSelectedListing(null);
           setStatus("This URL is not a workspace planning run. Return to Listings.");
           return;
         }
-        const { loaded, reviewed } = runs;
         setRun(loaded);
-        setState(
-          loaded.kind === "apply"
-            ? batchDeployState(reviewed.events, loaded.events)
-            : batchDeployState(loaded.events),
-        );
-        const lastEventId = loaded.events.at(-1)?.id ?? 0;
-        if (!TERMINAL_PHASES.has(loaded.phase))
-          openStream(id, lastEventId, loaded.kind === "apply" ? "apply" : "review");
+        setView(loaded.view);
+        if (!TERMINAL_PHASES.has(loaded.phase)) openStream(id, loaded.view.version);
         else streamRef.current?.close();
         setStatus("");
       } catch {
@@ -321,7 +297,7 @@ export function BatchDeployPage() {
 
   // Until this URL's detail arrives, keep a previous route's plan out of the
   // approval surface; the detail replay resets the state itself.
-  const visibleState = run?.id === runId ? state : initialBatchDeployState;
+  const visibleState = run?.id === runId ? state : INITIAL_STATE;
   const batchId = runBatchId(run, runId);
   const copy = scopeCopy(batchId);
 

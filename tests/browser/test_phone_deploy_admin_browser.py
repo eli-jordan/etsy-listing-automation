@@ -9,7 +9,6 @@ through ``page.route``, shaped like the wire format the runs API streams.
 
 from __future__ import annotations
 
-import itertools
 from pathlib import Path
 from typing import Any
 
@@ -149,36 +148,52 @@ def _plan(name: str) -> dict[str, Any]:
     }
 
 
+def _listing_view(
+    *,
+    plan: dict[str, Any] | None = None,
+    fingerprint: str | None = None,
+    reviewed: bool = False,
+    failure: str | None = None,
+) -> dict[str, Any]:
+    """One listing in a served run view: planned as ``plan``, or failed with ``failure``."""
+    return {
+        "reviewed_plan": plan if reviewed else None,
+        "plan": plan,
+        "fingerprint": fingerprint,
+        "plan_failure": failure,
+        "failure_message": failure,
+        "stale": False,
+        "checking_stage": None,
+        "stage_runtime": {},
+        "previews_rendered": [],
+    }
+
+
 def _route_run(
     page, run_id: str, scope: str, names: list[str], failed: dict[str, str] | None = None
 ) -> None:
     """Serve one finished plan run for ``names`` from the runs API, with the
     listings in ``failed`` failing to plan with that message."""
-    ids = itertools.count(1)
-    events: list[dict[str, Any]] = [
-        {"id": next(ids), "type": "phase", "phase": "queued"},
-        {"id": next(ids), "type": "phase", "phase": "planning"},
-    ]
-    for name, message in (failed or {}).items():
-        events.append(
-            {"id": next(ids), "type": "listing_failed", "listing": name, "message": message}
-        )
+    listings: dict[str, dict[str, Any]] = {
+        name: _listing_view(failure=message) for name, message in (failed or {}).items()
+    }
     for name in names:
         plan = _plan(name)
-        events += [
-            {"id": next(ids), "type": "stage_planned", "listing": name, "stage_plan": stage}
-            for stage in plan["stage_plans"]
-        ]
-        events.append(
-            {
-                "id": next(ids),
-                "type": "listing_planned",
-                "listing": name,
-                "plan": plan,
-                "fingerprint": f"fp-{name}",
-            }
+        listings[name] = _listing_view(
+            plan=plan, fingerprint=f"fp-{name}", reviewed=scope != "listings"
         )
-    events.append({"id": next(ids), "type": "phase", "phase": "ready"})
+    view = {
+        "version": len(listings) + 3,
+        "phase": "ready",
+        "apply_started": False,
+        "phase_times": {},
+        "generated_at": "2026-11-24T10:00:01Z",
+        "result_at": None,
+        "reviewed_listing_order": names if scope != "listings" else [],
+        "listings": listings,
+        "current_listing": None,
+        "current_stage": None,
+    }
     summary = {
         "id": run_id,
         "scope": scope,
@@ -199,7 +214,7 @@ def _route_run(
         elif url.endswith("/seen"):
             route.fulfill(status=204, body="")
         elif f"/api/runs/{run_id}" in url:
-            route.fulfill(json={**summary, "events": events})
+            route.fulfill(json={**summary, "view": view})
         elif "/api/runs?" in url:
             route.fulfill(json=[summary])
         else:

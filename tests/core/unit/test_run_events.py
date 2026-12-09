@@ -18,10 +18,7 @@ from etsy_listings.core.application.deploy.events import (
     IdleOutcomeDTO,
     ListingFailedEvent,
     ListingPlannedEvent,
-    PhaseEvent,
-    ProgressEvent,
     RenderStagePlanDTO,
-    RunEvent,
     StageOutcomeDTO,
     WorkOutcomeDTO,
     plan_dto,
@@ -290,29 +287,6 @@ def test_stage_plan_rejects_work_fields_outside_the_work_outcome() -> None:
                 "changes": [{"kind": "field", "path": "title", "before": "old", "after": "new"}],
             }
         )
-
-
-def test_run_event_union_discriminates_on_type() -> None:
-    """`RunDetail.events` decodes a heterogeneous list by `type` alone -- this
-    is what makes the field usable in a pydantic model at all, and what
-    `gen:api` turns into a discriminated TypeScript union."""
-    adapter = TypeAdapter(list[RunEvent])
-
-    events = adapter.validate_python(
-        [
-            {"type": "phase", "id": 1, "phase": "queued"},
-            {
-                "type": "progress",
-                "id": 2,
-                "listing": "take-a-hike",
-                "stage": "render",
-                "message": "hi",
-            },
-        ]
-    )
-
-    assert isinstance(events[0], PhaseEvent)
-    assert isinstance(events[1], ProgressEvent)
 
 
 def test_listing_planned_event_carries_the_plan_and_fingerprint() -> None:

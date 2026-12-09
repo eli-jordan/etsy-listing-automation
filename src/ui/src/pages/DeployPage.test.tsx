@@ -8,23 +8,29 @@ import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 import { controlledClock } from "../test/clock";
 import { DeployPage } from "./DeployPage";
 import * as runStreamModule from "./deploy/runStream";
-import type { ListingDetail, PlanDTO, RunEvent, RunSummary, StagePlanDTO } from "../types";
+import type { ListingDetail, PlanDTO, RunDelta, RunSummary, StagePlanDTO } from "../types";
 import {
   runDetail as makeRunDetail,
   runSummary as makeRunSummary,
   type RunSummaryOverrides,
 } from "../test/helpers";
-import { numbered, phaseEvent, plannedEvent, type RunEventDraft } from "../test/runEvents";
+import {
+  listingDelta,
+  numbered,
+  phaseDelta,
+  plannedDelta,
+  viewOf,
+  type RunDeltaDraft,
+} from "../test/runViews";
 import { listingDetail } from "../test/listings";
 import { stage } from "../test/plans";
 
 /**
- * The route: reattach or start, composing the reducer/comparison/presentation
+ * The route: reattach or start, composing the run view/comparison/presentation
  * pieces (docs/features/deploy-20260917/spec.md decision 9). `openRunStream` is stubbed --
  * its own wire-format parsing is `runStream.test.ts`'s job -- and its
- * `onEvent` callback is captured so a test can fire the exact events a real
- * run would, in order, the same shape `deployState.test.ts` already proves
- * the reducer handles.
+ * `onEvent` callback is captured so a test can fire the deltas the server's
+ * run view (`run_view.py`) streams, in order.
  */
 
 function detail(over: Partial<ListingDetail> = {}): ListingDetail {
@@ -82,10 +88,10 @@ function renderPage() {
   );
 }
 
-type StreamHandle = { onEvent: (e: RunEvent) => void };
+type StreamHandle = { onEvent: (e: RunDelta) => void };
 
 /** Captures the `onEvent` callback `DeployPage` registers, so a test can
- * fire events the way the real SSE stream would -- one at a time, in order. */
+ * fire deltas the way the real SSE stream would -- one at a time, in order. */
 function stubStream() {
   const handles: StreamHandle[] = [];
   vi.spyOn(runStreamModule, "openRunStream").mockImplementation((_id, options) => {
@@ -110,8 +116,8 @@ async function firstStream(handles: StreamHandle[]): Promise<StreamHandle> {
   return handles[0] as StreamHandle;
 }
 
-function fire(handle: StreamHandle, first: number, ...drafts: RunEventDraft[]) {
-  numbered(drafts, first).forEach((event) => handle.onEvent(event));
+function fire(handle: StreamHandle, first: number, ...drafts: RunDeltaDraft[]) {
+  numbered(drafts, first).forEach((delta) => handle.onEvent(delta));
 }
 
 /** A plan run that has planned `listingPlan` as `fingerprint` and is ready for review. */
@@ -119,22 +125,31 @@ function planReady(handle: StreamHandle, fingerprint: string, listingPlan = REND
   fire(
     handle,
     1,
-    phaseEvent("planning"),
-    plannedEvent(listingPlan, fingerprint),
-    phaseEvent("ready"),
+    phaseDelta("planning"),
+    plannedDelta(listingPlan, fingerprint),
+    phaseDelta("ready"),
   );
 }
 
-/** The run in progress is `over`, with `events` recorded so far. */
-function reattach(over: RunSummaryOverrides, ...events: RunEventDraft[]) {
+/** The run in progress is `over`, with the view `deltas` leave so far. */
+function reattach(over: RunSummaryOverrides, ...deltas: RunDeltaDraft[]) {
   vi.spyOn(runsApi, "currentRun").mockResolvedValue(runSummary(over));
   vi.spyOn(runsApi, "getRun").mockResolvedValue(
-    makeRunDetail({ created_at: "2026-09-17T10:00:00Z", ...over, events: numbered(events) }),
+    makeRunDetail({ created_at: "2026-09-17T10:00:00Z", ...over, view: viewOf(deltas) }),
   );
 }
 
-function appliedRun(id: string, ...events: RunEventDraft[]) {
-  reattach({ id, kind: "apply", phase: "applied" }, ...events, phaseEvent("applied"));
+const AT = (seconds: number) => new Date(Date.UTC(2026, 8, 17, 10, 0, seconds)).toISOString();
+
+/** `stage` of take-a-hike started applying `seconds` into the run. */
+function applyingDelta(stage: string, seconds: number): RunDeltaDraft {
+  return listingDelta("take-a-hike", {
+    stage_runtime: { [stage]: { kind: "applying", log: null, started_at: AT(seconds) } },
+  });
+}
+
+function appliedRun(id: string, ...deltas: RunDeltaDraft[]) {
+  reattach({ id, kind: "apply", phase: "applied" }, ...deltas, phaseDelta("applied"));
 }
 
 beforeEach(() => {
@@ -198,13 +213,13 @@ describe("DeployPage: while a backup pauses deploys", () => {
     expect(await screen.findByRole("heading", { name: "Waiting for backup" })).toBeInTheDocument();
     expect(screen.getByText("Waiting for backup…")).toBeInTheDocument();
     expect(screen.getByText("Waiting for the backup to finish.")).toBeInTheDocument();
-    fire(await firstStream(handles), 2, phaseEvent("planning"));
+    fire(await firstStream(handles), 2, phaseDelta("planning"));
     expect(await screen.findByRole("heading", { name: "Planning…" })).toBeInTheDocument();
     expect(screen.queryByText("Waiting for backup…")).not.toBeInTheDocument();
   });
 
   it("says so when reattaching to a run the backup holds", async () => {
-    reattach({ id: "run-1", waiting_for_backup: true }, phaseEvent("queued"));
+    reattach({ id: "run-1", waiting_for_backup: true }, phaseDelta("queued"));
     stubStream();
 
     renderPage();
@@ -215,13 +230,13 @@ describe("DeployPage: while a backup pauses deploys", () => {
 
 describe("DeployPage: reattaching", () => {
   it("rebuilds from RunDetail and keeps streaming for an active run", async () => {
-    reattach({ id: "run-3", phase: "planning" }, phaseEvent("queued"), phaseEvent("planning"));
+    reattach({ id: "run-3", phase: "planning" }, phaseDelta("queued"), phaseDelta("planning"));
     const handles = stubStream();
 
     renderPage();
 
     expect(await screen.findByText("Planning…")).toBeInTheDocument();
-    fire(await firstStream(handles), 3, plannedEvent(RENDER_PLAN, "fp-3"), phaseEvent("ready"));
+    fire(await firstStream(handles), 3, plannedDelta(RENDER_PLAN, "fp-3"), phaseDelta("ready"));
 
     expect(await screen.findByRole("button", { name: "Apply" })).toBeEnabled();
     await waitFor(() => expect(runsApi.markRunSeen).toHaveBeenCalledWith("run-3"));
@@ -231,11 +246,13 @@ describe("DeployPage: reattaching", () => {
     const clock = controlledClock();
     appliedRun(
       "run-4",
-      phaseEvent("queued"),
-      plannedEvent(RENDER_PLAN, "fp-4"),
-      phaseEvent("applying"),
-      { type: "stage_applying", listing: "take-a-hike", stage: "render" },
-      { type: "stage_applied", listing: "take-a-hike", stage: "render" },
+      phaseDelta("queued"),
+      plannedDelta(RENDER_PLAN, "fp-4"),
+      phaseDelta("applying"),
+      applyingDelta("render", 0),
+      listingDelta("take-a-hike", {
+        stage_runtime: { render: { kind: "applied", started_at: AT(0), finished_at: AT(2) } },
+      }),
     );
     const handles = stubStream();
 
@@ -255,7 +272,7 @@ describe("DeployPage: reattaching", () => {
     vi.spyOn(listingsApi, "tryGetListing").mockResolvedValue(
       detail({ etsy_listing_id: 4412093857 }),
     );
-    appliedRun("run-new", plannedEvent(RENDER_PLAN, "fp-new"));
+    appliedRun("run-new", plannedDelta(RENDER_PLAN, "fp-new"));
     stubStream();
 
     renderPage();
@@ -268,7 +285,7 @@ describe("DeployPage: reattaching", () => {
 
   it("keeps a just-finished apply unseen when Back is clicked immediately", async () => {
     const clock = controlledClock();
-    appliedRun("run-fast-apply", plannedEvent(RENDER_PLAN, "fp-fast"));
+    appliedRun("run-fast-apply", plannedDelta(RENDER_PLAN, "fp-fast"));
     stubStream();
 
     renderPage();
@@ -295,8 +312,8 @@ describe("DeployPage: Back", () => {
   it("does not cancel an apply in progress, and still leaves", async () => {
     reattach(
       { id: "run-6", kind: "apply", phase: "applying" },
-      phaseEvent("queued"),
-      phaseEvent("applying"),
+      phaseDelta("queued"),
+      phaseDelta("applying"),
     );
     const cancelSpy = vi.spyOn(runsApi, "cancelRun").mockResolvedValue(true);
     stubStream();
@@ -316,7 +333,7 @@ describe("DeployPage: Back", () => {
     const cancelSpy = vi.spyOn(runsApi, "cancelRun").mockResolvedValue(true);
     const { handles } = startFresh(created({ id: "run-9" }), applyStarted);
 
-    fire(await firstStream(handles), 1, plannedEvent(RENDER_PLAN, "fp-9"), phaseEvent("ready"));
+    fire(await firstStream(handles), 1, plannedDelta(RENDER_PLAN, "fp-9"), phaseDelta("ready"));
 
     await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
     await userEvent.click(screen.getByRole("button", { name: /Back/ }));
@@ -332,17 +349,12 @@ describe("DeployPage: Apply", () => {
   it("moves stages above a collapsed approved comparison while apply is running", async () => {
     reattach(
       { id: "run-applying", kind: "apply", phase: "applying" },
-      phaseEvent("applying"),
-      plannedEvent(
+      phaseDelta("applying"),
+      plannedDelta(
         plan([stage({ stage: "publish", will_run: true, reason: "publish it" })]),
         "fp-applying",
       ),
-      {
-        type: "stage_applying",
-        listing: "take-a-hike",
-        stage: "publish",
-        occurred_at: "2026-09-17T10:00:00Z",
-      },
+      applyingDelta("publish", 0),
     );
     stubStream();
 
@@ -363,7 +375,7 @@ describe("DeployPage: Apply", () => {
       created({ id: "run-8", kind: "apply", phase: "queued" }),
     );
 
-    fire(await firstStream(handles), 1, plannedEvent(RENDER_PLAN, "fp-7"), phaseEvent("ready"));
+    fire(await firstStream(handles), 1, plannedDelta(RENDER_PLAN, "fp-7"), phaseDelta("ready"));
     await waitFor(() => expect(runsApi.markRunSeen).toHaveBeenCalledWith("run-7"));
 
     await userEvent.click(await screen.findByRole("button", { name: "Apply" }));
@@ -396,8 +408,8 @@ describe("DeployPage: when the connection fails", () => {
   it("reattaches from the last event when a run's stream drops", async () => {
     vi.spyOn(runsApi, "currentRun").mockResolvedValue(null);
     answerCreate(created({ id: "run-1" }));
-    const events: RunEvent[] = [{ type: "phase", id: 7, phase: "planning" }];
-    vi.spyOn(runsApi, "getRun").mockResolvedValue(makeRunDetail({ id: "run-1", events }));
+    const view = { ...viewOf([phaseDelta("planning")]), version: 7 };
+    vi.spyOn(runsApi, "getRun").mockResolvedValue(makeRunDetail({ id: "run-1", view }));
     const { errors, open } = captureStreamErrors();
 
     renderPage();
@@ -447,8 +459,8 @@ describe("DeployPage: when the connection fails", () => {
     fire(
       await firstStream(handles),
       1,
-      plannedEvent(plan([stage({ stage: "render", will_run: true, reason: "changed" })]), "fp-1"),
-      phaseEvent("ready"),
+      plannedDelta(plan([stage({ stage: "render", will_run: true, reason: "changed" })]), "fp-1"),
+      phaseDelta("ready"),
     );
     await user.click(await screen.findByRole("button", { name: "Apply" }));
 
