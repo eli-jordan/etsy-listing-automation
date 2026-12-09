@@ -119,6 +119,15 @@ def _then(*actions: Action) -> Action:
     return act
 
 
+def _delete(page: Page) -> None:
+    """The delete confirm, from the More actions sheet where a phone keeps Delete."""
+    more = page.get_by_role("button", name="More actions")
+    if more.count() and more.first.is_visible():
+        more.first.click()
+        _settle(page)
+    page.get_by_role("button", name="Delete", exact=False).first.click()
+
+
 def _focus_by_tab(presses: int) -> Action:
     def act(page: Page) -> None:
         page.locator("body").click(position={"x": 1, "y": 1})
@@ -183,7 +192,20 @@ def _screens() -> list[Screen]:
                 "messages": _editor_tab("messages"),
                 "more": _click("button", "More actions"),
                 "saved": _press(".save-chip__trigger"),
-                "delete": _click("button", "Delete", exact=False),
+                "delete": _delete,
+            },
+        ),
+        # A regular listing: the fixture's own is custom here, and the two editors differ.
+        Screen(
+            "editor-regular",
+            f"/listings/{REGULAR}",
+            {
+                "artwork-picker": _then(
+                    _click("button", "Change design for", exact=False),
+                    _click("button", "Find a design…"),
+                ),
+                # Last: the run's proposal stays, and every later load opens on it.
+                "ai-mode": _then(_editor_tab("Details"), _click("button", "AI Mode")),
             },
         ),
         Screen("editor-new", "/listings/new"),
@@ -315,18 +337,6 @@ def _screens() -> list[Screen]:
             "/listings/take-a-hike/deploy",
             {"compare": _click("button", "Compare Title")},
             routes={RUNS: run_answer("r1", "listings", ["take-a-hike"])},
-        ),
-        Screen(
-            "editor-regular",
-            f"/listings/{REGULAR}",
-            {
-                "artwork-picker": _then(
-                    _click("button", "Change design for", exact=False),
-                    _click("button", "Find a design…"),
-                ),
-                # Last: the run's proposal stays, and every later load opens on it.
-                "ai-mode": _then(_editor_tab("Details"), _click("button", "AI Mode")),
-            },
         ),
     ]
 

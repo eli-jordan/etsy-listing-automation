@@ -4774,6 +4774,11 @@ table.listings tbody tr:last-child td {
   gap: var(--space-3);
 }
 
+/* A class, not `w-[380px]`: phone/base.css's `.modal-dialog` width has to win. */
+.confirm-dialog {
+  width: 380px;
+}
+
 .modal-dialog__head {
   display: flex;
   align-items: center;
