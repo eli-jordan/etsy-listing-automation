@@ -3,13 +3,9 @@
 
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
-
-from tests.support.clients import FakeClients
 
 BOX = [
     {"x": 144, "y": 126.72},
@@ -18,15 +14,6 @@ BOX = [
     {"x": 134.4, "y": 403.2},
 ]
 URL = "/api/listings/take-a-hike"
-
-
-@pytest.fixture
-def client(workspace_root: Path, fake_clients: FakeClients) -> TestClient:
-    return TestClient(
-        create_app(
-            Workspace.discover(root_override=workspace_root), clients=fake_clients.factories()
-        )
-    )
 
 
 def test_calibrator_reads_which_listings_hold_positions_for_a_template(

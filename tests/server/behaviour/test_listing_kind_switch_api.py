@@ -7,16 +7,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.engine.stages.etsy_draft import EtsyDraftStage
 from etsy_listings.core.engine.stages.printify_product import PRODUCT_ID_KEY
-from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING, a_lock, edit_listing
-from tests.support.clients import FakeClients
 from tests.support.workspace_files import read_workspace_yaml
 
 URL = f"/api/listings/{FIXTURE_LISTING}"
@@ -27,12 +23,6 @@ CUSTOM: dict[str, Any] = {
     ],
     "proofs": [{"model": "gpt-image-2"}],
 }
-
-
-@pytest.fixture
-def client(workspace_root: Path, fake_clients: FakeClients) -> TestClient:
-    workspace = Workspace.discover(root_override=workspace_root)
-    return TestClient(create_app(workspace, clients=fake_clients.factories()))
 
 
 def _written(root: Path) -> dict[str, Any]:

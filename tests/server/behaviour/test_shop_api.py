@@ -35,11 +35,6 @@ from tests.support.etsy_grants import USER_ID, RotatingGrant
 from tests.support.gates import STAYS_OUT, Gate, workers
 
 
-@pytest.fixture
-def client(workspace_root: Path, fake_clients: FakeClients) -> TestClient:
-    return serve(workspace_root, fake_clients.factories())
-
-
 def serve(workspace_root: Path, clients: ClientFactories) -> TestClient:
     """The app over the workspace as it is now, building its clients from ``clients``."""
     workspace = Workspace.discover(root_override=workspace_root)

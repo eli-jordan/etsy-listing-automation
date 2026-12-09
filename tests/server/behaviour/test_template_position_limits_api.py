@@ -7,15 +7,12 @@ question before anything is written: which saved positions the candidate
 limits would block, and which Marigold templates would need inference.
 """
 
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING, edit_listing
 
@@ -23,16 +20,6 @@ TEMPLATE = "flat-lay-01"
 SETTINGS = "/api/admin/settings"
 IMPACT = "/api/admin/settings/template-positions/impact"
 DEFAULTS = {"scale": {"min": 0.8, "max": 1.1}, "offset": 0.1, "rotation": 15}
-
-
-@pytest.fixture
-def workspace(workspace_root: Path) -> Workspace:
-    return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace))
 
 
 def limits(*, smallest=0.8, largest=1.1, offset=0.1, rotation=15) -> dict[str, object]:

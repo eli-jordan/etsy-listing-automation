@@ -27,11 +27,9 @@ from etsy_listings.core.orders.runs import (
     save_run,
 )
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.clients import FakeClients
 from tests.support.orders import order_run
 from tests.support.t3 import key_design
 
@@ -84,11 +82,6 @@ def _with_version(workspace: Workspace) -> None:
     OrderStore(workspace).update_custom(
         RECEIPT, lambda o: o.model_copy(update={"versions": [version]})
     )
-
-
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace, clients=FakeClients().factories()))
 
 
 def _add(client: TestClient, run: str, image: bytes, **form: str) -> Any:

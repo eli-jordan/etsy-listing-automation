@@ -16,11 +16,9 @@ from PIL import Image
 
 from etsy_listings.core.orders.runs import load_run, save_run
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
 from tests.support.builders import edit_listing
-from tests.support.clients import FakeClients
 from tests.support.t3 import key_design
 
 PHOTO = {
@@ -59,11 +57,6 @@ def workspace(workspace_root: Path) -> Workspace:
         },
     )
     return Workspace.discover(root_override=workspace_root)
-
-
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace, clients=FakeClients().factories()))
 
 
 def _save(

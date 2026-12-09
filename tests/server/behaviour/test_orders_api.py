@@ -87,11 +87,6 @@ def store(workspace: Workspace) -> OrderStore:
     return OrderStore(workspace)
 
 
-@pytest.fixture
-def client(workspace: Workspace) -> TestClient:
-    return TestClient(create_app(workspace, clients=FakeClients().factories()))
-
-
 def _order(store: OrderStore, receipt: int = RECEIPT, *, at: datetime = NOW) -> None:
     order = CustomPart(
         receipt=receipt,

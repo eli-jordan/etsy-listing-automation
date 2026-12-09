@@ -21,18 +21,12 @@ from etsy_listings.core.imaging.cutout import cut_out
 from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import create_app
 from etsy_listings.server.api.imagecache import LIVE_ARTWORK_EDGE
 
 from tests.support.scenes import expected_scene, stored_design
 
 URL = "/api/mockup-preview"
 VERSION = "orders/4271093384/versions/v1.png"
-
-
-@pytest.fixture
-def client(workspace_root: Path) -> TestClient:
-    return TestClient(create_app(Workspace.discover(root_override=workspace_root)))
 
 
 def _image(root: Path, ref: str, size: tuple[int, int] = (240, 300), alpha: int = 255) -> str:

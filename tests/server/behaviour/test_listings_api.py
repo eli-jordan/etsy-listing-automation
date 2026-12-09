@@ -42,11 +42,6 @@ COMFORT_COPY = "---\ntitle: Comfort Colors\ntargets: [description]\n---\nPrinted
 BUSY = "Refresh still running. Try again shortly."
 
 
-@pytest.fixture
-def client(workspace_root: Path, fake_clients: FakeClients) -> TestClient:
-    return serve(workspace_root, fake_clients)
-
-
 def serve(workspace_root: Path, clients: FakeClients | None = None) -> TestClient:
     """The app over the workspace as it is now, building its Etsy and Printify
     clients from ``clients``, or the real ones when there are none."""
