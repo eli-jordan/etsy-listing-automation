@@ -585,7 +585,7 @@ class BatchRowDetail(BatchRow):
     sha256: str = Field(exclude=True)
     base: str = Field(exclude=True)
     claimed: bool = Field(default=False, exclude=True)
-    ai_steps: list[WorkflowStep] = Field(default_factory=list)
+    ai_steps: list[WorkflowStep] = Field(default_factory=list)  # type: ignore[assignment]  # -- the stored row keeps loose steps; the wire narrows them
     """The live run's nodes while running, else the last run's as it ended."""
     queue_position: int | None = None
     """1 for the next row to start, across every batch; ``None`` unless
