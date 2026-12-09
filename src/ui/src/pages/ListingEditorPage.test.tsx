@@ -4,10 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useNavigate } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import * as calibrator from "../api/calibrator";
-import * as customApi from "../api/customListings";
+import { fakeApi } from "../test/api";
 import * as listingsApi from "../api/listings";
 import * as samplesApi from "../api/samples";
-import * as seoApi from "../api/seo";
 import { briefEvent, type FakeAiRuns, fakeAiRuns, stepEvent } from "../test/aiRuns";
 import type { DesignMap, Issue, ListingDetail } from "../types";
 import { ListingEditorPage } from "./ListingEditorPage";
@@ -17,6 +16,13 @@ import { controlledClock } from "../test/clock";
 import { type Deferred, deferred, must } from "../test/helpers";
 import { onPhone } from "../test/touch";
 import { renderAt } from "../test/router";
+import { mockSeoReadiness } from "../test/editor";
+import { type FakeBatches, fakeBatches } from "../test/batches";
+
+let batches: FakeBatches;
+beforeEach(() => {
+  batches = fakeBatches();
+});
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -109,13 +115,13 @@ beforeEach(() => {
     shop_name: "Pine & Thread",
     storage_id: "workspace-1",
   });
-  vi.spyOn(seoApi, "getSeoReadiness").mockResolvedValue({
+  mockSeoReadiness({
     ready: false,
     has_design: true,
     batch_pending: false,
     deploying: false,
   });
-  vi.spyOn(batchesApi, "getListingBatch").mockResolvedValue(null);
+  batches.getListingBatch.mockResolvedValue(null);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -129,7 +135,7 @@ const MEMBER = {
 };
 
 function inBatch(member: Partial<typeof MEMBER> = {}) {
-  vi.spyOn(batchesApi, "getListingBatch").mockResolvedValue({ ...MEMBER, ...member });
+  batches.getListingBatch.mockResolvedValue({ ...MEMBER, ...member });
 }
 
 describe("ListingEditorPage", () => {
@@ -200,8 +206,7 @@ describe("ListingEditorPage", () => {
 
     it("marks the listing reviewed, and back, on the batch's row", async () => {
       const row = (reviewed: boolean) => ({ id: "r1", reviewed }) as unknown as batchesApi.BatchRow;
-      const mark = vi
-        .spyOn(batchesApi, "setReviewed")
+      const mark = batches.setReviewed
         .mockResolvedValueOnce({ rows: [row(true)] } as batchesApi.BatchDetail)
         .mockResolvedValueOnce({ rows: [row(false)] } as batchesApi.BatchDetail);
       await openListing({}, "/listings/take-a-hike?batch=b1");
@@ -616,7 +621,7 @@ describe("ListingEditorPage", () => {
   });
 
   it("gives a custom listing its Customisation and Buyer messages tabs, badge and Custom tag, without the design strip", async () => {
-    vi.spyOn(customApi, "listProofModels").mockResolvedValue([]);
+    fakeApi().on("GET", "/api/proof-models", () => []);
     const { container } = await openListing({
       kind: "custom",
       design: {},
@@ -696,7 +701,7 @@ describe("ListingEditorPage", () => {
       vi.spyOn(listingsApi, "patchListing").mockImplementation(async () => detail(over));
 
     it("turns a stock listing to designed per order with the default proofs", async () => {
-      vi.spyOn(customApi, "listProofModels").mockResolvedValue([]);
+      fakeApi().on("GET", "/api/proof-models", () => []);
       withSamples(0);
       const patch = vi
         .spyOn(listingsApi, "patchListing")

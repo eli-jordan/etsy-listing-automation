@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { type ReactNode, useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../api/calibrator";
-import * as customApi from "../../api/customListings";
+import { fakeApi, refusal } from "../../test/api";
 import type { CustomListing, CustomQuestion } from "../../api/customListings";
 import type { Sample } from "../../api/samples";
 import { must } from "../../test/helpers";
@@ -89,9 +89,9 @@ function renderTab(
 
 beforeEach(() => {
   vi.spyOn(calibrator, "listTemplates").mockResolvedValue([]);
-  vi.spyOn(customApi, "listProofModels").mockResolvedValue([
-    { id: "nano-banana-2.1", label: "Nano Banana 2.1", why: "Follows the style", cost: 0.03 },
-    { id: "gpt-image-2", label: "GPT Image 2", why: "Keeps the likeness", cost: 0.05 },
+  fakeApi().on("GET", "/api/proof-models", () => [
+    { id: "nano-banana-2.1", cost: "0.03" },
+    { id: "gpt-image-2", cost: "0.05" },
   ]);
 });
 
@@ -230,33 +230,35 @@ describe("Style reference", () => {
   });
 
   it("uploads a dropped image and saves its ref", async () => {
-    const upload = vi
-      .spyOn(customApi, "uploadStyleReference")
-      .mockResolvedValue("./style-reference.jpg");
+    const server = fakeApi().on("PUT", "/api/listings/{name}/style-reference", () => ({
+      ref: "./style-reference.jpg",
+    }));
     const { last } = renderTab({ style_reference: null });
     const file = new File(["x"], "badge.jpg", { type: "image/jpeg" });
     fireEvent.drop(screen.getByRole("button", { name: /Drop an image here/ }), {
       dataTransfer: { files: [file] },
     });
     await waitFor(() => expect(last().style_reference).toBe("./style-reference.jpg"));
-    expect(upload).toHaveBeenCalledWith("western-pet-tee", file);
+    expect(server.sent("PUT", "/api/listings/western-pet-tee/style-reference")).toHaveLength(1);
     expect(await screen.findByText("style-reference.jpg")).toBeInTheDocument();
   });
 
   it("replaces the reference with an image dropped on it", async () => {
-    const upload = vi
-      .spyOn(customApi, "uploadStyleReference")
-      .mockResolvedValue("./style-reference.png");
+    const server = fakeApi().on("PUT", "/api/listings/{name}/style-reference", () => ({
+      ref: "./style-reference.png",
+    }));
     renderTab();
     const file = new File(["x"], "new.png", { type: "image/png" });
     fireEvent.drop(screen.getByRole("img", { name: "Style reference" }), {
       dataTransfer: { files: [file], types: ["Files"] },
     });
-    await waitFor(() => expect(upload).toHaveBeenCalledWith("western-pet-tee", file));
+    await waitFor(() =>
+      expect(server.sent("PUT", "/api/listings/western-pet-tee/style-reference")).toHaveLength(1),
+    );
   });
 
   it("says why a drop didn't upload", () => {
-    const upload = vi.spyOn(customApi, "uploadStyleReference");
+    const server = fakeApi();
     renderTab({ style_reference: null });
     const zone = screen.getByRole("button", { name: /Drop an image here/ });
 
@@ -267,12 +269,12 @@ describe("Style reference", () => {
       dataTransfer: { files: [new File(["x"], "a.gif", { type: "image/gif" })], types: ["Files"] },
     });
     expect(screen.getByRole("alert")).toHaveTextContent("a.gif isn't a PNG or JPG.");
-    expect(upload).not.toHaveBeenCalled();
+    expect(server.sent("PUT", "/api/listings/western-pet-tee/style-reference")).toEqual([]);
   });
 
   it("says why an upload was refused", async () => {
-    vi.spyOn(customApi, "uploadStyleReference").mockRejectedValue(
-      new customApi.CustomListingsApiError("a style reference must be a PNG or JPEG"),
+    fakeApi().on("PUT", "/api/listings/{name}/style-reference", () =>
+      refusal(422, "a style reference must be a PNG or JPEG"),
     );
     renderTab();
     const input = screen.getByLabelText("Upload a style reference", { selector: "input" });
@@ -296,7 +298,9 @@ describe("Style reference", () => {
 describe("Proofs per order", () => {
   it("shows each proof's model, why and cost, and the cost per order", async () => {
     renderTab();
-    expect(await within(proofs()).findByText("Follows the style")).toBeInTheDocument();
+    expect(
+      await within(proofs()).findByText("Follows the style reference closely"),
+    ).toBeInTheDocument();
     expect(within(proofs()).getByLabelText("Model for proof 2")).toHaveValue("gpt-image-2");
     expect(proofs()).toHaveTextContent("$0.05");
     expect(proofs()).toHaveTextContent("2 proofs to pick from · about $0.08 per order");
@@ -316,7 +320,7 @@ describe("Proofs per order", () => {
 
   it("deletes a proof, but never the last", async () => {
     const { last } = renderTab();
-    await within(proofs()).findByText("Follows the style");
+    await within(proofs()).findByText("Follows the style reference closely");
     fireEvent.click(screen.getByRole("button", { name: "Remove proof 1" }));
     expect(last().proofs).toEqual([{ model: "gpt-image-2" }]);
     expect(screen.getByRole("button", { name: "Remove proof 1" })).toBeDisabled();
@@ -332,9 +336,11 @@ describe("Proofs per order", () => {
 });
 
 it("says when the proof models couldn't be loaded", async () => {
-  vi.mocked(customApi.listProofModels).mockRejectedValue(new Error("HTTP 500"));
+  fakeApi().on("GET", "/api/proof-models", () => refusal(500, "the price list is unreadable"));
   renderTab();
-  expect(await within(proofs()).findByRole("alert")).toHaveTextContent("HTTP 500");
+  expect(await within(proofs()).findByRole("alert")).toHaveTextContent(
+    "the price list is unreadable",
+  );
 });
 
 describe("Proof mockup", () => {
@@ -490,8 +496,10 @@ function Reports({
 describe("a style reference upload", () => {
   it("keeps the brief typed while it uploaded", async () => {
     const answers: ((ref: string) => void)[] = [];
-    vi.spyOn(customApi, "uploadStyleReference").mockImplementation(
-      () => new Promise<string>((resolve) => void answers.push(resolve)),
+    fakeApi().on(
+      "PUT",
+      "/api/listings/{name}/style-reference",
+      () => new Promise((resolve) => void answers.push((ref) => resolve({ ref }))),
     );
     const { last } = renderTab({ style_reference: null });
     const file = new File(["x"], "ref.png", { type: "image/png" });
@@ -500,6 +508,7 @@ describe("a style reference upload", () => {
     });
     change("Style brief", "A woodcut.");
 
+    await waitFor(() => expect(answers).toHaveLength(1));
     must(answers[0])("./style-reference.png");
 
     await waitFor(() => expect(last().style_reference).toBe("./style-reference.png"));

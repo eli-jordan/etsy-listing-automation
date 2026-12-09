@@ -94,12 +94,6 @@
     flex-wrap: wrap;
   }
 
-  .status-tag__hint {
-    right: 0;
-    left: auto;
-    max-width: calc(100vw - (2 * var(--space-3)));
-  }
-
   /* — dialogs as bottom sheets — */
   .modal-root {
     align-items: flex-end;

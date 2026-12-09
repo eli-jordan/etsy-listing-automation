@@ -108,6 +108,10 @@ def test_edits_are_read_on_the_next_load(workspace: Workspace) -> None:
             "market_seo.weights",
             "at least one market_seo weight must be above zero",
         ),
+        *[
+            (f'notifications:\n  rollup_time: "{time}"\n', "notifications.rollup_time", "24-hour")
+            for time in ("24:00", "7:30", "10:60", "ten")
+        ],
     ],
     ids=[
         "negative",
@@ -117,6 +121,10 @@ def test_edits_are_read_on_the_next_load(workspace: Workspace) -> None:
         "unknown-market-seo-key",
         "weights-not-a-mapping",
         "all-zero",
+        "rollup-hour-24",
+        "rollup-one-digit-hour",
+        "rollup-minute-60",
+        "rollup-not-a-time",
     ],
 )
 def test_an_invalid_value_names_the_file_and_the_key(

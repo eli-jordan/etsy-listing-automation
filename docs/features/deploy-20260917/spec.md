@@ -241,7 +241,7 @@ cancels.
 
 ```
 POST /api/runs {kind: "plan"|"apply", listings: [name], expect?: {name: fp}}
-                              -> 202 RunSummary | 409 {active_run: id}
+                              -> 202 RunSummary | 409 {detail, active_run: id}
 GET /api/runs?listing= active and recent runs for a listing
 GET /api/runs/{id} RunDetail: phase, listings, events so far
 GET /api/runs/{id}/events text/event-stream; replays after Last-Event-ID

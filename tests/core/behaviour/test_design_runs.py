@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import itertools
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 import yaml
@@ -18,14 +18,18 @@ import yaml
 from etsy_listings.core.application.orders.agent_api import (
     AgentVersion,
     add_version,
+    context,
     finish,
     log,
+    open_session,
     photo_crop,
+    request_generate,
 )
 from etsy_listings.core.application.orders.design_runs import (
     STILL_OPEN,
     DesignRuns,
     TurnEnd,
+    finish_resumed,
     request_run,
 )
 from etsy_listings.core.application.orders.t3_project import (
@@ -35,14 +39,17 @@ from etsy_listings.core.application.orders.t3_project import (
 )
 from etsy_listings.core.clients.t3 import T3Client
 from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.errors import ConflictError, RefusedError
+from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders import CustomPart, OrderStore, Variant, transitions
 from etsy_listings.core.orders.runs import (
     AgentThread,
+    RunJob,
     RunLogLine,
+    RunState,
     load_run,
     order_runs,
     order_thread,
+    run_dir,
     save_run,
     save_thread,
 )
@@ -806,3 +813,124 @@ def test_a_regular_order_beside_a_custom_one_is_never_tended(
 
     assert _agent_runs(workspace)
     assert_regular_order_untouched(workspace, before)
+
+
+class _Refused(NamedTuple):
+    job: RunJob
+    state: RunState
+    write: Callable[[Workspace, str], object]
+    refusal: type[Exception]
+    says: str | None = None
+
+
+def _agent_run(workspace: Workspace, job: RunJob, state: RunState) -> str:
+    """A run as the queue leaves it once its T3 thread has started."""
+    record = request_run(workspace, RECEIPT, job="photo-check", at=NOW, notes="Crop to Bella")
+    if job != "photo-check":
+        store = OrderStore(workspace)
+        transitions.photo_checked(store, RECEIPT, problem=None, at=NOW)
+        record = order_run(workspace, RECEIPT, job=job, notes="", at=NOW)
+        (run_dir(workspace, record) / "brief.txt").write_bytes(b"Use the skill.")
+    save_run(workspace, record.model_copy(update={"state": state, "started_at": NOW}))
+    return record.id
+
+
+def _version(model: str) -> Callable[[Workspace, str], object]:
+    return lambda w, run: add_version(w, run, key_design(), AgentVersion(model, "Likeness ok"))
+
+
+def _finish(receipt: int) -> Callable[[Workspace, str], object]:
+    return lambda w, run: finish_resumed(w, receipt, run, at=NOW)
+
+
+def _settled_photo_check(w: Workspace, _run: str) -> object:
+    return photo_crop(w, open_session(w, str(RECEIPT)).id, key_design(), None)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(
+            _Refused("generate", "running", _version("gpt-image-2"), RefusedError, "gpt-image-2"),
+            id="version-model-not-allowed",
+        ),
+        pytest.param(
+            _Refused("photo-check", "finished", _version("nano-banana-2.1"), ConflictError),
+            id="version-after-the-run-ended",
+        ),
+        pytest.param(
+            _Refused("photo-check", "finished", lambda w, run: log(w, run, "x"), ConflictError),
+            id="log-after-it-ended",
+        ),
+        pytest.param(
+            _Refused("photo-check", "running", lambda w, run: log(w, run, "   "), RefusedError),
+            id="blank-log-line",
+        ),
+        pytest.param(
+            _Refused(
+                "generate", "running", lambda w, run: photo_crop(w, run, None, "x"), ConflictError
+            ),
+            id="photo-crop-off-a-photo-check",
+        ),
+        pytest.param(
+            _Refused(
+                "photo-check",
+                "running",
+                lambda w, run: request_generate(w, run, ""),
+                ConflictError,
+                "only a seller session",
+            ),
+            id="generate-off-a-seller-session",
+        ),
+        pytest.param(
+            _Refused(
+                "generate",
+                "running",
+                _settled_photo_check,
+                ConflictError,
+                "not waiting for a photo",
+            ),
+            id="session-photo-check-once-the-photo-is-settled",
+        ),
+        pytest.param(
+            _Refused("generate", "asking", _finish(RECEIPT), ConflictError, "hasn't resumed"),
+            id="finish-not-resumed",
+        ),
+        pytest.param(
+            _Refused("generate", "running", _finish(RECEIPT), ConflictError, "not stopped to ask"),
+            id="finish-running",
+        ),
+        pytest.param(
+            _Refused("generate", "asking", _finish(RECEIPT + 1), MissingError, "no design run"),
+            id="finish-another-order-s-run",
+        ),
+        pytest.param(
+            _Refused(
+                "photo-check", "running", lambda w, _: context(w, f"{RECEIPT}-9"), MissingError
+            ),
+            id="context-of-an-unknown-run",
+        ),
+        pytest.param(
+            _Refused("photo-check", "running", lambda w, _: context(w, "not-a-run"), MissingError),
+            id="context-of-no-run",
+        ),
+    ],
+)
+def test_a_refused_agent_write_changes_nothing(workspace: Workspace, case: _Refused) -> None:
+    run = _agent_run(workspace, case.job, case.state)
+    before = load_run(workspace, run).model_dump(exclude={"written_at"})
+    order = OrderStore(workspace).require(RECEIPT)
+
+    with pytest.raises(case.refusal, match=case.says):
+        case.write(workspace, run)
+
+    assert load_run(workspace, run).model_dump(exclude={"written_at"}) == before
+    assert OrderStore(workspace).require(RECEIPT) == order
+
+
+def test_finishing_a_resumed_run_needs_a_version_it_saved(workspace: Workspace) -> None:
+    run = load_run(workspace, _agent_run(workspace, "generate", "asking"))
+    save_run(workspace, run.model_copy(update={"resumed_at": NOW}))
+
+    with pytest.raises(ConflictError, match="has added no versions yet"):
+        finish_resumed(workspace, RECEIPT, run.id, at=NOW)

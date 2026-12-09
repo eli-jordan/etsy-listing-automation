@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { listBatches, type BatchIndexEntry, type BatchStatus } from "../api/batches";
+import type { BatchIndexEntry, BatchStatus } from "../api/batches";
+import { $api, apiQuery } from "../api/client";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
 import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/batchIndex";
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
@@ -240,7 +241,10 @@ function EmptyState() {
 }
 
 function useBatchIndex() {
-  const index = useData({ queryKey: ["batches"], queryFn: listBatches, meta: { refresh: "page" } });
+  const index = useData({
+    ...apiQuery($api.queryOptions("get", "/api/batches")),
+    meta: { refresh: "page" },
+  });
   return { entries: index.data ?? null, error: index.error ? "Batches could not be loaded." : "" };
 }
 

@@ -495,21 +495,6 @@ def test_a_seller_session_rewrites_the_photo_request(
     assert (order.status, order.photo_problem) == ("needs_photo", "Please send a side view.")
 
 
-def test_a_seller_session_saves_no_photo_check_once_the_photo_is_settled(
-    workspace: Workspace, client: TestClient
-) -> None:
-    _run(workspace, job="generate")
-    session = open_session(workspace, str(RECEIPT))
-
-    refused = client.post(
-        f"/api/design-runs/{session.id}/photo-crop",
-        files={"image": ("crop.png", key_design(), "image/png")},
-    )
-
-    assert refused.status_code == 409
-    assert "not waiting for a photo" in refused.json()["detail"]
-
-
 class _Refusal(NamedTuple):
     job: Any
     state: RunState
@@ -539,17 +524,6 @@ _REFUSALS: list[Any] = [
     pytest.param(
         _Refusal("photo-check", "finished", "/versions", form=_IMAGE, image=True),
         id="version-after-the-run-ended",
-    ),
-    pytest.param(
-        _Refusal("photo-check", "finished", "/log", json={"text": "x"}), id="log-after-it-ended"
-    ),
-    pytest.param(
-        _Refusal("photo-check", "running", "/log", json={"text": "   "}, status=422),
-        id="blank-log-line",
-    ),
-    pytest.param(
-        _Refusal("generate", "running", "/photo-crop", form={"problem": "Blurry"}),
-        id="photo-crop-off-a-photo-check",
     ),
     pytest.param(
         _Refusal("photo-check", "running", "/finish", json={}, status=422),
@@ -591,8 +565,3 @@ def test_a_refused_write_answers_its_status_and_changes_nothing(
     if case.detail is not None:
         assert case.detail in response.json()["detail"]
     assert _state(workspace, run.id) == before
-
-
-@pytest.mark.parametrize("run", ["4270811257-9", "not-a-run"])
-def test_an_unknown_run_is_not_found(client: TestClient, run: str) -> None:
-    assert client.get(f"/api/design-runs/{run}/context").status_code == 404

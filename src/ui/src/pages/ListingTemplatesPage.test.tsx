@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import { fakeApi } from "../test/api";
+import { stagingRefusal } from "../test/batches";
 import type { ListingTemplateSummary } from "../types";
 import { ListingTemplatesPage } from "./ListingTemplatesPage";
 import { renderAt } from "../test/router";
@@ -315,11 +316,11 @@ describe("a listing-template card as a drop target (UI doc §2)", () => {
   });
 
   it("lands a refused drop on New batch with the template chosen and the refusal shown", async () => {
-    vi.spyOn(batchesApi, "stageDesigns").mockRejectedValue(
-      new batchesApi.StagingRefused({
-        message: "26 designs is more than one batch takes.",
-        remedy: "Split them into two batches of at most 25.",
-      }),
+    fakeApi().on("POST", "/api/staging", () =>
+      stagingRefusal(
+        "26 designs is more than one batch takes.",
+        "Split them into two batches of at most 25.",
+      ),
     );
     renderRoutes();
     await screen.findByText("heavyweight-tee");

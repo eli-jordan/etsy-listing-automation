@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from etsy_listings.core.application.listing_reads import listing_scenes
 from etsy_listings.core.application.mockup_templates import (
     LazyMaps,
     PreviewGeometry,
@@ -36,12 +37,18 @@ from etsy_listings.core.render.config import (
     dump_template_config,
     load_template_config,
 )
+from etsy_listings.core.render.positions import Pose, compose
 from etsy_listings.core.render.types import RGB, RGBA, FloatMap
 from etsy_listings.core.workspace.calibration import CalibrationStore, MaskEdit, Undo
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.workspace import Workspace
 
-from tests.support.marigold import listing_with_prepared_marigold, marigold_template
+from tests.support.builders import FIXTURE_LISTING, edit_listing
+from tests.support.marigold import (
+    listing_with_marigold,
+    listing_with_prepared_marigold,
+    marigold_template,
+)
 
 SHIRT = "shirt"
 FLAT = "flat-lay-01"
@@ -181,6 +188,18 @@ def test_a_saved_marigold_scene_has_one_size_and_names_its_generation(
     assert editor == full
     assert full.generation_id
     assert full.config_revision == CalibrationStore(workspace).read(SHIRT).revision
+
+
+def test_a_position_its_evidence_misses_refuses_like_unprepared_maps(workspace_root: Path) -> None:
+    workspace, _ = listing_with_marigold(workspace_root, prepare=True)
+    box = compose(template_state(workspace, SHIRT).require().bounding_box, Pose(scale=0.9))
+    positions = {SHIRT: {"bounding_box": [point.model_dump() for point in box]}}
+    edit_listing(workspace_root, template_positions=positions)
+    listing = listing_scenes(workspace, FIXTURE_LISTING)
+    layers = SceneLayers(None, listing.artwork(SHIRT, None), listing.boxes(SHIRT))
+
+    with pytest.raises(PreparationRequiredError, match="cover listing positions"):
+        saved_scene(workspace, SHIRT, layers, size="full", images=DISK_IMAGES)
 
 
 @pytest.mark.parametrize("kind", ["single", "colour-matrix", "multiple"])

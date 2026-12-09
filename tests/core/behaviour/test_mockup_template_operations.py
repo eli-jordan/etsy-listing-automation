@@ -19,6 +19,7 @@ import yaml
 from PIL import Image
 
 from etsy_listings.core.application.mockup_templates import (
+    CalibrationSave,
     LazyMaps,
     PositionedListing,
     PreviewGeometry,
@@ -28,6 +29,7 @@ from etsy_listings.core.application.mockup_templates import (
     list_templates,
     positioned_listings,
     read_config,
+    save_calibration,
     save_config,
     saved_preview,
     scaled,
@@ -267,6 +269,19 @@ class TestConfig:
                 workspace, "nope", SingleTemplate(renderer={"type": "photo-warp"}, bounding_box=BOX)
             )
         assert not (workspace.root / "mockup-templates" / "nope").exists()
+
+    def test_a_calibration_save_cannot_change_the_kind(self, workspace: Workspace) -> None:
+        before = workspace.template_config_file("flat-lay-01").read_bytes()
+        change = CalibrationSave(
+            config=SingleTemplate(renderer={"type": "photo-warp"}, bounding_box=BOX),
+            expected_revision="any",
+            request_id="kind",
+        )
+
+        with pytest.raises(RefusedError, match="Template kind cannot be changed"):
+            save_calibration(workspace, "flat-lay-01", change)
+
+        assert workspace.template_config_file("flat-lay-01").read_bytes() == before
 
 
 class TestPreviewScene:

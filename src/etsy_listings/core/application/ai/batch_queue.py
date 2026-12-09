@@ -22,6 +22,7 @@ from etsy_listings.core.application.job_gate import JobGate
 from etsy_listings.core.application.worker import Worker
 from etsy_listings.core.batches import RETRYABLE, AiState, AiStep, Batch, BatchRow, BatchStore
 from etsy_listings.core.config.settings import SettingsProblem
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -269,10 +270,10 @@ class BatchQueue(Worker):
             after = self._last
         return queue_order(self._batches.all(), after)
 
-    def concurrency(self) -> int | SettingsProblem:
+    def concurrency(self) -> int:
         settings = self._workspace.settings_or_problem()
         if isinstance(settings, SettingsProblem):
-            return settings
+            raise RefusedError(settings.message)
         return settings.batch_ai.concurrency
 
     def blocked(self) -> AiReadinessBlock | None:

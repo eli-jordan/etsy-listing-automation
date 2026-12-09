@@ -128,7 +128,10 @@ def test_a_second_post_while_one_is_active_is_409_naming_it(
     response = client.post("/api/ai/runs", json={"listing": LISTING, "draft_brief": False})
 
     assert response.status_code == 409
-    assert response.json() == {"active_run": first["id"], "reason": None}
+    assert response.json() == {
+        "detail": "An AI run is already running for this listing.",
+        "active_run": first["id"],
+    }
     gate.set()
     _finished(client, first["id"])
 
@@ -145,8 +148,8 @@ def test_a_finished_run_is_replaced_by_the_next(client: TestClient) -> None:
 
 
 def test_a_listing_a_deploy_holds_is_409_deploying_and_not_ready(client: TestClient) -> None:
-    """ADR-0050's refusal on the wire: the reason is a code the editor words
-    itself, and readiness carries the flag and the hint."""
+    """ADR-0050's refusal on the wire: the refusal's message, which readiness
+    carries as its hint beside the flag."""
     ai = client.app.state.services.ai  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
 
     with ai.yield_to_deploy([LISTING]):
@@ -154,7 +157,7 @@ def test_a_listing_a_deploy_holds_is_409_deploying_and_not_ready(client: TestCli
         readiness = client.get(f"/api/listings/{LISTING}/ai-seo/readiness").json()
 
     assert refused.status_code == 409
-    assert refused.json() == {"active_run": None, "reason": "deploying"}
+    assert refused.json() == {"detail": readiness["reason"]}
     assert readiness == {
         "ready": False,
         "reason": "This listing is deploying. AI Mode is back once the deploy finishes.",
@@ -172,7 +175,7 @@ def test_post_refuses_with_the_readiness_reason(workspace_root: Path, client: Te
     response = client.post("/api/ai/runs", json={"listing": LISTING, "draft_brief": False})
 
     assert response.status_code == 409
-    assert response.json() == {"active_run": None, "reason": "the listing brief is empty"}
+    assert response.json() == {"detail": "the listing brief is empty"}
 
 
 def test_an_empty_brief_is_allowed_when_the_run_drafts_it(
