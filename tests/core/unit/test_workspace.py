@@ -78,7 +78,7 @@ def test_resolve_within_root(ws: Workspace) -> None:
         ("/etc/passwd", ""),
         (r"C:\Windows\System32\config", ""),
         ("C:secrets.txt", ""),
-        ("\\server\\share\file.txt", ""),
+        ("\\\\server\\share\\file.txt", ""),
     ],
     ids=["parent-escape", "posix-absolute", "drive-absolute", "drive-relative", "unc"],
 )
