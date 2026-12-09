@@ -1,5 +1,4 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect, useRef, useState } from "react";
 import {
   createFollowUpFile,
@@ -13,7 +12,7 @@ import {
 } from "../../api/followUps";
 import { CommonCopyPicker } from "../editor/CommonCopyPicker";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { mergeChanges, type Changes } from "../admin/settingsChanges";
+import { SaveState } from "../../components/ui/SaveState";
 import { useWorkspaceSettings } from "../admin/useWorkspaceSettings";
 import { useIsPhone } from "../../phone/usePhone";
 import { type Mode, PlaceholderChips } from "../editor/buyerMessages/MessageDetail";
@@ -38,6 +37,8 @@ import {
   SOURCE_LABEL,
   SPLIT,
 } from "../editor/buyerMessages/ui";
+
+type Changes = Record<string, unknown>;
 
 type Settings = WorkspaceSettings["follow_ups"];
 type Key = "shipped" | "delivered" | "review_request";
@@ -89,15 +90,7 @@ export function MessagesTab() {
       .catch(() => setError("The messages could not be loaded."));
   }, []);
 
-  // Every field saves under the one `follow_ups` key and the queue keeps only the newest save
-  // per key, so each save carries every change since the tab loaded (SettingsPanel's way).
-  const held = useRef<{ version: number; changes: Changes }>({ version: -1, changes: {} });
-  const save = (changes: Changes) => {
-    const since = held.current.version === state.loadedVersion ? held.current.changes : {};
-    const merged = mergeChanges(since, changes);
-    held.current = { version: state.loadedVersion, changes: merged };
-    state.save({ follow_ups: merged });
-  };
+  const save = (changes: Changes) => state.save({ follow_ups: changes });
 
   if (state.loadError)
     return (
@@ -170,34 +163,6 @@ export function MessagesTab() {
         }
       />
     </fieldset>
-  );
-}
-
-const SAVE = "inline-flex items-center gap-[6px]";
-
-const SAVE_TEXT: Partial<Record<string, string>> = { saving: "Saving…", saved: "Saved" };
-
-function SaveState({
-  status,
-  onRetry,
-}: {
-  status: ReturnType<typeof useWorkspaceSettings>["status"];
-  onRetry: () => void;
-}) {
-  if (status.kind === "error")
-    return (
-      <span className={`${SAVE} text-danger`} role="status">
-        <WarningIcon aria-hidden="true" /> {status.message}{" "}
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>
-          Retry
-        </button>
-      </span>
-    );
-  const text = SAVE_TEXT[status.kind] ?? "";
-  return (
-    <span className={`${SAVE} text-ink-soft text-sm`} role="status">
-      {text}
-    </span>
   );
 }
 

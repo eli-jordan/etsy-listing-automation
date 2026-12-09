@@ -253,7 +253,7 @@ it("retains refused field edits, keeps other controls usable, and retries networ
   vi.mocked(api.saveSettings).mockResolvedValueOnce({
     kind: "refused",
     message: "bad concurrency",
-    fieldErrors: { "batch_ai.concurrency": "Choose 1–8" },
+    fieldErrors: { concurrency: "Choose 1–8" },
   });
   render(<SettingsPanel />);
   const slider = await screen.findByRole("slider", { name: "Listings drafted at once" });

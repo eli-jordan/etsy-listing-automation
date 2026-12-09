@@ -31,7 +31,10 @@ afterEach(() => vi.restoreAllMocks());
 describe("DeployEntry", () => {
   it.each([
     ["still running", runSummary({ id: "live", phase: "planning", seen: true })],
-    ["finished but not yet seen", runSummary({ id: "live", phase: "applied", kind: "apply" })],
+    [
+      "finished but not yet seen",
+      runSummary({ id: "live", phase: "applied", kind: "apply", finished: true }),
+    ],
   ])("opens the listing's current run when it is %s", async (_case, current) => {
     vi.spyOn(runsApi, "currentRun").mockResolvedValue(current);
     const create = vi.spyOn(runsApi, "createRun");
@@ -44,7 +47,7 @@ describe("DeployEntry", () => {
 
   it("plans the listing afresh when its last run was seen", async () => {
     vi.spyOn(runsApi, "currentRun").mockResolvedValue(
-      runSummary({ id: "old", phase: "applied", kind: "apply", seen: true }),
+      runSummary({ id: "old", phase: "applied", kind: "apply", seen: true, finished: true }),
     );
     const create = vi.spyOn(runsApi, "createRun").mockResolvedValue({
       kind: "created",

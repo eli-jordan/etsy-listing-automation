@@ -1,11 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { SaveStatus } from "../../components/ui/SaveState";
 
-export type SaveStatus =
-  | { kind: "idle" }
-  | { kind: "saving" }
-  | { kind: "saved" }
-  | { kind: "error"; message: string }
-  | { kind: "conflict"; message: string };
+export type { SaveStatus };
 
 export type SaveOutcome =
   | { kind: "saved"; revision: string }
@@ -17,10 +13,48 @@ export type RefusedValue<T> = { value: T; attempt: number };
 
 type Changes = Record<string, unknown>;
 
-/** The value a key's newest save carried, and why it failed. */
+/** The value a leaf's newest save carried, and why it failed. */
 type RetainedFailure = { value: unknown; message: string; refusal: number | null };
 
 const ignore = () => undefined;
+
+const isRecord = (value: unknown): value is Changes =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** A patch's leaves by dotted path; a list or an empty object is one leaf. The server merges a
+ * patch leaf by leaf, so each leaf is saved, superseded, refused and retried on its own. */
+function leaves(patch: Changes, prefix = ""): [string, unknown][] {
+  return Object.entries(patch).flatMap(([key, value]): [string, unknown][] =>
+    isRecord(value) && Object.keys(value).length > 0
+      ? leaves(value, `${prefix}${key}.`)
+      : [[`${prefix}${key}`, value]],
+  );
+}
+
+/** The patch some leaves make. */
+function patchOf(entries: Iterable<[string, unknown]>): Changes {
+  const patch: Changes = {};
+  for (const [path, value] of entries) {
+    const parts = path.split(".");
+    const leaf = parts.pop() ?? path;
+    let node = patch;
+    for (const part of parts) {
+      const existing = node[part];
+      const child = isRecord(existing) ? existing : {};
+      node[part] = child;
+      node = child;
+    }
+    node[leaf] = value;
+  }
+  return patch;
+}
+
+/** Field errors are keyed by patch path, so one answers a leaf when either path holds the other. */
+const answers = (errorKey: string, path: string) =>
+  errorKey === path || errorKey.startsWith(`${path}.`) || path.startsWith(`${errorKey}.`);
+
+const answeredBy = (errorKey: string, changes: [string, unknown][]) =>
+  changes.some(([path]) => answers(errorKey, path));
 
 /**
  * `save` resolves `null` when a conflict skipped it and rejects when the
@@ -29,19 +63,17 @@ const ignore = () => undefined;
  */
 export function useSaveQueue<C extends Changes, O extends SaveOutcome>({
   send,
-  answersError,
   fallbackMessage,
   onSaved,
 }: {
   send: (revision: string, changes: C) => Promise<O>;
   onSaved?: (outcome: Extract<O, { kind: "saved" }>) => void;
-  /** Also called with a single-key patch, to attribute a refusal to that change. */
-  answersError: (errorKey: string, changes: C) => boolean;
   fallbackMessage: string;
 }) {
   const [status, setStatus] = useState<SaveStatus>({ kind: "idle" });
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [pending, setPending] = useState<Partial<C>>({});
+  const [pendingLeaves, setPendingLeaves] = useState<ReadonlyMap<string, unknown>>(new Map());
+  const pending = useMemo(() => patchOf(pendingLeaves) as Partial<C>, [pendingLeaves]);
   const adopt = useRef(onSaved);
   useEffect(() => {
     adopt.current = onSaved;
@@ -51,23 +83,29 @@ export function useSaveQueue<C extends Changes, O extends SaveOutcome>({
   const waiting = useRef(0);
   const conflicted = useRef(false);
   const sequence = useRef(0);
-  const newestSaveByKey = useRef(new Map<string, number>());
-  const failedByKey = useRef(new Map<string, RetainedFailure>());
+  const newestSave = useRef(new Map<string, number>());
+  const failed = useRef(new Map<string, RetainedFailure>());
   const acknowledged = useRef(false);
 
   const settle = useCallback((remaining: number) => {
     if (conflicted.current) return;
-    const outstanding = [...failedByKey.current.values()].pop();
+    const outstanding = [...failed.current.values()].pop();
     setStatus(settledStatus(outstanding?.message, remaining, acknowledged.current));
+  }, []);
+
+  const clearAnswered = useCallback((changes: [string, unknown][]) => {
+    setFieldErrors((errors) =>
+      Object.fromEntries(Object.entries(errors).filter(([key]) => !answeredBy(key, changes))),
+    );
   }, []);
 
   const reset = useCallback((loaded: string) => {
     revision.current = loaded;
     conflicted.current = false;
-    newestSaveByKey.current = new Map();
-    failedByKey.current = new Map();
+    newestSave.current = new Map();
+    failed.current = new Map();
     acknowledged.current = false;
-    setPending({});
+    setPendingLeaves(new Map());
     setFieldErrors({});
     setStatus({ kind: "idle" });
   }, []);
@@ -75,66 +113,56 @@ export function useSaveQueue<C extends Changes, O extends SaveOutcome>({
   const afterSaves = useCallback(<T>(next: () => Promise<T>) => queue.current.then(next), []);
 
   const refusal = useCallback(<K extends keyof C & string>(field: K): RefusedValue<C[K]> | null => {
-    const held = failedByKey.current.get(field);
-    return held && held.refusal !== null
-      ? { value: held.value as C[K], attempt: held.refusal }
-      : null;
+    const held = [...failed.current].filter(
+      ([path, { refusal }]) => refusal !== null && (path === field || answers(path, field)),
+    );
+    if (held.length === 0) return null;
+    const value = patchOf(held.map(([path, { value }]) => [path, value]))[field];
+    const attempt = Math.max(...held.map(([, failure]) => failure.refusal ?? 0));
+    return { value: value as C[K], attempt };
   }, []);
 
   const discard = useCallback(
     (changes: C) => {
       if (conflicted.current) return;
-      for (const key of Object.keys(changes)) failedByKey.current.delete(key);
-      setFieldErrors((errors) =>
-        Object.fromEntries(Object.entries(errors).filter(([key]) => !answersError(key, changes))),
-      );
+      const discarded = leaves(changes);
+      for (const [path] of discarded) failed.current.delete(path);
+      clearAnswered(discarded);
       settle(waiting.current);
     },
-    [answersError, settle],
+    [clearAnswered, settle],
   );
 
   const save = useCallback(
     (changes: C, { retain = true }: { retain?: boolean } = {}): Promise<O | null> => {
       if (conflicted.current) return Promise.resolve(null);
       const mine = ++sequence.current;
-      for (const key of Object.keys(changes)) {
-        newestSaveByKey.current.set(key, mine);
-        failedByKey.current.delete(key);
+      const sent = leaves(changes);
+      for (const [path] of sent) {
+        newestSave.current.set(path, mine);
+        failed.current.delete(path);
       }
-      setPending((held) => ({ ...held, ...changes }));
+      setPendingLeaves((held) => new Map([...held, ...sent]));
+      const newest = () => sent.filter(([path]) => newestSave.current.get(path) === mine);
       const answered = () => {
-        const keys = Object.keys(changes).filter(
-          (key) => newestSaveByKey.current.get(key) === mine,
-        );
-        setPending(
-          (held) =>
-            Object.fromEntries(
-              Object.entries(held).filter(([key]) => !keys.includes(key)),
-            ) as Partial<C>,
-        );
+        const done = new Set(newest().map(([path]) => path));
+        setPendingLeaves((held) => new Map([...held].filter(([path]) => !done.has(path))));
       };
       const fail = (message: string, errors: FieldErrors = {}) => {
-        const each = Object.entries(changes).map(([key, value]) => ({
-          current: newestSaveByKey.current.get(key) === mine,
-          changed: { [key]: value } as C,
-        }));
-        if (!retain || !each.some(({ current }) => current)) {
+        const current = newest();
+        if (!retain || current.length === 0) {
           settle(waiting.current - 1);
           return;
         }
-        const stale = (field: string) =>
-          each.some(({ changed }) => answersError(field, changed)) &&
-          !each.some(({ current, changed }) => current && answersError(field, changed));
-        setFieldErrors((held) => ({
-          ...held,
-          ...Object.fromEntries(Object.entries(errors).filter(([field]) => !stale(field))),
-        }));
-        const refusedFields = Object.keys(errors);
-        for (const [key, value] of Object.entries(changes)) {
-          if (newestSaveByKey.current.get(key) !== mine) continue;
-          const changed = { [key]: value } as C;
-          const refused = refusedFields.some((field) => answersError(field, changed));
-          failedByKey.current.set(key, { value, message, refusal: refused ? mine : null });
+        // An error only an older value of a leaf earned is not shown.
+        const shown = Object.entries(errors).filter(
+          ([key]) => !answeredBy(key, sent) || answeredBy(key, current),
+        );
+        setFieldErrors((held) => ({ ...held, ...Object.fromEntries(shown) }));
+        const refused = Object.keys(errors);
+        for (const [path, value] of current) {
+          const isRefused = refused.some((key) => answers(key, path));
+          failed.current.set(path, { value, message, refusal: isRefused ? mine : null });
         }
         acknowledged.current = false;
         setStatus({ kind: "error", message });
@@ -150,11 +178,7 @@ export function useSaveQueue<C extends Changes, O extends SaveOutcome>({
             acknowledged.current = true;
             revision.current = outcome.revision;
             adopt.current?.(outcome as Extract<O, { kind: "saved" }>);
-            setFieldErrors((errors) =>
-              Object.fromEntries(
-                Object.entries(errors).filter(([key]) => !answersError(key, changes)),
-              ),
-            );
+            clearAnswered(sent);
             if (waiting.current === 1) settle(0);
           } else if (outcome.kind === "stale") {
             conflicted.current = true;
@@ -175,15 +199,13 @@ export function useSaveQueue<C extends Changes, O extends SaveOutcome>({
       queue.current = next.catch(() => undefined);
       return next;
     },
-    [send, answersError, fallbackMessage, settle],
+    [send, fallbackMessage, settle, clearAnswered],
   );
 
   const retry = useCallback(() => {
-    if (!failedByKey.current.size) return Promise.resolve(null);
-    const changes = Object.fromEntries(
-      [...failedByKey.current].map(([key, { value }]) => [key, value]),
-    ) as C;
-    return save(changes);
+    if (!failed.current.size) return Promise.resolve(null);
+    const changes = patchOf([...failed.current].map(([path, { value }]) => [path, value]));
+    return save(changes as C);
   }, [save]);
 
   /** `status` reports what these fail with, so they never reject. */

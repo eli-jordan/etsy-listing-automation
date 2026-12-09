@@ -54,7 +54,7 @@ function afterTileImage(
   ref: string,
   listing: ListingMediaContext,
   renderSnapshot: RenderSnapshot | null,
-  previewsRendered: Set<string>,
+  previewsWaiting: ReadonlySet<string>,
   imageUrlForRef: ((ref: string) => string | null) | undefined,
 ): TileImage {
   if (imageUrlForRef !== undefined) return { src: imageUrlForRef(ref), pending: false };
@@ -63,10 +63,9 @@ function afterTileImage(
     return { src: pictureFor(ref, listing.scene, "full", listing.name || null), pending: false };
   }
   const scene = sceneState(renderSnapshot, parsed.template, parsed.colour);
-  const key = previewKey(parsed.template, parsed.colour);
-  const ready =
-    scene === null || scene.state === "cached" || scene.preview || previewsRendered.has(key);
-  if (!ready) return { src: null, pending: true };
+  if (previewsWaiting.has(previewKey(parsed.template, parsed.colour))) {
+    return { src: null, pending: true };
+  }
   if (scene !== null && scene.state !== "cached") {
     return {
       src: previewUrl(listing.name, parsed.template, parsed.colour, scene.scene_hash),
@@ -81,20 +80,20 @@ function AfterTile({
   tile,
   listing,
   renderSnapshot,
-  previewsRendered,
+  previewsWaiting,
   imageUrlForRef,
 }: {
   tile: AfterImageTile;
   listing: ListingMediaContext;
   renderSnapshot: RenderSnapshot | null;
-  previewsRendered: Set<string>;
+  previewsWaiting: ReadonlySet<string>;
   imageUrlForRef: ((ref: string) => string | null) | undefined;
 }) {
   const { src, pending } = afterTileImage(
     tile.ref,
     listing,
     renderSnapshot,
-    previewsRendered,
+    previewsWaiting,
     imageUrlForRef,
   );
 
@@ -269,7 +268,7 @@ interface FieldRow {
 interface MediaContext {
   listing: ListingMediaContext;
   renderSnapshot: RenderSnapshot | null;
-  previewsRendered: Set<string>;
+  previewsWaiting: ReadonlySet<string>;
   imageUrlForRef: ((ref: string) => string | null) | undefined;
 }
 
@@ -418,7 +417,7 @@ export function ComparisonView({
   comparison,
   listing,
   renderSnapshot,
-  previewsRendered,
+  previewsWaiting,
   collapsed,
   etsyListingId,
   imageUrlForRef,
@@ -428,7 +427,7 @@ export function ComparisonView({
   comparison: ComparisonData;
   listing: ListingMediaContext;
   renderSnapshot: RenderSnapshot | null;
-  previewsRendered: Set<string>;
+  previewsWaiting: ReadonlySet<string>;
   collapsed: boolean;
   etsyListingId: number | null;
   /** Optional fixture resolver for canvases and component galleries. The app
@@ -447,7 +446,7 @@ export function ComparisonView({
   const rows = fieldRows(comparison, {
     listing,
     renderSnapshot,
-    previewsRendered,
+    previewsWaiting,
     imageUrlForRef,
   });
   const extraDrift = single ? [] : comparison.drifted.filter((field) => !hasOwnRow(field));

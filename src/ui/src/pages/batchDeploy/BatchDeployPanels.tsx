@@ -1,6 +1,6 @@
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { etsyListingUrl } from "../../components/openOn";
-import type { BatchResult } from "./batchDeployPresentation";
+import type { RunOverview, RunResult } from "../../types";
 import {
   resultHeadline,
   resultNeedsAttention,
@@ -12,7 +12,7 @@ function countLabel(count: number, singular: string, plural = `${singular}s`): s
   return `${count} ${count === 1 ? singular : plural}`;
 }
 
-export function BatchResultCallout({ result }: { result: BatchResult }) {
+export function BatchResultCallout({ result }: { result: RunResult }) {
   return (
     <div
       className={`dv-callout dv-callout--${resultTone(result)}`}
@@ -20,10 +20,10 @@ export function BatchResultCallout({ result }: { result: BatchResult }) {
     >
       <strong>{resultHeadline(result)}</strong>
       <p>
-        {countLabel(result.succeeded.length, "listing")} succeeded
-        {result.failed.length > 0 && ` · ${countLabel(result.failed.length, "listing")} failed`}
-        {result.stale.length > 0 && ` · ${countLabel(result.stale.length, "listing")} stale`}
-        {result.blocked.length > 0 && ` · ${countLabel(result.blocked.length, "listing")} blocked`}
+        {countLabel(result.succeeded, "listing")} succeeded
+        {result.failed > 0 && ` · ${countLabel(result.failed, "listing")} failed`}
+        {result.stale > 0 && ` · ${countLabel(result.stale, "listing")} stale`}
+        {result.blocked > 0 && ` · ${countLabel(result.blocked, "listing")} blocked`}
       </p>
     </div>
   );
@@ -36,7 +36,7 @@ export function ReviewSummary({
   requiredPreviews,
 }: {
   affected: number;
-  counts: { add: number; edit: number; remove: number };
+  counts: RunOverview["counts"];
   readyPreviews: number;
   requiredPreviews: number;
 }) {

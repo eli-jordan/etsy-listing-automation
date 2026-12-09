@@ -40,7 +40,7 @@ function show(stages: StagePlanDTO[], props: Partial<Omit<ViewProps, "comparison
       comparison={buildComparison(plan(stages, etsyListingId))}
       listing={{ name: "take-a-hike", scene: null }}
       renderSnapshot={null}
-      previewsRendered={new Set()}
+      previewsWaiting={new Set()}
       collapsed={false}
       {...props}
       etsyListingId={etsyListingId}
@@ -275,6 +275,21 @@ describe("ComparisonView's rendered scenes", () => {
         `img[src="/api/listings/take-a-hike/previews/flat-lay/black?hash=${sceneHash}"]`,
       ),
     ).not.toBeNull();
+  });
+
+  it("shows a spinner for a scene whose preview the server is still rendering", () => {
+    show(
+      [
+        stage({
+          stage: "etsy_media",
+          snapshot: { desired: [{ rank: 1, ref: "flat-lay:black", file: "x.png" }], live: [] },
+        }),
+      ],
+      { previewsWaiting: new Set(["flat-lay|black"]) },
+    );
+
+    expect(screen.queryByAltText("flat-lay:black")).toBeNull();
+    expect(document.querySelector(".dv-thumb .dv-spinner")).not.toBeNull();
   });
 });
 

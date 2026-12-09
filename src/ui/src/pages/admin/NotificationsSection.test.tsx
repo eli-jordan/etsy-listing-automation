@@ -165,10 +165,10 @@ describe("what to be notified about", () => {
     expect(time).toBeEnabled();
     fireEvent.change(time, { target: { value: "07:30" } });
     fireEvent.blur(time);
-    // One save per key: the switch and the time go together.
+    // Each field saves only its own leaf; the server merges it into the section.
     await waitFor(() =>
       expect(api.saveSettings).toHaveBeenLastCalledWith("s1", {
-        notifications: { rollup: true, rollup_time: "07:30" },
+        notifications: { rollup_time: "07:30" },
       }),
     );
   });

@@ -14,7 +14,10 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.engine.status import (
+    DeployChange,
+    ListingStatus,
     StatusInputs,
+    deploy_change,
     edited_since_apply,
     is_live_etsy_state,
     listing_gestures,
@@ -157,6 +160,25 @@ def test_gestures(facts: dict[str, object], gestures: tuple[str, ...]) -> None:
     """lifecycle actions: which buttons the listings table offers. Derived from the
     same facts as the badge, so the two cannot disagree about the row."""
     assert listing_gestures(**facts) == gestures
+
+
+@pytest.mark.parametrize(
+    ("status", "etsy_listing_id", "change"),
+    [
+        ("draft", None, "add"),
+        ("draft", 2, "edit"),
+        ("dirty", 1, "edit"),
+        ("pending-retire", 1, "edit"),
+        ("pending-delete", 1, "remove"),
+        ("live", 3, None),
+        ("deployed", None, None),
+    ],
+)
+def test_deploy_change(
+    status: ListingStatus, etsy_listing_id: int | None, change: DeployChange | None
+) -> None:
+    """Which list the listings page's Deploy all names a listing in."""
+    assert deploy_change(status, etsy_listing_id) == change
 
 
 @pytest.mark.parametrize(

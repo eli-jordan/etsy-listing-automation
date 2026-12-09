@@ -9,6 +9,9 @@ from typing import Any
 
 from playwright.sync_api import Page, Route
 
+from etsy_listings.core.application.deploy.run_overview import run_overview
+from etsy_listings.core.application.deploy.run_view import RunView
+
 
 def _stage(stage: str, *, changes=None, snapshot=None, drift=None, work=True, group=None):
     outcome = (
@@ -131,7 +134,7 @@ def run_answer(
     for name in names:
         planned = _plan(name)
         listings[name] = _listing_view(plan=planned, fingerprint=f"fp-{name}")
-    view = {
+    fields = {
         "version": len(listings) + 3,
         "phase": "ready",
         "apply_started": False,
@@ -143,6 +146,8 @@ def run_answer(
         "current_listing": None,
         "current_stage": None,
     }
+    folded = RunView.model_validate(fields)
+    view = folded.model_copy(update={"overview": run_overview(folded)}).model_dump(mode="json")
     summary = {
         "id": run_id,
         "scope": scope,
@@ -154,6 +159,7 @@ def run_answer(
         "waiting_for_backup": False,
         "kind": "plan",
         "phase": "ready",
+        "finished": True,
     }
 
     def handle(route: Route) -> None:

@@ -76,14 +76,27 @@ class SaveRefusal(BaseModel):
 
 
 SAVE_REFUSALS: dict[int | str, dict[str, Any]] = {
-    412: {"model": SaveRefusal, "description": "The file changed since `revision`"},
+    412: {"model": SaveRefusal, "description": "The file changed since the `If-Match` revision"},
     422: {"model": SaveRefusal, "description": "An edit it refuses"},
 }
 
 
-def save_refused(exc: DocumentRevisionConflictError | InvalidDocumentEditError) -> JSONResponse:
+def save_refused(
+    exc: DocumentRevisionConflictError | InvalidDocumentEditError, paths: Mapping[str, str]
+) -> JSONResponse:
+    """``paths``: each patch field to the file key it writes. A field error names the patch
+    path it answers (``weights.reviews`` for ``market_seo.weights.reviews``), so the page
+    matches it to its own change; a key no field writes keeps its file name."""
     if isinstance(exc, DocumentRevisionConflictError):
         refusal = SaveRefusal(kind="stale", message=str(exc))
     else:
-        refusal = SaveRefusal(kind="invalid", message=str(exc), field_errors=exc.field_errors)
+        errors = {_patch_path(key, paths): message for key, message in exc.field_errors.items()}
+        refusal = SaveRefusal(kind="invalid", message=str(exc), field_errors=errors)
     return JSONResponse(status_code=refusal_status(exc), content=refusal.model_dump())
+
+
+def _patch_path(key: str, paths: Mapping[str, str]) -> str:
+    for field, file_key in paths.items():
+        if key == file_key or key.startswith(f"{file_key}."):
+            return field + key[len(file_key) :]
+    return key

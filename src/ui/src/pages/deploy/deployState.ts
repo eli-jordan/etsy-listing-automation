@@ -1,7 +1,7 @@
-import type { ListingRunView, PlanDTO, RunDelta, RunView } from "../../types";
+import type { ListingRunView, PlanDTO, RunDelta, RunOverview, RunView } from "../../types";
 
 /** What the review page shows of a run: the server's `RunView` (`run_view.py`), with times
- * as epoch milliseconds and previews as sets. */
+ * as epoch milliseconds and waiting previews as a set. */
 
 export type StageRuntimeStatus =
   | { kind: "applying"; log: string | null; startedAt: number }
@@ -17,6 +17,9 @@ export interface ListingRunState {
   stale: boolean;
   checkingStage: string | null;
   stageRuntime: Record<string, StageRuntimeStatus>;
+  group: ListingRunView["group"];
+  status: string;
+  previewsWaiting: ReadonlySet<string>;
 }
 
 const EMPTY_LISTING: ListingRunView = {
@@ -29,6 +32,24 @@ const EMPTY_LISTING: ListingRunView = {
   checking_stage: null,
   stage_runtime: {},
   previews_rendered: [],
+  group: "attention",
+  status: "Needs attention",
+  previews_waiting: [],
+};
+
+const NO_WORK = { listings: 0, nothing_to_do: false };
+
+/** `run_overview.py`'s `RunOverview()`: a queued run's. */
+export const initialOverview: RunOverview = {
+  stage: "planning",
+  finished: false,
+  counts: { add: 0, edit: 0, remove: 0 },
+  previews: { required: 0, ready: 0 },
+  stages: [],
+  result: { succeeded: 0, failed: 0, stale: 0, blocked: 0, partial: false },
+  work: NO_WORK,
+  work_publishing: NO_WORK,
+  going_live: [],
 };
 
 export const initialRunView: RunView = {
@@ -42,6 +63,7 @@ export const initialRunView: RunView = {
   listings: {},
   current_listing: null,
   current_stage: null,
+  overview: initialOverview,
 };
 
 /** `view` with one streamed delta merged in. */
@@ -90,6 +112,9 @@ export function listingRunState(view: ListingRunView = EMPTY_LISTING): ListingRu
     stageRuntime: Object.fromEntries(
       Object.entries(view.stage_runtime).map(([stage, status]) => [stage, runtime(status)]),
     ),
+    group: view.group,
+    status: view.status,
+    previewsWaiting: new Set(view.previews_waiting),
   };
 }
 

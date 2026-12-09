@@ -54,7 +54,7 @@ from etsy_listings.core.config.settings import (
     RetentionSettings,
     TemplatePositionLimits,
 )
-from etsy_listings.core.engine.status import ListingGesture, ListingStatus
+from etsy_listings.core.engine.status import DeployChange, ListingGesture, ListingStatus
 from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
 from etsy_listings.core.orders.presentation import Group
@@ -255,6 +255,8 @@ class ListingSummary(ApiModel):
     """The shop section the listing files under, by name; ``None`` with none chosen."""
     kind: ListingKind = "stock"
     """``custom`` for a listing whose buyers send a photo (the Custom tag and Kind filter)."""
+    deploy: DeployChange | None = None
+    """What deploying every listing would do to this one on Etsy; ``None`` for nothing."""
 
 
 class ResolvedPrice(ApiModel):
@@ -759,6 +761,8 @@ class _RunSummary(ApiModel):
     waiting_for_backup: bool = False
     """Held by a backup's pause: accepted and queued, starting once the backup
     step ends. Never stored."""
+    finished: bool = False
+    """The run is in a terminal phase and will send no more events."""
 
 
 class PlanRunSummary(_RunSummary):
@@ -986,11 +990,6 @@ class ShopChanges(ApiModel):
     preferred_print_provider: str | None = None
 
 
-class ShopPatchRequest(ApiModel):
-    revision: str
-    changes: ShopChanges
-
-
 class ProcessingTime(ApiModel):
     """In business days."""
 
@@ -1082,11 +1081,6 @@ class WorkspaceSettingsChanges(ApiModel):
     """Part of the section; only the leaves it changes are written."""
     notifications: dict[str, Any] | None = None
     """Part of the section; only the leaves it changes are written."""
-
-
-class WorkspaceSettingsPatch(ApiModel):
-    revision: str
-    changes: WorkspaceSettingsChanges
 
 
 class BackupRefusal(ApiModel):

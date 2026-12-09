@@ -3,29 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { PlanDTO } from "../../types";
 import { stagePlan as stage } from "../../test/helpers";
 import { BatchListingGroups } from "./BatchListingGroups";
-import type { BatchListingState } from "./batchDeployState";
-
-function listingState(
-  listing: string,
-  listingPlan: PlanDTO | null,
-  overrides: Partial<BatchListingState> = {},
-): BatchListingState {
-  return {
-    listing,
-    reviewedPlan: listingPlan,
-    plan: listingPlan,
-    fingerprint: listingPlan === null ? null : "fingerprint",
-    planFailure: null,
-    failureMessage: null,
-    stale: false,
-    checkingStage: null,
-    stageRuntime: {},
-    ...overrides,
-  };
-}
+import { batchListing } from "../../test/runViews";
 
 describe("BatchListingGroups", () => {
-  it("groups plans and presents per-listing impacts and runtime state", () => {
+  it("lists each listing under the server's group with its status", () => {
     const add: PlanDTO = {
       listing: "new-shirt",
       is_live: false,
@@ -51,12 +32,14 @@ describe("BatchListingGroups", () => {
     render(
       <BatchListingGroups
         listings={[
-          listingState("new-shirt", add),
-          listingState("changed-shirt", change, {
-            stageRuntime: { publish: { kind: "applying", log: "saving", startedAt: 1 } },
+          batchListing("new-shirt", add, { group: "add" }),
+          batchListing("changed-shirt", change, { status: "Running" }),
+          batchListing("removed-shirt", remove, { group: "remove", status: "Stale" }),
+          batchListing("invalid-shirt", null, {
+            planFailure: "missing title",
+            group: "attention",
+            status: "missing title",
           }),
-          listingState("removed-shirt", remove, { stale: true }),
-          listingState("invalid-shirt", null, { planFailure: "missing title" }),
         ]}
         onOpenListing={onOpenListing}
       />,

@@ -36,11 +36,7 @@ function mount() {
       }),
   );
   const onSaved = vi.fn();
-  // A field's error is answered by a patch that carries that field.
-  const clears = (key: string, changes: Changes) => key in changes;
-  const hook = renderHook(() =>
-    useSaveQueue({ send, answersError: clears, fallbackMessage: "could not save", onSaved }),
-  );
+  const hook = renderHook(() => useSaveQueue({ send, fallbackMessage: "could not save", onSaved }));
   act(() => hook.result.current.reset("r1"));
 
   const queue = () => hook.result.current;
@@ -124,6 +120,33 @@ describe("useSaveQueue", () => {
     expect(requests[2]).toMatchObject({ revision: "r2", changes: { renewal: "auto" } });
     await nth(requests, 2).answer(SAVED("r3"));
     expect(queue().status).toEqual({ kind: "saved" });
+  });
+
+  it("tracks a section leaf by leaf: a refused leaf survives a sibling's success", async () => {
+    const { save, retry, requests, sent, queue } = mount();
+    save({ follow_ups: { signature: "Eli", delivered: { after_days: 0 } } });
+    await sent(1);
+    await nth(requests, 0).answer({
+      kind: "refused",
+      message: "bad",
+      fieldErrors: { "follow_ups.delivered.after_days": "at least 1" },
+    });
+    // Only the refused leaf is held as refused; the signature was just not written.
+    expect(queue().refusal("follow_ups")).toEqual({
+      value: { delivered: { after_days: 0 } },
+      attempt: 1,
+    });
+
+    save({ follow_ups: { signature: "Eli J" } });
+    await sent(2);
+    await nth(requests, 1).answer(SAVED("r2"));
+    // Saving the signature again answers its own leaf, not the refused delay.
+    expect(queue().fieldErrors).toEqual({ "follow_ups.delivered.after_days": "at least 1" });
+    expect(queue().pending).toEqual({});
+
+    retry();
+    await sent(3);
+    expect(requests[2]?.changes).toEqual({ follow_ups: { delivered: { after_days: 0 } } });
   });
 
   it("lets a newer save of a failed key supersede its failure", async () => {
