@@ -1,8 +1,5 @@
-/* The Admin page (Admin plan, PR 3). Rules copied from the approved
-   prototype's stylesheets -- design/scenes/admin-settings/_admin.css and
-   design/scenes/admin-shop/_shop.css -- for the classes this page uses; the
-   frames keep their own copies, since src/ never imports from design/.
-   Semantic tokens only, so both themes carry it. */
+/* Classes pages outside Admin use too: the spinner, a field's save status (phone/admin.css
+   restyles it inside the phone's save toast) and the warning box. */
 
 .adm-spin {
   animation: adm-spin 0.9s linear infinite;
@@ -12,68 +9,6 @@
   .adm-spin {
     animation: none;
   }
-}
-
-.adm-body {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: var(--space-8);
-  align-items: start;
-}
-
-.adm-sections {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  position: sticky;
-  top: var(--space-6);
-}
-
-.adm-sections__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 8px var(--space-2);
-  border-radius: var(--radius-md);
-  color: color-mix(in srgb, var(--color-text) 75%, transparent);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.adm-sections__item:hover {
-  background: color-mix(in srgb, var(--color-text) 6%, transparent);
-}
-
-.adm-sections__item:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 1px;
-}
-
-.adm-sections__item--active,
-.adm-sections__item--active:hover {
-  background: var(--color-accent-100);
-  color: var(--color-accent-800);
-}
-
-.adm-sections__text {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-
-.adm-sections__hint {
-  font-size: 12px;
-  font-weight: 500;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
-}
-
-.adm-sections__item--active .adm-sections__hint {
-  color: var(--color-accent-700);
-}
-
-.adm-sections__icon {
-  display: inline-flex;
 }
 
 .adm-save {
@@ -99,13 +34,6 @@
   overflow-wrap: anywhere;
 }
 
-.adm-select {
-  min-width: 0;
-  width: 100%;
-  min-height: 34px;
-  padding: 5px 10px;
-}
-
 .adm-warn {
   display: flex;
   gap: var(--space-2);
@@ -121,110 +49,4 @@
 .adm-warn svg {
   flex: none;
   margin-top: 2px;
-}
-
-.adm-error-text {
-  color: var(--color-danger);
-  font-size: 12.5px;
-}
-
-.s-mono {
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 12px;
-}
-
-.sa-table {
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-md);
-  background: var(--color-bg);
-}
-
-.sa-row {
-  position: relative;
-  display: grid;
-  grid-template-columns: 22px 150px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 11px var(--space-4);
-  font-size: 14px;
-}
-
-.sa-row + .sa-row {
-  border-top: 1px solid var(--color-divider);
-}
-
-.sa-row__label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-}
-
-.s-subnav {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 26px;
-  padding-left: 10px;
-  border-left: 2px solid var(--color-divider);
-}
-
-.s-subnav__item {
-  padding: 6px 8px;
-  border-radius: var(--radius-sm);
-  font-size: 13.5px;
-  font-weight: 600;
-  text-decoration: none;
-  color: color-mix(in srgb, var(--color-text) 68%, transparent);
-}
-
-.s-subnav__item:hover {
-  background: color-mix(in srgb, var(--color-text) 5%, transparent);
-}
-
-.s-subnav__item.is-active {
-  color: var(--color-accent-700);
-  background: var(--color-accent-100);
-}
-
-.s-subnav[hidden] {
-  display: none;
-}
-
-.adm-sections .adm-sections__item--active + .s-subnav {
-  margin-top: 4px;
-}
-
-/* ---- production additions ---- */
-.adm-sections__item--unavailable,
-.adm-sections__item--unavailable:hover {
-  cursor: default;
-  background: none;
-  color: color-mix(in srgb, var(--color-text) 55%, transparent);
-}
-.sp-conflict {
-  margin-bottom: var(--space-4);
-}
-.sp-conflict .btn {
-  margin-left: auto;
-}
-
-/* Phones (the shell's 700px breakpoint): the section list sits above the
-   page instead of beside it, a row's value drops under its label, and a
-   danger action takes the full width under its description. */
-@media (max-width: 700px), (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .adm-body {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-  }
-
-  .adm-sections {
-    position: static;
-  }
-
-  .sa-row {
-    grid-template-columns: 22px minmax(0, 1fr) auto;
-    row-gap: var(--space-1);
-    padding: 11px var(--space-3);
-  }
 }

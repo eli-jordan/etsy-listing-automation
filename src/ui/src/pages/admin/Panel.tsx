@@ -9,6 +9,7 @@ export const PANEL_LEDE = "m-0 max-w-[60ch] text-[13.5px] text-ink-64";
 /** A lookup's status line, with its refresh button at the far end. */
 export const DISCOVERY =
   "mb-4 flex flex-wrap items-center justify-between gap-3 text-[13px] text-ink-65";
+export const MONO = "font-mono text-[12px]";
 export const SELECT = "min-h-[34px] w-full min-w-0 px-[10px] py-[5px]";
 
 export function Panel({

@@ -32,7 +32,7 @@ import {
   type RepositoryMode,
   RepositoryDialog,
 } from "./MissingRepository";
-import { RestoreDialogs, RestoreStrip } from "./Restore";
+import { RestoreDialogs, RestoreStrip, Strip } from "./Restore";
 import { useRestore } from "./useRestore";
 import {
   type BackupAnswers,
@@ -44,6 +44,7 @@ import {
   summary,
 } from "./backupText";
 import "./backup.css";
+import { BANNER, BANNER_TEXT, ERROR } from "./ui";
 
 export type BackupPage = "status" | "setup";
 
@@ -262,14 +263,14 @@ function StatusPage({
         }
         const [first, ...rest] = item.warnings;
         return (
-          <div key="retry" className="adm-warn bk-banner" role="alert">
+          <div key="retry" className={BANNER} role="alert">
             <WarningIcon size={18} />
-            <span>
+            <span className={BANNER_TEXT}>
               <strong>{first?.message}</strong> {rest.map((w) => w.message).join(" ")}
             </span>
             <button
               type="button"
-              className="btn btn-secondary bk-banner__btn"
+              className="btn btn-secondary ml-auto flex-none phone:ml-0"
               disabled={view.running}
               onClick={backUp}
             >
@@ -292,32 +293,33 @@ function StatusPage({
       >
         <RestoreStrip flow={restore} />
         {restore.error && (
-          <p className="adm-error-text" role="alert">
+          <p className={ERROR} role="alert">
             {restore.error}
           </p>
         )}
         {note && (
-          <div className="bk-strip" role="status">
-            <span className="bk-strip__text">
-              <strong>{note}</strong>
-            </span>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              aria-label="Dismiss"
-              onClick={() => {
-                setNote(null);
-                onSetUpNoteSeen();
-              }}
-            >
-              <XIcon size={16} />
-            </button>
-          </div>
+          <Strip
+            actions={
+              <button
+                type="button"
+                className="btn btn-ghost"
+                aria-label="Dismiss"
+                onClick={() => {
+                  setNote(null);
+                  onSetUpNoteSeen();
+                }}
+              >
+                <XIcon size={16} />
+              </button>
+            }
+          >
+            <strong>{note}</strong>
+          </Strip>
         )}
       </StatusPanel>
       <StoragePipeline view={view} now={now} onSetup={onSetup} />
       {history.error && (
-        <p className="adm-error-text" role="alert">
+        <p className={ERROR} role="alert">
           {history.error}
         </p>
       )}
