@@ -1,17 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ETSY_URL, currentEtsyUrl, loadAppConfig } from "./appConfig";
 import { api } from "./client";
-
-function answer(data: unknown) {
-  return { data, error: undefined, response: new Response(null, { status: 200 }) } as never;
-}
+import { ok } from "../test/api";
 
 describe("loadAppConfig", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("points Etsy links at a simulator's pages", async () => {
     vi.spyOn(api, "GET").mockResolvedValueOnce(
-      answer({ etsy_url: "http://localhost:8100/", simulator: true }),
+      ok({ etsy_url: "http://localhost:8100/", simulator: true }),
     );
     await loadAppConfig();
     expect(currentEtsyUrl()).toBe("http://localhost:8100");
