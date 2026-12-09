@@ -10,7 +10,7 @@ import {
   type UseQueryOptions,
   type UseQueryResult,
 } from "@tanstack/react-query";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 declare module "@tanstack/react-query" {
   interface Register {
@@ -112,6 +112,23 @@ export function keepWhile<T>(prefix: QueryKey) {
 export function showAnswer<T>(queryKey: QueryKey, answer: T | ((current: T | undefined) => T)) {
   void queryClient.cancelQueries({ queryKey, exact: true });
   queryClient.setQueryData<T>(queryKey, answer);
+}
+
+/** An editor's starting document: read once per visit and dropped when the editor goes, so a
+ * later visit never starts from an older copy. The editor that just named a document seeds the
+ * new address with `setQueryData` before navigating, so no read can answer older than the save it
+ * flushed. */
+export function useEditorDoc<T>(queryKey: QueryKey, queryFn: () => Promise<T>, enabled = true) {
+  const read = useData({ queryKey, queryFn, enabled, staleTime: Infinity, refetchOnMount: false });
+  const hash = hashKey(queryKey);
+  useEffect(
+    () => () => {
+      const query = queryClient.getQueryCache().get(hash);
+      if (query) queryClient.getQueryCache().remove(query);
+    },
+    [hash],
+  );
+  return read;
 }
 
 let refreshers = 0;

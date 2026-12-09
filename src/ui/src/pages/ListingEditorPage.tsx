@@ -7,8 +7,9 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getListing, getListingDraft } from "../api/listings";
+import { queryClient, useEditorDoc } from "../shell/query";
 import { EditableName } from "../components/EditableName";
 import { StatusTag } from "../components/StatusTag";
 import { useAutosave } from "../hooks/useAutosave";
@@ -83,6 +84,9 @@ function issueCount(issues: Issue[], tab: Tab): number {
   return issues.filter((i) => i.tab === tab && i.severity !== "info").length;
 }
 
+const listingKey = (name: string | null, kind: string) =>
+  name === null ? ["listing-draft", kind] : ["listing-editor", name];
+
 function forRoute(doc: ListingDetail | null, routeName: string | null): ListingDetail | null {
   return doc !== null && (doc.name || null) === routeName ? doc : null;
 }
@@ -94,47 +98,19 @@ export function ListingEditorPage() {
   // `?kind=custom` opens the draft with `kind: custom`; the design switch does the same.
   const draftKind = useSearchParams()[0].get("kind") === "custom" ? "custom" : "stock";
 
-  // The listing as the editor that just named it had it. Naming crosses from
-  // `/listings/new` to `/listings/:name`, a different route pattern, which React
-  // Router remounts across; the written document rides along in the navigation
-  // so no GET can answer older than the save the unmounting editor flushed.
-  const handed = (useLocation().state as { listing?: ListingDetail } | null)?.listing ?? null;
-  // Used once, then dropped from the history entry, which a reload keeps.
-  // Through `window.history`, which React Router does not watch, so this page
-  // does not re-render and remount the editor over it.
-  useEffect(() => {
-    if (handed === null) return;
-    const entry = window.history.state as Record<string, unknown> | null;
-    if (entry !== null && typeof entry === "object" && "usr" in entry) {
-      window.history.replaceState({ ...entry, usr: null }, "");
-    }
-  }, [handed]);
-  const [fetched, setFetched] = useState<ListingDetail | null>(null);
+  // Naming crosses from `/listings/new` to `/listings/:name`, a route React Router remounts
+  // across, so the editor seeds the new address with the document it just saved.
+  const read = useEditorDoc(listingKey(routeName, draftKind), () =>
+    routeName === null ? getListingDraft(draftKind) : getListing(routeName),
+  );
+  const initial = forRoute(read.data ?? null, routeName);
+  const failure =
+    routeName === null ? "could not start a new listing" : `failed to load listing ${routeName}`;
+  // A failure stays up until another listing has loaded.
   const [loadError, setLoadError] = useState("");
-
-  const initial = forRoute(handed, routeName) ?? forRoute(fetched, routeName);
-
-  useEffect(() => {
-    if (initial !== null) return;
-    let current = true;
-    (routeName === null ? getListingDraft(draftKind) : getListing(routeName))
-      .then((loaded) => {
-        if (!current) return;
-        setLoadError("");
-        setFetched(loaded);
-      })
-      .catch(() => {
-        if (!current) return;
-        setLoadError(
-          routeName === null
-            ? "could not start a new listing"
-            : `failed to load listing ${routeName}`,
-        );
-      });
-    return () => {
-      current = false;
-    };
-  }, [routeName, initial, draftKind]);
+  const kept = initial === null ? loadError : "";
+  const shown = read.error === null ? kept : failure;
+  if (shown !== loadError) setLoadError(shown);
 
   if (loadError) return <p className="app__status">{loadError}</p>;
   if (initial === null) return <p className="app__status">Loading…</p>;
@@ -144,12 +120,10 @@ export function ListingEditorPage() {
       name={routeName}
       initial={initial}
       onBack={() => navigate("/listings")}
-      onNamed={(next, fresh) =>
-        navigate(`/listings/${encodeURIComponent(next)}`, {
-          replace: true,
-          state: { listing: fresh },
-        })
-      }
+      onNamed={(next, fresh) => {
+        queryClient.setQueryData(listingKey(next, draftKind), fresh);
+        navigate(`/listings/${encodeURIComponent(next)}`, { replace: true });
+      }}
     />
   );
 }
