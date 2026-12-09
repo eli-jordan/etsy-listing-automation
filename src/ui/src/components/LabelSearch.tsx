@@ -146,7 +146,7 @@ export function LabelSearch({
   return (
     <div className="label-search relative" ref={box}>
       <div
-        className="input flex min-h-[36px] w-full cursor-text flex-wrap items-center gap-1 bg-neutral-100 px-2 py-[4px] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent [&>svg]:size-[15px] [&>svg]:flex-none [&>svg]:text-ink-55"
+        className="input flex min-h-[36px] w-full cursor-text flex-wrap items-center gap-1 bg-neutral-100 px-2 py-[4px] focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-accent [&>svg]:size-[15px] [&>svg]:flex-none [&>svg]:text-ink-soft"
         onClick={() => {
           field.current?.focus();
           setMenu(true);
@@ -156,7 +156,7 @@ export function LabelSearch({
         {on.map((tag) => (
           <span
             key={tag}
-            className="tag tag-accent max-w-full gap-1 border border-divider pr-[4px] text-[12px] [overflow-wrap:anywhere]"
+            className="tag tag-accent max-w-full gap-1 border border-divider pr-[4px] text-sm [overflow-wrap:anywhere]"
           >
             {tag}
             <button
@@ -209,7 +209,7 @@ export function LabelSearch({
               <Fragment key={option.tag}>
                 {grouped && startsGroup && (
                   <div
-                    className="px-2 pt-2 pb-[2px] text-[12px] font-semibold text-ink-65 capitalize"
+                    className="px-2 pt-2 pb-[2px] text-sm font-semibold text-ink-muted capitalize"
                     role="presentation"
                   >
                     {group ?? "Other"}
@@ -220,15 +220,15 @@ export function LabelSearch({
                   ref={index === active ? activeRow : undefined}
                   role="option"
                   aria-selected={index === active}
-                  className={`flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm px-2 py-[6px] text-[13px] ${index === active ? "[background:color-mix(in_srgb,var(--color-accent)_16%,transparent)]" : "hover:[background:color-mix(in_srgb,var(--color-accent)_8%,transparent)]"}`}
+                  className={`flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0 rounded-sm px-2 py-[6px] text-md ${index === active ? "[background:color-mix(in_srgb,var(--color-accent)_16%,transparent)]" : "hover:[background:color-mix(in_srgb,var(--color-accent)_8%,transparent)]"}`}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => take(option)}
                 >
                   <Marked tag={option.tag} term={term} />
                   {option.swap && (
-                    <span className="text-[12px] text-ink-65">replaces {on.join(", ")}</span>
+                    <span className="text-sm text-ink-muted">replaces {on.join(", ")}</span>
                   )}
-                  <span className="ml-auto text-ink-60 [font-variant-numeric:tabular-nums]">
+                  <span className="ml-auto text-ink-soft [font-variant-numeric:tabular-nums]">
                     {option.count}
                   </span>
                 </div>

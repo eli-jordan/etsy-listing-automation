@@ -40,8 +40,7 @@ export function NotificationsSection({
   );
 }
 
-const HINT = "text-[13px] leading-[1.4] text-ink-64";
-const NOTE = "m-0 text-[15px] leading-[1.5]";
+const NOTE = "m-0 text-base leading-[1.5]";
 
 function Warn({ children, className = "" }: { children: string; className?: string }) {
   return (
@@ -60,7 +59,7 @@ function Actions({ children, className = "" }: { children: ReactNode; className?
 function State({ on, children }: { on: boolean; children: string }) {
   const Icon = on ? BellRingingIcon : BellSlashIcon;
   return (
-    <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold">
+    <p className="mb-3 flex items-center gap-2 text-base font-semibold">
       <Icon
         size={20}
         weight="bold"
@@ -73,11 +72,7 @@ function State({ on, children }: { on: boolean; children: string }) {
 }
 
 function Group({ children }: { children: string }) {
-  return (
-    <h3 className="mt-6 mb-2 font-body text-[13px] font-bold tracking-[0.04em] text-ink-60 uppercase">
-      {children}
-    </h3>
-  );
+  return <h3 className="eyebrow mt-6 mb-2">{children}</h3>;
 }
 
 /** A setting or a device: its label and hint, then its control. */
@@ -98,8 +93,8 @@ function Row({
       data-testid={testId}
     >
       <span className="flex min-w-0 flex-col gap-[2px]">
-        <span className="text-[15px] font-semibold">{label}</span>
-        <span className={HINT}>{hint}</span>
+        <span className="text-base font-semibold">{label}</span>
+        <span className="hint">{hint}</span>
       </span>
       {children}
     </div>
@@ -208,7 +203,7 @@ function Blocked({ push }: { push: Push }) {
       <Warn>
         Notifications are blocked for Listings on this iPhone, and only Settings can allow them now.
       </Warn>
-      <ol className="my-3 pl-[1.3em] text-[14px] leading-[1.6]">
+      <ol className="my-3 pl-[1.3em] text-md leading-[1.6]">
         <li>Open the Settings app</li>
         <li>Tap Notifications, then Listings</li>
         <li>Turn on Allow Notifications and Badges</li>
@@ -301,7 +296,7 @@ function Kinds({
           onBlur={leaveTime}
         />
       </Row>
-      <p className={HINT}>
+      <p className="hint">
         The badge counts every order that needs you, even kinds switched off here. Use Focus on the
         iPhone for quiet hours.
       </p>
@@ -339,7 +334,7 @@ function Devices({ push }: { push: Push }) {
     <>
       <Group>Devices</Group>
       {failed && <Warn>{failed}</Warn>}
-      {newest.length === 0 && <p className={HINT}>No iPhone has notifications on yet.</p>}
+      {newest.length === 0 && <p className="hint">No iPhone has notifications on yet.</p>}
       {newest.map((device) => (
         <Row
           key={device.id}

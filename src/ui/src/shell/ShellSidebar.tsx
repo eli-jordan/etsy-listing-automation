@@ -32,9 +32,9 @@ export function ShellSidebar({
           </svg>
         </div>
         <div>
-          <div className="font-heading text-[17px] leading-[1.1]">Listings</div>
+          <div className="font-heading text-lg leading-[1.1]">Listings</div>
           {shopName !== null && (
-            <div className="flex items-center gap-[5px] mt-[2px] text-[11px] text-ink-55">
+            <div className="flex items-center gap-[5px] mt-[2px] text-xs text-ink-soft">
               <span className="size-[6px] flex-none rounded-pill bg-accent-2" aria-hidden="true" />
               {shopName}
             </div>

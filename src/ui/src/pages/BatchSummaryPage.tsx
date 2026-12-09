@@ -71,7 +71,7 @@ function kindOf(row: BatchRow): Kind {
 
 /** The Listings table's status for the row's listing; a row with no listing has none. */
 function StatusCell({ listing }: { listing: ListingSummary | undefined }) {
-  return listing ? <StatusTag status={listing.status} /> : <span className="bc-muted">—</span>;
+  return listing ? <StatusTag status={listing.status} /> : <span className="text-ink-soft">—</span>;
 }
 
 /** The listing's shop section, changed in place; plain text when Etsy can't list the sections. */
@@ -84,10 +84,10 @@ function SectionCell({
   sections: EtsySectionSummary[] | null;
   onChange: (section: string | null) => void;
 }) {
-  if (!listing) return <span className="bc-muted">—</span>;
+  if (!listing) return <span className="text-ink-soft">—</span>;
   const current = listing.section ?? "";
   if (sections === null) {
-    return current ? <span>{current}</span> : <span className="bc-muted">—</span>;
+    return current ? <span>{current}</span> : <span className="text-ink-soft">—</span>;
   }
   const titles = sections.map((section) => section.title);
   return (
@@ -112,7 +112,7 @@ const DELETE_DETAILS =
   "Deleting the batch record keeps every listing, design, brief and proposal it made. Its queued and running AI work is cancelled first, and its review flags go with the record.";
 
 function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
-  if (!row.reviewable) return <span className="bc-muted">—</span>;
+  if (!row.reviewable) return <span className="text-ink-soft">—</span>;
   if (row.reviewed) {
     return (
       <button
@@ -274,7 +274,7 @@ function AddDesignsLink({ batch }: { batch: BatchDetail }) {
 function PendingAdd({ batch }: { batch: BatchDetail }) {
   if (!batch.pending_add) return null;
   return (
-    <p className="bc-small" style={{ margin: "0 0 var(--space-3)" }}>
+    <p className="text-sm" style={{ margin: "0 0 var(--space-3)" }}>
       <strong>Add designs in progress</strong> ·{" "}
       <Link className="bc-link" to={addDesignsPath(batch.id, batch.pending_add)}>
         Continue
@@ -458,17 +458,17 @@ export function BatchSummaryPage() {
               <strong>{needRetry}</strong> need retry
             </span>
             {count("stopped") > 0 && (
-              <span className="bc-count bc-muted">
+              <span className="bc-count text-ink-soft">
                 <strong>{count("stopped")}</strong> stopped
               </span>
             )}
             {count("deployed") > 0 && (
-              <span className="bc-count bc-muted">
+              <span className="bc-count text-ink-soft">
                 <strong>{count("deployed")}</strong> cancelled for deploy
               </span>
             )}
             {count("deleted") > 0 && (
-              <span className="bc-count bc-muted">
+              <span className="bc-count text-ink-soft">
                 <strong>{count("deleted")}</strong> deleted
               </span>
             )}
@@ -499,7 +499,7 @@ export function BatchSummaryPage() {
             )}
           </div>
 
-          <p className="bc-small bc-muted" style={{ margin: "0 0 var(--space-3)" }}>
+          <p className="text-sm text-ink-soft" style={{ margin: "0 0 var(--space-3)" }}>
             Created {createdAt(batch.created_at)} from {batch.listing_template}. {pace} Briefs are
             written for you; titles, tags and the description lead wait for you to accept them in
             each listing.
@@ -568,7 +568,7 @@ export function BatchSummaryPage() {
                           )}
                           {!open && (
                             <span
-                              className={row.deleted ? "bc-muted" : undefined}
+                              className={row.deleted ? "text-ink-soft" : undefined}
                               style={{ fontWeight: 600 }}
                             >
                               {row.deleted ? <s>{row.name}</s> : row.name}
@@ -608,7 +608,7 @@ export function BatchSummaryPage() {
           )}
 
           <div className="bc-row bc-delete-record" style={{ marginTop: "var(--space-4)" }}>
-            <span className="bc-small bc-muted">
+            <span className="text-sm text-ink-soft">
               Deleting the batch record keeps every listing, design and brief it created.
             </span>
             <button type="button" className="bc-quiet" onClick={() => setDeleting(true)}>

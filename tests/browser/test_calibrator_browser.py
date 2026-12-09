@@ -327,6 +327,8 @@ class TestTemplateRail:
                 padding: style.paddingLeft,
                 background: style.backgroundColor,
                 pillFont: getComputedStyle(pill).fontSize,
+                small: getComputedStyle(document.documentElement)
+                  .getPropertyValue("--text-sm").trim(),
               };
             }"""
         )
@@ -338,7 +340,7 @@ class TestTemplateRail:
         assert facts["field"]["width"] >= 90
         assert facts["padding"] == "8.8px"
         assert facts["background"] == "rgb(249, 244, 237)"
-        assert facts["pillFont"] == "12px"
+        assert facts["pillFont"] == facts["small"]
 
     def test_picking_a_row_loads_that_template(self, page) -> None:
         _select_template(page, COLOUR_MATRIX_TEMPLATE)

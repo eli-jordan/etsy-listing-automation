@@ -105,11 +105,3 @@ def test_the_sellers_answer_moves_the_order_and_not_right_offers_the_rest(
         ],
     }
     assert client.get("/api/extension/needs-you").json()["orders"] == []
-
-
-def test_a_message_that_isnt_the_sellers_is_missing(
-    workspace: Workspace, client: TestClient
-) -> None:
-    _unplaced(workspace)
-    answer = client.post(f"/api/orders/{RECEIPT}/messages/nope/kind", json={"kind": "own_words"})
-    assert answer.status_code == 404

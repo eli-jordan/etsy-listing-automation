@@ -41,12 +41,11 @@ const PLACE = {
 };
 type Place = (typeof PLACE)["sheet"];
 
-const EYEBROW = "text-[10px] font-bold tracking-[0.09em] text-ink-60 uppercase";
-const MODELS = "m-0 flex flex-col gap-[4px] p-0 text-[13px] [border:0]";
-const LEGEND = "mb-[4px] p-0 text-[13px] font-semibold";
-const REF_FIGURE = "m-0 flex flex-col gap-[4px] text-[11.5px] text-ink-65";
+const MODELS = "m-0 flex flex-col gap-[4px] p-0 text-md [border:0]";
+const LEGEND = "mb-[4px] p-0 text-md font-semibold";
+const REF_FIGURE = "m-0 flex flex-col gap-[4px] text-xs text-ink-muted";
 const REF = "aspect-square w-full rounded-sm";
-const REF_NONE = `${REF} grid place-items-center bg-neutral-200 text-[12px] object-cover`;
+const REF_NONE = `${REF} grid place-items-center bg-neutral-200 text-sm object-cover`;
 
 type Job = StartRun["job"];
 
@@ -180,7 +179,7 @@ export function DesignEditor({
                 : "Anything to do differently this time (optional)"
             }
           />
-          <span className="mt-[4px] block text-[12px] text-ink-60">
+          <span className="mt-[4px] block text-sm text-ink-soft">
             {job === "edit"
               ? "An edit keeps everything else. Spelling fixes always generate new, so the lettering comes out clean."
               : "The agent follows the listing's style and the design skill; notes only steer this order."}
@@ -203,7 +202,7 @@ export function DesignEditor({
                 />
                 <span>
                   {modelName(m.id)}
-                  <span className="text-ink-60">
+                  <span className="text-ink-soft">
                     {[m.cost === null ? null : `$${m.cost}`, modelHint(m.id)]
                       .filter(Boolean)
                       .map((part) => ` · ${part}`)
@@ -235,7 +234,7 @@ export function DesignEditor({
               />
               generations
             </label>
-            <span className="text-[12.5px] text-ink-60 [font-variant-numeric:tabular-nums]">
+            <span className="text-sm text-ink-soft [font-variant-numeric:tabular-nums]">
               {`At most $${spend}. A failed check is regenerated within this.`}
             </span>
           </fieldset>
@@ -248,7 +247,7 @@ export function DesignEditor({
             aria-label="Design agent working"
           >
             <OrderStatusTag tone="busy" label="Design agent working" />
-            <span className="text-[12.5px]">{step}</span>
+            <span className="text-sm">{step}</span>
           </div>
         ) : (
           <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${place.foot}`}>
@@ -273,7 +272,7 @@ export function DesignEditor({
                 Open agent session
               </a>
             )}
-            <span className="text-ink-60 text-[12.5px]">{tools.revision_line}</span>
+            <span className="text-ink-soft text-sm">{tools.revision_line}</span>
           </div>
         )}
         {refusal && (
@@ -285,11 +284,11 @@ export function DesignEditor({
       <div
         className={`top-0 flex flex-col gap-2 rounded-md border border-divider bg-neutral-100 p-3 ${place.result}`}
       >
-        <span className={EYEBROW}>Versions</span>
+        <span className="eyebrow">Versions</span>
         {hasCurrent ? (
           <DesignStage page={page} act={act} compact />
         ) : (
-          <p className="text-ink-60 text-[12.5px]">The agent&apos;s versions appear here.</p>
+          <p className="text-ink-soft text-sm">The agent&apos;s versions appear here.</p>
         )}
       </div>
     </div>
@@ -334,7 +333,7 @@ function Context({ page, place }: { page: CustomOrderPage; place: Place }) {
         <figcaption>
           Style ·{" "}
           <Link
-            className={`${LINK_BASE} text-[11.5px] font-semibold text-accent-700`}
+            className={`${LINK_BASE} text-xs font-semibold text-accent-700`}
             to={`/listings/${encodeURIComponent(order.listing)}`}
           >
             set on the listing
@@ -342,18 +341,18 @@ function Context({ page, place }: { page: CustomOrderPage; place: Place }) {
         </figcaption>
       </figure>
       <div className={`flex min-w-0 flex-col gap-[6px] ${place.said}`}>
-        <span className={EYEBROW}>What {buyerName(order.buyer_first_name)} said</span>
+        <span className="eyebrow">What {buyerName(order.buyer_first_name)} said</span>
         {said.length > 0 ? (
           said.map((e) => (
-            <p key={e.id} className={`${MESSAGE} ${BUYER_TINT} m-0 text-[12.5px]`}>
+            <p key={e.id} className={`${MESSAGE} ${BUYER_TINT} m-0 text-sm`}>
               {e.message ?? ""}
             </p>
           ))
         ) : (
-          <p className="text-ink-60 text-[12.5px]">Nothing yet.</p>
+          <p className="text-ink-soft text-sm">Nothing yet.</p>
         )}
         {texts.map((q) => (
-          <span key={q.id} className="text-[12.5px] text-ink-60">
+          <span key={q.id} className="text-sm text-ink-soft">
             {`${q.label}: ${order.answers[q.id] || "none"}`}
           </span>
         ))}

@@ -18,9 +18,12 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
   - Tailwind emits arbitrary properties after every named utility, so `[font:inherit]` wipes out a `font-semibold` on the same element. Set the longhands instead (`font-[inherit] text-[length:inherit] leading-[inherit]`).
   - The global `button` rule builds to `background: 0 0`, so a button whose old rule set `background: <colour>` needs `[background:var(--color-x)]`; `bg-x` leaves the position at `0px 0px`.
   - `translate-x-*` sets `translate`, not `transform`; write `[transform:translateX(-50%)]`.
+  - The theme starts from `--*: initial`, so scale utilities whose value is a theme variable (`tracking-normal`, `tracking-wide`) set nothing; write `tracking-[0]`.
+  - `font: inherit` also inherits `font-variant`, so a parent's `tabular-nums` reaches the element; the longhands don't, so add `[font-variant:inherit]`.
   - Arbitrary media variants sort by their text, not their width: two that overlap (`[@media(max-width:950px)]:` and `[@media(max-width:580px)]:`) may apply in the wrong order, so make the wider one exclude the narrower (`[@media(max-width:950px)_and_(not_(max-width:580px))]:`).
 - A rule scoped by an ancestor (`.mg-frame .x`) becomes the variant `[.mg-frame_&]:`, which keeps its selector and specificity. Tailwind reads `_` as a space, so escape underscores in the ancestor's name: `[.tsheet\_\_dialog_&]:` in a JSX attribute.
 - A utility comes after every stylesheet rule, so it also beats a later rule of the same specificity that used to override it: `w-[380px]` for `.confirm-dialog` beat phone/base.css's `.modal-dialog { width: 100% }` on the same element. Leave a class in CSS when another class on its element sets the same property, or when a `className` prop merges in utilities for the same property.
+- A rule that shows a child on its ancestor's hover (`.row:hover .card`) becomes `group/<name>` on the ancestor and `group-hover/<name>:` on the child. Name every group, since one hover card can hold another (the listing card holds a status badge).
 - Tailwind finds classes by scanning the source as text, so `py-2${x ? " a" : ""}` hides `py-2`: always leave a space before `${`.
 - Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
 

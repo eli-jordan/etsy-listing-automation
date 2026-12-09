@@ -22,7 +22,7 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
   const placed = since(order.ordered_at, now);
   return (
     <section className={BUYER} aria-label="From the buyer">
-      {removed && <p className="text-ink-60">{`Photo ${removed.toLowerCase()}`}</p>}
+      {removed && <p className="text-ink-soft">{`Photo ${removed.toLowerCase()}`}</p>}
       {photo && (
         <ZoomImage full={orderImageUrl(order.receipt, photo)} label="the buyer's photo">
           <img
@@ -36,7 +36,7 @@ export function BuyerPanel({ page }: { page: CustomOrderPage }) {
         <dt>Buyer</dt>
         <dd>
           {buyerName(order.buyer_first_name)}{" "}
-          <span className="text-ink-60">{`· placed ${placed === "Yesterday" ? "yesterday" : placed}`}</span>
+          <span className="text-ink-soft">{`· placed ${placed === "Yesterday" ? "yesterday" : placed}`}</span>
         </dd>
         {texts.map((question) => (
           <AnswerFact
@@ -63,7 +63,7 @@ function AnswerFact({ label, answer }: { label: string; answer: string | undefin
     <>
       <dt>{label}</dt>
       <dd>
-        {answer ? <strong>{answer}</strong> : <span className="text-ink-60">None given</span>}
+        {answer ? <strong>{answer}</strong> : <span className="text-ink-soft">None given</span>}
       </dd>
     </>
   );

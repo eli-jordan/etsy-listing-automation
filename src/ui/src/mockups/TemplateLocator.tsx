@@ -74,12 +74,14 @@ export function TemplateRow({
         </span>
         <span className="flex-1 min-w-0">
           <span className="loc-tmpl__name">{template.name}</span>
-          <span className={`loc-tmpl__labels${template.labels.length === 0 ? " text-ink-50" : ""}`}>
+          <span
+            className={`loc-tmpl__labels${template.labels.length === 0 ? " text-ink-faint" : ""}`}
+          >
             {template.labels.length > 0 ? template.labels.join(" · ") : "No labels"}
           </span>
         </span>
         {badge !== null && <span className="loc-tmpl__count">{badge}</span>}
-        <span className="text-[9px] text-ink-45" aria-hidden="true">
+        <span className="text-2xs text-ink-faint" aria-hidden="true">
           {open ? "▾" : "▸"}
         </span>
       </div>

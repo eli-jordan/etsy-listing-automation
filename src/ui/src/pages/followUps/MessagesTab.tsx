@@ -1,15 +1,13 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { useEffect, useRef, useState } from "react";
 import {
-  createFollowUpFile,
   getFollowUpMessages,
   previewFollowUpMessage,
-  saveFollowUpFile,
-  type FollowUpFile,
   type FollowUpKind,
   type FollowUpMessages,
   type FollowUpTemplate,
 } from "../../api/followUps";
+import { createMessageFile, type MessageFile, saveMessageFile } from "../../api/messageFiles";
 import { CommonCopyPicker } from "../editor/CommonCopyPicker";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { SaveState } from "../../components/ui/SaveState";
@@ -72,7 +70,7 @@ function chosen(catalog: FollowUpMessages, settings: Settings, template: Templat
   return {
     ref,
     file,
-    text: file?.text ?? template.default_text,
+    text: file?.body ?? template.default_text,
     revision: file?.revision ?? "absent",
   };
 }
@@ -114,7 +112,7 @@ export function MessagesTab() {
       key={state.loadedVersion}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="inline-flex items-center gap-2 text-[14px] font-semibold">
+        <label className="inline-flex items-center gap-2 text-md font-semibold">
           <span>Sign messages as</span>
           <input
             type="text"
@@ -177,7 +175,7 @@ function Messages({
   catalog: FollowUpMessages;
   settings: Settings;
   onSave: (kind: FollowUpKind, changes: Changes) => void;
-  onFile: (saved: FollowUpFile) => void;
+  onFile: (saved: MessageFile) => void;
 }) {
   const isPhone = useIsPhone();
   const [selected, setSelected] = useState<FollowUpKind>("shipped");
@@ -246,7 +244,7 @@ function MessagePane({
   settings: Settings;
   catalog: FollowUpMessages;
   onSave: (changes: Changes) => void;
-  onFile: (saved: FollowUpFile) => void;
+  onFile: (saved: MessageFile) => void;
   onBack: (() => void) | undefined;
 }) {
   const { kind, title, default_text: defaultText } = template;
@@ -266,7 +264,7 @@ function MessagePane({
   function commit(next: string) {
     if (next === source.text) return;
     setFileError("");
-    saveFollowUpFile(source.ref, next, source.revision).then(onFile).catch(failed);
+    saveMessageFile("follow-ups", source, next).then(onFile).catch(failed);
   }
 
   /** Picking the shop default clears the setting, so a renamed default still applies. */
@@ -275,7 +273,7 @@ function MessagePane({
   };
   const newFile = () => {
     setFileError("");
-    createFollowUpFile(kind, text)
+    createMessageFile("follow-ups", kind, text)
       .then((made) => {
         onFile(made);
         onSave({ ref: made.ref });
@@ -305,7 +303,7 @@ function MessagePane({
       />
 
       <div className="flex flex-wrap items-center gap-x-[24px] gap-y-3 grid-cols-[auto_minmax(0,1fr)] phone:grid-cols-[minmax(0,1fr)]">
-        <label className="inline-flex cursor-pointer items-center gap-2 text-[13.5px] font-semibold [&_input]:h-[18px] [&_input]:w-[18px] [&_input]:accent-accent">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-md font-semibold [&_input]:h-[18px] [&_input]:w-[18px] [&_input]:accent-accent">
           <input
             type="checkbox"
             checked={send}
@@ -418,7 +416,7 @@ function CheckInDelay({
   const value = Number(days);
   const valid = /^\d+$/.test(days) && value >= 0 && value <= 7;
   return (
-    <label className="inline-flex flex-wrap items-center gap-[6px] text-[13.5px]">
+    <label className="inline-flex flex-wrap items-center gap-[6px] text-md">
       <span>Wait</span>
       <input
         type="text"

@@ -95,21 +95,19 @@ export function InferenceSettings({
             <SheetGrabber sheetRef={dialog} onDismiss={close} />
             <header className="flex items-start gap-[16px] border-b border-b-divider p-[24px] max-[600px]:p-[18px] phone:px-[18px] phone:pt-0 phone:pb-[14px]">
               <div>
-                <span className="text-[9px] tracking-[0.12em] text-neutral-600">
-                  {templateName}
-                </span>
+                <span className="text-2xs tracking-[0.12em] text-neutral-600">{templateName}</span>
                 <h2
                   id="mi-heading"
-                  className="mx-0 my-[8px] [font:24px_var(--font-heading,var(--font-body))] phone:text-[20px]"
+                  className="mx-0 my-[8px] [font:24px_var(--font-heading,var(--font-body))] phone:text-lg"
                 >
                   Advanced Marigold Settings
                 </h2>
-                <p className="m-0 text-[12px] text-neutral-700">
+                <p className="m-0 text-sm text-neutral-700">
                   Custom settings for Marigold map preparation.
                 </p>
               </div>
               <button
-                className="ml-auto bg-transparent px-[3px] py-0 text-[23px] text-neutral-700 [border:0] phone:min-h-[44px] phone:min-w-[44px]"
+                className="ml-auto bg-transparent px-[3px] py-0 text-xl text-neutral-700 [border:0] phone:min-h-[44px] phone:min-w-[44px]"
                 aria-label="Close Advanced Marigold Settings"
                 onClick={close}
               >
@@ -118,7 +116,7 @@ export function InferenceSettings({
             </header>
             <div className="grid grid-cols-[1fr_1.1fr] gap-[24px] overflow-auto px-[24px] pt-[8px] pb-[24px] max-[600px]:grid-cols-[1fr] max-[600px]:gap-0 phone:grid-cols-[1fr] phone:gap-0 phone:overflow-visible phone:px-[18px] phone:pb-[18px]">
               <div>
-                <p className="mx-0 mt-[12px] mb-[18px] text-[11px] leading-[1.55] text-neutral-700">
+                <p className="mx-0 mt-[12px] mb-[18px] text-xs leading-[1.55] text-neutral-700">
                   Changes take effect the next time you prepare this template.
                   {!capabilityKnown &&
                     " Checking runtime capability; supported defaults are the current limits."}
@@ -129,7 +127,7 @@ export function InferenceSettings({
                       <div className="mb-[7px] flex items-center gap-[6px]">
                         <label
                           htmlFor={"mi-" + key}
-                          className="m-0 flex items-center gap-[5px] text-[12px] font-semibold text-text"
+                          className="m-0 flex items-center gap-[5px] text-sm font-semibold text-text"
                         >
                           {fields[key].name}
                         </label>
@@ -152,7 +150,7 @@ export function InferenceSettings({
                         value={draft[key]}
                         onChange={(e) => setDraft({ ...draft, [key]: Number(e.target.value) })}
                       />
-                      <span className="mt-[4px] block text-[10px] text-neutral-600">
+                      <span className="mt-[4px] block text-2xs text-neutral-600">
                         Default: {defaults[key]}
                       </span>
                     </div>
@@ -163,12 +161,12 @@ export function InferenceSettings({
                 {(Object.keys(fields) as Key[]).map((key) => (
                   <div
                     id={"mi-help-" + key}
-                    className={`rounded-[6px] border bg-accent-100 p-[12px] text-[11px] leading-[1.6] ${highlight === key ? "border-accent" : "border-divider"}`}
+                    className={`rounded-[6px] border bg-accent-100 p-[12px] text-xs leading-[1.6] ${highlight === key ? "border-accent" : "border-divider"}`}
                     key={key}
                   >
                     <div className="flex items-center gap-[7px] text-accent-800 [&_svg]:size-[16px]">
                       <InfoIcon />
-                      <strong className="text-[11px] font-semibold">{fields[key].name}</strong>
+                      <strong className="text-xs font-semibold">{fields[key].name}</strong>
                     </div>
                     <p className="mx-0 my-[8px]">{fields[key].body}</p>
                     <a

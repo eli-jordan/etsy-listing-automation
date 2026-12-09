@@ -27,7 +27,7 @@ export function OrderStatusTag({
   const [text, dot] = TONE[tone];
   return (
     <span
-      className={`co-state inline-flex items-center gap-[6px] text-[12.5px] ${wrap ? "whitespace-normal" : "whitespace-nowrap"} ${text} ${className}`}
+      className={`co-state inline-flex items-center gap-[6px] text-sm ${wrap ? "whitespace-normal" : "whitespace-nowrap"} ${text} ${className}`}
     >
       <span className={`h-[8px] w-[8px] rounded-[99px] ${dot}`} aria-hidden="true" />
       {label}

@@ -36,7 +36,7 @@ import { MONO } from "../Panel";
 // bk-strip and bk-strip__text: on a phone a running restore puts its text on a line of its own
 // (backup.css).
 const STRIP =
-  "bk-strip grid grid-cols-[minmax(0,1fr)_200px_auto_auto] items-center gap-3 rounded-sm bg-bg px-4 py-3 text-[14px] phone:grid-cols-[minmax(0,1fr)_auto_auto]";
+  "bk-strip grid grid-cols-[minmax(0,1fr)_200px_auto_auto] items-center gap-3 rounded-sm bg-bg px-4 py-3 text-md phone:grid-cols-[minmax(0,1fr)_auto_auto]";
 
 export function Progress({ value, label }: { value: number; label: string }) {
   return (
@@ -194,7 +194,7 @@ function RestoringDialog({
       </div>
       <div className="grid gap-[6px]" role="status" aria-live="polite">
         <div className="flex items-baseline justify-between">
-          <strong className="text-[22px] tabular-nums">{f.pctText}</strong>
+          <strong className="text-lg tabular-nums">{f.pctText}</strong>
           <span className={SUB}>{f.left}</span>
         </div>
         <Progress value={restore.fraction} label="Restore progress" />
@@ -254,15 +254,15 @@ function RestoredDialog({ restore, onDone }: { restore: RestoreStatus; onDone: (
       </div>
       <div>
         <p className={DIALOG_LEDE}>To use it, either:</p>
-        <ol className="m-0 grid gap-[6px] pl-[1.2em] text-[14px]">
+        <ol className="m-0 grid gap-[6px] pl-[1.2em] text-md">
           <li>
             Copy the files you need back into your workspace, for example one listing's{" "}
-            <code className="font-mono text-[13px]">state.lock.json</code>.
+            <code className="font-mono text-md">state.lock.json</code>.
           </li>
           <li>
             Or switch the app to it: set{" "}
-            <code className="font-mono text-[13px]">ETSY_LISTINGS_ROOT</code> to this folder and
-            restart the app.
+            <code className="font-mono text-md">ETSY_LISTINGS_ROOT</code> to this folder and restart
+            the app.
           </li>
         </ol>
       </div>

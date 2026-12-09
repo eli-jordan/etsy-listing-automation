@@ -109,7 +109,7 @@ export function MarketWeights({
         {shares.map((share, i) => (
           <span
             key={METRICS[i]?.key}
-            className="flex items-center justify-center overflow-hidden text-[12.5px] font-bold whitespace-nowrap text-bg first:rounded-l-sm nth-6:rounded-r-sm"
+            className="flex items-center justify-center overflow-hidden text-sm font-bold whitespace-nowrap text-bg first:rounded-l-sm nth-6:rounded-r-sm"
             style={{ width: `${share}%`, background: SEG[i] }}
             title={`${METRICS[i]?.label}: ${share}%`}
           >
@@ -161,19 +161,19 @@ export function MarketWeights({
               style={{ background: shares[i] ? SEG[i] : "transparent" }}
             />
             <span className="flex flex-col">
-              <span className="text-[13px] font-semibold">{metric.label}</span>
-              <span className="text-[11.5px] text-ink-55">{metric.hint}</span>
+              <span className="text-md font-semibold">{metric.label}</span>
+              <span className="text-xs text-ink-soft">{metric.hint}</span>
             </span>
             <span
-              className={`sp-legend__pct ${shares[i] === 0 ? "text-[12.5px] font-medium" : "text-[14px] font-bold"}`}
+              className={`sp-legend__pct ${shares[i] === 0 ? "text-sm font-medium" : "text-md font-bold"}`}
             >
               {shares[i] === 0 ? "Not counted" : `${shares[i]}%`}
             </span>
           </li>
         ))}
       </ul>
-      <div className="mt-3 flex items-center justify-between text-[12.5px] [@media(max-width:950px)]:flex-wrap [@media(max-width:950px)]:gap-3">
-        <span className="text-ink-62">
+      <div className="mt-3 flex items-center justify-between text-sm [@media(max-width:950px)]:flex-wrap [@media(max-width:950px)]:gap-3">
+        <span className="text-ink-soft">
           A signal at 0% is not counted. Drag its divider out to bring it back.
         </span>
         <button

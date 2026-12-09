@@ -97,7 +97,7 @@ export function CurrencyDialog({
           I understand prices won't be converted
         </label>
         {error !== null && (
-          <p className="text-[12.5px] text-danger" role="alert">
+          <p className="text-sm text-danger" role="alert">
             {error}
           </p>
         )}

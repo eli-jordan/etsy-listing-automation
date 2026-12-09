@@ -74,12 +74,12 @@ export function CustomDesignsSettings({
     <section className="max-w-[1240px] min-w-0" aria-labelledby="settings-custom-designs">
       <div className="mb-4">
         <h2
-          className="m-0 mb-[4px] text-[25px] text-balance phone:text-[22px]"
+          className="m-0 mb-[4px] text-xl text-balance phone:text-lg"
           id="settings-custom-designs"
         >
           Custom designs
         </h2>
-        <p className="m-0 max-w-[62ch] text-[14px] text-ink-68">
+        <p className="m-0 max-w-[62ch] text-md text-ink-muted">
           How custom orders run. A change applies from the next proof. Buyer messages are set on
           each custom listing.
         </p>
@@ -123,7 +123,7 @@ export function CustomDesignsSettings({
         />
       </div>
       {errors.map(([key, message]) => (
-        <p className="text-[12.5px] text-danger" role="alert" key={key}>
+        <p className="text-sm text-danger" role="alert" key={key}>
           {message}
         </p>
       ))}

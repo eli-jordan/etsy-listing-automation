@@ -34,12 +34,12 @@ const CLASSIFIED: Record<Classification, string> = {
 
 const ICON_KIND: Record<string, string> = {
   warning:
-    "bg-[color-mix(in_srgb,var(--color-warning)_30%,transparent)] text-[15px] text-warning-ink",
-  order: "bg-[color-mix(in_srgb,var(--color-accent-2)_25%,transparent)] text-[15px] text-text",
-  buyer_message: "bg-accent-200 text-[12px] font-bold text-accent-800",
-  seller_message: "bg-text text-[12px] font-bold text-bg",
+    "bg-[color-mix(in_srgb,var(--color-warning)_30%,transparent)] text-base text-warning-ink",
+  order: "bg-[color-mix(in_srgb,var(--color-accent-2)_25%,transparent)] text-base text-text",
+  buyer_message: "bg-accent-200 text-sm font-bold text-accent-800",
+  seller_message: "bg-text text-sm font-bold text-bg",
 };
-const ICON_OTHER = "bg-neutral-200 text-[15px] text-ink-70";
+const ICON_OTHER = "bg-neutral-200 text-base text-ink-muted";
 
 /** Where the timeline sits: the desktop's side panel, which stacks in a narrow window; the
  * phone's on its side, a fixed height beside the design; or the upright phone's drawer. */
@@ -81,7 +81,7 @@ function Icon({ entry }: { entry: TimelineEntry }) {
 function TimelineTitle({ entry }: { entry: TimelineEntry }) {
   return (
     <p
-      className={`mx-0 mt-[4px] mb-0 text-[13.5px] font-semibold ${entry.kind === "warning" ? "text-warning-ink" : ""}`}
+      className={`mx-0 mt-[4px] mb-0 text-md font-semibold ${entry.kind === "warning" ? "text-warning-ink" : ""}`}
     >
       {entry.title_link ? (
         <a className={LINK} href={entry.title_link} target="_blank" rel="noreferrer">
@@ -127,9 +127,9 @@ function TimelineItem({
         <Icon entry={entry} />
       </span>
       <div className="min-w-0">
-        <div className="flex items-baseline gap-[8px] text-[12.5px]">
+        <div className="flex items-baseline gap-[8px] text-sm">
           <span className="font-semibold">{entry.who}</span>
-          <span className="text-ink-60 [font-variant-numeric:tabular-nums]">
+          <span className="text-ink-soft [font-variant-numeric:tabular-nums]">
             {entry.time_known === false ? "Time unavailable" : timeOfDay(entry.at)}
           </span>
           {entry.at_checkout && <span className="tag">Before the order</span>}
@@ -137,14 +137,14 @@ function TimelineItem({
         </div>
         {entry.message && (
           <p
-            className={`${MESSAGE} mx-0 mt-[4px] mb-0 text-[13.5px] ${entry.kind === "buyer_message" ? BUYER_TINT : "bg-neutral-100"}`}
+            className={`${MESSAGE} mx-0 mt-[4px] mb-0 text-md ${entry.kind === "buyer_message" ? BUYER_TINT : "bg-neutral-100"}`}
           >
             {entry.message}
           </p>
         )}
         {entry.title && <TimelineTitle entry={entry} />}
         {entry.detail && (
-          <p className="mx-0 mt-[2px] mb-0 text-[12.5px] text-ink-65">{entry.detail}</p>
+          <p className="mx-0 mt-[2px] mb-0 text-sm text-ink-muted">{entry.detail}</p>
         )}
         {entry.link && (
           <a className={`${LINK} mt-[4px]`} href={entry.link} target="_blank" rel="noreferrer">
@@ -314,7 +314,7 @@ export function Timeline({
       <div
         className={`flex flex-none flex-wrap items-center gap-2 phone:gap-y-[6px] ${PLACE[place].bar}`}
       >
-        <h2 className="m-0 font-heading text-[17px] [font-weight:var(--font-heading-weight)]">
+        <h2 className="m-0 font-heading text-lg [font-weight:var(--font-heading-weight)]">
           Timeline
         </h2>
         <div className="seg" role="radiogroup" aria-label="Show">
@@ -324,7 +324,7 @@ export function Timeline({
               type="button"
               role="radio"
               aria-checked={filter === key}
-              className={`seg-opt px-[9px] py-[3px] text-[12px] ${filter === key ? "seg-opt--on" : ""}`}
+              className={`seg-opt px-[9px] py-[3px] text-sm ${filter === key ? "seg-opt--on" : ""}`}
               onClick={() => setFilter(key)}
             >
               {label}
@@ -349,16 +349,14 @@ export function Timeline({
         onScroll={(e) => setOlder(olderHidden(e.currentTarget))}
       >
         {older && (
-          <span className="sticky top-0 z-[1] mx-auto mt-0 mb-[4px] block w-max rounded-pill bg-neutral-300 px-[10px] py-[2px] text-[11px] text-ink-65 [box-shadow:var(--shadow-sm)]">
+          <span className="sticky top-0 z-[1] mx-auto mt-0 mb-[4px] block w-max rounded-pill bg-neutral-300 px-[10px] py-[2px] text-xs text-ink-muted [box-shadow:var(--shadow-sm)]">
             Scroll up for older
           </span>
         )}
         <ol className="m-0 list-none px-0 pt-[16px] pb-0">
           {days.map(({ day, id, entries }) => (
             <li key={id} className="not-first:mt-3">
-              <span className="ox-tl__date mx-0 mt-0 mb-2 ml-[38px] block text-[11px] font-bold tracking-[0.06em] text-ink-55 uppercase">
-                {day}
-              </span>
+              <span className="ox-tl__date eyebrow mx-0 mt-0 mb-2 ml-[38px] block">{day}</span>
               <ol className="m-0 list-none p-0">
                 {entries.map((entry) => (
                   <TimelineItem

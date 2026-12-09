@@ -2,6 +2,8 @@ import { useState } from "react";
 import { LINK_BASE, READING_ACTION } from "./ui";
 
 const MENU_HEIGHT = 140;
+const PANEL =
+  "absolute right-0 left-auto z-[5] flex min-w-[220px] flex-col gap-[2px] rounded-md border border-divider bg-neutral-100 p-[5px] [box-shadow:var(--shadow-md)]";
 
 /** Up when the menu would run past the bottom of the timeline's scroll area. */
 function menuDirection(button: HTMLElement): "down" | "up" {
@@ -21,10 +23,10 @@ export function NotRightMenu<T extends string>({
 }) {
   const [menu, setMenu] = useState<"down" | "up" | null>(null);
   return (
-    <span className="row-menu relative ml-auto">
+    <span className="relative ml-auto inline-block">
       <button
         type="button"
-        className={`${LINK_BASE} text-[12.5px] font-medium text-ink-60`}
+        className={`${LINK_BASE} text-sm font-medium text-ink-soft`}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
@@ -35,7 +37,7 @@ export function NotRightMenu<T extends string>({
         <span
           className={
             // Opened near the bottom of the timeline's scroll area, it opens upward so none is cut off.
-            `row-menu__panel right-0 left-auto z-[5] min-w-[220px] ${menu === "up" ? "top-auto bottom-[calc(100%+6px)]" : ""}`
+            `${PANEL} ${menu === "up" ? "bottom-[calc(100%+6px)]" : "top-[calc(100%+6px)]"}`
           }
           role="menu"
         >
@@ -44,7 +46,7 @@ export function NotRightMenu<T extends string>({
               key={choice.value}
               type="button"
               role="menuitem"
-              className="row-menu__item"
+              className="flex w-full cursor-pointer items-center gap-[9px] rounded-sm [border:none] [background:transparent] p-[7px_8px] text-left font-body text-md font-semibold text-text no-underline hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]"
               onClick={() => {
                 onPick(choice.value);
                 setMenu(null);

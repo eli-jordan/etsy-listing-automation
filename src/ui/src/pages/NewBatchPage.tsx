@@ -92,7 +92,7 @@ function DesignsStep({
   return (
     <section className="bc-step">
       <h2>{heading}</h2>
-      <p className="bc-muted bc-small">One ZIP, or any number of loose PNGs. {cap}</p>
+      <p className="text-ink-soft text-sm">One ZIP, or any number of loose PNGs. {cap}</p>
 
       {refused && (
         <div
@@ -122,10 +122,8 @@ function DesignsStep({
         onDrop={onDrop}
       >
         <FileZipIcon className="size-[36px] text-accent-600" />
-        <span className="font-heading text-[20px]">
-          {dropTitle(busy, refused !== null, isPhone)}
-        </span>
-        <span className="bc-small bc-muted">
+        <span className="font-heading text-lg">{dropTitle(busy, refused !== null, isPhone)}</span>
+        <span className="text-sm text-ink-soft">
           Kittl exports work as they are. Every PNG in the ZIP, in any folder, becomes a design.
         </span>
         <span className="bc-row" style={{ marginTop: "var(--space-1)" }}>
@@ -201,7 +199,7 @@ function NewBatch() {
       <div className="grid gap-6 max-w-[980px]">
         <section className="bc-step">
           <h2>1. Listing template</h2>
-          <p className="bc-muted bc-small">
+          <p className="text-ink-soft text-sm">
             Every design in this batch gets the same product settings.
           </p>
           <div
@@ -229,8 +227,8 @@ function NewBatch() {
                   />
                 )}
                 <span className="bc-cell__text">
-                  <span className="font-bold text-[14px]">{t.name}</span>
-                  <span className="text-[12px] text-ink-58">
+                  <span className="font-bold text-md">{t.name}</span>
+                  <span className="text-sm text-ink-soft">
                     {t.garment} · {t.colour_count} colours
                   </span>
                 </span>
@@ -238,7 +236,7 @@ function NewBatch() {
             ))}
           </div>
           {templates !== null && templates.length === 0 && (
-            <p className="bc-small bc-muted">
+            <p className="text-sm text-ink-soft">
               There are no listing templates yet. Open a finished listing and choose Save as listing
               template.
             </p>
@@ -300,7 +298,7 @@ function AddDesigns({ batchId }: { batchId: string }) {
 
       {batch && (
         <div className="grid gap-6 max-w-[980px]">
-          <p className="bc-small bc-muted">
+          <p className="text-sm text-ink-soft">
             New listings join <strong>{batch.label}</strong> and use its copy of{" "}
             <strong>{batch.listing_template}</strong>, frozen {dayMonth(new Date(batch.created_at))}
             .

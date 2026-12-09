@@ -54,7 +54,7 @@ export function OrderHeadRow({
         Orders
       </Link>
       <div className="page-head m-0 flex-wrap gap-y-[4px] p-0 [border:0] phone:mb-3 phone:gap-2">
-        <h1 className="page-head__title text-[24px] [font-variant-numeric:tabular-nums] phone:text-[22px] phone-landscape:text-[19px]">
+        <h1 className="page-head__title text-xl [font-variant-numeric:tabular-nums] phone:text-lg phone-landscape:text-lg">
           #{receipt}
         </h1>
         <OrderStatusTag tone={tone} label={label} />
@@ -86,7 +86,7 @@ export function OrderStages({
     <>
       <StageChain stages={stages} waiting={waiting} size="page" />
       {phone && (
-        <div className="text-[12.5px] text-ink-70">{`Step ${at + 1} of ${stages.length}`}</div>
+        <div className="text-sm text-ink-muted">{`Step ${at + 1} of ${stages.length}`}</div>
       )}
     </>
   );

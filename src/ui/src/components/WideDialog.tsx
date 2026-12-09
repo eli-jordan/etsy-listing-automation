@@ -36,11 +36,11 @@ export function WideDialog({
         ref={dialog}
       >
         <div className="flex flex-none items-center gap-3 border-b border-b-divider px-4 py-3">
-          <h2 className="m-0 text-[20px]">{title}</h2>
-          {meta !== undefined && <span className="text-[12.5px] text-ink-60">{meta}</span>}
+          <h2 className="m-0 text-lg">{title}</h2>
+          {meta !== undefined && <span className="text-sm text-ink-soft">{meta}</span>}
           <button
             type="button"
-            className="ml-auto p-[4px] [border:0] text-[20px] leading-none text-inherit"
+            className="ml-auto p-[4px] [border:0] text-lg leading-none text-inherit"
             aria-label="Close"
             onClick={onClose}
             ref={close}

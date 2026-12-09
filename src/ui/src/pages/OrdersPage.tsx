@@ -118,10 +118,10 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
                   </Link>{" "}
                   <OrderKind custom={row.custom} />
                   <br />
-                  <span className="text-ink-60 text-[12.5px]">
+                  <span className="text-ink-soft text-sm">
                     {`${buyerName(row.buyer_first_name)} · ${since(row.ordered_at, now)}`}
                   </span>
-                  <span className="block text-[12.5px] text-ink-60 [overflow-wrap:anywhere]">
+                  <span className="block text-sm text-ink-soft [overflow-wrap:anywhere]">
                     {[row.listing, row.variant].filter(Boolean).join(" · ")}
                   </span>
                 </span>
@@ -133,7 +133,7 @@ function OrderRows({ rows }: { rows: OrderRow[] }) {
                 <StageChain stages={row.stages} waiting={row.group === "waiting"} />
               </span>
             </td>
-            <td className={`text-[12.5px] ${CELL}`}>
+            <td className={`text-sm ${CELL}`}>
               <NextCell row={row} />
             </td>
             <td className={`whitespace-nowrap [font-variant-numeric:tabular-nums] ${CELL}`}>
@@ -202,16 +202,16 @@ function OrderCard({ row }: { row: OrderRow }) {
             <span className="flex items-baseline justify-between gap-[8px]">
               <strong>{buyerName(row.buyer_first_name) || `#${row.receipt}`}</strong>
               {row.ship_by && (
-                <span className="flex-none text-[12.5px] font-semibold text-ink-75 [font-variant-numeric:tabular-nums]">
+                <span className="flex-none text-sm font-semibold text-ink-muted [font-variant-numeric:tabular-nums]">
                   Ship by {monthDay(row.ship_by)}
                 </span>
               )}
             </span>
-            <span className="text-[13px] text-ink-60">
+            <span className="text-md text-ink-soft">
               {[row.listing, row.variant].filter(Boolean).join(" · ")}
             </span>
             <span
-              className={`mt-[3px] text-[13.5px] ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
+              className={`mt-[3px] text-md ${row.tone === "warn" ? "text-warning-ink italic" : ""}`}
             >
               {row.next}
             </span>
@@ -274,13 +274,13 @@ function DesktopGroups({ rows, searching }: { rows: OrderRow[]; searching: boole
         return (
           <section key={key} className="mt-6 first-of-type:mt-0" aria-label={title}>
             <div className="mb-2 flex items-baseline gap-2">
-              <h2 className="m-0 font-heading text-[20px] [font-weight:var(--font-heading-weight)]">
+              <h2 className="m-0 font-heading text-lg [font-weight:var(--font-heading-weight)]">
                 {title}
               </h2>
-              <span className="text-ink-60 [font-variant-numeric:tabular-nums]">
+              <span className="text-ink-soft [font-variant-numeric:tabular-nums]">
                 {inGroup.length}
               </span>
-              {hint && <span className="ml-1 text-[12.5px] text-ink-60">{hint}</span>}
+              {hint && <span className="ml-1 text-sm text-ink-soft">{hint}</span>}
             </div>
             <OrderRows rows={folded ? inGroup.slice(0, DONE_SHOWN) : inGroup} />
             {folded && (
@@ -332,7 +332,7 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
       {list && orders.length === 0 && (
         <div className="bc-empty">
           <p className="bc-empty__title">No orders yet</p>
-          <p className="text-ink-60 text-[12.5px]">
+          <p className="text-ink-soft text-sm">
             Etsy orders appear here once they're paid, every hour or when you sync. Each one gets a
             note when it ships, a check-in once it arrives, and a review request if the buyer is
             happy.
@@ -391,7 +391,7 @@ function OrdersTab({ orderList }: { orderList: ReturnType<typeof useOrderList> }
           ) : (
             <DesktopGroups rows={rows} searching={query.trim() !== "" || show !== "all"} />
           )}
-          {rows.length === 0 && <p className="text-muted">No orders match.</p>}
+          {rows.length === 0 && <p className="text-ink-soft">No orders match.</p>}
         </>
       )}
     </>

@@ -18,7 +18,7 @@ import type { OpenTool, OrderActions } from "./useOrderPage";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { CAPTION, FIGURE, WARN_ICON } from "./ui";
 
-const NONE = "p-3 text-center text-[12.5px] text-ink-60";
+const NONE = "p-3 text-center text-sm text-ink-soft";
 const STAGE_IMAGE = "relative grid aspect-square place-items-center overflow-hidden rounded-sm";
 
 type Order = CustomOrderPage["custom"]["order"];
@@ -131,7 +131,7 @@ function VersionStrip({
               src={versionFile(order, version, "thumbnail")}
               alt=""
             />
-            <span className="text-[12.5px] font-semibold">
+            <span className="text-sm font-semibold">
               {labels[version.id]}
               {version.warning && (
                 <WarningIcon
@@ -141,7 +141,7 @@ function VersionStrip({
                 />
               )}
             </span>
-            <span className="text-[11.5px] text-ink-60">
+            <span className="text-xs text-ink-soft">
               {version.role === "sent" ? "Buyer saw this" : modelName(version.model)}
             </span>
           </button>
@@ -198,7 +198,7 @@ function EditPill({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <button
       type="button"
-      className="absolute top-[8px] left-[8px] z-[2] inline-flex cursor-pointer items-center gap-[5px] rounded-pill border border-divider pt-[4px] pr-[10px] pb-[4px] pl-[8px] font-[inherit] text-[12.5px] leading-[inherit] font-semibold text-text [background:color-mix(in_srgb,var(--color-bg)_92%,transparent)] [box-shadow:var(--shadow-sm)] hover:border-accent hover:text-accent-700 [&_svg]:text-[14px]"
+      className="absolute top-[8px] left-[8px] z-[2] inline-flex cursor-pointer items-center gap-[5px] rounded-pill border border-divider pt-[4px] pr-[10px] pb-[4px] pl-[8px] font-[inherit] text-sm leading-[inherit] font-semibold text-text [background:color-mix(in_srgb,var(--color-bg)_92%,transparent)] [box-shadow:var(--shadow-sm)] hover:border-accent hover:text-accent-700 [&_svg]:text-md"
       aria-label={label}
       title={label}
       onClick={onClick}
@@ -288,7 +288,7 @@ export function DesignStage({
         </figure>
       </div>
       {current.warning && (
-        <p className="mx-0 mt-2 mb-0 flex items-center gap-[6px] rounded-sm bg-[color-mix(in_srgb,var(--color-warning)_18%,transparent)] px-[10px] py-[6px] text-[13px]">
+        <p className="mx-0 mt-2 mb-0 flex items-center gap-[6px] rounded-sm bg-[color-mix(in_srgb,var(--color-warning)_18%,transparent)] px-[10px] py-[6px] text-md">
           <WarningIcon weight="fill" className={WARN_ICON} aria-hidden="true" />
           {current.warning}
         </p>

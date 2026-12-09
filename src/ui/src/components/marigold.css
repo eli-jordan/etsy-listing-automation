@@ -6,7 +6,7 @@
   flex-wrap: wrap;
 }
 .mg-frame .app__actions {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .mg-frame .mg-app {
   padding: 0;
@@ -27,11 +27,11 @@
   min-width: 0;
   width: 100%;
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .mg-frame .btn {
   font-family: var(--font-body);
-  font-size: 12px;
+  font-size: var(--text-sm);
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -54,7 +54,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   white-space: nowrap;
   background: var(--color-accent-100);
   color: var(--color-accent-800);
@@ -76,13 +76,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  font-size: 12px;
-}
-.mg-help {
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--color-neutral-700);
-  margin: 0;
+  font-size: var(--text-sm);
 }
 .mg-frame .realism__pass {
   gap: var(--space-1);
@@ -96,7 +90,7 @@
 
 .mg-rail-state {
   display: block;
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-accent-800);
   margin-top: var(--space-1);
@@ -113,7 +107,7 @@
   object-fit: cover;
 }
 .mg-frame .template-rail__pill {
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 .mg-progress {
   display: flex;
@@ -125,10 +119,10 @@
 .mg-progress.mg-rebuild {
   flex-direction: row;
   align-items: center;
-  font-size: 12px;
+  font-size: var(--text-sm);
 }
 .mg-progress .mg-row {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .mg-progress .mg-row span {
   font-variant-numeric: tabular-nums;
@@ -146,7 +140,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: 10px;
+  font-size: var(--text-2xs);
   color: var(--color-neutral-700);
 }
 .mg-steps li:not(:last-child)::after {
@@ -174,10 +168,10 @@
   margin-top: var(--space-2);
 }
 .mg-queue .mg-row {
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .mg-error {
-  font-size: 12px;
+  font-size: var(--text-sm);
   margin: 0;
   color: var(--color-accent-900);
 }
@@ -263,7 +257,7 @@
   align-items: center;
   gap: 6px;
   color: var(--color-neutral-700);
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 /* Its own line at the top of the dock, so the controls and Done share one row. */
 .mg-mask-dock .mg-mask-legend {
@@ -321,7 +315,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: var(--text-2xs);
   white-space: nowrap;
 }
 .mg-mask-size i {
@@ -362,7 +356,6 @@
   min-width: 0;
 }
 .app__preview-bar .design-picker__heading {
-  font-size: 11px;
   margin: 0;
   white-space: nowrap;
 }
@@ -370,10 +363,10 @@
   width: 140px;
   min-width: 0;
   padding: 4px;
-  font-size: 11px;
+  font-size: var(--text-xs);
 }
 .app__preview-bar .design-picker__upload {
-  font-size: 10px;
+  font-size: var(--text-2xs);
   margin: 0;
   white-space: nowrap;
 }
@@ -419,15 +412,11 @@
 }
 .design-picker--compact .design-picker__select {
   width: 132px;
-  font-size: 12px;
-}
-.design-picker--compact .design-picker__heading {
-  font-size: 9px;
-  font-weight: 400;
+  font-size: var(--text-sm);
 }
 .design-picker--compact .design-picker__upload {
   white-space: nowrap;
-  font-size: 10px;
+  font-size: var(--text-2xs);
 }
 .design-picker--compact .design-picker__status:empty {
   display: none;
@@ -444,12 +433,12 @@
   border-bottom: 1px solid var(--color-divider);
   background: transparent;
   font-family: var(--font-body);
-  font-size: 11px;
+  font-size: var(--text-xs);
   text-align: left;
 }
 .mg-progress .mg-row {
   margin: 0;
 }
-.mg-app .preview-grid > .mg-help {
+.mg-app .preview-grid > .hint {
   margin-top: var(--space-3);
 }

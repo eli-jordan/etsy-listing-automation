@@ -381,6 +381,24 @@ class TestListingMediaFiles:
                 ws.listing_media_file("take-a-hike", path)
 
 
+@pytest.mark.parametrize(
+    "ref",
+    [
+        "designs/take-a-hike.png",
+        "orders/4271093384/proofs/1/mockup.png",
+        "orders/not-a-receipt/versions/v1.png",
+        "listings/take-a-hike/../other/samples/p.png",
+        "listings/take-a-hike/listing.yaml",
+        "shop.yaml",
+    ],
+)
+def test_a_mockup_design_is_an_image_among_an_orders_pictures_or_a_listings_files(
+    ws: Workspace, ref: str
+) -> None:
+    with pytest.raises(InvalidNameError):
+        ws.mockup_design(ref)
+
+
 def test_common_copy_files_lists_the_shared_bodies(ws: Workspace) -> None:
     """The common-copy picker's source list (AI SEO implementation plan, PR6):
     every reusable description body, so the editor can offer one without a

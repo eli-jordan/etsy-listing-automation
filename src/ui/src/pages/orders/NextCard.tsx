@@ -17,7 +17,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { etsyOrderUrl, PRINTIFY_ORDERS_URL, trackingUrl } from "./links";
 import { PrintifyApprovalLink } from "./PrintifyApprovalLink";
 import type { OpenTool, OrderActions } from "./useOrderPage";
-import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_EYEBROW, NEXT_TITLE, REFUSED } from "./ui";
+import { DONE, NEXT, NEXT_ACTIONS, NEXT_BODY, NEXT_TITLE, REFUSED } from "./ui";
 
 type Does = NextAction["does"];
 
@@ -133,7 +133,7 @@ export function NextCard({
   return (
     <section className={`ox-next ${NEXT}`} aria-label="Next step">
       <div>
-        <span className={NEXT_EYEBROW}>Next</span>
+        <span className="eyebrow text-accent-700">Next</span>
         <h2 className={NEXT_TITLE}>{title}</h2>
         <p className={NEXT_BODY}>{body}</p>
       </div>
@@ -167,7 +167,7 @@ export function NextCard({
         </div>
       )}
       {fromComputer && !handedOver && (
-        <p className="m-0 text-[12.5px] text-ink-65">
+        <p className="m-0 text-sm text-ink-muted">
           Sending goes through the Etsy extension in Chrome, so it happens on your computer.
         </p>
       )}

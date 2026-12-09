@@ -366,7 +366,7 @@ export function BatchListingDrawer({
       >
         <header className="batch-drawer__head">
           <div>
-            <span className="dv-eyebrow">{category}</span>
+            <span className="eyebrow">{category}</span>
             <h2 id={titleId}>{name}</h2>
             <p>{summaryText}</p>
           </div>

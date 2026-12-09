@@ -176,7 +176,7 @@ export function OrdersTab({
             The latest proof prints, and a printing notice is drafted.
           </FlowStep>
         </ol>
-        <h4 className="mx-0 mt-4 mb-2 text-[15px]">Revisions</h4>
+        <h4 className="mx-0 mt-4 mb-2 text-base">Revisions</h4>
         <div
           className="grid grid-cols-[repeat(auto-fill,minmax(118px,1fr))] gap-[6px] phone:grid-cols-2"
           aria-label="Revisions and their price"
@@ -198,9 +198,9 @@ export function OrdersTab({
 /** A step of the order's timeline, on the line with its dot. */
 function FlowStep({ step, children }: { step: ReactNode; children: ReactNode }) {
   return (
-    <li className="relative grid gap-[2px] text-[13.5px] before:absolute before:top-[4px] before:left-[calc(-1*var(--space-4)-6px)] before:size-[10px] before:rounded-[50%] before:bg-accent before:[box-shadow:0_0_0_3px_var(--color-surface)] before:content-['']">
-      <strong className="text-[14px]">{step}</strong>
-      <span className="text-ink-66">{children}</span>
+    <li className="relative grid gap-[2px] text-md before:absolute before:top-[4px] before:left-[calc(-1*var(--space-4)-6px)] before:size-[10px] before:rounded-[50%] before:bg-accent before:[box-shadow:0_0_0_3px_var(--color-surface)] before:content-['']">
+      <strong className="text-md">{step}</strong>
+      <span className="text-ink-muted">{children}</span>
     </li>
   );
 }
@@ -216,10 +216,10 @@ function RevisionStep({
 }) {
   return (
     <span
-      className={`grid gap-[2px] [align-content:start] rounded-sm px-3 py-2 text-[13.5px] font-semibold ${paid ? "bg-accent-100 text-accent-900" : "bg-accent-2-100 text-accent-2-900"}`}
+      className={`grid gap-[2px] [align-content:start] rounded-sm px-3 py-2 text-md font-semibold ${paid ? "bg-accent-100 text-accent-900" : "bg-accent-2-100 text-accent-2-900"}`}
     >
       {name}
-      <small className="text-[12px] leading-[1.35] font-normal">{price}</small>
+      <small className="text-sm leading-[1.35] font-normal">{price}</small>
     </span>
   );
 }

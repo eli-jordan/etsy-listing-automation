@@ -107,7 +107,7 @@ function BlockedNotice({
 }) {
   return (
     <div className="flex min-h-[320px] flex-col items-start justify-center gap-3 p-4">
-      <p className="m-0 text-[13px]" role="status">
+      <p className="m-0 text-md" role="status">
         {blocked}
       </p>
       {onPrepare && (
@@ -259,12 +259,12 @@ export function PreviewPanel({
       </div>
 
       {request === null ? (
-        <p className="m-0 max-w-[60ch] text-[12px] leading-[1.5] text-ink-60">
+        <p className="m-0 max-w-[60ch] text-sm leading-[1.5] text-ink-soft">
           Full-size renders, through the same pipeline <code>apply</code>
           {` uses — a few seconds each, which is why they are asked for rather than assumed. ${verb} one to see it large.`}
         </p>
       ) : (
-        <div className="[.preview-grid--single_&]:grid-cols-[1fr] grid grid-cols-[repeat(4,_1fr)] gap-2 phone:grid phone:grid-cols-[repeat(2,_minmax(0,_1fr))] phone:gap-2 phone:[.preview-grid--single_&]:grid-cols-[minmax(0,_1fr)] phone:[&_figcaption]:wrap-anywhere phone:[&_figcaption]:text-[12px]">
+        <div className="[.preview-grid--single_&]:grid-cols-[1fr] grid grid-cols-[repeat(4,_1fr)] gap-2 phone:grid phone:grid-cols-[repeat(2,_minmax(0,_1fr))] phone:gap-2 phone:[.preview-grid--single_&]:grid-cols-[minmax(0,_1fr)] phone:[&_figcaption]:wrap-anywhere phone:[&_figcaption]:text-sm">
           {request.jobs.map((job) => (
             <PreviewTile
               key={job.id}
@@ -278,8 +278,8 @@ export function PreviewPanel({
 
       {fullQuality && request !== null && (
         <>
-          <p className="mg-help">{`Full-size renders. ${verb} an image to see it large.`}</p>
-          {reference && <p className="mg-help">{reference}</p>}
+          <p className="hint m-0">{`Full-size renders. ${verb} an image to see it large.`}</p>
+          {reference && <p className="hint m-0">{reference}</p>}
         </>
       )}
 
