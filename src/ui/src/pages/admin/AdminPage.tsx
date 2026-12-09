@@ -104,7 +104,7 @@ export function AdminPage() {
         </div>
       </div>
       {!isSettings(section) && settings.status.kind === "conflict" && (
-        <div className="adm-warn sp-conflict" role="alert">
+        <div className="adm-warn mb-4" role="alert">
           <WarningIcon size={18} />
           <span>
             shop.yaml changed on disk since this page loaded it. Nothing was overwritten. Reload it,
@@ -112,14 +112,14 @@ export function AdminPage() {
           </span>
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-secondary ml-auto"
             onClick={() => void settings.reload()}
           >
             Reload shop.yaml
           </button>
         </div>
       )}
-      <div className="adm-body">
+      <div className="adm-body grid grid-cols-[200px_minmax(0,1fr)] [align-items:start] gap-8 phone:grid-cols-[minmax(0,1fr)] phone:gap-3">
         {isPhone ? (
           <PhoneSections
             section={section}
@@ -263,6 +263,14 @@ function PhoneSaveToast({
   );
 }
 
+const sectionItem = (active: boolean) =>
+  `flex items-center gap-2 rounded-md px-2 py-[8px] text-[14px] font-semibold no-underline focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-1 ${active ? "bg-accent-100 text-accent-800" : "text-ink-75 hover:bg-ink-6"}`;
+const sectionHint = (active: boolean) =>
+  `text-[12px] font-medium ${active ? "text-accent-700" : "text-ink-55"}`;
+const SUBNAV = "flex flex-col gap-[1px] border-l-2 border-l-divider pl-[10px]";
+const subnavItem = (active: boolean) =>
+  `rounded-sm px-[8px] py-[6px] text-[13.5px] font-semibold no-underline ${active ? "bg-accent-100 text-accent-700" : "text-ink-68 hover:bg-ink-5"}`;
+
 const SHOP_SECTIONS = SECTIONS.filter((id) => !isSettings(id));
 /** Backup has its own entry below these. */
 const SETTINGS_SECTIONS = SECTIONS.filter((id) => isSettings(id) && id !== "backup");
@@ -281,44 +289,57 @@ function Nav({
   const warn = view.banner !== null;
   const inBackup = section === "backup";
   return (
-    <nav className="adm-sections adm-sections--described" aria-label="Admin sections">
+    <nav
+      className="adm-sections sticky top-6 flex flex-col gap-[2px] phone:static"
+      aria-label="Admin sections"
+    >
       <a
         href={address("connected")}
-        className={`adm-sections__item${!isSettings(section) ? " adm-sections__item--active" : ""}`}
+        className={sectionItem(!isSettings(section))}
         onClick={(e) => {
           e.preventDefault();
           onPick("connected");
         }}
       >
-        <span className="adm-sections__icon">
+        <span className="inline-flex">
           <StorefrontIcon size={18} />
         </span>
-        <span className="adm-sections__text">
-          <span className="adm-sections__label">Shop</span>
-          <span className="adm-sections__hint">shop.yaml</span>
+        <span className="flex flex-col gap-[1px]">
+          <span>Shop</span>
+          <span className={sectionHint(!isSettings(section))}>shop.yaml</span>
         </span>
       </a>
-      <SubNav items={SHOP_SECTIONS} section={section} onPick={onPick} />
+      <SubNav
+        items={SHOP_SECTIONS}
+        section={section}
+        afterActive={!isSettings(section)}
+        onPick={onPick}
+      />
       <a
         href={address("ai")}
-        className={`adm-sections__item${isSettings(section) ? " adm-sections__item--active" : ""}`}
+        className={sectionItem(isSettings(section))}
         onClick={(event) => {
           event.preventDefault();
           onPick("ai");
         }}
       >
-        <span className="adm-sections__icon">
+        <span className="inline-flex">
           <SlidersHorizontalIcon size={18} />
         </span>
-        <span className="adm-sections__text">
-          <span className="adm-sections__label">Settings</span>
-          <span className="adm-sections__hint">settings.yaml</span>
+        <span className="flex flex-col gap-[1px]">
+          <span>Settings</span>
+          <span className={sectionHint(isSettings(section))}>settings.yaml</span>
         </span>
       </a>
-      <SubNav items={SETTINGS_SECTIONS} section={section} onPick={onPick}>
+      <SubNav
+        items={SETTINGS_SECTIONS}
+        section={section}
+        afterActive={isSettings(section)}
+        onPick={onPick}
+      >
         <a
           href={address("backup")}
-          className={`s-subnav__item bk-subnav-backup${inBackup && !on ? " is-active" : ""}`}
+          className={`${subnavItem(inBackup && !on)} flex items-center gap-[6px]`}
           aria-current={inBackup && !on ? "page" : undefined}
           onClick={(event) => {
             event.preventDefault();
@@ -326,22 +347,26 @@ function Nav({
           }}
         >
           <ArchiveIcon size={15} /> Backup
-          {!on && <span className="bk-subnav-hint">off</span>}
+          {!on && <span className="text-[12px] font-medium text-ink-55">off</span>}
           {warn && (
-            <span className="bk-nav-warn" role="img" aria-label="Needs attention">
+            <span
+              className="ml-auto inline-flex text-warning-ink"
+              role="img"
+              aria-label="Needs attention"
+            >
               <WarningIcon size={15} weight="fill" />
             </span>
           )}
         </a>
         {on && (
-          <div className="s-subnav bk-subnav-nested">
+          <div className={`${SUBNAV} mt-[2px] mb-[4px] ml-[14px]`}>
             {BACKUP_PAGES.map(([page, label]) => {
               const current = inBackup && backupPage === page;
               return (
                 <a
                   key={page}
                   href={address("backup", page)}
-                  className={current ? "s-subnav__item is-active" : "s-subnav__item"}
+                  className={subnavItem(current)}
                   aria-current={current ? "page" : undefined}
                   onClick={(event) => {
                     event.preventDefault();
@@ -362,21 +387,23 @@ function Nav({
 function SubNav({
   items,
   section,
+  afterActive,
   onPick,
   children,
 }: {
   items: readonly Section[];
   section: Section;
+  afterActive: boolean;
   onPick: (s: Section) => void;
   children?: ReactNode;
 }) {
   return (
-    <div className="s-subnav">
+    <div className={`${SUBNAV} mr-0 mb-[6px] ml-[26px] ${afterActive ? "mt-[4px]" : "mt-[2px]"}`}>
       {items.map((id) => (
         <a
           key={id}
           href={address(id)}
-          className={id === section ? "s-subnav__item is-active" : "s-subnav__item"}
+          className={subnavItem(id === section)}
           aria-current={id === section ? "page" : undefined}
           onClick={(e) => {
             e.preventDefault();

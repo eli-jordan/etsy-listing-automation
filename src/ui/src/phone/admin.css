@@ -162,10 +162,6 @@
     margin-bottom: var(--space-2);
   }
 
-  .adm-body {
-    gap: var(--space-3);
-  }
-
   /* AI providers: arrow buttons stand in for the drag handle. */
 
   /* A provider's number is a button: a 44px hit area around the circle. */
@@ -177,26 +173,9 @@
   /* A thumb a finger can find. */
 
   /* — dialogs: bottom sheets over the tab bar — */
-  .bk-scrim {
-    z-index: 70;
-    place-items: end stretch;
-  }
-
-  .bk-dialog {
-    width: 100%;
-    max-width: 100%;
-    max-height: calc(100dvh - 40px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-radius: 18px 18px 0 0;
-  }
 
   .sa-modal .sheet-grabber {
     margin: 0;
-  }
-
-  .bk-dialog {
-    padding: 0 var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   }
 
   .bk-dialog > :first-child:not(.sheet-grabber) {
@@ -205,17 +184,6 @@
 
   .bk-dialog .sheet-grabber {
     margin-bottom: calc(-1 * var(--space-4));
-  }
-
-  .bk-dialog__foot {
-    flex-direction: column-reverse;
-    align-items: stretch;
-  }
-
-  .bk-dialog__foot .btn {
-    width: 100%;
-    min-height: 46px;
-    justify-content: center;
   }
   /* Custom designs: the two tabs scroll sideways, with fields tall enough to tap. */
   .line-tabs {
@@ -244,22 +212,12 @@
   }
 }
 
-/* — A phone on its side: the dialogs rise at a readable width in the
-   middle, like every other sheet (phone/base.css). — */
+/* — A phone on its side: the save toast clears the nav rail, at a
+   readable width. — */
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
-  .bk-scrim {
-    place-items: end center;
-  }
-
-  /* Clear of the nav rail, at a readable width. */
   .adm-save-toast {
     left: calc(var(--phone-rail-w) + var(--space-3));
     right: max(var(--space-3), env(safe-area-inset-right, 0px));
     max-width: 600px;
-  }
-
-  .bk-dialog {
-    width: min(100%, 600px);
-    max-height: calc(100dvh - 12px);
   }
 }

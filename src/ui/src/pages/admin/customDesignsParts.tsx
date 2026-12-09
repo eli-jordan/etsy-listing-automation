@@ -82,7 +82,7 @@ export function Row({
         </span>
         {hint && <span className={HINT}>{hint}</span>}
         {error && (
-          <span className="adm-error-text" role="alert">
+          <span className="text-[12.5px] text-danger" role="alert">
             {error}
           </span>
         )}

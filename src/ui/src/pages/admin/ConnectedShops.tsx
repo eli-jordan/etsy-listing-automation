@@ -9,7 +9,7 @@ import type { ReactNode, Ref } from "react";
 import type { ConnectionRow, ShopConnections, ShopSettings } from "../../api/shop";
 import { Info, type InfoState } from "./Info";
 import { signInEnding } from "./signIn";
-import { Panel } from "./Panel";
+import { MONO, Panel } from "./Panel";
 
 export function ConnectedShops({
   shop,
@@ -209,7 +209,7 @@ function RowValue({
   return (
     <>
       <strong className="font-semibold">{row.shop_name ?? "Unnamed shop"}</strong>{" "}
-      {row.shop_id !== null && <span className="s-mono text-ink-62">#{row.shop_id}</span>}
+      {row.shop_id !== null && <span className={`${MONO} text-ink-62`}>#{row.shop_id}</span>}
       {row.state === "lookup_failed" ? (
         <span className="mt-[2px] flex items-center gap-[4px] text-[12px] text-danger-700">
           <WarningIcon size={12} weight="bold" /> {row.problem}

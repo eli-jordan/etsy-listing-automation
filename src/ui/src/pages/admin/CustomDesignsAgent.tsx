@@ -84,7 +84,7 @@ function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
   if (state.kind === "checking") return <p className={HINT}>Checking…</p>;
   if (state.kind === "failed")
     return (
-      <p className="adm-error-text" role="alert">
+      <p className="text-[12.5px] text-danger" role="alert">
         {state.message}
       </p>
     );
@@ -344,7 +344,7 @@ function Providers({
                   for using Kittl yourself. 0 turns it off.
                 </span>
                 {reserveValue === null && (
-                  <span className="adm-error-text" role="alert">
+                  <span className="text-[12.5px] text-danger" role="alert">
                     {wholeProblem(0)}
                   </span>
                 )}
