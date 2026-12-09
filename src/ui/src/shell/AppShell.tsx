@@ -4,7 +4,7 @@ import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router-dom";
 import { workspaceQuery } from "../api/queries";
 import "../pages/admin/backup/backup.css";
 import { useOrderList } from "../pages/orders/useOrderList";
@@ -32,6 +32,7 @@ function navLabel(isPhone: boolean, full: string, short: string) {
 export function AppShell() {
   const shopName = useData(workspaceQuery).data?.shop_name ?? null;
   const { pathname } = useLocation();
+  const matches = useMatches();
   const warning = useBackupStatus({ polls: true }).view.banner;
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
@@ -43,8 +44,8 @@ export function AppShell() {
   const refreshable = useRefreshable();
 
   useEffect(() => {
-    document.title = pageTitle(pathname);
-  }, [pathname]);
+    document.title = pageTitle(matches);
+  }, [matches]);
 
   return (
     <div className="shell">
