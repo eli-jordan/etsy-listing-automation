@@ -32,12 +32,6 @@ full-photo computation."""
 assert _LIGHTING_HALO > 4 * geometry.LIGHTING_BLUR_SIGMA
 
 
-class PlacementRefusedError(RefusedError):
-    """A placement quad no preparation can fit: degenerate, crossed, or
-    outside the photo. Evidence that cannot be trusted is a
-    ``PredictionError`` instead; Prepare again, not redraw."""
-
-
 @dataclass(frozen=True)
 class Crop:
     rectangle: tuple[int, int, int, int]
@@ -84,10 +78,10 @@ class Crop:
 def plan_crop(box: FloatMap, photo_size: tuple[int, int]) -> Crop:
     """Outward rounding, clipped half-open photo rectangle."""
     if box.shape != (4, 2) or not np.isfinite(box).all() or min(photo_size) < 1:
-        raise PlacementRefusedError("Invalid placement or photo dimensions")
+        raise RefusedError("Invalid placement or photo dimensions")
     lo, hi = box.min(axis=0).astype(float), box.max(axis=0).astype(float)
     if np.any(hi <= lo):
-        raise PlacementRefusedError("Placement must have positive width and height")
+        raise RefusedError("Placement must have positive width and height")
     margin = (hi - lo) * _CROP_MARGIN
     left, top = max(0, math.floor(lo[0] - margin[0])), max(0, math.floor(lo[1] - margin[1]))
     right, bottom = (
@@ -95,7 +89,7 @@ def plan_crop(box: FloatMap, photo_size: tuple[int, int]) -> Crop:
         min(photo_size[1], math.ceil(hi[1] + margin[1])),
     )
     if right <= left or bottom <= top:
-        raise PlacementRefusedError("Placement does not intersect photo")
+        raise RefusedError("Placement does not intersect photo")
     return Crop(
         (left, top, right, bottom),
         photo_size,
@@ -211,7 +205,7 @@ def _check_placement(placement: Placement, evidence: Evidence, size: tuple[int, 
     if not evidence_covers(evidence.crop, evidence.identity, box, size, evidence.identity):
         raise PreparationRequiredError("Evidence does not cover the full placement margin")
     if not cv2.isContourConvex(box) or cv2.contourArea(box) < 1:
-        raise PlacementRefusedError("Choose a convex uncrossed placement in TL, TR, BR, BL order")
+        raise RefusedError("Choose a convex uncrossed placement in TL, TR, BR, BL order")
     if (
         mask.shape != (height, width)
         or mask.dtype != np.float32

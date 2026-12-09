@@ -21,6 +21,7 @@ from etsy_listings.core.errors import RefusedError
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.listings import target
 from etsy_listings.server.api.refusal_status import refusals
+from etsy_listings.server.api.schemas import from_object
 
 router = APIRouter(prefix="/api/message-files", tags=["message-files"])
 
@@ -63,15 +64,14 @@ def file_body(
     file: MessageFile[FollowUpKind] | MessageFile[BuyerMessageKind], used_by_others: int = 0
 ) -> MessageFileBody:
     document = file.document
-    return MessageFileBody(
-        ref=file.ref,
+    return from_object(
+        MessageFileBody,
+        file,
         title=document.title,
         summary=document.summary,
         targets=list(document.targets),
         kinds=list(file.kinds),
         body=document.body,
-        revision=file.revision,
-        default_body=file.default_body,
         edited=file.default_body is not None and document.body != file.default_body,
         used_by_others=used_by_others,
     )

@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
 
+from pydantic import BaseModel, ValidationError
+
 from etsy_listings.core.workspace.yaml_source import UNSET, edit_yaml_bytes
+
+_log = logging.getLogger(__name__)
 
 
 def write_bytes_atomic(path: Path, data: bytes, *, durable: bool = False) -> None:
@@ -60,6 +65,22 @@ def read_bytes_retrying(path: Path) -> bytes:
 def write_json_atomic(path: Path, document: object) -> None:
     text = json.dumps(document, indent=2, ensure_ascii=False, sort_keys=False)
     write_bytes_atomic(path, (text + "\n").encode("utf-8"))
+
+
+def read_model[M: BaseModel, D](path: Path, model: type[M], default: D, *, warn: str = "") -> M | D:
+    """``path``'s record, or ``default`` when it is absent or unreadable (logged, with ``warn``:
+    what the caller does instead)."""
+    try:
+        return model.model_validate_json(read_bytes_retrying(path))
+    except FileNotFoundError:
+        return default
+    except (OSError, ValidationError) as exc:
+        _log.warning("%s is unreadable%s: %s", path, f"; {warn}" if warn else "", exc)
+        return default
+
+
+def write_model(path: Path, record: BaseModel, *, by_alias: bool = False) -> None:
+    write_json_atomic(path, record.model_dump(mode="json", by_alias=by_alias))
 
 
 def write_yaml_atomic(

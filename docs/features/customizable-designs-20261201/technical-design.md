@@ -481,10 +481,8 @@ samples, in place of one thread per run.
 - The owner's thread is `thread.json` in its runs folder
   (`orders/<receipt>/runs/thread.json`, `listings/<name>/samples/runs/thread.json`):
   the thread id, its link and when it started, written under the owner's lock.
-  An order or listing from before this has none; the first job that needs one
-  adopts its newest run's thread and saves it. Older runs keep their own
-  `thread_id` and `link`, so their timeline entries still open the thread they
-  ran in.
+  Each run keeps its own `thread_id` and `link`, so its timeline entry opens the
+  thread it ran in.
 - The order page and the samples panel show **Open agent session** (samples:
   **Agent session**) as a plain link to that thread once it exists. Neither
   starts anything.
@@ -597,7 +595,7 @@ running server, so the server stays the only writer (locks are per process):
 | `etsy-listings design edit <session run> [--notes …]` | From a seller session, queues an edit run on the current version; with no notes on an extra revision request, Make it anyway |
 | `etsy-listings design pick <session run> <version>` | From a seller session, picks the version the next proof sends, as the version strip does |
 | `etsy-listings design reclassify <session run> <message id> <classification>` | From a seller session, the order page's Not right? on a misread buyer message |
-| `etsy-listings design reading <receipt> <message> <value> [--note …]` | Ends a reading turn: how a buyer's reply reads, or what a seller message was (`reply-reading` is its deprecated old name for one release) |
+| `etsy-listings design reading <receipt> <message> <value> [--note …]` | Ends a reading turn: how a buyer's reply reads, or what a seller message was |
 | `etsy-listings design photo-crop <session run> …` | From a seller session on an order that needs a photo: a crop accepts the photo and queues the generate run; `--problem` rewrites the photo request |
 
 They map to `/api/design-runs/{run}/…` endpoints, and `session` to

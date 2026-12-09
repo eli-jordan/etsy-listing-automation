@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError
 from etsy_listings.core.errors import MissingError
 from etsy_listings.core.orders.store import OrderStore
 from etsy_listings.core.workspace import layout, locks
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.atomic import read_bytes_retrying, read_model, write_model
 from etsy_listings.core.workspace.workspace import Workspace
 
 RunJob = Literal["photo-check", "generate", "edit", "classify", "samples", "print-file", "session"]
@@ -135,19 +135,13 @@ class RunRecord(BaseModel):
     """What ``design finish`` said; while ``asking``, the question."""
     spend: float | None = None
     error: str | None = None
-    caps: RunCaps | None = None
-    """``None`` on a run saved before caps moved here: today's shop budget applies."""
+    caps: RunCaps
 
     @property
     def order_receipt(self) -> int:
         if self.receipt is None:
-            raise RunMissingError(self.id)
+            raise MissingError(f"no design run {self.id!r}")
         return self.receipt
-
-
-class RunMissingError(MissingError):
-    def __init__(self, run: str) -> None:
-        super().__init__(f"no design run {run!r}")
 
 
 def is_samples_run(run_id: str) -> bool:
@@ -157,14 +151,14 @@ def is_samples_run(run_id: str) -> bool:
 def receipt_of(run_id: str) -> int:
     receipt, _, number = run_id.partition("-")
     if not (receipt.isdigit() and number.isdigit()):
-        raise RunMissingError(run_id)
+        raise MissingError(f"no design run {run_id!r}")
     return int(receipt)
 
 
 def listing_of(run_id: str) -> str:
     listing, _, number = run_id.removeprefix(SAMPLES_PREFIX).rpartition("-")
     if not (is_samples_run(run_id) and listing and number.isdigit()):
-        raise RunMissingError(run_id)
+        raise MissingError(f"no design run {run_id!r}")
     return listing
 
 
@@ -188,7 +182,7 @@ def run_lock(workspace: Workspace, run_id: str) -> Iterator[None]:
 
 def save_run(workspace: Workspace, record: RunRecord) -> None:
     with run_lock(workspace, record.id):
-        write_json_atomic(run_dir(workspace, record) / RUN_FILE, record.model_dump(mode="json"))
+        write_model(run_dir(workspace, record) / RUN_FILE, record)
 
 
 def load_run(workspace: Workspace, run_id: str) -> RunRecord:
@@ -197,7 +191,7 @@ def load_run(workspace: Workspace, run_id: str) -> RunRecord:
             read_bytes_retrying(run_dir(workspace, run_id) / RUN_FILE)
         )
     except (OSError, ValidationError) as exc:
-        raise RunMissingError(run_id) from exc
+        raise MissingError(f"no design run {run_id!r}") from exc
 
 
 def update_run(
@@ -243,32 +237,22 @@ class AgentThread(BaseModel):
     thread_id: str
     link: str | None = None
     started_at: datetime | None = None
-    """``None`` for a thread adopted from a run that started it before 2026-12-04."""
 
 
 def saved_thread(workspace: Workspace, run_id: str) -> AgentThread | None:
-    """The thread saved for the run's owner; ``None`` before its first job (or 2026-12-04)."""
+    """The thread saved for the run's owner; ``None`` before its first job."""
     return _read_thread(run_dir(workspace, run_id).parent)
 
 
 def save_thread(workspace: Workspace, run_id: str, thread: AgentThread) -> None:
     """Under the owner's lock, which the caller holds."""
     folder = run_dir(workspace, run_id).parent
-    write_json_atomic(folder / THREAD_FILE, thread.model_dump(mode="json"))
-
-
-def adopted_thread(records: list[RunRecord]) -> AgentThread | None:
-    """The thread an owner from before 2026-12-04 takes: its newest run's."""
-    newest = next((r for r in reversed(records) if r.thread_id), None)
-    if newest is None or newest.thread_id is None:
-        return None
-    return AgentThread(thread_id=newest.thread_id, link=newest.link)
+    write_model(folder / THREAD_FILE, thread)
 
 
 def order_thread(workspace: Workspace, receipt: int) -> AgentThread | None:
-    """The thread the order page links to: the saved one, else the one it will adopt."""
-    folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
-    return _read_thread(folder) or adopted_thread(order_runs(workspace, receipt))
+    """The thread the order page links to."""
+    return _read_thread(workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR)
 
 
 def save_order_thread(workspace: Workspace, receipt: int, thread: AgentThread) -> None:
@@ -276,20 +260,16 @@ def save_order_thread(workspace: Workspace, receipt: int, thread: AgentThread) -
     carried over by the orders migration; under the order's lock, which the caller holds."""
     folder = workspace.order_dir(receipt) / layout.ORDER_RUNS_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(folder / THREAD_FILE, thread.model_dump(mode="json"))
+    write_model(folder / THREAD_FILE, thread)
 
 
 def listing_thread(workspace: Workspace, listing: str) -> AgentThread | None:
-    """The thread the samples panel links to: the saved one, else the one it will adopt."""
-    folder = workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR
-    return _read_thread(folder) or adopted_thread(listing_runs(workspace, listing))
+    """The thread the samples panel links to."""
+    return _read_thread(workspace.listing_samples_dir(listing) / SAMPLES_RUNS_DIR)
 
 
 def _read_thread(folder: Path) -> AgentThread | None:
-    try:
-        return AgentThread.model_validate_json(read_bytes_retrying(folder / THREAD_FILE))
-    except (OSError, ValidationError):
-        return None
+    return read_model(folder / THREAD_FILE, AgentThread, None)
 
 
 def ledger_spend(workspace: Workspace, run_id: str) -> float:
@@ -351,7 +331,7 @@ def new_run(  # noqa: PLR0913 -- the run's job, notes, first state, messages and
     job: RunJob,
     notes: str,
     at: datetime,
-    caps: RunCaps | None = None,
+    caps: RunCaps,
     state: RunState = "queued",
     messages: list[str] | None = None,
 ) -> RunRecord:
@@ -373,13 +353,8 @@ def new_run(  # noqa: PLR0913 -- the run's job, notes, first state, messages and
 
 
 def _read_all(folder: Path) -> list[RunRecord]:
-    found: list[RunRecord] = []
-    for path in folder.glob(f"*/{RUN_FILE}"):
-        try:
-            found.append(RunRecord.model_validate_json(read_bytes_retrying(path)))
-        except (OSError, ValidationError):
-            continue
-    return found
+    found = (read_model(path, RunRecord, None) for path in folder.glob(f"*/{RUN_FILE}"))
+    return [record for record in found if record is not None]
 
 
 def _sorted(records: list[RunRecord], mine: Callable[[RunRecord], bool]) -> list[RunRecord]:

@@ -35,7 +35,6 @@ from etsy_listings.core.application.orders.fulfilment import (
     save_supplied_print_file,
     supply_print_file,
 )
-from etsy_listings.core.application.orders.run_budgets import run_budget
 from etsy_listings.core.application.orders.samples import ContextSample
 from etsy_listings.core.application.receipts import readings
 from etsy_listings.core.application.style_references import style_reference_file
@@ -71,30 +70,19 @@ _TAKING: Final[frozenset[RunState]] = frozenset({"running", "asking", "interacti
 RESUMED: Final = "The design run resumed in its T3 thread."
 
 
-class RunNotRunningError(ConflictError):
-    def __init__(self, record: RunRecord) -> None:
-        super().__init__(
-            f"design run {record.id} is {record.state}: a run takes writes only while it runs, "
-            "after it stopped to ask, or while it is an open seller session; for the seller's "
-            "own changes, open one with `etsy-listings design session`"
-        )
+def run_not_running(record: RunRecord) -> ConflictError:
+    return ConflictError(
+        f"design run {record.id} is {record.state}: a run takes writes only while it runs, "
+        "after it stopped to ask, or while it is an open seller session; for the seller's "
+        "own changes, open one with `etsy-listings design session`"
+    )
 
 
-class SessionClosedError(ConflictError):
-    """A seller session takes nothing once it has closed."""
-
-    def __init__(self, record: RunRecord, why: str) -> None:
-        super().__init__(
-            f"seller session {record.id} is closed ({why}); open a new one with "
-            "`etsy-listings design session` if the seller wants more changes"
-        )
-
-
-class ModelNotAllowedError(RefusedError):
-    def __init__(self, model: str, allowed: list[str]) -> None:
-        super().__init__(
-            f"{model} isn't a model this listing allows; it allows {', '.join(allowed) or 'none'}"
-        )
+def session_closed(record: RunRecord, why: str) -> ConflictError:
+    return ConflictError(
+        f"seller session {record.id} is closed ({why}); open a new one with "
+        "`etsy-listings design session` if the seller wants more changes"
+    )
 
 
 class VersionCapError(ConflictError):
@@ -103,47 +91,19 @@ class VersionCapError(ConflictError):
         super().__init__(f"design run {record.id} has added {cap} {versions}, its budget's cap")
 
 
-class SampleNotNamedError(RefusedError):
-    def __init__(self, run: str, *, samples_run: bool) -> None:
-        super().__init__(
-            f"design run {run} makes samples' proofs: name the sample with --sample"
-            if samples_run
-            else f"design run {run} is an order's run, so its versions name no sample"
-        )
+def sample_not_named(run: str, *, samples_run: bool) -> RefusedError:
+    return RefusedError(
+        f"design run {run} makes samples' proofs: name the sample with --sample"
+        if samples_run
+        else f"design run {run} is an order's run, so its versions name no sample"
+    )
 
 
-class NotADesignRunError(ConflictError):
-    def __init__(self, record: RunRecord) -> None:
-        super().__init__(f"design run {record.id} is a {record.job} run: it makes no designs")
-
-
-class NotAPhotoCheckError(ConflictError):
-    def __init__(self, record: RunRecord) -> None:
-        super().__init__(f"design run {record.id} is a {record.job} run, not a photo check")
-
-
-class DesignSettledError(ConflictError):
-    def __init__(self, record: RunRecord) -> None:
-        super().__init__(
-            f"order {record.order_receipt}'s design is settled, so run {record.id} adds no "
-            "versions; for a failed print file, supply one with `etsy-listings design print-file`"
-        )
-
-
-class NotWaitingForPhotoError(ConflictError):
-    def __init__(self, record: RunRecord, order: CustomPart) -> None:
-        super().__init__(
-            f"order {order.receipt} is {order.status}, not waiting for a photo: seller session "
-            f"{record.id} saves a photo check only for an order that needs a photo"
-        )
+def not_a_design_run(record: RunRecord) -> ConflictError:
+    return ConflictError(f"design run {record.id} is a {record.job} run: it makes no designs")
 
 
 PHOTO_ACCEPTED: Final = "The seller accepted the buyer's photo in a seller session."
-
-
-class NoVersionToPrintError(ConflictError):
-    def __init__(self, run: str) -> None:
-        super().__init__(f"design run {run}: the order has no version for a print file to print")
 
 
 class BlankLogLineError(RefusedError):
@@ -229,7 +189,7 @@ def context(workspace: Workspace, run: str, *, at: datetime | None = None) -> Ru
     record = load_run(workspace, run)
     order = store.require_custom(record.order_receipt)
     folder = run_dir(workspace, record)
-    budget = _shown_budget(workspace, record, _budget(store, record, order))
+    budget = _shown_budget(workspace, record)
     try:
         custom = workspace.load_listing(order.listing).custom
     except (OSError, ValueError):
@@ -259,7 +219,7 @@ def _samples_context(workspace: Workspace, run: str) -> RunContext:
     record = load_run(workspace, run)
     listing = listing_of(run)
     custom = samples.custom_of(workspace, listing)
-    budget = _shown_budget(workspace, record, _samples_budget(record))
+    budget = _shown_budget(workspace, record)
     paths = samples.context_paths(workspace, record)
     found = samples.context_samples(workspace, listing, custom)
     return _run_context(workspace, record, custom, budget, paths, listed=found)
@@ -285,7 +245,7 @@ def _run_context(  # noqa: PLR0913 -- what the context gathers
         samples=listed or [],
         custom=custom,
         brief=read_bytes_retrying(paths["run"] / BRIEF_FILE).decode("utf-8"),
-        allowed_models=_allowed(budget),
+        allowed_models=record.caps.allowed_models,
         budget=budget,
         paths={name: str(path) for name, path in paths.items()},
     )
@@ -313,15 +273,19 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
     if is_samples_run(run):
         return _add_proof(workspace, run, image, said, sample=sample, problems=problems, at=at)
     if sample is not None:
-        raise SampleNotNamedError(run, samples_run=False)
+        raise sample_not_named(run, samples_run=False)
     store = OrderStore(workspace)
     receipt = receipt_of(run)
     with store.lock(receipt):
         record = _designing(store, run, at)
         order = store.require_custom(receipt)
         if transitions.design_settled(order):
-            raise DesignSettledError(record)
-        warning = _within_budget(record, _budget(store, record, order), said, problems)
+            raise ConflictError(
+                f"order {record.order_receipt}'s design is settled, so run {record.id} adds no "
+                "versions; for a failed print file, supply one with "
+                "`etsy-listings design print-file`"
+            )
+        warning = _within_budget(record, said, problems)
         version = Version(
             id=f"v{len(order.versions) + 1}",
             model=said.model,
@@ -353,19 +317,18 @@ def add_version(  # noqa: PLR0913 -- the version, and the sample a samples run n
         return version
 
 
-def _within_budget(
-    record: RunRecord,
-    budget: dict[str, JsonValue],
-    said: AgentVersion,
-    problems: list[str],
-) -> str | None:
-    """Refuse a model the run may not use or a version past its cap; answer the version's
+def _within_budget(record: RunRecord, said: AgentVersion, problems: list[str]) -> str | None:
+    """Refuse a model the run may not use or a version past its cap (the caps the server holds
+    in ``run.json``, never ``budget.json``, which the agent can write); answer the version's
     warning, the agent's own with the checks it fails."""
-    allowed = _allowed(budget)
+    allowed = record.caps.allowed_models
     if said.model not in allowed:
-        raise ModelNotAllowedError(said.model, allowed)
-    cap = record.caps.max_versions if record.caps else budget.get("max_versions")
-    if isinstance(cap, int) and len(record.versions) >= cap:
+        raise RefusedError(
+            f"{said.model} isn't a model this listing allows; it allows "
+            f"{', '.join(allowed) or 'none'}"
+        )
+    cap = record.caps.max_versions
+    if cap is not None and len(record.versions) >= cap:
         raise VersionCapError(record, cap)
     return " ".join(p for p in [(said.warning or "").strip(), *problems] if p) or None
 
@@ -381,10 +344,10 @@ def _add_proof(  # noqa: PLR0913 -- the proof and what checked it
     at: datetime,
 ) -> Version:
     if sample is None:
-        raise SampleNotNamedError(run, samples_run=True)
+        raise sample_not_named(run, samples_run=True)
     with samples.lock(workspace, listing_of(run)):
         record = _taking_samples(workspace, run, at)
-        warning = _within_budget(record, _samples_budget(record), said, problems)
+        warning = _within_budget(record, said, problems)
         return samples.add_proof(
             workspace,
             record,
@@ -401,16 +364,10 @@ def _taking_samples(workspace: Workspace, run: str, at: datetime) -> RunRecord:
     """The samples run, when it takes writes; under the listing's lock."""
     record = load_run(workspace, run)
     if record.state not in _TAKING:
-        raise RunNotRunningError(record)
+        raise run_not_running(record)
     if record.state == "interactive":
         _check_session(workspace, record, None, at)
     return _written(workspace, record, at)
-
-
-def _samples_budget(record: RunRecord) -> dict[str, JsonValue]:
-    """The caps the server holds in ``run.json``: the ``budget.json`` beside it is the skill's
-    copy, which the agent can write."""
-    return _caps_budget(record) or {}
 
 
 def log(workspace: Workspace, run: str, text: str, *, at: datetime | None = None) -> RunLogLine:
@@ -467,7 +424,9 @@ def _printed_version(record: RunRecord, order: CustomPart) -> str:
     if record.job == "print-file" and order.current_version is not None:
         return order.current_version
     if not order.versions:
-        raise NoVersionToPrintError(record.id)
+        raise ConflictError(
+            f"design run {record.id}: the order has no version for a print file to print"
+        )
     return order.versions[-1].id
 
 
@@ -494,7 +453,7 @@ def photo_crop(
         if record.job == "session":
             return _session_photo_check(store, record, image, problem, at)
         if record.job != "photo-check":
-            raise NotAPhotoCheckError(record)
+            raise ConflictError(f"design run {record.id} is a {record.job} run, not a photo check")
         crop = _save_crop(workspace, receipt, image)
         saved = {"photo_problem": problem, "crop_saved": record.crop_saved or crop is not None}
         save_run(workspace, record.model_copy(update=saved))
@@ -519,7 +478,10 @@ def _session_photo_check(
 ) -> PhotoCheckSaved:
     order = store.require_custom(record.order_receipt)
     if order.status != "needs_photo":
-        raise NotWaitingForPhotoError(record, order)
+        raise ConflictError(
+            f"order {order.receipt} is {order.status}, not waiting for a photo: seller session "
+            f"{record.id} saves a photo check only for an order that needs a photo"
+        )
     crop = _save_crop(store.workspace, order.receipt, image)
     if problem is not None:
         store.update_custom(
@@ -538,9 +500,9 @@ def _taking(store: OrderStore, run: str, at: datetime) -> RunRecord:
     recorded as resumed the first time it writes."""
     record = load_run(store.workspace, run)
     if record.state not in _TAKING and record.job == "session":
-        raise SessionClosedError(record, record.summary or record.state)
+        raise session_closed(record, record.summary or record.state)
     if record.state not in _TAKING:
-        raise RunNotRunningError(record)
+        raise run_not_running(record)
     order = store.require_custom(record.order_receipt)
     if record.state == "interactive":
         _check_session(store.workspace, record, order, at)
@@ -556,7 +518,7 @@ def _check_session(
     """A seller session takes writes until it closes, and within its spend cap."""
     why = design_sessions.closed_why(record, order, at)
     if why is not None:
-        raise SessionClosedError(record, why)
+        raise session_closed(record, why)
     design_sessions.require_budget(workspace, record)
 
 
@@ -570,14 +532,6 @@ def finish(workspace: Workspace, run: str, said: TurnEnd, *, at: datetime | None
     """``design finish``: the agent ends the app's turn (technical design, *Threads and
     turns*)."""
     design_runs.finish_turn(workspace, run, said, at=at or datetime.now(UTC))
-
-
-class NotASessionError(ConflictError):
-    def __init__(self, record: RunRecord) -> None:
-        super().__init__(
-            f"run {record.id} is a {record.job} run: only a seller session takes the seller's "
-            "own actions; open one with `etsy-listings design session`"
-        )
 
 
 def request_generate(
@@ -647,7 +601,10 @@ def _session(store: OrderStore, run: str, at: datetime) -> RunRecord:
     """The run, when it is an open seller session; under the order's lock."""
     record = _taking(store, run, at)
     if record.job != "session":
-        raise NotASessionError(record)
+        raise ConflictError(
+            f"run {record.id} is a {record.job} run: only a seller session takes the seller's "
+            "own actions; open one with `etsy-listings design session`"
+        )
     return record
 
 
@@ -660,7 +617,7 @@ def open_session(workspace: Workspace, owner: str, *, at: datetime | None = None
 def _supplying(store: OrderStore, run: str, at: datetime) -> RunRecord:
     record = _taking(store, run, at)
     if record.job not in {*_DESIGNING, "print-file"}:
-        raise NotADesignRunError(record)
+        raise not_a_design_run(record)
     return record
 
 
@@ -672,38 +629,19 @@ from before reading turns (ADR-0070) is never sent; neither adds a version or a 
 def _designing(store: OrderStore, run: str, at: datetime) -> RunRecord:
     record = _taking(store, run, at)
     if record.job not in _DESIGNING:
-        raise NotADesignRunError(record)
+        raise not_a_design_run(record)
     return record
 
 
-def _budget(store: OrderStore, record: RunRecord, order: CustomPart) -> dict[str, JsonValue]:
-    """The caps the run was queued with, from ``run.json``; a run saved without them gets
-    today's. Never ``budget.json``, which the agent can write."""
-    return _caps_budget(record) or run_budget(store.workspace, order)
-
-
-def _shown_budget(
-    workspace: Workspace, record: RunRecord, caps: dict[str, JsonValue]
-) -> dict[str, JsonValue]:
+def _shown_budget(workspace: Workspace, record: RunRecord) -> dict[str, JsonValue]:
     """What ``design context`` shows: the ``budget.json`` the skill's helpers read (prices,
     providers), with the caps the server enforces over it."""
     try:
         saved = json.loads(read_bytes_retrying(run_dir(workspace, record) / BUDGET_FILE))
     except (OSError, ValueError):
         saved = {}
-    return {**(saved if isinstance(saved, dict) else {}), **caps}
-
-
-def _caps_budget(record: RunRecord) -> dict[str, JsonValue] | None:
-    if record.caps is None:
-        return None
     caps: dict[str, JsonValue] = record.caps.model_dump(mode="json")
-    return caps
-
-
-def _allowed(budget: dict[str, JsonValue]) -> list[str]:
-    models = budget.get("allowed_models")
-    return [m for m in models if isinstance(m, str)] if isinstance(models, list) else []
+    return {**(saved if isinstance(saved, dict) else {}), **caps}
 
 
 def _write(path: Path, data: bytes) -> None:

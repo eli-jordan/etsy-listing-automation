@@ -69,7 +69,7 @@ def _save(client: TestClient, limits: dict[str, object]) -> None:
 def _queued(app) -> list[tuple[str, str]]:
     return [
         (job.template, job.kind)
-        for job in app.state.preparations.list_jobs()
+        for job in app.state.services.preparations.list_jobs()
         if job.phase == "queued"
     ]
 

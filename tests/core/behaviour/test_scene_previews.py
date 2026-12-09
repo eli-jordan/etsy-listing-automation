@@ -18,7 +18,6 @@ from etsy_listings.core.application.mockup_templates import (
     PreviewGeometry,
     PreviewScene,
 )
-from etsy_listings.core.application.refusals import TemplatePreviewKindMismatchError
 from etsy_listings.core.application.scene_previews import (
     DISK_IMAGES,
     EditorCanvas,
@@ -29,6 +28,7 @@ from etsy_listings.core.application.scene_previews import (
     draft_scene,
     saved_scene,
 )
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.render import PreparationRequiredError, prepare_material_artwork
 from etsy_listings.core.render.config import (
     AnyTemplate,
@@ -328,5 +328,5 @@ class TestAMarigoldDraftAtFullSize:
             }
         )
 
-        with pytest.raises(TemplatePreviewKindMismatchError):
+        with pytest.raises(RefusedError, match="preview body"):
             self._full(workspace, _draft(workspace, multiple))

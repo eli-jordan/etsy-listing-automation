@@ -434,16 +434,13 @@ def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
     save_order_thread(store.workspace, RECEIPT, thread)
 
     read = client.post(
-        f"/api/follow-ups/{RECEIPT}/agent-reading",
-        json={"message_id": "m1", "reading": "unhappy", "note": "too small"},
+        f"/api/orders/{RECEIPT}/messages/m1/reading",
+        json={"value": "unhappy", "note": "too small"},
     )
-    missing = client.post(
-        f"/api/follow-ups/{RECEIPT}/agent-reading",
-        json={"message_id": "nope", "reading": "happy"},
-    )
+    missing = client.post(f"/api/orders/{RECEIPT}/messages/nope/reading", json={"value": "happy"})
 
     assert read.status_code == 200, read.text
-    row = read.json()["follow_up"]
+    row = client.get(f"/api/orders/{RECEIPT}").json()["follow_up"]
     assert (row["standing"], row["thread_link"]) == ("closed", "http://t3/t-1")
     assert row["reply"]["read_by"] == "ai"
     assert missing.status_code == 404
@@ -642,8 +639,8 @@ def test_a_reply_to_a_shipped_custom_orders_check_in_is_read_by_its_follow_up(
     captured = client.post(
         "/api/extension/messages", json={"receipt": RECEIPT, "messages": [message]}
     )
-    reading = {"message_id": "m9", "reading": "happy", "note": "Pleased"}
-    client.post(f"/api/follow-ups/{RECEIPT}/agent-reading", json=reading)
+    reading = {"value": "happy", "note": "Pleased"}
+    client.post(f"/api/orders/{RECEIPT}/messages/m9/reading", json=reading)
     shown = client.get(f"/api/extension/orders/{RECEIPT}").json()
 
     assert (captured.json()["recorded"], captured.json()["classify_run"]) == (["m9"], None)

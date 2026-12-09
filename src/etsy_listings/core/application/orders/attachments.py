@@ -35,11 +35,6 @@ class NotAnImageError(RefusedError):
         super().__init__("the attachment is not an image the app can read")
 
 
-class AttachmentMessageMissingError(MissingError):
-    def __init__(self, receipt: int, message: str) -> None:
-        super().__init__(f"order {receipt} has no buyer message {message!r} with that attachment")
-
-
 def save_attachment(  # noqa: PLR0913 -- the order, the message, the photo and when
     workspace: Workspace,
     receipt: int,
@@ -59,7 +54,9 @@ def save_attachment(  # noqa: PLR0913 -- the order, the message, the photo and w
         if (message, url) not in missing_attachments(conversation, log):
             if (message, url) in log.saved_attachments():
                 return order
-            raise AttachmentMessageMissingError(receipt, message)
+            raise MissingError(
+                f"order {receipt} has no buyer message {message!r} with that attachment"
+            )
         folder = workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR
         folder.mkdir(parents=True, exist_ok=True)
         number = 1 + sum(1 for path in folder.glob("message-*") if path.is_file())

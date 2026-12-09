@@ -73,38 +73,13 @@ class ContextSample(BaseModel):
     answers: dict[str, str]
 
 
-class NotACustomListingError(ConflictError):
-    def __init__(self, listing: str) -> None:
-        super().__init__(f"{listing} isn't a custom listing, so it has no samples")
-
-
-class SampleMissingError(MissingError):
-    def __init__(self, listing: str, sample: str) -> None:
-        super().__init__(f"{listing} has no sample {sample!r}")
-
-
-class SampleRefusedError(RefusedError): ...
-
-
-class SampleEditedError(ConflictError):
-    """The run read the sample's old inputs: a proof of them would show under the new ones."""
-
-    def __init__(self, record: RunRecord, sample: Sample) -> None:
-        super().__init__(
-            f"sample {sample.id} was saved again after samples run {record.id} last read it, "
-            f"so a proof would show its old inputs; read `etsy-listings design context "
-            f"{record.id}` again first"
-        )
+def not_a_custom_listing(listing: str) -> ConflictError:
+    return ConflictError(f"{listing} isn't a custom listing, so it has no samples")
 
 
 class NoSamplesError(ConflictError):
     def __init__(self) -> None:
         super().__init__("add a sample first: Generate makes proofs for the listing's samples")
-
-
-class SamplesRunInHandError(ConflictError):
-    def __init__(self, run: RunRecord) -> None:
-        super().__init__(f"samples run {run.id} is still {run.state}; wait for it to end")
 
 
 @contextmanager
@@ -117,9 +92,9 @@ def custom_of(workspace: Workspace, listing: str) -> CustomListing:
     try:
         custom = workspace.load_listing(listing).custom
     except (OSError, ValueError) as exc:
-        raise NotACustomListingError(listing) from exc
+        raise not_a_custom_listing(listing) from exc
     if custom is None:
-        raise NotACustomListingError(listing)
+        raise not_a_custom_listing(listing)
     return custom
 
 
@@ -127,7 +102,7 @@ def require_sample(workspace: Workspace, listing: str, sample: str) -> Sample:
     for found in list_samples(workspace, listing):
         if found.id == sample:
             return found
-    raise SampleMissingError(listing, sample)
+    raise MissingError(f"{listing} has no sample {sample!r}")
 
 
 def save_sample(  # noqa: PLR0913 -- the form's fields
@@ -192,7 +167,7 @@ def _checked(custom: CustomListing, answers: dict[str, str], *, has_photo: bool)
     """The answers the questions allow, trimmed; a photo arrives as its file, not here."""
     questions = {q.id for q in custom.questions}
     if unknown := [qid for qid in answers if qid not in questions]:
-        raise SampleRefusedError(f"the listing asks no question {unknown[0]!r}")
+        raise RefusedError(f"the listing asks no question {unknown[0]!r}")
     given = {qid: value.strip() for qid, value in answers.items() if value.strip()}
     missing = [
         q.label
@@ -200,18 +175,18 @@ def _checked(custom: CustomListing, answers: dict[str, str], *, has_photo: bool)
         if q.required and not (has_photo if q.type == "photo" else q.id in given)
     ]
     if missing:
-        raise SampleRefusedError(f"answer the required question first: {'; '.join(missing)}")
+        raise RefusedError(f"answer the required question first: {'; '.join(missing)}")
     return {q.id: _allowed(q, given[q.id]) for q in custom.questions if q.id in given}
 
 
 def _allowed(question: CustomQuestion, value: str) -> str:
     limit = question.text_limit
     if limit is not None and len(value) > limit:
-        raise SampleRefusedError(f"{question.label!r} takes up to {limit} characters")
+        raise RefusedError(f"{question.label!r} takes up to {limit} characters")
     if question.type == "choice" and value not in question.options:
-        raise SampleRefusedError(f"{value!r} isn't one of the options for {question.label!r}")
+        raise RefusedError(f"{value!r} isn't one of the options for {question.label!r}")
     if question.type == "photo":
-        raise SampleRefusedError(f"{question.label!r} takes a photo file, not text")
+        raise RefusedError(f"{question.label!r} takes a photo file, not text")
     return value
 
 
@@ -234,10 +209,10 @@ def _photo_suffix(photo: bytes) -> str:
             kind = probe.format
             probe.verify()
     except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise SampleRefusedError("the photo is not an image the app can read") from exc
+        raise RefusedError("the photo is not an image the app can read") from exc
     suffix = _PHOTO_SUFFIXES.get(kind or "")
     if suffix is None:
-        raise SampleRefusedError(f"a sample photo must be a JPEG, PNG or WebP, not {kind}")
+        raise RefusedError(f"a sample photo must be a JPEG, PNG or WebP, not {kind}")
     return suffix
 
 
@@ -262,7 +237,9 @@ def request_run(
     custom = custom_of(workspace, listing)
     with lock(workspace, listing):
         if held := [r for r in listing_runs(workspace, listing) if r.state in _IN_HAND]:
-            raise SamplesRunInHandError(held[-1])
+            raise ConflictError(
+                f"samples run {held[-1].id} is still {held[-1].state}; wait for it to end"
+            )
         record = new_run(workspace, listing, state="queued", max_spend=max_spend, at=at)
         _retire_dropped_models(workspace, listing, custom, record, at)
         return record
@@ -398,7 +375,11 @@ def add_proof(  # noqa: PLR0913 -- the proof's fields
     listing = record.listing or ""
     found = require_sample(workspace, listing, sample)
     if found.saved_at > (record.context_read_at or record.started_at or record.queued_at):
-        raise SampleEditedError(record, found)
+        raise ConflictError(
+            f"sample {found.id} was saved again after samples run {record.id} last read it, "
+            f"so a proof would show its old inputs; read `etsy-listings design context "
+            f"{record.id}` again first"
+        )
     folder = workspace.listing_samples_dir(listing) / found.id
     replaced = [p for p in found.proofs if p.model == model]
     _retire(folder, replaced, at=at, run=record.id)

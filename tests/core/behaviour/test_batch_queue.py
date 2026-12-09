@@ -235,7 +235,7 @@ def test_admin_limit_changes_apply_to_the_next_dispatch_without_stopping_active_
     batch = q.confirm(*_designs("night-hike-club", "cedar-trail", "lake-loop"))
     app = create_app(q.workspace)
     # Use the same coordinator queue the server normally wakes after a save.
-    app.state.ai = SimpleNamespace(queue=q.queue)
+    app.state.services.ai = SimpleNamespace(queue=q.queue)
     client = TestClient(app)
     q.queue.start()
     q.idle()

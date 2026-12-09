@@ -8,6 +8,7 @@ import {
 } from "../../../api/customListings";
 import { errorMessage } from "../../../errors";
 import { useData } from "../../../shell/query";
+import { ERROR, HELP, LINK } from "./ui";
 
 /** interactions, *Outputs*: at least one proof, and four is the most. */
 export const MAX_PROOFS = 4;
@@ -35,14 +36,17 @@ export function ProofsPerOrder({
   }
 
   return (
-    <div className="ls-proofs">
-      <ul className="ls-slots">
+    <div className="flex flex-col gap-2">
+      <ul className="m-0 flex list-none flex-col gap-[6px] p-0">
         {proofs.map((proof, i) => {
           const model = known(proof.model);
           return (
-            <li key={i} className="ls-slot">
+            <li
+              key={i}
+              className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-[8px] rounded-md border border-divider bg-neutral-100 px-[10px] py-[6px]"
+            >
               <select
-                className="input ls-slot__model"
+                className="input w-auto min-w-[170px] [justify-self:start] p-[4px_8px] text-[13px]"
                 value={proof.model}
                 aria-label={`Model for proof ${i + 1}`}
                 onChange={(e) =>
@@ -58,13 +62,13 @@ export function ProofsPerOrder({
                   </option>
                 ))}
               </select>
-              <span className="le-help ls-slot__why">{model?.why}</span>
-              <span className="ls-slot__cost">
+              <span className={`${HELP} col-span-full row-start-2`}>{model?.why}</span>
+              <span className="text-[13px] tabular-nums">
                 {model?.cost == null ? "" : dollars(model.cost)}
               </span>
               <button
                 type="button"
-                className="ls-slot__del"
+                className="grid cursor-pointer place-items-center rounded-sm [border:0] [background:none] p-[4px] text-[16px] text-ink-60 hover:not-disabled:[background:var(--color-neutral-200)] hover:not-disabled:text-danger disabled:cursor-not-allowed disabled:opacity-30"
                 aria-label={`Remove proof ${i + 1}`}
                 title={
                   proofs.length === 1 ? "Every order needs at least one proof" : "Remove this proof"
@@ -79,20 +83,20 @@ export function ProofsPerOrder({
         })}
       </ul>
       {failed !== null && (
-        <p className="le-error" role="alert">
+        <p className={ERROR} role="alert">
           {`The models couldn't be loaded, so costs and Add proof wait: ${failed}`}
         </p>
       )}
-      <div className="ls-proofs__foot">
+      <div className="flex flex-wrap items-center gap-4 tabular-nums">
         <button
           type="button"
-          className="le-link"
+          className={`${LINK} text-[13px]`}
           disabled={proofs.length >= MAX_PROOFS || models.length === 0}
           onClick={add}
         >
           <PlusIcon weight="bold" aria-hidden="true" /> Add proof
         </button>
-        <span className="le-help">
+        <span className={HELP}>
           {proofs.length} {proofs.length === 1 ? "proof" : "proofs"} to pick from · about{" "}
           {dollars(perOrder)} per order
         </span>

@@ -167,21 +167,15 @@ def _start(
     return run
 
 
-class NoSuchReplyError(MissingError):
-    def __init__(self, receipt: int, message: str) -> None:
-        super().__init__(f"order {receipt} has no reply {message!r} to read")
-
-
 class AlreadyReadError(RefusedError):
     def __init__(self) -> None:
         super().__init__("that reply is already read")
 
 
-class NotThisVocabularyError(RefusedError):
-    def __init__(self, choices: tuple[str, ...], value: str) -> None:
-        super().__init__(
-            f"{value!r} isn't a reading of this message: use one of {', '.join(choices)}"
-        )
+def not_this_vocabulary(choices: tuple[str, ...], value: str) -> RefusedError:
+    return RefusedError(
+        f"{value!r} isn't a reading of this message: use one of {', '.join(choices)}"
+    )
 
 
 def record_reading(  # noqa: PLR0913 -- the reply, its reading and when
@@ -195,10 +189,10 @@ def record_reading(  # noqa: PLR0913 -- the reply, its reading and when
         found = load(workspace, receipt)
         turn = _turn(found, message) if found is not None else None
         if found is None or turn is None:
-            raise NoSuchReplyError(receipt, message)
+            raise MissingError(f"order {receipt} has no reply {message!r} to read")
         vocabulary = VOCABULARIES[turn.vocabulary]
         if value not in vocabulary.values:
-            raise NotThisVocabularyError(vocabulary.values, value)
+            raise not_this_vocabulary(vocabulary.values, value)
         if vocabulary.is_read(found.conversation, message):
             raise AlreadyReadError
         answer = Answer(_covered(vocabulary, found, message), value, note, at)
@@ -227,6 +221,6 @@ def read_as_seller(  # noqa: PLR0913 -- the reply, its reading and when
     *They're happy* / *Not happy* on the latest reply to the check-in."""
     words = VOCABULARIES[vocabulary]
     if value not in words.values:
-        raise NotThisVocabularyError(words.values, value)
+        raise not_this_vocabulary(words.values, value)
     with OrderStore(workspace).lock(receipt):
         words.seller(workspace, receipt, value, message, at)

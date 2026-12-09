@@ -12,8 +12,6 @@ import yaml
 
 from etsy_listings.core.application import template_rename as template_rename_module
 from etsy_listings.core.application.refusals import (
-    TemplateInUseError,
-    TemplateMissingError,
     TemplateNameTakenError,
 )
 from etsy_listings.core.application.template_rename import (
@@ -35,6 +33,7 @@ from etsy_listings.core.engine.plan import build_plan
 from etsy_listings.core.engine.run import preview_listing
 from etsy_listings.core.engine.stages.etsy_media import IMAGE_IDS_KEY, EtsyMediaStage
 from etsy_listings.core.engine.stages.render import RenderStage
+from etsy_listings.core.errors import ConflictError, MissingError
 from etsy_listings.core.workspace.workspace import InvalidNameError, Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
@@ -260,14 +259,14 @@ def test_a_listing_held_by_a_yaml_alias_is_reported(
 
 
 def test_a_missing_template_is_refused(workspace: Workspace, records: BatchRecords) -> None:
-    with pytest.raises(TemplateMissingError):
+    with pytest.raises(MissingError, match="no template"):
         _rename(workspace, records, old="no-such-template")
 
 
 def test_a_running_deploy_refuses_with_nothing_changed(
     workspace: Workspace, records: BatchRecords
 ) -> None:
-    with pytest.raises(TemplateInUseError):
+    with pytest.raises(ConflictError):
         _rename(workspace, records, deploying=True)
     assert workspace.has_template(OLD)
 
@@ -283,7 +282,7 @@ def test_a_file_held_open_refuses_with_nothing_changed(
     monkeypatch.setattr(Path, "rename", held_open)
     monkeypatch.setattr(template_rename_module, "REPLACE_BACKOFF_SECONDS", 0)
 
-    with pytest.raises(TemplateInUseError):
+    with pytest.raises(ConflictError):
         _rename(workspace, records)
     assert listing_file(workspace.root).read_bytes() == before
 

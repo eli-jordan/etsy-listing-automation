@@ -45,14 +45,6 @@ class ReadingBody(BaseModel):
     reading: Reading
 
 
-class AgentReadingBody(BaseModel):
-    message_id: str
-    """The reply the turn named."""
-    reading: Reading
-    note: str = ""
-    """Why, in a few words."""
-
-
 class FollowUpTemplate(BaseModel):
     """One message's packaged default, which its shop-default file starts as."""
 
@@ -147,21 +139,6 @@ def read_as(request: Request, receipt: int, body: ReadingBody) -> OrderPage:
     other closes the order."""
     workspace = app_state.workspace(request)
     readings.read_as_seller(workspace, receipt, "follow_up", body.reading, message=None, at=_now())
-    return order_page(app_state.workspace(request), receipt)
-
-
-@router.post("/{receipt}/agent-reading", responses=refusals(_REFUSED))
-def agent_reading(request: Request, receipt: int, body: AgentReadingBody) -> OrderPage:
-    """A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at
-    ``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070)."""
-    readings.record_reading(
-        app_state.workspace(request),
-        receipt,
-        message=body.message_id,
-        value=body.reading,
-        note=body.note,
-        at=_now(),
-    )
     return order_page(app_state.workspace(request), receipt)
 
 

@@ -26,28 +26,15 @@ MIN_PASSWORD_LENGTH = 12
 """The set-up form's minimum, applied to ``backup init`` too."""
 
 
-class BackupOffError(ConflictError):
-    def __init__(self, settings_file: Path) -> None:
-        super().__init__(
-            f"Backups are off: {settings_file} has no backup: block. Add one naming "
-            "the repository folder (see docs/features/workspace-backup-20261123/spec.md)."
-        )
-
-
-class RepositoryNotEmptyError(ConflictError):
-    """restic would put a repository beside the files already there, and a
-    later restore or copy would treat them as its own."""
+def backup_off(settings_file: Path) -> ConflictError:
+    return ConflictError(
+        f"Backups are off: {settings_file} has no backup: block. Add one naming "
+        "the repository folder (see docs/features/workspace-backup-20261123/spec.md)."
+    )
 
 
 LIVE_WORKSPACE = "That's your live workspace. Choose a new, empty folder."
 """The restore dialog's words (interactions, *Restore*)."""
-
-
-class RestoreRefusedError(ConflictError): ...
-
-
-class PasswordTooShortError(RefusedError):
-    pass
 
 
 class ResticNotInstalledError(UserFacingError):
@@ -96,16 +83,14 @@ def check_new_storage(folder: Path, password: str) -> None:
 
 def refuse_short_password(password: str) -> None:
     if len(password) < MIN_PASSWORD_LENGTH or not password.strip():
-        raise PasswordTooShortError(
+        raise RefusedError(
             f"The backup password must be at least {MIN_PASSWORD_LENGTH} characters."
         )
 
 
 def refuse_full_storage(folder: Path) -> None:
     if holds_files(folder):
-        raise RepositoryNotEmptyError(
-            f"{folder} already holds files. Choose an empty or new folder."
-        )
+        raise ConflictError(f"{folder} already holds files. Choose an empty or new folder.")
 
 
 @dataclass(frozen=True)
@@ -160,19 +145,17 @@ class ConfiguredBackup:
             raise RefusedError(f"{target} is not a full path. Name the folder from its drive.")
         target = target.resolve()
         if target == self.workspace.resolve():
-            raise RestoreRefusedError(LIVE_WORKSPACE)
+            raise ConflictError(LIVE_WORKSPACE)
         if inside(target, self.workspace):
-            raise RestoreRefusedError(
+            raise ConflictError(
                 f"{target} is inside your live workspace. Choose a new, empty folder outside it."
             )
         if inside(target, self.storage):
-            raise RestoreRefusedError(f"{target} is in the backup storage folder. Choose another.")
+            raise ConflictError(f"{target} is in the backup storage folder. Choose another.")
         if any(inside(target, folder) for folder in self._protected(now)):
-            raise RestoreRefusedError(
-                f"{target} is in a backup destination. Choose another folder."
-            )
+            raise ConflictError(f"{target} is in a backup destination. Choose another folder.")
         if holds_files(target):
-            raise RestoreRefusedError(
+            raise ConflictError(
                 f"{target} already holds files. Choose a new, empty folder, or delete what a "
                 "stopped restore left there."
             )
@@ -221,7 +204,7 @@ def configured_backup(
 def backup_settings(workspace: Workspace) -> BackupSettings:
     settings = workspace.capture_settings().backup
     if settings is None:
-        raise BackupOffError(workspace.settings_file())
+        raise backup_off(workspace.settings_file())
     return settings
 
 
@@ -258,7 +241,7 @@ def ensure_workspace_id(workspace: Workspace, snapshots: Sequence[Snapshot] = ()
         current = workspace_settings.read_settings(workspace)
         backup = current.model.backup
         if backup is None:
-            raise BackupOffError(workspace.settings_file())
+            raise backup_off(workspace.settings_file())
         if backup.workspace_id is not None:
             return WorkspaceId(backup.workspace_id)
         try:

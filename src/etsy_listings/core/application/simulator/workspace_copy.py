@@ -37,10 +37,6 @@ DROPPED_SECRETS: Final = frozenset({"ETSY_LISTINGS_BACKUP_PASSWORD"})
 SUFFIX: Final = "-sim"
 
 
-class SimulatorWorkspaceError(RefusedError):
-    pass
-
-
 class CopyRecord(BaseModel):
     copied_from: str
     copied_at: datetime
@@ -75,20 +71,20 @@ def prepare(live: Path, copy: Path, *, reset: bool, now: datetime) -> Prepared:
     is never deleted or written to."""
     live, copy = live.resolve(), copy.resolve()
     if copy == live or copy.is_relative_to(live) or live.is_relative_to(copy):
-        raise SimulatorWorkspaceError(
+        raise RefusedError(
             f"the simulator's workspace {copy} must be outside the live workspace {live}"
         )
     if copy.exists():
         record = read_record(copy)
         if record is None:
-            raise SimulatorWorkspaceError(
+            raise RefusedError(
                 f"{copy} exists but is not a simulator workspace; choose another --workspace"
             )
         if not reset:
             return Prepared(copy, record, copied=False)
         remove_tree(copy)
     if not (live / layout.SHOP_FILE).is_file():
-        raise SimulatorWorkspaceError(f"{live} is not a workspace: it has no {layout.SHOP_FILE}")
+        raise RefusedError(f"{live} is not a workspace: it has no {layout.SHOP_FILE}")
     shutil.copytree(live, copy, ignore=_top_level(live))
     _copy_kept_records(live, copy)
     _drop_backups(copy / layout.SETTINGS_FILE)

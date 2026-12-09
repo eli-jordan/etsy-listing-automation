@@ -22,7 +22,7 @@ from etsy_listings.core.application.preparation.draft_rules import (
     prepared_renderer,
 )
 from etsy_listings.core.application.preparation.previews import editor_preview
-from etsy_listings.core.application.refusals import TemplatePhotoMissingError
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.preparation.artifacts import ArtifactError, Artifacts, PreparationInputs
 from etsy_listings.core.preparation.position_fits import (
     FitRequest,
@@ -389,7 +389,7 @@ def _prepared_preview(
         depicted = colour if isinstance(requested, ColourMatrixTemplate) else None
         path = workspace.scene_photo(name, depicted).path
         if not path.is_file():
-            raise TemplatePhotoMissingError("Selected target photo is missing")
+            raise MissingError("Selected target photo is missing")
         sources = _layer_sources(requested, depicted, design)
         appearance = renderer.config.appearance
         cache = SceneCache(workspace)
