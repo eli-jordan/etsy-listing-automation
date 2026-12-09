@@ -1,32 +1,14 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import { fakeApi, type Taken } from "../test/api";
 import { must } from "../test/helpers";
+import { prepareTemplate } from "./preparation";
 
-/** The generated client's requests, answered with real `Response`s (see
- * calibrator.test.ts for why `fetch` and `Request` are stubbed). */
-const sent: Request[] = [];
-
+/** Every request answered with `body` as it is. */
 function answering(status: number, body: string | null) {
-  sent.length = 0;
-  vi.stubGlobal(
-    "Request",
-    class extends Request {
-      constructor(input: RequestInfo | URL, init?: RequestInit) {
-        super(typeof input === "string" ? new URL(input, "http://ui.test") : input, init);
-      }
-    },
+  return fakeApi().otherwise(
+    () => new Response(body, { status, headers: { "Content-Type": "application/json" } }),
   );
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (request: Request) => {
-      sent.push(request);
-      return new Response(body, { status, headers: { "Content-Type": "application/json" } });
-    }),
-  );
-  vi.resetModules();
-  return import("./preparation");
 }
-
-afterEach(() => vi.unstubAllGlobals());
 
 const request = {
   template: "tee",
@@ -36,11 +18,13 @@ const request = {
   reset_masks_for_photo: false,
 } as const;
 
-async function expectPosted() {
-  expect(sent).toHaveLength(1);
-  const posted = must(sent[0]);
-  expect([posted.method, new URL(posted.url).pathname]).toEqual(["POST", "/api/preparation/jobs"]);
-  expect(await posted.json()).toEqual(request);
+function expectPosted(taken: Taken[]) {
+  expect(taken).toHaveLength(1);
+  expect(must(taken[0])).toMatchObject({
+    method: "POST",
+    path: "/api/preparation/jobs",
+    body: request,
+  });
 }
 
 describe("prepareTemplate", () => {
@@ -57,10 +41,10 @@ describe("prepareTemplate", () => {
       expected: "Calibration changed; reload before preparing",
     },
   ])("preserves the server refusal: $expected", async ({ detail, expected }) => {
-    const { prepareTemplate } = await answering(409, JSON.stringify({ detail }));
+    const { taken } = answering(409, JSON.stringify({ detail }));
 
     await expect(prepareTemplate(request)).rejects.toThrow(expected);
-    await expectPosted();
+    expectPosted(taken);
   });
 
   it.each([
@@ -68,11 +52,11 @@ describe("prepareTemplate", () => {
     JSON.stringify({ detail: [{ msg: "invalid" }] }),
     JSON.stringify({ detail: { message: 5 } }),
   ])("handles an unrecognized error body: %s", async (body) => {
-    const { prepareTemplate } = await answering(409, body);
+    const { taken } = answering(409, body);
 
     await expect(prepareTemplate(request)).rejects.toThrow(
       "Preparation could not start. Try again.",
     );
-    await expectPosted();
+    expectPosted(taken);
   });
 });

@@ -12,7 +12,7 @@ function message(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-/** One order page, kept current by the order's event stream, which reopens after it drops
+/** One order page, custom or regular, kept current by the order's event stream, which reopens after it drops
  * (the server restarted, the laptop slept), and by a reload whenever the window regains focus.
  * Every load is numbered so a slow answer never replaces a newer one. Mount one per receipt
  * (`key`). */
@@ -31,6 +31,13 @@ export function useOrderPage(receipt: number) {
   }, []);
 
   const reload = useCallback(() => show(getOrder(receipt)), [receipt, show]);
+
+  /** Shows the page an action answered with, numbered when it arrives so a refresh already on
+   * its way can't put the old status back. */
+  const shown = useCallback((next: OrderPage) => {
+    latest.current += 1;
+    setPage(next);
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -54,8 +61,8 @@ export function useOrderPage(receipt: number) {
       if (!live) return;
       retry = setTimeout(() => {
         reload().then(
-          // The server ends a closed or cancelled order's stream: nothing more will happen.
-          (loaded) => !STREAM_ENDS.has(loaded.order.status) && follow(loaded.timeline.length),
+          // The server ends the stream once nothing more will happen to the order.
+          (loaded) => !loaded.ended && follow(loaded.timeline.length),
           () => reopen(),
         );
       }, STREAM_RETRY_MS);
@@ -76,8 +83,7 @@ export function useOrderPage(receipt: number) {
 
   /** An order-page action: shows the page it answers, or why the order refused it, and then
    * reloads, since a refusal means the page was out of date. The promise gives a dialog the
-   * refusal to show too: empty once the order took it. Its page is numbered when it arrives,
-   * so a refresh already on its way can't put the old status back. */
+   * refusal to show too: empty once the order took it. */
   const act = useCallback(
     (action: () => Promise<OrderActionResult>): Promise<string> => {
       setRefusal("");
@@ -90,21 +96,19 @@ export function useOrderPage(receipt: number) {
         (answer) => {
           if (answer.kind === "refused") return refused(answer.message);
           announceOrdersChanged();
-          latest.current += 1;
-          setPage(answer.page);
+          shown(answer.page);
           return "";
         },
         (failure: unknown) => refused(message(failure, "The order did not take that.")),
       );
     },
-    [reload],
+    [reload, shown],
   );
 
-  return { page, error, refusal, act, reload };
+  return { page, error, refusal, act, shown, reload };
 }
 
 const STREAM_RETRY_MS = 3000;
-const STREAM_ENDS: ReadonlySet<string> = new Set(["closed", "cancelled"]);
 
 export type OrderActions = ReturnType<typeof useOrderPage>["act"];
 

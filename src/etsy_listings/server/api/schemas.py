@@ -30,15 +30,18 @@ from etsy_listings.core.application.deploy.events import (
 )
 from etsy_listings.core.application.orders.buyer_replies import CapturedMessage
 from etsy_listings.core.application.preparation.models import Action, Phase
+from etsy_listings.core.application.preparation_views import PlacementState
 from etsy_listings.core.application.receipts.panel import PanelMessage, PanelReply, PanelState
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.backup.destinations import CopyOutcome
-from etsy_listings.core.batches import AiState
+from etsy_listings.core.batches import BatchRow
+from etsy_listings.core.batches.staging import RowReview
 from etsy_listings.core.config.custom_designs import (
     CustomDesignsSettings,
     DesignBudgetSettings,
 )
 from etsy_listings.core.config.custom_listing import ListingKind
+from etsy_listings.core.config.defaults import EtsyListingDefaults, EtsyReturnPolicyDefaults
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
@@ -56,6 +59,7 @@ from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
 from etsy_listings.core.orders.presentation import Group
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
+from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 
 
@@ -155,20 +159,6 @@ class PositionedListingResponse(ApiModel):
 
     listing: str
     placements: list[str]
-
-
-class ColourReportRow(ApiModel):
-    """What one photo in a candidate ``colour-matrix`` set will be taken as.
-
-    Reporting only: the filename is the source of truth, so nothing here
-    changes a name.
-    """
-
-    filename: str
-    colour: str
-    clean: bool
-    """False when the filename is not already the slug: ``Heather Grey.png``
-    yields ``heather-grey``."""
 
 
 class ColourMatrixPreviewRequest(ApiModel):
@@ -551,28 +541,6 @@ class CreateListingTemplateRequest(ApiModel):
         return self
 
 
-class StagingRowDetail(ApiModel):
-    """One unique design on the staging page."""
-
-    id: str
-    sources: list[str]
-    """Every uploaded file with these bytes; more than one is a merge."""
-    name: str
-    typed: bool
-    state: Literal["ready", "name", "invalid"]
-    """``ready`` will be created; ``name`` blocks Create until fixed;
-    ``invalid`` will not be created and blocks nothing."""
-    message: str | None
-    note: str | None
-    suggestion: str | None
-    reuse: str | None
-    """The ``designs/`` stem with this row's exact bytes, which its listing
-    will name instead of writing its own."""
-    in_batch: str | None = None
-    """For an add: the batch's listing already made from these bytes. The row
-    is ``invalid``, and Create is refused until it is removed."""
-
-
 class StagingDetail(ApiModel):
     id: str
     listing_template: str
@@ -580,7 +548,7 @@ class StagingDetail(ApiModel):
     template_saved_at: datetime
     """When the frozen listing template was last saved."""
     expires_at: datetime
-    rows: list[StagingRowDetail]
+    rows: list[RowReview]
     ignored: list[str]
     """A ZIP's files that are not PNGs, by their path in it."""
     ai_blocked: AiReadinessBlock | None = None
@@ -608,19 +576,17 @@ class StagingPatch(ApiModel):
     remove: list[str] = []
 
 
-class BatchRowDetail(ApiModel):
-    id: str
-    sources: list[str]
-    name: str
-    """The name actually created, which confirm may have suffixed."""
-    design: str
-    creation: Literal["pending", "created", "failed"]
-    error: str | None
-    ai: AiState | None = None
-    """The row's AI work; ``None`` until its listing exists."""
-    ai_steps: list[WorkflowStep] = []
+class BatchRowDetail(BatchRow):
+    """A batch row as the Batches page shows it: the stored row less its bookkeeping, and
+    what the queue and the listing say about it now."""
+
+    model_config = WIRE
+
+    sha256: str = Field(exclude=True)
+    base: str = Field(exclude=True)
+    claimed: bool = Field(default=False, exclude=True)
+    ai_steps: list[WorkflowStep] = Field(default_factory=list)  # type: ignore[assignment]  # -- the stored row keeps loose steps; the wire narrows them
     """The live run's nodes while running, else the last run's as it ended."""
-    ai_error: str | None = None
     queue_position: int | None = None
     """1 for the next row to start, across every batch; ``None`` unless
     queued."""
@@ -630,14 +596,10 @@ class BatchRowDetail(ApiModel):
     proposal: Literal["ready", "stale", "resolved"] | None = None
     """The listing's cached proposal: sections waiting and current,
     waiting but out of date, or every section dealt with."""
-    stale_reasons: list[str] = []
-    reviewed: bool = False
-    """The seller's own judgement."""
+    stale_reasons: list[str] = Field(default_factory=list)
     reviewable: bool = False
     """Whether Mark reviewed is offered: not on a queued, drafting, deleted
     or never-created row."""
-    deleted: bool = False
-    """The listing was deleted; the row stays, struck through."""
     deployable: bool = False
     """Whether Deploy reviewed takes this row: reviewed, with changes its
     last apply did not deploy."""
@@ -907,13 +869,6 @@ class MapReadinessResponse(ApiModel):
     can_render: bool
 
 
-class PreparationPlacementResponse(ApiModel):
-    placement_id: str | None
-    mask_available: bool
-    mask_reason: str | None
-    undo_count: int
-
-
 class PreparationJobResponse(ApiModel):
     config_revision: str
     id: str
@@ -938,7 +893,7 @@ class PreparationResponse(ApiModel):
     config_revision: str
     main_photo: str
     maps: MapReadinessResponse
-    placements: list[PreparationPlacementResponse]
+    placements: list[PlacementState]
     active_job: PreparationJobResponse | None
     latest_job: PreparationJobResponse | None
     renderer_settings: dict[str, Any]
@@ -987,27 +942,9 @@ class PreparationResyncResponse(ApiModel):
     resync: Literal[True] = True
 
 
-class ReturnPolicyTermsBody(ApiModel):
-    """``etsy.listing_defaults.return_policy``: a policy by its terms."""
-
-    accepts_returns: bool
-    accepts_exchanges: bool
-    within_days: int | None = None
-
-
 class CurrencyOption(ApiModel):
     code: str
     name: str
-
-
-class ShopListingDefaults(ApiModel):
-    who_made: str
-    when_made: str
-    is_supply: bool
-    production_partner: str | None
-    shipping_profile: str | None
-    return_policy: ReturnPolicyTermsBody | None
-    renewal: str
 
 
 class ShopSettingsResponse(ApiModel):
@@ -1016,7 +953,7 @@ class ShopSettingsResponse(ApiModel):
     currency: str
     supported_currencies: list[CurrencyOption]
     """Etsy Payments' currencies, in the order the page offers them."""
-    listing_defaults: ShopListingDefaults
+    listing_defaults: EtsyListingDefaults
     preferred_print_provider: str | None
 
 
@@ -1033,7 +970,7 @@ class ShopChanges(ApiModel):
     is_supply: bool | None = None
     production_partner: str | None = None
     shipping_profile: str | None = None
-    return_policy: ReturnPolicyTermsBody | None = None
+    return_policy: EtsyReturnPolicyDefaults | None = None
     renewal: str | None = None
     preferred_print_provider: str | None = None
 
@@ -1190,52 +1127,6 @@ class TemplatePositionImpactResponse(ApiModel):
     templates_needing_inference: list[str]
     """Marigold templates whose preparation evidence would need model inference
     to cover the wider limits."""
-
-
-class ConnectionRowBody(ApiModel):
-    state: Literal["connected", "not_connected", "lookup_failed"]
-    shop_name: str | None
-    shop_id: int | None
-    commands: list[str]
-    """What to run in a terminal, in order, when ``not_connected``."""
-    problem: str | None
-    signed_in_user_id: int | None
-    sales_channel: str | None
-    shop_currency: str | None
-    """The live Etsy shop's own currency, when a lookup read it."""
-    sign_in_ends_at: datetime | None
-    """Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it."""
-    sign_in_ending_in_days: int | None
-    """Etsy only, within two weeks of that end: the days left, for the warning."""
-
-
-class ShopConnectionsResponse(ApiModel):
-    etsy: ConnectionRowBody
-    printify: ConnectionRowBody
-
-
-class ReturnPolicyChoiceBody(ApiModel):
-    terms: ReturnPolicyTermsBody
-    label: str
-
-
-class EtsyLookupsBody(ApiModel):
-    available: bool
-    problem: str | None
-    production_partners: list[str]
-    shipping_profiles: list[str]
-    return_policies: list[ReturnPolicyChoiceBody]
-
-
-class PrintifyLookupsBody(ApiModel):
-    available: bool
-    problem: str | None
-    print_providers: list[str]
-
-
-class ShopLookupsResponse(ApiModel):
-    etsy: EtsyLookupsBody
-    printify: PrintifyLookupsBody
 
 
 class BackupSetUpRequest(ApiModel):

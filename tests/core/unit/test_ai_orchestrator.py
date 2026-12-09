@@ -11,6 +11,7 @@ for this seam.
 
 from __future__ import annotations
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -64,8 +65,6 @@ def _seo_task() -> ProviderTask:
 
 
 def _valid_payload() -> str:
-    import json
-
     return json.dumps(
         {
             "titles": ["a" * 10, "b" * 10, "c" * 10],
@@ -110,8 +109,6 @@ def test_unavailable_first_provider_falls_through_to_the_second() -> None:
 
 
 def _raise_unavailable(provider: str):
-    from etsy_listings.core.ai.errors import ProviderUnavailableError
-
     def _generate(request, deadline, *, repair=None, cancel_event=None):
         raise ProviderUnavailableError(provider, "not authenticated")
 
@@ -264,8 +261,6 @@ def test_valid_json_that_is_not_an_object_is_treated_as_malformed() -> None:
 
 
 def test_provider_becoming_unavailable_during_repair_surfaces_as_try_again() -> None:
-    from etsy_listings.core.ai.errors import ProviderUnavailableError
-
     codex = FakeAiProvider(name="codex", responses=["not json"])
     calls = {"count": 0}
     original_generate = codex.generate

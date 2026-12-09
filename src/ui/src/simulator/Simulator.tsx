@@ -1,28 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
+import { useResource } from "../hooks/useResource";
 import { getOverview, type Overview } from "./api";
 import { CHECKED_EVENT, CHECK_NOW_EVENT, type Toast } from "./events";
 import { ConversationPage } from "./ConversationPage";
 import { InboxPage } from "./InboxPage";
-import { onLink, pageFor, useLocation, usePolling, type Page } from "./navigation";
+import { onLink, pageFor, useLocation, type Page } from "./navigation";
 import { OrderPage } from "./OrderPage";
 import { PurchasePage } from "./PurchasePage";
 
 export function Simulator() {
   const url = useLocation();
   const page = pageFor(url);
-  const [overview, setOverview] = useState<Overview | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [offline, setOffline] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      setOverview(await getOverview());
-      setOffline(null);
-    } catch (error) {
-      setOffline(error instanceof Error ? error.message : String(error));
-    }
-  }, []);
-  usePolling(refresh, 2000, []);
+  const {
+    data: overview = null,
+    error: offline,
+    reload: refresh,
+  } = useResource(getOverview, { poll: 2000 });
 
   const say = useCallback((next: Toast) => setToast(next), []);
   useEffect(() => {
@@ -52,7 +47,7 @@ export function Simulator() {
       <div className="sim-bar">
         <span className="sim-bar__badge">Test simulator</span>
         <span className="sim-bar__info" title={overview?.workspace}>
-          {offline ?? (
+          {offline || (
             <>
               Test app{" "}
               <a href="/orders" target="_blank" rel="noreferrer">

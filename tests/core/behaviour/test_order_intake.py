@@ -399,33 +399,6 @@ def test_each_run_asks_only_for_receipts_changed_since_the_last_with_an_hour_s_o
     ]
 
 
-def test_the_first_run_starts_from_the_earlier_of_the_two_old_watermarks_then_removes_them(
-    workspace: Workspace,
-) -> None:
-    """ADR-0070: the custom intake and the follow-ups sync each kept a watermark; the one intake
-    reads from the earlier, so neither misses a receipt, and keeps its own from then on."""
-    custom_read = NOW - timedelta(hours=3)
-    follow_ups_read = NOW - timedelta(hours=5)
-    state = workspace.root / ".state"
-    state.mkdir(exist_ok=True)
-    (state / "etsy-receipts.json").write_bytes(
-        json.dumps({"read_at": int(custom_read.timestamp())}).encode()
-    )
-    (state / "follow-ups-sync.json").write_bytes(
-        json.dumps({"read_at": follow_ups_read.isoformat(), "listing_images": {}}).encode()
-    )
-    etsy = Asked()
-
-    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW)
-    take_in_receipts(workspace, etsy, fetch_photo=Photos(), now=lambda: NOW + timedelta(hours=1))
-
-    assert etsy.since == [
-        int((follow_ups_read - timedelta(hours=1)).timestamp()),
-        int((NOW - timedelta(hours=1)).timestamp()),
-    ]
-    assert not (state / "etsy-receipts.json").exists()
-
-
 def test_a_receipt_whose_photo_failed_is_read_again_next_run_and_the_rest_go_ahead(
     workspace: Workspace,
 ) -> None:

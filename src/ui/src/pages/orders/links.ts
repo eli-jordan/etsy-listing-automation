@@ -1,8 +1,8 @@
 import { currentEtsyUrl } from "../../api/appConfig";
 import type { FollowUpKind } from "../../api/followUps";
-import type { NextAction, OrderPage } from "../../api/orders";
+import type { NextAction, CustomOrderPage } from "../../api/orders";
 
-type Parcel = OrderPage["order"]["parcels"][number];
+type Parcel = CustomOrderPage["custom"]["order"]["parcels"][number];
 
 type MessageKind = NonNullable<NextAction["message"]> | FollowUpKind;
 

@@ -4,12 +4,22 @@ kilobytes, and design PNGs that differ by content (batch plan PR 2)."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
 
+import pytest
 from PIL import Image
 
-from etsy_listings.core.batches import Upload
+from etsy_listings.core.batches import (
+    StagingRefusedError,
+    StagingSession,
+    StagingStore,
+    Upload,
+    review,
+    stage_pngs,
+)
 from etsy_listings.core.listing_templates import from_listing, save
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
@@ -58,3 +68,43 @@ def a_listing_template(workspace: Workspace, name: str = LISTING_TEMPLATE) -> st
         facts=WorkspaceFacts.gather(workspace),
     )
     return name
+
+
+STAGED_AT = datetime(2026, 9, 27, 11, 42, tzinfo=UTC)
+
+
+@dataclass(frozen=True)
+class Staging:
+    """A workspace with :func:`a_listing_template` saved, and its staging store."""
+
+    workspace: Workspace
+    store: StagingStore
+
+    @classmethod
+    def ready(cls, root: Path) -> Staging:
+        workspace = Workspace.discover(root_override=root)
+        a_listing_template(workspace)
+        return cls(workspace, StagingStore(workspace))
+
+    def stage(self, *files: tuple[str, bytes]) -> StagingSession:
+        return stage_pngs(self.store, LISTING_TEMPLATE, uploads(*files), now=STAGED_AT)
+
+    def left(self) -> list[Path]:
+        """Everything under the staging cache."""
+        directory = self.workspace.cache("staging")
+        return sorted(directory.rglob("*")) if directory.is_dir() else []
+
+    def refused(self, *files: tuple[str, bytes] | bytes) -> StagingRefusedError:
+        """Staging ``files`` (a bare archive is ``kittl-export.zip``) is refused
+        and leaves nothing on disk."""
+        named = [("kittl-export.zip", file) if isinstance(file, bytes) else file for file in files]
+        with pytest.raises(StagingRefusedError) as refused:
+            self.stage(*named)
+        assert self.left() == []
+        return refused.value
+
+    def rows(self, session_id: str) -> dict[str, dict]:
+        """The session's review rows by first source."""
+        session = self.store.load(session_id)
+        assert session is not None
+        return {row.sources[0]: row.__dict__ for row in review(self.workspace, session).rows}

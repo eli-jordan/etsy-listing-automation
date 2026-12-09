@@ -84,16 +84,25 @@ def _ctx(root: Path, catalog: FakeCatalogClient, printify: FakePrintifyClient) -
     return a_context(root, catalog=catalog, printify=printify)
 
 
+@pytest.fixture
+def ctx(root: Path, catalog: FakeCatalogClient, printify: FakePrintifyClient) -> RunContext:
+    return _ctx(root, catalog, printify)
+
+
+@pytest.fixture
+def lock(ctx: RunContext) -> Lockfile:
+    """The lockfile after a first apply has created the product."""
+    return _apply(ctx, a_lock())
+
+
 def _plan(ctx: RunContext, lock: Lockfile) -> PlannedRun:
     return build_plan(ctx, LISTING, lock, [STAGE])
 
 
-def test_unresolvable_artwork_is_a_blocked_product_plan(
-    root: Path, catalog: FakeCatalogClient, printify: FakePrintifyClient
-) -> None:
+def test_unresolvable_artwork_is_a_blocked_product_plan(root: Path, ctx) -> None:
     # ADR-0053: ivory is a light shirt and the pair has no file for it.
     edit_listing(root, design={"on-light": None, "on-dark": "designs/take-a-hike.png"})
-    planned = _plan(_ctx(root, catalog, printify), a_lock())
+    planned = _plan(ctx, a_lock())
     assert planned.plan.stage_plans[0].blocked
 
 
@@ -108,8 +117,8 @@ def _apply(ctx: RunContext, lock: Lockfile) -> Lockfile:
 # ------------------------------------------------------------------ creating
 
 
-def test_the_first_plan_says_it_will_create_a_product(root, catalog, printify) -> None:
-    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
+def test_the_first_plan_says_it_will_create_a_product(ctx) -> None:
+    stage_plan = _stage_plan(ctx, a_lock())
 
     assert stage_plan.will_run
     assert "create" in (stage_plan.reason or "").lower()
@@ -124,14 +133,13 @@ def test_a_first_plan_needs_no_printify_client(root, catalog) -> None:
 
 @pytest.mark.parametrize("already_created", [False, True])
 def test_a_catalog_brand_rename_keeps_the_same_garment_and_product_plan(
-    root: Path,
     catalog: FakeCatalogClient,
     printify: FakePrintifyClient,
     monkeypatch: pytest.MonkeyPatch,
+    ctx,
     *,
     already_created: bool,
 ) -> None:
-    ctx = _ctx(root, catalog, printify)
     lock = _apply(ctx, a_lock()) if already_created else a_lock()
     renamed = [
         blueprint.model_copy(update={"brand": "Comfort Colors® Print on Demand"})
@@ -146,19 +154,17 @@ def test_a_catalog_brand_rename_keeps_the_same_garment_and_product_plan(
     assert len(printify.created) == int(already_created)
 
 
-def test_planning_touches_no_remote_state(root, catalog, printify) -> None:
+def test_planning_touches_no_remote_state(printify, ctx) -> None:
     """`plan` is read-only, and with no product id there is nothing even to
     read -- so it must not ask, or a fresh workspace needs a token to run a
     command that changes nothing."""
-    _plan(_ctx(root, catalog, printify), a_lock())
+    _plan(ctx, a_lock())
 
     assert printify.created == []
     assert printify.products == {}
 
 
-def test_apply_creates_the_product_with_the_whole_matrix(root, catalog, printify) -> None:
-    lock = _apply(_ctx(root, catalog, printify), a_lock())
-
+def test_apply_creates_the_product_with_the_whole_matrix(printify, ctx, lock) -> None:
     assert len(printify.created) == 1
     spec = printify.created[0]
     assert len(spec.variants) == len(COLOURS) * len(SIZES)
@@ -178,7 +184,7 @@ computed from it -- a helper that multiplied by 100 the way the code does would
 agree with a broken conversion."""
 
 
-def test_prices_reach_printify_as_minor_units_of_the_shop_currency(root, catalog, printify) -> None:
+def test_prices_reach_printify_as_minor_units_of_the_shop_currency(printify, ctx) -> None:
     """ADR-0019, ADR-0020: NOK goes to Printify verbatim. `349 NOK` is `34900`, not a
     converted USD figure -- no rate reaches `apply`, and none reaches a hash.
 
@@ -187,7 +193,7 @@ def test_prices_reach_printify_as_minor_units_of_the_shop_currency(root, catalog
     and every size shares a price with at least one other, so a membership test
     cannot see it: the whole matrix could be priced at 349 and still pass.
     """
-    _apply(_ctx(root, catalog, printify), a_lock())
+    _apply(ctx, a_lock())
 
     by_id = {variant.id: variant.options for variant in variants().variants}
     priced = {
@@ -203,10 +209,10 @@ def test_prices_reach_printify_as_minor_units_of_the_shop_currency(root, catalog
 # ------------------------------------------------------------------ snapshot
 
 
-def test_the_snapshot_names_every_desired_variant(root, catalog, printify) -> None:
+def test_the_snapshot_names_every_desired_variant(ctx) -> None:
     """ADR-0038: the before/after review needs the whole matrix, colour and size
     named, not the raw variant ids `apply` sends."""
-    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
+    stage_plan = _stage_plan(ctx, a_lock())
 
     snapshot = stage_plan.snapshot
     assert snapshot is not None
@@ -216,12 +222,7 @@ def test_the_snapshot_names_every_desired_variant(root, catalog, printify) -> No
     assert str(row.price) == "349 NOK"
 
 
-def test_the_snapshot_names_every_live_variant_once_the_product_exists(
-    root, catalog, printify
-) -> None:
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
-
+def test_the_snapshot_names_every_live_variant_once_the_product_exists(ctx, lock) -> None:
     stage_plan = _stage_plan(ctx, lock)
 
     snapshot = stage_plan.snapshot
@@ -231,14 +232,10 @@ def test_the_snapshot_names_every_live_variant_once_the_product_exists(
     assert str(row.price) == "349 NOK"
 
 
-def test_the_snapshot_skips_a_live_variant_the_current_resolution_dropped(
-    root, catalog, printify
-) -> None:
+def test_the_snapshot_skips_a_live_variant_the_current_resolution_dropped(root, ctx, lock) -> None:
     """A garment change is blocked, but dropping a *colour* is not
     -- so a live variant the current resolution no longer names is real, and
     the only thing to do with it is leave it off rather than guess a name."""
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
 
     edit_listing(
         root,
@@ -264,27 +261,25 @@ def test_a_blocked_stage_has_no_snapshot(workspace_root: Path, catalog, printify
     assert stage_plan.snapshot is None
 
 
-def test_the_design_is_uploaded_once_and_placed_centred(root, catalog, printify) -> None:
-    _apply(_ctx(root, catalog, printify), a_lock())
+def test_the_design_is_uploaded_once_and_placed_centred(printify, ctx) -> None:
+    _apply(ctx, a_lock())
 
     assert len(printify.uploads) == 1
     placed = printify.created[0].print_areas[0].placeholders[0].images[0]
     assert (placed.x, placed.y, placed.scale, placed.angle) == (0.5, 0.5, 1.0, 0)
 
 
-def test_the_print_area_uses_the_profiles_placeholder(root, catalog, printify) -> None:
-    _apply(_ctx(root, catalog, printify), a_lock())
+def test_the_print_area_uses_the_profiles_placeholder(printify, ctx) -> None:
+    _apply(ctx, a_lock())
 
     assert printify.created[0].print_areas[0].placeholders[0].position == "front"
 
 
 def test_the_upload_id_is_remembered_so_a_re_run_does_not_ship_it_again(
-    root, catalog, printify
+    root, printify, ctx, lock
 ) -> None:
     """Uploads are content-addressed, so re-uploading is safe -- and wasteful,
     since it still ships the megabytes."""
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
 
     assert lock.remote["printify_upload_ids"]
 
@@ -298,28 +293,21 @@ def test_the_upload_id_is_remembered_so_a_re_run_does_not_ship_it_again(
 # ------------------------------------------------------------- idempotency
 
 
-def test_a_second_plan_reports_no_changes(root, catalog, printify) -> None:
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
-
+def test_a_second_plan_reports_no_changes(ctx, lock) -> None:
     stage_plan = _stage_plan(ctx, lock)
 
     assert not stage_plan.will_run
     assert stage_plan.changes == ()
 
 
-def test_a_second_apply_writes_nothing(root, catalog, printify) -> None:
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
-
+def test_a_second_apply_writes_nothing(printify, ctx, lock) -> None:
     _apply(ctx, lock)
 
     assert len(printify.created) == 1
     assert printify.updated == []
 
 
-def test_the_product_id_never_reaches_the_hash(root, catalog, printify) -> None:
-    ctx = _ctx(root, catalog, printify)
+def test_the_product_id_never_reaches_the_hash(ctx) -> None:
     first = _apply(ctx, a_lock())
     second = _apply(ctx, first)
 
@@ -329,10 +317,7 @@ def test_the_product_id_never_reaches_the_hash(root, catalog, printify) -> None:
 # ----------------------------------------------------------------- updating
 
 
-def test_a_price_change_is_reported_and_applied(root, catalog, printify) -> None:
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
-
+def test_a_price_change_is_reported_and_applied(root, printify, ctx, lock) -> None:
     edit_listing(root, prices={**dict.fromkeys(SIZES, "349 NOK"), "S": "399 NOK"})
     planned = _plan(ctx, lock)
 
@@ -342,11 +327,9 @@ def test_a_price_change_is_reported_and_applied(root, catalog, printify) -> None
     assert 39900 in printify.updated[0].variants.values()
 
 
-def test_dropping_a_colour_disables_its_variants_explicitly(root, catalog, printify) -> None:
+def test_dropping_a_colour_disables_its_variants_explicitly(root, printify, ctx, lock) -> None:
     """Omission means "no opinion" to Printify, not "off". A dropped colour
     that is merely left out of the payload keeps selling."""
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
 
     edit_listing(
         root,
@@ -361,7 +344,7 @@ def test_dropping_a_colour_disables_its_variants_explicitly(root, catalog, print
     assert not (moss_ids & still_enabled)
 
 
-def test_an_update_reads_the_product_before_writing_it(root, catalog, printify) -> None:
+def test_an_update_reads_the_product_before_writing_it(root, printify, ctx, lock) -> None:
     """The coverage rule makes the read mandatory: an update must retire every
     variant the product has *now*, which only a fresh read knows.
 
@@ -369,8 +352,6 @@ def test_an_update_reads_the_product_before_writing_it(root, catalog, printify) 
     hand after a run has already read the product. A stage that reused that
     earlier read, or its own create response, would send an update that never
     mentions the hand-enabled variant, and it would keep selling."""
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
     lock = _apply(ctx, lock)  # a no-op run that has read the product once already
     live = printify.products["fake-product-1"]
     printify.products["fake-product-1"] = live.model_copy(
@@ -419,32 +400,41 @@ def test_a_full_resolution_design_is_uploaded_and_created(workspace_root: Path, 
 # --------------------------------------------------------------- the gates
 
 
-def test_an_unpriced_listing_blocks_the_stage(root, catalog, printify) -> None:
-    """ADR-0043 moved the price-source refusal out of `Listing`, so an unpriced
-    listing is now a file on disk -- and this is where it has to stop.
+def _missing_ref(root: Path) -> None:
+    edit_listing(
+        root,
+        etsy={
+            "title": "Take A Hike Tee",
+            "description": {"lead": "A retro sunset.", "ref": "common-copy/missing.md"},
+        },
+    )
 
-    Without the gate it would reach `resolved_price`, which raises `KeyError`
-    rather than refusing. A `KeyError` is not a `UserFacingError`, so one
-    unpriced listing would end a whole `--all` batch.
-    """
-    edit_listing(root, prices={}, pricing_plan=None)
 
-    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
+@pytest.mark.parametrize(
+    ("arrange", "said"),
+    [
+        # ADR-0043 moved the price-source refusal out of `Listing`, so an unpriced
+        # listing is now a file on disk -- and this is where it has to stop. Without
+        # the gate it would reach `resolved_price`, which raises `KeyError` rather
+        # than refusing. A `KeyError` is not a `UserFacingError`, so one unpriced
+        # listing would end a whole `--all` batch.
+        (lambda root: edit_listing(root, prices={}, pricing_plan=None), "pricing plan"),
+        (lambda root: set_copy(root, title="", description="A retro sunset."), "empty"),
+        (_missing_ref, "common-copy/missing.md"),
+        (lambda root: write_design(root, TOO_SMALL), "too small"),
+    ],
+    ids=["unpriced", "empty-title", "missing-common-copy", "undersized-design"],
+)
+def test_a_gate_blocks_the_stage(root: Path, ctx: RunContext, arrange, said: str) -> None:
+    arrange(root)
+
+    stage_plan = _stage_plan(ctx, a_lock())
 
     assert stage_plan.will_run is False
-    assert "pricing plan" in (stage_plan.blocked or "")
+    assert said in (stage_plan.blocked or "")
 
 
-def test_an_empty_title_blocks_the_stage(root, catalog, printify) -> None:
-    set_copy(root, title="", description="A retro sunset.")
-
-    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
-
-    assert stage_plan.will_run is False
-    assert "empty" in (stage_plan.blocked or "")
-
-
-def test_a_common_copy_ref_composes_into_the_product_description(root, catalog, printify) -> None:
+def test_a_common_copy_ref_composes_into_the_product_description(root, printify, ctx) -> None:
     """The product carries the listing's own composed description;
     it must be exactly what `Workspace.compose_description` produces, not the
     raw lead alone."""
@@ -463,42 +453,16 @@ def test_a_common_copy_ref_composes_into_the_product_description(root, catalog, 
         },
     )
 
-    lock = _apply(_ctx(root, catalog, printify), a_lock())
+    lock = _apply(ctx, a_lock())
 
     spec = printify.created[0]
     assert spec.description == "A retro sunset.\n\nPrinted to order on a heavyweight shirt."
     assert lock.remote["printify_product_id"] == "fake-product-1"
 
 
-def test_a_missing_common_copy_ref_blocks_the_stage(root, catalog, printify) -> None:
-    edit_listing(
-        root,
-        etsy={
-            "title": "Take A Hike Tee",
-            "description": {"lead": "A retro sunset.", "ref": "common-copy/missing.md"},
-        },
-    )
-
-    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
-
-    assert stage_plan.will_run is False
-    assert "common-copy/missing.md" in (stage_plan.blocked or "")
-
-
-def test_an_undersized_design_blocks_the_stage(root, catalog, printify) -> None:
-    write_design(root, TOO_SMALL)
-
-    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
-
-    assert stage_plan.will_run is False
-    assert "too small" in (stage_plan.blocked or "")
-
-
-def test_a_changed_garment_blocks_the_stage(root, catalog, printify) -> None:
+def test_a_changed_garment_blocks_the_stage(ctx, lock) -> None:
     """And blocks *before* anything is sent, since Printify would answer 200
     and change nothing."""
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
     lock.applied["printify_product"]["blueprint_id"] = 6
 
     stage_plan = _stage_plan(ctx, lock)
@@ -507,11 +471,10 @@ def test_a_changed_garment_blocks_the_stage(root, catalog, printify) -> None:
     assert "different garment" in (stage_plan.blocked or "")
 
 
-def test_a_blocked_stage_sends_nothing(root, catalog, printify) -> None:
+def test_a_blocked_stage_sends_nothing(root, printify, ctx) -> None:
     """The half that has to stay hard. A refusal is now a value rather than an
     exception, so the thing that stops the payload is `will_run=False` and
     `execute` honouring it -- not the traceback that used to."""
-    ctx = _ctx(root, catalog, printify)
     write_design(root, TOO_SMALL)
 
     _apply(ctx, a_lock())
@@ -520,7 +483,7 @@ def test_a_blocked_stage_sends_nothing(root, catalog, printify) -> None:
     assert not printify.uploads
 
 
-def test_a_refusal_does_not_cost_the_other_stages_their_plan(root, catalog, printify) -> None:
+def test_a_refusal_does_not_cost_the_other_stages_their_plan(root, ctx) -> None:
     """The reason a gate returns rather than raises. Planning the whole
     pipeline used to end at the first refusal, so an undersized design cost
     the user the render stage's plan as well and printed one line where a
@@ -528,14 +491,14 @@ def test_a_refusal_does_not_cost_the_other_stages_their_plan(root, catalog, prin
     write_design(root, TOO_SMALL)
     stages = [RenderStage(), STAGE]
 
-    plan = build_plan(_ctx(root, catalog, printify), LISTING, a_lock(), stages).plan
+    plan = build_plan(ctx, LISTING, a_lock(), stages).plan
 
     by_stage = {sp.stage: sp for sp in plan.stage_plans}
     assert by_stage["render"].will_run is True, "the local stage still reports its work"
     assert by_stage["printify_product"].blocked
 
 
-def test_a_colour_the_catalog_does_not_offer_is_refused(root, catalog, printify) -> None:
+def test_a_colour_the_catalog_does_not_offer_is_refused(root, catalog, ctx) -> None:
     # Classified, so the artwork gate (ADR-0053) lets it through to the catalog.
     edit_garment_profile(
         root, "comfort-colors-1717", colors={"black": "dark", "chartreuse": "light"}
@@ -547,19 +510,16 @@ def test_a_colour_the_catalog_does_not_offer_is_refused(root, catalog, printify)
     )
 
     with pytest.raises(ValueError, match="chartreuse"):
-        _plan(_ctx(root, catalog, printify), a_lock())
+        _plan(ctx, a_lock())
 
 
 # ------------------------------------------------- the duplicate-create guard
 
 
-def test_a_lost_lockfile_adopts_the_existing_product_rather_than_duplicating(
-    root, catalog, printify
-) -> None:
+def test_a_lost_lockfile_adopts_the_existing_product_rather_than_duplicating(printify, ctx) -> None:
     """ADR-0023. Create succeeded, the process died before the lockfile was
     written, and the next run has no id. Creating again would leave two
     products for one listing, and Printify prevents nothing."""
-    ctx = _ctx(root, catalog, printify)
     _apply(ctx, a_lock())
 
     _apply(ctx, a_lock())  # a fresh lockfile: the crash case
@@ -567,8 +527,7 @@ def test_a_lost_lockfile_adopts_the_existing_product_rather_than_duplicating(
     assert len(printify.created) == 1, "it found the product it had already made"
 
 
-def test_the_adopted_product_id_is_recorded(root, catalog, printify) -> None:
-    ctx = _ctx(root, catalog, printify)
+def test_the_adopted_product_id_is_recorded(ctx) -> None:
     _apply(ctx, a_lock())
 
     lock = _apply(ctx, a_lock())
@@ -576,11 +535,9 @@ def test_the_adopted_product_id_is_recorded(root, catalog, printify) -> None:
     assert lock.remote["printify_product_id"] == "fake-product-1"
 
 
-def test_a_product_deleted_in_printify_is_created_again(root, catalog, printify) -> None:
+def test_a_product_deleted_in_printify_is_created_again(printify, ctx, lock) -> None:
     """The other direction: the lockfile names a product that is gone, which
     means create, not crash."""
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
     printify.products.clear()
 
     _apply(ctx, lock)
@@ -591,9 +548,7 @@ def test_a_product_deleted_in_printify_is_created_again(root, catalog, printify)
 # ------------------------------------------------------------------- drift
 
 
-def test_a_title_changed_in_printify_is_reported_as_drift(root, catalog, printify) -> None:
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
+def test_a_title_changed_in_printify_is_reported_as_drift(printify, ctx, lock) -> None:
     live = printify.products["fake-product-1"]
     printify.products["fake-product-1"] = live.model_copy(update={"title": "Changed by hand"})
 
@@ -602,11 +557,9 @@ def test_a_title_changed_in_printify_is_reported_as_drift(root, catalog, printif
     assert any("title" in d.path for d in stage_plan.drift)
 
 
-def test_a_visible_product_is_not_drift(root, catalog, printify) -> None:
+def test_a_visible_product_is_not_drift(printify, ctx, lock) -> None:
     """`publish` sets ``visible: true`` on every live listing's product, so
     finding it set is the normal state, not something to report."""
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
     live = printify.products["fake-product-1"]
     printify.products["fake-product-1"] = live.model_copy(update={"visible": True})
 
@@ -618,7 +571,7 @@ def test_a_visible_product_is_not_drift(root, catalog, printify) -> None:
 # ------------------------------------------------------- missing cells (46)
 
 
-def test_a_discontinued_cell_is_reported_rather_than_fatal(root, catalog, printify) -> None:
+def test_a_discontinued_cell_is_reported_rather_than_fatal(catalog, ctx) -> None:
     """missing variant cells. Printify dropped `Moss / XXXL`; the listing is not wrong for
     having asked, and the product is created without it."""
     dropped = VariantSet(
@@ -630,7 +583,7 @@ def test_a_discontinued_cell_is_reported_rather_than_fatal(root, catalog, printi
     )
     catalog._variants_by_key[(706, 29)] = dropped
 
-    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
+    stage_plan = _stage_plan(ctx, a_lock())
 
     # The exact sentence, not "Moss appears somewhere in the actions". A
     # report that names the count but not the cell, or the cell but not which
@@ -680,9 +633,7 @@ def _placements(spec: ProductSpec) -> set[tuple[float, float, float, float]]:
     }
 
 
-def test_an_update_keeps_a_placement_made_in_printify(root, catalog, printify) -> None:
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
+def test_an_update_keeps_a_placement_made_in_printify(root, printify, ctx, lock) -> None:
     _move_in_printify(printify, MOVED)
     set_copy(root, title="Take A Hike Tee v2", description="A retro sunset.")
 
@@ -698,9 +649,7 @@ def test_an_update_keeps_a_placement_made_in_printify(root, catalog, printify) -
     assert angles == {int}, "Printify refuses a non-integer angle, even 0.0"
 
 
-def test_moving_an_unpinned_design_in_printify_needs_no_apply(root, catalog, printify) -> None:
-    ctx = _ctx(root, catalog, printify)
-    lock = _apply(ctx, a_lock())
+def test_moving_an_unpinned_design_in_printify_needs_no_apply(printify, ctx, lock) -> None:
     _move_in_printify(printify, MOVED)
 
     stage_plan = _stage_plan(ctx, lock)
@@ -709,19 +658,18 @@ def test_moving_an_unpinned_design_in_printify_needs_no_apply(root, catalog, pri
     assert stage_plan.drift == ()
 
 
-def test_a_pinned_placement_is_what_printify_gets(root, catalog, printify) -> None:
+def test_a_pinned_placement_is_what_printify_gets(root, printify, ctx) -> None:
     edit_listing(root, printify_placement={"default": PINNED})
 
-    _apply(_ctx(root, catalog, printify), a_lock())
+    _apply(ctx, a_lock())
 
     assert _placements(printify.created[0]) == {(0.5, 0.35, 0.8, 0)}
 
 
 def test_a_pinned_design_moved_in_printify_is_drift_and_apply_moves_it_back(
-    root, catalog, printify
+    root, printify, ctx
 ) -> None:
     edit_listing(root, printify_placement={"default": PINNED})
-    ctx = _ctx(root, catalog, printify)
     lock = _apply(ctx, a_lock())
     _move_in_printify(printify, MOVED)
 
@@ -733,9 +681,8 @@ def test_a_pinned_design_moved_in_printify_is_drift_and_apply_moves_it_back(
     assert _placements(printify.updated[-1]) == {(0.5, 0.35, 0.8, 0)}
 
 
-def test_pinning_printifys_placement_ends_the_drift(root, catalog, printify) -> None:
+def test_pinning_printifys_placement_ends_the_drift(root, printify, ctx) -> None:
     edit_listing(root, printify_placement={"default": PINNED})
-    ctx = _ctx(root, catalog, printify)
     lock = _apply(ctx, a_lock())
     _move_in_printify(printify, MOVED)
 
@@ -746,14 +693,14 @@ def test_pinning_printifys_placement_ends_the_drift(root, catalog, printify) -> 
     assert stage_plan.drift == ()
 
 
-def test_one_file_under_two_keys_with_two_placements_is_refused(root, catalog, printify) -> None:
+def test_one_file_under_two_keys_with_two_placements_is_refused(root, ctx) -> None:
     edit_listing(
         root,
         design={"default": "designs/take-a-hike.png", "black": "designs/take-a-hike.png"},
         printify_placement={"default": PINNED, "black": {"x": 0.5, "y": 0.5, "scale": 1}},
     )
 
-    stage_plan = _stage_plan(_ctx(root, catalog, printify), a_lock())
+    stage_plan = _stage_plan(ctx, a_lock())
 
     assert stage_plan.blocked is not None
     assert "printify_placement.default" in stage_plan.blocked

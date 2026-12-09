@@ -1,14 +1,17 @@
-import { api } from "./client";
+import { api, dataOr } from "./client";
 import type { ListingProposal, ProposalResolutionPatch, SeoReadinessResponse } from "../types";
 
 export class SeoApiError extends Error {}
 
+const dataOf = dataOr(SeoApiError);
+
 export async function getSeoReadiness(name: string): Promise<SeoReadinessResponse> {
-  const { data, error } = await api.GET("/api/listings/{name}/ai-seo/readiness", {
-    params: { path: { name } },
-  });
-  if (error || !data) throw new SeoApiError(`could not check AI Mode readiness for ${name}`);
-  return data;
+  return dataOf(
+    await api.GET("/api/listings/{name}/ai-seo/readiness", {
+      params: { path: { name } },
+    }),
+    `could not check AI Mode readiness for ${name}`,
+  );
 }
 
 export async function getListingProposal(name: string): Promise<ListingProposal | null> {

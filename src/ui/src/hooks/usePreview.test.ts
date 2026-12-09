@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
 import { type Deferred, deferred, must } from "../test/helpers";
 import { PREVIEW_DEBOUNCE_MS, usePreview } from "./usePreview";
+import { PHOTO_WARP } from "../test/marigold";
 
 /** Non-nullable, because one test spreads it: the hook's parameter includes
  * `null` (meaning "hold off"), and spreading that widens the whole thing to
@@ -16,13 +17,7 @@ const BODY: Body = {
     { x: 100, y: 100 },
     { x: 0, y: 100 },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 beforeEach(() => {
@@ -282,4 +277,38 @@ it("clears pending for the departing template without clearing the new template"
   expect(listeners.second).toHaveBeenLastCalledWith(true);
   unmount();
   expect(listeners.second).toHaveBeenLastCalledWith(false);
+});
+
+it("needs no pending listener to hold off or to fail", async () => {
+  const { spy, fail } = heldRenders();
+  const { result, rerender } = renderHook(
+    ({ body }: { body: Body | null }) => usePreview("lifestyle-01", body, "bundled-grid"),
+    { initialProps: { body: null as Body | null } },
+  );
+  await debounce();
+  expect(spy).not.toHaveBeenCalled();
+
+  rerender({ body: BODY });
+  await debounce();
+  await fail(0);
+  expect(result.current).toBeNull();
+});
+
+it("tells its pending listener when it holds off and when a request fails", async () => {
+  const { fail } = heldRenders();
+  const onPending = vi.fn();
+  const { rerender } = renderHook(
+    ({ body }: { body: Body | null }) =>
+      usePreview("lifestyle-01", body, "bundled-grid", false, onPending),
+    { initialProps: { body: BODY as Body | null } },
+  );
+  expect(onPending).toHaveBeenLastCalledWith(true);
+  await debounce();
+  await fail(0);
+  expect(onPending).toHaveBeenLastCalledWith(false);
+
+  rerender({ body: BODY });
+  onPending.mockClear();
+  rerender({ body: null });
+  expect(onPending).toHaveBeenCalledWith(false);
 });

@@ -43,8 +43,7 @@ def live(tmp_path: Path) -> Path:
         ".state/proposals",
         ".auth",
     )
-    unmigrated = ("orders/123", "follow-ups/456", "conversations/789")
-    for left_out in (*left_out_dirs, *unmigrated):
+    for left_out in left_out_dirs:
         (root / left_out).mkdir(parents=True)
         (root / left_out / "file").write_text("x")
     return root
@@ -59,9 +58,8 @@ def test_copies_the_workspace_and_its_caches_without_what_could_reach_the_live_s
     assert prepared.copied
     assert copy == live.with_name("shop-workspace-sim").resolve()
     assert (copy / "listings" / "tee" / "listing.yaml").is_file()
-    for left_out in (".state/orders", ".state/conversations", ".auth", "orders", "follow-ups"):
+    for left_out in (".state/orders", ".state/conversations", ".auth"):
         assert not (copy / left_out).exists(), left_out
-    assert not (copy / "conversations").exists()
     assert sorted(p.name for p in (copy / ".state").iterdir()) == ["batches", "proposals"]
     assert (copy / ".state" / "proposals" / "file").is_file()
     assert (copy / ".state" / "batches" / "b1" / "file").is_file()

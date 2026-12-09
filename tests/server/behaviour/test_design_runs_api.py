@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import pytest
 import yaml
@@ -121,18 +121,6 @@ def test_add_version_saves_the_design_and_records_it_on_the_run(
     assert load_run(workspace, run.id).versions == ["v1"]
 
 
-def test_add_version_refuses_a_model_the_listing_does_not_allow(
-    workspace: Workspace, client: TestClient
-) -> None:
-    run = _run(workspace, job="generate")
-
-    response = _add(client, run.id, key_design(), model="gpt-image-2")
-
-    assert response.status_code == 422
-    assert "gpt-image-2" in response.json()["detail"]
-    assert OrderStore(workspace).require_custom(RECEIPT).versions == []
-
-
 def test_add_version_refuses_a_run_past_its_version_cap(
     workspace: Workspace, client: TestClient
 ) -> None:
@@ -196,18 +184,6 @@ def test_a_run_that_stopped_to_ask_takes_versions_and_records_that_it_resumed(
     events = OrderStore(workspace).events(RECEIPT)
     notes = [e.payload for e in events if e.kind == "app" and "note" in e.payload]
     assert notes == [{"run": run.id, "note": "The design run resumed in its T3 thread."}]
-
-
-def test_a_run_that_ended_takes_nothing(workspace: Workspace, client: TestClient) -> None:
-    run = _run(workspace, state="finished")
-
-    assert _add(client, run.id, key_design()).status_code == 409
-    assert client.post(f"/api/design-runs/{run.id}/log", json={"text": "x"}).status_code == 409
-
-
-def test_an_unknown_run_is_not_found(client: TestClient) -> None:
-    assert client.get("/api/design-runs/4270811257-9/context").status_code == 404
-    assert client.get("/api/design-runs/not-a-run/context").status_code == 404
 
 
 def test_context_gives_the_run_its_order_listing_budget_and_paths(
@@ -305,15 +281,6 @@ def test_log_lines_land_on_the_run_and_its_context(
     assert [line["text"] for line in log] == ["Cropped to her head."]
 
 
-def test_a_blank_log_line_is_refused(workspace: Workspace, client: TestClient) -> None:
-    run = _run(workspace)
-
-    response = client.post(f"/api/design-runs/{run.id}/log", json={"text": "   "})
-
-    assert response.status_code == 422
-    assert load_run(workspace, run.id).log == []
-
-
 def test_print_file_saves_the_supplied_file_with_its_problems(
     workspace: Workspace, client: TestClient
 ) -> None:
@@ -352,14 +319,6 @@ def test_photo_crop_saves_the_crop_and_the_sentence_for_the_run_to_end_on(
     assert crop.read_bytes() == key_design()
     saved = load_run(workspace, run.id)
     assert saved.photo_problem == "Her face is in shadow; a photo in daylight would help."
-
-
-def test_photo_crop_is_only_for_a_photo_check(workspace: Workspace, client: TestClient) -> None:
-    run = _run(workspace, job="generate")
-
-    response = client.post(f"/api/design-runs/{run.id}/photo-crop", data={"problem": "Blurry"})
-
-    assert response.status_code == 409
 
 
 def test_no_write_but_a_run_s_first_version_changes_status(
@@ -458,13 +417,6 @@ def test_finish_asking_waits_on_the_seller(workspace: Workspace, client: TestCli
     assert (asked.state, asked.summary) == ("asking", "Which dog is Maple?")
 
 
-def test_finish_needs_a_summary(workspace: Workspace, client: TestClient) -> None:
-    run = _run(workspace)
-    base = f"/api/design-runs/{run.id}/finish"
-
-    assert client.post(base, json={}).status_code == 422
-
-
 def test_session_opens_a_seller_session_and_answers_its_run(
     workspace: Workspace, client: TestClient
 ) -> None:
@@ -529,17 +481,6 @@ def test_a_seller_session_generates_anyway_past_a_failed_photo_check(
     assert OrderStore(workspace).require_custom(RECEIPT).status == "generating"
 
 
-def test_only_a_seller_session_queues_a_generate_run(
-    workspace: Workspace, client: TestClient
-) -> None:
-    run = _run(workspace)
-
-    refused = client.post(f"/api/design-runs/{run.id}/generate", json={"notes": ""})
-
-    assert refused.status_code == 409
-    assert "only a seller session" in refused.json()["detail"]
-
-
 def test_a_seller_session_saves_the_crop_of_an_order_that_needs_a_photo(
     workspace: Workspace, client: TestClient
 ) -> None:
@@ -587,3 +528,91 @@ def test_a_seller_session_saves_no_photo_check_once_the_photo_is_settled(
 
     assert refused.status_code == 409
     assert "not waiting for a photo" in refused.json()["detail"]
+
+
+class _Refusal(NamedTuple):
+    job: Any
+    state: RunState
+    route: str
+    """After ``/api/design-runs/{run}``; ``{run}`` alone names an unknown run."""
+    json: dict[str, Any] | None = None
+    form: dict[str, str] | None = None
+    image: bool = False
+    status: int = 409
+    detail: str | None = None
+
+
+_IMAGE = {"model": MODEL, "verdict": "Likeness ok"}
+_REFUSALS: list[Any] = [
+    pytest.param(
+        _Refusal(
+            "generate",
+            "running",
+            "/versions",
+            form={**_IMAGE, "model": "gpt-image-2"},
+            image=True,
+            status=422,
+            detail="gpt-image-2",
+        ),
+        id="version-model-not-allowed",
+    ),
+    pytest.param(
+        _Refusal("photo-check", "finished", "/versions", form=_IMAGE, image=True),
+        id="version-after-the-run-ended",
+    ),
+    pytest.param(
+        _Refusal("photo-check", "finished", "/log", json={"text": "x"}), id="log-after-it-ended"
+    ),
+    pytest.param(
+        _Refusal("photo-check", "running", "/log", json={"text": "   "}, status=422),
+        id="blank-log-line",
+    ),
+    pytest.param(
+        _Refusal("generate", "running", "/photo-crop", form={"problem": "Blurry"}),
+        id="photo-crop-off-a-photo-check",
+    ),
+    pytest.param(
+        _Refusal("photo-check", "running", "/finish", json={}, status=422),
+        id="finish-without-a-summary",
+    ),
+    pytest.param(
+        _Refusal(
+            "photo-check",
+            "running",
+            "/generate",
+            json={"notes": ""},
+            detail="only a seller session",
+        ),
+        id="generate-off-a-seller-session",
+    ),
+]
+
+
+def _state(workspace: Workspace, run: str) -> tuple[object, ...]:
+    """The run and its order as a refusal must leave them; ``written_at`` notes that the
+    agent wrote at all, refused or not."""
+    record = load_run(workspace, run).model_dump(exclude={"written_at"})
+    return record, OrderStore(workspace).require(RECEIPT)
+
+
+@pytest.mark.parametrize("case", _REFUSALS)
+def test_a_refused_write_answers_its_status_and_changes_nothing(
+    workspace: Workspace, client: TestClient, case: _Refusal
+) -> None:
+    run = _run(workspace, job=case.job, state=case.state)
+    before = _state(workspace, run.id)
+
+    files = {"image": ("design.png", key_design(), "image/png")} if case.image else None
+    response = client.post(
+        f"/api/design-runs/{run.id}{case.route}", json=case.json, data=case.form, files=files
+    )
+
+    assert response.status_code == case.status, response.text
+    if case.detail is not None:
+        assert case.detail in response.json()["detail"]
+    assert _state(workspace, run.id) == before
+
+
+@pytest.mark.parametrize("run", ["4270811257-9", "not-a-run"])
+def test_an_unknown_run_is_not_found(client: TestClient, run: str) -> None:
+    assert client.get(f"/api/design-runs/{run}/context").status_code == 404

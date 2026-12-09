@@ -115,8 +115,13 @@ def _reply(reading: str | None = None) -> list[Entry]:
     return said
 
 
+def _page(client: TestClient, receipt: int = RECEIPT) -> dict:
+    return client.get(f"/api/orders/{receipt}").json()
+
+
 def _row(client: TestClient, receipt: int = RECEIPT) -> dict:
-    return client.get(f"/api/follow-ups/{receipt}").json()
+    """The order page's follow-up part."""
+    return _page(client, receipt)["follow_up"]
 
 
 def _listed(client: TestClient) -> dict[int, dict]:
@@ -256,7 +261,8 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
 ) -> None:
     _checked_in(store, _reply("unhappy"))
 
-    shown = _row(client)
+    page = _page(client)
+    shown = page["follow_up"]
 
     assert (shown["standing"], shown["group"], shown["label"], shown["tone"]) == (
         "closed",
@@ -270,23 +276,29 @@ def test_the_order_page_gets_the_follow_up_with_its_timeline(
         "Delivered check-in",
         "Review request",
     ]
-    assert [e["title"] for e in shown["entries"]] == ["Ordered", "Delivered", "Shipped", None]
-    assert shown["logged"] == 3, "the order page's event stream picks up after its facts"
-    reply = shown["entries"][-1]
+    assert (page["receipt"], page["phase"], page["custom"], page["ended"]) == (
+        RECEIPT,
+        "follow_ups",
+        None,
+        False,
+    )
+    assert [e["title"] for e in page["entries"]] == ["Ordered", "Delivered", "Shipped", None]
+    assert len(page["timeline"]) == 3, "the order page's event stream picks up after its facts"
+    reply = page["entries"][-1]
     assert (reply["id"], reply["who"], reply["message"], reply["reply_reading"]) == (
         "m1",
         "Sam",
         "Love it!",
         "unhappy",
     )
-    assert [(s["name"], s["state"]) for s in shown["stages"]] == [
+    assert [(s["name"], s["state"]) for s in page["stages"]] == [
         ("Ordered", "done"),
         ("Shipped", "done"),
         ("Delivered", "done"),
         ("Check-in", "done"),
         ("Review", "skipped"),
     ]
-    assert client.get("/api/follow-ups/1").status_code == 404
+    assert client.get("/api/orders/1").status_code == 404
 
 
 def test_sync_reads_etsy_for_follow_ups_too(client: TestClient, fakes: FakeClients) -> None:
@@ -359,8 +371,8 @@ def test_skipping_and_undoing(client: TestClient, store: FollowUps) -> None:
 
     skipped = client.post(f"/api/follow-ups/{RECEIPT}/skip", json={"kind": "shipped"})
     assert skipped.status_code == 200
-    assert skipped.json()["group"] == "waiting"
-    assert skipped.json()["steps"][0]["skipped"] == "seller"
+    assert skipped.json()["follow_up"]["group"] == "waiting"
+    assert skipped.json()["follow_up"]["steps"][0]["skipped"] == "seller"
 
     client.post(f"/api/follow-ups/{RECEIPT}/unskip", json={"kind": "shipped"})
     assert _row(client)["due"] == "shipped"
@@ -376,9 +388,9 @@ def test_marking_sent_by_hand(client: TestClient, store: FollowUps) -> None:
     [marked] = ConversationStore(store.workspace).load(RECEIPT).sends()
     assert (marked.kind, marked.how, marked.message_id) == ("shipped", "marked", None)
     assert (marked.text or "").startswith("Hi Sam,")
-    row = _row(client)
-    assert row["label"] == "On the way"
-    [entry] = [e for e in row["entries"] if e["kind"] == "seller_message"]
+    page = _page(client)
+    assert page["follow_up"]["label"] == "On the way"
+    [entry] = [e for e in page["entries"] if e["kind"] == "seller_message"]
     assert (entry["tag"], entry["message"]) == ("Shipped note", marked.text)
 
 
@@ -389,7 +401,7 @@ def test_the_sellers_reading_queues_the_review_request(
 
     shown = client.post(f"/api/follow-ups/{RECEIPT}/reading", json={"reading": "happy"})
 
-    row = shown.json()
+    row = shown.json()["follow_up"]
     assert (row["due"], row["reply"]["read_by"]) == ("review-request", "seller")
     assert "review" in row["message"]
 
@@ -405,11 +417,12 @@ def test_the_seller_can_prepare_a_review_request_while_waiting(
 
     prepared = client.post(route)
     assert prepared.status_code == 200
-    assert prepared.json()["due"] == "review-request"
-    assert prepared.json()["message"].startswith("Hi Sam,")
-    assert prepared.json()["reply"] is None
+    row = prepared.json()["follow_up"]
+    assert row["due"] == "review-request"
+    assert row["message"].startswith("Hi Sam,")
+    assert row["reply"] is None
     assert client.get(panel).json()["message"]["kind"] == "review-request"
-    assert client.post(route).json()["due_since"] == prepared.json()["due_since"]
+    assert client.post(route).json()["follow_up"]["due_since"] == row["due_since"]
     assert not store.require(RECEIPT).message("review-request").settled
 
     message = {"id": "m9", "sender": "buyer", "text": "It hasn't arrived.", "at": NOW.isoformat()}
@@ -436,8 +449,9 @@ def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
     )
 
     assert read.status_code == 200, read.text
-    assert (read.json()["standing"], read.json()["thread_link"]) == ("closed", "http://t3/t-1")
-    assert read.json()["reply"]["read_by"] == "ai"
+    row = read.json()["follow_up"]
+    assert (row["standing"], row["thread_link"]) == ("closed", "http://t3/t-1")
+    assert row["reply"]["read_by"] == "ai"
     assert missing.status_code == 404
 
 

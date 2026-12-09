@@ -14,8 +14,8 @@ import {
   skipMessage,
   unskipMessage,
   type FollowUpKind,
-  type FollowUpRow,
 } from "../../api/followUps";
+import type { OrderPage } from "../../api/orders";
 import { copyText } from "../../clipboard";
 import { PrintifyApprovalLink } from "../orders/PrintifyApprovalLink";
 import { dueTitle, READING_LABEL, who } from "./followUpText";
@@ -68,7 +68,7 @@ function Act({
   look: keyof typeof LOOKS;
   icon?: typeof CheckIcon;
   title?: string;
-  action: () => Promise<FollowUpRow>;
+  action: () => Promise<OrderPage>;
   children: ReactNode;
 }) {
   const { busy, run } = useContext(Running);
@@ -89,14 +89,15 @@ function Act({
 /** The order page's Next card once follow-ups have the order: the message due now and how to
  * send it, a reply that needs the seller, or where things stand. */
 export function FollowUpNext({
-  row,
+  page,
   phone,
   onChange,
 }: {
-  row: FollowUpRow;
+  page: OrderPage;
   phone: boolean;
-  onChange: (row: FollowUpRow) => void;
+  onChange: (page: OrderPage) => void;
 }) {
+  const row = page.follow_up;
   const { busy, refusal, run } = useRun(onChange);
   let body;
   if (row.printify_approval_url)
@@ -104,14 +105,14 @@ export function FollowUpNext({
       <PrintifyApproval
         url={row.printify_approval_url}
         next={row.next}
-        receipt={row.receipt}
+        receipt={page.receipt}
         phone={phone}
       />
     );
   else if (row.due && row.message)
-    body = <DueMessage row={row} kind={row.due} message={row.message} phone={phone} />;
-  else if (row.reply_action && row.reply) body = <ReplyNeeds row={row} />;
-  else body = <Standing row={row} />;
+    body = <DueMessage page={page} kind={row.due} message={row.message} phone={phone} />;
+  else if (row.reply_action && row.reply) body = <ReplyNeeds page={page} />;
+  else body = <Standing page={page} />;
   return (
     <section
       className={row.group === "needs_you" ? "ox-next fu-next fu-next--needs" : "ox-next fu-next"}
@@ -153,12 +154,12 @@ function PrintifyApproval({
 }
 
 function DueMessage({
-  row,
+  page,
   kind,
   message,
   phone,
 }: {
-  row: FollowUpRow;
+  page: OrderPage;
   kind: FollowUpKind;
   message: string;
   phone: boolean;
@@ -166,7 +167,7 @@ function DueMessage({
   const { busy } = useContext(Running);
   const [opened, setOpened] = useState(false);
   const [copied, setCopied] = useState(false);
-  const name = who(row);
+  const name = who(page);
   const copy = () => void copyText(message).then(setCopied);
   return (
     <>
@@ -180,7 +181,7 @@ function DueMessage({
           <>
             <a
               className="btn btn-primary"
-              href={etsyAppUrl(row.conversation_id)}
+              href={etsyAppUrl(page.conversation_id)}
               target="_blank"
               rel="noreferrer"
               onClick={copy}
@@ -196,7 +197,7 @@ function DueMessage({
               className="btn btn-primary"
               disabled={busy}
               onClick={() => {
-                openOnEtsy(row.receipt, kind, row.conversation_id);
+                openOnEtsy(page.receipt, kind, page.conversation_id);
                 setOpened(true);
               }}
             >
@@ -211,18 +212,18 @@ function DueMessage({
         )}
       </div>
       <p className="fu-hint" role={opened || copied ? "status" : undefined}>
-        {hint({ phone, opened, copied, name, linked: row.conversation_id !== null })}
+        {hint({ phone, opened, copied, name, linked: page.conversation_id !== null })}
       </p>
       <div className="fu-quiet">
         <Act
           look="quiet"
           icon={CheckIcon}
           title="You sent it another way"
-          action={() => markSent(row.receipt, kind)}
+          action={() => markSent(page.receipt, kind)}
         >
           Mark as sent
         </Act>
-        <Act look="quiet" action={() => skipMessage(row.receipt, kind)}>
+        <Act look="quiet" action={() => skipMessage(page.receipt, kind)}>
           Skip this message
         </Act>
       </div>
@@ -231,10 +232,11 @@ function DueMessage({
 }
 
 /** A reply the app couldn't read: the seller says whether the buyer is happy. */
-function ReplyNeeds({ row }: { row: FollowUpRow }) {
+function ReplyNeeds({ page }: { page: OrderPage }) {
+  const row = page.follow_up;
   const reply = row.reply;
   if (!reply) return null;
-  const name = who(row);
+  const name = who(page);
   return (
     <>
       <div>
@@ -253,10 +255,10 @@ function ReplyNeeds({ row }: { row: FollowUpRow }) {
         A happy buyer gets the review request; otherwise the order closes.
       </p>
       <div className="ox-next__actions">
-        <Act look="primary" icon={SmileyIcon} action={() => readAs(row.receipt, "happy")}>
+        <Act look="primary" icon={SmileyIcon} action={() => readAs(page.receipt, "happy")}>
           They're happy
         </Act>
-        <Act look="secondary" icon={SmileySadIcon} action={() => readAs(row.receipt, "unhappy")}>
+        <Act look="secondary" icon={SmileySadIcon} action={() => readAs(page.receipt, "unhappy")}>
           Not happy
         </Act>
       </div>
@@ -266,7 +268,8 @@ function ReplyNeeds({ row }: { row: FollowUpRow }) {
 
 /** A reply that didn't read as happy closed the order: what they said and how it read, and
  * the seller's way to say they're happy after all. */
-function ClosedReply({ row }: { row: FollowUpRow }) {
+function ClosedReply({ page }: { page: OrderPage }) {
+  const row = page.follow_up;
   const reply = row.reply;
   if (row.standing !== "closed" || !reply?.reading) return null;
   return (
@@ -285,7 +288,7 @@ function ClosedReply({ row }: { row: FollowUpRow }) {
       </figure>
       <div className="fu-quiet">
         <span className="co-muted co-small">Read it wrong?</span>
-        <Act look="quiet" icon={SmileyIcon} action={() => readAs(row.receipt, "happy")}>
+        <Act look="quiet" icon={SmileyIcon} action={() => readAs(page.receipt, "happy")}>
           They're happy after all
         </Act>
       </div>
@@ -293,7 +296,8 @@ function ClosedReply({ row }: { row: FollowUpRow }) {
   );
 }
 
-function Standing({ row }: { row: FollowUpRow }) {
+function Standing({ page }: { page: OrderPage }) {
+  const row = page.follow_up;
   const parcel = row.parcels.at(-1);
   const skipped = row.steps.find((s) => s.skipped === "seller");
   const tracking = parcel?.url && row.delivered_at === null && row.shipped_at !== null;
@@ -312,7 +316,7 @@ function Standing({ row }: { row: FollowUpRow }) {
           )}
         </p>
       </div>
-      <ClosedReply row={row} />
+      <ClosedReply page={page} />
       {row.review?.text && (
         <figure className="fu-quote">
           <blockquote>“{row.review.text}”</blockquote>
@@ -326,7 +330,7 @@ function Standing({ row }: { row: FollowUpRow }) {
       {(tracking || skipped || row.can_prepare_review_request) && (
         <div className="ox-next__actions">
           {row.can_prepare_review_request && (
-            <Act look="secondary" action={() => prepareReviewRequest(row.receipt)}>
+            <Act look="secondary" action={() => prepareReviewRequest(page.receipt)}>
               Prepare review request
             </Act>
           )}
@@ -340,7 +344,7 @@ function Standing({ row }: { row: FollowUpRow }) {
             <Act
               look="ghost"
               icon={ArrowCounterClockwiseIcon}
-              action={() => unskipMessage(row.receipt, skipped.kind)}
+              action={() => unskipMessage(page.receipt, skipped.kind)}
             >
               Undo skipping the {skipped.title.toLowerCase()} message
             </Act>

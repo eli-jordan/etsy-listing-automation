@@ -1,8 +1,8 @@
-import { api, detailMessage, formBody } from "./client";
+import { api, dataOr, detailMessage, formBody } from "./client";
 import type { components } from "./schema";
 
 export type StagingDetail = components["schemas"]["StagingDetail"];
-export type StagingRow = components["schemas"]["StagingRowDetail"];
+export type StagingRow = components["schemas"]["RowReview"];
 export type StagingPatch = components["schemas"]["StagingPatch"];
 export type StagingRefusal = components["schemas"]["StagingRefusal"];
 export type BatchDetail = components["schemas"]["BatchDetail"];
@@ -13,6 +13,9 @@ export type BatchStatus = BatchIndexEntry["status"];
 export type ListingBatch = components["schemas"]["ListingBatch"];
 
 export class BatchesApiError extends Error {}
+
+const dataOf = dataOr(BatchesApiError);
+const dataOrDetail = dataOr(BatchesApiError, { detail: true });
 
 export class StagingRefused extends BatchesApiError {
   constructor(readonly refusal: StagingRefusal) {
@@ -49,23 +52,25 @@ function stagingFailure(status: number, error: unknown): BatchesApiError {
 }
 
 export async function getStaging(id: string): Promise<StagingDetail> {
-  const { data, error } = await api.GET("/api/staging/{session_id}", {
-    params: { path: { session_id: id } },
-  });
-  if (error || !data) throw new BatchesApiError(detailMessage(error, "This staging has gone."));
-  return data;
+  return dataOrDetail(
+    await api.GET("/api/staging/{session_id}", {
+      params: { path: { session_id: id } },
+    }),
+    "This staging has gone.",
+  );
 }
 
 export async function patchStaging(
   id: string,
   edit: Partial<StagingPatch>,
 ): Promise<StagingDetail> {
-  const { data, error } = await api.PATCH("/api/staging/{session_id}", {
-    params: { path: { session_id: id } },
-    body: { names: edit.names ?? {}, remove: edit.remove ?? [], label: edit.label ?? null },
-  });
-  if (error || !data) throw new BatchesApiError(detailMessage(error, "The change was not saved."));
-  return data;
+  return dataOrDetail(
+    await api.PATCH("/api/staging/{session_id}", {
+      params: { path: { session_id: id } },
+      body: { names: edit.names ?? {}, remove: edit.remove ?? [], label: edit.label ?? null },
+    }),
+    "The change was not saved.",
+  );
 }
 
 export async function cancelStaging(id: string): Promise<void> {
@@ -76,28 +81,30 @@ export async function cancelStaging(id: string): Promise<void> {
 }
 
 export async function confirmStaging(id: string): Promise<BatchDetail> {
-  const { data, error } = await api.POST("/api/staging/{session_id}/confirm", {
-    params: { path: { session_id: id } },
-  });
-  if (error || !data)
-    throw new BatchesApiError(detailMessage(error, "The listings were not created."));
-  return data;
+  return dataOrDetail(
+    await api.POST("/api/staging/{session_id}/confirm", {
+      params: { path: { session_id: id } },
+    }),
+    "The listings were not created.",
+  );
 }
 
 export async function getBatch(id: string): Promise<BatchDetail> {
-  const { data, error } = await api.GET("/api/batches/{batch_id}", {
-    params: { path: { batch_id: id } },
-  });
-  if (error || !data) throw new BatchesApiError(detailMessage(error, "No such batch."));
-  return data;
+  return dataOrDetail(
+    await api.GET("/api/batches/{batch_id}", {
+      params: { path: { batch_id: id } },
+    }),
+    "No such batch.",
+  );
 }
 
 export async function retryBatchRow(id: string, row: string): Promise<BatchDetail> {
-  const { data, error } = await api.POST("/api/batches/{batch_id}/rows/{row}/retry", {
-    params: { path: { batch_id: id, row } },
-  });
-  if (error || !data) throw new BatchesApiError(detailMessage(error, "Retry failed."));
-  return data;
+  return dataOrDetail(
+    await api.POST("/api/batches/{batch_id}/rows/{row}/retry", {
+      params: { path: { batch_id: id, row } },
+    }),
+    "Retry failed.",
+  );
 }
 
 const CONTROLS = {
@@ -110,11 +117,12 @@ export async function controlBatch(
   id: string,
   action: keyof typeof CONTROLS,
 ): Promise<BatchDetail> {
-  const { data, error } = await api.POST(CONTROLS[action], {
-    params: { path: { batch_id: id } },
-  });
-  if (error || !data) throw new BatchesApiError(detailMessage(error, "The batch did not change."));
-  return data;
+  return dataOrDetail(
+    await api.POST(CONTROLS[action], {
+      params: { path: { batch_id: id } },
+    }),
+    "The batch did not change.",
+  );
 }
 
 export function stagingThumbnailUrl(id: string, row: string): string {
@@ -126,18 +134,17 @@ export function batchRowThumbnailUrl(id: string, row: string): string {
 }
 
 export async function listBatches(): Promise<BatchIndexEntry[]> {
-  const { data, error } = await api.GET("/api/batches");
-  if (error || !data) throw new BatchesApiError("Batches could not be loaded.");
-  return data;
+  return dataOf(await api.GET("/api/batches"), "Batches could not be loaded.");
 }
 
 export async function renameBatch(id: string, label: string): Promise<BatchDetail> {
-  const { data, error } = await api.PATCH("/api/batches/{batch_id}", {
-    params: { path: { batch_id: id } },
-    body: { label },
-  });
-  if (error || !data) throw new BatchesApiError(detailMessage(error, "The batch was not renamed."));
-  return data;
+  return dataOrDetail(
+    await api.PATCH("/api/batches/{batch_id}", {
+      params: { path: { batch_id: id } },
+      body: { label },
+    }),
+    "The batch was not renamed.",
+  );
 }
 
 export async function deleteBatch(id: string): Promise<void> {
@@ -152,12 +159,13 @@ export async function setReviewed(
   row: string,
   reviewed: boolean,
 ): Promise<BatchDetail> {
-  const { data, error } = await api.PUT("/api/batches/{batch_id}/rows/{row}/reviewed", {
-    params: { path: { batch_id: id, row } },
-    body: { reviewed },
-  });
-  if (error || !data) throw new BatchesApiError(detailMessage(error, "Reviewed was not changed."));
-  return data;
+  return dataOrDetail(
+    await api.PUT("/api/batches/{batch_id}/rows/{row}/reviewed", {
+      params: { path: { batch_id: id, row } },
+      body: { reviewed },
+    }),
+    "Reviewed was not changed.",
+  );
 }
 
 export async function getListingBatch(name: string): Promise<ListingBatch | null> {

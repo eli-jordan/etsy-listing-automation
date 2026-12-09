@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   getTemplatePositionImpact,
   type TemplatePositionImpact,
 } from "../../api/workspaceSettings";
+import { useResource } from "../../hooks/useResource";
 import { type LimitDraft, ROWS, toLimits } from "./templateLimits";
 import { AlarmDialog } from "./AlarmDialog";
 import type { SubmitFailure } from "./backup/backupText";
@@ -11,6 +12,8 @@ type Impact =
   | { kind: "loading" }
   | { kind: "read"; impact: TemplatePositionImpact }
   | { kind: "failed"; message: string };
+
+const LOADING: Impact = { kind: "loading" };
 
 export function TemplateLimitsDialog({
   saved,
@@ -23,28 +26,24 @@ export function TemplateLimitsDialog({
   onCancel: () => void;
   onSave: () => Promise<SubmitFailure>;
 }) {
-  const [impact, setImpact] = useState<Impact>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const candidate = useRef(toLimits(draft));
 
   useEffect(() => keep.current?.focus(), []);
-  useEffect(() => {
-    let active = true;
-    getTemplatePositionImpact(candidate.current).then(
-      (read) => active && setImpact({ kind: "read", impact: read }),
-      (reason: unknown) =>
-        active &&
-        setImpact({
+  const readImpact = useCallback(
+    (): Promise<Impact> =>
+      getTemplatePositionImpact(candidate.current).then(
+        (read) => ({ kind: "read", impact: read }),
+        (reason: unknown) => ({
           kind: "failed",
           message: reason instanceof Error ? reason.message : "the read failed",
         }),
-    );
-    return () => {
-      active = false;
-    };
-  }, []);
+      ),
+    [],
+  );
+  const impact = useResource(readImpact).data ?? LOADING;
 
   const inference = impact.kind === "read" ? impact.impact.templates_needing_inference : [];
   const changes = ROWS.filter(({ key }) => saved[key] !== draft[key]).map(

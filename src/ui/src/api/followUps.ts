@@ -1,4 +1,5 @@
-import { api, detailMessage } from "./client";
+import { api, detailMessage, withTuples } from "./client";
+import type { OrderPage } from "./orders";
 import type { components } from "./schema";
 
 export type FollowUpRow = components["schemas"]["FollowUpRow"];
@@ -10,17 +11,6 @@ export type FollowUpKind = FollowUpRow["steps"][number]["kind"];
 export type Reading = NonNullable<FollowUpReply["reading"]>;
 
 export class FollowUpsApiError extends Error {}
-
-/** The order's follow-ups; `null` when the app doesn't follow it up. */
-export async function getFollowUp(receipt: number): Promise<FollowUpRow | null> {
-  const { data, error, response } = await api.GET("/api/follow-ups/{receipt}", {
-    params: { path: { receipt } },
-  });
-  if (response.status === 404) return null;
-  if (error || !data)
-    throw new FollowUpsApiError(detailMessage(error, "The follow-ups could not be loaded."));
-  return data;
-}
 
 export async function getFollowUpMessages(): Promise<FollowUpMessages> {
   const { data, error } = await api.GET("/api/follow-ups/messages");
@@ -43,13 +33,18 @@ type KindAction =
   | "/api/follow-ups/{receipt}/skip"
   | "/api/follow-ups/{receipt}/unskip";
 
-async function withKind(route: KindAction, receipt: number, kind: FollowUpKind, fallback: string) {
+async function withKind(
+  route: KindAction,
+  receipt: number,
+  kind: FollowUpKind,
+  fallback: string,
+): Promise<OrderPage> {
   const { data, error } = await api.POST(route, {
     params: { path: { receipt } },
     body: { kind },
   });
   if (error || !data) throw new FollowUpsApiError(detailMessage(error, fallback));
-  return data;
+  return withTuples<OrderPage>(data);
 }
 
 export const markSent = (receipt: number, kind: FollowUpKind) =>
@@ -61,23 +56,24 @@ export const skipMessage = (receipt: number, kind: FollowUpKind) =>
 export const unskipMessage = (receipt: number, kind: FollowUpKind) =>
   withKind("/api/follow-ups/{receipt}/unskip", receipt, kind, "The skip wasn't undone.");
 
-export async function prepareReviewRequest(receipt: number): Promise<FollowUpRow> {
+/** The follow-up actions answer with the order page (ADR-0074). */
+export async function prepareReviewRequest(receipt: number): Promise<OrderPage> {
   const { data, error } = await api.POST("/api/follow-ups/{receipt}/prepare-review-request", {
     params: { path: { receipt } },
   });
   if (error || !data)
     throw new FollowUpsApiError(detailMessage(error, "The review request couldn't be prepared."));
-  return data;
+  return withTuples<OrderPage>(data);
 }
 
-export async function readAs(receipt: number, reading: Reading): Promise<FollowUpRow> {
+export async function readAs(receipt: number, reading: Reading): Promise<OrderPage> {
   const { data, error } = await api.POST("/api/follow-ups/{receipt}/reading", {
     params: { path: { receipt } },
     body: { reading },
   });
   if (error || !data)
     throw new FollowUpsApiError(detailMessage(error, "The reading wasn't saved."));
-  return data;
+  return withTuples<OrderPage>(data);
 }
 
 export type FollowUpTemplate = FollowUpMessages["templates"][number];

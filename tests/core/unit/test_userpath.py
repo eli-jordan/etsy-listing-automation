@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -39,8 +40,6 @@ def test_translates_cygwin_home_path_via_cygpath() -> None:
     """The case this module exists for: `--root /home/Admin/...` typed in a
     Cygwin shell. Only cygpath can resolve it (it needs the mount table), so
     this asserts the real translation when cygpath is available."""
-    import shutil
-
     if shutil.which("cygpath") is None:
         pytest.skip("cygpath not on PATH; nothing to translate against")
 

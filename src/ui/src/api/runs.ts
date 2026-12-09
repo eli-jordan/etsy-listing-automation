@@ -1,7 +1,9 @@
-import { api, withTuples } from "./client";
+import { api, dataOr, withTuples } from "./client";
 import type { CreateRunRequest, RunDetail, RunSummary } from "../types";
 
 export class RunsApiError extends Error {}
+
+const dataOf = dataOr(RunsApiError);
 
 export type CreateRunResult =
   { kind: "created"; run: RunSummary } | { kind: "conflict"; activeRun: string };
@@ -17,24 +19,30 @@ export async function createRun(body: CreateRunRequest): Promise<CreateRunResult
 }
 
 export async function currentRun(listing: string): Promise<RunSummary | null> {
-  const { data, error } = await api.GET("/api/runs", { params: { query: { listing } } });
-  if (error || !data) throw new RunsApiError(`could not check runs for ${listing}`);
+  const data = dataOf(
+    await api.GET("/api/runs", { params: { query: { listing } } }),
+    `could not check runs for ${listing}`,
+  );
   return data[0] ?? null;
 }
 
 export async function currentWorkspaceRun(): Promise<RunSummary | null> {
-  const { data, error } = await api.GET("/api/runs", {
-    params: { query: { scope: "workspace" } },
-  });
-  if (error || !data) throw new RunsApiError("could not check workspace runs");
+  const data = dataOf(
+    await api.GET("/api/runs", {
+      params: { query: { scope: "workspace" } },
+    }),
+    "could not check workspace runs",
+  );
   return data[0] ?? null;
 }
 
 export async function currentBatchRun(batchId: string): Promise<RunSummary | null> {
-  const { data, error } = await api.GET("/api/runs", {
-    params: { query: { scope: "batch", batch: batchId } },
-  });
-  if (error || !data) throw new RunsApiError(`could not check deploy runs for ${batchId}`);
+  const data = dataOf(
+    await api.GET("/api/runs", {
+      params: { query: { scope: "batch", batch: batchId } },
+    }),
+    `could not check deploy runs for ${batchId}`,
+  );
   return data[0] ?? null;
 }
 
@@ -43,9 +51,12 @@ export function isReviewedScope(run: Pick<RunSummary, "scope">): boolean {
 }
 
 export async function getRun(id: string): Promise<RunDetail> {
-  const { data, error } = await api.GET("/api/runs/{run_id}", { params: { path: { run_id: id } } });
-  if (error || !data) throw new RunsApiError(`could not load run ${id}`);
-  return withTuples<RunDetail>(data);
+  return withTuples<RunDetail>(
+    dataOf(
+      await api.GET("/api/runs/{run_id}", { params: { path: { run_id: id } } }),
+      `could not load run ${id}`,
+    ),
+  );
 }
 
 export async function cancelRun(id: string): Promise<boolean> {

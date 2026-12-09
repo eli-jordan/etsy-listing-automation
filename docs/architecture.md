@@ -1016,7 +1016,7 @@ a message read again on Etsy is still known), keeps `order.json`, `events.jsonl`
 run records and `print/`, and sets `buyer_data_deleted_at`. Before deleting it asks
 `core/application/backup_rewrites.py` to have the backup rewrite those folders and
 the conversation out of its snapshots, each named from `.state/` (`orders/<receipt>/photo`,
-`conversations/<receipt>.jsonl`, `records_move.record_name`) so the pattern also matches
+`conversations/<receipt>.jsonl`, `retention.record_name`) so the pattern also matches
 snapshots taken before orders moved there; the requests wait in
 `.state/backup-rewrites.json` (ADR-0063). The newest snapshot loses the emptied
 conversation with that rewrite, and the next backup takes it in again.
@@ -1043,45 +1043,13 @@ under the receipt's `conversation` lock in `core/workspace/locks.py`, which call
 take while holding the order's lock, never the other way round. The order points into it
 by message id and keeps only its own state, so it holds none of the buyer's words.
 
-**The conversation migration** (`core/application/conversation_migration.py`,
-`etsy-listings migrate conversations [--root] [--dry-run]`). A workspace an older app kept
-holds message and reading lines in `events.jsonl` and schema-1 follow-ups with the words.
-The migration reads both as raw JSON and keeps each buyer reply by its Etsy message id.
-A hand-marked send has no Etsy id, so its drafted words can link it to a captured seller
-message. The migration then rewrites the log without the
-moved lines and the follow-up as schema 2, under the locks the app takes. It copies every
-file it changes to `.state/migrations/conversations-<UTC time>/` first and writes the
-conversation before the other two, so a run cut short is finished by the next; a second run
-finds nothing. A line that doesn't convert stays in its log and is reported. `create_app`
-refuses a workspace that still needs it (`refuse_unmigrated`), and `ui` and `simulator`
-print the command, because the app reads conversations only from their own record. It works on
-each record where it is, at the top level if `migrate orders` hasn't moved it yet. The app
-keeps no lock another process can see, so the server must be stopped while it runs.
-
-**The orders migration** (`core/application/order_migration.py`,
-`etsy-listings migrate orders [--root] [--dry-run]`, ADR-0070). A workspace an older app kept
-holds `orders/` and `conversations/` at its top level, a schema-1 `order.json` for each custom
-order alone and a `follow-ups/<receipt>.json` for every receipt. The migration first renames
-the two folders' entries under `.state/` (`core/application/records_move.py`), merging into
-what a run cut short left there: a file with the same bytes on both sides is kept once, one that
-differs stops the run before anything moves, and `moves.json` in the run's migrations folder
-lists each rename instead of copying the photos and proofs. It then reads the old records as
-raw JSON, makes the custom order the order's custom
-part, merges the follow-up's fields and follow-up part in (creating `.state/orders/<receipt>/`
-for a regular order), copies every file it changes to `.state/migrations/orders-<UTC time>/` first,
-and removes the follow-up file only after the order is written. A file that doesn't convert
-stays with its reason. It refuses to run until the conversations migration has, since that
-reads the follow-up files, and `create_app` refuses a workspace that still needs it. The
-retention job deletes a cleared receipt's copies from both migrations.
-
-**The cache-records migration** (`core/application/cache_records_migration.py`,
-`etsy-listings migrate cache-records [--root] [--dry-run]`, ADR-0071). `.cache/` holds only
-data the app can make again; its records live in `.state/`. An older workspace kept its
-confirmed batches in `.cache/batches/` and its AI proposals in `.cache/proposals/`, and this
-migration renames them to `.state/batches/` and `.state/proposals/` through `records_move`, with the same merge, clash and `moves.json` rules as the orders
-migration (`.state/migrations/cache-records-<UTC time>/`). It reads no other record, so it
-runs before or after the other two; the refusal and the help ask for it last. `create_app`
-refuses a workspace that still has either old folder.
+**Retired migrations** (ADR-0073). The one-off `migrate conversations`, `migrate orders` and
+`migrate cache-records` commands that moved a workspace kept before 2026-12-08 to this layout
+are gone; they run from the release tagged `workspace-migrations-final`. `create_app` refuses a
+workspace that still has a top-level `orders/`, `conversations/` or `follow-ups/`, or
+`.cache/batches/` or `.cache/proposals/`, with those commands
+(`core/application/retired_layout.py`). The copies the migrations kept in `.state/migrations/`
+stay, and the retention job still clears a cleared receipt's files from them.
 
 **The scheduler**. `core/application/scheduler.py` runs one APScheduler
 `BackgroundScheduler` with an in-memory job store, started in the FastAPI
@@ -1427,9 +1395,10 @@ conversation, each message once by its id, tagged with its kind, with its readin
 either vocabulary and, for a reply to the check-in, the order's T3 Code thread; a
 hand-marked send shows its drafted words until the extension reads the message. `stages.py` builds the stepper's stages, which `shown.py` composes: the custom order's
 five stages, then the follow-up's from Delivered on once the receipt is in its follow-ups
-phase; a regular order's are the follow-up's. `OrderPage.entries`,
-`OrderPage.stages`, `OrderRow.stages`, `FollowUpRow.entries` and `FollowUpRow.stages` serve
-them, so the SPA only lays them out. Each stage carries a short note and its date when the
+phase; a regular order's are the follow-up's. `OrderPage.entries`, `OrderPage.stages` and
+`OrderRow.stages` serve them, so the SPA only lays them out. `OrderPage` is one payload for
+every receipt, with its `custom` part (or `null`) and its `follow_up` part, and every order
+page action answers with it (ADR-0074). Each stage carries a short note and its date when the
 record has them (the proof count, Printify, the carrier, the check-in, the review's stars),
 for the stage's hover card. The HTTP rows carry the phase
 (`OrderRow.phase`, `OrderPage.phase`, the simulator's `ConversationSummary.phase`)
@@ -1993,7 +1962,7 @@ prototype frame exercising production components is not production coverage.
 Real-API E2E stays in its separate main/manual workflow.
 
 The CLI exposes `auth`, `setup`, `new`, `plan`, `apply`, `unlock`, `ui`, `simulator`, `backup`,
-`design`, `migrate` and `marigold`. A persisted run-history recorder and a general persisted
+`design` and `marigold`. A persisted run-history recorder and a general persisted
 rate-budget module are absent.
 Current transports already share retries, and Etsy has a per-transport,
 header-driven `RateGate`; their existence does not imply those future modules.

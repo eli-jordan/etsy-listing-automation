@@ -50,3 +50,13 @@ const capture = Element.prototype as unknown as Record<string, unknown>;
 capture.setPointerCapture ??= () => {};
 capture.releasePointerCapture ??= () => {};
 capture.hasPointerCapture ??= () => false;
+
+// Node's Request takes only absolute URLs; the app's are relative to its own
+// origin, as a browser resolves them. Set before any test imports the client,
+// which keeps the Request it finds.
+class RelativeRequest extends Request {
+  constructor(input: RequestInfo | URL, init?: RequestInit) {
+    super(typeof input === "string" ? new URL(input, "http://localhost") : input, init);
+  }
+}
+globalThis.Request = RelativeRequest;

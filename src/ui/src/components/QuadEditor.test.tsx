@@ -2,67 +2,45 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../test/helpers";
+import { BOX_A, BOX_B, box, loadImage, renderQuad } from "../test/quad";
 import type { BoundingBox } from "../types";
 import { QuadEditor } from "./QuadEditor";
 
-/** The template photo's true pixel size. `loadImage()` stubs the *displayed*
- * image at the same size, so every geometric expectation below reads the same
- * as it did when the overlay measured the image instead of being told. */
-const SPACE: [number, number] = [400, 200];
-
-const BOX_A: BoundingBox = [
-  { x: 0, y: 0 },
-  { x: 100, y: 0 },
-  { x: 100, y: 100 },
-  { x: 0, y: 100 },
-];
-const BOX_B: BoundingBox = [
-  { x: 200, y: 0 },
-  { x: 300, y: 0 },
-  { x: 300, y: 100 },
-  { x: 200, y: 100 },
-];
-
+/** A parent that applies each change, as the calibrator does, so a second
+ * move sees the already-moved box in props. */
 function ControlledQuad({
   onChangeBox,
 }: {
   onChangeBox: (index: number, next: BoundingBox) => void;
 }) {
-  const [box, setBox] = useState(BOX_A);
+  const [quad, setQuad] = useState(BOX_A);
   return (
     <QuadEditor
       imageUrl="preview.png"
-      space={SPACE}
-      boxes={[box]}
+      space={[400, 200]}
+      boxes={[quad]}
       selectedIndex={0}
       onSelect={vi.fn()}
       onChangeBox={(index, next) => {
         onChangeBox(index, next);
-        setBox(next);
+        setQuad(next);
       }}
     />
   );
 }
 
-function loadImage() {
-  const img = screen.getByAltText("Rendered preview");
-  Object.defineProperty(img, "naturalWidth", { value: 400, configurable: true });
-  Object.defineProperty(img, "naturalHeight", { value: 200, configurable: true });
-  fireEvent.load(img);
+function renderControlled() {
+  const onChangeBox = vi.fn();
+  const { container } = render(<ControlledQuad onChangeBox={onChangeBox} />);
+  loadImage();
+  return { container, onChangeBox };
 }
+
+const canvas = () => screen.getByAltText("Rendered preview").parentElement as HTMLElement;
 
 describe("QuadEditor", () => {
   it("renders no overlay until the image has loaded", () => {
-    const { container } = render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        onChangeBox={vi.fn()}
-      />,
-    );
+    const { container } = renderQuad({}, { load: false });
     expect(container.querySelector(".quad-editor__overlay")).toBeNull();
   });
 
@@ -71,68 +49,25 @@ describe("QuadEditor", () => {
     // overlay ever measured the image again, every box dragged on a real
     // template would be saved several times too small -- and nothing on
     // screen would look wrong while it happened.
-    const { container } = render(
-      <QuadEditor
-        imageUrl="preview.webp"
-        space={[4000, 5000]}
-        boxes={[BOX_A]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        onChangeBox={vi.fn()}
-      />,
-    );
-    loadImage(); // reports a 400x200 image
+    const { container } = renderQuad({ imageUrl: "preview.webp", space: [4000, 5000] });
     expect(must(container.querySelector(".quad-editor__overlay")).getAttribute("viewBox")).toBe(
       "0 0 4000 5000",
     );
   });
 
   it("renders one box group per box, once loaded", () => {
-    const { container } = render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A, BOX_B]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        onChangeBox={vi.fn()}
-      />,
-    );
-    loadImage();
+    const { container } = renderQuad({ boxes: [BOX_A, BOX_B] });
     expect(container.querySelectorAll(".quad-editor__box")).toHaveLength(2);
   });
 
   it("clicking a non-selected box calls onSelect with its index", () => {
-    const onSelect = vi.fn();
-    const { container } = render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A, BOX_B]}
-        selectedIndex={0}
-        onSelect={onSelect}
-        onChangeBox={vi.fn()}
-      />,
-    );
-    loadImage();
-    const groups = container.querySelectorAll(".quad-editor__box");
-    fireEvent.click(must(groups[1]));
+    const { container, onSelect } = renderQuad({ boxes: [BOX_A, BOX_B] });
+    fireEvent.click(must(container.querySelectorAll(".quad-editor__box")[1]));
     expect(onSelect).toHaveBeenCalledWith(1);
   });
 
   it("only the selected box shows drag handles", () => {
-    const { container } = render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A, BOX_B]}
-        selectedIndex={1}
-        onSelect={vi.fn()}
-        onChangeBox={vi.fn()}
-      />,
-    );
-    loadImage();
-    // 4 handles total, all belonging to the selected (second) box.
+    const { container } = renderQuad({ boxes: [BOX_A, BOX_B], selectedIndex: 1 });
     expect(container.querySelectorAll(".quad-editor__handle")).toHaveLength(4);
     const groups = container.querySelectorAll(".quad-editor__box");
     expect(must(groups[0]).querySelectorAll(".quad-editor__handle")).toHaveLength(0);
@@ -140,64 +75,25 @@ describe("QuadEditor", () => {
   });
 
   it("arrow key nudges the selected box by one pixel", () => {
-    const onChangeBox = vi.fn();
-    render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        onChangeBox={onChangeBox}
-      />,
-    );
-    loadImage();
-    fireEvent.keyDown(screen.getByAltText("Rendered preview").parentElement as HTMLElement, {
-      key: "ArrowRight",
-    });
-    expect(onChangeBox).toHaveBeenCalledWith(0, [
-      { x: 1, y: 0 },
-      { x: 101, y: 0 },
-      { x: 101, y: 100 },
-      { x: 1, y: 100 },
-    ]);
+    const { onChangeBox } = renderQuad();
+    fireEvent.keyDown(canvas(), { key: "ArrowRight" });
+    expect(onChangeBox).toHaveBeenCalledWith(0, box(1, 0, 101, 100));
   });
 
   it("shift+arrow nudges by the fast step", () => {
-    const onChangeBox = vi.fn();
-    render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        onChangeBox={onChangeBox}
-      />,
-    );
-    loadImage();
-    fireEvent.keyDown(screen.getByAltText("Rendered preview").parentElement as HTMLElement, {
-      key: "ArrowDown",
-      shiftKey: true,
-    });
-    const [, box] = must(onChangeBox.mock.calls[0]);
-    expect(must(box[0]).y).toBe(8);
+    const { onChangeBox } = renderQuad();
+    fireEvent.keyDown(canvas(), { key: "ArrowDown", shiftKey: true });
+    const [, nudged] = must(onChangeBox.mock.calls[0]);
+    expect(must(nudged[0]).y).toBe(8);
+  });
+
+  it("a non-arrow key is a no-op", () => {
+    const { onChangeBox } = renderQuad();
+    fireEvent.keyDown(canvas(), { key: "a" });
+    expect(onChangeBox).not.toHaveBeenCalled();
   });
 
   describe("the box context menu", () => {
-    const rect = (left: number, top: number, width: number, height: number): DOMRect =>
-      ({
-        left,
-        top,
-        width,
-        height,
-        right: left + width,
-        bottom: top + height,
-        x: left,
-        y: top,
-        toJSON: () => ({}),
-      }) as DOMRect;
-
     const MENU_W = 150;
     const MENU_H = 90;
 
@@ -213,110 +109,68 @@ describe("QuadEditor", () => {
      * what the first attempt at this got wrong -- it measured against the
      * canvas, so the vertical overflow went unnoticed.
      */
-    function sizeEverything({ clipW = 400, clipH = 200 } = {}) {
+    function sizeEverything() {
       vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
         this: Element,
       ) {
         if (this.classList.contains("quad-editor__menu")) {
           const style = (this as HTMLElement).style;
-          return rect(parseFloat(style.left || "0"), parseFloat(style.top || "0"), MENU_W, MENU_H);
+          return new DOMRect(
+            parseFloat(style.left || "0"),
+            parseFloat(style.top || "0"),
+            MENU_W,
+            MENU_H,
+          );
         }
-        if (this.tagName.toLowerCase() === "svg") return rect(0, 0, 400, 400);
-        return rect(0, 0, clipW, clipH);
+        if (this.tagName.toLowerCase() === "svg") return new DOMRect(0, 0, 400, 400);
+        return new DOMRect(0, 0, 400, 200);
       });
     }
 
-    function renderWithMenu() {
-      render(
-        <QuadEditor
-          imageUrl="preview.png"
-          space={SPACE}
-          boxes={[BOX_A]}
-          selectedIndex={0}
-          onSelect={vi.fn()}
-          onChangeBox={vi.fn()}
-          onDuplicateSelected={vi.fn()}
-          onBringSelectedToFront={vi.fn()}
-          onDeleteSelected={vi.fn()}
-        />,
-      );
-      loadImage();
+    function openAt(clientX: number, clientY: number) {
+      renderQuad({
+        onDuplicateSelected: vi.fn(),
+        onBringSelectedToFront: vi.fn(),
+        onDeleteSelected: vi.fn(),
+      });
       sizeEverything();
-      return must(document.querySelector(".quad-editor__box"));
-    }
-
-    function openAt(box: Element, clientX: number, clientY: number) {
-      fireEvent.contextMenu(box, { clientX, clientY });
+      fireEvent.contextMenu(must(document.querySelector(".quad-editor__box")), {
+        clientX,
+        clientY,
+      });
       const menu = must(document.querySelector<HTMLElement>(".quad-editor__menu"));
-      return {
-        left: parseFloat(menu.style.left),
-        top: parseFloat(menu.style.top),
-        right: parseFloat(menu.style.left) + MENU_W,
-        bottom: parseFloat(menu.style.top) + MENU_H,
-        el: menu,
-      };
+      const left = parseFloat(menu.style.left);
+      const top = parseFloat(menu.style.top);
+      return { left, top, right: left + MENU_W, bottom: top + MENU_H, el: menu };
     }
 
-    it("opens with all three actions", () => {
-      const { el } = openAt(renderWithMenu(), 20, 20);
-      expect([...el.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual([
+    it("opens at the click, when there is room, with all three actions", () => {
+      const menu = openAt(20, 20);
+      expect([menu.left, menu.top]).toEqual([20, 20]);
+      expect([...menu.el.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent)).toEqual([
         "Duplicate",
         "Bring to front",
         "Delete ⌫",
       ]);
     });
 
-    it("opens at the click when there is room", () => {
-      const menu = openAt(renderWithMenu(), 20, 20);
-      expect([menu.left, menu.top]).toEqual([20, 20]);
-    });
-
     it("stays inside the clip box when opened near the far corner", () => {
       /* The bug: `.app__preview` clips its overflow, so a menu opening
        * right-and-down from the rightmost box had two of its three items cut
        * off -- "Delete" was unreachable for the last garment in a chart. */
-      const menu = openAt(renderWithMenu(), 380, 190);
+      const menu = openAt(380, 190);
       expect(menu.right).toBeLessThanOrEqual(400);
       expect(menu.bottom).toBeLessThanOrEqual(200);
     });
 
     it("is not offered when the editor has no box actions", () => {
-      render(
-        <QuadEditor
-          imageUrl="preview.png"
-          space={SPACE}
-          boxes={[BOX_A]}
-          selectedIndex={0}
-          onSelect={vi.fn()}
-          onChangeBox={vi.fn()}
-        />,
-      );
-      loadImage();
+      renderQuad();
       fireEvent.contextMenu(must(document.querySelector(".quad-editor__box")), {
         clientX: 20,
         clientY: 20,
       });
       expect(document.querySelector(".quad-editor__menu")).toBeNull();
     });
-  });
-
-  it("a non-arrow key is a no-op", () => {
-    const onChangeBox = vi.fn();
-    render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        onChangeBox={onChangeBox}
-      />,
-    );
-    loadImage();
-    fireEvent.keyDown(screen.getByAltText("Rendered preview").parentElement as HTMLElement, {
-      key: "a",
-    });
-    expect(onChangeBox).not.toHaveBeenCalled();
   });
 });
 
@@ -340,104 +194,65 @@ function stubSvgGeometry(): () => void {
   };
 }
 
-describe("sliding a whole box", () => {
+function useSvgGeometry() {
   let restore = () => {};
   beforeEach(() => {
     restore = stubSvgGeometry();
   });
   afterEach(() => restore());
+}
 
-  function renderDraggable(onChangeBox = vi.fn(), onSelect = vi.fn()) {
-    const { container } = render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A, BOX_B]}
-        selectedIndex={0}
-        onSelect={onSelect}
-        onChangeBox={onChangeBox}
-      />,
-    );
-    loadImage();
-    return container;
-  }
+const overlay = (container: HTMLElement) => must(container.querySelector(".quad-editor__overlay"));
 
-  const overlay = (container: HTMLElement) =>
-    must(container.querySelector(".quad-editor__overlay"));
+const polygon = (container: HTMLElement, index = 0) =>
+  must(container.querySelectorAll(".quad-editor__polygon")[index]);
 
-  const press = (target: Element, clientX: number, clientY: number, button = 0) =>
-    fireEvent.pointerDown(target, { button, clientX, clientY, pointerId: 1 });
+const press = (target: Element, clientX: number, clientY: number, init: PointerEventInit = {}) =>
+  fireEvent.pointerDown(target, { button: 0, clientX, clientY, pointerId: 1, ...init });
+
+const move = (container: HTMLElement, clientX: number, clientY: number, init = {}) =>
+  fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX, clientY, ...init });
+
+describe("sliding a whole box", () => {
+  useSvgGeometry();
+
+  const renderDraggable = () => renderQuad({ boxes: [BOX_A, BOX_B] });
 
   it("dragging inside a box translates all four corners by the same delta", () => {
-    const onChangeBox = vi.fn();
-    const container = renderDraggable(onChangeBox);
-    press(must(container.querySelector(".quad-editor__polygon")), 10, 10);
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 40, clientY: 25 });
-
-    expect(onChangeBox).toHaveBeenCalledWith(0, [
-      { x: 30, y: 15 },
-      { x: 130, y: 15 },
-      { x: 130, y: 115 },
-      { x: 30, y: 115 },
-    ]);
+    const { container, onChangeBox } = renderDraggable();
+    press(polygon(container), 10, 10);
+    move(container, 40, 25);
+    expect(onChangeBox).toHaveBeenCalledWith(0, box(30, 15, 130, 115));
   });
 
   it("pressing a dimmed box selects it and drags that one", () => {
-    const onChangeBox = vi.fn();
-    const onSelect = vi.fn();
-    const container = renderDraggable(onChangeBox, onSelect);
-    press(must(container.querySelectorAll(".quad-editor__polygon")[1]), 0, 0);
+    const { container, onChangeBox, onSelect } = renderDraggable();
+    press(polygon(container, 1), 0, 0);
     expect(onSelect).toHaveBeenCalledWith(1);
 
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 5, clientY: 0 });
-    const [index] = must(onChangeBox.mock.calls[0]);
-    expect(index).toBe(1);
-  });
-
-  it("stops moving once the pointer is released", () => {
-    const onChangeBox = vi.fn();
-    const container = renderDraggable(onChangeBox);
-    press(must(container.querySelector(".quad-editor__polygon")), 0, 0);
-    fireEvent.pointerUp(overlay(container), { pointerId: 1 });
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 90, clientY: 90 });
-    expect(onChangeBox).not.toHaveBeenCalled();
+    move(container, 5, 0);
+    expect(must(onChangeBox.mock.calls[0])[0]).toBe(1);
   });
 
   it("slides from the box as it was when the gesture started, not compounding", () => {
-    // A parent that applies each change, as the calibrator does, so the
-    // second move sees the already-moved box in props. Measured from the live
-    // box, the same pointer position would move it again.
-    const onChangeBox = vi.fn();
-    const { container } = render(<ControlledQuad onChangeBox={onChangeBox} />);
-    loadImage();
-    press(must(container.querySelector(".quad-editor__polygon")), 10, 10);
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 40, clientY: 25 });
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 40, clientY: 25 });
+    // Measured from the live box, the same pointer position would move it again.
+    const { container, onChangeBox } = renderControlled();
+    press(polygon(container), 10, 10);
+    move(container, 40, 25);
+    move(container, 40, 25);
     fireEvent.pointerUp(overlay(container), { pointerId: 1 });
 
-    const slid = [
-      { x: 30, y: 15 },
-      { x: 130, y: 15 },
-      { x: 130, y: 115 },
-      { x: 30, y: 115 },
-    ];
+    const slid = box(30, 15, 130, 115);
     expect(onChangeBox.mock.calls).toEqual([
       [0, slid],
       [0, slid],
     ]);
   });
 
-  it("ignores a right-press, which is the context-menu gesture", () => {
-    const onChangeBox = vi.fn();
-    const container = renderDraggable(onChangeBox);
-    press(must(container.querySelector(".quad-editor__polygon")), 0, 0, 2);
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 90, clientY: 90 });
-    expect(onChangeBox).not.toHaveBeenCalled();
-  });
-
   // A cancelled touch sends no pointerup. A drag left behind moved the box
   // under the next touch anywhere on the photo.
   it.each([
+    ["the pointer is released", (el: Element) => fireEvent.pointerUp(el, { pointerId: 1 })],
     [
       "the browser cancels the pointer",
       (el: Element) => fireEvent.pointerCancel(el, { pointerId: 1 }),
@@ -446,57 +261,54 @@ describe("sliding a whole box", () => {
       "the pointer loses capture",
       (el: Element) => fireEvent.lostPointerCapture(el, { pointerId: 1 }),
     ],
-  ])("ends the drag when %s", (_, end) => {
-    const onChangeBox = vi.fn();
-    const container = renderDraggable(onChangeBox);
-    press(must(container.querySelector(".quad-editor__polygon")), 0, 0);
+  ])("stops moving once %s", (_, end) => {
+    const { container, onChangeBox } = renderDraggable();
+    press(polygon(container), 0, 0);
     end(overlay(container));
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 90, clientY: 90 });
+    move(container, 90, 90);
+    expect(onChangeBox).not.toHaveBeenCalled();
+  });
+
+  it("ignores a right-press, which is the context-menu gesture", () => {
+    const { container, onChangeBox } = renderDraggable();
+    press(polygon(container), 0, 0, { button: 2 });
+    move(container, 90, 90);
     expect(onChangeBox).not.toHaveBeenCalled();
   });
 
   it("follows only the finger that started the drag", () => {
-    const onChangeBox = vi.fn();
-    const container = renderDraggable(onChangeBox);
-    press(must(container.querySelector(".quad-editor__polygon")), 0, 0);
+    const { container, onChangeBox } = renderDraggable();
+    press(polygon(container), 0, 0);
     // A second finger lands on the other box: no new drag, and its moves and
     // release leave the first finger's drag alone.
-    fireEvent.pointerDown(must(container.querySelectorAll(".quad-editor__polygon")[1]), {
-      button: 0,
-      clientX: 0,
-      clientY: 0,
-      pointerId: 2,
-    });
-    fireEvent.pointerMove(overlay(container), { pointerId: 2, clientX: 90, clientY: 90 });
+    press(polygon(container, 1), 0, 0, { pointerId: 2 });
+    move(container, 90, 90, { pointerId: 2 });
     fireEvent.pointerUp(overlay(container), { pointerId: 2 });
     expect(onChangeBox).not.toHaveBeenCalled();
 
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 5, clientY: 0 });
+    move(container, 5, 0);
     expect(must(onChangeBox.mock.calls[0])[0]).toBe(0);
   });
 });
 
 describe("the on-canvas box captions", () => {
-  function renderLabelled(props: Partial<Parameters<typeof QuadEditor>[0]> = {}) {
+  function renderLabelled(props: Parameters<typeof renderQuad>[0] = {}) {
     const onLabelChange = vi.fn();
-    const view = render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A, BOX_B]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        onChangeBox={vi.fn()}
-        labels={["black", ""]}
-        onLabelChange={onLabelChange}
-        labelPlaceholder="assign colour…"
-        labelSuggestions={["ivory"]}
-        {...props}
-      />,
-    );
-    loadImage();
+    const view = renderQuad({
+      boxes: [BOX_A, BOX_B],
+      labels: ["black", ""],
+      onLabelChange,
+      labelPlaceholder: "assign colour…",
+      labelSuggestions: ["ivory"],
+      ...props,
+    });
     return { ...view, onLabelChange };
   }
+
+  const openCaption = () => {
+    fireEvent.click(screen.getByRole("button", { name: "black" }));
+    return screen.getByLabelText("Colour for box 1");
+  };
 
   it("captions every box, and prompts on the ones with no colour", () => {
     renderLabelled();
@@ -514,8 +326,7 @@ describe("the on-canvas box captions", () => {
 
   it("clicking a caption opens it for editing and reports what is typed", () => {
     const { onLabelChange } = renderLabelled();
-    fireEvent.click(screen.getByRole("button", { name: "black" }));
-    const field = screen.getByLabelText("Colour for box 1");
+    const field = openCaption();
     expect(field).toHaveFocus();
 
     fireEvent.change(field, { target: { value: "moss" } });
@@ -524,159 +335,87 @@ describe("the on-canvas box captions", () => {
 
   it("Enter closes the editor", () => {
     renderLabelled();
-    fireEvent.click(screen.getByRole("button", { name: "black" }));
-    fireEvent.keyDown(screen.getByLabelText("Colour for box 1"), { key: "Enter" });
+    fireEvent.keyDown(openCaption(), { key: "Enter" });
     expect(screen.queryByLabelText("Colour for box 1")).not.toBeInTheDocument();
   });
 
   it("arrow keys typed into a caption do not nudge the box", () => {
-    const onChangeBox = vi.fn();
     const onDeleteSelected = vi.fn();
-    renderLabelled({ onChangeBox, onDeleteSelected });
-    fireEvent.click(screen.getByRole("button", { name: "black" }));
-    const field = screen.getByLabelText("Colour for box 1");
+    const { onChangeBox } = renderLabelled({ onDeleteSelected });
+    const field = openCaption();
     fireEvent.keyDown(field, { key: "ArrowRight" });
     fireEvent.keyDown(field, { key: "Backspace" });
     expect(onChangeBox).not.toHaveBeenCalled();
     expect(onDeleteSelected).not.toHaveBeenCalled();
   });
 
-  it("hiding the chrome hides the captions with the outlines", () => {
-    const { container } = renderLabelled({ outlines: "none" });
-    expect(container.querySelectorAll(".quad-editor__label")).toHaveLength(0);
-  });
-
-  it("with only the selected outline shown, only its caption is", () => {
-    const { container } = renderLabelled({ outlines: "selected" });
-    expect(container.querySelectorAll(".quad-editor__label")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "black" })).toBeInTheDocument();
+  it.each([
+    ["hiding the chrome hides the captions with the outlines", "none", 0],
+    ["with only the selected outline shown, only its caption is", "selected", 1],
+  ] as const)("%s", (_, outlines, count) => {
+    const { container } = renderLabelled({ outlines });
+    expect(container.querySelectorAll(".quad-editor__label")).toHaveLength(count);
+    if (count) expect(screen.getByRole("button", { name: "black" })).toBeInTheDocument();
   });
 });
 
 describe("resizing a box from a corner", () => {
-  let restore = () => {};
-  beforeEach(() => {
-    restore = stubSvgGeometry();
-  });
-  afterEach(() => restore());
+  useSvgGeometry();
 
-  /** BOX_A is the unit square scaled to 100 -- corners at (0,0), (100,0),
-   * (100,100), (0,100) -- so a factor of `f` about the opposite corner lands
-   * on numbers you can read straight off the assertion. */
-  function renderResizable(onChangeBox = vi.fn()) {
-    const { container } = render(
-      <QuadEditor
-        imageUrl="preview.png"
-        space={SPACE}
-        boxes={[BOX_A]}
-        selectedIndex={0}
-        onSelect={vi.fn()}
-        onChangeBox={onChangeBox}
-      />,
-    );
-    loadImage();
-    return container;
-  }
-
-  const overlay = (container: HTMLElement) =>
-    must(container.querySelector(".quad-editor__overlay"));
-
-  /** Grabs the bottom-right handle, whose opposite corner is the origin. */
+  /** Grabs the bottom-right handle of BOX_A, whose opposite corner is the
+   * origin, so a factor of `f` lands on numbers you can read straight off the
+   * assertion. */
   const grabBottomRight = (container: HTMLElement) =>
-    fireEvent.pointerDown(must(container.querySelectorAll(".quad-editor__handle")[2]), {
-      button: 0,
-      clientX: 100,
-      clientY: 100,
-      pointerId: 1,
-    });
+    press(must(container.querySelectorAll(".quad-editor__handle")[2]), 100, 100);
 
-  it("plain-drags one corner and leaves the other three alone", () => {
-    const onChangeBox = vi.fn();
-    const container = renderResizable(onChangeBox);
-    grabBottomRight(container);
-    fireEvent.pointerMove(overlay(container), { pointerId: 1, clientX: 160, clientY: 40 });
-
-    expect(onChangeBox).toHaveBeenLastCalledWith(0, [
-      { x: 0, y: 0 },
-      { x: 100, y: 0 },
-      { x: 160, y: 40 },
-      { x: 0, y: 100 },
-    ]);
-  });
-
-  it("shift-drag scales the whole box about the opposite corner", () => {
-    const onChangeBox = vi.fn();
-    const container = renderResizable(onChangeBox);
-    grabBottomRight(container);
-    // Straight out along the diagonal to (200, 200): twice as far from the
-    // anchor at the origin, so every corner doubles.
-    fireEvent.pointerMove(overlay(container), {
-      pointerId: 1,
-      clientX: 200,
-      clientY: 200,
-      shiftKey: true,
-    });
-
-    expect(onChangeBox).toHaveBeenLastCalledWith(0, [
-      { x: 0, y: 0 },
-      { x: 200, y: 0 },
-      { x: 200, y: 200 },
-      { x: 0, y: 200 },
-    ]);
-  });
-
-  it("alt-drag scales about the box's own centre", () => {
-    const onChangeBox = vi.fn();
-    const container = renderResizable(onChangeBox);
-    grabBottomRight(container);
+  it.each([
+    [
+      "plain-drags one corner and leaves the other three alone",
+      160,
+      40,
+      {},
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 160, y: 40 },
+        { x: 0, y: 100 },
+      ],
+    ],
+    // Out along the diagonal to (200, 200): twice as far from the anchor at
+    // the origin, so every corner doubles.
+    [
+      "shift-drag scales the whole box about the opposite corner",
+      200,
+      200,
+      { shiftKey: true },
+      box(0, 0, 200, 200),
+    ],
     // The centre is (50,50) and the grabbed corner is 50 away on each axis;
-    // dragging to (150,150) doubles that distance, so the box doubles around
-    // the centre and its top-left goes negative.
-    fireEvent.pointerMove(overlay(container), {
-      pointerId: 1,
-      clientX: 150,
-      clientY: 150,
-      altKey: true,
-    });
-
-    expect(onChangeBox).toHaveBeenLastCalledWith(0, [
-      { x: -50, y: -50 },
-      { x: 150, y: -50 },
-      { x: 150, y: 150 },
-      { x: -50, y: 150 },
-    ]);
+    // (150,150) doubles that distance, so the box doubles around the centre.
+    [
+      "alt-drag scales about the box's own centre",
+      150,
+      150,
+      { altKey: true },
+      box(-50, -50, 150, 150),
+    ],
+  ])("%s", (_, x, y, keys, expected) => {
+    const { container, onChangeBox } = renderQuad();
+    grabBottomRight(container);
+    move(container, x, y, keys);
+    expect(onChangeBox).toHaveBeenLastCalledWith(0, expected);
   });
 
   it("scales from the box as it was when the gesture started, not compounding", () => {
-    const onChangeBox = vi.fn();
-    // A parent that applies each change, as the calibrator does, so the
-    // second move sees the already-doubled box in props.
-    const { container } = render(<ControlledQuad onChangeBox={onChangeBox} />);
-    loadImage();
+    const { container, onChangeBox } = renderControlled();
     grabBottomRight(container);
-    fireEvent.pointerMove(overlay(container), {
-      pointerId: 1,
-      clientX: 200,
-      clientY: 200,
-      shiftKey: true,
-    });
-    fireEvent.pointerMove(overlay(container), {
-      pointerId: 1,
-      clientX: 200,
-      clientY: 200,
-      shiftKey: true,
-    });
+    move(container, 200, 200, { shiftKey: true });
+    move(container, 200, 200, { shiftKey: true });
 
-    // Same pointer position twice means the same doubled box twice. A
-    // projection about a fixed anchor happens to land in the same place from
+    // A projection about a fixed anchor happens to land in the same place from
     // the live box too, so the sliding case above is the one that catches a
     // gesture reading live props; this one pins the callback sequence.
-    const doubled = [
-      { x: 0, y: 0 },
-      { x: 200, y: 0 },
-      { x: 200, y: 200 },
-      { x: 0, y: 200 },
-    ];
+    const doubled = box(0, 0, 200, 200);
     expect(onChangeBox.mock.calls).toEqual([
       [0, doubled],
       [0, doubled],

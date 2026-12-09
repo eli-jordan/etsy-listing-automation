@@ -3,6 +3,8 @@
 Status: accepted. First recorded 2026-12-06. Amends ADR-0063. Amended 2026-12-08 by
 ADR-0070: the conversation record is `.state/conversations/<receipt>.jsonl`.
 
+Its migration command was retired by [ADR-0073](0073-retire-the-one-off-workspace-migrations.md).
+
 ADR-0063 made a custom order's `events.jsonl` everything that happened to it, buyer
 messages and their readings included. Follow-ups (every paid receipt, stock or custom) then
 kept their own copy of the same conversation: the replies to the check-in with their words

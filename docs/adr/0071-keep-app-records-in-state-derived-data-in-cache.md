@@ -4,6 +4,8 @@ Status: accepted. First recorded 2026-12-08. Amends the batch-creation spec's ac
 criterion 10 and A37 of the implementation plan, which called batches and proposals disposable
 cache, and ADR-0049, which accepted losing a proposal when the cache is cleared.
 
+Its migration command was retired by [ADR-0073](0073-retire-the-one-off-workspace-migrations.md).
+
 A workspace has two folders the app owns. `.state/` holds the app's records: watermarks, the
 schedule, extension health, orders, conversations and the migrations' copies. `.cache/` holds
 derived data. Anything in `.cache/` must be safe to wipe, meaning losing it costs only the time

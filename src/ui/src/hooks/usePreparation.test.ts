@@ -145,3 +145,41 @@ it("defers automatic readiness reads while a composite is pending and resumes fr
   expect(get).toHaveBeenCalledTimes(2);
   expect(result.current.preparation?.config_revision).toBe("sha256:new-revision");
 });
+
+it("reports a failed read and tries again after a pause", async () => {
+  vi.useFakeTimers();
+  const get = vi
+    .spyOn(api, "getPreparation")
+    .mockRejectedValueOnce(new Error("Could not read preparation."))
+    .mockRejectedValueOnce("offline")
+    .mockResolvedValue(READY);
+  const { result } = renderHook(() => usePreparation("tee", 0));
+  await act(async () => {});
+  expect(result.current.error).toBe("Could not read preparation.");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3000);
+  });
+  expect(result.current.error).toBe("Could not read map status");
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3000);
+  });
+  expect(get).toHaveBeenCalledTimes(3);
+  expect(result.current.preparation).toEqual(READY);
+  expect(result.current.error).toBe("");
+});
+
+it("drops a read that fails after the template is closed", async () => {
+  vi.useFakeTimers();
+  let fail!: (reason: Error) => void;
+  const get = vi
+    .spyOn(api, "getPreparation")
+    .mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+  const { result, unmount } = renderHook(() => usePreparation("tee", 0));
+  unmount();
+  await act(async () => fail(new Error("late")));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(3000);
+  });
+  expect(result.current.error).toBe("");
+  expect(get).toHaveBeenCalledTimes(1);
+});

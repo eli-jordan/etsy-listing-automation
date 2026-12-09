@@ -1,10 +1,11 @@
 import type { PhotoWarpTemplate } from "../types";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as calibrator from "../api/calibrator";
 import { must } from "../test/helpers";
 import type { MultipleTemplate } from "../types";
 import { MultipleEditor } from "./MultipleEditor";
+import { PHOTO_WARP } from "../test/marigold";
+import { calibratorServer } from "../test/calibratorServer";
 
 const SPACE: [number, number] = [400, 200];
 
@@ -24,21 +25,16 @@ const CONFIG: PhotoWarpTemplate<MultipleTemplate> = {
       ],
     },
   ],
-  renderer: {
-    type: "photo-warp",
-    config: {
-      displace: { enabled: false, strength: 0 },
-      shade: { enabled: true, opacity: 0.6, blend: "soft-light" },
-    },
-  },
+  renderer: PHOTO_WARP,
 };
 
 afterEach(() => vi.restoreAllMocks());
 
+let server: ReturnType<typeof calibratorServer>;
+
 beforeEach(() => {
-  // The inspector now carries the test-design picker, which fetches the
-  // library on mount. Stubbed so these tests stay about the editor.
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue([]);
+  // The editor fetches its previews, and the test-design picker the library.
+  server = calibratorServer();
 });
 
 /** The canvas draws at the image's natural size, which jsdom never reports
@@ -52,7 +48,6 @@ function loadPreview(img: HTMLElement): void {
 
 describe("MultipleEditor", () => {
   it("fetches a preview of the whole scene (all placements, no colour selector)", async () => {
-    const spy = vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
     render(
       <MultipleEditor
         templateName="colour-chart-01"
@@ -66,20 +61,17 @@ describe("MultipleEditor", () => {
     );
 
     await waitFor(() =>
-      expect(spy).toHaveBeenCalledWith(
-        "colour-chart-01",
+      expect(server.previews("editor")).toEqual([
         {
           placements: CONFIG.placements,
           renderer: CONFIG.renderer,
+          design: "bundled-grid",
         },
-        "bundled-grid",
-        "editor",
-      ),
+      ]),
     );
   });
 
   it("adding a box from the canvas appends a placement", async () => {
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
     const onChange = vi.fn();
     render(
       <MultipleEditor
@@ -100,7 +92,6 @@ describe("MultipleEditor", () => {
   /** The colour is the one thing about a placement the photo cannot show, and
    * it is now a caption on the box rather than a field in a side panel. */
   it("editing a box's caption assigns that placement's colour", async () => {
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
     const onChange = vi.fn();
     render(
       <MultipleEditor
@@ -122,7 +113,6 @@ describe("MultipleEditor", () => {
   });
 
   it("says how many boxes still have no colour", async () => {
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
     const config: PhotoWarpTemplate<MultipleTemplate> = {
       ...CONFIG,
       placements: [
@@ -148,7 +138,6 @@ describe("MultipleEditor", () => {
   });
 
   it("offers the empty state, not a canvas, when the photo has no boxes", async () => {
-    vi.spyOn(calibrator, "renderPreview").mockResolvedValue("blob:preview");
     render(
       <MultipleEditor
         templateName="colour-chart-01"

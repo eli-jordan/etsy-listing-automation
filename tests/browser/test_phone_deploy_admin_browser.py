@@ -305,7 +305,9 @@ def test_the_listing_drawer_is_a_bottom_sheet(phone_page, expect) -> None:
     expect(dialog).to_have_js_property("open", False)
 
 
-def test_the_listing_drawer_fits_a_long_unbroken_summary(phone_page, expect) -> None:
+def test_the_listing_drawer_fits_a_long_unbroken_summary_and_the_phone_turned_sideways(
+    phone_page, expect
+) -> None:
     page = phone_page
     # No hyphen or space: nothing in it lets a line break.
     path = "C:/Users/someone/" + "very_long_folder_name_" * 6 + "workspace/.env"
@@ -327,18 +329,8 @@ def test_the_listing_drawer_fits_a_long_unbroken_summary(phone_page, expect) -> 
     close = page.locator(".batch-drawer__head").get_by_role("button", name="Close")
     expect(close).to_be_in_viewport()
 
-
-def test_a_grown_listing_drawer_fits_the_phone_turned_sideways(phone_page, expect) -> None:
-    page = phone_page
-    _route_run(page, "w3", "workspace", ["take-a-hike", "fern-gully"])
-    page.goto(f"{_origin(page)}/listings/deploy/w3")
-    page.get_by_role("heading", name="Review all changes").wait_for(state="visible")
-    page.get_by_text("fern-gully", exact=True).first.tap()
-    dialog = page.locator("dialog.batch-drawer-dialog")
-    expect(dialog).to_have_js_property("open", True)
-    page.wait_for_timeout(400)
-
-    # The handle expands it to nearly the full height of the upright phone.
+    # The handle expands it to nearly the full height of the upright phone,
+    # and grown it still fits the phone turned sideways.
     page.locator(".batch-drawer__handle").tap()
     page.wait_for_timeout(400)
     assert page.locator(".batch-drawer-panel").bounding_box()["height"] > 700
@@ -348,7 +340,6 @@ def test_a_grown_listing_drawer_fits_the_phone_turned_sideways(phone_page, expec
     panel = page.locator(".batch-drawer-panel").bounding_box()
     assert panel["y"] >= 0, panel
     assert panel["y"] + panel["height"] <= 390 + 1, panel
-    close = page.locator(".batch-drawer__head").get_by_role("button", name="Close")
     expect(close).to_be_in_viewport()
 
 
@@ -481,10 +472,13 @@ def test_info_cards_fit_the_phone_and_close(phone_page, expect) -> None:
     expect(card).to_have_count(0)
 
 
-def test_admin_controls_have_finger_sized_hit_areas(phone_page, expect) -> None:
+def test_ai_controls_have_finger_sized_hit_areas_and_providers_reorder_with_arrows(
+    phone_page, expect
+) -> None:
     page = phone_page
     page.goto(f"{_origin(page)}/admin?section=ai")
-    page.locator(".b-chain > li .b-step__name").first.wait_for(state="visible")
+    chain = page.locator(".b-chain > li .b-step__name")
+    chain.first.wait_for(state="visible")
     for locator in (
         page.locator(".adm-reorder__btn").first,
         page.locator(".sp-num").first,
@@ -494,6 +488,13 @@ def test_admin_controls_have_finger_sized_hit_areas(phone_page, expect) -> None:
         area = _hit_area(page, locator)
         assert area["width"] >= 43, (locator, area)
         assert area["height"] >= 36, (locator, area)
+
+    expect(page.get_by_text("Tap a number to turn it off")).to_be_visible()
+    names = chain.all_inner_texts()
+    page.get_by_role("button", name=f"Move {names[1]} up").tap()
+    expect(chain.first).to_have_text(names[1])
+    expect(page.get_by_role("button", name=f"Move {names[1]} up")).to_be_disabled()
+    assert_mobile_page_fits(page)
 
 
 def test_dragging_a_scoring_divider_stays_in_the_ai_section(phone_page, expect) -> None:
@@ -518,20 +519,6 @@ def test_dragging_a_scoring_divider_stays_in_the_ai_section(phone_page, expect) 
     expect(
         page.get_by_role("navigation", name="Admin sections").get_by_role("link", name="AI")
     ).to_have_attribute("aria-current", "page")
-
-
-def test_ai_providers_reorder_with_arrows_on_a_phone(phone_page, expect) -> None:
-    page = phone_page
-    page.goto(f"{_origin(page)}/admin?section=ai")
-    chain = page.locator(".b-chain > li .b-step__name")
-    chain.first.wait_for(state="visible")
-    expect(page.get_by_text("Tap a number to turn it off")).to_be_visible()
-    names = chain.all_inner_texts()
-
-    page.get_by_role("button", name=f"Move {names[1]} up").tap()
-    expect(chain.first).to_have_text(names[1])
-    expect(page.get_by_role("button", name=f"Move {names[1]} up")).to_be_disabled()
-    assert_mobile_page_fits(page)
 
 
 def test_an_admin_alarm_dialog_is_a_sheet_a_swipe_dismisses(phone_page, expect) -> None:

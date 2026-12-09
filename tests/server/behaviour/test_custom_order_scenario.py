@@ -229,7 +229,9 @@ class Loop(CustomOrderApp):
         the seller can open while it goes."""
         for _ in range(600):
             [shown] = [
-                r for r in self.api.get(f"/api/orders/{RECEIPT}").json()["runs"] if r["id"] == run
+                r
+                for r in self.api.get(f"/api/orders/{RECEIPT}").json()["custom"]["runs"]
+                if r["id"] == run
             ]
             if shown["link"]:
                 break
@@ -422,7 +424,7 @@ def _proofs(loop: Loop, refined: str) -> str:
     assert (order.status, order.current_version, order.revisions_used) == ("approved", revised, 1)
     assert [p.version for p in order.proofs_sent] == [refined, revised]
     assert loop.shown() == ("approved", "Preparing print")
-    card = loop.api.get(f"/api/orders/{RECEIPT}").json()["presentation"]["next"]
+    card = loop.api.get(f"/api/orders/{RECEIPT}").json()["custom"]["presentation"]["next"]
     assert (card["title"], card["primary"]) == (
         "Approved: making the print file",
         {"label": "Preparing print…", "does": "wait", "message": None, "url": None},
@@ -438,7 +440,7 @@ def _finish(loop: Loop, approved: str) -> None:
     assert order.status == "on_hold_in_printify"
     assert loop.store.require(RECEIPT).printify_order_id == "fake-order-1"
     assert loop.shown() == ("on_hold_in_printify", "Approve in Printify")
-    card = loop.api.get(f"/api/orders/{RECEIPT}").json()["presentation"]["next"]
+    card = loop.api.get(f"/api/orders/{RECEIPT}").json()["custom"]["presentation"]["next"]
     assert card["primary"]["url"] == (
         "https://printify.com/app/store/28877318/orders/1?sort=-created_at&searchKey=28877318.1"
     )

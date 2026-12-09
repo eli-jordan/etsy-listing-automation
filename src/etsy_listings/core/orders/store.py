@@ -48,7 +48,8 @@ class UnreadableOrderError(RefusedError):
     def __init__(self, receipt: int) -> None:
         super().__init__(
             f".state/orders/{receipt}/order.json doesn't read as schema {SCHEMA}, so it is left as "
-            "it is; an older workspace needs `etsy-listings migrate orders`"
+            "it is; a workspace from before 2026-12-08 needs the migrations of the release "
+            "tagged workspace-migrations-final"
         )
         self.receipt = receipt
 

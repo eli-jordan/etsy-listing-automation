@@ -21,7 +21,7 @@ export type DesignMap = Record<string, string | null>;
 export type TemplateKind = "colour-matrix" | "multiple" | "single";
 export type DesignSummary = components["schemas"]["DesignSummary"];
 
-export type ColourReportRow = components["schemas"]["ColourReportRow"];
+export type ColourReportRow = components["schemas"]["ColourAssignment"];
 
 export type ColourMatrixTemplate = components["schemas"]["ColourMatrixTemplate"];
 export type MultipleTemplate = components["schemas"]["MultipleTemplate"];

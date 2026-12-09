@@ -212,10 +212,6 @@ class _Record(BaseModel):
     """Epoch seconds, as ``min_last_modified`` takes them."""
 
 
-class _OldFollowUpsRecord(BaseModel):
-    read_at: datetime | None = None
-
-
 @dataclass(frozen=True)
 class _Watermark:
     workspace: Workspace
@@ -231,40 +227,18 @@ class _Watermark:
         return read_at - _OVERLAP
 
     def _read_at(self) -> int | None:
-        """This job's own record; before its first run, the earlier of the two the custom
-        intake and the follow-ups sync kept before ADR-0070, so neither misses a receipt."""
         try:
             return _Record.model_validate_json(read_bytes_retrying(self._path)).read_at
         except (OSError, ValidationError):
-            pass
-        old = [stamp for stamp in (self._old_intake(), self._old_follow_ups()) if stamp]
-        return min(old, default=None)
-
-    def _old_intake(self) -> int | None:
-        try:
-            raw = read_bytes_retrying(self.workspace.old_receipts_file())
-            return _Record.model_validate_json(raw).read_at
-        except (OSError, ValidationError):
             return None
-
-    def _old_follow_ups(self) -> int | None:
-        try:
-            raw = read_bytes_retrying(self.workspace.follow_ups_sync_file())
-            read_at = _OldFollowUpsRecord.model_validate_json(raw).read_at
-        except (OSError, ValidationError):
-            return None
-        return int(read_at.timestamp()) if read_at else None
 
     @property
     def _path(self) -> Path:
         return self.workspace.receipts_file()
 
     def advance(self, started: datetime, failed: list[int]) -> None:
-        """To the run's start, or back to the earliest receipt that failed. The custom
-        intake's old record goes once this one is written; the follow-ups sync drops its
-        ``read_at`` the next time it records a run."""
+        """To the run's start, or back to the earliest receipt that failed."""
         write_json_atomic(self._path, {"read_at": min([int(started.timestamp()), *failed])})
-        self.workspace.old_receipts_file().unlink(missing_ok=True)
 
 
 _Item = tuple[Transaction, CustomListing]
@@ -402,10 +376,6 @@ class _Intake:
             ]
             events.append(new_event(Warned(title=title, items=extra), self.at))
         return events
-
-    def _photo_count(self, receipt: int) -> int:
-        photo_dir = self.store.workspace.order_dir(receipt) / layout.ORDER_PHOTO_DIR
-        return len(list(photo_dir.glob(f"*{PHOTO_SUFFIX}"))) if photo_dir.is_dir() else 0
 
     def _download_answers(
         self, receipt: int, transaction: Transaction, listing: CustomListing

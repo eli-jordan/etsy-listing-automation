@@ -153,21 +153,18 @@ def _overlay_space(page) -> list[int]:
     return [int(float(n)) for n in box.split()[2:]]
 
 
-def test_calibrator_loads_the_workspace_templates(page) -> None:
-    page.wait_for_selector(PREVIEW_IMAGE)
-    assert page.locator("h1").inner_text() == "Mockup Templates"
-    listed = page.locator(".template-rail__item").evaluate_all(
-        "rows => rows.map(r => r.dataset.template)"
-    )
-    assert COLOUR_MATRIX_TEMPLATE in listed
-    assert MULTIPLE_TEMPLATE in listed
-
-
-def test_no_console_errors_on_load(page) -> None:
+def test_calibrator_loads_the_workspace_templates_without_console_errors(page) -> None:
+    """The stylesheet pulls Caprasimo and Figtree from Google Fonts at runtime,
+    so this doubles as the guard on that decision: a font request that starts
+    erroring shows up here rather than as a silently plain-looking page."""
     errors: list[str] = []
     page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
     page.reload()
     page.wait_for_selector(PREVIEW_IMAGE)
+    assert page.locator("h1").inner_text() == "Mockup Templates"
+    listed = _rail_names(page)
+    assert COLOUR_MATRIX_TEMPLATE in listed
+    assert MULTIPLE_TEMPLATE in listed
     assert errors == []
 
 
@@ -207,23 +204,18 @@ class TestTemplateRail:
     images the browser can actually decode (a broken <img> still has a DOM
     node), and that picking a row loads that template."""
 
-    def test_rail_lists_the_workspace_and_groups_by_state(self, page, workspace_root: Path) -> None:
+    def test_rail_groups_by_state_and_the_banner_offers_the_next_uncalibrated(
+        self, page, workspace_root: Path
+    ) -> None:
         (workspace_root / "mockup-templates" / "needs-a-kind").mkdir()
         page.reload()
-        page.wait_for_selector(".template-rail__item")
+        page.wait_for_selector(".template-rail__banner")
 
         # inner_text() is the *rendered* text, and the heading is uppercased in
         # CSS -- the casing is presentation, so compare without it.
         headings = [h.lower() for h in page.locator(".template-rail__heading").all_inner_texts()]
         assert "needs calibration · 1" in headings
         assert "calibrated · 2" in headings
-
-    def test_the_banner_offers_the_next_uncalibrated_template(
-        self, page, workspace_root: Path
-    ) -> None:
-        (workspace_root / "mockup-templates" / "needs-a-kind").mkdir()
-        page.reload()
-        page.wait_for_selector(".template-rail__banner")
         assert "1 template needs calibration" in page.locator(".template-rail__banner").inner_text()
 
         page.get_by_role("button", name="Calibrate next →").click()
@@ -248,10 +240,7 @@ class TestTemplateRail:
     def test_searching_narrows_the_rail(self, page) -> None:
         page.wait_for_selector(".template-rail__item")
         page.get_by_label("Search templates").fill("chart")
-        listed = page.locator(".template-rail__item").evaluate_all(
-            "rows => rows.map(r => r.dataset.template)"
-        )
-        assert listed == [MULTIPLE_TEMPLATE]
+        assert _rail_names(page) == [MULTIPLE_TEMPLATE]
 
     def test_the_keyboard_alone_turns_typed_text_into_a_pill(
         self, page, workspace_root: Path
@@ -359,13 +348,22 @@ class TestTemplateRail:
 
 
 class TestColourMatrixKind:
-    def test_the_colour_dropdown_lists_every_colour_in_the_set(self, page) -> None:
+    def test_the_colour_dropdown_picks_a_colour_over_a_true_pixel_overlay(self, page) -> None:
         """A row of pills used to sit between the tabs and the photo, pushing
         the thing being calibrated down the page and wrapping onto two lines
-        for a real garment's colour range. It is a choice of one from a list."""
+        for a real garment's colour range. It is a choice of one from a list.
+
+        The overlay's space is told by the API, not measured off the image. The
+        two agree for this set, and the chart below is where they part company."""
         _select_template(page, COLOUR_MATRIX_TEMPLATE)
         _wait_for_colours(page, 4)
         assert _colours(page) == ["black", "blue-jean", "ivory", "moss"]
+        assert _overlay_space(page) == list(COLOUR_MATRIX_SIZE)
+
+        log = TrafficLog(page, "/preview")
+        page.locator(COLOUR_SELECT).select_option("moss")
+        log.wait_for(lambda r: _sent(r).get("colour") == "moss" and r.status == 200)
+        assert page.locator(COLOUR_SELECT).input_value() == "moss"
 
     def test_the_editor_previews_through_the_real_renderer_at_editor_scale(self, page) -> None:
         """The preview must be a real server render, not a client-side
@@ -386,20 +384,6 @@ class TestColourMatrixKind:
         assert "scale=editor" in response_info.value.url
         assert response_info.value.headers["content-type"] == "image/webp"
         assert list(_image_natural_size(page)) == list(COLOUR_MATRIX_SIZE)
-
-    def test_the_overlay_works_in_the_template_true_pixel_space(self, page) -> None:
-        """Told by the API, not measured off the image. The two agree for this
-        set, and the chart below is where they part company."""
-        _select_template(page, COLOUR_MATRIX_TEMPLATE)
-        assert _overlay_space(page) == list(COLOUR_MATRIX_SIZE)
-
-    def test_selecting_a_colour_rerenders_that_colour(self, page) -> None:
-        _select_template(page, COLOUR_MATRIX_TEMPLATE)
-        _wait_for_colours(page, 4)
-        log = TrafficLog(page, "/preview")
-        page.locator(COLOUR_SELECT).select_option("moss")
-        log.wait_for(lambda r: _sent(r).get("colour") == "moss" and r.status == 200)
-        assert page.locator(COLOUR_SELECT).input_value() == "moss"
 
     def test_the_preview_tab_renders_the_set_at_full_size(self, page) -> None:
         """The other half of the split: the canvas renders small so dragging is
@@ -589,11 +573,26 @@ class TestMultipleKind:
     bounding-box panel. Everything the panel offered was already on the canvas
     except assigning a colour, and that is a caption on the box itself."""
 
-    def test_every_placement_is_a_box_with_its_colour_written_on_it(self, page) -> None:
+    def test_every_placement_is_a_box_to_select_and_duplicate_from_its_menu(self, page) -> None:
         _select_template(page, MULTIPLE_TEMPLATE)
         page.wait_for_selector(".quad-editor__box")
-        assert page.locator(".quad-editor__box").count() == 2
+        boxes = page.locator(".quad-editor__box")
+        assert boxes.count() == 2
         assert page.locator(".quad-editor__label").count() == 2
+
+        boxes.nth(1).click()
+        # Handles are the answer to "which one am I editing?" -- only the
+        # selected box wears them. There is no pill on the photo saying so any
+        # more: this view exists to be looked at.
+        assert boxes.nth(1).locator(HANDLE).count() == 4
+        assert boxes.nth(0).locator(HANDLE).count() == 0
+
+        page.locator(".quad-editor__polygon").first.click(button="right")
+        page.wait_for_selector(".quad-editor__menu")
+        items = page.locator(".quad-editor__menu button").all_inner_texts()
+        assert items == ["Duplicate", "Bring to front", "Delete ⌫"]
+        page.get_by_role("menuitem", name="Duplicate").click()
+        page.wait_for_function("() => document.querySelectorAll('.quad-editor__box').length === 3")
 
     def test_the_canvas_draws_a_downscale_over_the_true_coordinate_space(self, page) -> None:
         """The chart is 960px wide, past the 900px editor cap, so this is where
@@ -649,25 +648,6 @@ class TestMultipleKind:
         assert _extent(after)[0] > _extent(before)[0]
         assert _aspect(after) == pytest.approx(_aspect(before), rel=0.02)
 
-    def test_clicking_a_dimmed_box_selects_it(self, page) -> None:
-        _select_template(page, MULTIPLE_TEMPLATE)
-        page.wait_for_selector(".quad-editor__box")
-        boxes = page.locator(".quad-editor__box")
-        assert boxes.count() == 2
-        boxes.nth(1).click()
-        # Handles are the answer to "which one am I editing?" -- only the
-        # selected box wears them. There is no pill on the photo saying so any
-        # more: this view exists to be looked at.
-        assert boxes.nth(1).locator(HANDLE).count() == 4
-        assert boxes.nth(0).locator(HANDLE).count() == 0
-
-    def test_duplicate_from_the_box_menu_adds_a_third(self, page) -> None:
-        _select_template(page, MULTIPLE_TEMPLATE)
-        page.wait_for_selector(".quad-editor__box")
-        page.locator(".quad-editor__polygon").first.click(button="right")
-        page.get_by_role("menuitem", name="Duplicate").click()
-        page.wait_for_function("() => document.querySelectorAll('.quad-editor__box').length === 3")
-
     def test_adding_a_box_from_the_canvas_selects_it(self, page) -> None:
         """2a puts Add box *on* the photo: a new box lands selected and
         draggable, with no drawing mode to enter first."""
@@ -687,14 +667,6 @@ class TestMultipleKind:
         page.locator(".quad-editor").click(position={"x": 5, "y": 5})
         page.keyboard.press("Delete")
         page.wait_for_function("() => document.querySelectorAll('.quad-editor__box').length === 1")
-
-    def test_right_clicking_a_box_opens_its_menu(self, page) -> None:
-        _select_template(page, MULTIPLE_TEMPLATE)
-        page.wait_for_selector(".quad-editor__box")
-        page.locator(".quad-editor__polygon").first.click(button="right")
-        page.wait_for_selector(".quad-editor__menu")
-        items = page.locator(".quad-editor__menu button").all_inner_texts()
-        assert items == ["Duplicate", "Bring to front", "Delete ⌫"]
 
     def test_hiding_the_outlines_leaves_only_the_selected_box(self, page) -> None:
         _select_template(page, MULTIPLE_TEMPLATE)

@@ -1,16 +1,35 @@
+import json
+import subprocess
 import sys
 import threading
+from contextlib import contextmanager
 
 import pytest
+from PIL import Image
 
-from etsy_listings.core.preparation.worker_client import InferenceCall, WarmWorker, Worker
+from etsy_listings.core.preparation.worker_client import (
+    InferenceCall,
+    WarmWorker,
+    Worker,
+    WorkerError,
+)
 
-from tests.support.gates import GATE_TIMEOUT
+from tests.support.gates import GATE_TIMEOUT, Gate, workers
+from tests.support.marigold import capabilities_document, controlled_worker, wait_until, worker_pids
+
+
+def _depth(request_id: str, output: str | None = None) -> InferenceCall:
+    """A depth call on ``crop.png``, written to ``<request_id>.npz`` by default."""
+    return InferenceCall(
+        request_id=request_id,
+        role="depth",
+        input="crop.png",
+        output=output or f"{request_id}.npz",
+        size=(12, 8),
+    )
 
 
 def test_worker_handshake_drains_stderr_independently(tmp_path):
-    from tests.support.marigold import capabilities_document
-
     script = tmp_path / "worker.py"
     script.write_text(
         f"""import json, sys
@@ -36,11 +55,6 @@ for line in sys.stdin:
 
 
 def test_cancellation_completes_active_call_and_retains_valid_evidence(tmp_path):
-    from PIL import Image
-
-    from tests.support.gates import workers
-    from tests.support.marigold import controlled_worker
-
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     with Worker(
         controlled_worker(tmp_path, hold=True), cache_root=tmp_path, engine_version="1.0.0"
@@ -51,13 +65,7 @@ def test_cancellation_completes_active_call_and_retains_valid_evidence(tmp_path)
                 active = start(
                     "active inference",
                     lambda: worker.infer(
-                        InferenceCall(
-                            request_id="active",
-                            role="depth",
-                            input="crop.png",
-                            output="depth.npz",
-                            size=(12, 8),
-                        ),
+                        _depth("active", "depth.npz"),
                         progress=lambda _: started.set(),
                     ),
                 )
@@ -69,28 +77,10 @@ def test_cancellation_completes_active_call_and_retains_valid_evidence(tmp_path)
                 (tmp_path / "infer-release").touch()
         assert result.cancelled is True
         assert (tmp_path / "depth.npz").exists()
-        assert (
-            worker.infer(
-                InferenceCall(
-                    request_id="retry",
-                    role="depth",
-                    input="crop.png",
-                    output="retry.npz",
-                    size=(12, 8),
-                )
-            ).cancelled
-            is False
-        )
+        assert worker.infer(_depth("retry")).cancelled is False
 
 
 def test_worker_refuses_a_second_call_instead_of_queuing_after_cancellation(tmp_path):
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WorkerError
-
-    from tests.support.gates import workers
-    from tests.support.marigold import controlled_worker
-
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     started = threading.Event()
     with Worker(
@@ -101,27 +91,13 @@ def test_worker_refuses_a_second_call_instead_of_queuing_after_cancellation(tmp_
                 active = start(
                     "active inference",
                     lambda: worker.infer(
-                        InferenceCall(
-                            request_id="active",
-                            role="depth",
-                            input="crop.png",
-                            output="depth.npz",
-                            size=(12, 8),
-                        ),
+                        _depth("active", "depth.npz"),
                         progress=lambda _: started.set(),
                     ),
                 )
                 assert started.wait(GATE_TIMEOUT)
                 with pytest.raises(WorkerError, match="busy"):
-                    worker.infer(
-                        InferenceCall(
-                            request_id="remaining",
-                            role="depth",
-                            input="crop.png",
-                            output="remaining.npz",
-                            size=(12, 8),
-                        )
-                    )
+                    worker.infer(_depth("remaining"))
                 worker.cancel("active")
                 active.result()
             finally:
@@ -130,21 +106,11 @@ def test_worker_refuses_a_second_call_instead_of_queuing_after_cancellation(tmp_
 
 
 def test_idle_exit_restarts_on_next_call_without_failed_attempt(tmp_path):
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WarmWorker
-
-    from tests.support.marigold import controlled_worker, wait_until, worker_pids
-
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     with WarmWorker(
         controlled_worker(tmp_path, idle=0.1), cache_root=tmp_path, engine_version="1.0.0"
     ) as worker:
-        worker.infer(
-            InferenceCall(
-                request_id="first", role="depth", input="crop.png", output="first.npz", size=(12, 8)
-            )
-        )
+        worker.infer(_depth("first"))
         [first] = worker_pids(tmp_path)
         # The idle exit is observed, not guessed: the process is gone (and
         # reaped) before the next call. Waiting only for ``serve`` to return
@@ -152,18 +118,7 @@ def test_idle_exit_restarts_on_next_call_without_failed_attempt(tmp_path):
         idle = worker._worker
         assert idle is not None
         wait_until(lambda: not idle.alive, "the idle worker's exit")
-        assert (
-            worker.infer(
-                InferenceCall(
-                    request_id="second",
-                    role="depth",
-                    input="crop.png",
-                    output="second.npz",
-                    size=(12, 8),
-                )
-            ).artifact
-            == "second.npz"
-        )
+        assert worker.infer(_depth("second")).artifact == "second.npz"
         starts = worker_pids(tmp_path)
         assert len(starts) == 2
         assert starts[0] == first
@@ -171,11 +126,6 @@ def test_idle_exit_restarts_on_next_call_without_failed_attempt(tmp_path):
 
 
 def test_worker_protocol_rejects_unsafe_paths_and_malformed_requests(tmp_path):
-    import json
-    import subprocess
-
-    from tests.support.marigold import controlled_worker
-
     requests = [
         {"protocol": 1, "type": "hello", "request_id": "hello"},
         {
@@ -209,13 +159,6 @@ def test_worker_protocol_rejects_unsafe_paths_and_malformed_requests(tmp_path):
 
 
 def test_watchdog_fails_without_publishing_partial_artifact(tmp_path):
-    import pytest
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WorkerError
-
-    from tests.support.marigold import controlled_worker
-
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     with Worker(
         controlled_worker(tmp_path, delay=10),
@@ -224,30 +167,13 @@ def test_watchdog_fails_without_publishing_partial_artifact(tmp_path):
         timeout=0.1,
     ) as worker:
         with pytest.raises(WorkerError, match="watchdog"):
-            worker.infer(
-                InferenceCall(
-                    request_id="hung",
-                    role="depth",
-                    input="crop.png",
-                    output="partial.npz",
-                    size=(12, 8),
-                )
-            )
+            worker.infer(_depth("hung", "partial.npz"))
         assert not worker.alive
     assert not (tmp_path / "partial.npz").exists()
 
 
 @pytest.mark.parametrize("adapter", [Worker, WarmWorker])
 def test_dispatch_guard_refuses_cancelled_call_and_allows_later_retry(tmp_path, adapter):
-    from contextlib import contextmanager
-
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WorkerError
-
-    from tests.support.gates import Gate, workers
-    from tests.support.marigold import controlled_worker
-
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     dispatch = Gate("the dispatch guard")
     cancelled = threading.Event()
@@ -266,13 +192,7 @@ def test_dispatch_guard_refuses_cancelled_call_and_allows_later_retry(tmp_path, 
             pending = start(
                 "pending inference",
                 lambda: worker.infer(
-                    InferenceCall(
-                        request_id="pending",
-                        role="depth",
-                        input="crop.png",
-                        output="refused.npz",
-                        size=(12, 8),
-                    ),
+                    _depth("pending", "refused.npz"),
                     dispatch_guard=dispatch_guard,
                 ),
             )
@@ -296,15 +216,6 @@ def test_dispatch_guard_refuses_cancelled_call_and_allows_later_retry(tmp_path, 
 
 
 def test_warm_startup_cancellation_is_rechecked_before_dispatch(tmp_path):
-    from contextlib import contextmanager
-
-    from PIL import Image
-
-    from etsy_listings.core.preparation.worker_client import WorkerError
-
-    from tests.support.gates import workers
-    from tests.support.marigold import controlled_worker, wait_until
-
     Image.new("RGB", (12, 8)).save(tmp_path / "crop.png")
     command = controlled_worker(tmp_path)
     script = tmp_path / "controlled_worker.py"
@@ -345,13 +256,7 @@ def test_warm_startup_cancellation_is_rechecked_before_dispatch(tmp_path):
                 starting = start(
                     "starting inference",
                     lambda: worker.infer(
-                        InferenceCall(
-                            request_id="starting",
-                            role="depth",
-                            input="crop.png",
-                            output="refused.npz",
-                            size=(12, 8),
-                        ),
+                        _depth("starting", "refused.npz"),
                         dispatch_guard=guard,
                     ),
                 )
@@ -364,15 +269,4 @@ def test_warm_startup_cancellation_is_rechecked_before_dispatch(tmp_path):
         assert isinstance(error, WorkerError)
         assert "during startup" in str(error)
         assert not (tmp_path / "refused.npz").exists()
-        assert (
-            worker.infer(
-                InferenceCall(
-                    request_id="retry",
-                    role="depth",
-                    input="crop.png",
-                    output="retry.npz",
-                    size=(12, 8),
-                )
-            ).artifact
-            == "retry.npz"
-        )
+        assert worker.infer(_depth("retry")).artifact == "retry.npz"

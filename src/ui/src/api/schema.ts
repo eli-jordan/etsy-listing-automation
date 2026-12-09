@@ -537,8 +537,7 @@ export interface paths {
     put?: never;
     /**
      * Cancel Batch
-     * @description **Cancel batch** (spec, *Cancellation and deletion*): queued rows are
-     *     stopped and running ones asked to stop. Everything written stays.
+     * @description **Cancel batch** (spec, *Cancellation and deletion*): queued rows are stopped and running ones asked to stop. Everything written stays.
      */
     post: operations["cancel_batch_api_batches__batch_id__cancel_post"];
     delete?: never;
@@ -1301,23 +1300,6 @@ export interface paths {
      *     use: a line whose placeholder is empty is left out.
      */
     post: operations["preview_follow_up_message_api_follow_ups_messages_preview_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/follow-ups/{receipt}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Get Follow Up */
-    get: operations["get_follow_up_api_follow_ups__receipt__get"];
-    put?: never;
-    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -4699,13 +4681,14 @@ export interface components {
        */
       scope: "batch";
     };
-    /** BatchRowDetail */
+    /**
+     * BatchRowDetail
+     * @description A batch row as the Batches page shows it: the stored row less its bookkeeping, and
+     *     what the queue and the listing say about it now.
+     */
     BatchRowDetail: {
-      /**
-       * Ai
-       * @description The row's AI work; ``None`` until its listing exists.
-       */
-      ai?:
+      /** Ai */
+      ai:
         | (
             | "queued"
             | "running"
@@ -4717,21 +4700,20 @@ export interface components {
           )
         | null;
       /** Ai Error */
-      ai_error?: string | null;
+      ai_error: string | null;
       /**
        * Ai Steps
        * @description The live run's nodes while running, else the last run's as it ended.
-       * @default []
        */
       ai_steps: components["schemas"]["WorkflowStep"][];
       /**
        * Creation
+       * @default pending
        * @enum {string}
        */
       creation: "pending" | "created" | "failed";
       /**
        * Deleted
-       * @description The listing was deleted; the row stays, struck through.
        * @default false
        */
       deleted: boolean;
@@ -4748,23 +4730,20 @@ export interface components {
       error: string | null;
       /** Id */
       id: string;
-      /**
-       * Name
-       * @description The name actually created, which confirm may have suffixed.
-       */
+      /** Name */
       name: string;
       /**
        * Proposal
        * @description The listing's cached proposal: sections waiting and current,
        *     waiting but out of date, or every section dealt with.
        */
-      proposal?: ("ready" | "stale" | "resolved") | null;
+      proposal: ("ready" | "stale" | "resolved") | null;
       /**
        * Queue Position
        * @description 1 for the next row to start, across every batch; ``None`` unless
        *     queued.
        */
-      queue_position?: number | null;
+      queue_position: number | null;
       /**
        * Reviewable
        * @description Whether Mark reviewed is offered: not on a queued, drafting, deleted
@@ -4774,16 +4753,12 @@ export interface components {
       reviewable: boolean;
       /**
        * Reviewed
-       * @description The seller's own judgement.
        * @default false
        */
       reviewed: boolean;
       /** Sources */
       sources: string[];
-      /**
-       * Stale Reasons
-       * @default []
-       */
+      /** Stale Reasons */
       stale_reasons: string[];
       /**
        * Waiting For Backup
@@ -5155,6 +5130,19 @@ export interface components {
       ok: boolean;
     };
     /**
+     * ColourAssignment
+     * @description ``clean`` is false when assigning the kind will rename the photo
+     *     (ADR-0004: the filename *is* the slugified colour).
+     */
+    ColourAssignment: {
+      /** Clean */
+      clean: boolean;
+      /** Colour */
+      colour: string;
+      /** Filename */
+      filename: string;
+    };
+    /**
      * ColourMatrixPreviewRequest
      * @description A colour-matrix template's preview body. All three preview shapes take
      *     ``labels``: an editor preview names the labels of its
@@ -5221,25 +5209,6 @@ export interface components {
         components["schemas"]["PhotoWarpRenderer"] | components["schemas"]["MarigoldRenderer"];
     };
     /**
-     * ColourReportRow
-     * @description What one photo in a candidate ``colour-matrix`` set will be taken as.
-     *
-     *     Reporting only: the filename is the source of truth, so nothing here
-     *     changes a name.
-     */
-    ColourReportRow: {
-      /**
-       * Clean
-       * @description False when the filename is not already the slug: ``Heather Grey.png``
-       *     yields ``heather-grey``.
-       */
-      clean: boolean;
-      /** Colour */
-      colour: string;
-      /** Filename */
-      filename: string;
-    };
-    /**
      * CommonCopySummary
      * @description One `common-copy/*.md` file, for the Description tab's body-source
      *     selector. ``ref`` is workspace-relative, exactly what `description.ref`
@@ -5259,37 +5228,54 @@ export interface components {
        */
       title: string;
     };
-    /** ConnectionRowBody */
-    ConnectionRowBody: {
+    /** ConnectionRow */
+    ConnectionRow: {
       /**
        * Commands
-       * @description What to run in a terminal, in order, when ``not_connected``.
+       * @description What to run when ``not_connected``, in order. The page shows them;
+       *     it never runs them.
+       * @default []
        */
       commands: string[];
-      /** Problem */
+      /**
+       * Problem
+       * @description Why a lookup failed or disagreed.
+       */
       problem: string | null;
-      /** Sales Channel */
+      /**
+       * Sales Channel
+       * @description Printify only: where the shop publishes, as Printify reports it.
+       */
       sales_channel: string | null;
       /**
        * Shop Currency
-       * @description The live Etsy shop's own currency, when a lookup read it.
+       * @description Etsy only: the currency the live shop sells in, so the page can warn
+       *     when ``etsy.currency`` is changed away from it.
        */
       shop_currency: string | null;
       /** Shop Id */
       shop_id: number | null;
-      /** Shop Name */
+      /**
+       * Shop Name
+       * @description As configured; kept whatever a lookup says, so a service that is down
+       *     never makes a configured shop look absent.
+       */
       shop_name: string | null;
       /**
        * Sign In Ending In Days
-       * @description Etsy only, within two weeks of that end: the days left, for the warning.
+       * @description Etsy only, and only within ``RENEW_WARNING`` of the end: the days left, for the
+       *     Connected shops warning (interactions, *The Etsy sign-in warning*).
        */
       sign_in_ending_in_days: number | null;
       /**
        * Sign In Ends At
-       * @description Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it.
+       * @description Etsy only: when the stored sign-in (the refresh token) ends.
        */
       sign_in_ends_at: string | null;
-      /** Signed In User Id */
+      /**
+       * Signed In User Id
+       * @description Etsy only: whose consent the tokens carry.
+       */
       signed_in_user_id: number | null;
       /**
        * State
@@ -5585,6 +5571,26 @@ export interface components {
        * @description Workspace-rooted path to the reference image. It must hold no lettering.
        */
       style_reference?: string | null;
+    };
+    /**
+     * CustomPage
+     * @description A custom order's part of the page: the snapshot with its versions, how its status reads
+     *     and the order's design runs (oldest first), with what its tools need.
+     */
+    CustomPage: {
+      /** Change Request */
+      change_request: string;
+      /** Colour Slug */
+      colour_slug: string;
+      editor: components["schemas"]["DesignEditorFacts"];
+      listing_mockup: components["schemas"]["ProofMockup"] | null;
+      order: components["schemas"]["OrderView"];
+      presentation: components["schemas"]["Presentation"];
+      /** Questions */
+      questions: components["schemas"]["OrderQuestion"][];
+      /** Runs */
+      runs: components["schemas"]["OrderRun"][];
+      thread: components["schemas"]["AgentThread"] | null;
     };
     /**
      * CustomPart
@@ -6215,6 +6221,43 @@ export interface components {
        */
       variation_images?: string | null;
     };
+    /** EtsyListingDefaults */
+    EtsyListingDefaults: {
+      /**
+       * Is Supply
+       * @default false
+       */
+      is_supply: boolean;
+      /**
+       * Production Partner
+       * @description By name; omit when the shop has exactly one, as most shops can.
+       */
+      production_partner: string | null;
+      /**
+       * Renewal
+       * @default manual
+       * @enum {string}
+       */
+      renewal: "manual" | "auto";
+      return_policy: components["schemas"]["EtsyReturnPolicyDefaults-Output"] | null;
+      /**
+       * Shipping Profile
+       * @description By name, not id -- resolved against the shop's shipping
+       *     profiles at plan time (`EtsyShopCatalog`), since a stale id would fail
+       *     the whole `updateListing` PATCH.
+       */
+      shipping_profile: string | null;
+      /**
+       * When Made
+       * @default made_to_order
+       */
+      when_made: string;
+      /**
+       * Who Made
+       * @default someone_else
+       */
+      who_made: string;
+    };
     /**
      * EtsyListingFacts
      * @description One side of the review, its section and shipping profile named rather than left as ids.
@@ -6266,17 +6309,26 @@ export interface components {
        */
       stage: "etsy_listing";
     };
-    /** EtsyLookupsBody */
-    EtsyLookupsBody: {
+    /** EtsyLookups */
+    EtsyLookups: {
       /** Available */
       available: boolean;
       /** Problem */
       problem: string | null;
-      /** Production Partners */
+      /**
+       * Production Partners
+       * @default []
+       */
       production_partners: string[];
-      /** Return Policies */
-      return_policies: components["schemas"]["ReturnPolicyChoiceBody"][];
-      /** Shipping Profiles */
+      /**
+       * Return Policies
+       * @default []
+       */
+      return_policies: components["schemas"]["ReturnPolicyChoice"][];
+      /**
+       * Shipping Profiles
+       * @default []
+       */
       shipping_profiles: string[];
     };
     /**
@@ -6356,6 +6408,32 @@ export interface components {
        * @enum {string}
        */
       stage: "etsy_properties";
+    };
+    /**
+     * EtsyReturnPolicyDefaults
+     * @description Etsy return policies have no title: `getShopReturnPolicies` is matched
+     *     on these three terms exactly.
+     */
+    "EtsyReturnPolicyDefaults-Input": {
+      /** Accepts Exchanges */
+      accepts_exchanges: boolean;
+      /** Accepts Returns */
+      accepts_returns: boolean;
+      /** Within Days */
+      within_days?: number | null;
+    };
+    /**
+     * EtsyReturnPolicyDefaults
+     * @description Etsy return policies have no title: `getShopReturnPolicies` is matched
+     *     on these three terms exactly.
+     */
+    "EtsyReturnPolicyDefaults-Output": {
+      /** Accepts Exchanges */
+      accepts_exchanges: boolean;
+      /** Accepts Returns */
+      accepts_returns: boolean;
+      /** Within Days */
+      within_days: number | null;
     };
     /**
      * EtsySectionSummary
@@ -6664,10 +6742,10 @@ export interface components {
     };
     /**
      * FollowUpRow
-     * @description One order's follow-ups, as its order page shows them.
+     * @description The order's follow-up part of the page: what was bought, the dates, and its shipped
+     *     message, delivered check-in and review request.
      */
     FollowUpRow: {
-      asking?: components["schemas"]["AskingCard"] | null;
       /** Buyer First Name */
       buyer_first_name: string | null;
       /**
@@ -6675,18 +6753,12 @@ export interface components {
        * @default false
        */
       can_prepare_review_request: boolean;
-      /** Conversation Id */
-      conversation_id: number | null;
-      /** Custom */
-      custom: boolean;
       /** Delivered At */
       delivered_at: string | null;
       /** Due */
       due: ("shipped" | "delivered" | "review-request") | null;
       /** Due Since */
       due_since: string | null;
-      /** Entries */
-      entries: components["schemas"]["TimelineEntry"][];
       /**
        * Group
        * @enum {string}
@@ -6696,8 +6768,6 @@ export interface components {
       items: components["schemas"]["FollowUpItem"][];
       /** Label */
       label: string;
-      /** Logged */
-      logged: number;
       /** Message */
       message: string | null;
       /** Next */
@@ -6713,8 +6783,6 @@ export interface components {
       printify_approval_url?: string | null;
       /** Product */
       product: string | null;
-      /** Receipt */
-      receipt: number;
       reply: components["schemas"]["FollowUpReply"] | null;
       /** Reply Action */
       reply_action: "read" | null;
@@ -6723,8 +6791,6 @@ export interface components {
       ship_by: string | null;
       /** Shipped At */
       shipped_at: string | null;
-      /** Stages */
-      stages: components["schemas"]["Stage"][];
       /**
        * Standing
        * @enum {string}
@@ -8168,35 +8234,28 @@ export interface components {
     };
     /**
      * OrderPage
-     * @description The order page: the snapshot with its versions, how its status reads, the timeline
-     *     (oldest first) and the order's design runs (oldest first).
+     * @description The order page, for every order: the receipt's phase, stepper and timeline, its custom
+     *     part while it is a custom order, and its follow-up.
      */
     OrderPage: {
-      asking?: components["schemas"]["AskingCard"] | null;
-      /** Change Request */
-      change_request: string;
-      /** Colour Slug */
-      colour_slug: string;
+      asking: components["schemas"]["AskingCard"] | null;
       /** Conversation Id */
-      conversation_id?: number | null;
-      editor: components["schemas"]["DesignEditorFacts"];
+      conversation_id: number | null;
+      custom: components["schemas"]["CustomPage"] | null;
+      /** Ended */
+      ended: boolean;
       /** Entries */
       entries: components["schemas"]["TimelineEntry"][];
-      listing_mockup: components["schemas"]["ProofMockup"] | null;
-      order: components["schemas"]["OrderView"];
+      follow_up: components["schemas"]["FollowUpRow"];
       /**
        * Phase
        * @enum {string}
        */
       phase: "custom" | "follow_ups";
-      presentation: components["schemas"]["Presentation"];
-      /** Questions */
-      questions: components["schemas"]["OrderQuestion"][];
-      /** Runs */
-      runs: components["schemas"]["OrderRun"][];
+      /** Receipt */
+      receipt: number;
       /** Stages */
       stages: components["schemas"]["Stage"][];
-      thread: components["schemas"]["AgentThread"] | null;
       /** Timeline */
       timeline: components["schemas"]["OrderEvent"][];
     };
@@ -8654,6 +8713,17 @@ export interface components {
         [key: string]: components["schemas"]["BoxPosition"];
       };
     };
+    /** PlacementState */
+    PlacementState: {
+      /** Mask Available */
+      mask_available: boolean;
+      /** Mask Reason */
+      mask_reason: string | null;
+      /** Placement Id */
+      placement_id: string | null;
+      /** Undo Count */
+      undo_count: number;
+    };
     /** PlanDTO */
     PlanDTO: {
       /** Etsy Listing Id */
@@ -8885,17 +8955,6 @@ export interface components {
        */
       waiting_for_backup: boolean;
     };
-    /** PreparationPlacementResponse */
-    PreparationPlacementResponse: {
-      /** Mask Available */
-      mask_available: boolean;
-      /** Mask Reason */
-      mask_reason: string | null;
-      /** Placement Id */
-      placement_id: string | null;
-      /** Undo Count */
-      undo_count: number;
-    };
     /** PreparationResponse */
     PreparationResponse: {
       active_job: components["schemas"]["PreparationJobResponse"] | null;
@@ -8906,7 +8965,7 @@ export interface components {
       main_photo: string;
       maps: components["schemas"]["MapReadinessResponse"];
       /** Placements */
-      placements: components["schemas"]["PreparationPlacementResponse"][];
+      placements: components["schemas"]["PlacementState"][];
       /** Prepared Engine */
       prepared_engine: string | null;
       /** Renderer Settings */
@@ -9037,11 +9096,15 @@ export interface components {
       /** Problems */
       problems: string[];
     };
-    /** PrintifyLookupsBody */
-    PrintifyLookupsBody: {
+    /** PrintifyLookups */
+    PrintifyLookups: {
       /** Available */
       available: boolean;
-      /** Print Providers */
+      /**
+       * Print Providers
+       * @description Every provider by name, the saved preference first.
+       * @default []
+       */
       print_providers: string[];
       /** Problem */
       problem: string | null;
@@ -9654,28 +9717,62 @@ export interface components {
        */
       stage: "retract";
     };
-    /** ReturnPolicyChoiceBody */
-    ReturnPolicyChoiceBody: {
-      /** Label */
+    /** ReturnPolicyChoice */
+    ReturnPolicyChoice: {
+      /**
+       * Label
+       * @description ``ReturnPolicy.describe()``: Etsy gives a policy no title.
+       */
       label: string;
-      terms: components["schemas"]["ReturnPolicyTermsBody"];
-    };
-    /**
-     * ReturnPolicyTermsBody
-     * @description ``etsy.listing_defaults.return_policy``: a policy by its terms.
-     */
-    ReturnPolicyTermsBody: {
-      /** Accepts Exchanges */
-      accepts_exchanges: boolean;
-      /** Accepts Returns */
-      accepts_returns: boolean;
-      /** Within Days */
-      within_days?: number | null;
+      /** @description What ``etsy.listing_defaults.return_policy`` stores. */
+      terms: components["schemas"]["EtsyReturnPolicyDefaults-Output"];
     };
     /** ReviewedRequest */
     ReviewedRequest: {
       /** Reviewed */
       reviewed: boolean;
+    };
+    /**
+     * RowReview
+     * @description One unique design on the staging page.
+     */
+    RowReview: {
+      /** Id */
+      id: string;
+      /**
+       * In Batch
+       * @description For an add: the batch's listing already made from these bytes. The row
+       *     is ``invalid``, and Create is refused until it is removed.
+       */
+      in_batch: string | null;
+      /** Message */
+      message: string | null;
+      /** Name */
+      name: string;
+      /** Note */
+      note: string | null;
+      /**
+       * Reuse
+       * @description The ``designs/`` stem with this row's exact bytes, which its listing
+       *     will name instead of writing its own.
+       */
+      reuse: string | null;
+      /**
+       * Sources
+       * @description Every uploaded file with these bytes; more than one is a merge.
+       */
+      sources: string[];
+      /**
+       * State
+       * @description ``ready`` will be created; ``name`` blocks Create until fixed;
+       *     ``invalid`` will not be created and blocks nothing.
+       * @enum {string}
+       */
+      state: "ready" | "name" | "invalid";
+      /** Suggestion */
+      suggestion: string | null;
+      /** Typed */
+      typed: boolean;
     };
     /**
      * RunConflict
@@ -10242,7 +10339,7 @@ export interface components {
       production_partner?: string | null;
       /** Renewal */
       renewal?: string | null;
-      return_policy?: components["schemas"]["ReturnPolicyTermsBody"] | null;
+      return_policy?: components["schemas"]["EtsyReturnPolicyDefaults-Input"] | null;
       /** Shipping Profile */
       shipping_profile?: string | null;
       /** When Made */
@@ -10250,31 +10347,15 @@ export interface components {
       /** Who Made */
       who_made?: string | null;
     };
-    /** ShopConnectionsResponse */
-    ShopConnectionsResponse: {
-      etsy: components["schemas"]["ConnectionRowBody"];
-      printify: components["schemas"]["ConnectionRowBody"];
+    /** ShopConnections */
+    ShopConnections: {
+      etsy: components["schemas"]["ConnectionRow"];
+      printify: components["schemas"]["ConnectionRow"];
     };
-    /** ShopListingDefaults */
-    ShopListingDefaults: {
-      /** Is Supply */
-      is_supply: boolean;
-      /** Production Partner */
-      production_partner: string | null;
-      /** Renewal */
-      renewal: string;
-      return_policy: components["schemas"]["ReturnPolicyTermsBody"] | null;
-      /** Shipping Profile */
-      shipping_profile: string | null;
-      /** When Made */
-      when_made: string;
-      /** Who Made */
-      who_made: string;
-    };
-    /** ShopLookupsResponse */
-    ShopLookupsResponse: {
-      etsy: components["schemas"]["EtsyLookupsBody"];
-      printify: components["schemas"]["PrintifyLookupsBody"];
+    /** ShopLookups */
+    ShopLookups: {
+      etsy: components["schemas"]["EtsyLookups"];
+      printify: components["schemas"]["PrintifyLookups"];
     };
     /** ShopPatchRequest */
     ShopPatchRequest: {
@@ -10304,7 +10385,7 @@ export interface components {
     ShopSettingsResponse: {
       /** Currency */
       currency: string;
-      listing_defaults: components["schemas"]["ShopListingDefaults"];
+      listing_defaults: components["schemas"]["EtsyListingDefaults"];
       /** Preferred Print Provider */
       preferred_print_provider: string | null;
       /**
@@ -10637,7 +10718,7 @@ export interface components {
       /** Listing Template */
       listing_template: string;
       /** Rows */
-      rows: components["schemas"]["StagingRowDetail"][];
+      rows: components["schemas"]["RowReview"][];
       /**
        * Template Saved At
        * Format: date-time
@@ -10674,48 +10755,6 @@ export interface components {
       message: string;
       /** Remedy */
       remedy: string;
-    };
-    /**
-     * StagingRowDetail
-     * @description One unique design on the staging page.
-     */
-    StagingRowDetail: {
-      /** Id */
-      id: string;
-      /**
-       * In Batch
-       * @description For an add: the batch's listing already made from these bytes. The row
-       *     is ``invalid``, and Create is refused until it is removed.
-       */
-      in_batch?: string | null;
-      /** Message */
-      message: string | null;
-      /** Name */
-      name: string;
-      /** Note */
-      note: string | null;
-      /**
-       * Reuse
-       * @description The ``designs/`` stem with this row's exact bytes, which its listing
-       *     will name instead of writing its own.
-       */
-      reuse: string | null;
-      /**
-       * Sources
-       * @description Every uploaded file with these bytes; more than one is a merge.
-       */
-      sources: string[];
-      /**
-       * State
-       * @description ``ready`` will be created; ``name`` blocks Create until fixed;
-       *     ``invalid`` will not be created and blocks nothing.
-       * @enum {string}
-       */
-      state: "ready" | "name" | "invalid";
-      /** Suggestion */
-      suggestion: string | null;
-      /** Typed */
-      typed: boolean;
     };
     /** StaleBuild */
     StaleBuild: {
@@ -11686,7 +11725,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ShopConnectionsResponse"];
+          "application/json": components["schemas"]["ShopConnections"];
         };
       };
     };
@@ -11706,7 +11745,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ShopLookupsResponse"];
+          "application/json": components["schemas"]["ShopLookups"];
         };
       };
     };
@@ -13996,46 +14035,6 @@ export interface operations {
       };
     };
   };
-  get_follow_up_api_follow_ups__receipt__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        receipt: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["FollowUpRow"];
-        };
-      };
-      /** @description The app doesn't follow up that order */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   agent_reading_api_follow_ups__receipt__agent_reading_post: {
     parameters: {
       query?: never;
@@ -14057,7 +14056,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14097,7 +14096,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14141,7 +14140,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14185,7 +14184,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14229,7 +14228,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14273,7 +14272,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -16307,7 +16306,7 @@ export interface operations {
           "application/json": components["schemas"]["OrderPage"];
         };
       };
-      /** @description No such custom order */
+      /** @description No such order */
       404: {
         headers: {
           [name: string]: unknown;
@@ -18447,7 +18446,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ColourReportRow"][];
+          "application/json": components["schemas"]["ColourAssignment"][];
         };
       };
       /** @description Validation Error */

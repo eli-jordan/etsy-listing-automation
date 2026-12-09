@@ -7,13 +7,11 @@ import {
   styleReferenceUrl,
   uploadStyleReference,
 } from "./customListings";
+import { ok } from "../test/api";
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-const ok = (data: unknown) =>
-  ({ data, error: undefined, response: new Response(null, { status: 200 }) }) as never;
 
 describe("listProofModels", () => {
   it("answers each model with its label, why and price in dollars", async () => {

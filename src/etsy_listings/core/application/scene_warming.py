@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import threading
 from collections import OrderedDict
 from collections.abc import Callable
 
@@ -13,6 +12,7 @@ from etsy_listings.core.application.scene_previews import (
     SceneLayers,
     saved_scene,
 )
+from etsy_listings.core.application.worker import Worker
 from etsy_listings.core.config.listing import TemplateMediaEntry
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.workspace.workspace import Workspace
@@ -49,7 +49,7 @@ def warm_scene(workspace: Workspace, name: str, template: str, colour: str | Non
     )
 
 
-class SceneWarmer:
+class SceneWarmer(Worker):
     def __init__(
         self,
         workspace: Workspace,
@@ -59,42 +59,28 @@ class SceneWarmer:
         prune: Callable[[Workspace], object] = prune_position_fits,
         gate: JobGate | None = None,
     ) -> None:
+        super().__init__("scene-warmer")
         self._workspace = workspace
         self._gate = gate if gate is not None else JobGate()
         self._scenes = scenes
         self._warm = warm
         self._prune = prune
-        self._wake = threading.Condition()
         self._queued: OrderedDict[str, None] = OrderedDict()
-        self._stopping = False
-        self._idle = threading.Event()
-        self._idle.set()
-        self._thread: threading.Thread | None = None
 
     def start(self) -> None:
         self._idle.clear()  # until the startup prune is done
-        self._thread = threading.Thread(target=self._loop, name="scene-warmer", daemon=True)
-        self._thread.start()
+        self._start_thread()
 
-    def stop(self, *, timeout: float = 10.0) -> None:
-        """A scene outlasting ``timeout`` is abandoned with the daemon thread."""
-        with self._wake:
-            self._stopping = True
-            self._queued.clear()
-            self._wake.notify_all()
-        if self._thread is not None:
-            self._thread.join(timeout=timeout)
+    def _drop_queued_locked(self) -> None:
+        self._queued.clear()
 
     def request(self, name: str) -> None:
-        with self._wake:
+        with self._condition:
             if self._stopping:
                 return
             self._queued.setdefault(name)
             self._idle.clear()
-            self._wake.notify_all()
-
-    def wait_idle(self, *, timeout: float) -> bool:
-        return self._idle.wait(timeout)
+            self._condition.notify_all()
 
     def _loop(self) -> None:
         startup = self._gate.wait_admit("Pruning position fits")
@@ -104,7 +90,7 @@ class SceneWarmer:
         while True:
             next_job = self._take()
             if next_job is None:
-                with self._wake:
+                with self._condition:
                     self._idle.set()
                 return
             name, ticket = next_job
@@ -118,28 +104,28 @@ class SceneWarmer:
     def _take(self) -> tuple[str, Ticket] | None:
         """Only this thread pops the queue, so the name peeked here stays first."""
         while True:
-            with self._wake:
-                self._wake.wait_for(lambda: bool(self._queued) or self._stopping)
+            with self._condition:
+                self._condition.wait_for(lambda: bool(self._queued) or self._stopping)
                 if self._stopping:
                     return None
                 name = next(iter(self._queued))
             ticket = self._gate.wait_admit(f"Scene warming for {name}")
             if ticket is None:
                 return None
-            with self._wake:
+            with self._condition:
                 if self._queued and not self._stopping:
                     return self._queued.popitem(last=False)[0], ticket
             ticket.release()
 
     def _settle(self) -> None:
-        with self._wake:
+        with self._condition:
             if self._queued:
                 return
         try:
             self._prune(self._workspace)
         except Exception:
             logger.exception("pruning position fits failed")
-        with self._wake:
+        with self._condition:
             if not self._queued:
                 self._idle.set()
 
@@ -150,7 +136,7 @@ class SceneWarmer:
             logger.debug("not warming listing %r: %s", name, exc)
             return
         for template, colour in scenes:
-            with self._wake:
+            with self._condition:
                 if self._stopping or name in self._queued:
                     return
             try:
