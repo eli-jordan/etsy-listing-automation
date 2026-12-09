@@ -151,7 +151,9 @@ describe("useAiSeoMode availability", () => {
     );
 
     act(() => result.current.generate());
-    expect(runs.start).toHaveBeenCalledWith("take-a-hike", { draftBrief: true });
+    await waitFor(() =>
+      expect(runs.start).toHaveBeenCalledWith("take-a-hike", { draftBrief: true }),
+    );
   });
 
   it("asks the readiness endpoint once name/design/brief are present, and reflects its answer", async () => {
@@ -223,7 +225,9 @@ describe("useAiSeoMode generation", () => {
 
     act(() => result.current.generate());
     expect(result.current.phase).toBe("loading");
-    expect(runs.start).toHaveBeenCalledWith("take-a-hike", { draftBrief: false });
+    await waitFor(() =>
+      expect(runs.start).toHaveBeenCalledWith("take-a-hike", { draftBrief: false }),
+    );
 
     await delivers(body);
     expect(result.current.phase).toBe("idle");
@@ -259,7 +263,7 @@ describe("useAiSeoMode generation", () => {
     act(() => result.current.cancel());
     runs.emit(phaseEvent("cancelled"));
 
-    expect(runs.cancel).toHaveBeenCalledWith("run-1");
+    await waitFor(() => expect(runs.cancel).toHaveBeenCalledWith("run-1"));
     expect(result.current.phase).toBe("idle");
     expect(result.current.proposal).toBeNull();
   });

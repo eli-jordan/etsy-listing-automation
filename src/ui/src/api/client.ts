@@ -5,13 +5,15 @@ import type { paths } from "./schema";
 
 /**
  * Why a call to the server failed: its status, the server's sentence for the seller
- * (`detail`), and any field errors keyed by field.
+ * (`detail`), any field errors keyed by field, and on a run start refused because a run already
+ * holds it, that run (`active_run`) to reattach to.
  */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly fieldErrors: Record<string, string> = {},
+    readonly activeRun: string | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -25,6 +27,7 @@ export class ApiError extends Error {
       response.status,
       typeof detail === "string" ? detail : `The server could not do that (${response.status}).`,
       isRecord(body?.field_errors) ? stringValues(body.field_errors) : {},
+      typeof body?.active_run === "string" ? body.active_run : null,
     );
   }
 }

@@ -305,7 +305,9 @@ class TestQueue:
             allowed = client.post("/api/ai/runs", json={"listing": "b", "draft_brief": False})
 
         assert refused.status_code == 409
-        assert refused.json() == {"active_run": None, "reason": "batch_pending"}
+        assert refused.json() == {
+            "detail": "This listing is drafting in a batch. AI Mode is back once that is done."
+        }
         assert readiness["ready"] is False
         assert readiness["batch_pending"] is True
         assert allowed.status_code == 202, allowed.text

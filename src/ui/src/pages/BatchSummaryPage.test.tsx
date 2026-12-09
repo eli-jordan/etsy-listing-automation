@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import * as batchesApi from "../api/batches";
 import * as listingsApi from "../api/listings";
-import * as runsApi from "../api/runs";
+import { type FakeRuns, fakeRuns } from "../test/runs";
 import { runSummary } from "../test/helpers";
 import { listingSummary } from "../test/listings";
 import { onPhone } from "../test/touch";
@@ -121,6 +121,12 @@ function counts(): string {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+let runs: FakeRuns;
+
+beforeEach(() => {
+  runs = fakeRuns();
 });
 
 describe("BatchSummaryPage", () => {
@@ -526,21 +532,21 @@ describe("BatchSummaryPage, a created listing's name", () => {
         { status: "in_review" },
       ),
     );
-    vi.spyOn(runsApi, "currentBatchRun").mockResolvedValue(null);
-    const create = vi.spyOn(runsApi, "createRun").mockResolvedValue({
-      kind: "created",
-      run: runSummary({ id: "plan-1", scope: "batch", batch_id: "b1" }),
-    });
+    const create = runs.create.mockResolvedValue(
+      runSummary({ id: "plan-1", scope: "batch", batch_id: "b1" }),
+    );
     renderPage();
 
     fireEvent.click(await screen.findByRole("button", { name: "Deploy reviewed (1)" }));
 
-    expect(create).toHaveBeenCalledWith({
-      kind: "plan",
-      scope: "batch",
-      batch_id: "b1",
-      publish: false,
-    });
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        kind: "plan",
+        scope: "batch",
+        batch_id: "b1",
+        publish: false,
+      }),
+    );
     expect(await screen.findByText("Deploy review page")).toBeInTheDocument();
   });
 
@@ -548,7 +554,7 @@ describe("BatchSummaryPage, a created listing's name", () => {
     vi.spyOn(batchesApi, "getBatch").mockResolvedValue(
       batch([row("night-hike-club", { reviewed: true })], { status: "in_review" }),
     );
-    vi.spyOn(runsApi, "currentBatchRun").mockResolvedValue(
+    runs.latest.mockResolvedValue(
       runSummary({ id: "plan-1", scope: "batch", batch_id: "b1", phase: "planning" }),
     );
     renderPage();

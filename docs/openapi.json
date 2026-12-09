@@ -517,35 +517,6 @@
         "title": "AiRunDetail",
         "type": "object"
       },
-      "AiRunRefusal": {
-        "description": "A ``409`` from ``POST /api/ai/runs``: exactly one of the two is set.\n``active_run`` names the run to reattach to; ``reason`` says which\nreadiness rule failed.",
-        "properties": {
-          "active_run": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active Run"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "title": "AiRunRefusal",
-        "type": "object"
-      },
       "AiRunSummary": {
         "properties": {
           "created_at": {
@@ -13711,14 +13682,19 @@
         "type": "object"
       },
       "RunConflict": {
-        "description": "The run already holding one of the listings: reattach to it with\n``GET /api/runs/{active_run}`` rather than retrying.",
+        "description": "A ``409`` from starting a run: ``active_run`` already holds what it\nasked for, so the client reattaches to it rather than retrying.",
         "properties": {
           "active_run": {
             "title": "Active Run",
             "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
           }
         },
         "required": [
+          "detail",
           "active_run"
         ],
         "title": "RunConflict",
@@ -17946,7 +17922,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiRunRefusal"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ],
+                  "title": "Response 409 Create Ai Run Api Ai Runs Post"
                 }
               }
             },

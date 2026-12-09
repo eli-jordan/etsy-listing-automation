@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../../api/listings";
-import * as runsApi from "../../api/runs";
+import { fakeRuns } from "../../test/runs";
 import { EditableName } from "../../components/EditableName";
 import { DashboardPage } from "../DashboardPage";
 import { ListingsPage } from "../ListingsPage";
@@ -59,7 +59,6 @@ const LISTINGS = [
 ];
 
 beforeEach(() => {
-  vi.spyOn(runsApi, "currentWorkspaceRun").mockResolvedValue(null);
   vi.spyOn(listingsApi, "listListings").mockResolvedValue(LISTINGS);
 });
 
@@ -67,6 +66,8 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+
+beforeEach(() => void fakeRuns());
 
 describe("rowActions", () => {
   it("offers the row's links out, then its gestures in the table's words", () => {

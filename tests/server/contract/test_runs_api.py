@@ -400,7 +400,10 @@ def test_create_is_refused_409_when_the_listing_is_already_active(
     )
 
     assert second.status_code == 409
-    assert second.json() == {"active_run": first["id"]}
+    assert second.json() == {
+        "detail": "A deploy is already running for these listings.",
+        "active_run": first["id"],
+    }
     assert _phase(client, first["id"]) == "planning"
     gate.release()
     assert _wait_until_terminal(client, first["id"])["phase"] == "ready"

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from etsy_listings.core.errors import ConflictError, MissingError, RefusedError, StaleError
@@ -52,6 +53,19 @@ class Refusal(BaseModel):
     """A refusal :data:`REFUSAL_STATUS` answers: ``detail`` is its message."""
 
     detail: str
+
+
+class RunConflict(Refusal):
+    """A ``409`` from starting a run: ``active_run`` already holds what it
+    asked for, so the client reattaches to it rather than retrying."""
+
+    active_run: str
+
+
+def run_conflict(active_run: str, detail: str) -> JSONResponse:
+    """The ``409`` naming the run to reattach to."""
+    conflict = RunConflict(detail=detail, active_run=active_run)
+    return JSONResponse(status_code=409, content=conflict.model_dump())
 
 
 def refusals(described: Mapping[int, str]) -> dict[int | str, dict[str, Any]]:

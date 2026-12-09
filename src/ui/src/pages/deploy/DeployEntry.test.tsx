@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { useLocation } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import * as runsApi from "../../api/runs";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
+import { conflict, type FakeRuns, fakeRuns } from "../../test/runs";
 import { runSummary } from "../../test/helpers";
 import { renderAt } from "../../test/router";
 import { DeployEntry } from "./DeployEntry";
@@ -28,28 +28,29 @@ async function expectReviewOf(run: string) {
 
 afterEach(() => vi.restoreAllMocks());
 
+let runs: FakeRuns;
+
+beforeEach(() => {
+  runs = fakeRuns();
+});
+
 describe("DeployEntry", () => {
   it.each([
     ["still running", runSummary({ id: "live", phase: "planning", seen: true })],
     ["finished but not yet seen", runSummary({ id: "live", phase: "applied", kind: "apply" })],
   ])("opens the listing's current run when it is %s", async (_case, current) => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(current);
-    const create = vi.spyOn(runsApi, "createRun");
-
+    runs.latest.mockResolvedValue(current);
     open();
 
     await expectReviewOf("live");
-    expect(create).not.toHaveBeenCalled();
+    expect(runs.create).not.toHaveBeenCalled();
   });
 
   it("plans the listing afresh when its last run was seen", async () => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(
+    runs.latest.mockResolvedValue(
       runSummary({ id: "old", phase: "applied", kind: "apply", seen: true }),
     );
-    const create = vi.spyOn(runsApi, "createRun").mockResolvedValue({
-      kind: "created",
-      run: runSummary({ id: "fresh" }),
-    });
+    const create = runs.create.mockResolvedValue(runSummary({ id: "fresh" }));
 
     open();
 
@@ -63,8 +64,7 @@ describe("DeployEntry", () => {
   });
 
   it("follows the run already holding the listing", async () => {
-    vi.spyOn(runsApi, "currentRun").mockResolvedValue(null);
-    vi.spyOn(runsApi, "createRun").mockResolvedValue({ kind: "conflict", activeRun: "batch-7" });
+    runs.create.mockResolvedValue(conflict("batch-7"));
 
     open();
 
@@ -72,7 +72,7 @@ describe("DeployEntry", () => {
   });
 
   it("says so when no plan can be started", async () => {
-    vi.spyOn(runsApi, "currentRun").mockRejectedValue(new Error("offline"));
+    runs.latest.mockRejectedValue(new Error("offline"));
 
     open();
 
