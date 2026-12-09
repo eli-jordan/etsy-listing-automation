@@ -1,4 +1,3 @@
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { CloudArrowUpIcon } from "@phosphor-icons/react/dist/csr/CloudArrowUp";
 import { EyeIcon } from "@phosphor-icons/react/dist/csr/Eye";
 import { EyeSlashIcon } from "@phosphor-icons/react/dist/csr/EyeSlash";
@@ -32,6 +31,7 @@ import {
   RUNNING,
   SUB,
 } from "./ui";
+import { Spinner } from "../../../components/ui/Spinner";
 
 const SAVED_NOTE_MS = 4000;
 
@@ -154,7 +154,7 @@ export function BackupForm({
         </Field>
         {busy && create && (
           <p className={RUNNING} role="status">
-            <CircleNotchIcon size={14} className="adm-spin" /> {settingUpLine(status)}
+            <Spinner /> {settingUpLine(status)}
           </p>
         )}
         {error && (

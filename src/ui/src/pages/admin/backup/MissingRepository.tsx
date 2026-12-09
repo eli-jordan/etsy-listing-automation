@@ -1,5 +1,4 @@
 import { BackupDialog } from "./BackupDialog";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { InfoIcon } from "@phosphor-icons/react/dist/csr/Info";
 import { LockKeyIcon } from "@phosphor-icons/react/dist/csr/LockKey";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
@@ -26,6 +25,7 @@ import {
   SUB,
 } from "./ui";
 import { MONO } from "../Panel";
+import { Spinner } from "../../../components/ui/Spinner";
 
 export type RepositoryMode = RepositoryAction["kind"];
 
@@ -198,7 +198,7 @@ export function RepositoryDialog({
       )}
       {working && (
         <p className={RUNNING} role="status">
-          <CircleNotchIcon size={14} className="adm-spin" /> {text.working}
+          <Spinner /> {text.working}
         </p>
       )}
       {error && (

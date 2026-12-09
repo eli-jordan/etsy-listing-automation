@@ -1,6 +1,5 @@
 import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
 import { BellSlashIcon } from "@phosphor-icons/react/dist/csr/BellSlash";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type ReactNode, useEffect, useState } from "react";
 import type { PushDevice } from "../../api/push";
@@ -9,6 +8,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { usePush } from "../../push/usePush";
 import { Panel } from "./Panel";
 import { errorMessage } from "../../errors";
+import { Spinner } from "../../components/ui/Spinner";
 
 export type NotificationsSettings = WorkspaceSettings["notifications"];
 type Push = ReturnType<typeof usePush>;
@@ -104,7 +104,7 @@ function Row({
 function Busy({ busy, label }: { busy: boolean; label: string }) {
   return busy ? (
     <>
-      <CircleNotchIcon size={14} className="adm-spin" aria-hidden="true" /> {label}
+      <Spinner /> {label}
     </>
   ) : (
     label

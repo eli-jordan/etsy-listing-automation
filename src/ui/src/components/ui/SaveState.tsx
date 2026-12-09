@@ -1,6 +1,6 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
+import { Spinner } from "./Spinner";
 
 /** Where a document's saves stand. `conflict`: the file changed on disk, so the page shows its
  * own reload notice and this shows nothing. */
@@ -21,7 +21,7 @@ export function SaveState({ status, onRetry }: { status: SaveStatus; onRetry?: (
   if (status.kind === "saving")
     return (
       <span className={QUIET} role="status">
-        <CircleNotchIcon size={14} className="adm-spin" /> Saving…
+        <Spinner /> Saving…
       </span>
     );
   if (status.kind === "saved")

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { StageRuntimeStatus } from "./deployState";
 import type { PlanDTO, StagePlanDTO } from "../../types";
 import { STAGE_LABELS, stageActions, stageBlocked, stageReason, stageWillRun } from "../../types";
+import { StateIcon, type StepState } from "../../components/ui/StateIcon";
 
 type CellState =
   "run" | "skip" | "blocked" | "running" | "applying-log" | "done" | "failed" | "not-reached";
@@ -19,45 +20,16 @@ function cellState(
   return stageWillRun(stagePlan) ? "run" : "skip";
 }
 
-function Icon({ state }: { state: CellState }) {
-  if (state === "running") return <span className="dv-spinner" aria-hidden="true" />;
-  if (state === "run") {
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.5" fill="var(--color-accent)" />
-        <path d="M6.5 5.2 10.5 8l-4 2.8Z" fill="var(--color-bg)" />
-      </svg>
-    );
-  }
-  if (state === "blocked" || state === "failed") {
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.5" fill="var(--color-danger)" />
-        <path d="M5 11 11 5" stroke="var(--color-bg)" strokeWidth="1.8" />
-      </svg>
-    );
-  }
-  if (state === "done") {
-    return (
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-        <circle cx="8" cy="8" r="6.5" fill="var(--color-accent-2)" />
-        <path
-          d="m5 8.2 2 2 4-4.2"
-          stroke="var(--color-bg)"
-          strokeWidth="1.8"
-          fill="none"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
-  }
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-      <circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--color-neutral-400)" strokeWidth="2" />
-    </svg>
-  );
-}
+const ICON: Record<CellState, StepState> = {
+  run: "todo",
+  skip: "idle",
+  blocked: "failed",
+  running: "running",
+  "applying-log": "idle",
+  done: "done",
+  failed: "failed",
+  "not-reached": "idle",
+};
 
 function whyText(
   state: CellState,
@@ -127,7 +99,7 @@ function StepCell({
   return (
     <div className={`dv-step dv-step--${state}`}>
       <div className="dv-step__top">
-        <Icon state={state} />
+        <StateIcon state={ICON[state]} />
         <span className="dv-step__name">{label}</span>
         {runtime && <StageTimer runtime={runtime} />}
       </div>

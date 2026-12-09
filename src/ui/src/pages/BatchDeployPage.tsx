@@ -37,6 +37,7 @@ import { PublishDraftsToggle } from "./deploy/PublishDraftsToggle";
 import { initialRunView, mergeDelta } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
+import { Spinner } from "../components/ui/Spinner";
 
 function formatGeneratedAt(value: string | null): string {
   if (value === null) return "";
@@ -495,7 +496,7 @@ export function BatchDeployPage() {
 
       {phase === "previewing" && (
         <div className="dv-planning" role="status">
-          <span className="dv-spinner" aria-hidden="true" />
+          <Spinner />
           <div>
             <h2>Rendering previews…</h2>
             <p>

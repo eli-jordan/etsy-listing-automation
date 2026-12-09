@@ -18,6 +18,7 @@ import {
 import { DriftTextRow, DriftValueRow } from "./DriftRows";
 import { previewKey } from "./deployState";
 import { wordDiff } from "./wordDiff";
+import { Spinner } from "../../components/ui/Spinner";
 
 export interface ListingMediaContext {
   name: string;
@@ -103,11 +104,7 @@ function AfterTile({
         className={`dv-thumb${tile.badge === "new" ? " dv-thumb--new" : ""}${tile.reRendered ? " dv-thumb--replaced" : ""}`}
         title={tile.reRendered ? "Changed" : undefined}
       >
-        {pending ? (
-          <span className="dv-spinner" aria-hidden="true" />
-        ) : (
-          <img alt={tile.ref} src={src ?? undefined} />
-        )}
+        {pending ? <Spinner /> : <img alt={tile.ref} src={src ?? undefined} />}
         {tile.badge === "new" && <span className="dv-thumb__badge dv-thumb__badge--new">New</span>}
         {tile.badge === "moved" && (
           <span className="dv-thumb__badge dv-thumb__badge--moved">was {tile.movedFrom}</span>

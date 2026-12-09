@@ -1,4 +1,3 @@
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { FolderSimpleIcon } from "@phosphor-icons/react/dist/csr/FolderSimple";
 import { useRef, useState } from "react";
 import type { ProviderBalances } from "../../api/providerBalances";
@@ -28,6 +27,7 @@ import {
   wholeOf,
   wholeProblem,
 } from "./customDesignsPolicy";
+import { Spinner } from "../../components/ui/Spinner";
 
 // Custom designs → Design agent: the T3 project design runs start in, the image providers
 // with the balances the last run saw, and each run's limits.
@@ -100,7 +100,7 @@ function T3Card({ state, onSetUp }: { state: T3State; onSetUp: () => void }) {
         <span className={STATUS} role="status">
           {busy ? (
             <>
-              <CircleNotchIcon size={16} className="adm-spin" /> Setting up…
+              <Spinner size={16} /> Setting up…
             </>
           ) : (
             <>

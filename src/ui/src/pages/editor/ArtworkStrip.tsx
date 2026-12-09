@@ -1,5 +1,4 @@
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { useCallback, useRef, useState, type DragEvent } from "react";
 import { useLatest } from "../../hooks/useLatest";
@@ -27,6 +26,7 @@ import {
 import { ChooseBaseDialog } from "./ChooseBaseDialog";
 import { ShirtThumb } from "./ShirtThumb";
 import { errorMessage } from "../../errors";
+import { Spinner } from "../../components/ui/Spinner";
 
 interface Props {
   design: DesignMap;
@@ -415,9 +415,7 @@ function Slot({
         {tones.map((tone) => (
           <ShirtThumb key={tone} cloth={TILE[tone]} artwork={uploading === null ? artwork : null} />
         ))}
-        {uploading !== null && (
-          <CircleNotchIcon className="design-strip__spin" weight="bold" aria-hidden="true" />
-        )}
+        {uploading !== null && <Spinner size={22} className="design-strip__spin" />}
       </div>
       <div className="design-row__text">
         <div className="design-row__title">{title}</div>

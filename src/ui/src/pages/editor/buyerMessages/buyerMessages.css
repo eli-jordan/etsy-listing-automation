@@ -1,4 +1,4 @@
-/* The Buyer messages tab's overrides of the description source picker, and its spinner. */
+/* The Buyer messages tab's overrides of the description source picker. */
 
 .bm-picker .description-source-picker__trigger {
   width: 100%;
@@ -8,10 +8,4 @@
 
 .bm-picker .description-source-picker__menu [role="listbox"] {
   max-height: 340px;
-}
-
-@keyframes bm-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }

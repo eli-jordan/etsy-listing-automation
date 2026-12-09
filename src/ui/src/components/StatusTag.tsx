@@ -1,3 +1,4 @@
+import { Pill, type PillTone } from "./ui/Pill";
 import type { ListingStatus } from "../types";
 
 /** Labels and colours only; the status itself is derived in
@@ -14,15 +15,15 @@ const LABELS: Record<ListingStatus, string> = {
   expired: "Expired",
 };
 
-const CLASSES: Record<ListingStatus, string> = {
-  draft: "tag tag-neutral",
-  deployed: "tag tag-accent",
-  live: "tag tag-accent-2",
-  dirty: "tag tag-dirty",
-  "pending-delete": "tag tag-dirty",
-  "pending-retire": "tag tag-neutral",
-  inactive: "tag tag-neutral",
-  expired: "tag tag-dirty",
+const TONES: Record<ListingStatus, PillTone> = {
+  draft: "neutral",
+  deployed: "accent",
+  live: "ok",
+  dirty: "danger",
+  "pending-delete": "danger",
+  "pending-retire": "neutral",
+  inactive: "neutral",
+  expired: "danger",
 };
 
 const EXPLANATIONS: Record<ListingStatus, string> = {
@@ -45,7 +46,7 @@ export const STATUS_HINT =
 export function StatusTag({ status }: { status: ListingStatus }) {
   return (
     <span className={STATUS_TAG}>
-      <span className={CLASSES[status]}>{LABELS[status]}</span>
+      <Pill tone={TONES[status]}>{LABELS[status]}</Pill>
       <span className={STATUS_HINT} role="tooltip">
         {EXPLANATIONS[status]}
       </span>

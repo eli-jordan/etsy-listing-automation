@@ -411,6 +411,7 @@ table.listings thead th,
 .tag {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   font-size: var(--text-xs);
   letter-spacing: 0.02em;
   padding: 3px 10px;
@@ -428,12 +429,35 @@ table.listings thead th,
   background: var(--color-neutral-100);
   color: var(--color-neutral-800);
 }
+/* Something needs the seller but nothing is wrong yet. */
+.tag-warn {
+  background: color-mix(in srgb, var(--color-warning) 22%, var(--color-bg));
+  color: var(--color-warning-ink);
+}
 /* `dirty` only: a live listing whose workspace copy has moved on. Louder than
    the other three on purpose -- it is the one state where what buyers see is
    known to be out of date. */
 .tag-dirty {
   background: color-mix(in srgb, var(--color-danger) 16%, var(--color-bg));
   color: var(--color-danger-700);
+}
+
+/* The one spinner (components/ui/Spinner.tsx). With less motion it turns slower rather than
+   stopping: a frozen spinner reads as a hang. */
+.spinner {
+  flex: none;
+  color: var(--color-accent);
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
 }
 
 /* — segmented control — */
@@ -2015,22 +2039,6 @@ table.listings tbody tr:last-child td {
   position: absolute;
   inset: 0;
   margin: auto;
-  width: 22px;
-  height: 22px;
-  color: var(--color-accent);
-  animation: design-strip-spin 0.9s linear infinite;
-}
-
-@keyframes design-strip-spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .design-strip__spin {
-    animation: none;
-  }
 }
 
 .design-row__title {
@@ -5116,23 +5124,6 @@ table.listings tbody tr:last-child td {
   max-width: 60ch;
 }
 
-.dv-spinner {
-  width: 14px;
-  height: 14px;
-  border-radius: 99px;
-  border: 2px solid var(--color-accent-300);
-  border-top-color: var(--color-accent);
-  animation: dv-spin 0.8s linear infinite;
-  will-change: transform;
-  flex: none;
-  display: inline-block;
-  vertical-align: -2px;
-}
-@keyframes dv-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (max-width: 820px) {
   .dv-row {
     grid-template-columns: minmax(0, 1fr);
@@ -5314,27 +5305,8 @@ table.listings tbody tr:last-child td {
   min-width: 0;
 }
 
-.batch-stage__icon {
-  display: inline-flex;
-  width: var(--space-4);
-  height: var(--space-4);
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--color-accent);
-  border-radius: 50%;
-  color: var(--color-accent-800);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  line-height: 1;
-}
-
 .batch-stage--done {
   background: var(--color-accent-2-100);
-}
-
-.batch-stage--done .batch-stage__icon {
-  border-color: var(--color-accent-2);
-  color: var(--color-accent-2-800);
 }
 
 .batch-stage--running {
@@ -5343,11 +5315,6 @@ table.listings tbody tr:last-child td {
 
 .batch-stage--failed {
   background: var(--dv-danger-bg);
-}
-
-.batch-stage--failed .batch-stage__icon {
-  border-color: var(--color-danger);
-  color: var(--color-danger-700);
 }
 
 .batch-stage__count {
@@ -5599,10 +5566,6 @@ table.listings tbody tr:last-child td {
 @media (prefers-reduced-motion: reduce) {
   .batch-drawer-panel {
     transition: none;
-  }
-
-  .batch-drawer-panel .dv-spinner {
-    animation: none;
   }
 }
 

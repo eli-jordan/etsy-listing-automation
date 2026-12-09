@@ -6,6 +6,7 @@ import { errorMessage } from "../errors";
 import { useData } from "../shell/query";
 import type { Renderer } from "../types";
 import { mapStatusClass, preparationAction, prepareButtonLabel } from "./preparationPresentation";
+import { Spinner } from "./ui/Spinner";
 export function RendererPanel({
   settings,
   renderer,
@@ -64,7 +65,7 @@ export function RendererPanel({
           )}
           {rebuilding && (
             <div className="mg-progress mg-rebuild" role="status">
-              <span className="dv-spinner" aria-hidden="true" />
+              <Spinner />
               Rebuilding maps
             </div>
           )}

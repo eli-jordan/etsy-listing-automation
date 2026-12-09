@@ -1,23 +1,21 @@
 import type { CSSProperties } from "react";
 import type { BatchIndexEntry, BatchStatus } from "../../api/batches";
 import { STATUS_LABELS } from "./batchIndex";
+import { Pill, type PillTone } from "../../components/ui/Pill";
 
-const TAG_CLASS: Record<BatchStatus, string> = {
-  staging: "tag tag-neutral",
-  drafting: "tag tag-accent",
-  in_review: "tag tag-accent",
-  complete: "tag tag-accent-2",
-  stopped: "tag tag-neutral",
+const TONE: Record<BatchStatus, PillTone> = {
+  staging: "neutral",
+  drafting: "accent",
+  in_review: "accent",
+  complete: "ok",
+  stopped: "neutral",
 };
 
 export function BatchStatusTag({ status }: { status: BatchStatus }) {
   return (
-    <span className={TAG_CLASS[status]} style={{ gap: 5 }}>
-      {status === "drafting" && (
-        <span className="dv-spinner" style={{ width: 9, height: 9, borderWidth: 1.5 }} />
-      )}
+    <Pill tone={TONE[status]} busy={status === "drafting"}>
       {STATUS_LABELS[status]}
-    </span>
+    </Pill>
   );
 }
 

@@ -1,25 +1,12 @@
 import { STAGE_LABELS, type StageOverview } from "../../types";
+import { StateIcon, type StepState } from "../../components/ui/StateIcon";
 
-function StageIcon({ state }: { state: StageOverview["state"] }) {
-  if (state === "running") return <span className="dv-spinner" aria-hidden="true" />;
-  if (state === "done")
-    return (
-      <span className="batch-stage__icon" aria-hidden="true">
-        ✓
-      </span>
-    );
-  if (state === "failed")
-    return (
-      <span className="batch-stage__icon" aria-hidden="true">
-        !
-      </span>
-    );
-  return (
-    <span className="batch-stage__icon" aria-hidden="true">
-      ›
-    </span>
-  );
-}
+const ICON: Record<StageOverview["state"], StepState> = {
+  queued: "todo",
+  running: "running",
+  done: "done",
+  failed: "failed",
+};
 
 function stageWhy({ total, state }: StageOverview): string {
   if (total === 0) return "No listings will run";
@@ -55,7 +42,7 @@ function AggregateStage({
   return (
     <div className={`dv-step batch-stage batch-stage--${stage.state}`}>
       <div className="dv-step__top">
-        <StageIcon state={stage.state} />
+        <StateIcon state={ICON[stage.state]} />
         <span className="dv-step__name">{STAGE_LABELS[stage.stage] ?? stage.stage}</span>
       </div>
       <div className="batch-stage__count tabular-nums">

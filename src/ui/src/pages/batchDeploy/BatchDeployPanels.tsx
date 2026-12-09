@@ -7,6 +7,7 @@ import {
   resultTone,
   type BatchStage,
 } from "./batchDeployView";
+import { Spinner } from "../../components/ui/Spinner";
 
 function countLabel(count: number, singular: string, plural = `${singular}s`): string {
   return `${count} ${count === 1 ? singular : plural}`;
@@ -122,7 +123,7 @@ export function PlanningNote({
 }) {
   return (
     <div className="dv-planning" role="status">
-      <span className="dv-spinner" aria-hidden="true" />
+      <Spinner />
       {heldForBackup ? (
         <div>
           <h2>Waiting for backup</h2>

@@ -1,6 +1,5 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { useRef, useState } from "react";
@@ -28,6 +27,7 @@ import {
   SOURCE,
   SOURCE_LABEL,
 } from "./ui";
+import { Spinner } from "../../../components/ui/Spinner";
 
 /** A file other listings share, or the shop default, in Edit. */
 const SHARED =
@@ -266,11 +266,7 @@ function SaveTag({ state }: { state: SaveState }) {
     case "saving":
       return (
         <span className={`${SAVE} whitespace-nowrap text-ink-soft`} role="status">
-          <CircleNotchIcon
-            size={14}
-            className="animate-[bm-spin_0.9s_linear_infinite] motion-reduce:animate-none"
-          />{" "}
-          Saving…
+          <Spinner /> Saving…
         </span>
       );
     case "saved":

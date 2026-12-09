@@ -1,6 +1,7 @@
 import { buildComparison } from "../deploy/comparison";
 import type { BatchListingState } from "./batchDeployState";
 import { GROUP_LABELS } from "./batchDeployView";
+import { Spinner } from "../../components/ui/Spinner";
 
 function ListingRow({
   listing,
@@ -26,7 +27,7 @@ function ListingRow({
         <span className="batch-listing-row__summary">{summary}</span>
       </span>
       <span className="inline-flex flex-none items-center gap-2 text-ink-soft text-sm [font-variant-numeric:tabular-nums] whitespace-nowrap">
-        {listing.checkingStage !== null && <span className="dv-spinner" aria-hidden="true" />}
+        {listing.checkingStage !== null && <Spinner />}
         <span>{status}</span>
         <span aria-hidden="true">→</span>
       </span>
