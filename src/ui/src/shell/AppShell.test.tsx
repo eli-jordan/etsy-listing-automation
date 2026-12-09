@@ -1,6 +1,11 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  Route,
+  RouterProvider,
+} from "react-router-dom";
 import * as backupApi from "../api/backup";
 import type { BackupStatus } from "../api/backup";
 import * as listingsApi from "../api/listings";
@@ -12,23 +17,20 @@ import { AppShell } from "./AppShell";
 import { FAST_POLL_MS, SLOW_POLL_MS } from "./backupStatus";
 
 function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<p>dashboard content</p>} />
-          <Route path="/listings" element={<p>listings content</p>} />
-          <Route path="/listings/:name" element={<p>editor content</p>} />
-          <Route path="/templates" element={<p>templates content</p>} />
-          <Route path="/listing-templates" element={<p>listing templates content</p>} />
-          <Route path="/listing-templates/new" element={<p>new listing template</p>} />
-          <Route path="/batches/*" element={<p>batches content</p>} />
-          <Route path="/admin" element={<p>admin content</p>} />
-          <Route path="/orders/*" element={<p>orders content</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+  const routes = createRoutesFromElements(
+    <Route element={<AppShell />}>
+      <Route path="/" element={<p>dashboard content</p>} />
+      <Route path="/listings" element={<p>listings content</p>} />
+      <Route path="/listings/:name" element={<p>editor content</p>} />
+      <Route path="/templates" element={<p>templates content</p>} />
+      <Route path="/listing-templates" element={<p>listing templates content</p>} />
+      <Route path="/listing-templates/new" element={<p>new listing template</p>} />
+      <Route path="/batches/*" element={<p>batches content</p>} />
+      <Route path="/admin" element={<p>admin content</p>} />
+      <Route path="/orders/*" element={<p>orders content</p>} />
+    </Route>,
   );
+  return render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
 }
 
 beforeEach(() => {
@@ -174,7 +176,9 @@ describe("AppShell", () => {
  * when its effect re-runs on the applied status, and that re-run reads the
  * status at once: a second call proves it, where the first does not. */
 async function untilFastPolling(status: { mock: { calls: unknown[] } }) {
-  await waitFor(() => expect(status.mock.calls.length).toBeGreaterThanOrEqual(2));
+  await waitFor(() => expect(status.mock.calls.length).toBeGreaterThanOrEqual(1));
+  await act(() => vi.advanceTimersByTimeAsync(FAST_POLL_MS));
+  expect(status.mock.calls.length).toBeGreaterThanOrEqual(2);
 }
 
 describe("AppShell backup warning", () => {
@@ -215,20 +219,21 @@ describe("AppShell backup warning", () => {
     }
   });
 
-  it("keeps the latest warning when an older poll answers late", async () => {
+  it("starts no poll while a read is still out, so no answer lands over a newer one", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const stale = deferred<BackupStatus>();
-      vi.spyOn(backupApi, "getBackupStatus")
-        .mockResolvedValue(FAILING)
-        .mockReturnValueOnce(stale.promise);
+      const slow = deferred<BackupStatus>();
+      const status = vi
+        .spyOn(backupApi, "getBackupStatus")
+        .mockResolvedValue(HEALTHY)
+        .mockReturnValueOnce(slow.promise);
       renderAt("/");
-      await act(() => vi.advanceTimersByTimeAsync(SLOW_POLL_MS));
-      await screen.findByRole("alert");
+      await act(() => vi.advanceTimersByTimeAsync(SLOW_POLL_MS * 2));
+      expect(status).toHaveBeenCalledTimes(1);
 
-      await act(async () => stale.resolve(HEALTHY));
+      await act(async () => slow.resolve(FAILING));
 
-      expect(screen.getByRole("alert")).toHaveTextContent("disk full");
+      expect(await screen.findByRole("alert")).toHaveTextContent("disk full");
     } finally {
       vi.useRealTimers();
     }

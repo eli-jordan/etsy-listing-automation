@@ -139,7 +139,12 @@ def test_a_listing_plan_walks_to_ready_with_its_plan_and_previews() -> None:
     listing = view.listings["tee"]
     assert (view.phase, view.version, view.apply_started) == ("ready", len(run.events), False)
     assert (listing.plan, listing.fingerprint) == (_plan("tee"), "fp-1")
-    assert (listing.reviewed_plan, listing.checking_stage, listing.stale) == (None, None, False)
+    assert (listing.reviewed_plan, listing.checking_stage, listing.stale) == (
+        _plan("tee"),
+        None,
+        False,
+    )
+    assert view.reviewed_listing_order == ("tee",)
     assert listing.previews_rendered == ("lifestyle-02|moss",)
     assert view.generated_at == _phase_at(run, "planned")
     assert view.phase_times["ready"] == _phase_at(run, "ready")
@@ -281,6 +286,7 @@ def test_a_listing_apply_keeps_the_shown_plan_until_it_re_plans() -> None:
         "fp-1",
     )
     assert (run.view.phase, run.view.apply_started) == ("queued", True)
+    assert run.view.reviewed_listing_order == ("tee",)
 
     _feed(run, _failed("tee", "Printify rejected the request"))
     assert run.view.listings["tee"].plan_failure is None
@@ -288,6 +294,7 @@ def test_a_listing_apply_keeps_the_shown_plan_until_it_re_plans() -> None:
     _feed(run, _planned("tee", _plan("tee", blocked), "fp-2"))
     assert run.view.listings["tee"].plan == _plan("tee", blocked)
     assert run.view.listings["tee"].fingerprint == "fp-2"
+    assert run.view.listings["tee"].reviewed_plan == _plan("tee")
 
 
 def test_the_merged_deltas_are_the_view() -> None:

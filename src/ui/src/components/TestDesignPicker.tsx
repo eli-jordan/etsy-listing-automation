@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
-import { listDesigns, uploadDesign } from "../api/calibrator";
+import { useState } from "react";
+import { uploadDesign } from "../api/calibrator";
+import { testDesignsQuery } from "../api/queries";
+import { queryClient, useData } from "../shell/query";
 import type { DesignSummary } from "../types";
 
 interface Props {
@@ -8,15 +10,14 @@ interface Props {
   onChange: (id: string) => void;
 }
 
-export function TestDesignPicker({ value, onChange, compact = false }: Props) {
-  const [designs, setDesigns] = useState<DesignSummary[]>([]);
-  const [status, setStatus] = useState("");
+const NO_DESIGNS: DesignSummary[] = [];
 
-  useEffect(() => {
-    listDesigns()
-      .then(setDesigns)
-      .catch(() => setStatus("could not load test designs"));
-  }, []);
+export function TestDesignPicker({ value, onChange, compact = false }: Props) {
+  const read = useData(testDesignsQuery);
+  const designs = read.data ?? NO_DESIGNS;
+  // An upload's own note replaces a failed load's.
+  const [uploadStatus, setStatus] = useState<string | null>(null);
+  const status = uploadStatus ?? (read.error ? "could not load test designs" : "");
 
   const bundled = designs.filter((d) => d.source === "bundled");
   const uploads = designs.filter((d) => d.source === "upload");
@@ -28,7 +29,7 @@ export function TestDesignPicker({ value, onChange, compact = false }: Props) {
       .then((added) => {
         // Spliced in, not re-fetched: a round trip would leave the new design briefly
         // unselectable in the list that just gained it.
-        setDesigns((current) =>
+        queryClient.setQueryData(testDesignsQuery.queryKey, (current = NO_DESIGNS) =>
           current.some((d) => d.id === added.id) ? current : [...current, added],
         );
         setStatus("");

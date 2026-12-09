@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { deleteListing, listListings, patchListing } from "../api/listings";
-import { createRun, currentWorkspaceRun, getRun, isReviewedScope } from "../api/runs";
-import { reviewRunAction } from "./batchDeploy/reviewRunAction";
+import { deleteListing, patchListing } from "../api/listings";
+import { listingsQuery } from "../api/queries";
+import { createRun, currentWorkspaceRun, runIdOf } from "../api/runs";
+import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { OpenInMenu } from "../components/OpenInMenu";
@@ -13,7 +14,6 @@ import type { ListingStatus, ListingSummary } from "../types";
 import { BatchCandidateControl } from "./batchDeploy/BatchCandidateControl";
 import { candidateNames } from "./batchDeploy/batchDeployPresentation";
 import { TERMINAL_PHASES } from "./deploy/runPhases";
-import { lastLoadedListings, rememberLoadedListings } from "./loadedListings";
 import {
   deleteDetails,
   deleteLabel,
@@ -26,7 +26,7 @@ import { CustomTag, KindFilter, OrdersLink, PhoneKindSwitch } from "./listings/c
 import { isKind, KINDS, type Kind, type OrderCount, useOrderCounts } from "./listings/listingKinds";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { PhoneListingList, PhoneStatusChips } from "./phoneLists/PhoneListingList";
-import { useRefresh } from "../shell/refresh";
+import { useData } from "../shell/query";
 
 type Filter = "all" | ListingStatus;
 
@@ -217,11 +217,44 @@ function useListFilters(isPhone: boolean) {
   return { filter, setPhoneFilter, setDesktopFilter, kind, setKind, query, setQuery };
 }
 
+interface Loaded {
+  dataUpdatedAt: number;
+  errorUpdatedAt: number;
+  error: Error | null;
+}
+
+/** The newest of an action's failure and the list's last load: a load that lands after a
+ * failure clears it, since the fresh list answers it. */
+function statusNow(failure: { text: string; at: number }, loaded: Loaded): string {
+  if (failure.at > loaded.dataUpdatedAt && failure.at > loaded.errorUpdatedAt) return failure.text;
+  return loaded.error ? "failed to load listings" : "";
+}
+
+type WorkspaceRun = Awaited<ReturnType<typeof currentWorkspaceRun>>;
+
+const loadWorkspaceRun = () => currentWorkspaceRun().catch(() => null);
+
+/** While a plan of every listing runs, the rows show its progress. */
+const pollWhileRunning = (run: WorkspaceRun | undefined) =>
+  run && !TERMINAL_PHASES.has(run.phase) ? 500 : false;
+
 export function ListingsPage() {
-  const [listings, setListings] = useState<ListingSummary[] | null>(lastLoadedListings);
-  const [workspaceRun, setWorkspaceRun] =
-    useState<Awaited<ReturnType<typeof currentWorkspaceRun>>>(null);
-  const [status, setStatus] = useState("");
+  const [failure, setFailure] = useState({ text: "", at: 0 });
+  const setStatus = useCallback((text: string) => setFailure({ text, at: Date.now() }), []);
+  const run = useData({
+    queryKey: ["workspace-run"],
+    queryFn: loadWorkspaceRun,
+    meta: { refresh: "page" },
+    refetchInterval: (query) => pollWhileRunning(query.state.data),
+  });
+  const workspaceRun = run.data ?? null;
+  const loaded = useData({
+    ...listingsQuery,
+    meta: { refresh: "page" },
+    refetchInterval: pollWhileRunning(run.data),
+  });
+  const listings = loaded.data ?? null;
+  const status = statusNow(failure, loaded);
   const isPhone = useIsPhone();
   const { filter, setPhoneFilter, setDesktopFilter, kind, setKind, query, setQuery } =
     useListFilters(isPhone);
@@ -232,41 +265,22 @@ export function ListingsPage() {
   const [pendingDelete, setPendingDelete] = useState<ListingSummary | null>(null);
   const navigate = useNavigate();
 
+  const { refetch: reloadListings } = loaded;
+  const { refetch: reloadRun } = run;
   const refresh = useCallback(
-    () =>
-      Promise.all([
-        listListings()
-          .then((loaded) => {
-            rememberLoadedListings(loaded);
-            setListings(loaded);
-            setStatus("");
-          })
-          .catch(() => setStatus("failed to load listings")),
-        currentWorkspaceRun()
-          .then(setWorkspaceRun)
-          .catch(() => setWorkspaceRun(null)),
-      ]),
-    [],
+    () => Promise.all([reloadListings(), reloadRun()]),
+    [reloadListings, reloadRun],
   );
 
   const startBatchPlan = useCallback(async () => {
     setStatus("");
     try {
       const result = await createRun({ kind: "plan", scope: "workspace", publish: false });
-      if (result.kind === "created") {
-        navigate(`/listings/deploy/${encodeURIComponent(result.run.id)}`);
-        return;
-      }
-      const conflict = await getRun(result.activeRun);
-      if (isReviewedScope(conflict)) {
-        navigate(`/listings/deploy/${encodeURIComponent(conflict.id)}`);
-      } else {
-        setStatus("A listing deploy is already running. Open that listing to follow it.");
-      }
+      navigate(runReviewUrl(runIdOf(result)));
     } catch {
       setStatus("could not start a workspace plan");
     }
-  }, [navigate]);
+  }, [navigate, setStatus]);
 
   const workspaceAction = useMemo(() => reviewRunAction(workspaceRun), [workspaceRun]);
 
@@ -283,7 +297,7 @@ export function ListingsPage() {
         setStatus(`could not ${GESTURE_LABELS[gesture].toLowerCase()} ${row.name}`);
       }
     },
-    [refresh],
+    [refresh, setStatus],
   );
 
   const confirmDelete = useCallback(async () => {
@@ -296,18 +310,7 @@ export function ListingsPage() {
     } catch {
       setStatus(`could not delete ${name}`);
     }
-  }, [pendingDelete, refresh]);
-
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-  useRefresh(refresh);
-
-  useEffect(() => {
-    if (workspaceRun === null || TERMINAL_PHASES.has(workspaceRun.phase)) return;
-    const interval = window.setInterval(refresh, 500);
-    return () => window.clearInterval(interval);
-  }, [refresh, workspaceRun]);
+  }, [pendingDelete, refresh, setStatus]);
 
   const rows = useMemo(
     () =>
@@ -328,7 +331,7 @@ export function ListingsPage() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => navigate(`/listings/deploy/${encodeURIComponent(workspaceRun.id)}`)}
+              onClick={() => navigate(runReviewUrl(workspaceRun.id))}
             >
               {workspaceAction.prefix} · {workspaceAction.label} →
             </button>

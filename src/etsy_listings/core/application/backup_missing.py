@@ -67,7 +67,7 @@ def _replace(
 
 
 def _refuse_unless_missing(workspace: Workspace) -> None:
-    settings = workspace_settings.read_settings(workspace).settings.backup
+    settings = workspace_settings.read_settings(workspace).model.backup
     if settings is None:
         raise backup_off(workspace.settings_file())
     if has_repository(settings.repository):

@@ -4,9 +4,8 @@ import { ReceiptIcon } from "@phosphor-icons/react/dist/csr/Receipt";
 import { StackIcon } from "@phosphor-icons/react/dist/csr/Stack";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { useEffect } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { getWorkspace } from "../api/listings";
-import { useResource } from "../hooks/useResource";
+import { Link, NavLink, Outlet, useLocation, useMatches } from "react-router-dom";
+import { workspaceQuery } from "../api/queries";
 import "../pages/admin/backup/backup.css";
 import { useOrderList } from "../pages/orders/useOrderList";
 import "../pages/orders/orders.css";
@@ -16,9 +15,8 @@ import { useIsPhone } from "../phone/usePhone";
 import { useAppBadge } from "../push/useAppBadge";
 import { useOpenFromPush } from "../push/useOpenFromPush";
 import { useBackupStatus } from "./backupStatus";
-import { BackupStatusProvider } from "./BackupStatusProvider";
 import { pageTitle } from "./pageTitle";
-import { refreshNow, useRefreshable } from "./refresh";
+import { refreshNow, useData, useRefreshable } from "./query";
 import { ShellSidebar } from "./ShellSidebar";
 import { SimulatorBanner } from "./SimulatorBanner";
 
@@ -32,17 +30,10 @@ function navLabel(isPhone: boolean, full: string, short: string) {
 }
 
 export function AppShell() {
-  return (
-    <BackupStatusProvider>
-      <Shell />
-    </BackupStatusProvider>
-  );
-}
-
-function Shell() {
-  const shopName = useResource(getWorkspace).data?.shop_name ?? null;
+  const shopName = useData(workspaceQuery).data?.shop_name ?? null;
   const { pathname } = useLocation();
-  const warning = useBackupStatus().view.banner;
+  const matches = useMatches();
+  const warning = useBackupStatus({ polls: true }).view.banner;
   const isPhone = useIsPhone();
   const listingTemplates = navLabel(isPhone, "Listing Templates", "Templates");
   const mockupTemplates = navLabel(isPhone, "Mockup Templates", "Mockups");
@@ -53,8 +44,8 @@ function Shell() {
   const refreshable = useRefreshable();
 
   useEffect(() => {
-    document.title = pageTitle(pathname);
-  }, [pathname]);
+    document.title = pageTitle(matches);
+  }, [matches]);
 
   return (
     <div className="shell">

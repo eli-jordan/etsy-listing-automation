@@ -1,6 +1,14 @@
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import type { ReactNode } from "react";
 import type { Mode } from "./MessageDetail";
+import { LINK, MUTED, SEG } from "./ui";
+
+const ITEM =
+  "grid w-full cursor-pointer grid-cols-[18px_minmax(0,1fr)] gap-x-[10px] gap-y-[3px] rounded-sm px-3 py-2 text-left text-inherit [border:0] [font:inherit] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2 phone:min-h-[44px]";
+const STEP =
+  "mt-[2px] grid h-[18px] w-[18px] place-items-center [align-self:start] rounded-[50%] text-[10px] font-bold [grid-row:span_3]";
+const EDITED =
+  "rounded-pill bg-accent-100 px-[8px] py-[1px] font-body text-[11px] font-semibold text-accent-800";
 
 /** One message in the list: its place in the order, its name, when it goes, and a tag. The
  * Buyer messages tab and the Orders page's Follow-up messages tab share it. */
@@ -25,17 +33,29 @@ export function MessageListItem({
     <li>
       <button
         type="button"
-        className="bm-item"
+        className={
+          current
+            ? `${ITEM} [background:var(--color-bg)] [box-shadow:var(--shadow-sm)]`
+            : `${ITEM} [background:transparent] hover:[background:color-mix(in_srgb,var(--color-text)_6%,transparent)]`
+        }
         aria-current={current || undefined}
         onClick={onChoose}
       >
-        <span className="bm-item__step">{step}</span>
-        <span className="bm-item__title">
-          {title}
-          {edited && <span className="bm-edited">Edited</span>}
+        <span
+          className={
+            current
+              ? `${STEP} bg-accent text-bg [border:1.5px_solid_var(--color-accent)]`
+              : `${STEP} [border:1.5px_solid_color-mix(in_srgb,var(--color-text)_35%,transparent)]`
+          }
+        >
+          {step}
         </span>
-        <span className="bm-item__when">{when}</span>
-        <span className="bm-item__source">{tag}</span>
+        <span className="flex items-center gap-[6px] text-[14px] font-semibold">
+          {title}
+          {edited && <span className={EDITED}>Edited</span>}
+        </span>
+        <span className="text-[12.5px] text-ink-60">{when}</span>
+        <span className="mt-[2px]">{tag}</span>
       </button>
     </li>
   );
@@ -61,16 +81,16 @@ export function MessageHead({
   return (
     <>
       {onBack && (
-        <button type="button" className="btn btn-ghost bm-link" onClick={onBack}>
+        <button type="button" className={`btn btn-ghost ${LINK}`} onClick={onBack}>
           <CaretLeftIcon size={14} /> All messages
         </button>
       )}
-      <div className="bm-detail__head">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h3 className="bm-detail__title">
-            {title} {edited && <span className="bm-edited">Edited</span>}
+          <h3 className="mx-0 mt-0 mb-[2px] text-[20px]">
+            {title} {edited && <span className={EDITED}>Edited</span>}
           </h3>
-          <span className="bm-muted">{subtitle}</span>
+          <span className={MUTED}>{subtitle}</span>
         </div>
         <ModeSwitch mode={mode} onMode={onMode} />
       </div>
@@ -80,7 +100,7 @@ export function MessageHead({
 
 export function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
   return (
-    <div className="seg bm-seg" role="radiogroup" aria-label="View">
+    <div className={SEG} role="radiogroup" aria-label="View">
       {(["preview", "edit"] as const).map((m) => (
         <button
           key={m}

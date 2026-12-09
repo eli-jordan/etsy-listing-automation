@@ -135,25 +135,16 @@ class ReviewedPlanRefusedError(ConflictError, ValueError):
     pass
 
 
-class ShopRevisionConflictError(StaleError, RuntimeError):
-    def __init__(self) -> None:
-        super().__init__("shop.yaml changed on disk since this page loaded it. Reload to continue.")
-
-
-class InvalidShopEditError(RefusedError):
-    def __init__(self, field_errors: dict[str, str]) -> None:
-        super().__init__("; ".join(f"{key}: {message}" for key, message in field_errors.items()))
-        self.field_errors = field_errors
-
-
-class SettingsRevisionConflictError(StaleError, RuntimeError):
-    def __init__(self) -> None:
+class DocumentRevisionConflictError(StaleError, RuntimeError):
+    def __init__(self, file_name: str) -> None:
         super().__init__(
-            "settings.yaml changed on disk since this page loaded it. Reload to continue."
+            f"{file_name} changed on disk since this page loaded it. Reload to continue."
         )
 
 
-class InvalidSettingsEditError(RefusedError):
+class InvalidDocumentEditError(RefusedError):
+    """``field_errors``: each refused dotted key to its reason, ``__root__`` for the file."""
+
     def __init__(self, field_errors: dict[str, str]) -> None:
         super().__init__("; ".join(f"{key}: {message}" for key, message in field_errors.items()))
         self.field_errors = field_errors

@@ -17,7 +17,7 @@ from etsy_listings.core.application.backup_provisioning import (
     provision,
     source_for,
 )
-from etsy_listings.core.application.refusals import InvalidSettingsEditError
+from etsy_listings.core.application.refusals import InvalidDocumentEditError
 from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.repository import OpenRepository
 from etsy_listings.core.config.settings import RetentionSettings
@@ -37,7 +37,7 @@ class BackupSetUp:
     password: str
 
 
-class ExistingBackupPasswordError(InvalidSettingsEditError):
+class ExistingBackupPasswordError(InvalidDocumentEditError):
     def __init__(self, source: Path) -> None:
         message = (
             f"{source} already holds a backup, and this password does not open it. Enter "
@@ -102,7 +102,7 @@ def prepare_set_up(
     binaries: ResticBinaries,
     restic: OpenRepository | None = None,
 ) -> PreparedSetUp:
-    if workspace_settings.read_settings(workspace).settings.backup is not None:
+    if workspace_settings.read_settings(workspace).model.backup is not None:
         raise BackupsSetUpError
     source = source_for(answers.destinations)
     return PreparedSetUp(workspace, answers, source, binaries, restic)

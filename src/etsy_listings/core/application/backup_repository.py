@@ -11,7 +11,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from etsy_listings.core.application import credentials, workspace_settings
-from etsy_listings.core.application.refusals import SettingsRevisionConflictError
+from etsy_listings.core.application.refusals import DocumentRevisionConflictError
 from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.repository import OpenRepository, Repository, Snapshot
 from etsy_listings.core.backup.restic import Restic
@@ -239,7 +239,7 @@ def ensure_workspace_id(workspace: Workspace, snapshots: Sequence[Snapshot] = ()
     chosen = workspace_id_for(snapshots)
     for _ in range(3):
         current = workspace_settings.read_settings(workspace)
-        backup = current.settings.backup
+        backup = current.model.backup
         if backup is None:
             raise backup_off(workspace.settings_file())
         if backup.workspace_id is not None:
@@ -251,10 +251,10 @@ def ensure_workspace_id(workspace: Workspace, snapshots: Sequence[Snapshot] = ()
                 changes={workspace_settings.BACKUP_WORKSPACE_ID: chosen.value},
                 editable=(workspace_settings.BACKUP_WORKSPACE_ID,),
             )
-        except SettingsRevisionConflictError:
+        except DocumentRevisionConflictError:
             continue
         return chosen
-    raise SettingsRevisionConflictError
+    raise DocumentRevisionConflictError(layout.SETTINGS_FILE)
 
 
 def stored_password(workspace: Workspace) -> str | None:

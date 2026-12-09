@@ -48,4 +48,3 @@ export function StatusTag({ status }: { status: ListingStatus }) {
 }
 
 export const STATUS_LABELS = LABELS;
-export const STATUS_EXPLANATIONS = EXPLANATIONS;

@@ -6,14 +6,19 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from etsy_listings.core.application import shop_settings
-from etsy_listings.core.application.refusals import InvalidShopEditError, ShopRevisionConflictError
+from etsy_listings.core.application.refusals import (
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
+)
+from etsy_listings.core.application.yaml_documents import DocumentView
 from etsy_listings.core.config.currencies import OFFERED_CURRENCIES
+from etsy_listings.core.config.defaults import Defaults
 from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import SAVE_REFUSALS, save_refused
 from etsy_listings.server.api.schemas import (
     CurrencyOption,
     ShopPatchRequest,
-    ShopSaveRefusal,
     ShopSettingsResponse,
 )
 
@@ -26,8 +31,8 @@ _CHANGE_KEYS = {
 """Request field to shop.yaml key; every other field is a listing default."""
 
 
-def _response(view: shop_settings.ShopView) -> ShopSettingsResponse:
-    etsy = view.defaults.etsy
+def _response(view: DocumentView[Defaults]) -> ShopSettingsResponse:
+    etsy = view.model.etsy
     return ShopSettingsResponse(
         revision=view.revision,
         currency=etsy.currency,
@@ -35,7 +40,7 @@ def _response(view: shop_settings.ShopView) -> ShopSettingsResponse:
             CurrencyOption(code=code, name=name) for code, name in OFFERED_CURRENCIES.items()
         ],
         listing_defaults=etsy.listing_defaults,
-        preferred_print_provider=view.defaults.printify.preferred_print_provider,
+        preferred_print_provider=view.model.printify.preferred_print_provider,
     )
 
 
@@ -47,11 +52,7 @@ def read_shop(request: Request) -> ShopSettingsResponse:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
-@router.patch(
-    "",
-    response_model=ShopSettingsResponse,
-    responses={412: {"model": ShopSaveRefusal}, 422: {"model": ShopSaveRefusal}},
-)
+@router.patch("", response_model=ShopSettingsResponse, responses=SAVE_REFUSALS)
 def edit_shop(request: Request, body: ShopPatchRequest) -> ShopSettingsResponse | JSONResponse:
     sent = body.changes.model_dump(exclude_unset=True)
     changes = {
@@ -62,16 +63,9 @@ def edit_shop(request: Request, body: ShopPatchRequest) -> ShopSettingsResponse 
         view = shop_settings.edit_shop(
             app_state.workspace(request), expected_revision=body.revision, changes=changes
         )
-    except ShopRevisionConflictError as exc:
-        return _refusal(412, ShopSaveRefusal(kind="stale", message=str(exc)))
-    except InvalidShopEditError as exc:
-        refusal = ShopSaveRefusal(kind="invalid", message=str(exc), field_errors=exc.field_errors)
-        return _refusal(422, refusal)
+    except (DocumentRevisionConflictError, InvalidDocumentEditError) as exc:
+        return save_refused(exc)
     return _response(view)
-
-
-def _refusal(status: int, refusal: ShopSaveRefusal) -> JSONResponse:
-    return JSONResponse(status_code=status, content=refusal.model_dump())
 
 
 @router.get("/connections", response_model=shop_settings.ShopConnections)

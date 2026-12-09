@@ -991,15 +991,6 @@ class ShopPatchRequest(ApiModel):
     changes: ShopChanges
 
 
-class ShopSaveRefusal(ApiModel):
-    """A 412 (``stale``: reload, then edit again) or a 422 (``invalid``:
-    each refused dotted shop.yaml key to its reason). Nothing was written."""
-
-    kind: Literal["stale", "invalid"]
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
-
-
 class ProcessingTime(ApiModel):
     """In business days."""
 
@@ -1096,14 +1087,6 @@ class WorkspaceSettingsChanges(ApiModel):
 class WorkspaceSettingsPatch(ApiModel):
     revision: str
     changes: WorkspaceSettingsChanges
-
-
-class SettingsSaveRefusal(ApiModel):
-    kind: Literal["stale", "invalid"]
-    """``stale`` (412): settings.yaml changed since the page read it, so
-    reload; ``invalid`` (422): ``field_errors`` say what to change."""
-    message: str
-    field_errors: dict[str, str] = Field(default_factory=dict)
 
 
 class BackupRefusal(ApiModel):

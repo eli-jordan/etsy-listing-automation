@@ -36,8 +36,8 @@ from etsy_listings.core.application.backup_repository import (
     backup_settings,
 )
 from etsy_listings.core.application.refusals import (
-    InvalidSettingsEditError,
-    SettingsRevisionConflictError,
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
 )
 from etsy_listings.core.application.workspace_settings import read_settings
 from etsy_listings.core.backup.binary import RESTIC_BINARY_ENV_VAR, ResticBinaries
@@ -263,7 +263,7 @@ def test_a_stale_revision_is_refused_before_restic_runs(
         settings.write("  interval_hours: 6\n")
     before = _state(workspace, storage)
 
-    with pytest.raises(SettingsRevisionConflictError):
+    with pytest.raises(DocumentRevisionConflictError):
         _replace(workspace, restic, storage, expected_revision=old)
 
     assert restic.operations == []
@@ -273,7 +273,7 @@ def test_a_stale_revision_is_refused_before_restic_runs(
 def test_an_invalid_block_is_refused_by_field_before_restic_runs(
     workspace: Workspace, restic: InMemoryRestic, storage: Path
 ) -> None:
-    with pytest.raises(InvalidSettingsEditError) as invalid:
+    with pytest.raises(InvalidDocumentEditError) as invalid:
         _set_up(workspace, restic, storage, interval_hours=5)
 
     assert "backup.interval_hours" in invalid.value.field_errors
@@ -457,7 +457,7 @@ def test_a_save_refused_after_the_copy_takes_the_copy_and_the_password_back(
 
     restic.on_start = edited_meanwhile
 
-    with pytest.raises(SettingsRevisionConflictError):
+    with pytest.raises(DocumentRevisionConflictError):
         _replace(workspace, restic, storage, DestinationCopy((cloud,)))
 
     after = _state(workspace, storage)

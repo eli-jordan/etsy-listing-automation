@@ -8,10 +8,9 @@ import {
 } from "../../../api/backup";
 import type { BackupsOn } from "../../../shell/backupAttention";
 import type { SubmitFailure } from "./backupText";
+import { errorMessage } from "../../../errors";
 
 export type RestoreFlow = ReturnType<typeof useRestore>;
-
-const failure = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 /** The restore flow on Status and history (interactions, *Restore*). */
 export function useRestore(view: BackupsOn, refresh: () => Promise<unknown>) {
@@ -28,7 +27,7 @@ export function useRestore(view: BackupsOn, refresh: () => Promise<unknown>) {
     let active = true;
     getBackupSnapshots().then(
       (found) => active && setChoices(found),
-      (e: unknown) => active && setError(failure(e, "Could not read the backups")),
+      (e: unknown) => active && setError(errorMessage(e, "Could not read the backups")),
     );
     return () => {
       active = false;
@@ -50,7 +49,7 @@ export function useRestore(view: BackupsOn, refresh: () => Promise<unknown>) {
     async start(snapshot: string, target: string): Promise<SubmitFailure> {
       const answer = await startRestore(snapshot, target).catch(
         (e: unknown) =>
-          ({ kind: "refused", message: failure(e, "Could not reach the server") }) as const,
+          ({ kind: "refused", message: errorMessage(e, "Could not reach the server") }) as const,
       );
       if (answer.kind !== "started") return answer.message;
       setDismissedStartedAt(latest?.started_at ?? null); // the last restore's note gives way
@@ -62,7 +61,7 @@ export function useRestore(view: BackupsOn, refresh: () => Promise<unknown>) {
     stop() {
       setDialogOpen(false);
       stopRestore().then(refresh, (e: unknown) =>
-        setError(failure(e, "Could not stop the restore")),
+        setError(errorMessage(e, "Could not stop the restore")),
       );
     },
     show: () => setDialogOpen(true),

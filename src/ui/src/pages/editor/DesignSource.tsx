@@ -6,7 +6,17 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ZoomImage } from "../../components/ZoomImage";
 import type { ListingDetail } from "../../types";
 import { questionCount, sampleCount, type SetupCounts } from "./perOrder";
-import "./designSource.css";
+
+const OPT =
+  "inline-flex items-center gap-[6px] px-[14px] py-[7px] [border:0] [font:500_14px_var(--font-body)] [&+&]:[border-left:1px_solid_var(--color-divider)] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-[-2px] phone:min-h-[44px] phone:flex-[1_1_0] phone:justify-center phone:px-2 phone:py-0 phone-landscape:min-h-[40px] phone-landscape:flex-none";
+const OPT_ON = `${OPT} cursor-default text-[#fff] [background:var(--color-accent)]`;
+const OPT_OFF = `${OPT} cursor-pointer text-text [background:transparent] hover:not-disabled:[background:var(--color-accent-100)] disabled:cursor-not-allowed disabled:text-ink-40`;
+const HINT = "design-source__hint text-[13px] phone-landscape:text-[12px]";
+const THUMB =
+  "flex h-[64px] w-[64px] flex-none items-center justify-center overflow-hidden rounded-sm [&_img]:h-full [&_img]:w-full [&_img]:object-cover";
+const SUMMARY_BUTTON =
+  "btn-like btn-sm phone:min-h-[44px] phone:flex-[1_0_100%] phone:justify-center";
+const TODO = "design-source__todo font-semibold text-accent-700";
 
 const HINTS: Record<ListingDetail["kind"], string> = {
   stock: "Every order prints the file you choose here.",
@@ -41,7 +51,7 @@ export function DesignSource({
         aria-checked={on}
         disabled={locked && !on}
         title={locked && !on ? lockReason : undefined}
-        className={on ? "design-source__opt design-source__opt--on" : "design-source__opt"}
+        className={on ? OPT_ON : OPT_OFF}
         onClick={() => {
           if (!on) onPick(value);
         }}
@@ -52,10 +62,13 @@ export function DesignSource({
     );
   };
   return (
-    <section className="design-source" aria-label="Design">
-      <div className="design-source__head">
+    <section
+      className="design-source mb-4 flex flex-col gap-2 pb-3 [border-bottom:1px_solid_var(--color-divider)] [&_.design-select]:mb-0 [&_.design-select]:pb-0 [&_.design-select]:[border-bottom:0]"
+      aria-label="Design"
+    >
+      <div className="flex items-center gap-3 phone:flex-col phone:items-stretch phone:gap-1 phone-landscape:flex-row phone-landscape:items-center phone-landscape:gap-2">
         <div
-          className="design-source__seg"
+          className="inline-flex flex-none overflow-hidden rounded-[4px] border border-divider bg-neutral-100 phone:flex phone-landscape:inline-flex"
           role="radiogroup"
           aria-label="Where the design comes from"
         >
@@ -66,11 +79,7 @@ export function DesignSource({
             "Designed per order",
           )}
         </div>
-        <span
-          className={
-            locked ? "design-source__hint design-source__hint--locked" : "design-source__hint"
-          }
-        >
+        <span className={locked ? `${HINT} text-text` : `${HINT} text-ink-68`}>
           {lockReason ?? HINTS[kind]}
         </span>
       </div>
@@ -97,12 +106,12 @@ export function CustomSummary({
   const styled = styleReference !== null;
   const started = styled || counts.questions > 0;
   return (
-    <div className="design-strip__card design-source__summary">
+    <div className="design-strip__card design-source__summary flex-row items-center gap-3 py-2 pr-3 pl-2 phone:flex-wrap">
       <span
         className={
           styleUrl === null
-            ? "design-source__thumb design-source__thumb--empty"
-            : "design-source__thumb"
+            ? `design-source__thumb--empty ${THUMB} text-ink-55 [background:transparent] [border:1.5px_dashed_color-mix(in_srgb,var(--color-text)_30%,transparent)]`
+            : `${THUMB} [background:var(--color-surface)]`
         }
       >
         {styleUrl === null ? (
@@ -113,22 +122,20 @@ export function CustomSummary({
           </ZoomImage>
         )}
       </span>
-      <div className="design-source__text">
+      <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
         <div className="design-row__title">For every order</div>
         <div className="design-row__name">A design made from the buyer&rsquo;s photo</div>
-        <ul className="design-source__counts">
-          <li className={styled ? "" : "design-source__todo"}>
+        <ul className="mx-0 mt-[2px] mb-0 flex list-none flex-wrap gap-x-3 gap-y-[4px] p-0 text-[12.5px] text-ink-68 [&_li+li]:before:mr-3 [&_li+li]:before:text-ink-40 [&_li+li]:before:content-['·']">
+          <li className={styled ? "" : TODO}>
             {styled ? `Style: ${styleReference.split("/").pop() ?? ""}` : "Style not set"}
           </li>
-          <li className={counts.questions > 0 ? "" : "design-source__todo"}>
-            {questionCount(counts.questions)}
-          </li>
+          <li className={counts.questions > 0 ? "" : TODO}>{questionCount(counts.questions)}</li>
           {counts.samples !== null && <li>{sampleCount(counts.samples)}</li>}
         </ul>
       </div>
       <button
         type="button"
-        className={started ? "btn-like btn-sm" : "btn-like btn-like--primary btn-sm"}
+        className={started ? SUMMARY_BUTTON : `${SUMMARY_BUTTON} btn-like--primary`}
         onClick={onOpen}
       >
         {started ? "Edit in Customisation" : "Set up in Customisation"}{" "}

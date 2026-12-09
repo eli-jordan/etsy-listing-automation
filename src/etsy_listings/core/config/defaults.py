@@ -109,11 +109,6 @@ class Defaults(BaseModel):
             raise ConfigLoadError(path, "file not found")
         raw = parse_yaml(path, path.read_text(encoding="utf-8")) or {}
         try:
-            return cls.from_document(path, raw)
+            return cls.model_validate(raw)
         except ValidationError as exc:
             raise format_validation_error(path, exc) from exc
-
-    @classmethod
-    def from_document(cls, path: Path, raw: object) -> Defaults:
-        del path
-        return cls.model_validate(raw)

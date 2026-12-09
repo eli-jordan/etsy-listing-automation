@@ -1,8 +1,9 @@
-import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { listTemplates, templatePhotoUrl } from "../../api/calibrator";
+import { type ReactNode, useCallback, useState } from "react";
+import { templatePhotoUrl } from "../../api/calibrator";
 import { listCommonMedia, listListingMediaFiles, listingSceneArtworkUrl } from "../../api/listings";
 import { listListingTemplateMediaFiles } from "../../api/listingTemplates";
 import { maskUrl } from "../../api/preparation";
+import { templatesQuery } from "../../api/queries";
 import { Lightbox, type LightboxItem } from "../../components/Lightbox";
 import { useCheckedPicture } from "../../hooks/useCheckedPicture";
 import type { Sample } from "../../api/samples";
@@ -25,6 +26,7 @@ import { type PaneOpener, PreviewPane } from "../../mockups/PreviewPane";
 import { PhoneScreen } from "../../phone/PhoneScreen";
 import { PhoneSheet } from "../../phone/PhoneSheet";
 import { useIsPhone, useIsPhoneLandscape } from "../../phone/usePhone";
+import { useData } from "../../shell/query";
 import { isBoolean, isNullableNumber, useViewState, viewScope } from "./editorView";
 import {
   type Focus,
@@ -45,7 +47,6 @@ import {
   usePositioning,
   useSavedPositions,
 } from "./positions/usePositioning";
-import "./positions/positions.css";
 
 interface Props {
   detail: ListingDetail;
@@ -68,12 +69,20 @@ function ownDirectory(owner: MediaOwner | null): MediaOwner | null {
   return owner === null || owner.copies !== undefined ? null : owner;
 }
 
+const NO_TEMPLATES: TemplateSummary[] = [];
+
+/** What the first of these loads that failed says. */
+function failedLoad(loads: [{ error: Error | null }, string][]): string {
+  return loads.find(([read]) => read.error)?.[1] ?? "";
+}
+const NO_FILES: MediaFileSummary[] = [];
+
 export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }: Props) {
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [shared, setShared] = useState<MediaFileSummary[]>([]);
+  const templatesRead = useData(templatesQuery);
+  const sharedRead = useData({ queryKey: ["common-media"], queryFn: () => listCommonMedia() });
   const landscape = useIsPhoneLandscape();
-  const [local, setLocal] = useState<MediaFileSummary[]>([]);
-  const [status, setStatus] = useState("");
+  const templates = templatesRead.data ?? NO_TEMPLATES;
+  const shared = sharedRead.data ?? NO_FILES;
 
   const listing = mediaOwner(owner, detail.name);
   const directory = ownDirectory(listing);
@@ -110,24 +119,20 @@ export function ImagesTab({ detail, onUpdate, artwork, owner, onFlush, samples }
     stopAdjusting();
   }, [setRemembered, stopAdjusting]);
 
-  useEffect(() => {
-    listTemplates()
-      .then(setTemplates)
-      .catch(() => setStatus("failed to load templates"));
-    listCommonMedia()
-      .then(setShared)
-      .catch(() => setStatus("failed to load shared files"));
-  }, []);
-
-  useEffect(() => {
-    if (directoryName === null) return;
-    (directoryKind === "listing-template"
-      ? listListingTemplateMediaFiles(directoryName)
-      : listListingMediaFiles(directoryName)
-    )
-      .then(setLocal)
-      .catch(() => setStatus("failed to load this listing's files"));
-  }, [directoryKind, directoryName]);
+  const localRead = useData({
+    queryKey: ["media-files", directoryKind, directoryName],
+    queryFn: () =>
+      directoryKind === "listing-template"
+        ? listListingTemplateMediaFiles(directoryName ?? "")
+        : listListingMediaFiles(directoryName ?? ""),
+    enabled: directoryName !== null,
+  });
+  const local = localRead.data ?? NO_FILES;
+  const status = failedLoad([
+    [localRead, "failed to load this listing's files"],
+    [sharedRead, "failed to load shared files"],
+    [templatesRead, "failed to load templates"],
+  ]);
 
   const saved = useSavedPositions(detail);
   const savedMedia = useSavedMedia(detail);

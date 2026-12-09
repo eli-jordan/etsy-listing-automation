@@ -1,0 +1,69 @@
+import { Navigate, type Params, type RouteObject } from "react-router-dom";
+import { CalibratorPage } from "./App";
+import { AdminPage } from "./pages/admin/AdminPage";
+import { BatchDeployPage } from "./pages/BatchDeployPage";
+import { BatchesPage } from "./pages/BatchesPage";
+import { BatchSummaryPage } from "./pages/BatchSummaryPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { DeployEntry } from "./pages/deploy/DeployEntry";
+import { ListingEditorPage } from "./pages/ListingEditorPage";
+import { ListingTemplateEditorPage } from "./pages/ListingTemplateEditorPage";
+import { ListingTemplatesPage } from "./pages/ListingTemplatesPage";
+import { ListingsPage } from "./pages/ListingsPage";
+import { NewBatchPage } from "./pages/NewBatchPage";
+import { OrderPage } from "./pages/OrderPage";
+import { OrdersPage } from "./pages/OrdersPage";
+import { StagingPage } from "./pages/StagingPage";
+import { AppShell } from "./shell/AppShell";
+import type { PageTitle } from "./shell/pageTitle";
+
+/** A listing or template page leads its tab title with the thing's name. */
+const byName: PageTitle = ({ name = "" }: Params) => name;
+
+/** Every page, each with its tab title as its `handle`. */
+export const routes: RouteObject[] = [
+  {
+    element: <AppShell />,
+    children: [
+      { path: "/", element: <DashboardPage />, handle: "Dashboard" },
+      { path: "/listings", element: <ListingsPage />, handle: "Listings" },
+      {
+        path: "/listings/deploy/:runId",
+        element: <BatchDeployPage />,
+        handle: "Deploying listings",
+      },
+      { path: "/listings/new", element: <ListingEditorPage />, handle: "New listing" },
+      { path: "/listings/:name", element: <ListingEditorPage />, handle: byName },
+      {
+        path: "/listings/:name/deploy",
+        element: <DeployEntry />,
+        handle: ({ name = "" }: Params) => `Deploy ${name}`,
+      },
+      {
+        path: "/listing-templates",
+        element: <ListingTemplatesPage />,
+        handle: "Listing Templates",
+      },
+      {
+        path: "/listing-templates/new",
+        element: <ListingTemplateEditorPage />,
+        handle: "New listing template",
+      },
+      { path: "/listing-templates/:name", element: <ListingTemplateEditorPage />, handle: byName },
+      { path: "/orders", element: <OrdersPage />, handle: "Orders" },
+      {
+        path: "/orders/:receipt",
+        element: <OrderPage />,
+        handle: ({ receipt = "" }: Params) => `Order #${receipt}`,
+      },
+      { path: "/follow-ups", element: <Navigate to="/orders" replace /> },
+      { path: "/batches", element: <BatchesPage />, handle: "Batches" },
+      { path: "/batches/new", element: <NewBatchPage />, handle: "New batch" },
+      { path: "/batches/staging/:id", element: <StagingPage />, handle: "Staged designs" },
+      { path: "/batches/:id/add", element: <NewBatchPage />, handle: "Batch" },
+      { path: "/batches/:id", element: <BatchSummaryPage />, handle: "Batch" },
+      { path: "/admin", element: <AdminPage />, handle: "Admin" },
+      { path: "/templates", element: <CalibratorPage />, handle: "Mockup Templates" },
+    ],
+  },
+];

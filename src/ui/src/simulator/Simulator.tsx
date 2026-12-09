@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useResource } from "../hooks/useResource";
+import { errorMessage } from "../errors";
+import { useData } from "../shell/query";
 import { getOverview, type Overview } from "./api";
 import { CHECKED_EVENT, CHECK_NOW_EVENT, type Toast } from "./events";
 import { ConversationPage } from "./ConversationPage";
@@ -13,11 +14,10 @@ export function Simulator() {
   const page = pageFor(url);
   const [toast, setToast] = useState<Toast | null>(null);
 
-  const {
-    data: overview = null,
-    error: offline,
-    reload: refresh,
-  } = useResource(getOverview, { poll: 2000 });
+  const read = useData({ queryKey: ["sim-overview"], queryFn: getOverview, refetchInterval: 2000 });
+  const overview = read.data ?? null;
+  const offline = read.error ? errorMessage(read.error) : "";
+  const refresh = read.refetch;
 
   const say = useCallback((next: Toast) => setToast(next), []);
   useEffect(() => {
@@ -89,7 +89,7 @@ function View({
 }: {
   page: Page;
   overview: Overview | null;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<unknown>;
   say: (toast: Toast) => void;
 }) {
   if (page.kind === "purchase") return <PurchasePage say={say} />;

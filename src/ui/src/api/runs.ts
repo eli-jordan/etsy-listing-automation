@@ -46,8 +46,9 @@ export async function currentBatchRun(batchId: string): Promise<RunSummary | nul
   return data[0] ?? null;
 }
 
-export function isReviewedScope(run: Pick<RunSummary, "scope">): boolean {
-  return run.scope === "workspace" || run.scope === "batch";
+/** The run `result` names: the one created, or the one already holding its listings. */
+export function runIdOf(result: CreateRunResult): string {
+  return result.kind === "created" ? result.run.id : result.activeRun;
 }
 
 export async function getRun(id: string): Promise<RunDetail> {

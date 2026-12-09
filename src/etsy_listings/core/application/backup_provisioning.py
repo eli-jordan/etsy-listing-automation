@@ -247,7 +247,7 @@ def _plan(
     restic: OpenRepository | None,
 ) -> _Plan:
     current = workspace_settings.read_settings(workspace)
-    saved, new_block = current.settings.backup, asked.new_block
+    saved, new_block = current.model.backup, asked.new_block
     if new_block is not None and saved is not None:
         raise BackupsSetUpError
     if saved is not None:

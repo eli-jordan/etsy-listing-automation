@@ -5,7 +5,8 @@ import {
   type Preparation,
   type PreparationEvent,
 } from "../api/preparation";
-import { onRefresh } from "../shell/refresh";
+import { onRefresh } from "../shell/query";
+import { errorMessage } from "../errors";
 
 /** CPU checkpoints arrive in bursts; reading masks and map readiness for each
  * one would compete with interactive composition. */
@@ -67,7 +68,7 @@ export function usePreparation(name: string | null, version: number, previewPend
         if (value.active_job) follow(value.active_job.id);
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Could not read map status");
+          setError(errorMessage(e, "Could not read map status"));
           timer = setTimeout(() => void read(), READ_RETRY_MS);
         }
       } finally {

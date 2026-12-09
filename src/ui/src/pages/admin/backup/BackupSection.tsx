@@ -45,6 +45,7 @@ import {
 } from "./backupText";
 import "./backup.css";
 import { BANNER, BANNER_TEXT, ERROR } from "./ui";
+import { errorMessage } from "../../../errors";
 
 export type BackupPage = "status" | "setup";
 
@@ -60,10 +61,6 @@ function refusal(outcome: Refusal): string {
     (text) => !outcome.message.includes(text),
   );
   return [outcome.message, ...fields].filter(Boolean).join(" ");
-}
-
-function failure(error: unknown, fallback: string): string {
-  return error instanceof Error ? error.message : fallback;
 }
 
 export function BackupSection({
@@ -113,7 +110,7 @@ export function BackupSection({
         onPage("status");
         return null;
       } catch (e) {
-        return failure(e, "Could not set up backups");
+        return errorMessage(e, "Could not set up backups");
       } finally {
         clearInterval(polling);
       }
@@ -139,7 +136,7 @@ export function BackupSection({
         void refresh();
         return null;
       } catch (e) {
-        return failure(e, "Could not save settings.yaml");
+        return errorMessage(e, "Could not save settings.yaml");
       }
     };
     return <BackupForm mode="edit" initial={answersOf(saved)} status={view.status} onSave={edit} />;
@@ -214,7 +211,7 @@ function StatusPage({
 
   const backUp = () => {
     setNote(null);
-    runBackup().then(refresh, (e: unknown) => setNote(failure(e, "Could not start a backup")));
+    runBackup().then(refresh, (e: unknown) => setNote(errorMessage(e, "Could not start a backup")));
   };
   const replace = async (action: RepositoryAction): Promise<Refused | null> => {
     try {
@@ -229,7 +226,7 @@ function StatusPage({
       void refresh();
       return null;
     } catch (e) {
-      return { message: failure(e, "Could not reach the server") };
+      return { message: errorMessage(e, "Could not reach the server") };
     }
   };
   const runRepair = async (destination: DestinationStatus) => {
@@ -240,7 +237,11 @@ function StatusPage({
       setNote(repairNote(destination, result));
       void refresh();
     } catch (e) {
-      setRepair({ destination, working: false, error: failure(e, "Could not repair the copy") });
+      setRepair({
+        destination,
+        working: false,
+        error: errorMessage(e, "Could not repair the copy"),
+      });
     }
   };
 
@@ -376,7 +377,7 @@ function useHistory({ status, running }: BackupsOn) {
         setError(null);
       },
       (e: unknown) => {
-        if (active) setError(failure(e, "Could not read the backup history"));
+        if (active) setError(errorMessage(e, "Could not read the backup history"));
       },
     );
     return () => {

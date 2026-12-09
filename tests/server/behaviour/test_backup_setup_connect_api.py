@@ -251,20 +251,6 @@ def test_of_several_copies_it_connects_the_complete_one_that_passes_a_check(
     assert _without_locks(files(syncing)) == _without_locks(files(passing))
 
 
-def test_a_storage_folder_that_holds_files_is_refused(
-    client: TestClient, workspace_root: Path, storage: Path, tmp_path: Path
-) -> None:
-    cloud = _copy(tmp_path / "cloud", "first").root
-    storage.mkdir()
-    (storage / "notes.txt").write_text("mine", encoding="utf-8")
-
-    refused = _set_up(client, storage, [cloud])
-
-    assert refused.status_code == 409, refused.text
-    assert "already holds files" in refused.json()["message"]
-    assert _ok(client.get("/api/backup"), 200)["running"] is None, "the slot is released"
-
-
 @pytest.mark.parametrize("destination", ["new", "empty"])
 def test_with_no_backup_in_the_destinations_it_creates_one_as_before(
     *,

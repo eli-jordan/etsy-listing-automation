@@ -5428,25 +5428,6 @@ table.listings tbody tr:last-child td {
     transform: rotate(360deg);
   }
 }
-.dv-approved-comparison {
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-100);
-  overflow: hidden;
-}
-.dv-approved-comparison > summary {
-  padding: 12px 14px;
-  color: var(--color-accent-700);
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-}
-.dv-approved-comparison__body {
-  display: grid;
-  gap: 12px;
-  padding: 0 12px 12px;
-}
-
 @media (max-width: 820px) {
   .dv-row {
     grid-template-columns: minmax(0, 1fr);
@@ -5847,6 +5828,19 @@ table.listings tbody tr:last-child td {
   touch-action: pan-y;
 }
 
+.batch-drawer__foot {
+  flex: none;
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6) var(--space-4);
+  border-top: 1px solid var(--color-divider);
+}
+
+.batch-drawer__foot > .dv-foot {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .batch-drawer__empty {
   display: grid;
   gap: var(--space-2);
@@ -5890,7 +5884,8 @@ table.listings tbody tr:last-child td {
   }
 
   .batch-drawer__head,
-  .batch-drawer__body {
+  .batch-drawer__body,
+  .batch-drawer__foot {
     padding-right: var(--space-3);
     padding-left: var(--space-3);
   }

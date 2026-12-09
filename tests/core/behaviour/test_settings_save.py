@@ -12,10 +12,12 @@ import pytest
 
 from etsy_listings.core.application import workspace_settings
 from etsy_listings.core.application.refusals import (
-    InvalidSettingsEditError,
-    SettingsRevisionConflictError,
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
 )
 from etsy_listings.core.application.settings_save import SettingsCoordinators, save_settings
+from etsy_listings.core.application.yaml_documents import DocumentView
+from etsy_listings.core.config.settings import Settings
 from etsy_listings.core.render.positions import PositionLimits
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -60,7 +62,7 @@ def told() -> _Told:
     return _Told()
 
 
-def _save(workspace: Workspace, told: _Told, **changes: object) -> workspace_settings.SettingsView:
+def _save(workspace: Workspace, told: _Told, **changes: object) -> DocumentView[Settings]:
     revision = workspace_settings.read_settings(workspace).revision
     return save_settings(
         workspace, expected_revision=revision, changes=changes, coordinators=told.coordinators
@@ -70,7 +72,7 @@ def _save(workspace: Workspace, told: _Told, **changes: object) -> workspace_set
 def _limits(workspace: Workspace) -> dict[str, object]:
     limits: dict[str, object] = workspace_settings.read_settings(
         workspace
-    ).settings.template_positions.model_dump()
+    ).model.template_positions.model_dump()
     return limits
 
 
@@ -110,12 +112,12 @@ def test_any_backup_key_wakes_backups(
 def test_wider_position_limits_queue_coverage_from_the_saved_limits(
     workspace: Workspace, told: _Told
 ) -> None:
-    before = workspace_settings.read_settings(workspace).settings.template_positions
+    before = workspace_settings.read_settings(workspace).model.template_positions
     wider = _limits(workspace) | {"scale": {"min": 0.6, "max": 1.4}}
 
     view = _save(workspace, told, **{workspace_settings.TEMPLATE_POSITIONS: wider})
 
-    assert told.coverage.asked == [(before, view.settings.template_positions)]
+    assert told.coverage.asked == [(before, view.model.template_positions)]
     assert told.ai_queue.times == told.backups.times == 0
 
 
@@ -140,8 +142,8 @@ def test_an_added_destination_is_created_after_the_save(
     )
 
     assert added.is_dir()
-    assert view.settings.backup is not None
-    assert view.settings.backup.destinations == (kept, added)
+    assert view.model.backup is not None
+    assert view.model.backup.destinations == (kept, added)
 
 
 def test_a_whole_new_block_creates_its_destinations(
@@ -175,7 +177,7 @@ def test_a_destination_it_cannot_create_is_refused_and_nobody_is_told(
         "overlaps": workspace.root / "inside",
     }[problem]
 
-    with pytest.raises(InvalidSettingsEditError) as refused:
+    with pytest.raises(InvalidDocumentEditError) as refused:
         _save(workspace, told, **{workspace_settings.BACKUP_DESTINATIONS: [str(offered)]})
 
     assert workspace_settings.BACKUP_DESTINATIONS in refused.value.field_errors
@@ -194,7 +196,7 @@ def test_a_stale_save_writes_nothing_and_tells_nobody(
     with workspace.settings_file().open("a", encoding="utf-8") as settings:
         settings.write("batch_ai:\n  concurrency: 2\n")
 
-    with pytest.raises(SettingsRevisionConflictError):
+    with pytest.raises(DocumentRevisionConflictError):
         save_settings(
             workspace,
             expected_revision=old,

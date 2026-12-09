@@ -4,7 +4,9 @@ import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
+import { errorMessage } from "../../../errors";
+import { loadFailure, showAnswer, useData } from "../../../shell/query";
 import { type CustomListing, modelInfo } from "../../../api/customListings";
 import { listingDesign, mockupPreviewUrl } from "../../../api/mockupPreviews";
 import {
@@ -57,8 +59,18 @@ export function SamplesPanel({
    * mockup previews the first proof. */
   onSamples?: (samples: readonly Sample[]) => void;
 }) {
-  const [page, setPage] = useState<SamplesPage | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const queryKey = ["samples-page", listing];
+  // The run's proofs land while it works, and nothing pushes them: look again meanwhile,
+  // leaving any error on show.
+  const read = useData<SamplesPage>({
+    queryKey,
+    queryFn: () => listSamples(listing),
+    refetchInterval: (query) => (isWorking(query.state.data?.run ?? null) ? POLL_MS : false),
+  });
+  const page = read.data ?? null;
+  const setPage = (next: SamplesPage) => showAnswer(["samples-page", listing], next);
+  const [actionError, setError] = useState<string | null>(null);
+  const error = actionError ?? (loadFailure(read) || null);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState<SampleDraft | null>(null);
   const [maxSpend, setMaxSpend] = useState<string | null>(null);
@@ -70,48 +82,25 @@ export function SamplesPanel({
   const working = isWorking(page?.run ?? null);
   const phone = useIsPhone();
 
-  const act = useCallback(async (call: () => Promise<SamplesPage>) => {
-    setError(null);
-    try {
-      setPage(await call());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  }, []);
-
-  useEffect(() => {
-    let live = true;
-    listSamples(listing).then(
-      (loaded) => {
-        if (!live) return;
-        setPage(loaded);
-      },
-      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [listing]);
+  const act = useCallback(
+    async (call: () => Promise<SamplesPage>) => {
+      setError(null);
+      try {
+        showAnswer(["samples-page", listing], await call());
+      } catch (e) {
+        setError(errorMessage(e));
+      }
+    },
+    [listing],
+  );
 
   const colour = useProofColour(custom.proof_mockup?.template, colours);
 
-  const report = useRef(onSamples);
-  useEffect(() => {
-    report.current = onSamples;
-  }, [onSamples]);
+  const report = useEffectEvent((samples: readonly Sample[]) => onSamples?.(samples));
   const loadedSamples = page?.samples;
   useEffect(() => {
-    if (loadedSamples !== undefined) report.current?.(loadedSamples);
+    if (loadedSamples !== undefined) report(loadedSamples);
   }, [loadedSamples]);
-
-  // The run's proofs land while it works, and nothing pushes them: look again meanwhile,
-  // leaving any error on show.
-  useEffect(() => {
-    if (!working) return;
-    const look = () => void listSamples(listing).then(setPage, () => undefined);
-    const timer = window.setInterval(look, POLL_MS);
-    return () => window.clearInterval(timer);
-  }, [listing, working]);
 
   function generate(cap: string) {
     if (starting) return;

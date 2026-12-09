@@ -122,7 +122,7 @@ class FileCreate(BaseModel):
 
 def _settings(target: Target) -> CustomDesignsSettings:
     try:
-        return workspace_settings.read_settings(target.workspace).settings.custom_designs
+        return workspace_settings.read_settings(target.workspace).model.custom_designs
     except ConfigLoadError as exc:
         raise HTTPException(422, detail=str(exc)) from exc
 

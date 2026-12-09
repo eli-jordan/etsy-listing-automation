@@ -10,7 +10,6 @@ import {
   aggregateStageProgress,
   batchResult,
   buyerFacingImpacts,
-  candidateCounts,
   candidateNames,
   listingStageProgress,
   planGroup,
@@ -76,7 +75,6 @@ describe("candidate listing projections", () => {
       edit: ["dirty", "draft-existing", "retire"],
       remove: ["remove"],
     });
-    expect(candidateCounts([])).toEqual({ add: 0, edit: 0, remove: 0 });
   });
 });
 

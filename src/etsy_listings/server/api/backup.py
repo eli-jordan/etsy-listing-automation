@@ -15,7 +15,7 @@ from etsy_listings.core.application.backup_missing import Replacement
 from etsy_listings.core.application.backup_overview import BackupOverview
 from etsy_listings.core.application.backup_provisioning import DestinationHoldsRepositoryError
 from etsy_listings.core.application.backup_restore import default_target
-from etsy_listings.core.application.refusals import InvalidSettingsEditError
+from etsy_listings.core.application.refusals import InvalidDocumentEditError
 from etsy_listings.core.errors import ConflictError, RefusedError, StaleError
 from etsy_listings.core.workspace.userpath import to_native_path
 from etsy_listings.server.api import app_state
@@ -229,7 +229,7 @@ def _refusal(exc: StaleError | ConflictError | RefusedError) -> JSONResponse:
     refusal = BackupRefusal(
         kind=kind,
         message=str(exc),
-        field_errors=exc.field_errors if isinstance(exc, InvalidSettingsEditError) else {},
+        field_errors=exc.field_errors if isinstance(exc, InvalidDocumentEditError) else {},
         connect_from=(
             str(exc.destination) if isinstance(exc, DestinationHoldsRepositoryError) else None
         ),

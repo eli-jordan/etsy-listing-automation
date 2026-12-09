@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-import { afterEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
+import { queryClient } from "../shell/query";
 
 // Unmounts every rendered tree after each test -- without this, a component
 // left mounted from a previous test keeps its debounced effects (preview
@@ -11,7 +12,12 @@ afterEach(() => {
   // The editors remember their view here, and most fixtures share a listing
   // name: one test's tab must not be where the next one opens.
   sessionStorage.clear();
+  queryClient.clear();
 });
+
+// Each test starts with nothing loaded, even when a component the last test unmounted asked for
+// a load again on its way out.
+beforeEach(() => queryClient.clear());
 
 // jsdom doesn't implement object URLs; the calibrator creates one per
 // preview PNG and revokes the previous one on every render.
@@ -52,11 +58,14 @@ capture.releasePointerCapture ??= () => {};
 capture.hasPointerCapture ??= () => false;
 
 // Node's Request takes only absolute URLs; the app's are relative to its own
-// origin, as a browser resolves them. Set before any test imports the client,
-// which keeps the Request it finds.
+// origin, as a browser resolves them. It also refuses jsdom's AbortSignal, which a
+// data router passes on every navigation; no test looks at it, so it is dropped.
+// Set before any test imports the client, which keeps the Request it finds.
 class RelativeRequest extends Request {
   constructor(input: RequestInfo | URL, init?: RequestInit) {
-    super(typeof input === "string" ? new URL(input, "http://localhost") : input, init);
+    const rest = { ...init };
+    delete rest.signal;
+    super(typeof input === "string" ? new URL(input, "http://localhost") : input, rest);
   }
 }
 globalThis.Request = RelativeRequest;

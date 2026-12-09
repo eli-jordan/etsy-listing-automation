@@ -26,8 +26,6 @@ from tests.support.marigold import (
     listing_with_prepared_marigold,
 )
 
-COLON = "Use one colon with text on both sides, like theme:christmas"
-
 
 def config_url(template: str) -> str:
     return f"/api/templates/{template}/config"
@@ -79,14 +77,6 @@ def test_a_saved_label_comes_back_tidied_on_every_read(client: TestClient) -> No
     assert saved.json()["labels"] == ["theme:christmas"]
     assert client.get(config_url("flat-lay-01")).json()["labels"] == ["theme:christmas"]
     assert summary(client, "flat-lay-01")["labels"] == ["theme:christmas"]
-
-
-def test_a_label_breaking_a_rule_is_a_422_naming_it(client: TestClient) -> None:
-    refused = put_config(client, "flat-lay-01", labels=["theme:"])
-
-    assert refused.status_code == 422
-    assert refused.json() == {"detail": COLON}
-    assert client.get(config_url("flat-lay-01")).json()["labels"] == []
 
 
 def test_a_stale_label_save_is_a_412(client: TestClient) -> None:

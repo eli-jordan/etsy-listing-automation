@@ -14407,6 +14407,36 @@
         "title": "SamplesPage",
         "type": "object"
       },
+      "SaveRefusal": {
+        "description": "Why a document save wrote nothing: ``stale`` (412: the file changed since the page\nread it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key\nto its reason).",
+        "properties": {
+          "field_errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Field Errors",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "stale",
+              "invalid"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "message"
+        ],
+        "title": "SaveRefusal",
+        "type": "object"
+      },
       "SceneCheckResponse": {
         "description": "Whether the Listing Images preview showed the wrong scene: one found\nunder a pixel digest remembered from before a restart that no longer\nnames the file's pixels. The digest is corrected either way.",
         "properties": {
@@ -14921,36 +14951,6 @@
         "title": "SeoWarningEntry",
         "type": "object"
       },
-      "SettingsSaveRefusal": {
-        "properties": {
-          "field_errors": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Field Errors",
-            "type": "object"
-          },
-          "kind": {
-            "description": "``stale`` (412): settings.yaml changed since the page read it, so\nreload; ``invalid`` (422): ``field_errors`` say what to change.",
-            "enum": [
-              "stale",
-              "invalid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "message"
-        ],
-        "title": "SettingsSaveRefusal",
-        "type": "object"
-      },
       "ShadeConfig": {
         "additionalProperties": false,
         "description": "Blends the base mockup photo's own greyscale lighting over the printed\ndesign. On by default: almost every mockup needs it.",
@@ -15134,36 +15134,6 @@
           "changes"
         ],
         "title": "ShopPatchRequest",
-        "type": "object"
-      },
-      "ShopSaveRefusal": {
-        "description": "A 412 (``stale``: reload, then edit again) or a 422 (``invalid``:\neach refused dotted shop.yaml key to its reason). Nothing was written.",
-        "properties": {
-          "field_errors": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Field Errors",
-            "type": "object"
-          },
-          "kind": {
-            "enum": [
-              "stale",
-              "invalid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "message"
-        ],
-        "title": "ShopSaveRefusal",
         "type": "object"
       },
       "ShopSettingsResponse": {
@@ -17540,17 +17510,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "settings.yaml changed since `revision`"
+            "description": "The file changed since `revision`"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
@@ -17701,11 +17671,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "An edit it refuses"
           }
         },
         "summary": "Template Positions Impact",
@@ -17761,21 +17731,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Precondition Failed"
+            "description": "The file changed since `revision`"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "An edit it refuses"
           }
         },
         "summary": "Edit Shop",

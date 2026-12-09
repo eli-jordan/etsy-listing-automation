@@ -29,6 +29,7 @@ from etsy_listings.core.orders import (
     Order,
     OrderStore,
     ReceiptFields,
+    Status,
     Variant,
     Version,
     new_event,
@@ -508,3 +509,24 @@ def order_run(
     return new_run(
         workspace, receipt, job=job, notes=notes, at=at, caps=caps, state=state, messages=messages
     )
+
+
+PRESENTED_AT = datetime(2026, 12, 2, 9, 41, tzinfo=UTC)
+LENA = ReceiptFields(
+    receipt=PROOF_SENT, ordered_at=PRESENTED_AT - timedelta(days=2), buyer_first_name="Lena"
+)
+"""The order a presented custom part belongs to (``present``'s ``shared``)."""
+
+
+def custom_part(status: Status, **fields: object) -> CustomPart:
+    """A custom part on :data:`LENA`'s order with one version, ``a``, made at
+    :data:`PRESENTED_AT`."""
+    values: dict[str, object] = {
+        "receipt": PROOF_SENT,
+        "listing": "western-pet-portrait-tee",
+        "variant": Variant(colour="Ivory", size="M"),
+        "status": status,
+        "versions": [Version(id="a", model="gpt-image-2", made_at=PRESENTED_AT)],
+        "current_version": "a",
+    }
+    return CustomPart.model_validate(values | fields)

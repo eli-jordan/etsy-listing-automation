@@ -147,13 +147,11 @@ def test_missing_file_is_an_actionable_error(tmp_path: Path) -> None:
         Defaults.load(tmp_path / "nope.yaml")
 
 
-def test_from_document_raises_pydantic_errors_located_at_each_refused_field(
-    tmp_path: Path,
-) -> None:
+def test_validation_errors_are_located_at_each_refused_field() -> None:
     raw = {"etsy": {"currency": "NOK", "shop_id": "not a number"}, "printify": {"shop_id": []}}
 
     with pytest.raises(ValidationError) as exc_info:
-        Defaults.from_document(tmp_path / "shop.yaml", raw)
+        Defaults.model_validate(raw)
 
     assert {error["loc"] for error in exc_info.value.errors()} == {
         ("etsy", "shop_id"),

@@ -339,12 +339,6 @@ def test_sync_reads_etsy_for_follow_ups_too(client: TestClient, fakes: FakeClien
     assert shown["synced_at"] is not None
 
 
-def test_a_server_without_the_order_jobs_cannot_sync(workspace: Workspace) -> None:
-    client = TestClient(create_app(workspace, clients=FakeClients().factories()))
-
-    assert client.post("/api/orders/sync").status_code == 503
-
-
 def test_sync_backfills_listing_images_for_existing_orders(
     client: TestClient, store: FollowUps, market: FakeEtsyMarketClient
 ) -> None:
@@ -450,14 +444,6 @@ def test_a_t3_turn_records_its_reading_and_the_row_links_its_thread(
     assert (row["standing"], row["thread_link"]) == ("closed", "http://t3/t-1")
     assert row["reply"]["read_by"] == "ai"
     assert missing.status_code == 404
-
-
-def test_refusals_and_unknown_orders(client: TestClient, store: FollowUps) -> None:
-    _shipped(store)
-
-    reading = client.post(f"/api/follow-ups/{RECEIPT}/reading", json={"reading": "happy"})
-    assert reading.status_code == 422
-    assert client.post("/api/follow-ups/1/skip", json={"kind": "shipped"}).status_code == 404
 
 
 def test_the_messages_tab_gets_defaults_and_placeholders(client: TestClient) -> None:

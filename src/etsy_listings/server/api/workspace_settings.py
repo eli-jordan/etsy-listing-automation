@@ -9,19 +9,25 @@ from etsy_listings.core.application import (
 )
 from etsy_listings.core.application.orders import provider_balances, t3_project
 from etsy_listings.core.application.refusals import (
-    InvalidSettingsEditError,
-    SettingsRevisionConflictError,
+    DocumentRevisionConflictError,
+    InvalidDocumentEditError,
 )
+from etsy_listings.core.application.yaml_documents import DocumentView
 from etsy_listings.core.clients.etsy.listings import CUSTOM_PROCESSING_DAYS
 from etsy_listings.core.config.errors import ConfigLoadError
-from etsy_listings.core.config.settings import PROVIDER_NAMES, AiProviderSettings, SettingsProblem
+from etsy_listings.core.config.settings import (
+    PROVIDER_NAMES,
+    AiProviderSettings,
+    Settings,
+    SettingsProblem,
+)
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import SAVE_REFUSALS, SaveRefusal, save_refused
 from etsy_listings.server.api.schemas import (
     KittlBalance,
     ListingOutsideBody,
     ProcessingTime,
     ProviderBalances,
-    SettingsSaveRefusal,
     T3ProjectGap,
     T3ProjectStatus,
     TemplatePositionImpactRequest,
@@ -40,26 +46,26 @@ def model_catalogs(request: Request, *, refresh: bool = False) -> ModelCatalogs:
     return discovery.read(refresh=refresh)
 
 
-def _response(view: workspace_settings.SettingsView) -> WorkspaceSettingsResponse:
+def _response(view: DocumentView[Settings]) -> WorkspaceSettingsResponse:
     """Every section the Admin page edits, defaults included."""
     return WorkspaceSettingsResponse(
         revision=view.revision,
-        template_positions=view.settings.template_positions,
-        concurrency=view.settings.batch_ai.concurrency,
-        weights=view.settings.market_seo.weights.model_dump(),
+        template_positions=view.model.template_positions,
+        concurrency=view.model.batch_ai.concurrency,
+        weights=view.model.market_seo.weights.model_dump(),
         default_weights=workspace_settings.default_weights(),
-        providers=list(view.settings.ai.providers)
+        providers=list(view.model.ai.providers)
         + [
             AiProviderSettings(name=name, enabled=False)
             for name in PROVIDER_NAMES
-            if name not in {p.name for p in view.settings.ai.providers}
+            if name not in {p.name for p in view.model.ai.providers}
         ],
-        step_limit_minutes=view.settings.ai.step_limit_minutes,
-        run_limit_minutes=view.settings.ai.run_limit_minutes,
-        backup=view.settings.backup,
-        custom_designs=view.settings.custom_designs,
-        follow_ups=view.settings.follow_ups,
-        notifications=view.settings.notifications,
+        step_limit_minutes=view.model.ai.step_limit_minutes,
+        run_limit_minutes=view.model.ai.run_limit_minutes,
+        backup=view.model.backup,
+        custom_designs=view.model.custom_designs,
+        follow_ups=view.model.follow_ups,
+        notifications=view.model.notifications,
         custom_processing=ProcessingTime(
             min_days=CUSTOM_PROCESSING_DAYS[0], max_days=CUSTOM_PROCESSING_DAYS[1]
         ),
@@ -74,17 +80,7 @@ def read_settings(request: Request) -> WorkspaceSettingsResponse:
         raise HTTPException(422, detail=str(exc)) from exc
 
 
-@router.patch(
-    "",
-    response_model=WorkspaceSettingsResponse,
-    responses={
-        412: {
-            "model": SettingsSaveRefusal,
-            "description": "settings.yaml changed since `revision`",
-        },
-        422: {"model": SettingsSaveRefusal, "description": "An edit it refuses"},
-    },
-)
+@router.patch("", response_model=WorkspaceSettingsResponse, responses=SAVE_REFUSALS)
 def edit_settings(
     request: Request, body: WorkspaceSettingsPatch, background: BackgroundTasks
 ) -> WorkspaceSettingsResponse | JSONResponse:
@@ -119,20 +115,15 @@ def edit_settings(
             changes=changes,
             coordinators=coordinators,
         )
-    except SettingsRevisionConflictError as exc:
-        return JSONResponse(
-            status_code=412,
-            content=SettingsSaveRefusal(kind="stale", message=str(exc)).model_dump(),
-        )
-    except InvalidSettingsEditError as exc:
-        return _invalid(exc)
+    except (DocumentRevisionConflictError, InvalidDocumentEditError) as exc:
+        return save_refused(exc)
     return _response(view)
 
 
 @router.post(
     "/template-positions/impact",
     response_model=TemplatePositionImpactResponse,
-    responses={422: {"model": SettingsSaveRefusal}},
+    responses={422: SAVE_REFUSALS[422]},
 )
 def template_positions_impact(
     request: Request, body: TemplatePositionImpactRequest
@@ -142,15 +133,15 @@ def template_positions_impact(
     model inference to cover them."""
     try:
         limits = template_position_impact.candidate_limits(body.limits)
-    except InvalidSettingsEditError as exc:
-        return _invalid(exc)
+    except InvalidDocumentEditError as exc:
+        return save_refused(exc)
     impact = template_position_impact.template_position_impact(
         app_state.services(request).workspace, limits
     )
     if isinstance(impact, SettingsProblem):
         return JSONResponse(
             status_code=422,
-            content=SettingsSaveRefusal(kind="invalid", message=impact.message).model_dump(),
+            content=SaveRefusal(kind="invalid", message=impact.message).model_dump(),
         )
     return TemplatePositionImpactResponse(
         outside=[
@@ -216,13 +207,4 @@ def read_provider_balances(request: Request) -> ProviderBalances:
         else KittlBalance(remaining=kittl.remaining, expires=kittl.expires),
         kie_credits=None if seen.kie is None else seen.kie.credits,
         kie_key_set=key_set,
-    )
-
-
-def _invalid(exc: InvalidSettingsEditError) -> JSONResponse:
-    return JSONResponse(
-        status_code=422,
-        content=SettingsSaveRefusal(
-            kind="invalid", message=str(exc), field_errors=exc.field_errors
-        ).model_dump(),
     )

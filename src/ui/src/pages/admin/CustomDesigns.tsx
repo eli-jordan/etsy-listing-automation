@@ -2,11 +2,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { getProviderBalances } from "../../api/providerBalances";
 import { getT3ProjectStatus, setUpT3Project, type T3ProjectStatus } from "../../api/t3Project";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { useResource } from "../../hooks/useResource";
+import { useData } from "../../shell/query";
 import { AgentTab, type T3State } from "./CustomDesignsAgent";
 import { OrdersTab } from "./CustomDesignsOrders";
 import { type Tone, ToneIcon } from "./customDesignsParts";
 import { kittlUnderReserve, type ProviderChoice, providerChoiceOf } from "./customDesignsPolicy";
+import { errorMessage } from "../../errors";
 
 // The Admin page's Custom designs section (technical design, *Shop-wide settings*): Orders
 // holds the order policy, Design agent the T3 project, the image providers and each run's
@@ -17,9 +18,6 @@ type CustomDesigns = WorkspaceSettings["custom_designs"];
 type Changes = Record<string, unknown>;
 type Tab = "orders" | "agent";
 
-const failed = (error: unknown, fallback: string) =>
-  error instanceof Error ? error.message : fallback;
-
 /** The providers' balances, or `null` when they can't be read. */
 const loadBalances = () => getProviderBalances().catch(() => null);
 
@@ -29,7 +27,10 @@ function useT3Project() {
     void work.then(
       (status) => setState({ kind: "shown", status, busy: false }),
       (error: unknown) =>
-        setState({ kind: "failed", message: failed(error, "Could not check the T3 project") }),
+        setState({
+          kind: "failed",
+          message: errorMessage(error, "Could not check the T3 project"),
+        }),
     );
   }, []);
   useEffect(() => shown(getT3ProjectStatus()), [shown]);
@@ -53,7 +54,7 @@ export function CustomDesignsSettings({
 }) {
   const [tab, setTab] = useState<Tab>("orders");
   const t3 = useT3Project();
-  const balances = useResource(loadBalances).data ?? null;
+  const balances = useData({ queryKey: ["provider-balances"], queryFn: loadBalances }).data ?? null;
   const [choice, setChoice] = useState<ProviderChoice>(() => providerChoiceOf(settings));
   const [now] = useState(() => Date.now());
 

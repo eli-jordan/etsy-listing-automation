@@ -1,25 +1,25 @@
 from __future__ import annotations
 
-import copy
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from pydantic import ValidationError, with_config
+from pydantic import with_config
 
 from etsy_listings.core import connections
 from etsy_listings.core.application import credentials
-from etsy_listings.core.application.dotted_keys import parent_of
-from etsy_listings.core.application.refusals import (
-    InvalidShopEditError,
-    ShopRevisionConflictError,
-    field_errors_of,
-)
 from etsy_listings.core.application.shop_discovery import policy_terms
 from etsy_listings.core.application.workspace_setup import POD_DEFAULTS
+from etsy_listings.core.application.yaml_documents import (
+    DocumentView,
+    YamlDocument,
+    edit_document,
+    read_document,
+    refuse,
+    with_leaves,
+)
 from etsy_listings.core.clients.etsy.listings import EtsyListingClient
 from etsy_listings.core.clients.etsy.shopcatalog import EtsyShopCatalog
 from etsy_listings.core.clients.etsy.shops import EtsyShopClient
@@ -27,18 +27,11 @@ from etsy_listings.core.clients.etsy.tokens import StoredTokens
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
 from etsy_listings.core.config.currencies import OFFERED_CURRENCIES
 from etsy_listings.core.config.defaults import Defaults, EtsyReturnPolicyDefaults
-from etsy_listings.core.config.errors import ConfigLoadError, parse_yaml
 from etsy_listings.core.config.secrets import Secrets
 from etsy_listings.core.errors import UserFacingError
 from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.revisions import (
-    RevisionConflictError,
-    read_revisioned,
-    replace_if_unchanged,
-)
 from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.core.workspace.yaml_source import edit_yaml_bytes
 
 EDITABLE_KEYS: tuple[str, ...] = (
     "etsy.currency",
@@ -66,55 +59,29 @@ LookupFailure = (UserFacingError, httpx.HTTPError)
 missing or expired credentials, and the network itself."""
 
 
-@dataclass(frozen=True)
-class ShopView:
-    revision: str
-    """sha256 of ``shop.yaml``'s exact bytes; the next edit must name it."""
-    defaults: Defaults
+def _publish(workspace: Workspace, defaults: Defaults) -> None:
+    workspace.defaults = defaults
 
 
-def read_shop(workspace: Workspace) -> ShopView:
-    path = workspace.root / layout.SHOP_FILE
-    data, revision = read_revisioned(path)
-    raw = parse_yaml(path, data.decode("utf-8-sig")) or {}
-    try:
-        return ShopView(revision, Defaults.from_document(path, raw))
-    except ValidationError as exc:
-        raise ConfigLoadError(path, str(exc)) from exc
+SHOP: YamlDocument[Defaults] = YamlDocument(
+    Defaults, lambda workspace: workspace.root / layout.SHOP_FILE, adopt=_publish
+)
+
+
+def read_shop(workspace: Workspace) -> DocumentView[Defaults]:
+    return read_document(workspace, SHOP)
 
 
 def edit_shop(
     workspace: Workspace, *, expected_revision: str, changes: Mapping[str, object]
-) -> ShopView:
-    refused = _refusals(changes)
-    if refused:
-        raise InvalidShopEditError(refused)
+) -> DocumentView[Defaults]:
+    refuse(_refusals(changes))
 
-    path = workspace.root / layout.SHOP_FILE
-    adopted: list[Defaults] = []
+    def candidate(raw: dict[str, Any]) -> tuple[dict[str, Any], Defaults]:
+        written = with_leaves(raw, changes, none_removes=True)
+        return written, SHOP.validated(written)
 
-    def change(source: bytes) -> bytes:
-        candidate = _candidate(path, source, changes)
-        try:
-            adopted.append(Defaults.from_document(path, candidate))
-        except ValidationError as exc:
-            raise InvalidShopEditError(field_errors_of(exc)) from exc
-        except ConfigLoadError as exc:
-            raise InvalidShopEditError({"__root__": str(exc)}) from exc
-        return edit_yaml_bytes(source, candidate)
-
-    def adopt() -> None:
-        # Under the file's lock, once the write succeeded: published after
-        # the lock is released, an older save could overwrite the defaults
-        # of a newer save made against its revision.
-        (workspace.defaults,) = adopted
-
-    try:
-        revised = replace_if_unchanged(path, expected_revision, change, adopt=adopt)
-    except RevisionConflictError as exc:
-        raise ShopRevisionConflictError from exc
-    (defaults,) = adopted
-    return ShopView(revised.revision, defaults)
+    return edit_document(workspace, SHOP, expected_revision=expected_revision, candidate=candidate)
 
 
 def _refusals(changes: Mapping[str, object]) -> dict[str, str]:
@@ -128,20 +95,6 @@ def _refusals(changes: Mapping[str, object]) -> dict[str, str]:
             "must support it and its prices must have two decimals (ADR-0019)"
         )
     return refused
-
-
-def _candidate(path: Path, source: bytes, changes: Mapping[str, object]) -> dict[str, Any]:
-    raw = parse_yaml(path, source.decode("utf-8-sig")) or {}
-    if not isinstance(raw, dict):
-        raise InvalidShopEditError({"__root__": "shop.yaml is not a mapping"})
-    candidate: dict[str, Any] = copy.deepcopy(raw)
-    for key, value in changes.items():
-        node, leaf = parent_of(candidate, key)
-        if value is None:
-            node.pop(leaf, None)
-        else:
-            node[leaf] = value
-    return candidate
 
 
 ConnectionState = Literal["connected", "not_connected", "lookup_failed"]

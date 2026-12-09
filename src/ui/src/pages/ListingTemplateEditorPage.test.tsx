@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import * as calibrator from "../api/calibrator";
 import * as listingsApi from "../api/listings";
@@ -95,23 +95,6 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.restoreAllMocks());
-
-// A data router builds a `Request` per navigation with jsdom's
-// `AbortSignal`, which Node's own `Request` refuses. The signal is nothing
-// these tests look at, so it is dropped rather than the environment changed.
-const NodeRequest = globalThis.Request;
-beforeAll(() => {
-  globalThis.Request = class extends NodeRequest {
-    constructor(input: RequestInfo | URL, init?: RequestInit) {
-      const rest = { ...init };
-      delete rest.signal;
-      super(input, rest);
-    }
-  } as typeof Request;
-});
-afterAll(() => {
-  globalThis.Request = NodeRequest;
-});
 
 describe("ListingTemplateEditorPage, unsaved (UI doc §1)", () => {
   it("opens on the draft with the name field focused and the real tabs", async () => {

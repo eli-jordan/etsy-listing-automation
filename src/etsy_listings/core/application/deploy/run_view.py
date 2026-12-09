@@ -29,8 +29,8 @@ from etsy_listings.core.application.deploy.events import (
 from etsy_listings.core.wire import WIRE
 
 PlanMode = Literal["replace", "review", "keep-reviewed"]
-"""``replace``: a single listing's deploy, where each fresh plan replaces the one shown.
-``review``: a workspace or batch review, where each fresh plan is also the reviewed plan.
+"""``review``: any plan run, where each fresh plan is also the reviewed plan.
+``replace``: a listing apply, whose re-plan replaces the plan shown but keeps the review.
 ``keep-reviewed``: a reviewed apply, whose re-plan cannot overwrite what was reviewed."""
 
 CHOSEN_AT_APPLY = frozenset({"etsy_activate"})
