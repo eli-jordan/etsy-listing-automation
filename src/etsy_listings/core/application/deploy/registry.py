@@ -18,6 +18,7 @@ from etsy_listings.core.application.deploy.events import (
     RunPhase,
     RunScope,
 )
+from etsy_listings.core.application.event_log import EventLog
 
 CancelOutcome = Literal["cancelled", "refused", "missing"]
 
@@ -84,18 +85,12 @@ class ApplyRunState:
     phase: ApplyRunPhase = "queued"
 
 
-@dataclass
-class Run:
-    """``condition`` is the lock the worker appends under and the SSE loop
-    waits on."""
-
+@dataclass(eq=False)
+class Run(EventLog[AnyRunEvent]):
     id: str
     command: RunCommand
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
-    events: list[AnyRunEvent] = field(default_factory=list)
     seen: bool = False
-    condition: threading.Condition = field(default_factory=threading.Condition, repr=False)
-    _next_event_id: int = field(default=1, repr=False)
     _state: PlanRunState | ApplyRunState = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -107,8 +102,7 @@ class Run:
             if isinstance(self.command, ListingPlan | WorkspacePlan | BatchPlan)
             else ApplyRunState()
         )
-        self.events.append(PhaseEvent(id=self._next_event_id, phase="queued"))
-        self._next_event_id += 1
+        self.events.append(PhaseEvent(id=1, phase="queued"))
 
     @property
     def kind(self) -> RunKind:
@@ -168,37 +162,23 @@ class Run:
     def cancel_requested(self) -> bool:
         return self._state.cancel_requested if isinstance(self._state, PlanRunState) else False
 
-    def append(self, make_event: Callable[[int], AnyRunEvent]) -> AnyRunEvent:
-        """``make_event`` takes the id assigned under the lock, so no caller
-        holds a stale one."""
-        with self.condition:
-            event = make_event(self._next_event_id)
-            self._next_event_id += 1
-            self.events.append(event)
-            self.condition.notify_all()
-            return event
+    @property
+    def finished(self) -> bool:
+        return self.phase in TERMINAL_PHASES
 
     def transition_plan(self, phase: PlanRunPhase) -> None:
         if not isinstance(self._state, PlanRunState):
             raise TypeError("an apply run cannot enter a plan phase")
-
         with self.condition:
-            event = PhaseEvent(id=self._next_event_id, phase=phase)
-            self._next_event_id += 1
-            self.events.append(event)
             self._state.phase = phase
-            self.condition.notify_all()
+            self._append_locked(lambda i: PhaseEvent(id=i, phase=phase))
 
     def transition_apply(self, phase: ApplyRunPhase) -> None:
         if not isinstance(self._state, ApplyRunState):
             raise TypeError("a plan run cannot enter an apply phase")
-
         with self.condition:
-            event = PhaseEvent(id=self._next_event_id, phase=phase)
-            self._next_event_id += 1
-            self.events.append(event)
             self._state.phase = phase
-            self.condition.notify_all()
+            self._append_locked(lambda i: PhaseEvent(id=i, phase=phase))
 
     def request_cancel(self) -> None:
         if not isinstance(self._state, PlanRunState):
@@ -208,17 +188,6 @@ class Run:
     def mark_seen(self) -> None:
         with self.condition:
             self.seen = True
-
-    def wait_for_events(self, after_id: int, *, timeout: float) -> tuple[list[AnyRunEvent], bool]:
-        """The bounded wait lets a caller looping until ``done`` notice
-        shutdown."""
-        with self.condition:
-            pending = [e for e in self.events if e.id > after_id]
-            if not pending and self.phase not in TERMINAL_PHASES:
-                self.condition.wait(timeout=timeout)
-                pending = [e for e in self.events if e.id > after_id]
-            done = not pending and self.phase in TERMINAL_PHASES
-            return pending, done
 
 
 def abandon(run: Run) -> None:
