@@ -277,7 +277,7 @@ def _chosen(screens: list[Screen]) -> list[Screen]:
     return [s for s in screens if any(fnmatch.fnmatchcase(s.name, p) for p in patterns)]
 
 
-def test_snapshot_every_screen(
+def test_capture_style_snapshot_every_screen(
     browser_type: BrowserType, calibrator_server: str, tmp_path: Path
 ) -> None:
     destination = Path(os.environ.get("STYLE_SNAPSHOT_DIR", str(tmp_path / "styles")))
