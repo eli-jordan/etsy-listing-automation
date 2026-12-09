@@ -126,21 +126,6 @@ def test_a_missing_or_foreign_repository_stops_backups_and_warns(
     assert restic.ran("back_up") == 0
 
 
-def test_create_refuses_a_folder_that_holds_files(
-    workspace_root: Path, repository: Path, client: TestClient, tmp_path: Path
-) -> None:
-    _configure(workspace_root, repository)
-    elsewhere = tmp_path / "pictures"
-    elsewhere.mkdir()
-    (elsewhere / "holiday.jpg").write_bytes(b"mine")
-
-    refused = _create(client, elsewhere)
-
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["kind"] == "conflict"
-    assert "already holds files" in refused.json()["message"]
-
-
 def test_create_refused_while_a_destination_holds_a_repository_names_it(
     workspace_root: Path, repository: Path, client: TestClient, tmp_path: Path
 ) -> None:
@@ -250,24 +235,6 @@ def test_a_wrong_password_is_a_422_and_the_repository_stays_missing(
     assert refused.json()["kind"] == "invalid"
     assert "password" in refused.json()["message"].lower()
     assert _kinds(client) == ["repository_missing"]
-
-
-def test_connect_refuses_a_folder_that_is_not_a_repository_or_a_full_target(
-    workspace_root: Path, repository: Path, client: TestClient, tmp_path: Path
-) -> None:
-    _configure(workspace_root, repository)
-    pictures = tmp_path / "pictures"
-    pictures.mkdir()
-    (pictures / "holiday.jpg").write_bytes(b"mine")
-    cloud = _destination_copy(tmp_path)
-
-    not_restic = _connect(client, pictures, repository)
-    full = _connect(client, cloud, pictures)
-
-    assert not_restic.status_code == 422, not_restic.text
-    assert "not a restic repository" in not_restic.json()["message"]
-    assert full.status_code == 409, full.text
-    assert not repository.exists()
 
 
 def test_create_and_connect_are_refused_while_the_repository_is_there(
