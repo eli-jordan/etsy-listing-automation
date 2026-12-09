@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { errorMessage } from "../errors";
 import { useData } from "../shell/query";
-import { getOverview, type Overview } from "./api";
+import { client, dataOf } from "../api/client";
+import type { Overview } from "./api";
 import { CHECKED_EVENT, CHECK_NOW_EVENT, type Toast } from "./events";
 import { ConversationPage } from "./ConversationPage";
 import { InboxPage } from "./InboxPage";
@@ -14,7 +15,11 @@ export function Simulator() {
   const page = pageFor(url);
   const [toast, setToast] = useState<Toast | null>(null);
 
-  const read = useData({ queryKey: ["sim-overview"], queryFn: getOverview, refetchInterval: 2000 });
+  const read = useData({
+    queryKey: ["sim-overview"],
+    queryFn: () => dataOf(client.GET("/api/simulator")),
+    refetchInterval: 2000,
+  });
   const overview = read.data ?? null;
   const offline = read.error ? errorMessage(read.error) : "";
   const refresh = read.refetch;

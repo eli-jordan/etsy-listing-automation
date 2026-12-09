@@ -10,16 +10,6 @@ export type FollowUpPreview = components["schemas"]["MessagePreview"];
 export type FollowUpKind = FollowUpRow["steps"][number]["kind"];
 export type Reading = NonNullable<FollowUpReply["reading"]>;
 
-export function getFollowUpMessages(): Promise<FollowUpMessages> {
-  return dataOf(client.GET("/api/follow-ups/messages"));
-}
-
-/** `text` filled for a sample order, by the rule drafts use; refused (thrown) on a placeholder
- * no follow-up fills. */
-export function previewFollowUpMessage(text: string): Promise<FollowUpPreview> {
-  return dataOf(client.POST("/api/follow-ups/messages/preview", { body: { text } }));
-}
-
 /** The follow-up actions answer with the order page (ADR-0074). */
 const page = async (call: Promise<{ data?: Widened<OrderPage> }>) =>
   withTuples<OrderPage>(await dataOf(call));

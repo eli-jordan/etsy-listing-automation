@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getTemplateConfig } from "../../../api/calibrator";
-import { getSettings } from "../../../api/workspaceSettings";
+import { client, dataOf } from "../../../api/client";
 import type { ListingDetail, TemplateConfigState, TemplateSummary } from "../../../types";
 import type { Focus } from "../focus";
 import {
@@ -94,7 +94,7 @@ export function positionTarget(
 function useLimits(): Limits | null {
   const [limits, setLimits] = useState<Limits | null>(null);
   useEffect(() => {
-    getSettings()
+    dataOf(client.GET("/api/admin/settings"))
       .then((settings) => {
         const read = settings.template_positions;
         setLimits({

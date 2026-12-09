@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getShopLookups, type ShopLookups } from "../../api/shop";
+import { client, dataOf } from "../../api/client";
+import type { ShopLookups } from "../../api/shop";
 import { onRefresh } from "../../shell/query";
 import { policyKey, type Creatable } from "./shopFields";
 import { errorMessage } from "../../errors";
@@ -31,6 +32,8 @@ const FIELDS: Creatable[] = [
   "shipping_profile",
   "return_policy",
 ];
+
+const readLookups = () => dataOf(client.GET("/api/admin/shop/lookups"));
 
 export function useShopLookups() {
   const [lookups, setLookups] = useState<ShopLookups | null>(null);
@@ -64,12 +67,12 @@ export function useShopLookups() {
     if (inFlight.current) return;
     inFlight.current = true;
     setPending(true);
-    await getShopLookups().then(answered, failed).finally(settled);
+    await readLookups().then(answered, failed).finally(settled);
   }, [answered, failed, settled]);
 
   useEffect(() => {
     inFlight.current = true;
-    void getShopLookups().then(answered, failed).finally(settled);
+    void readLookups().then(answered, failed).finally(settled);
     return onRefresh(refresh);
   }, [answered, failed, settled, refresh]);
 

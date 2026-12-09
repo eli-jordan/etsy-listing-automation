@@ -17,7 +17,7 @@ import {
   hoursFromNow,
 } from "../../../test/backup";
 import { renderAdminPage } from "../../../test/admin";
-import { serveSettings, workspaceSettings } from "../../../test/settings";
+import { fakeSettings, serveSettings, workspaceSettings } from "../../../test/settings";
 
 /** Its slowest tests take about 2.5 s alone, past vitest's 5 s default under
  * `test:coverage` on a busy machine. */
@@ -82,7 +82,7 @@ const open = (search = "?section=backup") => renderAdminPage(search);
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 async function openSetUp() {
-  vi.mocked(settingsApi.getSettings).mockResolvedValue(workspace());
+  fakeSettings().getSettings.mockResolvedValue(workspace());
   status.mockResolvedValue(OFF);
   open();
   await userEvent.click(await screen.findByRole("button", { name: "Set up backups" }));
@@ -188,7 +188,7 @@ describe("Backups off and Set up", SLOW_UNDER_COVERAGE, () => {
     await userEvent.click(button("Add destination"));
     fireEvent.change(screen.getByLabelText("Destination 1 folder"), { target: { value: ICLOUD } });
     fireEvent.change(screen.getByLabelText("weeks, latest each week"), { target: { value: "6" } });
-    vi.mocked(settingsApi.getSettings).mockResolvedValue({
+    fakeSettings().getSettings.mockResolvedValue({
       ...workspace(SAVED_BLOCK),
       revision: "s2",
     });
@@ -247,7 +247,7 @@ describe("Backups off and Set up", SLOW_UNDER_COVERAGE, () => {
     ).toBeVisible();
     expect(button("Create and back up now")).toBeDisabled();
 
-    vi.mocked(settingsApi.getSettings).mockResolvedValue({
+    fakeSettings().getSettings.mockResolvedValue({
       ...workspace(SAVED_BLOCK),
       revision: "s2",
     });

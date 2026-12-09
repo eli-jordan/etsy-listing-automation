@@ -3,16 +3,8 @@
 // (src/browser-extension/chrome/src/etsy/fixtures/conversation.html). The "Sending as" switch,
 // the buyer's composer and the order's card are the simulator's own.
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  getConversation,
-  markConversations,
-  sendMessage,
-  skipDeadline,
-  type Conversation,
-  type Message,
-  type Overview,
-  type Sender,
-} from "./api";
+import { client, dataOf } from "../api/client";
+import { sendMessage, type Conversation, type Message, type Overview, type Sender } from "./api";
 import { errorMessage } from "../errors";
 import { useData } from "../shell/query";
 import type { Say } from "./events";
@@ -54,7 +46,10 @@ export function ConversationPage({ receipt, overview, refresh, say }: Props) {
 
   const read = useData({
     queryKey: ["sim-conversation", receipt],
-    queryFn: () => getConversation(receipt),
+    queryFn: () =>
+      dataOf(
+        client.GET("/api/simulator/conversations/{receipt}", { params: { path: { receipt } } }),
+      ),
     refetchInterval: 1500,
   });
   const conversation = read.data;
@@ -63,7 +58,9 @@ export function ConversationPage({ receipt, overview, refresh, say }: Props) {
 
   // Opening a conversation reads it, as on Etsy; the hourly check puts the mark back.
   useEffect(() => {
-    void markConversations([receipt], false)
+    const body = { receipts: [receipt], unread: false };
+    void client
+      .POST("/api/simulator/conversations/mark", { body })
       .then(refresh)
       .catch(() => {});
   }, [receipt, refresh]);
@@ -502,7 +499,9 @@ function Sidebar({
   const ordered = shortDate(conversation.created_at);
   const skip = async () => {
     try {
-      const skipped = await skipDeadline(conversation.receipt);
+      const route = "/api/simulator/conversations/{receipt}/skip-deadline";
+      const params = { path: { receipt: conversation.receipt } };
+      const skipped = await dataOf(client.POST(route, { params }));
       const what = skipped.deadline === "reminder" ? "the reminder" : "print anyway";
       say({
         text: skipped.ran

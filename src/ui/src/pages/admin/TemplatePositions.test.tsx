@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { SettingsPanel } from "./SettingsPanel";
-import { serveSettings, workspaceSettings } from "../../test/settings";
+import { fakeSettings, serveSettings, workspaceSettings } from "../../test/settings";
 
 const LIMITS = { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 };
 const initial = (template_positions: WorkspaceSettings["template_positions"] = LIMITS) =>
@@ -20,7 +20,7 @@ beforeEach(() => {
       revision: "s2",
     },
   }));
-  vi.spyOn(api, "getTemplatePositionImpact").mockResolvedValue({
+  fakeSettings().getTemplatePositionImpact.mockResolvedValue({
     outside: [],
     templates_needing_inference: [],
   });
@@ -75,7 +75,7 @@ it("keeps edits as a draft that Discard reverts, never saving on blur", async ()
 });
 
 it("confirms the change and the listings it blocks, then saves the whole section", async () => {
-  vi.mocked(api.getTemplatePositionImpact).mockResolvedValue({
+  fakeSettings().getTemplatePositionImpact.mockResolvedValue({
     outside: [{ listing: "frog-tee", positions: ["template_positions.front-flatlay"] }],
     templates_needing_inference: [],
   });
@@ -84,7 +84,7 @@ it("confirms the change and the listings it blocks, then saves the whole section
   fireEvent.click(review());
 
   const dialog = await screen.findByRole("dialog", { name: "Save new limits?" });
-  expect(api.getTemplatePositionImpact).toHaveBeenCalledWith({
+  expect(fakeSettings().getTemplatePositionImpact).toHaveBeenCalledWith({
     ...LIMITS,
     scale: { min: 0.8, max: 1.05 },
   });
@@ -115,7 +115,7 @@ it("says nothing else changes when no saved position falls outside", async () =>
 });
 
 it("names the Marigold templates that need inference when the read lists any", async () => {
-  vi.mocked(api.getTemplatePositionImpact).mockResolvedValue({
+  fakeSettings().getTemplatePositionImpact.mockResolvedValue({
     outside: [],
     templates_needing_inference: ["cc1717-folded", "cc1717-colour-pair"],
   });
@@ -129,7 +129,7 @@ it("names the Marigold templates that need inference when the read lists any", a
 });
 
 it("names a single Marigold template in the singular", async () => {
-  vi.mocked(api.getTemplatePositionImpact).mockResolvedValue({
+  fakeSettings().getTemplatePositionImpact.mockResolvedValue({
     outside: [],
     templates_needing_inference: ["cc1717-folded"],
   });
@@ -209,7 +209,7 @@ it.each([
 });
 
 it("still offers the save when the impact read fails, saying what it could not check", async () => {
-  vi.mocked(api.getTemplatePositionImpact).mockRejectedValue(new Error("boom"));
+  fakeSettings().getTemplatePositionImpact.mockRejectedValue(new Error("boom"));
   await panel();
   fireEvent.change(largest(), { target: { value: "120" } });
   fireEvent.click(review());

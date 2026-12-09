@@ -2,7 +2,8 @@
 // buyer with a checkbox, a "/messages/<id>" link and the read or unread label the extension
 // reads (src/browser-extension/chrome/src/etsy/selectors.ts).
 import { useState } from "react";
-import { markConversations, type Overview, type Summary } from "./api";
+import { client } from "../api/client";
+import type { Overview, Summary } from "./api";
 import type { Say } from "./events";
 import { shortDate, statusLabel, statusTone, timeLabel } from "./format";
 import { onLink } from "./navigation";
@@ -29,7 +30,8 @@ export function InboxPage({ overview, refresh, say }: Props) {
   const mark = async (unread: boolean) => {
     if (picked.size === 0) return;
     try {
-      await markConversations([...picked], unread);
+      const body = { receipts: [...picked], unread };
+      await client.POST("/api/simulator/conversations/mark", { body });
       setPicked(new Set());
       await refresh();
     } catch (error) {

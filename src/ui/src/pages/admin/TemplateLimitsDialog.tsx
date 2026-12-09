@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  getTemplatePositionImpact,
-  type TemplatePositionImpact,
-} from "../../api/workspaceSettings";
+import { client, dataOf } from "../../api/client";
+import type { TemplatePositionImpact } from "../../api/workspaceSettings";
 import { errorMessage } from "../../errors";
 import { useData } from "../../shell/query";
 import { type LimitDraft, ROWS, toLimits } from "./templateLimits";
@@ -37,7 +35,11 @@ export function TemplateLimitsDialog({
     useData({
       queryKey: ["template-position-impact", candidate],
       queryFn: (): Promise<Impact> =>
-        getTemplatePositionImpact(candidate).then(
+        dataOf(
+          client.POST("/api/admin/settings/template-positions/impact", {
+            body: { limits: candidate },
+          }),
+        ).then(
           (read) => ({ kind: "read", impact: read }),
           (reason: unknown) => ({
             kind: "failed",

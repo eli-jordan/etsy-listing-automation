@@ -1,6 +1,6 @@
 import { useState } from "react";
+import { client, dataOf } from "../../api/client";
 import {
-  getShop,
   saveShop,
   type SaveOutcome,
   type ShopChanges,
@@ -14,8 +14,7 @@ export type { SaveStatus } from "./useSaveQueue";
 
 export type FieldErrors = Partial<Record<ShopField, string>>;
 
-// Resolved at call time, so a reload reads whatever `getShop` is then.
-const loadShop = () => getShop();
+const loadShop = () => dataOf(client.GET("/api/admin/shop"));
 const send = (revision: string, changes: ShopChanges) =>
   saveShop(revision, changes).then((outcome) =>
     outcome.kind === "saved" ? { ...outcome, revision: outcome.shop.revision } : outcome,

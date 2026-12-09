@@ -3,12 +3,16 @@
 import { useMemo, useState } from "react";
 import { errorMessage } from "../errors";
 import { useData } from "../shell/query";
-import { getListings, purchase, type Listing, type Question } from "./api";
+import { client, dataOf } from "../api/client";
+import { purchase, type Listing, type Question } from "./api";
 import type { Say } from "./events";
 import { onLink } from "./navigation";
 
 export function PurchasePage({ say }: { say: Say }) {
-  const read = useData({ queryKey: ["sim-listings"], queryFn: getListings });
+  const read = useData({
+    queryKey: ["sim-listings"],
+    queryFn: () => dataOf(client.GET("/api/simulator/listings")),
+  });
   const listings = read.data;
   const failed = read.error ? errorMessage(read.error) : "";
 

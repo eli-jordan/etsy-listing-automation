@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeApi } from "../test/api";
 import * as api from "./api";
 
 function found<T extends Element>(selector: string): T {
@@ -53,9 +54,24 @@ const overview: api.Overview = {
   conversations: [summary],
 };
 
+/** `POST /api/simulator/conversations/mark`. */
+const markConversations = vi.fn<(receipts: number[], unread: boolean) => void>();
+/** `POST /api/simulator/conversations/{receipt}/skip-deadline`. */
+const skipDeadline = vi.fn<(receipt: number) => unknown>();
+
 beforeEach(() => {
-  vi.spyOn(api, "getConversation").mockResolvedValue(conversation);
-  vi.spyOn(api, "markConversations").mockResolvedValue();
+  markConversations.mockReset();
+  skipDeadline.mockReset();
+  fakeApi()
+    .on("GET", "/api/simulator/conversations/{receipt}", () => conversation)
+    .on("POST", "/api/simulator/conversations/mark", ({ body }) => {
+      const { receipts, unread } = body as { receipts: number[]; unread: boolean };
+      markConversations(receipts, unread);
+      return {};
+    })
+    .on("POST", "/api/simulator/conversations/{receipt}/skip-deadline", ({ params }) =>
+      skipDeadline(Number(params.receipt)),
+    );
   sessionStorage.clear();
 });
 afterEach(() => vi.restoreAllMocks());
@@ -91,7 +107,7 @@ describe("the conversation, in the markup the extension reads", () => {
     expect(document.querySelector('textarea[placeholder="Type your reply"]')).not.toBeNull();
     expect(document.querySelector('input[type="file"][accept*="image"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "Create custom order" })).toBeInTheDocument();
-    expect(api.markConversations).toHaveBeenCalledWith([RECEIPT], false);
+    await waitFor(() => expect(markConversations).toHaveBeenCalledWith([RECEIPT], false));
   });
 
   it("attaches a file through the hidden input as a chip Etsy names Remove <file>, and sends both", async () => {
@@ -123,7 +139,7 @@ describe("the conversation, in the markup the extension reads", () => {
   });
 
   it("skips to the next deadline and says which one ran", async () => {
-    vi.spyOn(api, "skipDeadline").mockResolvedValue({ deadline: "reminder", ran: true });
+    skipDeadline.mockReturnValue({ deadline: "reminder", ran: true });
     const say = await opened();
 
     await act(async () =>
@@ -138,7 +154,6 @@ describe("the conversation, in the markup the extension reads", () => {
 
 describe("the inbox", () => {
   it("lists each buyer as Etsy's card, and marks the ticked ones unread", async () => {
-    const mark = vi.spyOn(api, "markConversations").mockResolvedValue();
     render(<InboxPage overview={overview} refresh={() => Promise.resolve()} say={vi.fn()} />);
 
     const row = found('a.convo-card-link[href="/messages/9000000001"]');
@@ -146,7 +161,7 @@ describe("the inbox", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select conversation" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Mark Unread" })));
 
-    expect(mark).toHaveBeenCalledWith([RECEIPT], true);
+    await waitFor(() => expect(markConversations).toHaveBeenCalledWith([RECEIPT], true));
   });
 
   it("labels an order by its follow-ups once they own it, and by its status before", () => {

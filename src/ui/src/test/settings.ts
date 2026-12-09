@@ -1,6 +1,11 @@
-import { vi } from "vitest";
-import * as settingsApi from "../api/workspaceSettings";
-import type { WorkspaceSettings } from "../api/workspaceSettings";
+import { type Mock, vi } from "vitest";
+import type {
+  ModelCatalogs,
+  TemplatePositionImpact,
+  TemplatePositionLimits,
+  WorkspaceSettings,
+} from "../api/workspaceSettings";
+import { type FakeApi, fakeApi } from "./api";
 import { CUSTOM_DESIGNS_FIELDS } from "./customDesigns";
 
 /** settings.yaml's market-research weights' defaults. */
@@ -37,12 +42,53 @@ export function workspaceSettings(over: Partial<WorkspaceSettings> = {}): Worksp
   };
 }
 
-/** The settings API answering `settings`, with empty model catalogs. Returns the
- * `getSettings` spy, for a test that answers differently later. */
-export function serveSettings(settings: WorkspaceSettings = workspaceSettings()) {
-  vi.spyOn(settingsApi, "getModelCatalogs").mockResolvedValue({
-    cache_seconds: 1800,
-    providers: {},
-  });
-  return vi.spyOn(settingsApi, "getSettings").mockResolvedValue(settings);
+type Answer<T> = Promise<T | Response>;
+
+export interface FakeSettings {
+  /** `GET /api/admin/settings`. */
+  getSettings: Mock<() => Answer<WorkspaceSettings>>;
+  /** `GET /api/admin/settings/models`: empty catalogs unless a test gives some. */
+  getModelCatalogs: Mock<(refresh: boolean) => Answer<ModelCatalogs>>;
+  /** `POST /api/admin/settings/template-positions/impact`. */
+  getTemplatePositionImpact: Mock<
+    (limits: TemplatePositionLimits) => Answer<TemplatePositionImpact>
+  >;
+}
+
+let made: { server: FakeApi; settings: FakeSettings } | null = null;
+
+/**
+ * A stand-in for the settings routes on the test's fake server, each answered by a handle a
+ * test changes or reads: every default, empty model catalogs, and no template needing
+ * inference unless a test says otherwise. One per test: every call in a test answers with the
+ * same handles.
+ */
+export function fakeSettings(): FakeSettings {
+  const server = fakeApi();
+  if (made?.server === server) return made.settings;
+  const fake: FakeSettings = {
+    getSettings: vi.fn(async () => workspaceSettings()),
+    getModelCatalogs: vi.fn(async () => ({ cache_seconds: 1800, providers: {} })),
+    getTemplatePositionImpact: vi.fn(async () => ({
+      outside: [],
+      templates_needing_inference: [],
+    })),
+  };
+  server
+    .on("GET", "/api/admin/settings", () => fake.getSettings())
+    .on("GET", "/api/admin/settings/models", ({ query }) =>
+      fake.getModelCatalogs(query.get("refresh") === "true"),
+    )
+    .on("POST", "/api/admin/settings/template-positions/impact", ({ body }) =>
+      fake.getTemplatePositionImpact((body as { limits: TemplatePositionLimits }).limits),
+    );
+  made = { server, settings: fake };
+  return fake;
+}
+
+/** The settings API answering `settings`; the handles of `fakeSettings`. */
+export function serveSettings(settings: WorkspaceSettings = workspaceSettings()): FakeSettings {
+  const fake = fakeSettings();
+  fake.getSettings.mockResolvedValue(settings);
+  return fake;
 }

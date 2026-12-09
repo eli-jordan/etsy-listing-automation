@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import * as followUpsApi from "../../api/followUps";
 import type { FollowUpMessages, FollowUpPreview } from "../../api/followUps";
 import * as files from "../../api/messageFiles";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
+import { fakeApi, refusal } from "../../test/api";
 import { FOLLOW_UPS } from "../../test/customDesigns";
 import { serveSettings, workspaceSettings } from "../../test/settings";
 import { MessagesTab } from "./MessagesTab";
@@ -83,12 +83,15 @@ function echo(text: string): FollowUpPreview {
 }
 
 let save: MockInstance<typeof api.saveSettings>;
-let preview: MockInstance<typeof followUpsApi.previewFollowUpMessage>;
+/** `POST /api/follow-ups/messages/preview`. */
+const preview = vi.fn<(text: string) => Promise<FollowUpPreview | Response>>();
 beforeEach(() => {
-  vi.spyOn(followUpsApi, "getFollowUpMessages").mockResolvedValue(CATALOG);
-  preview = vi
-    .spyOn(followUpsApi, "previewFollowUpMessage")
-    .mockImplementation((text) => Promise.resolve(echo(text)));
+  preview.mockReset().mockImplementation((text) => Promise.resolve(echo(text)));
+  fakeApi()
+    .on("GET", "/api/follow-ups/messages", () => CATALOG)
+    .on("POST", "/api/follow-ups/messages/preview", ({ body }) =>
+      preview((body as { text: string }).text),
+    );
   save = vi.spyOn(api, "saveSettings").mockResolvedValue({ kind: "saved", settings: settings() });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -229,7 +232,7 @@ describe("MessagesTab", () => {
   it("says why the server refuses a placeholder no follow-up fills", async () => {
     preview.mockImplementation((text) =>
       text.includes("{oops}")
-        ? Promise.reject(new Error("unknown placeholder {oops}; use one of {buyer_first_name}"))
+        ? Promise.resolve(refusal(422, "unknown placeholder {oops}; use one of {buyer_first_name}"))
         : Promise.resolve(echo(text)),
     );
     vi.spyOn(files, "saveMessageFile").mockRejectedValue(new Error("no follow-up fills {oops}"));

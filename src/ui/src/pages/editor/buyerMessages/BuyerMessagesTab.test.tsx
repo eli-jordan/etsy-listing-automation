@@ -3,9 +3,14 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../../api/client";
 import type { CustomListing } from "../../../api/customListings";
-import * as api from "../../../api/listingMessages";
 import * as files from "../../../api/messageFiles";
-import type { ListingBuyerMessages, MessageFile, MessageKind } from "../../../api/listingMessages";
+import type {
+  ListingBuyerMessages,
+  MessageFile,
+  MessageKind,
+  MessagePreview,
+} from "../../../api/listingMessages";
+import { fakeApi, refusal } from "../../../test/api";
 import { must } from "../../../test/helpers";
 import { listingDetail } from "../../../test/listings";
 import type { ListingDetail } from "../../../types";
@@ -152,9 +157,35 @@ function renderTab(
   return { last: (): CustomListing => must(saves[saves.length - 1]), flush };
 }
 
+type Answer<T> = Promise<T | Response>;
+/** `GET /api/listings/{name}/buyer-messages`. */
+const getListingMessages = vi.fn<(listing: string) => Answer<ListingBuyerMessages>>();
+/** `POST /api/listings/{name}/buyer-messages/preview`. */
+const previewMessage =
+  vi.fn<
+    (
+      listing: string,
+      kind: MessageKind,
+      text: string,
+      sample: string | null,
+    ) => Answer<MessagePreview>
+  >();
+
 beforeEach(() => {
-  vi.spyOn(api, "getListingMessages").mockResolvedValue(structuredClone(DATA));
-  vi.spyOn(api, "previewMessage").mockImplementation(fakePreview);
+  getListingMessages.mockReset().mockResolvedValue(structuredClone(DATA));
+  previewMessage.mockReset().mockImplementation(fakePreview);
+  fakeApi()
+    .on("GET", "/api/listings/{name}/buyer-messages", ({ params }) =>
+      getListingMessages(params.name ?? ""),
+    )
+    .on("POST", "/api/listings/{name}/buyer-messages/preview", ({ params, body }) => {
+      const { kind, text, sample } = body as {
+        kind: MessageKind;
+        text: string;
+        sample: string | null;
+      };
+      return previewMessage(params.name ?? "", kind, text, sample);
+    });
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -356,14 +387,14 @@ describe("Buyer messages tab", () => {
     fireEvent.blur(text);
 
     expect(await screen.findByText(/nothing overwritten/)).toBeInTheDocument();
-    await waitFor(() => expect(api.getListingMessages).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getListingMessages).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(screen.getByLabelText<HTMLTextAreaElement>("Reminder text").value).toBe("Nudge"),
     );
   });
 
   it("previews with each placeholder's name when the listing has no samples", async () => {
-    vi.spyOn(api, "getListingMessages").mockResolvedValue({
+    getListingMessages.mockResolvedValue({
       ...structuredClone(DATA),
       samples: [],
     });
@@ -374,9 +405,7 @@ describe("Buyer messages tab", () => {
   });
 
   it("shows a refused preview's reason", async () => {
-    vi.spyOn(api, "previewMessage").mockRejectedValue(
-      new Error("unknown placeholder {pet_colour}"),
-    );
+    previewMessage.mockResolvedValue(refusal(422, "unknown placeholder {pet_colour}"));
     renderTab();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("unknown placeholder {pet_colour}");

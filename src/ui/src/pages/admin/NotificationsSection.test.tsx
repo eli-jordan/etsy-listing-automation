@@ -5,7 +5,7 @@ import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { NOTIFICATIONS } from "../../test/customDesigns";
 import { refusal } from "../../test/api";
 import { device, type FakePush, installPush, pushServer } from "../../test/push";
-import { serveSettings, workspaceSettings } from "../../test/settings";
+import { fakeSettings, serveSettings, workspaceSettings } from "../../test/settings";
 import { SettingsPanel } from "./SettingsPanel";
 
 // Admin → Notifications (interactions, *Admin → Notifications*): the state of this device at
@@ -155,7 +155,7 @@ describe("what to be notified about", () => {
 
   it("saves the roll-up time when the field is left, and disables it with the roll-up off", async () => {
     install({ where: "desktop" });
-    vi.mocked(api.getSettings).mockResolvedValue(
+    fakeSettings().getSettings.mockResolvedValue(
       settings({ notifications: { ...NOTIFICATIONS, rollup: false } }),
     );
     const panel = await section();

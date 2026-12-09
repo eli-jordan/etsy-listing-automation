@@ -4,7 +4,7 @@ import { StorefrontIcon } from "@phosphor-icons/react/dist/csr/Storefront";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { getShopConnections } from "../../api/shop";
+import { client, dataOf } from "../../api/client";
 import { errorMessage } from "../../errors";
 import { useBackupStatus } from "../../shell/backupStatus";
 import { useData } from "../../shell/query";
@@ -40,7 +40,10 @@ export function AdminPage() {
     setParams(new URLSearchParams(address(next, page)));
   const [openInfo, setOpenInfo] = useState<string | null>(null);
   const [currencyOpen, setCurrencyOpen] = useState(false);
-  const shops = useData({ queryKey: ["shop-connections"], queryFn: getShopConnections });
+  const shops = useData({
+    queryKey: ["shop-connections"],
+    queryFn: () => dataOf(client.GET("/api/admin/shop/connections")),
+  });
   const connections = shops.data ?? null;
   const connectionsError = shops.error
     ? errorMessage(shops.error, "could not read the shops")

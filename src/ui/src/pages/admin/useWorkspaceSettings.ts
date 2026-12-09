@@ -8,8 +8,8 @@ import {
   type SetUpOutcome,
   setUpBackup,
 } from "../../api/backup";
+import { client, dataOf } from "../../api/client";
 import {
-  getSettings,
   saveSettings,
   type SettingsChanges,
   type WorkspaceSettings,
@@ -17,8 +17,7 @@ import {
 import { useQueuedFile } from "./useQueuedFile";
 import { useSaveQueue } from "./useSaveQueue";
 
-// Resolved at call time, so a reload reads whatever `getSettings` is then.
-const loadSettings = () => getSettings();
+const loadSettings = () => dataOf(client.GET("/api/admin/settings"));
 const send = (revision: string, changes: SettingsChanges) =>
   saveSettings(revision, changes).then((outcome) =>
     outcome.kind === "saved" ? { ...outcome, revision: outcome.settings.revision } : outcome,

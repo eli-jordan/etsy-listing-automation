@@ -3,7 +3,8 @@
 // follow-ups' waits skipped. The server says which apply now.
 import { useState } from "react";
 import { useData } from "../shell/query";
-import { act, getControls, type OrderAction } from "./api";
+import { client, dataOf } from "../api/client";
+import type { OrderAction } from "./api";
 import type { Say } from "./events";
 import { errorMessage } from "../errors";
 
@@ -12,14 +13,19 @@ export function OrderControlsCard({ receipt, say }: { receipt: number; say: Say 
   const [reviewing, setReviewing] = useState(false);
   const { data: controls, refetch: load } = useData({
     queryKey: ["sim-controls", receipt],
-    queryFn: () => getControls(receipt).catch(() => null),
+    queryFn: () =>
+      dataOf(
+        client.GET("/api/simulator/orders/{receipt}", { params: { path: { receipt } } }),
+      ).catch(() => null),
     refetchInterval: 2000,
   });
 
   const run = async (action: OrderAction, review?: { rating: number; text: string }) => {
     setBusy(true);
     try {
-      const done = await act(receipt, action, review);
+      const params = { path: { receipt, action } };
+      const route = "/api/simulator/orders/{receipt}/{action}";
+      const done = await dataOf(client.POST(route, { params, body: review ?? null }));
       const ran = done.ran.length ? ` Ran ${done.ran.join(", ")}.` : "";
       say({ text: `${done.text}${ran}` });
       setReviewing(false);

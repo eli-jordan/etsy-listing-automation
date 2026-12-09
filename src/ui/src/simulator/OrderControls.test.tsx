@@ -1,6 +1,7 @@
 import { act as press, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as api from "./api";
+import { fakeApi } from "../test/api";
+import type * as api from "./api";
 import { OrderControlsCard } from "./OrderControls";
 
 const RECEIPT = 9000000002;
@@ -17,8 +18,21 @@ const shipped: api.OrderControls = {
   ],
 };
 
+/** `GET /api/simulator/orders/{receipt}`. */
+const getControls = vi.fn<(receipt: number) => api.OrderControls>();
+/** `POST /api/simulator/orders/{receipt}/{action}`, with its review if any. */
+const act = vi.fn<(receipt: number, action: string, review?: unknown) => unknown>();
+
 beforeEach(() => {
-  vi.spyOn(api, "getControls").mockResolvedValue(shipped);
+  getControls.mockReset().mockReturnValue(shipped);
+  act.mockReset();
+  fakeApi()
+    .on("GET", "/api/simulator/orders/{receipt}", ({ params }) =>
+      getControls(Number(params.receipt)),
+    )
+    .on("POST", "/api/simulator/orders/{receipt}/{action}", ({ params, body }) =>
+      act(Number(params.receipt), params.action ?? "", body ?? undefined),
+    );
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -37,7 +51,7 @@ describe("the order's Printify, Etsy and follow-up controls", () => {
   });
 
   it("runs an action and says what it did and which jobs ran", async () => {
-    const act = vi.spyOn(api, "act").mockResolvedValue({
+    act.mockReturnValue({
       text: "The carrier reported the parcel delivered.",
       ran: ["follow_ups"],
     });
@@ -54,9 +68,7 @@ describe("the order's Printify, Etsy and follow-up controls", () => {
   });
 
   it("leaves a review with the stars and words chosen", async () => {
-    const act = vi
-      .spyOn(api, "act")
-      .mockResolvedValue({ text: "The buyer left 3 stars.", ran: [] });
+    act.mockReturnValue({ text: "The buyer left 3 stars.", ran: [] });
     render(<OrderControlsCard receipt={RECEIPT} say={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Leave a review" }));
@@ -68,7 +80,7 @@ describe("the order's Printify, Etsy and follow-up controls", () => {
   });
 
   it("says when nothing more happens to the order", async () => {
-    vi.mocked(api.getControls).mockResolvedValue({ ...shipped, actions: [] });
+    getControls.mockReturnValue({ ...shipped, actions: [] });
     render(<OrderControlsCard receipt={RECEIPT} say={vi.fn()} />);
 
     expect(await screen.findByText("Nothing more happens to this order.")).toBeInTheDocument();

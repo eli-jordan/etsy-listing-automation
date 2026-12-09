@@ -8,10 +8,6 @@ export type ProviderPreference = components["schemas"]["AiProviderSettings"];
 export type ModelCatalogs = components["schemas"]["ModelCatalogs"];
 export type SettingsOutcome = { kind: "saved"; settings: WorkspaceSettings } | Refusal;
 
-export function getSettings(): Promise<WorkspaceSettings> {
-  return dataOf(client.GET("/api/admin/settings"));
-}
-
 /** The providers' model lists; `refresh` asks them again rather than reading the cache. */
 export function getModelCatalogs(refresh = false): Promise<ModelCatalogs> {
   const read = client.GET("/api/admin/settings/models", { params: { query: { refresh } } });
@@ -31,10 +27,3 @@ export function saveSettings(revision: string, changes: SettingsChanges): Promis
 
 export type TemplatePositionLimits = WorkspaceSettings["template_positions"];
 export type TemplatePositionImpact = components["schemas"]["TemplatePositionImpactResponse"];
-
-export function getTemplatePositionImpact(
-  limits: TemplatePositionLimits,
-): Promise<TemplatePositionImpact> {
-  const body = { limits };
-  return dataOf(client.POST("/api/admin/settings/template-positions/impact", { body }));
-}

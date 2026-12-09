@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { client, dataOf } from "../../api/client";
 import {
-  getFollowUpMessages,
-  previewFollowUpMessage,
   type FollowUpKind,
   type FollowUpMessages,
   type FollowUpTemplate,
@@ -49,6 +48,11 @@ function chosen(files: MessageFiles, settings: Settings, template: Template) {
   return { ref, file: files.files[ref], text: files.textOf(ref, template.default_text) };
 }
 
+/** `text` filled for a sample order, by the rule drafts use; refused (thrown) on a placeholder
+ * no follow-up fills. */
+const preview = (text: string) =>
+  dataOf(client.POST("/api/follow-ups/messages/preview", { body: { text } }));
+
 /** The three messages: each on or off, when it goes, and its text beside a preview. Every
  * field saves on its own: the switches, the delay and the signature through `settings.yaml`'s
  * `follow_ups` section, each message's text to its file in `common-copy/follow_up_messages/`. */
@@ -61,7 +65,7 @@ export function MessagesTab() {
   const files = useMessageFiles("follow-ups", reread);
   const { replace } = files;
   useEffect(() => {
-    getFollowUpMessages()
+    dataOf(client.GET("/api/follow-ups/messages"))
       .then((read) => {
         setCatalog(read);
         replace(read.files);
@@ -180,7 +184,7 @@ function FollowUpPane({
   const source = chosen(files, settings, template);
   const [send, setSend] = useState(message.send);
   const [mode, setMode] = useState<Mode>("preview");
-  const shown = useFilled(previewFollowUpMessage, source.text, settings.signature);
+  const shown = useFilled(preview, source.text, settings.signature);
   const edited = source.text.trim() !== defaultText.trim();
   const commit = (next: string) => files.commit(source.ref, next, defaultText);
 

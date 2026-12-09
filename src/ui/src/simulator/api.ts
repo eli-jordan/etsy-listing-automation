@@ -15,18 +15,6 @@ export type Sender = Message["sender"];
 
 const receiptPath = (receipt: number) => ({ params: { path: { receipt } } });
 
-export function getOverview(): Promise<Overview> {
-  return dataOf(client.GET("/api/simulator"));
-}
-
-export function getConversation(receipt: number): Promise<Conversation> {
-  return dataOf(client.GET("/api/simulator/conversations/{receipt}", receiptPath(receipt)));
-}
-
-export function getListings(): Promise<Listing[]> {
-  return dataOf(client.GET("/api/simulator/listings"));
-}
-
 export function sendMessage(receipt: number, sender: Sender, text: string, files: File[]) {
   const form = new FormData();
   form.append("sender", sender);
@@ -38,15 +26,6 @@ export function sendMessage(receipt: number, sender: Sender, text: string, files
       body: formBody(form),
     }),
   );
-}
-
-export async function markConversations(receipts: number[], unread: boolean): Promise<void> {
-  await client.POST("/api/simulator/conversations/mark", { body: { receipts, unread } });
-}
-
-export function skipDeadline(receipt: number) {
-  const route = "/api/simulator/conversations/{receipt}/skip-deadline";
-  return dataOf(client.POST(route, receiptPath(receipt)));
 }
 
 export interface PurchaseForm {
@@ -76,21 +55,4 @@ export function purchase(form: PurchaseForm) {
     body.append("photo", form.photo.file);
   }
   return dataOf(client.POST("/api/simulator/purchases", { body: formBody(body) }));
-}
-
-export function getControls(receipt: number): Promise<OrderControls> {
-  return dataOf(client.GET("/api/simulator/orders/{receipt}", receiptPath(receipt)));
-}
-
-export function act(
-  receipt: number,
-  action: OrderAction,
-  review?: { rating: number; text: string },
-) {
-  return dataOf(
-    client.POST("/api/simulator/orders/{receipt}/{action}", {
-      params: { path: { receipt, action } },
-      body: review ?? null,
-    }),
-  );
 }

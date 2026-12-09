@@ -4,7 +4,14 @@ import { StrictMode } from "react";
 import * as api from "../../api/workspaceSettings";
 import type { WorkspaceSettings, SettingsOutcome } from "../../api/workspaceSettings";
 import { SettingsPanel } from "./SettingsPanel";
-import { serveSettings, THREE_PROVIDERS, WEIGHTS, workspaceSettings } from "../../test/settings";
+import { refusal } from "../../test/api";
+import {
+  fakeSettings,
+  serveSettings,
+  THREE_PROVIDERS,
+  WEIGHTS,
+  workspaceSettings,
+} from "../../test/settings";
 
 const initial = (weights = WEIGHTS) => workspaceSettings({ providers: THREE_PROVIDERS, weights });
 const saved = (changes: Partial<WorkspaceSettings> = {}): SettingsOutcome => ({
@@ -34,7 +41,7 @@ it("loads defaults without writing and saves a slider only once on completion", 
 });
 
 it("normalizes relative weights for display only and resets just weights", async () => {
-  vi.mocked(api.getSettings).mockResolvedValue(
+  fakeSettings().getSettings.mockResolvedValue(
     initial({
       reviews: 1,
       favourites_per_day: 1,
@@ -123,7 +130,7 @@ it.each([
     },
   ],
 ])("restores stacked zero shares in pointer direction %s", async (direction, expected) => {
-  vi.mocked(api.getSettings).mockResolvedValue(
+  fakeSettings().getSettings.mockResolvedValue(
     initial({ ...WEIGHTS, favourites_per_day: 0, search_rank: 0, views_per_day: 60 }),
   );
   render(<SettingsPanel />);
@@ -180,7 +187,7 @@ it("stops queued saves after conflict until explicit reload discards stale edits
   expect(slider).toBeDisabled();
   expect(screen.getAllByRole("separator").every((divider) => divider.tabIndex === -1)).toBe(true);
   expect(api.saveSettings).toHaveBeenCalledTimes(1);
-  vi.mocked(api.getSettings).mockResolvedValue({
+  fakeSettings().getSettings.mockResolvedValue({
     ...initial(),
     revision: "external",
     concurrency: 3,
@@ -194,21 +201,23 @@ it("stops queued saves after conflict until explicit reload discards stale edits
 });
 
 it("keeps invalid file errors visible through failed rechecks, without default controls", async () => {
-  vi.mocked(api.getSettings).mockRejectedValue(
-    new Error("settings.yaml: batch_ai.concurrency must be at least 1"),
+  fakeSettings().getSettings.mockResolvedValue(
+    refusal(422, "settings.yaml: batch_ai.concurrency must be at least 1"),
   );
   render(<SettingsPanel />);
   expect(await screen.findByRole("alert")).toHaveTextContent("settings.yaml: batch_ai.concurrency");
   expect(screen.getByRole("heading", { name: "Settings could not be loaded" })).toBeVisible();
   expect(screen.queryByRole("slider")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Check file again" }));
-  await waitFor(() => expect(api.getSettings).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(fakeSettings().getSettings).toHaveBeenCalledTimes(2));
   expect(screen.getByRole("alert")).toHaveTextContent("settings.yaml");
 });
 
 it("shows the controls once a recheck reads the corrected file", async () => {
-  vi.mocked(api.getSettings)
-    .mockRejectedValueOnce(new Error("settings.yaml: batch_ai.concurrency must be at least 1"))
+  fakeSettings()
+    .getSettings.mockRejectedValueOnce(
+      new Error("settings.yaml: batch_ai.concurrency must be at least 1"),
+    )
     .mockResolvedValueOnce({ ...initial(), concurrency: 2 });
   render(<SettingsPanel />);
   await screen.findByRole("alert");
@@ -232,7 +241,7 @@ it("reload discards a refused edit even when the external file returned to its o
 
 it("ignores an abandoned initial read when StrictMode starts a fresh read", async () => {
   let resolve!: (value: WorkspaceSettings) => void;
-  vi.mocked(api.getSettings).mockImplementationOnce(
+  fakeSettings().getSettings.mockImplementationOnce(
     () =>
       new Promise((done) => {
         resolve = done;
@@ -291,8 +300,8 @@ it("keeps the YAML-source refusal actionable until its failed patch succeeds", a
     { name: "grok", enabled: false },
   ];
   const changed = providers.map((row) => (row.name === "codex" ? { ...row, model: "new" } : row));
-  vi.mocked(api.getSettings).mockResolvedValue({ ...initial(), providers });
-  vi.mocked(api.getModelCatalogs).mockResolvedValue({
+  fakeSettings().getSettings.mockResolvedValue({ ...initial(), providers });
+  fakeSettings().getModelCatalogs.mockResolvedValue({
     cache_seconds: 1800,
     providers: { codex: { models: [{ id: "new", label: "New", efforts: [] }], efforts: [] } },
   });

@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { getShop, saveShop } from "./shop";
+import { saveShop } from "./shop";
 import { fakeApi, refusal } from "../test/api";
 
 describe("shop api", () => {
-  it("reads the shop and fails loudly with the server's sentence", async () => {
-    const server = fakeApi().on("GET", "/api/admin/shop", () => ({ revision: "r1" }));
-    await expect(getShop()).resolves.toEqual({ revision: "r1" });
-
-    server.on("GET", "/api/admin/shop", () => refusal(422, "shop.yaml: unknown key"));
-    await expect(getShop()).rejects.toThrow("shop.yaml: unknown key");
-  });
-
   it("sends the revision with only the changed keys", async () => {
     const { taken } = fakeApi().on("PATCH", "/api/admin/shop", () => ({ revision: "r2" }));
 

@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import * as shopApi from "../../api/shop";
-import * as settingsApi from "../../api/workspaceSettings";
 import type {
   SaveOutcome,
   ShopChanges,
@@ -18,7 +17,8 @@ import type { BackupStatus } from "../../api/backup";
 import { backupsOff, backupsOn, backupWarning } from "../../test/backup";
 import { AdminPage } from "./AdminPage";
 import { renderAdminPage } from "../../test/admin";
-import { serveSettings } from "../../test/settings";
+import { fakeSettings, serveSettings } from "../../test/settings";
+import { type FakeShop, fakeShop } from "../../test/shop";
 import { onPhone } from "../../test/touch";
 
 /** Its slowest tests take about 2.5 s alone, past vitest's 5 s default under
@@ -125,7 +125,7 @@ const OFFLINE: ShopLookups = {
 };
 
 let save: MockInstance<typeof shopApi.saveShop>;
-let getLookups: MockInstance<typeof shopApi.getShopLookups>;
+let getLookups: FakeShop["getShopLookups"];
 
 function saved(next: ShopSettings): SaveOutcome {
   return { kind: "saved", shop: next };
@@ -133,9 +133,9 @@ function saved(next: ShopSettings): SaveOutcome {
 
 beforeEach(() => {
   serveSettings();
-  vi.spyOn(shopApi, "getShop").mockResolvedValue(shop());
-  vi.spyOn(shopApi, "getShopConnections").mockResolvedValue(CONNECTED);
-  getLookups = vi.spyOn(shopApi, "getShopLookups").mockResolvedValue(lookups());
+  fakeShop().getShop.mockResolvedValue(shop());
+  fakeShop().getShopConnections.mockResolvedValue(CONNECTED);
+  getLookups = fakeShop().getShopLookups.mockResolvedValue(lookups());
   save = vi.spyOn(shopApi, "saveShop").mockImplementation(async (revision, changes) =>
     saved({
       ...shop(),
@@ -195,7 +195,7 @@ describe("Admin page shell", () => {
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: /Settings/ }));
     expect(screen.getByRole("slider", { name: "Listings drafted at once" })).toHaveValue("4");
-    expect(settingsApi.getSettings).toHaveBeenCalledTimes(1);
+    expect(fakeSettings().getSettings).toHaveBeenCalledTimes(1);
   });
 
   it("splits Settings into AI and Template rendering, keeping a limits draft", async () => {
@@ -323,7 +323,7 @@ describe("Connected shops", () => {
   });
 
   it("says Not connected with the command each missing piece needs", async () => {
-    vi.spyOn(shopApi, "getShopConnections").mockResolvedValue({
+    fakeShop().getShopConnections.mockResolvedValue({
       etsy: {
         ...CONNECTED.etsy,
         state: "not_connected",
@@ -350,7 +350,7 @@ describe("Connected shops", () => {
   });
 
   it("keeps a configured identity when its lookup fails", async () => {
-    vi.spyOn(shopApi, "getShopConnections").mockResolvedValue({
+    fakeShop().getShopConnections.mockResolvedValue({
       ...CONNECTED,
       etsy: { ...CONNECTED.etsy, state: "lookup_failed", problem: "Could not reach Etsy: 503" },
     });
@@ -365,7 +365,7 @@ describe("Connected shops", () => {
 
 describe("The Etsy sign-in warning", () => {
   function signInEnds(days: number | null) {
-    vi.spyOn(shopApi, "getShopConnections").mockResolvedValue({
+    fakeShop().getShopConnections.mockResolvedValue({
       ...CONNECTED,
       etsy: {
         ...CONNECTED.etsy,
@@ -538,7 +538,7 @@ describe("How your items are made", () => {
   });
 
   it("shows Custom for values that do not match, with their selectors", async () => {
-    vi.spyOn(shopApi, "getShop").mockResolvedValue(shop({ who_made: "i_did" }));
+    fakeShop().getShop.mockResolvedValue(shop({ who_made: "i_did" }));
     await openDefaults();
     expect(screen.getByRole("radio", { name: /Custom/ })).toBeChecked();
     expect(screen.getByLabelText("Who made it")).toHaveValue("i_did");
@@ -553,7 +553,7 @@ describe("How your items are made", () => {
   });
 
   it("choosing Print on demand writes all three values in one save", async () => {
-    vi.spyOn(shopApi, "getShop").mockResolvedValue(shop({ who_made: "i_did", is_supply: true }));
+    fakeShop().getShop.mockResolvedValue(shop({ who_made: "i_did", is_supply: true }));
     await openDefaults();
     await userEvent.click(screen.getByRole("radio", { name: /Print on demand/ }));
 
@@ -978,7 +978,7 @@ describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
 
   it("ignores an abandoned initial Shop read under StrictMode", async () => {
     let release!: (value: ShopSettings) => void;
-    vi.mocked(shopApi.getShop).mockImplementationOnce(
+    fakeShop().getShop.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           release = resolve;
@@ -1069,7 +1069,7 @@ describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
   it("keeps a failed field unsaved through a sibling's success until it is retried", async () => {
     const server = fileServer();
     server.failNext("network down");
-    vi.spyOn(shopApi, "getShop").mockResolvedValue(shop({ who_made: "i_did" }));
+    fakeShop().getShop.mockResolvedValue(shop({ who_made: "i_did" }));
     await openDefaults();
     const renewal = screen.getByLabelText("Renewal");
     choose(renewal, "auto");
@@ -1378,7 +1378,7 @@ describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
 
     expect(await screen.findByText(/changed on disk/)).toBeInTheDocument();
     expect(screen.getByLabelText("Renewal")).toBeDisabled();
-    vi.spyOn(shopApi, "getShop").mockResolvedValue(shop({ renewal: "auto" }, { revision: "r9" }));
+    fakeShop().getShop.mockResolvedValue(shop({ renewal: "auto" }, { revision: "r9" }));
     await userEvent.click(screen.getByRole("button", { name: "Reload shop.yaml" }));
 
     await waitFor(() => expect(screen.getByLabelText("Renewal")).toBeEnabled());
@@ -1400,7 +1400,7 @@ describe("Listing defaults", SLOW_UNDER_COVERAGE, () => {
   });
 
   it("keeps a saved choice the lookup no longer offers, with a warning", async () => {
-    vi.spyOn(shopApi, "getShop").mockResolvedValue(shop({ shipping_profile: "Retired profile" }));
+    fakeShop().getShop.mockResolvedValue(shop({ shipping_profile: "Retired profile" }));
     await openDefaults();
     expect(screen.getByLabelText("Shipping profile")).toHaveValue("Retired profile");
     expect(
