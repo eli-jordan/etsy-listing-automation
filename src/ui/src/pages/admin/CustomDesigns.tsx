@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { getProviderBalances, type ProviderBalances } from "../../api/providerBalances";
+import { getProviderBalances } from "../../api/providerBalances";
 import { getT3ProjectStatus, setUpT3Project, type T3ProjectStatus } from "../../api/t3Project";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
+import { useResource } from "../../hooks/useResource";
 import { AgentTab, type T3State } from "./CustomDesignsAgent";
 import { OrdersTab } from "./CustomDesignsOrders";
 import { type Tone, ToneIcon } from "./customDesignsParts";
@@ -19,6 +20,9 @@ type Tab = "orders" | "agent";
 
 const failed = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
+
+/** The providers' balances, or `null` when they can't be read. */
+const loadBalances = () => getProviderBalances().catch(() => null);
 
 function useT3Project() {
   const [state, setState] = useState<T3State>({ kind: "checking" });
@@ -50,12 +54,9 @@ export function CustomDesignsSettings({
 }) {
   const [tab, setTab] = useState<Tab>("orders");
   const t3 = useT3Project();
-  const [balances, setBalances] = useState<ProviderBalances | null>(null);
+  const balances = useResource(loadBalances).data ?? null;
   const [choice, setChoice] = useState<ProviderChoice>(() => providerChoiceOf(settings));
   const [now] = useState(() => Date.now());
-  useEffect(() => {
-    getProviderBalances().then(setBalances, () => setBalances(null));
-  }, []);
 
   const agentTone = agentToneOf(t3.state, kittlUnderReserve(choice, balances, now));
 

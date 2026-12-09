@@ -5,7 +5,7 @@ import { ProhibitIcon } from "@phosphor-icons/react/dist/csr/Prohibit";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
 import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle";
 import { XIcon } from "@phosphor-icons/react/dist/csr/X";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   cancelStaging,
@@ -19,6 +19,7 @@ import {
   type StagingRow,
 } from "../api/batches";
 import { clock, dayMonth } from "../dates";
+import { useResource } from "../hooks/useResource";
 import { useIsPhone } from "../phone/usePhone";
 
 function time(iso: string): string {
@@ -222,18 +223,8 @@ function Crumbs({ session, count }: { session: StagingDetail | null; count: numb
 
 /** The batch an add appends to, for the row numbers and frozen date its note gives. */
 function useTargetBatch(id: string | null | undefined): BatchDetail | null {
-  const [batch, setBatch] = useState<BatchDetail | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let current = true;
-    getBatch(id)
-      .then((loaded) => current && setBatch(loaded))
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [id]);
-  return batch;
+  const load = useCallback(() => getBatch(id ?? ""), [id]);
+  return useResource(id ? load : null).data ?? null;
 }
 
 function countState(rows: StagingRow[], state: StagingRow["state"]): number {

@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import * as batchesApi from "../api/batches";
 import type { BatchIndexEntry } from "../api/batches";
+import { fakeApi } from "../test/api";
 import { onPhone } from "../test/touch";
 import { BatchesPage } from "./BatchesPage";
 
@@ -107,14 +107,13 @@ function rowFor(label: string): HTMLElement {
 }
 
 async function loaded(url?: string) {
-  vi.spyOn(batchesApi, "listBatches").mockResolvedValue(ENTRIES);
+  fakeApi().on("GET", "/api/batches", () => ENTRIES);
   renderPage(url);
   await screen.findByText("Night hikes");
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 describe("BatchesPage", () => {
@@ -262,7 +261,7 @@ describe("BatchesPage", () => {
   });
 
   it("says there are no batches yet, offering New batch", async () => {
-    vi.spyOn(batchesApi, "listBatches").mockResolvedValue([]);
+    fakeApi().on("GET", "/api/batches", () => []);
     renderPage();
 
     expect(await screen.findByText("No batches yet")).toBeInTheDocument();
@@ -275,7 +274,7 @@ describe("BatchesPage", () => {
   });
 
   it("says when the batches cannot be loaded", async () => {
-    vi.spyOn(batchesApi, "listBatches").mockRejectedValue(new Error("500"));
+    fakeApi().on("GET", "/api/batches", () => new Response(null, { status: 500 }));
     renderPage();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Batches could not be loaded.");
@@ -286,7 +285,7 @@ describe("BatchesPage", () => {
 describe("BatchesPage on a phone", () => {
   async function loadedOnPhone(url?: string) {
     onPhone();
-    vi.spyOn(batchesApi, "listBatches").mockResolvedValue(ENTRIES);
+    fakeApi().on("GET", "/api/batches", () => ENTRIES);
     renderPage(url);
     await screen.findByText("Winter staging");
   }

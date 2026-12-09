@@ -1,4 +1,3 @@
-import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { listListings } from "../api/listings";
 import { STATUS_LABELS } from "../components/StatusTag";
@@ -6,27 +5,17 @@ import { TurnOnCard } from "./TurnOnCard";
 import { IntakeAlert } from "./orders/SyncOrders";
 import { useOrderList } from "./orders/useOrderList";
 import { useIsPhone } from "../phone/usePhone";
-import { useRefresh } from "../shell/refresh";
-import type { ListingStatus, ListingSummary } from "../types";
+import { useResource } from "../hooks/useResource";
+import type { ListingStatus } from "../types";
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const [listings, setListings] = useState<ListingSummary[] | null>(null);
-  const [status, setStatus] = useState("");
+  const { data: listings = null, error: status } = useResource(listListings, {
+    refresh: { page: true },
+    failed: "failed to load listings",
+  });
   const isPhone = useIsPhone();
   const orders = useOrderList();
-
-  const load = useCallback(
-    () =>
-      listListings()
-        .then(setListings)
-        .catch(() => setStatus("failed to load listings")),
-    [],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
-  useRefresh(load);
 
   const counts = (status: ListingStatus) =>
     listings?.filter((l) => l.status === status).length ?? 0;
