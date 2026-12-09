@@ -13,6 +13,12 @@ function must<T>(value: T | null | undefined, what: string): T {
   return value;
 }
 
+type PanelProps = Parameters<typeof MarketListingsPanel>[0];
+
+function show(state: PanelProps["state"], proposal: PanelProps["proposal"] = null) {
+  render(<MarketListingsPanel state={state} proposal={proposal} />);
+}
+
 function panel() {
   return screen.getByRole("complementary", { name: "Similar Etsy Listings" });
 }
@@ -20,12 +26,7 @@ function panel() {
 it("says how big and how fresh the sample is, and what was searched", () => {
   const searchedAt = new Date(Date.now() - 5 * 60_000).toISOString();
 
-  render(
-    <MarketListingsPanel
-      state={{ kind: "ready", snapshot: marketSnapshot({ searched_at: searchedAt }) }}
-      proposal={null}
-    />,
-  );
+  show({ kind: "ready", snapshot: marketSnapshot({ searched_at: searchedAt }) });
 
   expect(within(panel()).getByRole("heading", { name: "Similar Etsy Listings" })).toBeVisible();
   expect(panel()).toHaveTextContent("12 scored from 58 found · searched 5 mins ago");
@@ -35,9 +36,7 @@ it("says how big and how fresh the sample is, and what was searched", () => {
 });
 
 it("lists the eight examples AI Mode was shown, best first", () => {
-  render(
-    <MarketListingsPanel state={{ kind: "ready", snapshot: marketSnapshot() }} proposal={null} />,
-  );
+  show({ kind: "ready", snapshot: marketSnapshot() });
 
   const examples = must(within(panel()).getAllByRole("list")[0], "examples list");
   expect(panel()).toHaveTextContent("Examples shown to AI Mode");
@@ -56,7 +55,7 @@ it("lists the eight examples AI Mode was shown, best first", () => {
 });
 
 function ready(snapshot = marketSnapshot()) {
-  render(<MarketListingsPanel state={{ kind: "ready", snapshot }} proposal={null} />);
+  show({ kind: "ready", snapshot });
 }
 
 function row(n: number): HTMLElement {
@@ -177,12 +176,7 @@ const suggestions = {
 
 async function phrases(proposal: typeof suggestions | null) {
   const user = userEvent.setup();
-  render(
-    <MarketListingsPanel
-      state={{ kind: "ready", snapshot: marketSnapshot() }}
-      proposal={proposal}
-    />,
-  );
+  show({ kind: "ready", snapshot: marketSnapshot() }, proposal);
   await user.click(screen.getByRole("tab", { name: "Phrases" }));
   return within(panel()).getAllByRole("listitem");
 }
@@ -243,9 +237,7 @@ it("has no ticks and no footnote without pending suggestions", async () => {
 });
 
 it("shows what it is searching for while the search runs", () => {
-  render(
-    <MarketListingsPanel state={{ kind: "loading", queries: MARKET_QUERIES }} proposal={null} />,
-  );
+  show({ kind: "loading", queries: MARKET_QUERIES });
 
   const sentence = must(panel().querySelector(".mkt-queries"), "searches line");
   expect(sentence).toHaveClass("mkt-queries--searching");
@@ -258,7 +250,7 @@ it("shows what it is searching for while the search runs", () => {
 });
 
 it("says the searches are being chosen before there are any", () => {
-  render(<MarketListingsPanel state={{ kind: "loading", queries: null }} proposal={null} />);
+  show({ kind: "loading", queries: null });
 
   expect(panel().querySelector(".mkt-queries")).toHaveTextContent(
     "Choosing Etsy searches from the brief…",
@@ -267,9 +259,7 @@ it("says the searches are being chosen before there are any", () => {
 });
 
 it("says so when nothing comparable was found", () => {
-  render(
-    <MarketListingsPanel state={{ kind: "empty", queries: MARKET_QUERIES }} proposal={null} />,
-  );
+  show({ kind: "empty", queries: MARKET_QUERIES });
 
   expect(panel()).toHaveTextContent("Searched Etsy for “retro sunset hiking shirt”");
   expect(panel().querySelector(".mkt-note")).toHaveTextContent(
@@ -281,12 +271,7 @@ it("says so when nothing comparable was found", () => {
 });
 
 it("says why the search failed and that nothing changed", () => {
-  render(
-    <MarketListingsPanel
-      state={{ kind: "failed", reason: "Etsy did not respond (HTTP 503) after 3 retries." }}
-      proposal={null}
-    />,
-  );
+  show({ kind: "failed", reason: "Etsy did not respond (HTTP 503) after 3 retries." });
 
   const note = must(panel().querySelector<HTMLElement>(".mkt-note--failed"), "failure note");
   expect(within(note).getByText("Etsy market search failed")).toBeVisible();
@@ -297,12 +282,7 @@ it("says why the search failed and that nothing changed", () => {
 });
 
 it("ends a reason that has no full stop with one", () => {
-  render(
-    <MarketListingsPanel
-      state={{ kind: "failed", reason: "no Etsy API key is configured; run `etsy-listings setup`" }}
-      proposal={null}
-    />,
-  );
+  show({ kind: "failed", reason: "no Etsy API key is configured; run `etsy-listings setup`" });
 
   expect(panel()).toHaveTextContent(
     "no Etsy API key is configured; run `etsy-listings setup`. Nothing changed.",
