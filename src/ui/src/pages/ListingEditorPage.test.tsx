@@ -74,7 +74,7 @@ async function pickDesign(user: User, button: RegExp, pick = /cosmic-cat/) {
 }
 
 const tabLabels = (container: HTMLElement) =>
-  Array.from(container.querySelectorAll(".tabs .seg-opt")).map((t) => t.textContent);
+  Array.from(container.querySelectorAll(".tabs .line-tab")).map((t) => t.textContent);
 
 const colorPrintsCard = (container: HTMLElement) =>
   waitFor(() => {
@@ -520,7 +520,7 @@ describe("ListingEditorPage", () => {
     const { container } = await openListing({
       issues: [issue("block", "images", "no media", "Listing Images")],
     });
-    const imagesTabButton = Array.from(container.querySelectorAll(".seg-opt")).find((el) =>
+    const imagesTabButton = Array.from(container.querySelectorAll(".line-tab")).find((el) =>
       el.textContent?.startsWith("Listing Images"),
     ) as HTMLElement;
     // The tab only says there is something to look at, and none of it stops the save.
@@ -648,7 +648,7 @@ describe("ListingEditorPage", () => {
     ]);
     expect(container.querySelector(".page-head .tag-accent")).toHaveTextContent("Custom");
     expect(container.querySelector(".design-strip")).toBeNull();
-    fireEvent.click(must(container.querySelectorAll<HTMLElement>(".tabs .seg-opt")[4]));
+    fireEvent.click(must(container.querySelectorAll<HTMLElement>(".tabs .line-tab")[4]));
     expect(await screen.findByRole("region", { name: "Buyer questions" })).toBeInTheDocument();
   });
 

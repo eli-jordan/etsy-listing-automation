@@ -32,6 +32,7 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
 - A small rounded value is `<Chip>`: static, a filter or toggle (`on`, filled while on), or removable (`onRemove`). Several sit in a `.chips` row.
 - Nothing to show is `<EmptyState>` (one muted line, or with `title` a heading block and an action); a missing picture is `<EmptyThumb>`; waiting is `<LoadingLine>`.
 - Where a save stands is `<SaveState status>` (unsaved with a note, saving, saved with a note, or the failure as an alert with Retry); the phone's admin toast places it.
+- A choice of a few options is `<Segmented>` (a radio group, or `tabs` when it swaps a panel); the views of a page are `<Tabs>`, underlined over a divider. The editor's section tabs are `<Tabs className="tabs">`.
 - Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
 
 ## Phone layout

@@ -11,6 +11,7 @@ import { useState } from "react";
 import type { MarketSnapshot, PhraseScore, ScoredListing, ProposalChoices } from "../../../types";
 import { useNow } from "../../../hooks/useNow";
 import { timeAgo } from "../timeAgo";
+import { Segmented } from "../../../components/ui/Segmented";
 
 export type MarketPanelState =
   | { kind: "loading"; queries: string[] | null }
@@ -247,20 +248,17 @@ type View = "listings" | "phrases";
 
 function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
   return (
-    <div className="seg mkt-seg" role="tablist" aria-label="Market view">
-      {(["listings", "phrases"] as const).map((option) => (
-        <button
-          key={option}
-          type="button"
-          role="tab"
-          aria-selected={view === option}
-          className={`seg-opt${view === option ? " seg-opt--on" : ""}`}
-          onClick={() => onChange(option)}
-        >
-          {option === "listings" ? "Listings" : "Phrases"}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      tabs
+      label="Market view"
+      className="mkt-seg"
+      value={view}
+      options={[
+        { value: "listings", label: "Listings" },
+        { value: "phrases", label: "Phrases" },
+      ]}
+      onChange={onChange}
+    />
   );
 }
 

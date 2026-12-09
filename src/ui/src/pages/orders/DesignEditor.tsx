@@ -17,6 +17,7 @@ import type { OrderActions } from "./useOrderPage";
 import { BUYER_TINT, LOCKED, MESSAGE } from "./ui";
 import { OrderStatusTag } from "./OrderStatusTag";
 import { ErrorText } from "../../components/ui/ErrorText";
+import { Segmented } from "../../components/ui/Segmented";
 
 /** The dialog's two columns, or the phone sheet's one with the versions first; a phone on its
  * side has room for two again. */
@@ -134,27 +135,20 @@ export function DesignEditor({
         {locked && <p className={LOCKED}>{locked}</p>}
         <Context page={page} place={place} />
 
-        <div className="seg self-start" role="radiogroup" aria-label="Job">
-          <button
-            type="button"
-            role="radio"
-            aria-checked={job === "edit"}
-            disabled={!hasCurrent}
-            className={job === "edit" ? "seg-opt seg-opt--on" : "seg-opt"}
-            onClick={() => choose("edit")}
-          >
-            Edit {(order.current_version && labels[order.current_version]) ?? "current"}
-          </button>
-          <button
-            type="button"
-            role="radio"
-            aria-checked={job === "generate"}
-            className={job === "generate" ? "seg-opt seg-opt--on" : "seg-opt"}
-            onClick={() => choose("generate")}
-          >
-            Generate new
-          </button>
-        </div>
+        <Segmented
+          label="Job"
+          className="self-start"
+          value={job}
+          options={[
+            {
+              value: "edit",
+              label: `Edit ${(order.current_version && labels[order.current_version]) ?? "current"}`,
+              disabled: !hasCurrent,
+            },
+            { value: "generate", label: "Generate new" },
+          ]}
+          onChange={choose}
+        />
 
         <div className="field m-0">
           <label htmlFor="oxd-notes">Notes for the agent</label>

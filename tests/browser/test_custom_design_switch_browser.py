@@ -95,7 +95,7 @@ def _switch(page):
 
 
 def _tab(page, label: str):
-    return page.locator(".tabs .seg-opt", has_text=label)
+    return page.locator(".tabs .line-tab", has_text=label)
 
 
 def _stage(page):
@@ -122,7 +122,7 @@ def test_designed_per_order_swaps_the_picker_for_the_setup_and_adds_the_tab(
     card = page.locator(".design-source__summary")
     assert "No buyer questions" in card.inner_text()
     card.get_by_role("button", name="Set up in Customisation").click()
-    assert "seg-opt--on" in (_tab(page, "Customisation").get_attribute("class") or "")
+    assert _tab(page, "Customisation").get_attribute("aria-selected") == "true"
     assert page.get_by_role("region", name="Buyer questions").is_visible()
 
 

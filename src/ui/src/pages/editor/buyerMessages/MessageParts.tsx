@@ -1,7 +1,8 @@
 import { CaretLeftIcon } from "@phosphor-icons/react/dist/csr/CaretLeft";
 import type { ReactNode } from "react";
 import type { Mode } from "./MessageDetail";
-import { LINK, MUTED, SEG } from "./ui";
+import { LINK, MUTED } from "./ui";
+import { Segmented } from "../../../components/ui/Segmented";
 
 const ITEM =
   "grid w-full cursor-pointer grid-cols-[18px_minmax(0,1fr)] gap-x-[10px] gap-y-[3px] rounded-sm px-3 py-2 text-left text-inherit [border:0] [font:inherit] focus-visible:[outline:2px_solid_var(--color-accent)] focus-visible:outline-offset-2 phone:min-h-[44px]";
@@ -100,19 +101,14 @@ export function MessageHead({
 
 export function ModeSwitch({ mode, onMode }: { mode: Mode; onMode: (mode: Mode) => void }) {
   return (
-    <div className={SEG} role="radiogroup" aria-label="View">
-      {(["preview", "edit"] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          role="radio"
-          aria-checked={mode === m}
-          className={`seg-opt${mode === m ? " seg-opt--on" : ""}`}
-          onClick={() => onMode(m)}
-        >
-          {m === "preview" ? "Preview" : "Edit"}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      label="View"
+      value={mode}
+      options={[
+        { value: "preview", label: "Preview" },
+        { value: "edit", label: "Edit" },
+      ]}
+      onChange={onMode}
+    />
   );
 }

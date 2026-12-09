@@ -21,12 +21,12 @@ def _open_editor(page, tab: str | None = None) -> None:
     page.goto(f"{origin}/listings/take-a-hike")
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     if tab is not None:
-        page.locator(".tabs .seg-opt", has_text=tab).tap()
+        page.locator(".tabs .line-tab", has_text=tab).tap()
 
 
 def _active_tab(page) -> str:
     # The first line: a tab may also carry its issue count.
-    return page.locator(".tabs .seg-opt--on").inner_text().strip().splitlines()[0]
+    return page.locator(".tabs .line-tab[aria-selected=true]").inner_text().strip().splitlines()[0]
 
 
 def _colours(listing: Path) -> list[str]:
@@ -78,7 +78,7 @@ def test_the_tabs_are_one_sticky_row_that_the_content_swipes(phone_page) -> None
     # swaps in after the heading shows (a fallback font lays the row out differently).
     page.locator(".tabs .tab-badge").first.wait_for()
     page.wait_for_function("document.fonts.status === 'loaded'")
-    tabs = page.locator(".tabs .seg-opt")
+    tabs = page.locator(".tabs .line-tab")
     boxes = [tabs.nth(i).bounding_box() for i in range(tabs.count())]
     assert len({round(box["y"]) for box in boxes}) == 1
     assert all(box["height"] >= 40 for box in boxes)
@@ -284,7 +284,7 @@ def test_the_tabs_and_their_issue_counts_fit_a_320px_screen(
         page.goto(f"{calibrator_server}/listings/new")
         page.locator(".tabs .tab-badge").first.wait_for(state="visible")
         layout = page.evaluate(
-            """() => [...document.querySelectorAll('.tabs .seg-opt')].map((tab) => {
+            """() => [...document.querySelectorAll('.tabs .line-tab')].map((tab) => {
               const range = document.createRange();
               range.selectNodeContents(tab);
               const text = range.getBoundingClientRect();

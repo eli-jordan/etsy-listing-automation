@@ -62,7 +62,7 @@ def test_a_custom_listing_from_the_switch_saves_its_questions_and_proofs(
     listing = workspace_root / "listings" / "pet-portrait-tee" / "listing.yaml"
     assert read_workspace_yaml(listing)["kind"] == "custom"
 
-    page.locator(".tabs .seg-opt", has_text="Customisation").click()
+    page.locator(".tabs .line-tab", has_text="Customisation").click()
     page.get_by_role("button", name="Add question").click()
     page.get_by_label("Question the buyer sees").fill("Upload a clear photo of your pet")
     page.get_by_label("Fills").fill("subject")
@@ -145,7 +145,7 @@ def test_capture_customisation_tab_and_listings(
     page.screenshot(path=str(destination / "listings.png"))
 
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Customisation").click()
+    page.locator(".tabs .line-tab", has_text="Customisation").click()
     page.get_by_label("Style", exact=True).get_by_role("img", name="Style reference").wait_for()
     page.wait_for_function("[...document.images].every((image) => image.complete)")
     page.screenshot(path=str(destination / "customisation-tab.png"))

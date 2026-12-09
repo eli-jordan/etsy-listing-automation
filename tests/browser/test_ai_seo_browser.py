@@ -288,8 +288,8 @@ def _open_details_tab(page: Page) -> None:
     """`DetailsTab` -- and with it `useAiSeoMode` -- only mounts once the
     seller has actually switched to the **Listing Details** tab; the editor
     opens on a different tab by default (`test_listings_browser.py`'s own
-    `.tabs.seg-opt` pattern)."""
-    page.locator(".tabs .seg-opt", has_text="Listing Details").click()
+    `.tabs .line-tab` pattern)."""
+    page.locator(".tabs .line-tab", has_text="Listing Details").click()
     page.locator("#details-title").wait_for(state="visible")
 
 
@@ -1120,7 +1120,7 @@ def test_the_create_flow_drafts_once_the_picked_design_is_saved(
             tries=300,
         )
 
-        page.locator(".tabs .seg-opt", has_text="Listing Details").click()
+        page.locator(".tabs .line-tab", has_text="Listing Details").click()
         page.locator(".seo-choice-list").first.wait_for(state="visible")
         assert provider.calls == ["brief", "queries", "seo"]
 
@@ -1183,7 +1183,7 @@ def test_the_page_head_names_the_brief_step_while_it_runs(
         assert page.locator(".details-tab").count() == 0
         assert "writing a title, tags and a description" in toast.inner_text()
         for label in ("Pricing", "Listing Images", "Listing Details"):
-            page.locator(".tabs .seg-opt", has_text=label).click()
+            page.locator(".tabs .line-tab", has_text=label).click()
             assert toast.is_visible()
             assert page.locator(".details-tab .ai-auto-toast").count() == 0
 
@@ -1388,7 +1388,7 @@ def test_a_custom_listing_runs_ai_mode_from_its_newest_sample_proof(
         # The Customisation tab generates samples without changing the listing,
         # so coming back to Details asks the server again.
         proof = _add_sample_proof(workspace_root)
-        page.locator(".tabs .seg-opt", has_text="Variants").click()
+        page.locator(".tabs .line-tab", has_text="Variants").click()
         _open_details_tab(page)
         expect(ai_mode).to_be_enabled()
 

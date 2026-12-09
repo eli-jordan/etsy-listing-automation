@@ -71,7 +71,7 @@ def _open_images(page) -> None:
     origin = urlparse(page.url)
     page.goto(f"{origin.scheme}://{origin.netloc}/listings/{FIXTURE_LISTING}")
     page.get_by_role("heading", name=FIXTURE_LISTING).wait_for(state="visible")
-    page.locator(".tabs .seg-opt", has_text="Listing Images").click()
+    page.locator(".tabs .line-tab", has_text="Listing Images").click()
     page.locator(".reel").wait_for(state="visible")
 
 

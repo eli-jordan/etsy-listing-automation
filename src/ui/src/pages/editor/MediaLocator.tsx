@@ -17,6 +17,7 @@ import type { Focus } from "./focus";
 import { LocatorTemplate } from "./LocatorTemplate";
 import { MAX_VIDEOS } from "./mediaEdits";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { Segmented } from "../../components/ui/Segmented";
 
 interface Props {
   detail: ListingDetail;
@@ -156,22 +157,20 @@ export function MediaLocator({
         </span>
       </div>
 
-      <div className="seg locator__modes">
-        {(["templates", "files"] as LocatorMode[]).map((m) => (
-          <button
-            key={m}
-            type="button"
-            className={mode === m ? "seg-opt seg-opt--on" : "seg-opt"}
-            aria-pressed={mode === m}
-            onClick={() => {
-              setMode(m);
-              setQuery("");
-            }}
-          >
-            {m === "templates" ? "Mockup templates" : "Files"}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        tabs
+        label="Add from"
+        className="locator__modes"
+        value={mode}
+        options={[
+          { value: "templates", label: "Mockup templates" },
+          { value: "files", label: "Files" },
+        ]}
+        onChange={(m) => {
+          setMode(m);
+          setQuery("");
+        }}
+      />
 
       {mode === "templates" && (
         <TemplateLocator

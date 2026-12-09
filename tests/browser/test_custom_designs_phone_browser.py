@@ -169,7 +169,7 @@ def test_the_add_sample_sheet_saves_a_sample(
 ) -> None:
     page = phone
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Customisation").tap()
+    page.locator(".tabs .line-tab", has_text="Customisation").tap()
     dock = page.get_by_role("complementary", name="Samples")
     dock.get_by_role("button", name="Add sample").tap()
 
@@ -217,7 +217,7 @@ def test_capture_phone_custom_designs(
         page.get_by_role("heading", level=1).wait_for()
         _shot(page, out / f"{prefix}-order.png")
         page.goto(tab)
-        page.locator(".tabs .seg-opt", has_text="Customisation").tap()
+        page.locator(".tabs .line-tab", has_text="Customisation").tap()
         page.get_by_role("complementary", name="Samples").get_by_role("option").first.wait_for()
         page.evaluate("document.querySelector('.page-head').scrollIntoView({ block: 'start' })")
         _shot(page, out / f"{prefix}-customisation.png")
@@ -234,7 +234,7 @@ def test_capture_phone_custom_designs(
         _shot(page, out / "phone-order-design-editor.png")
 
         page.goto(tab)
-        page.locator(".tabs .seg-opt", has_text="Customisation").tap()
+        page.locator(".tabs .line-tab", has_text="Customisation").tap()
         dock = page.get_by_role("complementary", name="Samples")
         dock.get_by_role("option", name="Golden, BISCUIT").tap()
         dock.get_by_role("button", name="Open GPT Image 2 mockup").wait_for()

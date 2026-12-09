@@ -37,13 +37,13 @@ def _open_listing(page) -> None:
 
 
 def _open_images(page) -> None:
-    page.locator(".tabs .seg-opt", has_text="Images").click()
+    page.locator(".tabs .line-tab", has_text="Images").click()
     page.locator(".locator").wait_for(state="visible")
 
 
 def _active_tab(page) -> str:
     # The first line: an issue count badge follows the label.
-    return page.locator(".tabs .seg-opt--on").inner_text().splitlines()[0]
+    return page.locator(".tabs .line-tab[aria-selected=true]").inner_text().splitlines()[0]
 
 
 def _wait_for_picture(page, selector: str) -> None:

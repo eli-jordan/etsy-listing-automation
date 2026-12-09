@@ -133,40 +133,6 @@ export function UnitInput({
 
 const AFFIX = "whitespace-nowrap text-ink-soft";
 
-/** The app's segmented control (`.seg`), as a radio group; two to a line on a phone. */
-export function Seg<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: readonly { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <div
-      className="seg phone:grid phone:w-full phone:grid-cols-2"
-      role="radiogroup"
-      aria-label={label}
-    >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          role="radio"
-          aria-checked={option.value === value}
-          className={`seg-opt phone:min-h-[44px] phone:justify-center ${option.value === value ? "seg-opt--on" : "text-inherit hover:bg-ink-7"}`}
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export type Tone = "ok" | "warn" | "bad";
 
 export function ToneIcon({ tone, size = 16 }: { tone: Tone; size?: number }) {

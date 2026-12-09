@@ -98,7 +98,7 @@ def _position_issues(page: Any) -> list[str]:
 def _open_images(page: Any) -> None:
     page.goto(page.url.rsplit("/", 1)[0] + f"/listings/{LISTING}")
     page.get_by_role("heading", name=LISTING).wait_for(state="visible")
-    page.locator(".tabs .seg-opt", has_text="Listing Images").click()
+    page.locator(".tabs .line-tab", has_text="Listing Images").click()
     page.locator(f".rtile img[alt='{TEMPLATE} · black']").click()
 
 

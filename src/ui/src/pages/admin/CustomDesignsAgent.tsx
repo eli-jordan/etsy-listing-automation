@@ -11,7 +11,6 @@ import {
   Row,
   STATUS,
   STRONG,
-  Seg,
   ToneIcon,
   UnitInput,
 } from "./customDesignsParts";
@@ -29,6 +28,7 @@ import {
 } from "./customDesignsPolicy";
 import { Spinner } from "../../components/ui/Spinner";
 import { ErrorText } from "../../components/ui/ErrorText";
+import { Segmented } from "../../components/ui/Segmented";
 
 // Custom designs → Design agent: the T3 project design runs start in, the image providers
 // with the balances the last run saw, and each run's limits.
@@ -298,7 +298,13 @@ function Providers({
     <Card title="Image providers">
       <div>
         <Row name="Order" hint="The next is tried when one runs out of credits." stack>
-          <Seg label="Provider order" value={order} options={PROVIDER_ORDERS} onChange={pick} />
+          <Segmented
+            label="Provider order"
+            className="phone:grid phone:w-full phone:grid-cols-2"
+            value={order}
+            options={PROVIDER_ORDERS}
+            onChange={pick}
+          />
         </Row>
       </div>
       <div className="mt-2 grid gap-2">

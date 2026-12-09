@@ -50,6 +50,7 @@ import {
   viewScope,
 } from "./editor/editorView";
 import { LoadingLine } from "../components/ui/EmptyState";
+import { Tabs } from "../components/ui/Tabs";
 
 /** The issue tabs, and Buyer messages, which no issue points at. */
 type Tab = IssueTab | "messages";
@@ -481,22 +482,26 @@ export function ListingEditorShell(props: ShellProps) {
         />
       )}
 
-      <div className="tabs seg" ref={tabStrip}>
-        {tabs.map((t) => {
+      <Tabs
+        label="Listing sections"
+        className="tabs"
+        listRef={tabStrip}
+        value={tab}
+        onChange={pickTab}
+        tabs={tabs.map((t) => {
           const count = issueCount(detail.issues, t.id);
-          return (
-            <div
-              key={t.id}
-              className={tab === t.id ? "seg-opt seg-opt--on" : "seg-opt"}
-              onClick={() => pickTab(t.id)}
-            >
-              <TabLabel tab={t} phone={isPhone} />
-              {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
-              {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
-            </div>
-          );
+          return {
+            id: t.id,
+            label: (
+              <>
+                <TabLabel tab={t} phone={isPhone} />
+                {/* Warning-coloured however many block: none stops the save (ADR-0043). */}
+                {count > 0 && <span className="tab-badge tab-badge--warn">{count}</span>}
+              </>
+            ),
+          };
         })}
-      </div>
+      />
 
       <TabPanel phone={isPhone} pager={pager}>
         {tab === "variants" && (
@@ -614,7 +619,7 @@ function TabLabel({ tab, phone }: { tab: (typeof TABS)[number]; phone: boolean }
   if (!phone) return `${tab.desktopPrefix}${tab.label}`;
   return (
     <>
-      <span className="seg-opt__lead">{tab.desktopPrefix}</span>
+      <span className="line-tab__lead">{tab.desktopPrefix}</span>
       {tab.label}
     </>
   );

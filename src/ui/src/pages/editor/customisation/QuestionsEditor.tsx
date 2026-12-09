@@ -6,6 +6,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type ReactNode, useState } from "react";
 import type { CustomQuestion, QuestionType } from "../../../api/customListings";
 import { FIELD, LABEL, LINK, VAR } from "./ui";
+import { Segmented, type SegmentedOption } from "../../../components/ui/Segmented";
 
 /** Etsy's limits (interactions, *Inputs*), as `listing_validation.py` checks them. */
 export const MAX_QUESTIONS = 5;
@@ -185,30 +186,13 @@ function QuestionForm({
 
   return (
     <div className="flex flex-col gap-3 rounded-md border-[1.5px] border-accent bg-neutral-100 p-3">
-      <div
-        className="seg self-start [&_.seg-opt]:inline-flex [&_.seg-opt]:cursor-pointer [&_.seg-opt]:items-center [&_.seg-opt]:gap-[6px] [&_.seg-opt]:[border:0] [&_.seg-opt]:[font:inherit] [&_.seg-opt:disabled]:cursor-not-allowed [&_.seg-opt:disabled]:opacity-45"
-        role="radiogroup"
-        aria-label="Question type"
-      >
-        {TYPES.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="radio"
-            aria-checked={draft.type === t}
-            disabled={t === "photo" && photoTaken}
-            title={
-              t === "photo" && photoTaken
-                ? "This listing already has its one photo upload"
-                : undefined
-            }
-            className={draft.type === t ? "seg-opt seg-opt--on" : "seg-opt"}
-            onClick={() => set({ type: t })}
-          >
-            {TYPE_ICON[t]} {TYPE_LABEL[t]}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Question type"
+        className="self-start"
+        value={draft.type}
+        options={TYPES.map((t) => typeOption(t, photoTaken))}
+        onChange={(type) => set({ type })}
+      />
       <div className={FIELD}>
         <label htmlFor={`${draft.id}-label`}>Question the buyer sees</label>
         <input
@@ -302,4 +286,21 @@ function QuestionForm({
       </div>
     </div>
   );
+}
+
+function typeOption(
+  type: (typeof TYPES)[number],
+  photoTaken: boolean,
+): SegmentedOption<(typeof TYPES)[number]> {
+  const taken = type === "photo" && photoTaken;
+  return {
+    value: type,
+    label: (
+      <>
+        {TYPE_ICON[type]} {TYPE_LABEL[type]}
+      </>
+    ),
+    disabled: taken,
+    ...(taken ? { title: "This listing already has its one photo upload" } : {}),
+  };
 }

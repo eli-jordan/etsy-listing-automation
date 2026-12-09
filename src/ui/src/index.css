@@ -470,17 +470,40 @@ table.listings thead th,
 .seg-opt {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 7px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-family: var(--font-body);
   font-size: var(--text-md);
+  white-space: nowrap;
   cursor: pointer;
 }
 .seg-opt + .seg-opt {
   border-left: 1px solid var(--color-divider);
 }
+.seg-opt:hover:not(.seg-opt--on, :disabled) {
+  background: color-mix(in srgb, var(--color-text) 7%, transparent);
+}
+.seg-opt--on,
 .seg-opt:has(input:checked) {
   background: var(--color-accent);
   color: var(--color-bg);
+}
+.seg-opt:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+/* Inside the option: `.seg` clips its overflow, which hid the focus ring. */
+.seg-opt:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+.seg-opt--on:focus-visible {
+  outline-color: var(--color-bg);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1107,22 +1130,6 @@ button:not([class]):active:not(:disabled) {
 
 /* Same box as the canvas it stands in for, so switching template does not
    collapse the pane to a line of text and bounce the page. */
-/* `.seg-opt` styles the checked state through `:has(input:checked)`, which
-   these tab buttons have no input for -- so they carry the state as a class.
-   `--on` must come *after* the base rule: same specificity, so source order
-   decides, and with it first the selected tab rendered as the grey one. */
-.seg-opt {
-  font-family: var(--font-body);
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-
-.seg-opt--on {
-  background: var(--color-accent);
-  color: var(--color-bg);
-}
-
 /* The design-box switch, one control for both renderers' editors. */
 .box-toggle {
   display: inline-flex;
@@ -2539,12 +2546,6 @@ table.listings tbody tr:last-child td {
   color: var(--color-bg);
 }
 
-.seg-opt--on .tab-badge--block,
-.seg-opt--on .tab-badge--warn {
-  background: var(--color-bg);
-  color: var(--color-accent-700);
-}
-
 /* — inline field-level errors (a rejected PATCH's `field_errors`) — */
 .field--invalid .input,
 .field--invalid textarea,
@@ -2962,36 +2963,14 @@ button.chip--on:hover:not(:disabled) {
   }
 }
 
-/* Listings | Phrases: the app's `.seg`, stretched to the panel and sized
-   to its 12px type. */
+/* Listings | Phrases: the app's `.seg`, stretched to the panel. */
 .mkt-seg {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
 
 .mkt-seg .seg-opt {
-  justify-content: center;
   padding: 5px 0;
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-
-.mkt-seg .seg-opt:not(.seg-opt--on) {
-  color: var(--ink-muted);
-}
-
-.mkt-seg .seg-opt:not(.seg-opt--on):hover {
-  color: var(--color-text);
-}
-
-/* Inside the option: `.seg` clips its overflow, which hid the app's own
-   focus outline. */
-.mkt-seg .seg-opt:focus-visible {
-  outline-offset: -2px;
-}
-
-.mkt-seg .seg-opt--on:focus-visible {
-  outline-color: var(--color-bg);
 }
 
 .mkt-list,
@@ -3574,10 +3553,6 @@ button.chip--on:hover:not(:disabled) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
-}
-
-.locator__modes .seg-opt {
-  justify-content: center;
 }
 
 .locator__search {

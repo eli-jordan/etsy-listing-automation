@@ -48,7 +48,7 @@ def test_mobile_shell_keeps_listing_workflows_usable_without_page_overflow(
 
     page.goto(f"{origin}/listings/take-a-hike")
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    page.locator(".tabs .seg-opt", has_text="Listing Images").click()
+    page.locator(".tabs .line-tab", has_text="Listing Images").click()
     page.locator(".rtile video").wait_for(state="visible")
     # On a phone the locator is a sheet behind Add media.
     page.get_by_role("button", name="Add media").click()

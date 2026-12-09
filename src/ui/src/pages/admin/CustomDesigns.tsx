@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { getProviderBalances } from "../../api/providerBalances";
 import { getT3ProjectStatus, setUpT3Project, type T3ProjectStatus } from "../../api/t3Project";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
@@ -9,6 +9,7 @@ import { type Tone, ToneIcon } from "./customDesignsParts";
 import { kittlUnderReserve, type ProviderChoice, providerChoiceOf } from "./customDesignsPolicy";
 import { errorMessage } from "../../errors";
 import { ErrorText } from "../../components/ui/ErrorText";
+import { Tabs } from "../../components/ui/Tabs";
 
 // The Admin page's Custom designs section (technical design, *Shop-wide settings*): Orders
 // holds the order policy, Design agent the T3 project, the image providers and each run's
@@ -61,14 +62,6 @@ export function CustomDesignsSettings({
 
   const agentTone = agentToneOf(t3.state, kittlUnderReserve(choice, balances, now));
 
-  const tabList = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const list = tabList.current;
-    const on = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (list && on && list.scrollWidth > list.clientWidth)
-      list.scrollLeft = on.offsetLeft - list.offsetLeft - 12;
-  }, [tab]);
-
   const errors = Object.entries(fieldErrors).filter(([key]) => key.startsWith("custom_designs"));
   return (
     <section className="max-w-[1240px] min-w-0" aria-labelledby="settings-custom-designs">
@@ -84,19 +77,28 @@ export function CustomDesignsSettings({
           each custom listing.
         </p>
       </div>
-      <div className="line-tabs" role="tablist" aria-label="Custom designs" ref={tabList}>
-        <TabButton id="orders" tab={tab} onPick={setTab}>
-          Orders
-        </TabButton>
-        <TabButton id="agent" tab={tab} onPick={setTab}>
-          Design agent
-          {agentTone && (
-            <span className="inline-flex" aria-label={tabToneText(agentTone)} role="img">
-              <ToneIcon tone={agentTone} size={15} />
-            </span>
-          )}
-        </TabButton>
-      </div>
+      <Tabs
+        label="Custom designs"
+        idPrefix="cds"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "orders", label: "Orders" },
+          {
+            id: "agent",
+            label: (
+              <>
+                Design agent
+                {agentTone && (
+                  <span className="inline-flex" aria-label={tabToneText(agentTone)} role="img">
+                    <ToneIcon tone={agentTone} size={15} />
+                  </span>
+                )}
+              </>
+            ),
+          },
+        ]}
+      />
       <div
         role="tabpanel"
         id="cds-panel-orders"
@@ -137,30 +139,4 @@ function agentToneOf(t3: T3State, kittlLow: boolean): Tone | null {
 
 function tabToneText(tone: Tone): string {
   return tone === "bad" ? "Design runs can't start" : "Kittl is under the credits you keep";
-}
-
-function TabButton({
-  id,
-  tab,
-  onPick,
-  children,
-}: {
-  id: Tab;
-  tab: Tab;
-  onPick: (tab: Tab) => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      id={`cds-tab-${id}`}
-      aria-controls={`cds-panel-${id}`}
-      aria-selected={id === tab}
-      className="line-tab"
-      onClick={() => onPick(id)}
-    >
-      {children}
-    </button>
-  );
 }

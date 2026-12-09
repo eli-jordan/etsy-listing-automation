@@ -130,7 +130,7 @@ def test_a_sample_added_then_generated_shows_its_proofs(
     page, calibrator_server: str, workspace_root: Path, agent_may_finish: threading.Event
 ) -> None:
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Customisation").click()
+    page.locator(".tabs .line-tab", has_text="Customisation").click()
     dock = page.get_by_role("complementary", name="Samples")
     dock.get_by_role("button", name="Add sample").click()
 
@@ -245,7 +245,7 @@ def test_capture_samples_add_sample_and_lightbox(
     to_top = "document.querySelector('.tabs').scrollIntoView({ block: 'start' })"
 
     page.goto(f"{calibrator_server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Customisation").click()
+    page.locator(".tabs .line-tab", has_text="Customisation").click()
     dock = page.get_by_role("complementary", name="Samples")
     dock.get_by_role("option", name="Golden, BISCUIT").click()
     dock.get_by_role("button", name="Open GPT Image 2 mockup").wait_for()

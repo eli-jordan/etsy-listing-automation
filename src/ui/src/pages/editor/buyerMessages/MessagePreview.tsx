@@ -6,8 +6,9 @@ import {
   type SampleOrder,
 } from "../../../api/listingMessages";
 import { type Shown, useFilled } from "./useFilled";
-import { MUTED, PREVIEW, PREVIEW_HEAD, SEG } from "./ui";
+import { MUTED, PREVIEW, PREVIEW_HEAD } from "./ui";
 import { ErrorText } from "../../../components/ui/ErrorText";
+import { Segmented } from "../../../components/ui/Segmented";
 
 const BUBBLE =
   "rounded-[14px_14px_14px_4px] bg-neutral-100 px-4 py-3 [box-shadow:var(--shadow-sm)]";
@@ -41,20 +42,12 @@ export function MessagePreview({
       <div className={PREVIEW_HEAD}>
         <span>{label}</span>
         {samples.length > 0 && (
-          <div className={SEG} role="radiogroup" aria-label="Sample order">
-            {samples.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                role="radio"
-                aria-checked={s.id === sample}
-                className={`seg-opt${s.id === sample ? " seg-opt--on" : ""}`}
-                onClick={() => onSample(s.id)}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Sample order"
+            value={sample}
+            options={samples.map((s) => ({ value: s.id, label: s.label }))}
+            onChange={onSample}
+          />
         )}
       </div>
       {samples.length === 0 && (

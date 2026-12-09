@@ -31,6 +31,11 @@
     min-height: 44px;
   }
 
+  /* A segmented option is a finger's height. */
+  .seg-opt {
+    min-height: 44px;
+  }
+
   /* A chip reads at body size, with a 44px hit area past its edges. */
   .chip {
     min-height: 36px;

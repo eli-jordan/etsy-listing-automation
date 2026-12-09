@@ -46,7 +46,7 @@ def _media(path: Path) -> list[object]:
 
 
 def _tab(page, name: str) -> None:
-    page.locator(".tabs .seg-opt", has_text=name).click()
+    page.locator(".tabs .line-tab", has_text=name).click()
 
 
 def _open_images(page) -> None:

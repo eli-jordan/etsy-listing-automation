@@ -279,8 +279,6 @@
 
   .app__preview-bar > .seg .seg-opt {
     flex: 1;
-    min-height: 44px;
-    font-size: var(--text-base);
   }
 
   .app__preview-bar .design-picker {

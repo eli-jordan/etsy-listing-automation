@@ -54,7 +54,7 @@ def _wait(page, check) -> None:
 
 def _open(page, server: str) -> None:
     page.goto(f"{server}/listings/{FIXTURE_LISTING}")
-    page.locator(".tabs .seg-opt", has_text="Buyer messages").click()
+    page.locator(".tabs .line-tab", has_text="Buyer messages").click()
     page.get_by_role("radiogroup", name="View").get_by_role("radio", name="Edit").click()
 
 

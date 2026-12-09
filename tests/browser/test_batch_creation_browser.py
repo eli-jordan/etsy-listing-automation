@@ -196,7 +196,7 @@ def test_a_batch_drafts_briefs_then_the_seller_edits_one_and_starts_ai_mode(
         "link", name="lake-loop"
     ).click()
     page.wait_for_url(re.compile(r"/listings/lake-loop\?batch="))
-    page.locator(".tabs .seg-opt", has_text="Listing Details").click()
+    page.locator(".tabs .line-tab", has_text="Listing Details").click()
     brief = page.get_by_role("textbox", name="Brief")
     expect(brief).to_have_value(DRAFTED_BRIEF)
     expect(page.get_by_role("region", name="title AI suggestions")).to_have_count(0)

@@ -23,6 +23,3 @@ export const FILE_PLAIN = `${FILE} font-body text-sm`;
 export const PREVIEW = "grid [align-content:start] gap-2";
 export const PREVIEW_HEAD =
   "flex flex-wrap items-center justify-between gap-2 text-md font-semibold";
-/** The tab's segmented controls: the text's own colour, and a hover on the options not on. */
-export const SEG =
-  "seg [&_.seg-opt]:whitespace-nowrap [&_.seg-opt]:text-inherit [&_.seg-opt--on]:text-bg [&_.seg-opt:not(.seg-opt--on):hover]:[background:color-mix(in_srgb,var(--color-text)_7%,transparent)]";

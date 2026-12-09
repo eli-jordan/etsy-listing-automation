@@ -19,6 +19,7 @@ import { useOrderList } from "./orders/useOrderList";
 import { StatusChips } from "./phoneLists/StatusChips";
 import "./orders/orders.css";
 import { EmptyState } from "../components/ui/EmptyState";
+import { Tabs } from "../components/ui/Tabs";
 
 const GROUPS = [
   { key: "needs_you", title: "Needs you", hint: "" },
@@ -421,33 +422,26 @@ export function OrdersPage() {
         </div>
       </div>
 
-      <div className="line-tabs" role="tablist" aria-label="Orders">
-        <button
-          type="button"
-          role="tab"
-          id="orders-tab-orders"
-          aria-controls="orders-panel-orders"
-          aria-selected={tab === "orders"}
-          className="line-tab"
-          onClick={() => pick("orders")}
-        >
-          Orders
-          {list && list.needs_you > 0 && (
-            <span className={`ml-0 ${NAV_COUNT}`}>{list.needs_you}</span>
-          )}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="orders-tab-messages"
-          aria-controls="orders-panel-messages"
-          aria-selected={tab === "messages"}
-          className="line-tab"
-          onClick={() => pick("messages")}
-        >
-          Follow-up messages
-        </button>
-      </div>
+      <Tabs
+        label="Orders"
+        idPrefix="orders"
+        value={tab}
+        onChange={pick}
+        tabs={[
+          {
+            id: "orders",
+            label: (
+              <>
+                Orders
+                {list && list.needs_you > 0 && (
+                  <span className={`ml-0 ${NAV_COUNT}`}>{list.needs_you}</span>
+                )}
+              </>
+            ),
+          },
+          { id: "messages", label: "Follow-up messages" },
+        ]}
+      />
 
       {tab === "orders" ? (
         <div role="tabpanel" id="orders-panel-orders" aria-labelledby="orders-tab-orders">

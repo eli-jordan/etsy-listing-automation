@@ -33,6 +33,7 @@ import {
 import { Spinner } from "../../../components/ui/Spinner";
 import { ErrorText } from "../../../components/ui/ErrorText";
 import { SaveState } from "../../../components/ui/SaveState";
+import { Segmented } from "../../../components/ui/Segmented";
 
 const SAVED_NOTE_MS = 4000;
 
@@ -257,20 +258,13 @@ function Interval({
 }) {
   return (
     <>
-      <div className="seg bk-seg" role="radiogroup" aria-label="Back up every">
-        {INTERVALS.map((h) => (
-          <button
-            key={h}
-            type="button"
-            role="radio"
-            aria-checked={value === h}
-            className={value === h ? "seg-opt seg-opt--on" : "seg-opt"}
-            onClick={() => onChange(h)}
-          >
-            {intervalChoice(h)}
-          </button>
-        ))}
-      </div>
+      <Segmented
+        label="Back up every"
+        className="bk-seg"
+        value={String(value)}
+        options={INTERVALS.map((h) => ({ value: String(h), label: intervalChoice(h) }))}
+        onChange={(next) => onChange(Number(next) as IntervalHours)}
+      />
       <span className={SUB}>{intervalHint(value)}</span>
     </>
   );
