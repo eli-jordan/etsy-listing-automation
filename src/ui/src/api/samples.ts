@@ -1,4 +1,4 @@
-import { api, detailMessage, formBody } from "./client";
+import { client, dataOf, formBody } from "./client";
 import type { components } from "./schema";
 
 /** A custom listing's samples (interactions, *Samples*): pretend orders kept beside its
@@ -17,61 +17,22 @@ export interface SampleDraft {
   photo: File | null;
 }
 
-export class SamplesApiError extends Error {}
-
-const path = (listing: string) => ({ params: { path: { name: listing } } });
-
-function page(result: { data?: SamplesPage; error?: unknown }, fallback: string): SamplesPage {
-  if (!result.data) throw new SamplesApiError(detailMessage(result.error, fallback));
-  return result.data;
-}
-
-export async function listSamples(listing: string): Promise<SamplesPage> {
-  return page(
-    await api.GET("/api/listings/{name}/samples", path(listing)),
-    "Could not load the samples",
-  );
-}
+export const listingPath = (listing: string) => ({ params: { path: { name: listing } } });
 
 export async function saveSample(listing: string, draft: SampleDraft): Promise<SamplesPage> {
   const form = new FormData();
   form.append("label", draft.label);
   form.append("answers", JSON.stringify(draft.answers));
   if (draft.photo) form.append("photo", draft.photo);
-  const fallback = "Could not save the sample";
   if (draft.id === null) {
     const body = formBody<{ label: string; answers: string }>(form);
-    return page(
-      await api.POST("/api/listings/{name}/samples", { ...path(listing), body }),
-      fallback,
-    );
+    return dataOf(client.POST("/api/listings/{name}/samples", { ...listingPath(listing), body }));
   }
-  return page(
-    await api.PUT("/api/listings/{name}/samples/{sample}", {
+  return dataOf(
+    client.PUT("/api/listings/{name}/samples/{sample}", {
       params: { path: { name: listing, sample: draft.id } },
       body: formBody(form),
     }),
-    fallback,
-  );
-}
-
-export async function removeSample(listing: string, sample: string): Promise<SamplesPage> {
-  return page(
-    await api.DELETE("/api/listings/{name}/samples/{sample}", {
-      params: { path: { name: listing, sample } },
-    }),
-    "Could not remove the sample",
-  );
-}
-
-/** **Generate**: one design run over every sample, spending at most `maxSpend` dollars. */
-export async function generateSamples(listing: string, maxSpend: string): Promise<SamplesPage> {
-  return page(
-    await api.POST("/api/listings/{name}/samples/runs", {
-      ...path(listing),
-      body: { max_spend: maxSpend },
-    }),
-    "Could not start the design agent",
   );
 }
 

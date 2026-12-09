@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomListing, CustomQuestion } from "../../../api/customListings";
 import * as samplesApi from "../../../api/samples";
+import { fakeSamples } from "../../../test/samples";
 import type { Sample, SamplesPage } from "../../../api/samples";
 import { onPhone } from "../../../test/touch";
 import { SamplesPanel } from "./SamplesPanel";
@@ -45,7 +46,7 @@ const pageOf = (samples: Sample[]): SamplesPage => ({
 });
 
 function renderPanel(page: SamplesPage) {
-  vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
+  fakeSamples().listSamples.mockResolvedValue(page);
   render(<SamplesPanel listing="western-pet-tee" custom={CUSTOM} colours={["ivory"]} />);
 }
 

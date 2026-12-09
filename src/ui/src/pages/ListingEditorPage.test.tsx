@@ -6,7 +6,7 @@ import * as batchesApi from "../api/batches";
 import { fakeCalibrator } from "../test/calibrator";
 import { fakeApi } from "../test/api";
 import * as listingsApi from "../api/listings";
-import * as samplesApi from "../api/samples";
+import { fakeSamples } from "../test/samples";
 import { briefEvent, type FakeAiRuns, fakeAiRuns, stepEvent } from "../test/aiRuns";
 import type { DesignMap, Issue, ListingDetail } from "../types";
 import { ListingEditorPage } from "./ListingEditorPage";
@@ -678,7 +678,7 @@ describe("ListingEditorPage", () => {
     const AT = "2026-12-01T10:00:00Z";
 
     function withSamples(count: number) {
-      vi.spyOn(samplesApi, "listSamples").mockResolvedValue({
+      fakeSamples().listSamples.mockResolvedValue({
         max_spend: "5",
         run: null,
         thread: null,
