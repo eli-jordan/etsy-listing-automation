@@ -94,12 +94,11 @@ def _listing_view(
     *,
     plan: dict[str, Any] | None = None,
     fingerprint: str | None = None,
-    reviewed: bool = False,
     failure: str | None = None,
 ) -> dict[str, Any]:
     """One listing in a served run view: planned as ``plan``, or failed with ``failure``."""
     return {
-        "reviewed_plan": plan if reviewed else None,
+        "reviewed_plan": plan,
         "plan": plan,
         "fingerprint": fingerprint,
         "plan_failure": failure,
@@ -131,9 +130,7 @@ def run_answer(
     }
     for name in names:
         planned = _plan(name)
-        listings[name] = _listing_view(
-            plan=planned, fingerprint=f"fp-{name}", reviewed=scope != "listings"
-        )
+        listings[name] = _listing_view(plan=planned, fingerprint=f"fp-{name}")
     view = {
         "version": len(listings) + 3,
         "phase": "ready",
@@ -141,7 +138,7 @@ def run_answer(
         "phase_times": {},
         "generated_at": "2026-11-24T10:00:01Z",
         "result_at": None,
-        "reviewed_listing_order": names if scope != "listings" else [],
+        "reviewed_listing_order": names,
         "listings": listings,
         "current_listing": None,
         "current_stage": None,

@@ -11,8 +11,9 @@ themselves blocked and only `render` actually does anything -- real local
 file I/O, no network, which is what makes this test run with no credentials
 and no Printify/Etsy sandbox.
 
-The loop: open a listing, Deploy changes, watch the plan resolve with
-previews, Apply, Back (which must never cancel an apply already under way),
+The loop: open a listing, Deploy changes (a review of that one listing, its drawer
+open), watch the plan resolve with previews, Apply, Back (which must never cancel an
+apply already under way),
 *View progress* reattaches from the editor, the run finishes, and the
 status pill reads what the server derives -- Deployed, not Live, since a
 first apply only ever leaves an Etsy draft (non-goal 1).
@@ -21,6 +22,7 @@ first apply only ever leaves an Etsy draft (non-goal 1).
 from __future__ import annotations
 
 import itertools
+import re
 import shutil
 from collections.abc import Iterator
 from pathlib import Path
@@ -87,29 +89,26 @@ def test_deploy_plan_preview_apply_back_reattach_and_pill(
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     page.get_by_role("button", name="Deploy changes →").click()
 
-    # -- Deploy view: a real plan against the (fake-backed) engine --
-    page.wait_for_url("**/listings/take-a-hike/deploy")
-    page.get_by_role("heading", name="Deploy").wait_for(state="visible")
+    # -- A deploy of one listing is its review, opened on that listing's drawer --
+    page.wait_for_url(re.compile(r"/listings/deploy/[^/?]+\?listing=take-a-hike$"))
+    page.get_by_role("heading", name="Deploy", exact=True).wait_for(state="visible")
+    drawer = page.get_by_role("dialog", name="take-a-hike")
+    drawer.wait_for(state="visible")
 
     # Every stage the plan touched shows up, whatever the fixture's missing
     # shop means for four of them -- the strip draws exactly what the plan
     # returned (decision 11), not a fixed five-stage assumption made here.
-    page.get_by_text("Render mockups").wait_for(state="visible")
-    page.get_by_text("Blocked").first.wait_for(state="visible")
+    drawer.get_by_text("Render mockups").first.wait_for(state="visible")
+    drawer.get_by_text("Blocked").first.wait_for(state="visible")
 
     # Previews fill in: the render stage needed one per colour (the fixture's
     # scenes start unrendered), and Apply stays enabled only once they have
     # (decision 6). Waiting for the button itself to become enabled is the
     # observable effect of "previews finished" -- the internal `previewing`
     # phase is not something a browser test reaches into.
-    apply_button = page.get_by_role("button", name="Apply")
+    apply_button = drawer.get_by_role("button", name="Apply 1 listing")
     apply_button.wait_for(state="visible")
-    for _ in range(200):
-        if apply_button.is_enabled():
-            break
-        page.wait_for_timeout(100)
-    else:
-        raise AssertionError("Apply never became enabled once previews finished")
+    _wait_until_enabled(page, apply_button)
 
     # -- Apply, then Back immediately: it must never cancel the apply -- it
     # only leaves (decision 8). Whether this lands before or after the apply
@@ -117,7 +116,7 @@ def test_deploy_plan_preview_apply_back_reattach_and_pill(
     # invariant checked below is the one decision 8 actually makes: the run
     # ends applied, never cancelled.
     apply_button.click()
-    page.get_by_role("button", name="← Back").click()
+    drawer.get_by_role("button", name="← Back to editor").click()
 
     page.wait_for_url("**/listings/take-a-hike")
     page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
@@ -132,11 +131,12 @@ def test_deploy_plan_preview_apply_back_reattach_and_pill(
     reattach.first.wait_for(state="visible")
     reattach.first.click()
 
-    page.wait_for_url("**/listings/take-a-hike/deploy")
+    page.wait_for_url(re.compile(r"/listings/deploy/[^/?]+\?listing=take-a-hike$"))
 
-    # -- The run finishes; the applied phase's own footer replaces Apply --
-    page.get_by_text("Deployed.").wait_for(state="visible", timeout=DEFAULT_TIMEOUT_MS)
-    page.get_by_role("button", name="← Back to editor").wait_for(state="visible")
+    # -- The run finishes; the applied result's own actions replace Apply --
+    drawer.get_by_text("Deployed.").wait_for(state="visible", timeout=DEFAULT_TIMEOUT_MS)
+    back = drawer.get_by_role("button", name="← Back to editor")
+    back.wait_for(state="visible")
 
     # `main` deliberately gives a just-finished apply 750 ms before marking
     # it seen, so an immediate first exit preserves View result. This is the
@@ -153,7 +153,7 @@ def test_deploy_plan_preview_apply_back_reattach_and_pill(
     # assumed by the page (decision 10) -- a first deploy reads Deployed,
     # never Live, since activating a listing is never this tool's to do
     # (non-goal 1).
-    page.get_by_role("button", name="← Back to editor").click()
+    back.click()
     page.wait_for_url("**/listings/take-a-hike")
     page.get_by_text("Deployed", exact=True).wait_for(state="visible")
 
@@ -223,7 +223,7 @@ def _wait_until_enabled(page, button) -> None:
         if button.is_enabled():
             return
         page.wait_for_timeout(100)
-    raise AssertionError("batch Apply never became enabled once previews finished")
+    raise AssertionError("Apply never became enabled once previews finished")
 
 
 def _open_drawer(page):
