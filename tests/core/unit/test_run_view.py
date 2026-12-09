@@ -14,6 +14,7 @@ from etsy_listings.core.application.deploy.events import (
     IdleOutcomeDTO,
     ListingFailedEvent,
     ListingPlannedEvent,
+    PhaseEvent,
     PlanDTO,
     PreviewRenderedEvent,
     ProgressEvent,
@@ -101,6 +102,11 @@ def _reviewed_apply(registry: RunRegistry, reviewed: Run) -> Run:
     return _create(registry, BatchApply("b1", ("alpha", "bravo"), expect, reviewed.id))
 
 
+def _phase_at(run: Run, phase: str) -> datetime:
+    """When ``run`` entered ``phase``, by its own phase event."""
+    return next(e.occurred_at for e in run.events if isinstance(e, PhaseEvent) and e.phase == phase)
+
+
 def _merged(run: Run) -> dict[str, Any]:
     """The view a page builds from the stream alone: each delta merged over the last."""
     view: dict[str, Any] = {"listings": {}}
@@ -135,9 +141,8 @@ def test_a_listing_plan_walks_to_ready_with_its_plan_and_previews() -> None:
     assert (listing.plan, listing.fingerprint) == (_plan("tee"), "fp-1")
     assert (listing.reviewed_plan, listing.checking_stage, listing.stale) == (None, None, False)
     assert listing.previews_rendered == ("lifestyle-02|moss",)
-    planned_at = run.events[-4].occurred_at  # type: ignore[union-attr]  # -- the planned phase
-    assert view.generated_at == planned_at
-    assert view.phase_times["ready"] == run.events[-1].occurred_at  # type: ignore[union-attr]  # -- a phase event
+    assert view.generated_at == _phase_at(run, "planned")
+    assert view.phase_times["ready"] == _phase_at(run, "ready")
     assert view.result_at is None
 
 
@@ -176,7 +181,7 @@ def test_a_reviewed_apply_overlays_its_progress_on_the_review() -> None:
     view = run.view
     alpha, bravo = view.listings["alpha"], view.listings["bravo"]
     assert (view.phase, view.apply_started) == ("failed", True)
-    assert view.result_at == run.events[-1].occurred_at  # type: ignore[union-attr]  # -- a phase event
+    assert view.result_at == _phase_at(run, "failed")
     assert view.generated_at == reviewed.view.generated_at
     assert view.reviewed_listing_order == ("alpha", "bravo")
     assert alpha.plan == alpha.reviewed_plan == _plan("alpha")
