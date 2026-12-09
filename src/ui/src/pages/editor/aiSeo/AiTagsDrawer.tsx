@@ -1,10 +1,11 @@
 import type { SeoRationaleEntry, SeoWarningEntry } from "../../../types";
 import { AiModeMark, AiSeoDisclosure, SuggestionHeading } from "./AiChoiceDrawer";
-import { canToggleTag, MAX_TAGS } from "./aiSeoTags";
+import { canToggleTag } from "./aiSeoTags";
 
 export function AiTagsDrawer({
   tags,
   selected,
+  maxTags,
   staleReason,
   rationale,
   warnings,
@@ -16,6 +17,8 @@ export function AiTagsDrawer({
 }: {
   tags: string[];
   selected: string[];
+  /** Etsy's tag limit: how many the best pool holds and how many can be picked. */
+  maxTags: number;
   staleReason: string | null;
   rationale: SeoRationaleEntry[];
   warnings: SeoWarningEntry[];
@@ -26,8 +29,8 @@ export function AiTagsDrawer({
   enter?: boolean;
 }) {
   const relevantRationale = rationale.filter((entry) => entry.used_in.includes("tags"));
-  const best13 = tags.slice(0, 13);
-  const more = tags.slice(13);
+  const best = tags.slice(0, maxTags);
+  const more = tags.slice(maxTags);
 
   return (
     <div
@@ -48,16 +51,28 @@ export function AiTagsDrawer({
               Close
             </button>
             <button onClick={onAcceptBest} type="button">
-              Accept best 13
+              {`Accept best ${maxTags}`}
             </button>
           </div>
         </div>
 
-        <TagPool label="Best 13" tags={best13} selected={selected} onToggle={onToggle} />
-        <TagPool label="More options" tags={more} selected={selected} onToggle={onToggle} />
+        <TagPool
+          label={`Best ${maxTags}`}
+          tags={best}
+          selected={selected}
+          maxTags={maxTags}
+          onToggle={onToggle}
+        />
+        <TagPool
+          label="More options"
+          tags={more}
+          selected={selected}
+          maxTags={maxTags}
+          onToggle={onToggle}
+        />
 
         <p className="m-0 mt-[7px] text-ink-55 text-[10px]">
-          {selected.length} of {MAX_TAGS} tags selected
+          {selected.length} of {maxTags} tags selected
         </p>
 
         <AiSeoDisclosure
@@ -74,11 +89,13 @@ function TagPool({
   label,
   tags,
   selected,
+  maxTags,
   onToggle,
 }: {
   label: string;
   tags: string[];
   selected: string[];
+  maxTags: number;
   onToggle: (tag: string) => void;
 }) {
   return (
@@ -87,7 +104,7 @@ function TagPool({
       <div className="seo-tag-pool">
         {tags.map((tag) => {
           const active = selected.includes(tag);
-          const disabled = !canToggleTag(selected, tag);
+          const disabled = !canToggleTag(selected, tag, maxTags);
           return (
             <button
               aria-disabled={disabled}

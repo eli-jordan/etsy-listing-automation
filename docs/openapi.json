@@ -5375,6 +5375,30 @@
         "title": "EtsyInventoryStagePlanDTO",
         "type": "object"
       },
+      "EtsyLimits": {
+        "description": "The Etsy limits the editor counts against, as validation and deploy enforce them.",
+        "properties": {
+          "question_text": {
+            "default": 256,
+            "description": "Characters in a text question's answer when the question sets no limit.",
+            "title": "Question Text",
+            "type": "integer"
+          },
+          "tags": {
+            "default": 13,
+            "title": "Tags",
+            "type": "integer"
+          },
+          "title": {
+            "default": 140,
+            "description": "Characters in a title.",
+            "title": "Title",
+            "type": "integer"
+          }
+        },
+        "title": "EtsyLimits",
+        "type": "object"
+      },
       "EtsyListingConfig": {
         "additionalProperties": false,
         "properties": {
@@ -7863,6 +7887,14 @@
             ],
             "title": "Lifecycle"
           },
+          "limits": {
+            "$ref": "#/components/schemas/EtsyLimits",
+            "default": {
+              "question_text": 256,
+              "tags": 13,
+              "title": 140
+            }
+          },
           "media": {
             "items": {
               "anyOf": [
@@ -8538,6 +8570,14 @@
             },
             "title": "Issues",
             "type": "array"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/EtsyLimits",
+            "default": {
+              "question_text": 256,
+              "tags": 13,
+              "title": 140
+            }
           },
           "media": {
             "items": {

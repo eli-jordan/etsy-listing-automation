@@ -535,6 +535,7 @@ export function ListingEditorShell(props: ShellProps) {
               <SamplesPanel
                 listing={detail.name}
                 custom={custom}
+                textLimit={detail.limits.question_text}
                 colours={detail.colors}
                 media={detail.media}
                 onSamples={onSamples}

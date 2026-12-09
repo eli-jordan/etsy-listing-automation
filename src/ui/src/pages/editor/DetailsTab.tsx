@@ -14,8 +14,6 @@ import { useIsPhone } from "../../phone/usePhone";
 
 const INLINE_BODY = { title: "Write inline body" };
 
-const MAX_TITLE_LENGTH = 140;
-const MAX_TAGS = 13;
 const CREATE_SECTION_VALUE = "create";
 
 /** Where `config/listing_validation.py` files every description issue
@@ -199,7 +197,7 @@ export function DetailsTab(props: Props) {
                   )}
                 </div>
                 <span className="field__count">
-                  {title.length} / {MAX_TITLE_LENGTH}
+                  {title.length} / {detail.limits.title}
                 </span>
               </div>
             </div>
@@ -245,6 +243,7 @@ export function DetailsTab(props: Props) {
                       enter={drawerMotion}
                       tags={aiSeo.proposal.proposal.tags}
                       selected={tags}
+                      maxTags={detail.limits.tags}
                       staleReason={aiSeo.staleReason}
                       rationale={aiSeo.proposal.proposal.rationale}
                       warnings={aiSeo.proposal.proposal.warnings}
@@ -256,7 +255,7 @@ export function DetailsTab(props: Props) {
                   )}
                 </div>
                 <span className="field__count">
-                  {tags.length} / {MAX_TAGS}
+                  {tags.length} / {detail.limits.tags}
                 </span>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { ETSY_LIMITS } from "../test/listings";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -37,6 +38,7 @@ function template(over: Partial<ListingTemplateDetail> = {}): ListingTemplateDet
     resolved_prices: [{ size: "S", amount: "349 NOK" }],
     garment_materials: ["cotton"],
     description_composed: "Cotton.",
+    limits: ETSY_LIMITS,
     ...over,
   };
 }

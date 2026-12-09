@@ -61,12 +61,15 @@ const POLL_MS = 2000;
 export function SamplesPanel({
   listing,
   custom,
+  textLimit,
   colours,
   media = [],
   onSamples,
 }: {
   listing: string;
   custom: CustomListing;
+  /** Etsy's limit for a text answer when its question sets none. */
+  textLimit: number;
   colours: string[];
   /** The listing's gallery, whose mockups each print a sample's proof. */
   media?: readonly MediaEntry[];
@@ -160,6 +163,7 @@ export function SamplesPanel({
       <SampleForm
         key={draft.id ?? "new"}
         questions={custom.questions}
+        textLimit={textLimit}
         initial={draft}
         photoUrl={
           editing && photo

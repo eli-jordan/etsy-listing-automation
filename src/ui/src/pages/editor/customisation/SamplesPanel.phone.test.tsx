@@ -46,7 +46,9 @@ const pageOf = (samples: Sample[]): SamplesPage => ({
 
 function renderPanel(page: SamplesPage) {
   vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
-  render(<SamplesPanel listing="western-pet-tee" custom={CUSTOM} colours={["ivory"]} />);
+  render(
+    <SamplesPanel listing="western-pet-tee" textLimit={256} custom={CUSTOM} colours={["ivory"]} />,
+  );
 }
 
 afterEach(() => {

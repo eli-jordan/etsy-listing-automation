@@ -9,6 +9,7 @@ describe("AiTagsDrawer", () => {
   it("labels the drawer and splits Best 13 from More options", () => {
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={[]}
         staleReason={null}
@@ -29,6 +30,7 @@ describe("AiTagsDrawer", () => {
   it("shows the current count out of 13", () => {
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={["tag-0", "tag-1"]}
         staleReason={null}
@@ -46,6 +48,7 @@ describe("AiTagsDrawer", () => {
   it("exposes aria-pressed for each tag's selected state", () => {
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={["tag-0"]}
         staleReason={null}
@@ -65,6 +68,7 @@ describe("AiTagsDrawer", () => {
     const onToggle = vi.fn();
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={[]}
         staleReason={null}
@@ -84,6 +88,7 @@ describe("AiTagsDrawer", () => {
     const thirteen = tags.slice(0, 13);
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={thirteen}
         staleReason={null}
@@ -104,6 +109,7 @@ describe("AiTagsDrawer", () => {
     const onAcceptBest = vi.fn();
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={[]}
         staleReason={null}
@@ -124,6 +130,7 @@ describe("AiTagsDrawer", () => {
     const onAcceptBest = vi.fn();
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={[]}
         staleReason="colours changed since"
@@ -152,6 +159,7 @@ describe("AiTagsDrawer", () => {
     const onClose = vi.fn();
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={[]}
         staleReason={null}
@@ -170,6 +178,7 @@ describe("AiTagsDrawer", () => {
   it("filters rationale to tag entries in its disclosure", () => {
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={[]}
         staleReason={null}
@@ -201,6 +210,7 @@ describe("AiTagsDrawer", () => {
   it("has a ref-able first tag choice for focus management", () => {
     render(
       <AiTagsDrawer
+        maxTags={13}
         tags={tags}
         selected={[]}
         staleReason={null}

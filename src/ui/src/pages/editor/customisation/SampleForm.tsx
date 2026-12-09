@@ -2,7 +2,7 @@ import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { CustomQuestion } from "../../../api/customListings";
 import type { SampleDraft } from "../../../api/samples";
-import { QuestionTypeIcon, TEXT_LIMIT } from "./QuestionsEditor";
+import { QuestionTypeIcon } from "./QuestionsEditor";
 import { errorMessage } from "../../../errors";
 import { DROP, ERROR, FIELD, HELP, HELP_TEXT, OVER } from "./ui";
 
@@ -13,6 +13,7 @@ import { DROP, ERROR, FIELD, HELP, HELP_TEXT, OVER } from "./ui";
  */
 export function SampleForm({
   questions,
+  textLimit,
   initial,
   photoUrl,
   onSave,
@@ -20,6 +21,8 @@ export function SampleForm({
   inSheet = false,
 }: {
   questions: CustomQuestion[];
+  /** Etsy's limit for a text answer when its question sets none. */
+  textLimit: number;
   initial: SampleDraft;
   photoUrl: string | null;
   onSave: (draft: SampleDraft) => Promise<void>;
@@ -89,6 +92,7 @@ export function SampleForm({
           </label>
           <AnswerField
             question={q}
+            textLimit={textLimit}
             draft={draft}
             preview={preview}
             onAnswer={answer}
@@ -125,12 +129,14 @@ export function SampleForm({
 
 function AnswerField({
   question: q,
+  textLimit,
   draft,
   preview,
   onAnswer,
   onPhoto,
 }: {
   question: CustomQuestion;
+  textLimit: number;
   draft: SampleDraft;
   preview: string | null;
   onAnswer: (id: string, value: string) => void;
@@ -144,7 +150,7 @@ function AnswerField({
       <input
         id={id}
         className="input"
-        maxLength={q.max_length ?? TEXT_LIMIT}
+        maxLength={q.max_length ?? textLimit}
         value={draft.answers[q.id] ?? ""}
         placeholder={q.required ? "" : "Leave blank to test no answer"}
         onChange={(e) => onAnswer(q.id, e.target.value)}

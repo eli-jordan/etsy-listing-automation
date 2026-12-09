@@ -6203,6 +6203,29 @@ export interface components {
        */
       stage: "etsy_inventory";
     };
+    /**
+     * EtsyLimits
+     * @description The Etsy limits the editor counts against, as validation and deploy enforce them.
+     */
+    EtsyLimits: {
+      /**
+       * Question Text
+       * @description Characters in a text question's answer when the question sets no limit.
+       * @default 256
+       */
+      question_text: number;
+      /**
+       * Tags
+       * @default 13
+       */
+      tags: number;
+      /**
+       * Title
+       * @description Characters in a title.
+       * @default 140
+       */
+      title: number;
+    };
     /** EtsyListingConfig */
     EtsyListingConfig: {
       /**
@@ -7218,6 +7241,14 @@ export interface components {
       kind_locked: boolean;
       /** Lifecycle */
       lifecycle?: ("retired" | "deleted" | "renew") | null;
+      /**
+       * @default {
+       *       "question_text": 256,
+       *       "tags": 13,
+       *       "title": 140
+       *     }
+       */
+      limits: components["schemas"]["EtsyLimits"];
       /** Media */
       media: (components["schemas"]["TemplateMediaEntry"] | string)[];
       /**
@@ -7510,6 +7541,14 @@ export interface components {
       garment_profile: string;
       /** Issues */
       issues: components["schemas"]["Issue"][];
+      /**
+       * @default {
+       *       "question_text": 256,
+       *       "tags": 13,
+       *       "title": 140
+       *     }
+       */
+      limits: components["schemas"]["EtsyLimits"];
       /** Media */
       media: (components["schemas"]["TemplateMediaEntry"] | string)[];
       /** Modified At */

@@ -1,5 +1,8 @@
-export const MAX_TAGS = 13;
-
-export function canToggleTag(currentTags: readonly string[], tag: string): boolean {
-  return currentTags.includes(tag) || currentTags.length < MAX_TAGS;
+/** Whether `tag` can be picked or dropped with `currentTags` chosen of at most `maxTags`. */
+export function canToggleTag(
+  currentTags: readonly string[],
+  tag: string,
+  maxTags: number,
+): boolean {
+  return currentTags.includes(tag) || currentTags.length < maxTags;
 }

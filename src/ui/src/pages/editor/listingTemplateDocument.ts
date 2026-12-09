@@ -16,6 +16,7 @@ export function templateAsListing(template: ListingTemplateDetail): ListingDetai
   return {
     name: template.name,
     modified_at: template.modified_at,
+    limits: template.limits,
     garment_profile: template.garment_profile,
     colors: template.colors,
     prices: template.prices,

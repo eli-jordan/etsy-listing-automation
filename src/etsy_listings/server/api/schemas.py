@@ -40,10 +40,10 @@ from etsy_listings.core.config.custom_designs import (
     CustomDesignsSettings,
     DesignBudgetSettings,
 )
-from etsy_listings.core.config.custom_listing import ListingKind
+from etsy_listings.core.config.custom_listing import TEXT_LIMIT, ListingKind
 from etsy_listings.core.config.defaults import EtsyListingDefaults, EtsyReturnPolicyDefaults
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
-from etsy_listings.core.config.listing import Listing
+from etsy_listings.core.config.listing import MAX_TAGS, MAX_TITLE_LENGTH, Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
 from etsy_listings.core.config.media import MediaEntry, MediaKind
 from etsy_listings.core.config.notifications import NotificationsSettings
@@ -264,6 +264,18 @@ def always_sent_dict() -> Any:
     return Field(default_factory=dict, json_schema_extra={"default": {}})
 
 
+class EtsyLimits(ApiModel):
+    """The Etsy limits the editor counts against, as validation and deploy enforce them."""
+
+    model_config = ConfigDict(use_attribute_docstrings=True, frozen=True)
+
+    title: int = MAX_TITLE_LENGTH
+    """Characters in a title."""
+    tags: int = MAX_TAGS
+    question_text: int = TEXT_LIMIT
+    """Characters in a text question's answer when the question sets no limit."""
+
+
 class EditorTabFields(ApiModel):
     """What the listing editor's tabs read, computed the same way for a
     listing and a listing template, whose editor mounts those tabs unchanged."""
@@ -276,6 +288,7 @@ class EditorTabFields(ApiModel):
     garment_brand: str | None = None
     garment_model: str | None = None
     description_composed: str = ""
+    limits: EtsyLimits = EtsyLimits()
 
 
 class ListingDetail(EditorTabFields, Listing):

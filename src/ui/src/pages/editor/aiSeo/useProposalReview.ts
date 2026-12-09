@@ -187,8 +187,9 @@ export function useProposalReview(
     [resolve],
   );
   const toggleTag = useCallback((tag: string) => {
-    const tags = editor.current.detail.etsy.tags;
-    if (!canToggleTag(tags, tag)) return;
+    const { etsy, limits } = editor.current.detail;
+    const tags = etsy.tags;
+    if (!canToggleTag(tags, tag, limits.tags)) return;
     editor.current.onUpdate({
       etsy: { tags: tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag] },
     });
@@ -197,7 +198,8 @@ export function useProposalReview(
   const acceptBestTags = useCallback(() => {
     const record = session.current?.record;
     if (record === null || record === undefined) return;
-    editor.current.onUpdate({ etsy: { tags: record.proposal.tags.slice(0, 13) } });
+    const best = record.proposal.tags.slice(0, editor.current.detail.limits.tags);
+    editor.current.onUpdate({ etsy: { tags: best } });
     editor.current.onFlush();
     resolve("tags", "accepted");
   }, [resolve]);

@@ -83,6 +83,7 @@ export function CustomisationTab({
         <Row title="Buyer questions" help="What the buyer fills in on Etsy.">
           <QuestionsEditor
             questions={custom.questions}
+            textLimit={detail.limits.question_text}
             onChange={(questions) => commit({ questions })}
           />
         </Row>

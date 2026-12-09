@@ -120,6 +120,7 @@ function renderPanel(
   const view = render(
     <SamplesPanel
       listing="western-pet-tee"
+      textLimit={256}
       custom={custom(questions)}
       colours={colours}
       {...(media === undefined ? {} : { media })}
@@ -129,7 +130,12 @@ function renderPanel(
     ...view,
     rerenderWith: (next: CustomQuestion[]) =>
       view.rerender(
-        <SamplesPanel listing="western-pet-tee" custom={custom(next)} colours={["ivory"]} />,
+        <SamplesPanel
+          listing="western-pet-tee"
+          textLimit={256}
+          custom={custom(next)}
+          colours={["ivory"]}
+        />,
       ),
   };
 }

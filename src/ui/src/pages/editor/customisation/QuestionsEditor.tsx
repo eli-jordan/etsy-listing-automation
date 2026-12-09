@@ -31,7 +31,6 @@ export function QuestionTypeIcon({ type }: { type: QuestionType }) {
 /** An id no question has had: samples keep their answers by question id, so a deleted
  * question's id given to a new one would hand it the old answers. */
 /** A text answer's limit when the question sets none: deploy sends Etsy this one. */
-export const TEXT_LIMIT = 256;
 
 function freeId(questions: CustomQuestion[]): string {
   const taken = new Set(questions.map((q) => q.id));
@@ -43,9 +42,12 @@ function freeId(questions: CustomQuestion[]): string {
 /** The buyer's Etsy personalization questions, in order, with the add and edit form. */
 export function QuestionsEditor({
   questions,
+  textLimit,
   onChange,
 }: {
   questions: CustomQuestion[];
+  /** Etsy's limit for a text answer when its question sets none. */
+  textLimit: number;
   onChange: (next: CustomQuestion[]) => void;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
@@ -66,6 +68,7 @@ export function QuestionsEditor({
     <QuestionForm
       question={question}
       others={others(question.id)}
+      textLimit={textLimit}
       onSave={save}
       onCancel={() => setEditing(null)}
     />
@@ -152,12 +155,14 @@ const PLACEHOLDER: Record<QuestionType, string> = {
 function QuestionForm({
   question,
   others,
+  textLimit,
   onSave,
   onCancel,
 }: {
   question: CustomQuestion;
   /** The listing's other questions: one photo upload, and each variable filled once. */
   others: CustomQuestion[];
+  textLimit: number;
   onSave: (question: CustomQuestion) => void;
   onCancel: () => void;
 }) {
@@ -228,7 +233,7 @@ function QuestionForm({
             type="number"
             min={1}
             value={draft.max_length ?? ""}
-            placeholder={`${TEXT_LIMIT}, Etsy's default`}
+            placeholder={`${textLimit}, Etsy's default`}
             onChange={(e) => {
               const value = Number.parseInt(e.target.value, 10);
               set({ max_length: value > 0 ? value : null });

@@ -1,5 +1,8 @@
 import type { ListingDetail, ListingSummary } from "../types";
 
+/** The limits every editor payload carries (`schemas.py`'s `EtsyLimits`). */
+export const ETSY_LIMITS = { title: 140, tags: 13, question_text: 256 };
+
 type EtsyBlock = ListingDetail["etsy"];
 
 /** An empty Etsy block: no title, lead, tags, section or profiles. Scenarios
@@ -48,6 +51,7 @@ export function listingDetail(over: Partial<ListingDetail> = {}): ListingDetail 
     resolved_prices: [],
     gestures: [],
     description_composed: "",
+    limits: ETSY_LIMITS,
     ...over,
   };
 }
