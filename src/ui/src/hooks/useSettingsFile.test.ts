@@ -143,7 +143,7 @@ describe("useSettingsFile saves", () => {
     });
     // Only the refused leaf is held as refused; the signature was just not written.
     expect(queue().refusal("follow_ups")).toEqual({
-      value: { delivered: { after_days: 0 } },
+      patch: { follow_ups: { delivered: { after_days: 0 } } },
       attempt: 1,
     });
 
@@ -202,7 +202,7 @@ describe("useSettingsFile saves", () => {
     await expect(refused).resolves.toMatchObject({ kind: "refused" });
     expect(queue().status).toEqual({ kind: "error", message: "Not saved" });
     expect(queue().fieldErrors).toEqual({ renewal: "Input should be 'manual' or 'auto'" });
-    expect(queue().refusal("renewal")).toEqual({ value: "yearly", attempt: 1 });
+    expect(queue().refusal("renewal")).toEqual({ patch: { renewal: "yearly" }, attempt: 1 });
 
     save({ renewal: "auto" });
     await sent(2);
