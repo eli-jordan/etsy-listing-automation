@@ -374,7 +374,11 @@ def test_lookups_offer_the_shops_lists_with_the_preferred_provider_first(
     assert lookups.etsy.shipping_profiles == ("Printify express",)
     assert lookups.etsy.production_partners == ("Printify",)
     (policy,) = lookups.etsy.return_policies
-    assert policy.terms == {"accepts_returns": False, "accepts_exchanges": True, "within_days": 30}
+    assert policy.terms.model_dump() == {
+        "accepts_returns": False,
+        "accepts_exchanges": True,
+        "within_days": 30,
+    }
     assert policy.label == "exchanges within 30 days"
     assert lookups.printify.available
     assert lookups.printify.print_providers == ("Monster Digital", "SwiftPOD")

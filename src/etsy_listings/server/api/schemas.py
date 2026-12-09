@@ -39,6 +39,7 @@ from etsy_listings.core.config.custom_designs import (
     DesignBudgetSettings,
 )
 from etsy_listings.core.config.custom_listing import ListingKind
+from etsy_listings.core.config.defaults import EtsyListingDefaults, EtsyReturnPolicyDefaults
 from etsy_listings.core.config.follow_ups import FollowUpsSettings
 from etsy_listings.core.config.listing import Listing
 from etsy_listings.core.config.listing_template import ListingTemplate
@@ -987,27 +988,9 @@ class PreparationResyncResponse(ApiModel):
     resync: Literal[True] = True
 
 
-class ReturnPolicyTermsBody(ApiModel):
-    """``etsy.listing_defaults.return_policy``: a policy by its terms."""
-
-    accepts_returns: bool
-    accepts_exchanges: bool
-    within_days: int | None = None
-
-
 class CurrencyOption(ApiModel):
     code: str
     name: str
-
-
-class ShopListingDefaults(ApiModel):
-    who_made: str
-    when_made: str
-    is_supply: bool
-    production_partner: str | None
-    shipping_profile: str | None
-    return_policy: ReturnPolicyTermsBody | None
-    renewal: str
 
 
 class ShopSettingsResponse(ApiModel):
@@ -1016,7 +999,7 @@ class ShopSettingsResponse(ApiModel):
     currency: str
     supported_currencies: list[CurrencyOption]
     """Etsy Payments' currencies, in the order the page offers them."""
-    listing_defaults: ShopListingDefaults
+    listing_defaults: EtsyListingDefaults
     preferred_print_provider: str | None
 
 
@@ -1033,7 +1016,7 @@ class ShopChanges(ApiModel):
     is_supply: bool | None = None
     production_partner: str | None = None
     shipping_profile: str | None = None
-    return_policy: ReturnPolicyTermsBody | None = None
+    return_policy: EtsyReturnPolicyDefaults | None = None
     renewal: str | None = None
     preferred_print_provider: str | None = None
 
@@ -1190,52 +1173,6 @@ class TemplatePositionImpactResponse(ApiModel):
     templates_needing_inference: list[str]
     """Marigold templates whose preparation evidence would need model inference
     to cover the wider limits."""
-
-
-class ConnectionRowBody(ApiModel):
-    state: Literal["connected", "not_connected", "lookup_failed"]
-    shop_name: str | None
-    shop_id: int | None
-    commands: list[str]
-    """What to run in a terminal, in order, when ``not_connected``."""
-    problem: str | None
-    signed_in_user_id: int | None
-    sales_channel: str | None
-    shop_currency: str | None
-    """The live Etsy shop's own currency, when a lookup read it."""
-    sign_in_ends_at: datetime | None
-    """Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it."""
-    sign_in_ending_in_days: int | None
-    """Etsy only, within two weeks of that end: the days left, for the warning."""
-
-
-class ShopConnectionsResponse(ApiModel):
-    etsy: ConnectionRowBody
-    printify: ConnectionRowBody
-
-
-class ReturnPolicyChoiceBody(ApiModel):
-    terms: ReturnPolicyTermsBody
-    label: str
-
-
-class EtsyLookupsBody(ApiModel):
-    available: bool
-    problem: str | None
-    production_partners: list[str]
-    shipping_profiles: list[str]
-    return_policies: list[ReturnPolicyChoiceBody]
-
-
-class PrintifyLookupsBody(ApiModel):
-    available: bool
-    problem: str | None
-    print_providers: list[str]
-
-
-class ShopLookupsResponse(ApiModel):
-    etsy: EtsyLookupsBody
-    printify: PrintifyLookupsBody
 
 
 class BackupSetUpRequest(ApiModel):

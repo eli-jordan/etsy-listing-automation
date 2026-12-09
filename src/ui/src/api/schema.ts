@@ -5259,37 +5259,54 @@ export interface components {
        */
       title: string;
     };
-    /** ConnectionRowBody */
-    ConnectionRowBody: {
+    /** ConnectionRow */
+    ConnectionRow: {
       /**
        * Commands
-       * @description What to run in a terminal, in order, when ``not_connected``.
+       * @description What to run when ``not_connected``, in order. The page shows them;
+       *     it never runs them.
+       * @default []
        */
       commands: string[];
-      /** Problem */
+      /**
+       * Problem
+       * @description Why a lookup failed or disagreed.
+       */
       problem: string | null;
-      /** Sales Channel */
+      /**
+       * Sales Channel
+       * @description Printify only: where the shop publishes, as Printify reports it.
+       */
       sales_channel: string | null;
       /**
        * Shop Currency
-       * @description The live Etsy shop's own currency, when a lookup read it.
+       * @description Etsy only: the currency the live shop sells in, so the page can warn
+       *     when ``etsy.currency`` is changed away from it.
        */
       shop_currency: string | null;
       /** Shop Id */
       shop_id: number | null;
-      /** Shop Name */
+      /**
+       * Shop Name
+       * @description As configured; kept whatever a lookup says, so a service that is down
+       *     never makes a configured shop look absent.
+       */
       shop_name: string | null;
       /**
        * Sign In Ending In Days
-       * @description Etsy only, within two weeks of that end: the days left, for the warning.
+       * @description Etsy only, and only within ``RENEW_WARNING`` of the end: the days left, for the
+       *     Connected shops warning (interactions, *The Etsy sign-in warning*).
        */
       sign_in_ending_in_days: number | null;
       /**
        * Sign In Ends At
-       * @description Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it.
+       * @description Etsy only: when the stored sign-in (the refresh token) ends.
        */
       sign_in_ends_at: string | null;
-      /** Signed In User Id */
+      /**
+       * Signed In User Id
+       * @description Etsy only: whose consent the tokens carry.
+       */
       signed_in_user_id: number | null;
       /**
        * State
@@ -6215,6 +6232,43 @@ export interface components {
        */
       variation_images?: string | null;
     };
+    /** EtsyListingDefaults */
+    EtsyListingDefaults: {
+      /**
+       * Is Supply
+       * @default false
+       */
+      is_supply: boolean;
+      /**
+       * Production Partner
+       * @description By name; omit when the shop has exactly one, as most shops can.
+       */
+      production_partner: string | null;
+      /**
+       * Renewal
+       * @default manual
+       * @enum {string}
+       */
+      renewal: "manual" | "auto";
+      return_policy: components["schemas"]["EtsyReturnPolicyDefaults-Output"] | null;
+      /**
+       * Shipping Profile
+       * @description By name, not id -- resolved against the shop's shipping
+       *     profiles at plan time (`EtsyShopCatalog`), since a stale id would fail
+       *     the whole `updateListing` PATCH.
+       */
+      shipping_profile: string | null;
+      /**
+       * When Made
+       * @default made_to_order
+       */
+      when_made: string;
+      /**
+       * Who Made
+       * @default someone_else
+       */
+      who_made: string;
+    };
     /**
      * EtsyListingFacts
      * @description One side of the review, its section and shipping profile named rather than left as ids.
@@ -6266,17 +6320,26 @@ export interface components {
        */
       stage: "etsy_listing";
     };
-    /** EtsyLookupsBody */
-    EtsyLookupsBody: {
+    /** EtsyLookups */
+    EtsyLookups: {
       /** Available */
       available: boolean;
       /** Problem */
       problem: string | null;
-      /** Production Partners */
+      /**
+       * Production Partners
+       * @default []
+       */
       production_partners: string[];
-      /** Return Policies */
-      return_policies: components["schemas"]["ReturnPolicyChoiceBody"][];
-      /** Shipping Profiles */
+      /**
+       * Return Policies
+       * @default []
+       */
+      return_policies: components["schemas"]["ReturnPolicyChoice"][];
+      /**
+       * Shipping Profiles
+       * @default []
+       */
       shipping_profiles: string[];
     };
     /**
@@ -6356,6 +6419,32 @@ export interface components {
        * @enum {string}
        */
       stage: "etsy_properties";
+    };
+    /**
+     * EtsyReturnPolicyDefaults
+     * @description Etsy return policies have no title: `getShopReturnPolicies` is matched
+     *     on these three terms exactly.
+     */
+    "EtsyReturnPolicyDefaults-Input": {
+      /** Accepts Exchanges */
+      accepts_exchanges: boolean;
+      /** Accepts Returns */
+      accepts_returns: boolean;
+      /** Within Days */
+      within_days?: number | null;
+    };
+    /**
+     * EtsyReturnPolicyDefaults
+     * @description Etsy return policies have no title: `getShopReturnPolicies` is matched
+     *     on these three terms exactly.
+     */
+    "EtsyReturnPolicyDefaults-Output": {
+      /** Accepts Exchanges */
+      accepts_exchanges: boolean;
+      /** Accepts Returns */
+      accepts_returns: boolean;
+      /** Within Days */
+      within_days: number | null;
     };
     /**
      * EtsySectionSummary
@@ -9037,11 +9126,15 @@ export interface components {
       /** Problems */
       problems: string[];
     };
-    /** PrintifyLookupsBody */
-    PrintifyLookupsBody: {
+    /** PrintifyLookups */
+    PrintifyLookups: {
       /** Available */
       available: boolean;
-      /** Print Providers */
+      /**
+       * Print Providers
+       * @description Every provider by name, the saved preference first.
+       * @default []
+       */
       print_providers: string[];
       /** Problem */
       problem: string | null;
@@ -9654,23 +9747,15 @@ export interface components {
        */
       stage: "retract";
     };
-    /** ReturnPolicyChoiceBody */
-    ReturnPolicyChoiceBody: {
-      /** Label */
+    /** ReturnPolicyChoice */
+    ReturnPolicyChoice: {
+      /**
+       * Label
+       * @description ``ReturnPolicy.describe()``: Etsy gives a policy no title.
+       */
       label: string;
-      terms: components["schemas"]["ReturnPolicyTermsBody"];
-    };
-    /**
-     * ReturnPolicyTermsBody
-     * @description ``etsy.listing_defaults.return_policy``: a policy by its terms.
-     */
-    ReturnPolicyTermsBody: {
-      /** Accepts Exchanges */
-      accepts_exchanges: boolean;
-      /** Accepts Returns */
-      accepts_returns: boolean;
-      /** Within Days */
-      within_days?: number | null;
+      /** @description What ``etsy.listing_defaults.return_policy`` stores. */
+      terms: components["schemas"]["EtsyReturnPolicyDefaults-Output"];
     };
     /** ReviewedRequest */
     ReviewedRequest: {
@@ -10242,7 +10327,7 @@ export interface components {
       production_partner?: string | null;
       /** Renewal */
       renewal?: string | null;
-      return_policy?: components["schemas"]["ReturnPolicyTermsBody"] | null;
+      return_policy?: components["schemas"]["EtsyReturnPolicyDefaults-Input"] | null;
       /** Shipping Profile */
       shipping_profile?: string | null;
       /** When Made */
@@ -10250,31 +10335,15 @@ export interface components {
       /** Who Made */
       who_made?: string | null;
     };
-    /** ShopConnectionsResponse */
-    ShopConnectionsResponse: {
-      etsy: components["schemas"]["ConnectionRowBody"];
-      printify: components["schemas"]["ConnectionRowBody"];
+    /** ShopConnections */
+    ShopConnections: {
+      etsy: components["schemas"]["ConnectionRow"];
+      printify: components["schemas"]["ConnectionRow"];
     };
-    /** ShopListingDefaults */
-    ShopListingDefaults: {
-      /** Is Supply */
-      is_supply: boolean;
-      /** Production Partner */
-      production_partner: string | null;
-      /** Renewal */
-      renewal: string;
-      return_policy: components["schemas"]["ReturnPolicyTermsBody"] | null;
-      /** Shipping Profile */
-      shipping_profile: string | null;
-      /** When Made */
-      when_made: string;
-      /** Who Made */
-      who_made: string;
-    };
-    /** ShopLookupsResponse */
-    ShopLookupsResponse: {
-      etsy: components["schemas"]["EtsyLookupsBody"];
-      printify: components["schemas"]["PrintifyLookupsBody"];
+    /** ShopLookups */
+    ShopLookups: {
+      etsy: components["schemas"]["EtsyLookups"];
+      printify: components["schemas"]["PrintifyLookups"];
     };
     /** ShopPatchRequest */
     ShopPatchRequest: {
@@ -10304,7 +10373,7 @@ export interface components {
     ShopSettingsResponse: {
       /** Currency */
       currency: string;
-      listing_defaults: components["schemas"]["ShopListingDefaults"];
+      listing_defaults: components["schemas"]["EtsyListingDefaults"];
       /** Preferred Print Provider */
       preferred_print_provider: string | null;
       /**
@@ -11686,7 +11755,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ShopConnectionsResponse"];
+          "application/json": components["schemas"]["ShopConnections"];
         };
       };
     };
@@ -11706,7 +11775,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["ShopLookupsResponse"];
+          "application/json": components["schemas"]["ShopLookups"];
         };
       };
     };
