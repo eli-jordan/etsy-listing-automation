@@ -48,14 +48,6 @@
     padding: 0 var(--space-3) 8px calc(var(--space-3) + 44px + var(--space-3));
   }
 
-  .m-row__orders .cls-orders {
-    min-height: 36px;
-    padding-inline: 0;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--color-accent-700);
-  }
-
   .m-row__main {
     flex: 1;
     min-width: 0;

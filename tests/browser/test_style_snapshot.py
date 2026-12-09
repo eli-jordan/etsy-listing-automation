@@ -1,0 +1,330 @@
+"""Every element's computed style on every route, for proving a stylesheet rewrite moves nothing.
+
+Opt-in (``capture``): ``STYLE_SNAPSHOT_DIR=<dir> uv run pytest -m capture
+tests/browser/test_style_snapshot.py`` writes one JSON file per screen state, and
+``scripts/style_diff.py <before> <after>`` lists every element whose computed style,
+or whose ``::before``/``::after``, differs. Elements are keyed by their position in the
+DOM, not their classes, so a class rename that keeps the look reads as no change.
+``STYLE_SNAPSHOT_ONLY=admin*,dashboard`` limits the run to the screens whose names match.
+"""
+
+from __future__ import annotations
+
+import fnmatch
+import itertools
+import json
+import os
+import re
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, tzinfo
+from pathlib import Path
+from typing import Any
+
+import pytest
+from playwright.sync_api import BrowserContext, BrowserType, Page, Route
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+from etsy_listings.core.ai.proposals import ProposalStore
+from etsy_listings.core.application.ai.coordinator import AiCoordinator
+from etsy_listings.core.application.batch_staging import stage_upload
+from etsy_listings.core.application.batch_workflow import confirm_batch
+from etsy_listings.core.batches import BatchRecords, BatchStore, StagingStore
+from etsy_listings.core.workspace.workspace import Workspace
+
+from tests.support import orders
+from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
+from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png, uploads
+from tests.support.clients import FakeClients
+from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT
+
+pytestmark = pytest.mark.capture
+
+NOW = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
+SCRIPT = (Path(__file__).parent / "style_snapshot.js").read_text(encoding="utf-8")
+
+Action = Callable[[Page], None]
+
+
+@dataclass(frozen=True)
+class Screen:
+    """A route, and the states reached from it, each snapshotted after its action."""
+
+    name: str
+    path: str
+    states: dict[str, Action] = field(default_factory=dict)
+    init: str = ""
+    """A script run before the page's own, in a page of its own."""
+    ready: str = ""
+    """A selector to wait for first, for a part that shows up after the screen goes quiet."""
+
+
+# The Home Screen app, where the Dashboard offers notifications and Admin can turn them on.
+HOME_SCREEN = "Object.defineProperty(navigator, 'standalone', { get: () => true });"
+# A headless browser denies notifications outright; the app could still ask on an iPhone.
+ASKABLE = "Object.defineProperty(Notification, 'permission', { get: () => 'default' });"
+
+
+def _click(role: str, name: str, *, exact: bool = True) -> Action:
+    return lambda page: page.get_by_role(role, name=name, exact=exact).first.click()
+
+
+def _press(selector: str) -> Action:
+    return lambda page: page.locator(selector).first.click()
+
+
+def _hover(selector: str) -> Action:
+    return lambda page: page.locator(selector).first.hover()
+
+
+def _focus_by_tab(presses: int) -> Action:
+    def act(page: Page) -> None:
+        page.locator("body").click(position={"x": 1, "y": 1})
+        for _ in range(presses):
+            page.keyboard.press("Tab")
+
+    return act
+
+
+def _editor_tab(label: str) -> Action:
+    """``label`` is matched loosely: a phone shortens "Buyer messages" to "Messages"."""
+    return lambda page: page.locator(".tabs .seg-opt", has_text=label).first.click()
+
+
+@dataclass
+class Seeded:
+    staging: str = ""
+    batch: str = ""
+
+
+SEEDED = Seeded()
+
+
+def _screens() -> list[Screen]:
+    return [
+        Screen("dashboard", "/", {"hover-nav": _hover("nav a"), "focus": _focus_by_tab(3)}),
+        Screen(
+            "dashboard-home-screen",
+            "/",
+            init=HOME_SCREEN + ASKABLE,
+            ready='section[aria-label="Notifications"]',
+        ),
+        Screen(
+            "admin-notifications-home-screen",
+            "/admin?section=notifications",
+            init=HOME_SCREEN + ASKABLE,
+            ready="text=Off on this iPhone",
+        ),
+        Screen(
+            "admin-notifications-blocked",
+            "/admin?section=notifications",
+            init=HOME_SCREEN,
+            ready="text=Check again",
+        ),
+        Screen(
+            "listings",
+            "/listings",
+            {
+                "hover-row": _hover("table.listings tbody tr"),
+                "hover-button": _hover(".btn-primary"),
+                "row-sheet": _click("button", "More actions for", exact=False),
+            },
+        ),
+        Screen(
+            "editor",
+            "/listings/take-a-hike",
+            {
+                "pricing": _editor_tab("Pricing"),
+                "images": _editor_tab("Images"),
+                "details": _editor_tab("Details"),
+                "customisation": _editor_tab("Customisation"),
+                "messages": _editor_tab("messages"),
+                "more": _click("button", "More actions"),
+                "saved": _press(".save-chip__trigger"),
+            },
+        ),
+        Screen("editor-new", "/listings/new"),
+        Screen("listing-templates", "/listing-templates"),
+        Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
+        Screen("listing-template-new", "/listing-templates/new"),
+        Screen("orders", "/orders", {"messages": _click("tab", "Messages", exact=False)}),
+        Screen("order-pick", f"/orders/{orders.PICK}"),
+        Screen("order-revision", f"/orders/{orders.REVISION}"),
+        Screen("order-blocked", f"/orders/{orders.BLOCKED}"),
+        Screen("order-printify", f"/orders/{orders.PRINTIFY}"),
+        Screen("order-proof-sent", f"/orders/{orders.PROOF_SENT}"),
+        Screen("order-regular", f"/orders/{orders.REGULAR_ORDER}"),
+        Screen(
+            "batches",
+            "/batches",
+            {
+                "hover-row": _hover("table.listings tbody tr"),
+                "row-sheet": _click("button", "More actions for", exact=False),
+            },
+        ),
+        Screen("batch-new", "/batches/new"),
+        Screen("batch-staging", f"/batches/staging/{SEEDED.staging}"),
+        Screen("batch", f"/batches/{SEEDED.batch}"),
+        Screen("batch-add", f"/batches/{SEEDED.batch}/add"),
+        Screen(
+            "admin",
+            "/admin",
+            {
+                "currency-dialog": _click("button", "Change currency…"),
+                "info": _click("button", "About", exact=False),
+            },
+        ),
+        *(
+            Screen(f"admin-{section}", f"/admin?section={section}")
+            for section in ("defaults", "notifications", "ai", "rendering", "custom", "backup")
+        ),
+        Screen(
+            "calibrator",
+            "/templates",
+            {"template-sheet": _click("button", "Choose another", exact=False)},
+        ),
+        Screen("deploy", "/listings/take-a-hike/deploy"),
+    ]
+
+
+VIEWPORTS: dict[str, dict[str, Any]] = {
+    "desktop": {"viewport": {"width": 1280, "height": 900}},
+    "phone": PHONE_CONTEXT,
+    "landscape": PHONE_LANDSCAPE_CONTEXT,
+}
+
+
+class _FrozenClock(datetime):
+    @classmethod
+    def now(cls, tz: tzinfo | None = None) -> datetime:
+        return NOW.astimezone(tz)
+
+
+@pytest.fixture
+def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Custom and regular orders, a listing template, a batch and a staging session to show,
+    with the same ids every run: a batch shows its id, and a longer one moves the layout."""
+    ids = (uuid.UUID(int=(n << 96) | n) for n in itertools.count(1))
+    monkeypatch.setattr(uuid, "uuid4", lambda: next(ids))
+    # The orders are seeded hours before "now", and the timeline groups them by day.
+    monkeypatch.setattr(orders, "datetime", _FrozenClock)
+    seed_prompts(workspace_root)
+    orders.seed_custom_orders(workspace_root)
+    workspace = Workspace.discover(root_override=workspace_root)
+    orders.seed_regular_order(workspace, at=NOW)
+    a_listing_template(workspace)
+    records = BatchRecords(StagingStore(workspace), BatchStore(workspace))
+    market = seeded_market()
+    queue = AiCoordinator(
+        workspace,
+        proposals=ProposalStore(workspace),
+        batches=records.batches,
+        providers=lambda _workspace, _ai: [ChainProvider()],
+        market_client=lambda _workspace: market,
+    ).queue
+    first = stage_upload(
+        records.staging, LISTING_TEMPLATE, uploads(("cedar-trail.png", png(1))), now=NOW
+    )
+    SEEDED.batch = confirm_batch(workspace, records, first.id, queue=queue).id
+    SEEDED.staging = stage_upload(
+        records.staging,
+        LISTING_TEMPLATE,
+        uploads(("night-hike.png", png(2)), ("moss.png", png(3))),
+        now=NOW,
+    ).id
+    return workspace_root
+
+
+@pytest.fixture
+def app_options() -> dict[str, Any]:
+    provider = ChainProvider()
+    market = seeded_market()
+    return {
+        "seo_provider_factory": lambda _workspace, _ai: [provider],
+        "clients": FakeClients(etsy_market=market).factories(),
+    }
+
+
+def _settle(page: Page) -> None:
+    page.wait_for_load_state("load")
+    # The quiet spell starts now: an action's own changes may not have begun yet.
+    page.evaluate(
+        "() => { if (window.__styleSnapshot) window.__styleSnapshot.last = performance.now(); }"
+    )
+    try:
+        page.wait_for_function(
+            "() => {" + SCRIPT + "; return settled(); }", polling=200, timeout=30_000
+        )
+    except PlaywrightTimeoutError as timeout:
+        waiting = page.evaluate(
+            "() => [window.__styleSnapshot?.waiting, window.__styleSnapshot?.mutated]"
+        )
+        raise AssertionError(f"{page.url} never settled, waiting on {waiting}") from timeout
+
+
+def _snapshot(page: Page, destination: Path, name: str) -> None:
+    _settle(page)
+    styles = page.evaluate("() => {" + SCRIPT + "; return snapshot(); }")
+    styles["url"] = page.url.split("://", 1)[1].split("/", 1)[1]
+    (destination / f"{name}.json").write_text(json.dumps(styles, sort_keys=True), encoding="utf-8")
+
+
+def _chosen(screens: list[Screen]) -> list[Screen]:
+    patterns = [p for p in os.environ.get("STYLE_SNAPSHOT_ONLY", "").split(",") if p]
+    if not patterns:
+        return screens
+    return [s for s in screens if any(fnmatch.fnmatchcase(s.name, p) for p in patterns)]
+
+
+def test_capture_style_snapshot_every_screen(
+    browser_type: BrowserType, calibrator_server: str, tmp_path: Path
+) -> None:
+    destination = Path(os.environ.get("STYLE_SNAPSHOT_DIR", str(tmp_path / "styles")))
+    destination.mkdir(parents=True, exist_ok=True)
+    screens = _chosen(_screens())
+    for viewport, options in VIEWPORTS.items():
+        context = browser_type.new_context(**options)
+        context.set_default_timeout(10_000)
+        # The webfonts come from Google, which serves slightly different files from run to run.
+        context.route(re.compile(r"^https://fonts\.(googleapis|gstatic)\.com/"), _offline)
+        page = _page(context)
+        for screen in screens:
+            on = _page(context, screen.init) if screen.init else page
+            url = f"{calibrator_server}{screen.path}"
+            _snapshot_screen(on, url, screen, destination, f"{viewport}--{screen.name}")
+            if on is not page:
+                on.close()
+        context.close()
+
+
+def _snapshot_screen(page: Page, url: str, screen: Screen, destination: Path, name: str) -> None:
+    """The screen, then each of its states from a fresh load, as ``name`` and ``name--state``."""
+    page.goto(url)
+    if screen.ready:
+        page.locator(screen.ready).first.wait_for()
+    _snapshot(page, destination, name)
+    for state, action in screen.states.items():
+        page.goto(url)
+        _settle(page)
+        try:
+            action(page)
+        except Exception as exc:  # noqa: BLE001 -- a state this viewport lacks is recorded, not fatal
+            (destination / f"{name}--{state}.skipped").write_text(
+                str(exc).splitlines()[0], encoding="utf-8"
+            )
+            continue
+        _snapshot(page, destination, f"{name}--{state}")
+
+
+def _offline(route: Route) -> None:
+    route.abort()
+
+
+def _page(context: BrowserContext, init: str = "") -> Page:
+    page = context.new_page()
+    page.add_init_script(SCRIPT + "; countRequests();")
+    if init:
+        page.add_init_script(init)
+    page.clock.install(time=NOW)
+    return page

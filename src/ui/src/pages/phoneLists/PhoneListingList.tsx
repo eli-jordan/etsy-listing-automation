@@ -67,7 +67,7 @@ export function PhoneListingList({
               )}
               {count !== undefined && count.open > 0 && (
                 <div className="m-row__orders">
-                  <OrdersLink listing={row.name} count={count} />
+                  <OrdersLink listing={row.name} count={count} className="min-h-[36px] px-0" />
                 </div>
               )}
             </li>

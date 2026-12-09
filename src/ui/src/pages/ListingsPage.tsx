@@ -128,7 +128,7 @@ function ListingsTable({
               </span>
             </td>
             <td className="listings__actions">
-              <OrdersLink listing={row.name} count={orders.get(row.name)} />
+              <OrdersLink listing={row.name} count={orders.get(row.name)} className="font-body" />
               {(row.gestures ?? [])
                 .filter((gesture) => gesture !== "cancel")
                 .map((gesture) => (
