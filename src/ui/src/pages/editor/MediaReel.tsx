@@ -91,13 +91,17 @@ export function MediaReel({
           {reelHint(images, phone)}
         </span>
         {onAdd !== undefined && (
-          <button type="button" className="btn btn-primary reel__add" onClick={onAdd}>
+          <button
+            type="button"
+            className="btn btn-primary phone:ml-auto phone:min-h-[40px]"
+            onClick={onAdd}
+          >
             <PlusIcon weight="bold" aria-hidden="true" />
             Add media
           </button>
         )}
       </div>
-      <div className="reel__track">
+      <div className="reel__track phone:[&_.rtile]:w-[calc((100%-2*var(--space-2))/3)]">
         {media.map((entry, index) => {
           const over = dragIndex !== null && dragIndex !== index && dragOverIndex === index;
           return (
@@ -216,9 +220,13 @@ function ReelMoves({
   const stuck = earlier === null && later === null && first === null;
   useEscape(onDone);
   return (
-    <div className="reel-moves" role="group" aria-label={`Move ${label}`}>
-      <div className="reel-moves__head">
-        <span className="reel-moves__what">
+    <div
+      className="reel-moves sticky bottom-[calc(var(--phone-tabbar-h)+var(--space-2))] z-6 [box-shadow:var(--shadow-md)] flex flex-col gap-2 mt-3 py-2 px-3 rounded-md bg-neutral-100 border border-divider [&_.btn]:border [&_.btn]:border-divider [&_.btn]:[background:var(--color-surface)] [&_.btn]:font-body [&_.btn]:font-semibold [&_.btn]:text-text [&_.btn]:inline-flex [&_.btn]:items-center [&_.btn]:gap-[4px] [&_.btn]:justify-center [&_.btn]:min-w-[44px] [&_.btn]:min-h-[44px] [&_.btn]:px-[10px] [&_.btn]:text-md [&_.btn_svg]:size-[20px] phone-landscape:flex-row phone-landscape:flex-wrap phone-landscape:items-center"
+      role="group"
+      aria-label={`Move ${label}`}
+    >
+      <div className="flex items-center gap-1 phone-landscape:flex-[1_1_0] phone-landscape:min-w-0">
+        <span className="flex-[1_1_auto] min-w-0 text-md whitespace-nowrap overflow-hidden text-ellipsis">
           {`${video ? "Video" : "Image"} ${index + 1}: `}
           <strong>{label}</strong>
         </span>
@@ -233,22 +241,17 @@ function ReelMoves({
           </button>
         )}
         {onDone !== undefined && (
-          <button
-            type="button"
-            className="btn btn-ghost reel-moves__done"
-            aria-label="Done"
-            onClick={onDone}
-          >
+          <button type="button" className="btn btn-ghost" aria-label="Done" onClick={onDone}>
             <XIcon aria-hidden="true" />
           </button>
         )}
       </div>
       {video && stuck && (
-        <span className="reel-moves__why">
+        <span className="text-md text-ink-muted phone-landscape:order-1 phone-landscape:basis-full">
           Etsy shows a listing&rsquo;s video second, so it stays in that place
         </span>
       )}
-      <div className="reel-moves__buttons">
+      <div className="flex gap-1 phone-landscape:flex-none">
         <button
           type="button"
           className="btn btn-ghost"
@@ -277,7 +280,7 @@ function ReelMoves({
         </button>
         <button
           type="button"
-          className="btn btn-ghost reel-moves__remove"
+          className="btn btn-ghost ml-auto phone-landscape:ml-0"
           aria-label={`Remove ${label}`}
           onClick={() => onRemove(index)}
         >
@@ -366,7 +369,7 @@ function ReelTile({
       onDragEnd={onDragEnd}
     >
       <div
-        className="rtile__face"
+        className="rtile__face phone:w-full phone:h-auto phone:aspect-[1] phone:[&_img]:[-webkit-touch-callout:none] phone:[&_img]:select-none"
         // A click, not a hover: the pointer crosses the reel on its way below,
         // and each tile it passed would start another full render.
         onClick={onFocus}

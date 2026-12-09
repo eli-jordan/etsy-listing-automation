@@ -147,7 +147,7 @@ export function DetailsTab(props: Props) {
   }
 
   const fields = (
-    <div className="details-tab">
+    <div className="details-tab phone:[&_.field:has(>.field\_\_line)]:relative phone:[&_.field\_\_line]:block phone:[&_.field\_\_count]:absolute phone:[&_.field\_\_count]:top-0 phone:[&_.field\_\_count]:right-0 phone:[&_.field\_\_count]:mt-0 phone:[&_.field\_\_count]:text-sm">
       <fieldset className="seo-details-fieldset">
         <legend className="absolute size-[1px] overflow-hidden [clip-path:inset(50%)] whitespace-nowrap">
           Listing details
@@ -155,7 +155,7 @@ export function DetailsTab(props: Props) {
 
         {aiSeo !== null && (
           <>
-            <div className="seo-brief-row">
+            <div className="seo-brief-row phone:grid-cols-[minmax(0,1fr)] phone:gap-y-2 phone:[&>.seo-ai-mode-progress]:row-[4]">
               <div className="field">
                 <label htmlFor="details-brief">Brief</label>
                 <textarea
@@ -211,7 +211,10 @@ export function DetailsTab(props: Props) {
                 {tags.map((tag) => (
                   <span key={tag} className="chip">
                     {tag}
-                    <span className="chip__x" onClick={() => removeTag(tag)}>
+                    <span
+                      className="chip__x phone:relative phone:inline-flex phone:items-center phone:justify-center phone:min-w-[26px] phone:min-h-[26px] phone:my-[-6px] phone:mx-0 phone:text-base phone:after:absolute phone:after:inset-[-9px] phone:after:content-['']"
+                      onClick={() => removeTag(tag)}
+                    >
                       ×
                     </span>
                   </span>
@@ -336,7 +339,7 @@ export function DetailsTab(props: Props) {
           <button
             ref={previewButtonRef}
             type="button"
-            className="description-preview-control__link"
+            className="description-preview-control__link phone:min-h-[44px]"
             aria-expanded={previewOpen}
             aria-controls="details-description-preview"
             onClick={() => setPreviewOpen((open) => !open)}

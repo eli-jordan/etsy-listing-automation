@@ -125,7 +125,7 @@ export function PositionStage({ positioning, composite, title, source }: Props) 
     <svg
       ref={svg}
       {...(phone ? { "data-swipe-ignore": "" } : {})}
-      className="tp-stage block h-full w-auto max-w-full touch-none rounded-md"
+      className="tp-stage block h-full w-auto max-w-full touch-none rounded-md phone:[.adjust-screen_.preview-stage--large>&]:absolute phone:[.adjust-screen_.preview-stage--large>&]:top-2 phone:[.adjust-screen_.preview-stage--large>&]:left-2 phone:[.adjust-screen_.preview-stage--large>&]:w-[calc(100%-2*var(--space-2))] phone:[.adjust-screen_.preview-stage--large>&]:h-[calc(100%-2*var(--space-2))] phone:[.adjust-screen_.preview-stage--large>&]:max-w-none"
       viewBox={`0 0 ${size.w} ${size.h}`}
       onPointerMove={(event) => positioning.move(photoPoint(event))}
       onPointerUp={positioning.end}
