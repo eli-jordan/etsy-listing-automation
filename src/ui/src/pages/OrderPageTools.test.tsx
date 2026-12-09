@@ -1,16 +1,14 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
 import * as ordersApi from "../api/orders";
-import type { CustomOrderPage as Page, OrderRun, OrderStreamEvent } from "../api/orders";
-import type { EventStreamOptions } from "../api/sse";
+import type { CustomOrderPage as Page, OrderRun } from "../api/orders";
+import { fakeOrderPage, renderOrderPage } from "../test/orderPage";
 import { serveSettings } from "../test/settings";
 import { createLiveRenderer } from "./editor/positions/liveRenderer";
-import { NOW, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
+import { orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import type { TemplateSummary } from "../types";
-import { OrderPage } from "./OrderPage";
 
 // jsdom has no WebGL; the Mockup dialog's picker previews through it.
 vi.mock("./editor/positions/liveRenderer", () => ({ createLiveRenderer: vi.fn() }));
@@ -29,18 +27,7 @@ const T3_DOWN = {
   resume: "generating",
 } as NonNullable<Page["custom"]["order"]["blocked_reason"]>;
 
-let stream: EventStreamOptions<OrderStreamEvent> | null = null;
-
-function renderOrder(page: Page = orderPage()) {
-  vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
-  return render(
-    <MemoryRouter initialEntries={[`/orders/${page.custom.order.receipt}`]}>
-      <Routes>
-        <Route path="/orders/:receipt" element={<OrderPage />} />
-      </Routes>
-    </MemoryRouter>,
-  );
-}
+const stream = fakeOrderPage();
 
 function run(over: Partial<OrderRun> = {}): OrderRun {
   return {
@@ -111,32 +98,20 @@ function revision(over: Parameters<typeof orderPage>[0] = {}, tools: Tools = {})
 }
 
 async function openDesignEditor(page: Page = revision()) {
-  renderOrder(page);
+  renderOrderPage(page);
   await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
   return screen.getByRole("dialog", { name: "Design editor" });
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
-  vi.spyOn(ordersApi, "getOrder");
-  vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
-    stream = options;
-    return { close: vi.fn() };
-  });
   vi.mocked(createLiveRenderer).mockReturnValue(null);
   vi.spyOn(calibrator, "listTemplates").mockResolvedValue(TEMPLATES);
   serveSettings();
 });
 
-afterEach(() => {
-  stream = null;
-  vi.useRealTimers();
-  vi.restoreAllMocks();
-});
-
 describe("the Edit pills", () => {
   it("open the Design editor and the Mockup dialogs, which Done closes", async () => {
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
     const editor = screen.getByRole("dialog", { name: "Design editor" });
@@ -151,7 +126,7 @@ describe("the Edit pills", () => {
   });
 
   it("moves focus into the dialog it opens", async () => {
-    renderOrder();
+    renderOrderPage();
 
     await userEvent.click(await screen.findByRole("button", { name: "Edit design" }));
 
@@ -160,7 +135,7 @@ describe("the Edit pills", () => {
   });
 
   it("are hidden once the server says the design is settled", async () => {
-    renderOrder(
+    renderOrderPage(
       orderPage(
         { status: "on_hold_in_printify" },
         { presentation: presentation({ tools: { edit_pills: false } }) },
@@ -178,7 +153,7 @@ describe("the Next card's tools", () => {
     ["Refine design", "Design editor"],
     ["Adjust mockup", "Mockup"],
   ])("%s opens the %s", async (tool, dialog) => {
-    renderOrder();
+    renderOrderPage();
 
     const card = await screen.findByRole("region", { name: "Next step" });
     await userEvent.click(within(card).getByRole("button", { name: tool }));
@@ -192,7 +167,7 @@ describe("the Next card's tools", () => {
       { presentation: presentation({ tools: { can_edit: false } }) },
     );
     page.custom.presentation.next.secondary = [{ label: "Generate anyway", tool: "design" }];
-    renderOrder(page);
+    renderOrderPage(page);
 
     await userEvent.click(await screen.findByRole("button", { name: "Generate anyway" }));
 
@@ -291,7 +266,7 @@ describe("the Design editor", () => {
     ];
     vi.mocked(ordersApi.getOrder).mockResolvedValue(stepped);
     act(() =>
-      stream?.onEvent({ ...orderEvent("app", { run: `${RECEIPT}-3`, step: "x" }), seq: 3 }),
+      stream.current?.onEvent({ ...orderEvent("app", { run: `${RECEIPT}-3`, step: "x" }), seq: 3 }),
     );
     expect(await within(editor).findByText("Editing with Nano Banana 2.1")).toBeInTheDocument();
 
@@ -304,7 +279,7 @@ describe("the Design editor", () => {
     });
     done.custom.runs = [run({ state: "finished", versions: ["v3"] })];
     vi.mocked(ordersApi.getOrder).mockResolvedValue(done);
-    act(() => stream?.onEvent({ ...orderEvent("status", {}), seq: 4 }));
+    act(() => stream.current?.onEvent({ ...orderEvent("status", {}), seq: 4 }));
 
     await waitFor(() =>
       expect(within(editor).queryByRole("status", { name: "Design agent working" })).toBeNull(),
@@ -379,7 +354,7 @@ describe("the Design editor", () => {
       },
     );
     vi.mocked(ordersApi.getOrder).mockResolvedValue(approved);
-    act(() => stream?.onEvent({ ...orderEvent("status", {}), seq: 3 }));
+    act(() => stream.current?.onEvent({ ...orderEvent("status", {}), seq: 3 }));
 
     expect(
       await within(editor).findByText(
@@ -424,7 +399,7 @@ const TEMPLATES = [
 
 describe("the Mockup dialog", () => {
   async function openMockup(page: Page = orderPage()) {
-    renderOrder(page);
+    renderOrderPage(page);
     await userEvent.click(await screen.findByRole("button", { name: "Edit mockup" }));
     const dialog = screen.getByRole("dialog", { name: "Mockup" });
     await within(dialog).findByText("porch", { selector: ".loc-tmpl__name" });
@@ -493,7 +468,7 @@ describe("the Mockup dialog", () => {
       { status: "blocked", blocked_reason: T3_DOWN },
       { presentation: presentation({ tools: { mockup_lock: reason } }) },
     );
-    renderOrder(page);
+    renderOrderPage(page);
     await screen.findByRole("region", { name: "Design" });
     await userEvent.click(screen.getByRole("button", { name: "Edit mockup" }));
 
@@ -521,7 +496,7 @@ describe("Not right?", () => {
     const reclassify = vi
       .spyOn(ordersApi, "reclassifyMessage")
       .mockResolvedValue({ kind: "done", page: rerun });
-    renderOrder(page);
+    renderOrderPage(page);
     const message = (await screen.findByText("Can her eyes be greener like the photo?")).closest(
       "li",
     );
@@ -543,7 +518,7 @@ describe("Not right?", () => {
 
   it("can be cancelled before it changes anything", async () => {
     const reclassify = vi.spyOn(ordersApi, "reclassifyMessage");
-    renderOrder(revision());
+    renderOrderPage(revision());
     const message = (await screen.findByText("Can her eyes be greener like the photo?")).closest(
       "li",
     );
@@ -563,7 +538,7 @@ describe("Not right?", () => {
   });
 
   it("is only on a classified buyer message", async () => {
-    renderOrder(revision());
+    renderOrderPage(revision());
 
     await screen.findByText("Just ordered! That's Pepper.");
     expect(screen.getAllByRole("button", { name: "Not right?" })).toHaveLength(1);
