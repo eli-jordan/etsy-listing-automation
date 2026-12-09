@@ -31,8 +31,9 @@ const HOUR = 3_600_000;
 const PASSPHRASE = ["correct", "horse", "battery"].join("-");
 const iso = hoursFromNow;
 
+const weights = { reviews: 100 };
 function workspace(backup?: WorkspaceSettings["backup"]): WorkspaceSettings {
-  return workspaceSettings({ ...(backup && { backup }) });
+  return workspaceSettings({ weights, default_weights: weights, ...(backup && { backup }) });
 }
 
 const SAVED_BLOCK = {

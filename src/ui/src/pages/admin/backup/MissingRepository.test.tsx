@@ -22,11 +22,17 @@ const HEALTHY: BackupStatus = backupsOn({
   destinations: [],
 });
 
+const weights = { reviews: 100 };
+
 let status: MockInstance<typeof backupApi.getBackupStatus>;
 
 beforeEach(() => {
   serveSettings(
-    workspaceSettings({ backup: { repository: REPO, destinations: [], interval_hours: 12 } }),
+    workspaceSettings({
+      weights,
+      default_weights: weights,
+      backup: { repository: REPO, destinations: [], interval_hours: 12 },
+    }),
   );
   status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(backupsMissing(true));
   vi.spyOn(backupApi, "getBackupHistory").mockResolvedValue([]);
