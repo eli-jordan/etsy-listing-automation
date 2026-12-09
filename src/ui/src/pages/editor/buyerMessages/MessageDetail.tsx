@@ -1,6 +1,4 @@
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { LockSimpleIcon } from "@phosphor-icons/react/dist/csr/LockSimple";
 import { UsersThreeIcon } from "@phosphor-icons/react/dist/csr/UsersThree";
 import { useRef, useState } from "react";
@@ -14,7 +12,8 @@ import { CommonCopyPicker } from "../CommonCopyPicker";
 import { insertAtCaret, isEdited, isShopDefault, pickerItems, WHEN } from "./model";
 import { MessageHead } from "./MessageParts";
 import { MessagePreview } from "./MessagePreview";
-import type { BuyerMessages, SaveState } from "./useBuyerMessages";
+import type { BuyerMessages } from "./useBuyerMessages";
+import { SaveState, type SaveStatus } from "../../../components/ui/SaveState";
 import {
   PANE,
   EDITOR,
@@ -37,7 +36,6 @@ const CHIP_BASE =
 const CHIP = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent)_55%,transparent)] text-accent-800 [background:color-mix(in_srgb,var(--color-accent)_8%,transparent)] hover:[background:color-mix(in_srgb,var(--color-accent)_18%,transparent)]`;
 const CHIP_QUESTION = `${CHIP_BASE} border-[color-mix(in_srgb,var(--color-accent-2)_70%,transparent)] text-accent-2-800 [background:var(--color-accent-2-100)] hover:[background:var(--color-accent-2-200)]`;
 const CHIPS_LABEL = "mr-[2px] text-[12.5px] font-semibold text-ink-60";
-const SAVE = "ml-auto inline-flex items-center gap-[5px] text-[12.5px] font-semibold";
 
 const OWN_TEXT = {
   title: "Written for this listing",
@@ -241,7 +239,7 @@ function EditorFoot({
   onUseDefault,
 }: {
   file: MessageFile | undefined;
-  save: SaveState;
+  save: SaveStatus;
   onUseDefault: () => void;
 }) {
   return (
@@ -256,45 +254,9 @@ function EditorFoot({
           </button>
         </>
       )}
-      <SaveTag state={save} />
+      <span className="ml-auto inline-flex min-w-0 flex-wrap items-center gap-2">
+        <SaveState status={save} />
+      </span>
     </div>
   );
-}
-
-function SaveTag({ state }: { state: SaveState }) {
-  switch (state.kind) {
-    case "saving":
-      return (
-        <span className={`${SAVE} whitespace-nowrap text-ink-60`} role="status">
-          <CircleNotchIcon
-            size={14}
-            className="animate-[bm-spin_0.9s_linear_infinite] motion-reduce:animate-none"
-          />{" "}
-          Saving…
-        </span>
-      );
-    case "saved":
-      return (
-        <span className={`${SAVE} whitespace-nowrap text-accent-2-700`} role="status">
-          <CheckCircleIcon size={14} /> Saved
-        </span>
-      );
-    case "unsaved":
-      return (
-        <span className={`${SAVE} whitespace-nowrap text-ink-60`} role="status">
-          Saves when you leave the text
-        </span>
-      );
-    case "error":
-      return (
-        <span
-          className={`${SAVE} whitespace-normal text-danger [overflow-wrap:anywhere]`}
-          role="alert"
-        >
-          {state.message}
-        </span>
-      );
-    default:
-      return <span role="status" />;
-  }
 }

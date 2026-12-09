@@ -1,21 +1,27 @@
 import { useMenuDismiss } from "../../hooks/useMenuDismiss";
+import { useNow } from "../../hooks/useNow";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useIsPhone } from "../../phone/usePhone";
 import { PhoneSheet } from "../../phone/PhoneSheet";
-import { SavedAgo } from "./SavedAgo";
+import { timeAgo } from "./timeAgo";
 
-export function SavedChip({
-  path,
-  savedAt,
-  subject,
-}: {
+/** "Saved 2 minutes ago", kept current. */
+export function SavedAgo({ savedAt }: { savedAt: number }) {
+  const now = useNow();
+  return <>Saved {timeAgo(savedAt, now)}</>;
+}
+
+/** The file a document saves to, and the kind of file the chip's card calls it. */
+export interface SavedFile {
   path: string;
-  savedAt: number;
   subject: "listing" | "listing-template";
-}) {
+}
+
+/** How long ago the document was saved, opening a card with the path it was saved to. */
+export function SavedChip({ path, savedAt, subject }: SavedFile & { savedAt: number }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);

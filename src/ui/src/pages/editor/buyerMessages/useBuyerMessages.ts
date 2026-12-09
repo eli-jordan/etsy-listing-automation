@@ -9,18 +9,13 @@ import {
   type MessageKind,
   saveMessageFile,
 } from "../../../api/listingMessages";
+import type { SaveStatus } from "../../../components/ui/SaveState";
 import type { ListingDetail } from "../../../types";
 import { EMPTY_CUSTOM } from "../perOrder";
 import { type Named, type Source, sourceOf, usedBy, withSource, without } from "./model";
 
-export type SaveState =
-  | { kind: "idle" }
-  | { kind: "unsaved" }
-  | { kind: "saving" }
-  | { kind: "saved" }
-  | { kind: "error"; message: string };
-
-const IDLE: SaveState = { kind: "idle" };
+const IDLE: SaveStatus = { kind: "idle" };
+const UNSAVED: SaveStatus = { kind: "pending", message: "Saves when you leave the text" };
 
 function byRef(files: MessageFile[]): Record<string, MessageFile> {
   return Object.fromEntries(files.map((file) => [file.ref, file]));
@@ -57,7 +52,7 @@ export function useBuyerMessages({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [files, setFiles] = useState<Record<string, MessageFile>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [save, setSave] = useState<SaveState>(IDLE);
+  const [save, setSave] = useState<SaveStatus>(IDLE);
 
   const reload = useCallback(
     () =>
@@ -124,7 +119,7 @@ export function useBuyerMessages({
         false,
       );
     else setDrafts((all) => ({ ...all, [s.ref]: text }));
-    setSave({ kind: "unsaved" });
+    setSave(UNSAVED);
   };
   const finishText = (kind: MessageKind, text = textOf(kind)) => {
     const s = source(kind);

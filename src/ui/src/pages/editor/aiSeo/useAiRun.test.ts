@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SaveState } from "../../../hooks/listingAutosave";
+import type { ListingSave } from "../../../hooks/listingAutosave";
 import {
   aiRunSummary,
   briefEvent,
@@ -60,11 +60,11 @@ function snapshot(): MarketSnapshot {
   };
 }
 
-const saved = (at: number): SaveState => ({ kind: "saved", savedAt: at });
+const saved = (at: number): ListingSave => ({ kind: "saved", savedAt: at });
 
 interface Props {
   detail: ListingDetail;
-  save?: SaveState;
+  save?: ListingSave;
 }
 
 function setup(initial: Partial<Props> = {}, handlers: AiRunHandlers = {}) {
@@ -418,7 +418,7 @@ describe("useAiRun auto chain", () => {
     const view = setup({ detail: detail({ brief: "", ...over }), save: saved(1) });
     act(() => view.result.current.arm());
     /** The editor now shows the empty-brief listing with `over`, at `save`. */
-    const show = (save: SaveState, next: Partial<ListingDetail> = {}) =>
+    const show = (save: ListingSave, next: Partial<ListingDetail> = {}) =>
       view.rerender({ detail: detail({ brief: "", ...next }), save });
     return Object.assign(view, { show });
   }

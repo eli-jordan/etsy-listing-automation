@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getListingProposal, resolveListingProposal } from "../../../api/seo";
-import type { SaveState } from "../../../hooks/listingAutosave";
+import type { ListingSave } from "../../../hooks/listingAutosave";
 import type {
   AiRunEvent,
   AiRunSummary,
@@ -38,7 +38,7 @@ export function useProposalReview(
   detail: ListingDetail,
   onUpdate: (patch: Record<string, unknown>) => void,
   onFlush: () => void,
-  save?: SaveState,
+  save?: ListingSave,
 ) {
   const session = useRef<ReviewSession | null>(null);
   const editor = useRef({ detail, onUpdate, onFlush });

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cancelAiRun, findAiRun, openAiRunStream, startAiRun } from "../../../api/aiRuns";
 import type { EventStreamHandle } from "../../../api/sse";
-import type { SaveState } from "../../../hooks/listingAutosave";
+import type { ListingSave } from "../../../hooks/listingAutosave";
 import { representative } from "../artwork";
 import type {
   AiRunEvent,
@@ -102,7 +102,7 @@ function applyEvent(view: View, event: AiRunEvent): View {
 
 export function useAiRun(
   detail: ListingDetail,
-  save: SaveState | undefined,
+  save: ListingSave | undefined,
   handlers: AiRunHandlers = {},
 ): AiRun {
   const [view, setView] = useState<View>(IDLE);
@@ -110,7 +110,7 @@ export function useAiRun(
   const stream = useRef<EventStreamHandle | null>(null);
   /** Answers and events for an older start or attach are dropped. */
   const generation = useRef(0);
-  const armed = useRef<{ baseline: SaveState | undefined } | null>(null);
+  const armed = useRef<{ baseline: ListingSave | undefined } | null>(null);
   const latest = useRef({ detail, save, handlers, runId: view.runId });
   useEffect(() => {
     latest.current = { detail, save, handlers, runId: view.runId };

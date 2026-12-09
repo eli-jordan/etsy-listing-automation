@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { ProviderBalances } from "../../api/providerBalances";
 import type { T3ProjectStatus } from "../../api/t3Project";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { timeAgo } from "../editor/timeAgo";
+import { timeAgo } from "../../components/ui/timeAgo";
 import {
   Card,
   Columns,

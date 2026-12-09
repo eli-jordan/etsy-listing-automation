@@ -1,13 +1,16 @@
 import { CheckCircleIcon } from "@phosphor-icons/react/dist/csr/CheckCircle";
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
+import { SavedAgo, SavedChip, type SavedFile } from "./SavedChip";
 
-/** Where a document's saves stand. `conflict`: the file changed on disk, so the page shows its
- * own reload notice and this shows nothing. */
+/** Where a document's saves stand. `pending`: an edit waits on the seller (a name, leaving the
+ * text). `saved` with `savedAt` says how long ago. `conflict`: the file changed on disk, so the
+ * page shows its own reload notice and this shows nothing. */
 export type SaveStatus =
   | { kind: "idle" }
+  | { kind: "pending"; message: string }
   | { kind: "saving" }
-  | { kind: "saved" }
+  | { kind: "saved"; savedAt?: number }
   | { kind: "error"; message: string }
   | { kind: "conflict"; message: string };
 
@@ -15,19 +18,38 @@ export type SaveStatus =
 const BASE = "adm-save inline-flex items-center gap-[5px] text-[12.5px] font-semibold";
 const QUIET = `${BASE} whitespace-nowrap text-ink-60`;
 
-/** The one save indicator: a spinner while saving, a tick once saved, and the failure with
- * Retry when `onRetry` is given. */
-export function SaveState({ status, onRetry }: { status: SaveStatus; onRetry?: () => void }) {
+/** The one save indicator: a spinner while saving, a tick (and how long ago) once saved, and
+ * the failure with Retry when `onRetry` is given. `file` makes the saved tick a chip naming
+ * the file it was written to. */
+export function SaveState({
+  status,
+  onRetry,
+  file,
+}: {
+  status: SaveStatus;
+  onRetry?: () => void;
+  file?: SavedFile;
+}) {
   if (status.kind === "saving")
     return (
       <span className={QUIET} role="status">
         <CircleNotchIcon size={14} className="adm-spin" /> Saving…
       </span>
     );
-  if (status.kind === "saved")
+  if (status.kind === "saved") {
+    const { savedAt } = status;
+    if (savedAt !== undefined && file) return <SavedChip {...file} savedAt={savedAt} />;
     return (
       <span className={`${BASE} whitespace-nowrap text-accent-2-700`} role="status">
-        <CheckCircleIcon size={14} /> Saved
+        <CheckCircleIcon size={14} />{" "}
+        {savedAt === undefined ? "Saved" : <SavedAgo savedAt={savedAt} />}
+      </span>
+    );
+  }
+  if (status.kind === "pending")
+    return (
+      <span className={`${BASE} text-ink-60`} role="status">
+        {status.message}
       </span>
     );
   if (status.kind !== "error") return <span role="status" />;
