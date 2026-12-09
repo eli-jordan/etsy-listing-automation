@@ -1,14 +1,11 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from "vitest";
 import * as backupApi from "../../../api/backup";
 import type { BackupStatus } from "../../../api/backup";
-import * as settingsApi from "../../../api/workspaceSettings";
-import { BackupStatusProvider } from "../../../shell/BackupStatusProvider";
 import { BACKUP_ICLOUD, BACKUP_REPOSITORY, backupsMissing, backupsOn } from "../../../test/backup";
-import { AdminPage } from "../AdminPage";
-import { CUSTOM_DESIGNS_FIELDS } from "../../../test/customDesigns";
+import { renderAdminPage } from "../../../test/admin";
+import { serveSettings, workspaceSettings } from "../../../test/settings";
 
 /* Workspace-backup plan, PR 8: the missing-repository banner's Create a new
    repository and Connect an existing repository (spec, *Missing
@@ -17,7 +14,6 @@ import { CUSTOM_DESIGNS_FIELDS } from "../../../test/customDesigns";
 const REPO = BACKUP_REPOSITORY;
 const CLOUD = BACKUP_ICLOUD;
 const PASSPHRASE = ["correct", "horse", "battery"].join("-");
-const weights = { reviews: 100 };
 
 const HEALTHY: BackupStatus = backupsOn({
   last_success: null,
@@ -29,19 +25,9 @@ const HEALTHY: BackupStatus = backupsOn({
 let status: MockInstance<typeof backupApi.getBackupStatus>;
 
 beforeEach(() => {
-  vi.spyOn(settingsApi, "getSettings").mockResolvedValue({
-    revision: "s1",
-    template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-    concurrency: 1,
-    providers: [{ name: "codex", enabled: true }],
-    weights,
-    default_weights: weights,
-    step_limit_minutes: 5,
-    run_limit_minutes: 20,
-    ...CUSTOM_DESIGNS_FIELDS,
-    backup: { repository: REPO, destinations: [], interval_hours: 12 },
-  });
-  vi.spyOn(settingsApi, "getModelCatalogs").mockResolvedValue({ cache_seconds: 1, providers: {} });
+  serveSettings(
+    workspaceSettings({ backup: { repository: REPO, destinations: [], interval_hours: 12 } }),
+  );
   status = vi.spyOn(backupApi, "getBackupStatus").mockResolvedValue(backupsMissing(true));
   vi.spyOn(backupApi, "getBackupHistory").mockResolvedValue([]);
 });
@@ -50,13 +36,7 @@ afterEach(() => vi.restoreAllMocks());
 
 async function openMissing(passwordStored = true) {
   status.mockResolvedValue(backupsMissing(passwordStored));
-  render(
-    <MemoryRouter initialEntries={["/admin?section=backup"]}>
-      <BackupStatusProvider>
-        <AdminPage />
-      </BackupStatusProvider>
-    </MemoryRouter>,
-  );
+  renderAdminPage("?section=backup");
   return screen.findByText(/Backup repository not found/);
 }
 

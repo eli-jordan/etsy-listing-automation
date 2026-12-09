@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../../../api/calibrator";
 import * as listingsApi from "../../../api/listings";
 import * as preparationApi from "../../../api/preparation";
-import * as settingsApi from "../../../api/workspaceSettings";
+import { serveSettings, workspaceSettings } from "../../../test/settings";
 import { listingDetail } from "../../../test/listings";
 import type { ListingDetail, TemplateConfigState, TemplateSummary } from "../../../types";
 import { must } from "../../../test/helpers";
@@ -122,9 +122,7 @@ beforeEach(() => {
   vi.spyOn(calibrator, "getTemplateConfig").mockImplementation((name) =>
     Promise.resolve({ config: must(CONFIGS[name]), modifiedAt: "", revision: "r1" }),
   );
-  vi.spyOn(settingsApi, "getSettings").mockResolvedValue({
-    template_positions: LIMITS,
-  } as unknown as settingsApi.WorkspaceSettings);
+  serveSettings(workspaceSettings({ template_positions: LIMITS }));
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
     left: 0,
     top: 0,

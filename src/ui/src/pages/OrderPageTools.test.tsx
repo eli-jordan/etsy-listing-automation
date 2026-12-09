@@ -6,7 +6,7 @@ import * as calibrator from "../api/calibrator";
 import * as ordersApi from "../api/orders";
 import type { CustomOrderPage as Page, OrderRun, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
-import * as settingsApi from "../api/workspaceSettings";
+import { serveSettings } from "../test/settings";
 import { createLiveRenderer } from "./editor/positions/liveRenderer";
 import { NOW, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import type { TemplateSummary } from "../types";
@@ -125,9 +125,7 @@ beforeEach(() => {
   });
   vi.mocked(createLiveRenderer).mockReturnValue(null);
   vi.spyOn(calibrator, "listTemplates").mockResolvedValue(TEMPLATES);
-  vi.spyOn(settingsApi, "getSettings").mockResolvedValue({
-    template_positions: { scale: { min: 0.8, max: 1.1 }, offset: 0.1, rotation: 15 },
-  } as unknown as settingsApi.WorkspaceSettings);
+  serveSettings();
 });
 
 afterEach(() => {
