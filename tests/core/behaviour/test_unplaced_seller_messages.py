@@ -22,7 +22,7 @@ from etsy_listings.core.application.receipts.reports import SentReport, record_c
 from etsy_listings.core.application.receipts.shown import waiting_on_seller
 from etsy_listings.core.clients.t3 import ThreadRun, ThreadStart
 from etsy_listings.core.conversations import ConversationStore
-from etsy_listings.core.errors import RefusedError
+from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.orders import (
     OrderStore,
 )
@@ -128,11 +128,15 @@ def test_a_rewritten_message_gets_a_turn_whose_answer_moves_the_order(
     assert send_readings(workspace, threads, now=NOW + READ_WAIT * 2) == 0
 
 
-def test_an_answer_the_message_could_not_be_is_refused(workspace: Workspace) -> None:
+def test_an_answer_the_message_could_not_be_or_an_unknown_message_is_refused(
+    workspace: Workspace,
+) -> None:
     store = _proof_ready(workspace)
     _seller_sends(workspace, REWRITTEN)
     with pytest.raises(RefusedError, match="isn't what this message could be"):
         record_reading(workspace, RECEIPT, message="s1", value="reminder", note="", at=NOW)
+    with pytest.raises(MissingError, match="has no seller message 'nope'"):
+        sent.tag(workspace, RECEIPT, "nope", "own_words", how="seller", at=NOW)
     assert _status(store) == "awaiting_review"
 
 

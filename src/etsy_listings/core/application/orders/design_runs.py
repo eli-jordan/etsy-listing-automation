@@ -40,7 +40,7 @@ from etsy_listings.core.config.custom_designs import (
     DesignBudgetSettings,
     DesignRunSettings,
 )
-from etsy_listings.core.errors import ConflictError, RefusedError
+from etsy_listings.core.errors import ConflictError, MissingError, RefusedError
 from etsy_listings.core.orders import transitions
 from etsy_listings.core.orders.events import AgentRunStep, Changed, RunProgress
 from etsy_listings.core.orders.model import CustomPart, Status, new_event
@@ -746,13 +746,14 @@ def _ask(workspace: Workspace, run: str, question: str, at: datetime) -> RunReco
         return record
 
 
-def finish_resumed(workspace: Workspace, run: str, *, at: datetime) -> CustomPart:
-    """The seller finishes a run that stopped to ask and then carried on in the thread
-    without ``design finish``. The run ends on what it saved through ``etsy-listings
+def finish_resumed(workspace: Workspace, receipt: int, run: str, *, at: datetime) -> CustomPart:
+    """The seller finishes ``receipt``'s run that stopped to ask and then carried on in the
+    thread without ``design finish``. The run ends on what it saved through ``etsy-listings
     design`` (its versions, or the photo check's sentence), the way a finished run's end
     applies them."""
+    if receipt_of(run) != receipt:
+        raise MissingError(f"no design run {run!r}")
     store = OrderStore(workspace)
-    receipt = receipt_of(run)
     with store.lock(receipt):
         record = load_run(workspace, run)
         if record.state != "asking":

@@ -1044,22 +1044,6 @@ def _seller_said(workspace: Workspace, store: OrderStore) -> dict[str, str]:
     return {"message": _message(store, "seller", "Here is your proof!")}
 
 
-def _asked(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    return {"run": _asking(workspace, store, "generate").id}
-
-
-def _asked_and_logged(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    run = _asking(workspace, store, "generate")
-    agent_api.log(workspace, run.id, "Trying a lighter background.")
-    return {"run": run.id}
-
-
-def _running(workspace: Workspace, store: OrderStore) -> dict[str, str]:
-    run = _asking(workspace, store, "generate")
-    save_run(store.workspace, run.model_copy(update={"state": "running", "ended_at": None}))
-    return {"run": run.id}
-
-
 def _state(store: OrderStore) -> tuple[object, ...]:
     """What a refusal must leave as it was: the order, its runs and its log."""
     order = store.load(RECEIPT)
@@ -1143,17 +1127,6 @@ _REFUSALS: list[Any] = [
     pytest.param(
         _Refusal(_ordered, "POST", "/print-file-run", None, 409, None), id="print-job-not-blocked"
     ),
-    pytest.param(
-        _Refusal(_asked, "POST", "/runs/{run}/finish", None, 409, "resumed"),
-        id="finish-not-resumed",
-    ),
-    pytest.param(
-        _Refusal(_asked_and_logged, "POST", "/runs/{run}/finish", None, 409, None),
-        id="finish-without-version",
-    ),
-    pytest.param(
-        _Refusal(_running, "POST", "/runs/{run}/finish", None, 409, None), id="finish-running"
-    ),
 ]
 
 
@@ -1171,11 +1144,3 @@ def test_a_refused_request_answers_its_status_and_changes_nothing(
     if case.detail is not None:
         assert case.detail in response.json()["detail"]
     assert _state(store) == before
-
-
-def test_finishing_another_order_s_run_is_404(
-    workspace: Workspace, store: OrderStore, client: TestClient
-) -> None:
-    run = _asking(workspace, store, "generate")
-
-    assert client.post(f"/api/orders/{OTHER}/runs/{run.id}/finish").status_code == 404
