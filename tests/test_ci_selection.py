@@ -150,6 +150,7 @@ CAPTURE_SCENES = {
     "test_capture_order_tool_dialogs",
     "test_capture_phone_custom_designs",
     "test_capture_custom_design_switch",
+    "test_capture_style_snapshot_every_screen",
 }
 # The Admin journeys run once, in light; their dark pass only feeds review
 # screenshots, so the `theme` fixture puts it under `capture` too.

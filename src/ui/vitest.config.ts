@@ -54,6 +54,9 @@ export default defineConfig({
     // overrides. Unmount in setup.ts before test files restore API spies,
     // so pending React effects cannot call the real transport during teardown.
     sequence: { hooks: "list" },
+    // Vitest blanks every stylesheet it does not process, ?raw imports too, so the
+    // tests that read a stylesheet as text would read nothing.
+    css: { include: [/\.css\?raw$/] },
     projects: [
       {
         extends: true,

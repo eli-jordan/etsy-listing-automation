@@ -2,12 +2,11 @@ import { BellRingingIcon } from "@phosphor-icons/react/dist/csr/BellRinging";
 import { BellSlashIcon } from "@phosphor-icons/react/dist/csr/BellSlash";
 import { CircleNotchIcon } from "@phosphor-icons/react/dist/csr/CircleNotch";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { PushDevice } from "../../api/push";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { usePush } from "../../push/usePush";
-import "./notifications.css";
 
 export type NotificationsSettings = WorkspaceSettings["notifications"];
 type Push = ReturnType<typeof usePush>;
@@ -46,11 +45,68 @@ export function NotificationsSection({
   );
 }
 
-function Warn({ children }: { children: string }) {
+const HINT = "text-[13px] leading-[1.4] text-ink-64";
+const NOTE = "m-0 text-[15px] leading-[1.5]";
+
+function Warn({ children, className = "" }: { children: string; className?: string }) {
   return (
-    <div className="adm-warn" role="alert">
+    <div className={`adm-warn ${className}`} role="alert">
       <WarningIcon size={16} weight="fill" aria-hidden="true" />
       <span>{children}</span>
+    </div>
+  );
+}
+
+function Actions({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return <div className={`flex flex-wrap gap-2 ${className}`}>{children}</div>;
+}
+
+/** This iPhone's state: a bell, green when on. */
+function State({ on, children }: { on: boolean; children: string }) {
+  const Icon = on ? BellRingingIcon : BellSlashIcon;
+  return (
+    <p className="mb-3 flex items-center gap-2 text-[15px] font-semibold">
+      <Icon
+        size={20}
+        weight="bold"
+        className={`flex-none ${on ? "text-accent-2-700" : "text-neutral-600"}`}
+        aria-hidden="true"
+      />
+      {children}
+    </p>
+  );
+}
+
+function Group({ children }: { children: string }) {
+  return (
+    <h3 className="mt-6 mb-2 font-body text-[13px] font-bold tracking-[0.04em] text-ink-60 uppercase">
+      {children}
+    </h3>
+  );
+}
+
+/** A setting or a device: its label and hint, then its control. */
+function Row({
+  label,
+  hint,
+  children,
+  testId,
+}: {
+  label: string;
+  hint: string;
+  children?: ReactNode;
+  testId?: string;
+}) {
+  return (
+    <div
+      className="flex items-center justify-between gap-3 border-t border-t-divider py-3"
+      data-testid={testId}
+    >
+      <span className="flex min-w-0 flex-col gap-[2px]">
+        <span className="text-[15px] font-semibold">{label}</span>
+        <span className={HINT}>{hint}</span>
+      </span>
+      {children}
     </div>
   );
 }
@@ -71,14 +127,14 @@ function ThisDevice({ push }: { push: Push }) {
       return null;
     case "unsupported":
       return (
-        <p className="pn-note">
+        <p className={NOTE}>
           Notifications go to iPhones. Turn them on from the Listings app on your iPhone's Home
           Screen.
         </p>
       );
     case "browser":
       return (
-        <p className="pn-note">
+        <p className={NOTE}>
           Add Listings to your Home Screen to get notifications: Share → Add to Home Screen, then
           open it from there.
         </p>
@@ -95,12 +151,9 @@ function ThisDevice({ push }: { push: Push }) {
 function Off({ push }: { push: Push }) {
   return (
     <>
-      <p className="pn-state pn-state--off">
-        <BellSlashIcon size={20} weight="bold" aria-hidden="true" />
-        Off on this iPhone
-      </p>
-      {push.error && <Warn>{push.error}</Warn>}
-      <div className="pn-actions">
+      <State on={false}>Off on this iPhone</State>
+      {push.error && <Warn className="mb-3">{push.error}</Warn>}
+      <Actions>
         <button
           type="button"
           className="btn btn-primary"
@@ -109,7 +162,7 @@ function Off({ push }: { push: Push }) {
         >
           <Busy busy={push.busy} label="Turn on notifications" />
         </button>
-      </div>
+      </Actions>
     </>
   );
 }
@@ -134,13 +187,10 @@ function On({ push }: { push: Push }) {
   };
   return (
     <>
-      <p className="pn-state">
-        <BellRingingIcon size={20} weight="bold" aria-hidden="true" />
-        On for this iPhone
-      </p>
-      {refused && <Warn>{refused}</Warn>}
-      {push.error && <Warn>{push.error}</Warn>}
-      <div className="pn-actions">
+      <State on>On for this iPhone</State>
+      {refused && <Warn className="mb-3">{refused}</Warn>}
+      {push.error && <Warn className={refused ? "" : "mb-3"}>{push.error}</Warn>}
+      <Actions>
         <button type="button" className="btn btn-secondary" onClick={() => void test()}>
           {sent ? "Sent" : "Send a test"}
         </button>
@@ -152,7 +202,7 @@ function On({ push }: { push: Push }) {
         >
           Turn off on this iPhone
         </button>
-      </div>
+      </Actions>
     </>
   );
 }
@@ -163,12 +213,12 @@ function Blocked({ push }: { push: Push }) {
       <Warn>
         Notifications are blocked for Listings on this iPhone, and only Settings can allow them now.
       </Warn>
-      <ol className="pn-steps">
+      <ol className="my-3 pl-[1.3em] text-[14px] leading-[1.6]">
         <li>Open the Settings app</li>
         <li>Tap Notifications, then Listings</li>
         <li>Turn on Allow Notifications and Badges</li>
       </ol>
-      <div className="pn-actions">
+      <Actions className="mb-3">
         <button
           type="button"
           className="btn btn-primary"
@@ -177,7 +227,7 @@ function Blocked({ push }: { push: Push }) {
         >
           <Busy busy={push.busy} label="Check again" />
         </button>
-      </div>
+      </Actions>
     </>
   );
 }
@@ -226,13 +276,9 @@ function Kinds({
   };
   return (
     <>
-      <h3 className="pn-group">Notify me about</h3>
+      <Group>Notify me about</Group>
       {KINDS.map(([kind, label, hint]) => (
-        <div key={kind} className="pn-toggle">
-          <span className="pn-toggle__text">
-            <span className="pn-toggle__label">{label}</span>
-            <span className="pn-toggle__hint">{hint}</span>
-          </span>
+        <Row key={kind} label={label} hint={hint}>
           <span className="box-toggle">
             <button
               type="button"
@@ -246,15 +292,11 @@ function Kinds({
               <i />
             </button>
           </span>
-        </div>
+        </Row>
       ))}
-      <div className="pn-row">
-        <span className="pn-row__text">
-          <span className="pn-row__label">Roll-up time</span>
-          <span className="pn-row__hint">Every day</span>
-        </span>
+      <Row label="Roll-up time" hint="Every day">
         <input
-          className="input pn-time"
+          className="input w-auto min-w-[96px] flex-none text-center"
           type="time"
           step={900}
           value={time}
@@ -263,8 +305,8 @@ function Kinds({
           onChange={(event) => setTime(event.target.value)}
           onBlur={leaveTime}
         />
-      </div>
-      <p className="pn-row__hint">
+      </Row>
+      <p className={HINT}>
         The badge counts every order that needs you, even kinds switched off here. Use Focus on the
         iPhone for quiet hours.
       </p>
@@ -300,17 +342,16 @@ function Devices({ push }: { push: Push }) {
   };
   return (
     <>
-      <h3 className="pn-group">Devices</h3>
+      <Group>Devices</Group>
       {failed && <Warn>{failed}</Warn>}
-      {newest.length === 0 && <p className="pn-row__hint">No iPhone has notifications on yet.</p>}
+      {newest.length === 0 && <p className={HINT}>No iPhone has notifications on yet.</p>}
       {newest.map((device) => (
-        <div key={device.id} className="pn-row" data-testid="push-device">
-          <span className="pn-row__text">
-            <span className="pn-row__label">
-              {device.id === push.thisDevice ? "This iPhone" : device.name}
-            </span>
-            <span className="pn-row__hint">{deviceLine(device)}</span>
-          </span>
+        <Row
+          key={device.id}
+          label={device.id === push.thisDevice ? "This iPhone" : device.name}
+          hint={deviceLine(device)}
+          testId="push-device"
+        >
           {device.id !== push.thisDevice && (
             <button
               type="button"
@@ -320,7 +361,7 @@ function Devices({ push }: { push: Push }) {
               Remove
             </button>
           )}
-        </div>
+        </Row>
       ))}
       {removing && (
         <ConfirmDialog
