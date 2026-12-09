@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { currentRun } from "../../api/runs";
+import { latestRun } from "../../api/runs";
 import type { RunSummary } from "../../types";
 import type { Settled } from "../../hooks/writeLoop";
 import { useData } from "../../shell/query";
@@ -17,8 +17,10 @@ function pageHeadState(run: RunSummary | null): PageHeadState {
 export function DeployControl({ name, flush }: { name: string; flush: () => Promise<Settled> }) {
   const navigate = useNavigate();
   const run =
-    useData({ queryKey: ["current-run", name], queryFn: () => currentRun(name).catch(() => null) })
-      .data ?? null;
+    useData({
+      queryKey: ["current-run", name],
+      queryFn: () => latestRun({ listing: name }).catch(() => null),
+    }).data ?? null;
   const phone = useIsPhone();
 
   const deployUrl = `/listings/${encodeURIComponent(name)}/deploy`;

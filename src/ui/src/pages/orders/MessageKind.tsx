@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { type AskingCard as Asking, type SellerTag, setMessageKind } from "../../api/orders";
+import { client } from "../../api/client";
+import { type AskingCard as Asking, type SellerTag } from "../../api/orders";
+import { errorMessage } from "../../errors";
 import { ConfirmCorrection, NotRightMenu } from "./NotRight";
 import {
   CHIP,
@@ -28,9 +30,13 @@ function useTagging(receipt: number, message: string, done: () => void) {
     if (busy) return;
     setBusy(true);
     setRefusal("");
-    void setMessageKind(receipt, message, kind)
-      .then((why) => (why ? setRefusal(why) : done()))
-      .catch(() => setRefusal("The message was not tagged."))
+    client
+      .POST("/api/orders/{receipt}/messages/{message}/kind", {
+        params: { path: { receipt, message } },
+        body: { kind },
+      })
+      .then(done)
+      .catch((failure: unknown) => setRefusal(errorMessage(failure)))
       .finally(() => setBusy(false));
   };
   return { busy, refusal, tag };

@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as listingsApi from "../../api/listings";
-import * as seoApi from "../../api/seo";
 import type { ListingSave } from "../../hooks/listingAutosave";
 import {
   type FakeAiRuns,
@@ -414,8 +413,7 @@ describe("DetailsTab AI Mode", () => {
   });
 
   it("asks readiness with an empty brief, and again after the listing changes", async () => {
-    const readiness = vi
-      .spyOn(seoApi, "getSeoReadiness")
+    const readiness = mockSeoReadiness()
       .mockResolvedValueOnce(seoNotReady("prompts/brief.md is missing"))
       .mockResolvedValueOnce(seoReadiness());
     const { rerender } = renderTab({ ...READY, brief: "" });
@@ -435,8 +433,7 @@ describe("DetailsTab AI Mode", () => {
   });
 
   it("rechecks readiness after save even when modified_at is unchanged", async () => {
-    const readiness = vi
-      .spyOn(seoApi, "getSeoReadiness")
+    const readiness = mockSeoReadiness()
       .mockResolvedValueOnce(seoNotReady("the listing brief is empty"))
       .mockResolvedValueOnce(seoReadiness());
     const current = detail(READY);
@@ -455,7 +452,7 @@ describe("DetailsTab AI Mode", () => {
 
   it("keeps AI Mode disabled when the readiness endpoint says no", async () => {
     const answer = deferred<SeoReadinessResponse>();
-    vi.spyOn(seoApi, "getSeoReadiness").mockReturnValue(answer.promise);
+    mockSeoReadiness().mockReturnValue(answer.promise);
     renderTab(READY);
     expect(screen.getByRole("tooltip")).toHaveTextContent("Checking AI setup...");
 

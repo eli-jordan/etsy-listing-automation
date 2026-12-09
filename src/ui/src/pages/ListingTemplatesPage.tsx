@@ -5,8 +5,7 @@ import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { UploadSimpleIcon } from "@phosphor-icons/react/dist/csr/UploadSimple";
 import { type DragEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { stageDesigns, StagingRefused } from "../api/batches";
-import type { Refused } from "./NewBatchPage";
+import { refusalOf, stageDesigns } from "../api/batches";
 import { deleteListingTemplate, listListingTemplates } from "../api/listingTemplates";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { queryClient, useData } from "../shell/query";
@@ -200,15 +199,9 @@ export function ListingTemplatesPage() {
     stageDesigns(name, files)
       .then((session) => navigate(`/batches/staging/${session.id}`))
       .catch((exc: unknown) => {
-        if (exc instanceof StagingRefused) {
-          navigate(`/batches/new?template=${encodeURIComponent(name)}`, {
-            state: {
-              refused: {
-                ...exc.refusal,
-                fileNames: files.map((file) => file.name),
-              } satisfies Refused,
-            },
-          });
+        const refused = refusalOf(exc, files);
+        if (refused) {
+          navigate(`/batches/new?template=${encodeURIComponent(name)}`, { state: { refused } });
           return;
         }
         setError(errorMessage(exc, "The designs could not be staged."));

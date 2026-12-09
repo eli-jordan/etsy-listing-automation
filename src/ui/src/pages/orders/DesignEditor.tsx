@@ -2,12 +2,13 @@ import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOu
 import { RobotIcon } from "@phosphor-icons/react/dist/csr/Robot";
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { client } from "../../api/client";
 import { ZoomImage } from "../../components/ZoomImage";
 import {
+  orderPath,
   orderImageUrl,
   type CustomOrderPage,
   type StartRun,
-  startDesignRun,
   styleReferenceUrl,
 } from "../../api/orders";
 import { DesignStage } from "./DesignStage";
@@ -124,7 +125,16 @@ export function DesignEditor({
   }
 
   function run() {
-    once(() => act(() => startDesignRun(order.receipt, request())), setRefusal);
+    once(
+      () =>
+        act(() =>
+          client.POST("/api/orders/{receipt}/runs", {
+            ...orderPath(order.receipt),
+            body: request(),
+          }),
+        ),
+      setRefusal,
+    );
   }
 
   return (

@@ -99,9 +99,9 @@ class TestStage:
         response = _stage(client, *[(f"d{n}.png", png(n)) for n in range(26)])
 
         assert response.status_code == 422
-        detail = response.json()["detail"]
-        assert "26 different PNG designs" in detail["message"]
-        assert detail["remedy"].endswith("Nothing was uploaded or changed.")
+        body = response.json()
+        assert "26 different PNG designs" in body["detail"]
+        assert body["remedy"].endswith("Nothing was uploaded or changed.")
         assert workspace.staging_ids() == []
 
     def test_a_zip_answers_its_ignored_files_and_each_row_s_reused_design(
@@ -289,7 +289,9 @@ class TestQueue:
             allowed = client.post("/api/ai/runs", json={"listing": "b", "draft_brief": False})
 
         assert refused.status_code == 409
-        assert refused.json() == {"active_run": None, "reason": "batch_pending"}
+        assert refused.json() == {
+            "detail": "This listing is drafting in a batch. AI Mode is back once that is done."
+        }
         assert readiness["ready"] is False
         assert readiness["batch_pending"] is True
         assert allowed.status_code == 202, allowed.text
