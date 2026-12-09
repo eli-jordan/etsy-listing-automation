@@ -44,7 +44,7 @@ fit use this same evidence, so the comparison isolates the fitting domain.
 
 ## Method
 
-Harness: [`scripts/spike_template_positions.py`](../../../scripts/spike_template_positions.py),
+Harness (deleted after the spike; linked at its last commit): [`scripts/spike_template_positions.py`](https://github.com/eli-jordan/etsy-listing-automation/blob/41a4a499/scripts/spike_template_positions.py),
 run as
 
 ```sh
@@ -112,7 +112,7 @@ reproduces the direct fit exactly (0.00 px shift on all three templates).
 The padding diagnostic below produces this check.
 
 A second script,
-[`scripts/spike_template_positions_diag.py`](../../../scripts/spike_template_positions_diag.py),
+[`scripts/spike_template_positions_diag.py`](https://github.com/eli-jordan/etsy-listing-automation/blob/41a4a499/scripts/spike_template_positions_diag.py),
 reuses the harness's helpers and stored evidence. At the template's own box,
 it measures how the misregistration grows with the padding (none, tiny, half
 and the default limits) and how much is left after removing the best-fit

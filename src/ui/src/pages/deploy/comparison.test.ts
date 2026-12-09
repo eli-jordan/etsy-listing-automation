@@ -199,17 +199,58 @@ describe("buildComparison: impact tags", () => {
   });
 });
 
-describe("buildComparison: title", () => {
-  it("carries both sides and the changed flag from the FieldChange", () => {
-    const { title } = buildComparison(fullPlan());
-
-    expect(title).toEqual({
-      before: ETSY_LISTING_SNAPSHOT.live?.title ?? null,
-      after: ETSY_LISTING_SNAPSHOT.desired.title,
-      changed: true,
-    });
+describe("buildComparison: each field block of a full plan", () => {
+  it.each([
+    [
+      "title",
+      {
+        before: ETSY_LISTING_SNAPSHOT.live?.title ?? null,
+        after: ETSY_LISTING_SNAPSHOT.desired.title,
+        changed: true,
+      },
+    ],
+    [
+      "description",
+      {
+        before: ETSY_LISTING_SNAPSHOT.live?.description ?? null,
+        after: ETSY_LISTING_SNAPSHOT.desired.description,
+        changed: true,
+      },
+    ],
+    [
+      "tags",
+      {
+        before: ETSY_LISTING_SNAPSHOT.live?.tags ?? [],
+        after: ETSY_LISTING_SNAPSHOT.desired.tags,
+        added: ["mycology gift"],
+        removed: ["mushroom t shirt"],
+        changed: true,
+      },
+    ],
+    [
+      "materials",
+      {
+        before: ETSY_LISTING_SNAPSHOT.live?.materials ?? [],
+        after: ETSY_LISTING_SNAPSHOT.desired.materials,
+        added: ["polyester"],
+        removed: [],
+        changed: true,
+      },
+    ],
+    [
+      "price",
+      {
+        before: { min: "349 NOK", max: "349 NOK" },
+        after: { min: "379 NOK", max: "379 NOK" },
+        changed: true,
+      },
+    ],
+  ] as const)("carries %s's both sides and what changed", (field, expected) => {
+    expect(buildComparison(fullPlan())[field]).toEqual(expected);
   });
+});
 
+describe("buildComparison: title", () => {
   it("is null when the etsy_listing stage never produced a snapshot", () => {
     const blockedListing = plan([
       stage({ stage: "render" }),
@@ -224,16 +265,6 @@ describe("buildComparison: title", () => {
 });
 
 describe("buildComparison: description", () => {
-  it("carries both sides and the changed flag from the FieldChange", () => {
-    const { description } = buildComparison(fullPlan());
-
-    expect(description).toEqual({
-      before: ETSY_LISTING_SNAPSHOT.live?.description ?? null,
-      after: ETSY_LISTING_SNAPSHOT.desired.description,
-      changed: true,
-    });
-  });
-
   it("is not flagged changed by a pending edit to some other field", () => {
     const titleOnly = plan([
       stage({ stage: "render" }),
@@ -258,34 +289,6 @@ describe("buildComparison: description", () => {
   });
 });
 
-describe("buildComparison: tags", () => {
-  it("carries both sides plus what was added and removed", () => {
-    const { tags } = buildComparison(fullPlan());
-
-    expect(tags).toEqual({
-      before: ETSY_LISTING_SNAPSHOT.live?.tags ?? [],
-      after: ETSY_LISTING_SNAPSHOT.desired.tags,
-      added: ["mycology gift"],
-      removed: ["mushroom t shirt"],
-      changed: true,
-    });
-  });
-});
-
-describe("buildComparison: materials", () => {
-  it("carries both sides plus what was added and removed", () => {
-    const { materials } = buildComparison(fullPlan());
-
-    expect(materials).toEqual({
-      before: ETSY_LISTING_SNAPSHOT.live?.materials ?? [],
-      after: ETSY_LISTING_SNAPSHOT.desired.materials,
-      added: ["polyester"],
-      removed: [],
-      changed: true,
-    });
-  });
-});
-
 describe("buildComparison: colours", () => {
   it("names the colours on each side and which one is new", () => {
     const { colours } = buildComparison(fullPlan());
@@ -298,16 +301,6 @@ describe("buildComparison: colours", () => {
 });
 
 describe("buildComparison: price", () => {
-  it("gives the min-max range on each side, and flags the block changed", () => {
-    const { price } = buildComparison(fullPlan());
-
-    expect(price).toEqual({
-      before: { min: "349 NOK", max: "349 NOK" },
-      after: { min: "379 NOK", max: "379 NOK" },
-      changed: true,
-    });
-  });
-
   it("marks a below-cost row from the publish snapshot, not by comparing itself", () => {
     const below: PublishSnapshot = {
       below_cost: [{ size: "XXXL", colour: "black", price: "159 NOK", cost: "17.20 USD" }],

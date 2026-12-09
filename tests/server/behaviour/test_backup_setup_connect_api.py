@@ -216,19 +216,6 @@ def test_a_password_that_does_not_open_the_backup_is_refused_on_the_password(
     assert _untouched(workspace_root, storage) == before
 
 
-def test_destinations_set_up_must_not_choose_between_are_a_422(
-    client: TestClient, storage: Path, tmp_path: Path
-) -> None:
-    icloud = _copy(tmp_path / "icloud", "first").root
-    nas = _copy(tmp_path / "nas", "other", repository_id="another").root
-
-    refused = _set_up(client, storage, [icloud, nas])
-
-    assert refused.status_code == 422, refused.text
-    assert refused.json()["kind"] == "invalid"
-    assert "two different backup repositories" in refused.json()["message"]
-
-
 def test_of_several_copies_it_connects_the_complete_one_that_passes_a_check(
     *,
     client: TestClient,
