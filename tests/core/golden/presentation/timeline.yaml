@@ -1,0 +1,196 @@
+the app's steps:
+- id: order-0
+  at: '2026-12-02T14:00:00Z'
+  kind: order
+  who: Etsy
+  icon: etsy
+  title: Order placed
+  detail: Ivory · L · 1 photo
+- id: agent_run-2
+  at: '2026-12-02T14:02:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent run · 2 versions
+  detail: Two versions; one regenerated for stray text. · $0.11
+  link: https://t3.example/thread/abc
+  versions:
+  - v1
+  - v2
+status and silent changes:
+- id: status-0
+  at: '2026-12-02T14:00:00Z'
+  kind: status
+  who: App
+  icon: app
+  hidden: true
+- id: changed-1
+  at: '2026-12-02T14:01:00Z'
+  kind: changed
+  who: App
+  icon: app
+  hidden: true
+- id: changed-2
+  at: '2026-12-02T14:02:00Z'
+  kind: changed
+  who: App
+  icon: app
+  hidden: true
+a run's progress line:
+- id: app-1
+  at: '2026-12-02T14:01:00Z'
+  kind: app
+  who: App
+  icon: app
+  title: Checking likeness
+a finished run's progress line:
+- id: app-1
+  at: '2026-12-02T14:01:00Z'
+  kind: app
+  who: App
+  icon: app
+  title: Checking likeness
+  hidden: true
+- id: agent_run-2
+  at: '2026-12-02T14:02:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent run · 2 versions
+  detail: Two versions; one regenerated for stray text. · $0.11
+  link: https://t3.example/thread/abc
+  versions:
+  - v1
+  - v2
+a session's progress lines:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design session opened in T3 Code
+- id: app-1
+  at: '2026-12-02T14:01:00Z'
+  kind: app
+  who: App
+  icon: app
+  title: Saved version v3.
+  versions:
+  - v3
+edit run asking:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent run stopped to ask a question
+classify run completed:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent read the buyer's message
+classify run failed:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent couldn't read the buyer's message
+edit run timed_out:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent run failed
+edit run completed:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent run · 1 version
+  versions:
+  - v3
+session run completed:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design session in T3 Code · 2 versions
+  versions:
+  - v4
+  - v5
+edit run failed:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent run failed
+  detail: It stopped.
+the photo the buyer sent:
+- id: app-0
+  at: '2026-12-02T14:00:00Z'
+  kind: app
+  who: App
+  icon: app
+  title: The buyer sent a new photo in Etsy Messages; the photo check runs again.
+  photos:
+  - path: photo/message-1.jpg
+    alt: The photo the buyer sent
+  - path: photo/1.jpg
+    alt: The photo it replaced
+warnings, drafts and notes:
+- id: warning-0
+  at: '2026-12-02T14:00:00Z'
+  kind: warning
+  who: App
+  icon: warning
+  title: T3 Code isn't running
+  detail: Nothing was generated.
+- id: app-1
+  at: '2026-12-02T14:01:00Z'
+  kind: app
+  who: App
+  icon: app
+  title: Reminder drafted
+  detail: Send it.
+- id: app-2
+  at: '2026-12-02T14:02:00Z'
+  kind: app
+  who: App
+  icon: app
+  title: 'Closed: no delivery was reported.'
+- id: app-3
+  at: '2026-12-02T14:03:00Z'
+  kind: app
+  who: App
+  icon: app
+  title: Print file ready
+  detail: Upscaled
+an unreadable line:
+- id: agent_run-0
+  at: '2026-12-02T14:00:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Something
+an order cleared by retention:
+- id: agent_run-2
+  at: '2026-12-02T14:02:00Z'
+  kind: agent_run
+  who: App
+  icon: app
+  title: Design agent run · 2 versions
+  detail: Two versions; one regenerated for stray text. · $0.11
+  link: https://t3.example/thread/abc
+- id: app-1
+  at: '2026-12-02T14:01:00Z'
+  kind: app
+  who: App
+  icon: app
+  title: Sent.

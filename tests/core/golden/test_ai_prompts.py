@@ -14,12 +14,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from etsy_listings.core.ai.market_queries import MarketQueriesRequest, build_market_queries_task
 from etsy_listings.core.ai.models import GarmentContext, SeoRequest
 from etsy_listings.core.ai.prompt import build_seo_task
 from etsy_listings.core.market import MARKET_BEGIN, MARKET_END
+
+from tests.support.goldens import check_text
 
 GOLDENS = Path(__file__).parent / "ai"
 SELLER_PROMPT = "The seller's own instructions.\n"
@@ -42,14 +42,7 @@ def _seo_request(market_block: str = "") -> SeoRequest:
 
 
 def _check(name: str, actual: str, *, update_goldens: bool) -> None:
-    golden = GOLDENS / name
-    if update_goldens or not golden.is_file():
-        golden.parent.mkdir(parents=True, exist_ok=True)
-        golden.write_text(actual, encoding="utf-8", newline="\n")
-        if not update_goldens:
-            pytest.fail(f"no golden at {golden} -- wrote one. Review it, then re-run.")
-        return
-    assert actual == golden.read_text(encoding="utf-8")
+    check_text(GOLDENS / name, actual, update=update_goldens)
 
 
 def test_the_query_extraction_prompt(*, update_goldens: bool) -> None:
