@@ -1,38 +1,57 @@
-import type { ReactNode } from "react";
-import type { SaveState } from "../../hooks/listingAutosave";
-import { SavedChip } from "./SavedChip";
+import { SaveState, type SaveStatus } from "../../components/ui/SaveState";
+import type { SavedFile } from "../../components/ui/SavedChip";
+import type { ListingSave } from "../../hooks/listingAutosave";
 
-export function metaFor(
-  save: SaveState,
-  name: string | null,
-  subject: "listing" | "listing-template" = "listing",
-  phone = false,
-): ReactNode {
+type Subject = SavedFile["subject"];
+
+/** What the editor's save indicator says about a listing's or listing template's saves. */
+function saveStatusOf(save: ListingSave, subject: Subject = "listing", phone = false): SaveStatus {
   const template = subject === "listing-template";
   switch (save.kind) {
     case "unnamed":
-      return unnamed(template, phone);
+      return { kind: "pending", message: unnamed(template, phone) };
     case "name-taken":
-      return `There is already a ${template ? "listing template" : "listing"} called “${save.name}” — pick another name`;
+      return {
+        kind: "error",
+        message: `There is already a ${template ? "listing template" : "listing"} called “${save.name}” — pick another name`,
+      };
     case "save-failed":
-      return "Couldn't save — the edit is kept locally and retries on your next change";
+      return {
+        kind: "error",
+        message: "Couldn't save — the edit is kept locally and retries on your next change",
+      };
     case "unsaved":
-      return save.reason === undefined
-        ? "Not saved — fix the highlighted field and it will be written"
-        : `Not saved — ${save.reason}`;
+      return {
+        kind: "error",
+        message:
+          save.reason === undefined
+            ? "Not saved — fix the highlighted field and it will be written"
+            : `Not saved — ${save.reason}`,
+      };
     case "saving":
-      return "Saving…";
+      return save;
     case "saved":
-      return (
-        <SavedChip
-          path={
-            template ? `listing-templates/${name}/template.yaml` : `listings/${name}/listing.yaml`
-          }
-          savedAt={save.savedAt}
-          subject={subject}
-        />
-      );
+      return save;
   }
+}
+
+/** The editor's save indicator; once saved, a chip naming the file `name` was written to. */
+export function SaveMeta({
+  save,
+  name,
+  subject = "listing",
+  phone = false,
+}: {
+  save: ListingSave;
+  name: string | null;
+  subject?: Subject;
+  phone?: boolean;
+}) {
+  const path =
+    subject === "listing-template"
+      ? `listing-templates/${name}/template.yaml`
+      : `listings/${name}/listing.yaml`;
+  return <SaveState status={saveStatusOf(save, subject, phone)} file={{ path, subject }} />;
 }
 
 function unnamed(template: boolean, phone: boolean): string {

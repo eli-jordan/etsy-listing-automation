@@ -3,7 +3,7 @@ import { FolderSimpleIcon } from "@phosphor-icons/react/dist/csr/FolderSimple";
 import { useRef, useState } from "react";
 import type { ProviderBalances, T3ProjectStatus } from "../../types";
 import type { WorkspaceSettings } from "../../api/workspaceSettings";
-import { timeAgo } from "../editor/timeAgo";
+import { timeAgo } from "../../components/ui/timeAgo";
 import {
   Card,
   Columns,

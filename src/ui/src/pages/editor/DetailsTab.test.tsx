@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as listingsApi from "../../api/listings";
-import type { SaveState } from "../../hooks/listingAutosave";
+import type { ListingSave } from "../../hooks/listingAutosave";
 import {
   type FakeAiRuns,
   aiRunSummary,
@@ -39,7 +39,7 @@ function DetailsTab(props: {
   detail: ListingDetail;
   onUpdate: (patch: Record<string, unknown>) => void;
   onFlush: () => void;
-  save?: SaveState;
+  save?: ListingSave;
 }) {
   const aiSeo = useAiSeoMode(props.detail, props.onUpdate, props.onFlush, props.save);
   return (
@@ -437,7 +437,7 @@ describe("DetailsTab AI Mode", () => {
       .mockResolvedValueOnce(seoNotReady("the listing brief is empty"))
       .mockResolvedValueOnce(seoReadiness());
     const current = detail(READY);
-    const tab = (save: SaveState) => (
+    const tab = (save: ListingSave) => (
       <DetailsTab detail={current} onUpdate={vi.fn()} onFlush={vi.fn()} save={save} />
     );
     const { rerender } = render(tab({ kind: "saved", savedAt: 1 }));
