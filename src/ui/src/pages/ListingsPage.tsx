@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { deleteListing, patchListing } from "../api/listings";
 import { listingsQuery } from "../api/queries";
-import { createRun, currentWorkspaceRun, getRun, isReviewedScope } from "../api/runs";
-import { reviewRunAction } from "./batchDeploy/reviewRunAction";
+import { createRun, currentWorkspaceRun, runIdOf } from "../api/runs";
+import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { OpenInMenu } from "../components/OpenInMenu";
@@ -276,16 +276,7 @@ export function ListingsPage() {
     setStatus("");
     try {
       const result = await createRun({ kind: "plan", scope: "workspace", publish: false });
-      if (result.kind === "created") {
-        navigate(`/listings/deploy/${encodeURIComponent(result.run.id)}`);
-        return;
-      }
-      const conflict = await getRun(result.activeRun);
-      if (isReviewedScope(conflict)) {
-        navigate(`/listings/deploy/${encodeURIComponent(conflict.id)}`);
-      } else {
-        setStatus("A listing deploy is already running. Open that listing to follow it.");
-      }
+      navigate(runReviewUrl(runIdOf(result)));
     } catch {
       setStatus("could not start a workspace plan");
     }
@@ -340,7 +331,7 @@ export function ListingsPage() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => navigate(`/listings/deploy/${encodeURIComponent(workspaceRun.id)}`)}
+              onClick={() => navigate(runReviewUrl(workspaceRun.id))}
             >
               {workspaceAction.prefix} · {workspaceAction.label} →
             </button>

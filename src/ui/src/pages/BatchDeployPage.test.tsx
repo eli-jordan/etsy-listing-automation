@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as batchesApi from "../api/batches";
 import type { BatchDetail } from "../api/batches";
 import * as listingsApi from "../api/listings";
+import type { ListingDetail } from "../types";
 import * as runsApi from "../api/runs";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 import { controlledClock } from "../test/clock";
@@ -17,13 +18,7 @@ import {
   type RunSummaryOverrides,
   type StagePlanOverrides,
 } from "../test/helpers";
-import {
-  listingDelta,
-  phaseDelta,
-  plannedDelta,
-  viewOf,
-  type RunDeltaDraft,
-} from "../test/runViews";
+import { listingDelta, phaseDelta, viewOf, type RunDeltaDraft } from "../test/runViews";
 import * as runStreamModule from "./deploy/runStream";
 import { listingSummary } from "../test/listings";
 import { renderAt } from "../test/router";
@@ -145,7 +140,7 @@ function streamStub() {
   return handles;
 }
 
-async function expectPlannedAgain(scope: Record<string, string> = { scope: "workspace" }) {
+async function expectPlannedAgain(scope: Record<string, unknown> = { scope: "workspace" }) {
   await waitFor(() =>
     expect(runsApi.createRun).toHaveBeenCalledWith({ kind: "plan", ...scope, publish: false }),
   );
@@ -172,27 +167,6 @@ describe("BatchDeployPage", () => {
     expect(screen.getByRole("button", { name: /Apply 1 listing/ })).not.toBeDisabled();
     expect(streams).toHaveLength(0);
     await waitFor(() => expect(runsApi.markRunSeen).toHaveBeenCalledWith("batch-1"));
-  });
-
-  it("does not treat an individual or apply run as a workspace review", async () => {
-    serve(
-      [
-        run(
-          { kind: "apply", scope: "listings", phase: "applying" },
-          phaseDelta("applying"),
-          plannedDelta(plan(), "unreviewed"),
-        ),
-      ],
-      ["take-a-hike"],
-    );
-
-    renderPage();
-
-    expect(
-      await screen.findByText("This URL is not a workspace planning run. Return to Listings."),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Review all changes" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /take-a-hike: 1 stage/ })).not.toBeInTheDocument();
   });
 
   it("reattaches an in-progress run after loading its recorded events", async () => {
@@ -580,5 +554,327 @@ describe("BatchDeployPage", () => {
 
     expect(screen.queryByText("Everything is up to date.")).toBeNull();
     expect(screen.getByRole("button", { name: /Apply 1 listing/ })).toBeEnabled();
+  });
+});
+
+describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
+  const PATH = "/listings/deploy/plan-1?listing=take-a-hike";
+
+  beforeEach(() => {
+    vi.spyOn(runsApi, "markRunSeen").mockResolvedValue(undefined);
+  });
+
+  function WhereAmI() {
+    const location = useLocation();
+    return <output data-testid="where">{location.pathname + location.search}</output>;
+  }
+
+  function renderListing(path = PATH) {
+    return renderAt(path, {
+      "/listings/deploy/:runId": (
+        <>
+          <BatchDeployPage />
+          <WhereAmI />
+        </>
+      ),
+      "/listings/:name": <p>editor page</p>,
+      "/listings": <p>listings page</p>,
+    });
+  }
+
+  /** The plan run `plan-1` of `take-a-hike`, reviewed as `p` and ready. */
+  function listingReview(p: PlanDTO = plan(), overrides: RunSummaryOverrides = {}): RunDetail {
+    return review([p], { scope: "listings", listings: [p.listing], ...overrides });
+  }
+
+  /** The listing apply `apply-1` of `reviewed`, with `deltas` merged over its plan. */
+  function listingApply(
+    phase: RunDetail["phase"],
+    reviewed: RunDetail,
+    ...deltas: RunDeltaDraft[]
+  ): RunDetail {
+    const seed = { ...reviewed.view, version: 0, apply_started: true };
+    return makeRunDetail({
+      id: "apply-1",
+      scope: "listings",
+      kind: "apply",
+      phase,
+      listings: reviewed.listings,
+      view: viewOf(deltas, seed),
+    });
+  }
+
+  const drawer = () => screen.getByRole("dialog", { name: "take-a-hike" });
+
+  it("opens the listing's drawer with Apply in it, and applies by its fingerprint", async () => {
+    const reviewed = listingReview();
+    const apply = listingApply("applying", reviewed, phaseDelta("applying"));
+    serve([reviewed, apply], ["take-a-hike"]);
+    const create = vi
+      .spyOn(runsApi, "createRun")
+      .mockResolvedValue({ kind: "created", run: apply });
+    streamStub();
+
+    renderListing();
+
+    expect(await screen.findByRole("heading", { name: "Deploy", level: 1 })).toBeInTheDocument();
+    expect(drawer()).toHaveAttribute("aria-hidden", "false");
+    expect(within(drawer()).getByText("Apply will change what buyers see")).toBeInTheDocument();
+    await userEvent.click(within(drawer()).getByRole("button", { name: "Apply 1 listing" }));
+
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith({
+        kind: "apply",
+        scope: "listings",
+        listings: ["take-a-hike"],
+        expect: { "take-a-hike": "fp-take-a-hike" },
+        publish: false,
+      }),
+    );
+    expect(await screen.findByRole("heading", { name: "Applying…", level: 1 })).toBeVisible();
+    expect(screen.getByTestId("where")).toHaveTextContent(
+      "/listings/deploy/apply-1?listing=take-a-hike",
+    );
+    expect(drawer()).toHaveAttribute("aria-hidden", "false");
+    expect(within(drawer()).getByText("Live progress for this listing")).toBeInTheDocument();
+  });
+
+  it("says a queued plan waits for the backup, then cancels it on Back and returns to the editor", async () => {
+    serve([
+      run(
+        { id: "plan-1", scope: "listings", phase: "queued", waiting_for_backup: true },
+        phaseDelta("queued"),
+      ),
+    ]);
+    const cancel = vi.spyOn(runsApi, "cancelRun").mockResolvedValue(true);
+    streamStub();
+
+    renderListing();
+
+    expect(await within(drawer()).findByText("Waiting for backup")).toBeInTheDocument();
+    await userEvent.click(within(drawer()).getByRole("button", { name: "← Back to editor" }));
+
+    expect(cancel).toHaveBeenCalledWith("plan-1");
+    expect(await screen.findByText("editor page")).toBeInTheDocument();
+  });
+
+  it("waits for an Apply click to register its run before leaving", async () => {
+    const reviewed = listingReview();
+    serve([reviewed], ["take-a-hike"]);
+    let created: (value: Awaited<ReturnType<typeof runsApi.createRun>>) => void = () => {};
+    vi.spyOn(runsApi, "createRun").mockReturnValue(
+      new Promise((resolve) => {
+        created = resolve;
+      }),
+    );
+    const cancel = vi.spyOn(runsApi, "cancelRun").mockResolvedValue(true);
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Apply 1 listing" }));
+    await userEvent.click(screen.getByRole("button", { name: "← Back to editor" }));
+    expect(screen.queryByText("editor page")).toBeNull();
+
+    created({ kind: "created", run: makeRunSummary({ id: "apply-1", kind: "apply" }) });
+    expect(await screen.findByText("editor page")).toBeInTheDocument();
+    expect(cancel).not.toHaveBeenCalled();
+  });
+
+  it("plans again from the drawer, following a run already holding the listing", async () => {
+    serve([listingReview()], ["take-a-hike"]);
+    const create = vi
+      .spyOn(runsApi, "createRun")
+      .mockResolvedValue({ kind: "conflict", activeRun: "plan-9" });
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Plan again" }));
+
+    expect(create).toHaveBeenCalledWith({
+      kind: "plan",
+      scope: "listings",
+      listings: ["take-a-hike"],
+      publish: false,
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId("where")).toHaveTextContent(
+        "/listings/deploy/plan-9?listing=take-a-hike",
+      ),
+    );
+  });
+
+  it("pins Printify's placement, then plans again", async () => {
+    const live = { x: 0.5, y: 0.42, scale: 0.9, angle: 0 };
+    const moved = plan({
+      stage_plans: [
+        stage("printify_product", {
+          will_run: true,
+          drift: [
+            {
+              path: "placement.default",
+              last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
+              live,
+              live_label: "x 0.500, y 0.420, scale 0.900",
+            },
+          ],
+        }),
+      ],
+    });
+    serve([listingReview(moved)], ["take-a-hike"]);
+    const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({} as ListingDetail);
+    planCreated({ id: "plan-2", scope: "listings" });
+    streamStub();
+
+    renderListing();
+    await userEvent.click(
+      await within(drawer()).findByRole("button", { name: "Use Printify’s placement" }),
+    );
+
+    expect(patch).toHaveBeenCalledWith("take-a-hike", {
+      printify_placement: { default: live },
+    });
+    await expectPlannedAgain({ scope: "listings", listings: ["take-a-hike"] });
+  });
+
+  it("says so when Printify's placement cannot be saved", async () => {
+    const moved = plan({
+      stage_plans: [
+        stage("printify_product", {
+          will_run: true,
+          drift: [
+            {
+              path: "placement.default",
+              last_applied: { x: 0.5, y: 0.35, scale: 0.8, angle: 0 },
+              live: { x: 0.5, y: 0.42, scale: 0.9, angle: 0 },
+            },
+          ],
+        }),
+      ],
+    });
+    serve([listingReview(moved)], ["take-a-hike"]);
+    vi.spyOn(listingsApi, "patchListing").mockRejectedValue(new Error("no"));
+    const create = vi.spyOn(runsApi, "createRun");
+    streamStub();
+
+    renderListing();
+    await userEvent.click(
+      await within(drawer()).findByRole("button", { name: "Use Printify’s placement" }),
+    );
+
+    expect(
+      await within(drawer()).findByText(
+        "Could not save Printify's placement to this listing. Try again.",
+      ),
+    ).toBeInTheDocument();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  const DELETED = "This listing was deleted on Etsy.\nCreate it again or unlink it.";
+
+  it.each([
+    ["Create it again", "recreate", null],
+    ["Unlink", "unlink", "editor page"],
+  ] as const)("relinks a listing deleted on Etsy: %s", async (button, choice, lands) => {
+    serve(
+      [listingReview(plan({ stage_plans: [stage("render", { blocked: DELETED })] }))],
+      ["take-a-hike"],
+    );
+    const relink = vi.spyOn(listingsApi, "relinkDeletedListing").mockResolvedValue(undefined);
+    planCreated({ id: "plan-2", scope: "listings" });
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: button }));
+
+    expect(relink).toHaveBeenCalledWith("take-a-hike", choice);
+    if (lands === null) {
+      await expectPlannedAgain({ scope: "listings", listings: ["take-a-hike"] });
+    } else {
+      expect(await screen.findByText(lands)).toBeInTheDocument();
+    }
+  });
+
+  it("says why a relink failed and stays", async () => {
+    serve(
+      [listingReview(plan({ stage_plans: [stage("render", { blocked: DELETED })] }))],
+      ["take-a-hike"],
+    );
+    vi.spyOn(listingsApi, "relinkDeletedListing").mockRejectedValue(new Error("Etsy is down"));
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Unlink" }));
+
+    expect(await within(drawer()).findByText("Etsy is down")).toBeInTheDocument();
+  });
+
+  it("says so in the drawer when an apply cannot be started", async () => {
+    serve([listingReview()], ["take-a-hike"]);
+    vi.spyOn(runsApi, "createRun").mockRejectedValue(new Error("refused"));
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Apply 1 listing" }));
+
+    expect(
+      await within(drawer()).findByText("Could not start the apply. Try again."),
+    ).toBeInTheDocument();
+    expect(within(drawer()).getByRole("button", { name: "Apply 1 listing" })).toBeEnabled();
+  });
+
+  it("ends an apply with Back to the editor and the listing on Etsy", async () => {
+    const reviewed = listingReview();
+    serve([reviewed, listingApply("applied", reviewed, phaseDelta("applied"))], ["take-a-hike"]);
+    streamStub();
+
+    renderListing("/listings/deploy/apply-1?listing=take-a-hike");
+
+    expect(await within(drawer()).findByText("Deployed.")).toBeInTheDocument();
+    expect(within(drawer()).getByRole("link", { name: /Open on Etsy/ })).toHaveAttribute(
+      "href",
+      expect.stringContaining("42"),
+    );
+    await userEvent.click(within(drawer()).getByRole("button", { name: "← Back to editor" }));
+    expect(await screen.findByText("editor page")).toBeInTheDocument();
+  });
+
+  it("returns to Listings once the apply removed the listing", async () => {
+    const reviewed = listingReview();
+    serve([reviewed, listingApply("applied", reviewed, phaseDelta("applied"))], []);
+    streamStub();
+
+    renderListing("/listings/deploy/apply-1?listing=take-a-hike");
+
+    const back = await within(drawer()).findByRole("button", { name: "← Back to listings" });
+    expect(within(drawer()).queryByRole("link", { name: /Open on Etsy/ })).toBeNull();
+    await userEvent.click(back);
+    expect(await screen.findByText("listings page")).toBeInTheDocument();
+  });
+
+  it("offers Plan again for a cancelled plan", async () => {
+    serve([run({ id: "plan-1", scope: "listings", phase: "cancelled" }, phaseDelta("cancelled"))]);
+    planCreated({ id: "plan-2", scope: "listings" });
+    streamStub();
+
+    renderListing();
+    await userEvent.click(await within(drawer()).findByRole("button", { name: "Plan again" }));
+
+    await expectPlannedAgain({ scope: "listings", listings: ["take-a-hike"] });
+  });
+
+  it("reattaches from the last event when a run's stream drops", async () => {
+    serve([run({ id: "plan-1", scope: "listings", phase: "planning" }, phaseDelta("planning"))]);
+    const errors: ((error: unknown) => void)[] = [];
+    vi.spyOn(runStreamModule, "openRunStream").mockImplementation((_id, options) => {
+      errors.push(options.onError ?? (() => {}));
+      return { close: vi.fn() };
+    });
+
+    renderListing();
+    await waitFor(() => expect(errors).toHaveLength(1));
+    errors[0]?.(new Error("dropped"));
+
+    await waitFor(() => expect(errors).toHaveLength(2));
+    expect(runsApi.getRun).toHaveBeenCalledTimes(2);
   });
 });

@@ -5,7 +5,7 @@ import { BatchDeployPage } from "./pages/BatchDeployPage";
 import { BatchesPage } from "./pages/BatchesPage";
 import { BatchSummaryPage } from "./pages/BatchSummaryPage";
 import { DashboardPage } from "./pages/DashboardPage";
-import { DeployPage } from "./pages/DeployPage";
+import { DeployEntry } from "./pages/deploy/DeployEntry";
 import { ListingEditorPage } from "./pages/ListingEditorPage";
 import { ListingTemplateEditorPage } from "./pages/ListingTemplateEditorPage";
 import { ListingTemplatesPage } from "./pages/ListingTemplatesPage";
@@ -36,7 +36,7 @@ export const routes: RouteObject[] = [
       { path: "/listings/:name", element: <ListingEditorPage />, handle: byName },
       {
         path: "/listings/:name/deploy",
-        element: <DeployPage />,
+        element: <DeployEntry />,
         handle: ({ name = "" }: Params) => `Deploy ${name}`,
       },
       {

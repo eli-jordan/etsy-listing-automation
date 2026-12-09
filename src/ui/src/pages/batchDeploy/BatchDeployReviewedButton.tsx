@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { createRun, currentBatchRun, getRun, isReviewedScope } from "../../api/runs";
+import { createRun, currentBatchRun, runIdOf } from "../../api/runs";
 import type { RunSummary } from "../../types";
-import { reviewRunAction } from "./reviewRunAction";
-
-function runUrl(id: string): string {
-  return `/listings/deploy/${encodeURIComponent(id)}`;
-}
+import { reviewRunAction, runReviewUrl } from "./reviewRunAction";
 
 export function BatchDeployReviewedButton({
   batchId,
@@ -43,13 +39,7 @@ export function BatchDeployReviewedButton({
         batch_id: batchId,
         publish: false,
       });
-      if (result.kind === "created") {
-        navigate(runUrl(result.run.id));
-        return;
-      }
-      const active = await getRun(result.activeRun);
-      if (isReviewedScope(active)) navigate(runUrl(active.id));
-      else onError("A listing in this batch is already deploying. Open it to follow that run.");
+      navigate(runReviewUrl(runIdOf(result)));
     } catch {
       onError("Could not start a deploy of this batch's reviewed listings.");
     } finally {
@@ -64,7 +54,7 @@ export function BatchDeployReviewedButton({
         <button
           type="button"
           className="btn btn-secondary"
-          onClick={() => navigate(runUrl(current.id))}
+          onClick={() => navigate(runReviewUrl(current.id))}
         >
           {action.prefix} · {action.label} →
         </button>

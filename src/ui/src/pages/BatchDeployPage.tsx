@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getBatch } from "../api/batches";
 import { listListings } from "../api/listings";
-import { cancelRun, createRun, getRun, isReviewedScope, markRunSeen } from "../api/runs";
+import { cancelRun, createRun, getRun, markRunSeen, runIdOf } from "../api/runs";
 import {
   stageWillRun,
-  type CreateRunRequest,
   type ListingSummary,
   type PlanDTO,
   type RunDetail,
@@ -20,16 +19,28 @@ import {
   type BatchListingState,
 } from "./batchDeploy/batchDeployState";
 import { batchResult, planGroup } from "./batchDeploy/batchDeployPresentation";
-import { BatchResultCallout, FooterAction, ReviewSummary } from "./batchDeploy/BatchDeployPanels";
 import {
+  BatchResultCallout,
+  FooterAction,
+  ListingDeployActions,
+  PlanningNote,
+  ReviewSummary,
+} from "./batchDeploy/BatchDeployPanels";
+import {
+  applyRequest,
   batchFooterMessage,
   batchStage,
-  batchStageTitle,
+  exitPath,
+  planRequest,
   scopeCopy,
+  soleListing,
   type BatchStage,
-  type ScopeCopy,
 } from "./batchDeploy/batchDeployView";
+import { runReviewUrl } from "./batchDeploy/reviewRunAction";
+import { useListingRemedies } from "./batchDeploy/useListingRemedies";
 import { useIsPhone } from "../phone/usePhone";
+import type { DriftedField } from "./deploy/comparison";
+import type { Relink } from "./deploy/Callouts";
 import { PublishDraftsToggle } from "./deploy/PublishDraftsToggle";
 import { initialRunView, mergeDelta } from "./deploy/deployState";
 import { openRunStream, type RunStreamHandle } from "./deploy/runStream";
@@ -45,6 +56,11 @@ function formatGeneratedAt(value: string | null): string {
 
 function planFor(listing: BatchListingState) {
   return listing.plan ?? listing.reviewedPlan;
+}
+
+function renderSnapshotOf(listing: BatchListingState | null) {
+  const plan = listing === null ? null : planFor(listing);
+  return plan?.stage_plans.find((stage) => stage.stage === "render")?.snapshot ?? null;
 }
 
 function reviewedListings(state: BatchDeployState): BatchListingState[] {
@@ -98,6 +114,97 @@ function nothingToApply(
   return !failed && plans.every((plan) => !hasWork(plan, publish));
 }
 
+/** What a review shows of `state`, with drafts published or not. */
+function reviewFacts(state: BatchDeployState, publish: boolean) {
+  const listings = reviewedListings(state);
+  const plans = listings
+    .map(planFor)
+    .filter((plan): plan is NonNullable<ReturnType<typeof planFor>> => plan !== null);
+  const requiredPreviews = requiredPreviewKeys(listings);
+  const readyPreviews = requiredPreviews.filter((key) => state.previewsRendered.has(key)).length;
+  const terminalApply = isTerminalApply(state);
+  const applying = state.applyStarted && !terminalApply;
+  const planning = !state.applyStarted && isPlanInProgress(state.phase);
+  const reviewing = state.phase === "ready" && !state.applyStarted;
+  const goingLive = plans.filter((plan) => plan.publishable).map((plan) => plan.listing);
+  return {
+    listings,
+    plans,
+    counts: planCounts(listings),
+    requiredPreviews: requiredPreviews.length,
+    readyPreviews,
+    previewsReady: readyPreviews === requiredPreviews.length,
+    goingLive,
+    runnableCount: plans.filter((plan) => hasWork(plan, publish)).length,
+    nothingToDo: nothingToApply(state, plans, publish),
+    result: batchResult(state),
+    terminalApply,
+    applying,
+    planning,
+    reviewing,
+    offerPublish: reviewing && goingLive.length > 0,
+    stage: batchStage({ planning, applying, terminalApply }),
+    showReview:
+      planning ||
+      state.phase === "previewing" ||
+      state.phase === "ready" ||
+      applying ||
+      terminalApply,
+    showPlanningFailure: state.phase === "failed" && !state.applyStarted,
+  };
+}
+
+type ReviewFacts = ReturnType<typeof reviewFacts>;
+
+/** Whether a listing deploy's apply removed its listing: the refreshed listings leave it out. */
+function listingGone(
+  listing: string | null,
+  facts: ReviewFacts,
+  summaries: ReadonlyMap<string, ListingSummary> | null,
+): boolean {
+  return listing !== null && facts.terminalApply && summaries !== null && !summaries.has(listing);
+}
+
+/** The Etsy listing a listing deploy can open, unless its apply removed it. */
+function etsyIdAfter(
+  listing: string,
+  gone: boolean,
+  summaries: ReadonlyMap<string, ListingSummary> | null,
+): number | null {
+  return gone ? null : (summaries?.get(listing)?.etsy_listing_id ?? null);
+}
+
+/** The footer's apply or plan-again action for `facts`. */
+function footerAction(
+  facts: ReviewFacts,
+  phase: BatchDeployState["phase"],
+  applyPending: boolean,
+): Omit<ComponentProps<typeof FooterAction>, "onPlanAgain" | "onApply"> {
+  const { stage, nothingToDo, runnableCount, previewsReady } = facts;
+  return {
+    stage,
+    planningFailed: facts.showPlanningFailure,
+    planAgain: nothingToDo || phase === "cancelled",
+    applyDisabled:
+      applyPending || phase !== "ready" || runnableCount === 0 || !previewsReady || nothingToDo,
+    runnableCount,
+    previewsReady,
+  };
+}
+
+/** The footer's sentence for `facts`. */
+function footerMessage(facts: ReviewFacts, phase: BatchDeployState["phase"]): string {
+  return batchFooterMessage({
+    stage: facts.stage,
+    result: facts.result,
+    canApply: phase === "ready" && facts.runnableCount > 0,
+    previewsReady: facts.previewsReady,
+    readyPreviews: facts.readyPreviews,
+    requiredPreviews: facts.requiredPreviews,
+    nothingToDo: facts.nothingToDo,
+  });
+}
+
 const DRAWER_MODES: Record<BatchStage, "applying" | "applied" | "review"> = {
   planning: "review",
   applying: "applying",
@@ -107,56 +214,34 @@ const DRAWER_MODES: Record<BatchStage, "applying" | "applied" | "review"> = {
 
 const INITIAL_STATE = batchDeployState(initialRunView);
 
-function runBatchId(run: RunDetail | null, runId: string): string | null {
-  if (run === null || run.id !== runId) return null;
-  return run.batch_id ?? null;
-}
-
-function freshPlanRequest(batchId: string | null): CreateRunRequest {
-  return batchId === null
-    ? { kind: "plan", scope: "workspace", publish: false }
-    : { kind: "plan", scope: "batch", batch_id: batchId, publish: false };
-}
-
-function reviewedApplyRequest(
-  batchId: string | null,
-  target: {
-    listings: string[];
-    expect: Record<string, string>;
-    reviewed_run_id: string;
-    publish: boolean;
-  },
-): CreateRunRequest {
-  return batchId === null
-    ? { kind: "apply", scope: "workspace", ...target }
-    : { kind: "apply", scope: "batch", batch_id: batchId, ...target };
-}
-
-function exitPath(batchId: string | null): string {
-  return batchId === null ? "/listings" : `/batches/${encodeURIComponent(batchId)}`;
+/** What a phone's back link names: the page Back returns to. */
+function phoneBackLabel(run: RunDetail | null, batchLabel: string | null, gone: boolean): string {
+  if (run?.batch_id) return batchLabel || "Batch";
+  const listing = soleListing(run);
+  return listing === null || gone ? "Listings" : listing;
 }
 
 function BatchDeployBack({
-  copy,
-  batchLabel,
+  phoneLabel,
+  back,
   onBack,
 }: {
-  copy: ScopeCopy;
-  batchLabel: string | null;
+  phoneLabel: string;
+  back: string;
   onBack: () => void;
 }) {
   const isPhone = useIsPhone();
   if (isPhone) {
     return (
       <button type="button" className="page-head__crumb dv-back-link" onClick={onBack}>
-        {copy.scope === "workspace" ? "Listings" : batchLabel || "Batch"}
+        {phoneLabel}
       </button>
     );
   }
   return (
     <>
       <button type="button" className="btn btn-secondary dv-back" onClick={onBack}>
-        {copy.back}
+        {back}
       </button>
       <span className="page-head__sep">/</span>
     </>
@@ -168,14 +253,50 @@ function pageMeta(batchId: string | null, batchLabel: string | null, planTimesta
   return [label, planTimestamp].filter((part) => part !== "").join(" · ");
 }
 
+/** The status line, publish choice and actions under a review, or in a listing deploy's drawer. */
+function ReviewFoot({
+  status,
+  publish,
+  inDrawer,
+  message,
+  listingActions,
+  action,
+}: {
+  status: string;
+  publish: ComponentProps<typeof PublishDraftsToggle> | false;
+  inDrawer: boolean;
+  message: string;
+  listingActions: ComponentProps<typeof ListingDeployActions> | false;
+  action: ComponentProps<typeof FooterAction>;
+}) {
+  return (
+    <>
+      {status !== "" && (
+        <p className="app__status" role="status">
+          {status}
+        </p>
+      )}
+      {publish && <PublishDraftsToggle {...publish} />}
+      <div className={inDrawer ? "dv-foot" : "dv-foot batch-deploy-footer"}>
+        <p>{message}</p>
+        {listingActions && <ListingDeployActions {...listingActions} />}
+        <FooterAction {...action} />
+      </div>
+    </>
+  );
+}
+
 export function BatchDeployPage() {
   const { runId = "" } = useParams<{ runId: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [run, setRun] = useState<RunDetail | null>(null);
   const [view, setView] = useState<RunView>(initialRunView);
   const state = useMemo(() => batchDeployState(view), [view]);
-  const [summaries, setSummaries] = useState<ListingSummary[]>([]);
-  const [selectedListing, setSelectedListing] = useState<string | null>(null);
+  const [summaries, setSummaries] = useState<ListingSummary[] | null>(null);
+  const [selectedListing, setSelectedListing] = useState<string | null>(() =>
+    searchParams.get("listing"),
+  );
   const [status, setStatus] = useState("");
   const streamRef = useRef<RunStreamHandle | null>(null);
   const attachRef = useRef<(id: string) => void>(() => {});
@@ -210,14 +331,6 @@ export function BatchDeployPage() {
       try {
         const loaded = await getRun(id);
         if (activeRunRef.current !== id) return;
-        if (!isReviewedScope(loaded)) {
-          streamRef.current?.close();
-          setRun(null);
-          setView(initialRunView);
-          setSelectedListing(null);
-          setStatus("This URL is not a workspace planning run. Return to Listings.");
-          return;
-        }
         setRun(loaded);
         setView(loaded.view);
         if (!TERMINAL_PHASES.has(loaded.phase)) openStream(id, loaded.view.version);
@@ -297,9 +410,11 @@ export function BatchDeployPage() {
 
   // Until this URL's detail arrives, keep a previous route's plan out of the
   // approval surface; the detail replay resets the state itself.
-  const visibleState = run?.id === runId ? state : INITIAL_STATE;
-  const batchId = runBatchId(run, runId);
-  const copy = scopeCopy(batchId);
+  const shown = run?.id === runId ? run : null;
+  const visibleState = shown === null ? INITIAL_STATE : state;
+  const batchId = shown?.batch_id ?? null;
+  const copy = scopeCopy(shown);
+  const sole = soleListing(shown);
 
   useEffect(() => {
     if (batchId === null) return;
@@ -313,88 +428,59 @@ export function BatchDeployPage() {
       current = false;
     };
   }, [batchId]);
-  const listings = useMemo(() => reviewedListings(visibleState), [visibleState]);
-  const plans = useMemo(
-    () =>
-      listings
-        .map(planFor)
-        .filter((plan): plan is NonNullable<ReturnType<typeof planFor>> => plan !== null),
-    [listings],
-  );
-  const counts = useMemo(() => planCounts(listings), [listings]);
-  const requiredPreviews = useMemo(() => requiredPreviewKeys(listings), [listings]);
-  const readyPreviews = requiredPreviews.filter((key) =>
-    visibleState.previewsRendered.has(key),
-  ).length;
-  const previewsReady = readyPreviews === requiredPreviews.length;
   const publishDrafts = publishChoice?.run === runId && publishChoice.publish;
-  const goingLive = useMemo(
-    () => plans.filter((plan) => plan.publishable).map((plan) => plan.listing),
-    [plans],
+  const facts = useMemo(
+    () => reviewFacts(visibleState, publishDrafts),
+    [visibleState, publishDrafts],
   );
-  const runnableCount = plans.filter((plan) => hasWork(plan, publishDrafts)).length;
-  const nothingToDo = nothingToApply(visibleState, plans, publishDrafts);
+  const { stage, nothingToDo } = facts;
   const summaryByName = useMemo(
-    () => new Map(summaries.map((summary) => [summary.name, summary])),
+    () => (summaries === null ? null : new Map(summaries.map((each) => [each.name, each]))),
     [summaries],
   );
-  const selected =
-    selectedListing === null ? null : (visibleState.listings[selectedListing] ?? null);
-  const selectedSummary =
-    selectedListing === null ? null : (summaryByName.get(selectedListing) ?? null);
-  const selectedPlan = selected === null ? null : planFor(selected);
+  const selected = visibleState.listings[selectedListing ?? ""] ?? null;
+  const soleGone = listingGone(sole, facts, summaryByName);
+  const back = soleGone ? "← Back to listings" : copy.back;
+  // A listing deploy keeps its drawer open across plan and apply runs.
+  const drawerListing = sole === null ? null : selectedListing;
 
-  const result = batchResult(visibleState);
-  const terminalApply = isTerminalApply(visibleState);
-  const applying = visibleState.applyStarted && !terminalApply;
+  /** Follows a created run, or the run already holding these listings. */
+  function followCreatedRun(created: Awaited<ReturnType<typeof createRun>>) {
+    navigate(runReviewUrl(runIdOf(created), drawerListing), { replace: true });
+  }
 
-  const followCreatedRun = useCallback(
-    async (created: Awaited<ReturnType<typeof createRun>>) => {
-      if (created.kind === "conflict") {
-        const conflict = await getRun(created.activeRun);
-        if (isReviewedScope(conflict)) {
-          navigate(`/listings/deploy/${encodeURIComponent(conflict.id)}`, { replace: true });
-        } else {
-          setStatus("A listing deploy is already running. Return to Listings to follow it.");
-        }
-      } else {
-        navigate(`/listings/deploy/${encodeURIComponent(created.run.id)}`, { replace: true });
-      }
-    },
-    [navigate],
-  );
-
-  const startFreshPlan = useCallback(async () => {
+  async function startFreshPlan() {
     try {
-      await followCreatedRun(await createRun(freshPlanRequest(batchId)));
+      followCreatedRun(await createRun(planRequest(shown)));
     } catch {
       setStatus(copy.planRefused);
     }
-  }, [batchId, copy, followCreatedRun]);
+  }
+
+  async function requestApply(plan: RunDetail, listingsToApply: BatchListingState[]) {
+    try {
+      const created = await createRun(
+        applyRequest(plan, {
+          listings: listingsToApply.map((listing) => listing.listing),
+          expect: Object.fromEntries(
+            listingsToApply.map((listing) => [listing.listing, listing.fingerprint as string]),
+          ),
+          publish: publishDrafts,
+        }),
+      );
+      followCreatedRun(created);
+    } catch {
+      setStatus(copy.applyRefused);
+    }
+  }
 
   async function handleApply() {
-    if (run?.kind !== "plan" || visibleState.phase !== "ready" || !previewsReady) return;
+    if (shown?.kind !== "plan" || visibleState.phase !== "ready" || !facts.previewsReady) return;
     const reviewed = reviewedListings(visibleState);
     const listingsToApply = reviewed.filter((listing) => listing.fingerprint !== null);
     if (listingsToApply.length !== reviewed.length) return;
-    setSelectedListing(null);
-    const pending = (async () => {
-      try {
-        const created = await createRun(
-          reviewedApplyRequest(batchId, {
-            listings: listingsToApply.map((listing) => listing.listing),
-            expect: Object.fromEntries(
-              listingsToApply.map((listing) => [listing.listing, listing.fingerprint as string]),
-            ),
-            reviewed_run_id: run.id,
-            publish: publishDrafts,
-          }),
-        );
-        await followCreatedRun(created);
-      } catch {
-        setStatus(`Could not start the reviewed ${copy.noun} apply.`);
-      }
-    })();
+    setSelectedListing(drawerListing);
+    const pending = requestApply(shown, listingsToApply);
     applyStartRef.current = pending;
     setApplyPending(true);
     try {
@@ -407,52 +493,74 @@ export function BatchDeployPage() {
 
   async function handleBack() {
     leavingRef.current = true;
+    // Wait for the apply POST to register its run, not for the apply: a fast Back
+    // would otherwise leave the old, already-seen plan's page offering it.
     await applyStartRef.current;
-    if (run?.id === runId && run.kind === "plan" && isPlanInProgress(visibleState.phase)) {
-      await cancelRun(run.id).catch(() => false);
+    if (shown?.kind === "plan" && isPlanInProgress(visibleState.phase)) {
+      await cancelRun(shown.id).catch(() => false);
     }
     streamRef.current?.close();
-    navigate(exitPath(batchId));
+    navigate(exitPath(shown, soleGone));
   }
 
+  const remedies = useListingRemedies(startFreshPlan, setStatus);
   const phase = visibleState.phase;
-  const planning = !visibleState.applyStarted && isPlanInProgress(phase);
-  const stage = batchStage({ planning, applying, terminalApply });
-  const planTimestamp = formatGeneratedAt(visibleState.generatedAt);
-  const showReview =
-    planning ||
-    visibleState.phase === "previewing" ||
-    visibleState.phase === "ready" ||
-    applying ||
-    terminalApply;
-  const showPlanningFailure = visibleState.phase === "failed" && !visibleState.applyStarted;
+  const planningNote = facts.planning ? (
+    <PlanningNote
+      title={copy.titles.planning}
+      across={copy.across}
+      heldForBackup={phase === "queued" && Boolean(shown?.waiting_for_backup)}
+    />
+  ) : null;
+  const footInDrawer = drawerListing !== null;
+
+  const foot = (
+    <ReviewFoot
+      status={status}
+      publish={
+        facts.offerPublish && {
+          checked: publishDrafts,
+          disabled: applyPending,
+          onChange: (next: boolean) => setPublishChoice({ run: runId, publish: next }),
+          goingLive: facts.goingLive,
+          single: sole !== null,
+        }
+      }
+      inDrawer={footInDrawer}
+      message={footerMessage(facts, phase)}
+      listingActions={
+        sole !== null && {
+          stage,
+          planAgain: phase === "ready" && !nothingToDo,
+          back,
+          etsyListingId: etsyIdAfter(sole, soleGone, summaryByName),
+          onPlanAgain: () => void startFreshPlan(),
+          onBack: () => void handleBack(),
+        }
+      }
+      action={{
+        ...footerAction(facts, phase, applyPending),
+        onPlanAgain: () => void startFreshPlan(),
+        onApply: () => void handleApply(),
+      }}
+    />
+  );
 
   return (
     <div className="editor batch-deploy-page">
       <div className="page-head">
-        <BatchDeployBack copy={copy} batchLabel={batchLabel} onBack={() => void handleBack()} />
-        <h1 className="page-head__title">{batchStageTitle(stage, copy)}</h1>
-        <span className="page-head__meta">{pageMeta(batchId, batchLabel, planTimestamp)}</span>
+        <BatchDeployBack
+          phoneLabel={phoneBackLabel(shown, batchLabel, soleGone)}
+          back={back}
+          onBack={() => void handleBack()}
+        />
+        <h1 className="page-head__title">{copy.titles[stage]}</h1>
+        <span className="page-head__meta">
+          {pageMeta(batchId, batchLabel, formatGeneratedAt(visibleState.generatedAt))}
+        </span>
       </div>
 
-      {status !== "" && (
-        <p className="app__status" role="status">
-          {status}
-        </p>
-      )}
-
-      {planning && (
-        <div className="dv-planning" role="status">
-          <span className="dv-spinner" aria-hidden="true" />
-          <div>
-            <h2>{batchStageTitle("planning", copy)}</h2>
-            <p>
-              Reading Printify and Etsy to work out what apply would change {copy.across}. Nothing
-              is written yet.
-            </p>
-          </div>
-        </div>
-      )}
+      {planningNote}
 
       {phase === "previewing" && (
         <div className="dv-planning" role="status">
@@ -467,7 +575,7 @@ export function BatchDeployPage() {
         </div>
       )}
 
-      {showPlanningFailure && (
+      {facts.showPlanningFailure && (
         <div className="dv-callout dv-callout--blocked" role="alert">
           <strong>Planning could not finish.</strong>
           <p>
@@ -476,14 +584,14 @@ export function BatchDeployPage() {
         </div>
       )}
 
-      {applying && (
+      {facts.applying && (
         <div className="dv-callout dv-callout--drift" role="status">
           <strong>Applying reviewed changes.</strong>
           <p>Listings are updated one at a time and the run continues if one listing fails.</p>
         </div>
       )}
 
-      {terminalApply && <BatchResultCallout result={result} />}
+      {facts.terminalApply && <BatchResultCallout result={facts.result} />}
 
       {nothingToDo ? (
         <div className="dv-callout dv-callout--ok batch-deploy-empty" role="status">
@@ -494,20 +602,20 @@ export function BatchDeployPage() {
         </div>
       ) : (
         <>
-          {visibleState.phase === "ready" && !visibleState.applyStarted && (
+          {facts.reviewing && (
             <ReviewSummary
-              affected={listings.length}
-              counts={counts}
-              readyPreviews={readyPreviews}
-              requiredPreviews={requiredPreviews.length}
+              affected={facts.listings.length}
+              counts={facts.counts}
+              readyPreviews={facts.readyPreviews}
+              requiredPreviews={facts.requiredPreviews}
             />
           )}
 
-          {showReview && (
+          {facts.showReview && (
             <>
               <BatchAggregateStages
-                plans={plans}
-                listings={listings}
+                plans={facts.plans}
+                listings={facts.listings}
                 onOpenListing={setSelectedListing}
               />
               <BatchListingGroups
@@ -519,57 +627,23 @@ export function BatchDeployPage() {
         </>
       )}
 
-      {visibleState.phase === "ready" &&
-        !visibleState.applyStarted &&
-        run !== null &&
-        goingLive.length > 0 && (
-          <PublishDraftsToggle
-            checked={publishDrafts}
-            disabled={applyPending}
-            onChange={(next) => setPublishChoice({ run: runId, publish: next })}
-            goingLive={goingLive}
-          />
-        )}
-
-      <div className="dv-foot batch-deploy-footer">
-        <p>
-          {batchFooterMessage({
-            stage,
-            result,
-            canApply: phase === "ready" && runnableCount > 0,
-            previewsReady,
-            readyPreviews,
-            requiredPreviews: requiredPreviews.length,
-            nothingToDo,
-          })}
-        </p>
-        <FooterAction
-          stage={stage}
-          planningFailed={showPlanningFailure}
-          nothingToDo={nothingToDo}
-          applyDisabled={
-            applyPending ||
-            phase !== "ready" ||
-            runnableCount === 0 ||
-            !previewsReady ||
-            nothingToDo
-          }
-          runnableCount={runnableCount}
-          previewsReady={previewsReady}
-          onPlanAgain={() => void startFreshPlan()}
-          onApply={() => void handleApply()}
-        />
-      </div>
+      {!footInDrawer && foot}
 
       <BatchListingDrawer
-        open={selected !== null}
+        open={selectedListing !== null}
+        name={selectedListing}
         listing={selected}
-        summary={selectedSummary}
         mode={DRAWER_MODES[stage]}
         previewsRendered={visibleState.previewsRendered}
-        renderSnapshot={
-          selectedPlan?.stage_plans.find((stage) => stage.stage === "render")?.snapshot ?? null
-        }
+        renderSnapshot={renderSnapshotOf(selected)}
+        pending={planningNote}
+        {...(stage === "review" &&
+          !applyPending && {
+            onRelink: (choice: Relink) => void remedies.relink(selectedListing ?? "", choice),
+            onUsePrintifyPlacement: (field: DriftedField) =>
+              void remedies.pinPrintifyPlacement(selectedListing ?? "", field),
+          })}
+        footer={footInDrawer ? foot : null}
         onClose={() => setSelectedListing(null)}
       />
     </div>
