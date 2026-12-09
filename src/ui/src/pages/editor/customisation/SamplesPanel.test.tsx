@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustomListing, CustomQuestion } from "../../../api/customListings";
 import * as calibrator from "../../../api/calibrator";
@@ -68,6 +69,30 @@ function pageOf(samples: Sample[], over: Partial<SamplesPage> = {}): SamplesPage
   return { samples, run: null, thread: null, max_spend: "0.60", ...over };
 }
 
+type Run = NonNullable<SamplesPage["run"]>;
+
+/** The listing's samples run, queued until `over` says otherwise. */
+function run(over: Partial<Run> = {}): Run {
+  return {
+    id: "samples-western-pet-tee-2",
+    listing: "western-pet-tee",
+    job: "samples",
+    notes: "",
+    state: "queued",
+    queued_at: AT,
+    started_at: null,
+    ended_at: null,
+    thread_id: null,
+    link: null,
+    versions: [],
+    log: [],
+    summary: null,
+    spend: null,
+    error: null,
+    ...over,
+  };
+}
+
 /** The proof mockup's template, `folded`, with a photo in each of `colours`. */
 function folded(colours: string[]): TemplateSummary {
   return {
@@ -86,13 +111,19 @@ function folded(colours: string[]): TemplateSummary {
 }
 
 function renderPanel(
-  page: SamplesPage,
+  page: SamplesPage | null,
   questions?: CustomQuestion[],
   colours: string[] = ["ivory"],
+  media?: ComponentProps<typeof SamplesPanel>["media"],
 ) {
-  vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
+  if (page !== null) vi.spyOn(samplesApi, "listSamples").mockResolvedValue(page);
   const view = render(
-    <SamplesPanel listing="western-pet-tee" custom={custom(questions)} colours={colours} />,
+    <SamplesPanel
+      listing="western-pet-tee"
+      custom={custom(questions)}
+      colours={colours}
+      {...(media === undefined ? {} : { media })}
+    />,
   );
   return {
     ...view,
@@ -112,12 +143,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** Opens the sample form from the button named `button`. */
+async function openForm(button: string, dialog = "Add sample") {
+  fireEvent.click(await screen.findByRole("button", { name: button }));
+  return screen.getByRole("dialog", { name: dialog });
+}
+
 describe("the sample form", () => {
   it("asks each current question as the buyer would answer it", async () => {
     const { rerenderWith } = renderPanel(pageOf([]), [PHOTO, NAME]);
-    fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
-
-    const form = screen.getByRole("dialog", { name: "Add sample" });
+    const form = await openForm("Add sample");
     expect(within(form).getByRole("button", { name: /Drop a photo here/ })).toBeInTheDocument();
     expect(within(form).getByLabelText(/Name on the shirt/)).toHaveAttribute("maxlength", "12");
 
@@ -135,8 +170,7 @@ describe("the sample form", () => {
       .spyOn(samplesApi, "saveSample")
       .mockResolvedValue(pageOf([sample("s1", "Sample 1", { proofs: [] })]));
     renderPanel(pageOf([]), [PHOTO, NAME, SHAPE]);
-    fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
-    const form = screen.getByRole("dialog", { name: "Add sample" });
+    const form = await openForm("Add sample");
     const button = within(form).getByRole("button", { name: "Save sample" });
 
     expect(button).toBeDisabled();
@@ -161,8 +195,7 @@ describe("the sample form", () => {
 
   it("takes a photo dropped on the empty photo field, and ignores a file that isn't one", async () => {
     renderPanel(pageOf([]), [PHOTO, NAME]);
-    fireEvent.click(await screen.findByRole("button", { name: "Add sample" }));
-    const form = screen.getByRole("dialog", { name: "Add sample" });
+    const form = await openForm("Add sample");
     const drop = within(form).getByRole("button", { name: /Drop a photo here/ });
 
     const text = new File(["x"], "notes.txt", { type: "text/plain" });
@@ -178,9 +211,7 @@ describe("the sample form", () => {
   it("edits a sample's inputs, keeping its photo", async () => {
     const save = vi.spyOn(samplesApi, "saveSample").mockResolvedValue(pageOf([]));
     renderPanel(pageOf([sample("s1", "Golden")]));
-    fireEvent.click(await screen.findByRole("button", { name: "Edit inputs" }));
-
-    const form = screen.getByRole("dialog", { name: "Edit sample" });
+    const form = await openForm("Edit inputs", "Edit sample");
     expect(within(form).getByRole("button", { name: "Save sample" })).toBeEnabled();
     fireEvent.change(within(form).getByLabelText(/Name on the shirt/), {
       target: { value: "WAFFLES" },
@@ -288,27 +319,9 @@ describe("the mockup colour", () => {
 
 describe("the run bar", () => {
   it("Generate starts a run with the cap and shows the proofs being made", async () => {
-    const generate = vi.spyOn(samplesApi, "generateSamples").mockResolvedValue(
-      pageOf([sample("s1", "Golden"), sample("s2", "Calico")], {
-        run: {
-          id: "samples-western-pet-tee-2",
-          listing: "western-pet-tee",
-          job: "samples",
-          notes: "",
-          state: "queued",
-          queued_at: AT,
-          started_at: null,
-          ended_at: null,
-          thread_id: null,
-          link: null,
-          versions: [],
-          log: [],
-          summary: null,
-          spend: null,
-          error: null,
-        },
-      }),
-    );
+    const generate = vi
+      .spyOn(samplesApi, "generateSamples")
+      .mockResolvedValue(pageOf([sample("s1", "Golden"), sample("s2", "Calico")], { run: run() }));
     renderPanel(pageOf([sample("s1", "Golden"), sample("s2", "Calico")]));
     const cap = await screen.findByLabelText("Spending cap for this run");
     expect(cap).toHaveValue("0.60");
@@ -341,29 +354,13 @@ describe("the run bar", () => {
   });
 
   it("Agent session shows once the working run's turn has started the thread", async () => {
-    const working = {
-      id: "samples-western-pet-tee-1",
-      listing: "western-pet-tee",
-      job: "samples" as const,
-      notes: "",
-      state: "running" as const,
-      queued_at: AT,
-      started_at: AT,
-      ended_at: null,
-      thread_id: null,
-      link: null,
-      versions: [],
-      log: [],
-      summary: null,
-      spend: null,
-      error: null,
-    };
+    const working = run({ id: "samples-western-pet-tee-1", state: "running", started_at: AT });
     const thread = { thread_id: "t2", link: "https://app.t3.codes/threads/t2", started_at: AT };
     const list = vi
       .spyOn(samplesApi, "listSamples")
       .mockResolvedValueOnce(pageOf([sample("s1", "Golden")], { run: working }))
       .mockResolvedValue(pageOf([sample("s1", "Golden")], { run: working, thread }));
-    render(<SamplesPanel listing="western-pet-tee" custom={custom()} colours={["ivory"]} />);
+    renderPanel(null);
 
     expect(await screen.findByText("1 × 2 proofs")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Agent session/ })).not.toBeInTheDocument();
@@ -389,14 +386,7 @@ describe("removing a sample", () => {
 
   it("warns which listing images print it before removing it", async () => {
     const remove = renderWithGallery();
-    render(
-      <SamplesPanel
-        listing="western-pet-tee"
-        custom={custom()}
-        colours={["ivory"]}
-        media={media}
-      />,
-    );
+    renderPanel(null, undefined, ["ivory"], media);
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
@@ -409,7 +399,7 @@ describe("removing a sample", () => {
 
   it("removes one no listing image prints at once", async () => {
     const remove = renderWithGallery();
-    render(<SamplesPanel listing="western-pet-tee" custom={custom()} colours={["ivory"]} />);
+    renderPanel(null);
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
 
