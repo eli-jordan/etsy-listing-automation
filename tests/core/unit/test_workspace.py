@@ -121,10 +121,6 @@ def test_resolve_rejects_symlink_escape(ws: Workspace, tmp_path: Path) -> None:
 class TestResolveRef:
     """ADR-0046: every path in `listing.yaml` is a ref with two roots."""
 
-    @pytest.fixture
-    def ws(self, workspace_root: Path) -> Workspace:
-        return Workspace.discover(root_override=workspace_root)
-
     def test_a_ref_with_no_prefix_is_the_workspace_root(self, ws: Workspace) -> None:
         listing_dir = ws.listing_dir("take-a-hike")
         resolved = ws.resolve_ref("designs/take-a-hike.png", listing_dir=listing_dir)
@@ -147,33 +143,32 @@ class TestResolveRef:
         )
 
     @pytest.mark.parametrize(
-        "ref",
+        ("ref", "said"),
         [
-            "designs/../listings/x/secret.png",
-            "./shots/../../other/listing.yaml",
-            "common-media/..",
-            "..",
-            "../../designs/take-a-hike.png",
+            *(
+                (ref, r"'\.\.'")
+                for ref in [
+                    "designs/../listings/x/secret.png",
+                    "./shots/../../other/listing.yaml",
+                    "common-media/..",
+                    "..",
+                    "../../designs/take-a-hike.png",
+                ]
+            ),
+            # Windows reads a rooted POSIX path as drive-relative: inside no root.
+            ("/etc/passwd", "escapes" if os.name == "nt" else "absolute"),
+            *(
+                (ref, "absolute")
+                for ref in ["C:\\Windows\\x.png", "C:x.png", "//server/share/x.png"]
+            ),
+            ("designs\\take-a-hike.png", "backslash"),
+            *((ref, "empty") for ref in ["", "./", "."]),
         ],
     )
-    def test_dot_dot_anywhere_is_refused(self, ws: Workspace, ref: str) -> None:
-        with pytest.raises(InvalidRefError, match=r"'\.\.'"):
-            ws.resolve_ref(ref, listing_dir=ws.listing_dir("x"))
-
-    @pytest.mark.parametrize(
-        "ref", ["/etc/passwd", "C:\\Windows\\x.png", "C:x.png", "//server/share/x.png"]
-    )
-    def test_an_absolute_ref_is_refused(self, ws: Workspace, ref: str) -> None:
-        with pytest.raises(InvalidRefError, match="absolute"):
-            ws.resolve_ref(ref, listing_dir=ws.listing_dir("x"))
-
-    def test_a_backslash_is_refused(self, ws: Workspace) -> None:
-        with pytest.raises(InvalidRefError, match="backslash"):
-            ws.resolve_ref("designs\\take-a-hike.png", listing_dir=ws.listing_dir("x"))
-
-    @pytest.mark.parametrize("ref", ["", "./", "."])
-    def test_an_empty_ref_is_refused(self, ws: Workspace, ref: str) -> None:
-        with pytest.raises(InvalidRefError, match="empty"):
+    def test_a_ref_that_is_not_plainly_under_a_root_is_refused(
+        self, ws: Workspace, ref: str, said: str
+    ) -> None:
+        with pytest.raises(InvalidRefError, match=said):
             ws.resolve_ref(ref, listing_dir=ws.listing_dir("x"))
 
     def test_the_error_is_a_config_error_about_the_listing_file(self, ws: Workspace) -> None:
@@ -270,18 +265,6 @@ def test_common_media_file_takes_the_path_under_common_media_as_is(
     )
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["../shop.yaml", "videos/../../shop.yaml", "", "a//b.png", "C:x.png", "a\\b.png", "notes.txt"],
-)
-def test_common_media_file_refuses_a_path_that_could_leave_common_media(
-    ws: Workspace, name: str
-) -> None:
-    """It takes names from URLs: a security boundary."""
-    with pytest.raises(InvalidNameError):
-        ws.common_media_file(name)
-
-
 @pytest.mark.skipif(os.name == "nt", reason="symlinks need elevation on Windows")
 def test_common_media_refuses_a_symlink_out_of_common_media(ws: Workspace) -> None:
     """Inside the root is not enough: `shop.yaml` behind a `.png` name is not
@@ -324,11 +307,6 @@ class TestListingMediaFiles:
 
         assert ws.listing_media_files("take-a-hike") == []
 
-    @pytest.mark.parametrize("name", ["..", "../take-a-hike", "", "a\\b"])
-    def test_refuses_a_listing_name_that_is_not_one_segment(self, ws: Workspace, name: str) -> None:
-        with pytest.raises(InvalidNameError):
-            ws.listing_media_files(name)
-
     @pytest.mark.skipif(os.name == "nt", reason="symlinks need elevation on Windows")
     def test_leaves_out_a_symlink_that_points_out_of_the_listing(self, ws: Workspace) -> None:
         """Inside the root is not enough: a link to another listing's files, or
@@ -348,27 +326,6 @@ class TestListingMediaFiles:
         assert (
             ws.listing_media_file("take-a-hike", "shots/back.png") == listing / "shots" / "back.png"
         )
-
-    @pytest.mark.parametrize(
-        "path",
-        [
-            "listing.yaml",
-            "state.lock.json",
-            "../../shop.yaml",
-            "shots/../../../shop.yaml",
-            "../other/x.png",
-            "",
-            "a//b.png",
-            "C:x.png",
-            "a\\b.png",
-            "notes.txt",
-        ],
-    )
-    def test_refuses_a_path_that_is_not_one_of_its_media_files(
-        self, ws: Workspace, path: str
-    ) -> None:
-        with pytest.raises(InvalidNameError):
-            ws.listing_media_file("take-a-hike", path)
 
     @pytest.mark.skipif(os.name == "nt", reason="symlinks need elevation on Windows")
     def test_refuses_a_symlink_out_of_the_listing(self, ws: Workspace) -> None:
@@ -556,21 +513,6 @@ def test_test_design_names_lists_uploaded_targets_by_their_id(ws: Workspace) -> 
     assert ws.test_design_names() == ["ink-weight"]
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["..", ".", "", "../escape", "nested/name", "back\\slash", "C:evil"],
-)
-def test_layout_accessors_reject_names_that_are_not_a_single_segment(
-    ws: Workspace, name: str
-) -> None:
-    """Names reach these accessors from config files and from URLs, so a
-    traversal attempt must be refused before it is ever joined to the root."""
-    with pytest.raises(InvalidNameError):
-        ws.template_dir(name)
-    with pytest.raises(InvalidNameError):
-        ws.listing_file(name)
-
-
 def test_workspace_loads_listing_with_the_workspace_currency(ws: Workspace) -> None:
     """The workspace owns shop.yaml, so callers never pass `currency=`
     themselves -- the one argument it was possible to get quietly wrong."""
@@ -633,11 +575,6 @@ def test_renders_dir_is_the_parent_of_every_render_for_that_listing(ws: Workspac
     )
 
 
-def test_renders_dir_refuses_a_name_that_is_not_a_path_segment(ws: Workspace) -> None:
-    with pytest.raises(InvalidNameError):
-        ws.renders_dir("../escape")
-
-
 # --- preview accessors --------------------------------------------
 
 
@@ -652,13 +589,6 @@ def test_preview_file_mirrors_render_files_colour_convention(ws: Workspace) -> N
     assert ws.preview_file("take-a-hike", "colour-chart-01", None, "deadbeef") == (
         ws.preview_dir("take-a-hike") / "colour-chart-01" / "scene-deadbeef.png"
     )
-
-
-def test_preview_file_refuses_a_hash_that_is_not_a_valid_segment(ws: Workspace) -> None:
-    """A caller must strip a hash's `sha256:` prefix before handing it here --
-    a colon is refused the same way a `..` component in a name would be."""
-    with pytest.raises(InvalidNameError):
-        ws.preview_file("take-a-hike", "flat-lay-01", "black", "sha256:deadbeef")
 
 
 def test_remove_tree_survives_a_read_only_directory(tmp_path: Path) -> None:
@@ -696,17 +626,11 @@ def test_market_caches_live_under_the_cache_directory(ws: Workspace) -> None:
     assert ws.market_search_cache_dir() == market / "search"
     assert ws.market_stats_cache_dir() == market / "stats"
     assert ws.market_snapshot_file("take-a-hike") == market / "snapshots" / "take-a-hike.json"
-    with pytest.raises(InvalidNameError):
-        ws.market_snapshot_file("../escape")
 
 
 class TestListingTemplateLayout:
     """ADR-0047: listing templates live under `listing-templates/<name>/`, and only
     `Workspace` knows that -- names from URLs pass the single-segment rule."""
-
-    @pytest.fixture
-    def ws(self, workspace_root: Path) -> Workspace:
-        return Workspace.discover(root_override=workspace_root)
 
     def _write(self, ws: Workspace, name: str) -> None:
         path = ws.listing_template_file(name)
@@ -718,11 +642,6 @@ class TestListingTemplateLayout:
         assert ws.listing_template_dir("heavyweight-tee") == base
         assert ws.listing_template_file("heavyweight-tee") == base / "template.yaml"
         assert ws.listing_template_assets_dir("heavyweight-tee") == base / "assets"
-
-    @pytest.mark.parametrize("name", ["", "..", "a/b", "a\\b", "C:x"])
-    def test_a_name_that_is_not_one_segment_is_refused(self, ws: Workspace, name: str) -> None:
-        with pytest.raises(InvalidNameError):
-            ws.listing_template_dir(name)
 
     def test_names_are_the_directories_holding_a_template_file(self, ws: Workspace) -> None:
         self._write(ws, "heavyweight-tee")
@@ -846,3 +765,60 @@ def test_design_content_hash_tolerates_an_empty_slot(ws: Workspace) -> None:
     assert partial is not None
     assert empty_pair is not None
     assert len({partial, without, empty_pair}) == 3
+
+
+_SEGMENTS = ["..", ".", "", "../escape", "nested/name", "back\\slash", "C:evil"]
+_ESCAPES = ["../../shop.yaml", "shots/../../../shop.yaml", "../other/x.png"]
+NAME_REFUSALS: dict[str, tuple[Callable[[Workspace, str], object], list[str]]] = {
+    # It takes names from URLs: a security boundary.
+    "common_media_file": (
+        Workspace.common_media_file,
+        [
+            "../shop.yaml",
+            "videos/../../shop.yaml",
+            "",
+            "a//b.png",
+            "C:x.png",
+            "a\\b.png",
+            "notes.txt",
+        ],
+    ),
+    "listing_media_files": (Workspace.listing_media_files, ["..", "../take-a-hike", "", "a\\b"]),
+    "listing_media_file": (
+        lambda ws, path: ws.listing_media_file("take-a-hike", path),
+        [
+            "listing.yaml",
+            "state.lock.json",
+            *_ESCAPES,
+            "",
+            "a//b.png",
+            "C:x.png",
+            "a\\b.png",
+            "notes.txt",
+        ],
+    ),
+    # Names reach these from config files and from URLs, so a traversal attempt must be
+    # refused before it is ever joined to the root.
+    "template_dir": (Workspace.template_dir, _SEGMENTS),
+    "listing_file": (Workspace.listing_file, _SEGMENTS),
+    "listing_template_dir": (Workspace.listing_template_dir, ["", "..", "a/b", "a\\b", "C:x"]),
+    "renders_dir": (Workspace.renders_dir, ["../escape"]),
+    "market_snapshot_file": (Workspace.market_snapshot_file, ["../escape"]),
+    # A caller must strip a hash's `sha256:` prefix before handing it here: a colon is
+    # refused the same way a `..` component in a name would be.
+    "preview_file": (
+        lambda ws, digest: ws.preview_file("take-a-hike", "flat-lay-01", "black", digest),
+        ["sha256:deadbeef"],
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("accessor", "name"),
+    [(accessor, name) for accessor, (_, names) in NAME_REFUSALS.items() for name in names],
+)
+def test_an_accessor_refuses_a_name_that_could_leave_its_directory(
+    ws: Workspace, accessor: str, name: str
+) -> None:
+    with pytest.raises(InvalidNameError):
+        NAME_REFUSALS[accessor][0](ws, name)

@@ -483,36 +483,22 @@ def test_a_cancelled_order_stops_its_clock(store: OrderStore) -> None:
 
 
 @pytest.mark.parametrize(
-    ("status", "printify_order_id"),
+    ("status", "fields", "needed"),
     [
-        ("on_hold_in_printify", "65f1c0de"),
+        pytest.param("on_hold_in_printify", {"printify_order_id": "65f1c0de"}, True, id="on-hold"),
         # A create that timed out may have made one; PR 17 looks it up by external_id.
-        ("finishing", None),
+        pytest.param("finishing", {"printify_order_id": None}, True, id="finishing"),
+        pytest.param("blocked", {"printify_create_started": NOW}, True, id="blocked-mid-create"),
+        pytest.param("approved", {}, False, id="approved"),
+        pytest.param("proof_sent", {}, False, id="proof-sent"),
     ],
 )
-def test_cancelling_an_order_printify_may_hold_records_that_it_needs_cancelling(
-    store: OrderStore, status: Status, printify_order_id: str | None
+def test_cancelling_records_whether_printify_may_hold_an_order_to_cancel(
+    store: OrderStore, status: Status, fields: dict[str, object], *, needed: bool
 ) -> None:
-    _at(store, status, printify_order_id=printify_order_id)
+    _at(store, status, **fields)
 
-    assert transitions.cancelled(store, RECEIPT, at=NOW).printify_cancel_needed
-
-
-def test_cancelling_an_order_blocked_after_a_create_timed_out_needs_printify_cancelled(
-    store: OrderStore,
-) -> None:
-    _at(store, "blocked", printify_create_started=NOW)
-
-    assert transitions.cancelled(store, RECEIPT, at=NOW).printify_cancel_needed
-
-
-@pytest.mark.parametrize("status", ["approved", "proof_sent"])
-def test_cancelling_an_order_printify_never_saw_needs_nothing_there(
-    store: OrderStore, status: Status
-) -> None:
-    _at(store, status)
-
-    assert not transitions.cancelled(store, RECEIPT, at=NOW).printify_cancel_needed
+    assert transitions.cancelled(store, RECEIPT, at=NOW).printify_cancel_needed is needed
 
 
 def test_a_transition_on_a_missing_order_is_refused(store: OrderStore) -> None:

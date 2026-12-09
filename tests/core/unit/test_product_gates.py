@@ -23,6 +23,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 from PIL import Image
@@ -32,12 +33,11 @@ from etsy_listings.core.config import listing_validation as rules
 from etsy_listings.core.config.garment_profile import BlueprintRef, GarmentProfile, PrintArea
 from etsy_listings.core.config.media import ProbeFailure, VideoFacts
 from etsy_listings.core.engine.stage import Blocked
+from etsy_listings.core.engine.stages import gates
 from etsy_listings.core.engine.stages.gates import (
     check_copy_is_concrete,
     check_design_resolution,
     check_garment_profile_chosen,
-    check_lifecycle_verb,
-    check_listing_yaml_present,
     check_videos,
     concrete_description,
 )
@@ -208,62 +208,52 @@ def test_no_garment_profile_is_refused_rather_than_raised(name: str) -> None:
 
 # ------------------------------------------- one rule, two readers (the seam)
 
+SEAM = [
+    *(
+        pytest.param("check_garment_profile_chosen", (name,), {}, id=f"garment-profile-{name!r}")
+        for name in ["", "   ", "comfort-colors-1717"]
+    ),
+    *(
+        pytest.param(
+            "check_copy_is_concrete", (), {"title": t, "lead": "A retro sunset."}, id=f"copy-{t!r}"
+        )
+        for t in ["   ", "Take A Hike Tee"]
+    ),
+    *(
+        pytest.param(
+            "check_lifecycle_verb", (verb,), {"published": published}, id=f"{verb}-{published}"
+        )
+        for verb, published in [
+            ("deleted", True),
+            ("retired", False),
+            ("deleted", False),
+            (None, True),
+        ]
+    ),
+    *(
+        pytest.param("check_listing_yaml_present", (), {"present": present}, id=f"yaml-{present}")
+        for present in [True, False]
+    ),
+    *(
+        pytest.param("check_design_resolution", (size,), {}, id=f"design-{size}")
+        for size in [(120, 140), (420, 480)]
+    ),
+]
 
-@pytest.mark.parametrize("name", ["", "   ", "comfort-colors-1717"])
-def test_a_gate_agrees_with_the_banner_about_a_garment_profile(name: str) -> None:
-    """The reason these are now one rule and one adapter, rather than two
-    modules with a copy of it each: the engine used to accept `" "` while the
-    editor refused it, so one file on disk got two answers. This is the
-    assertion that would have caught it."""
-    gate = check_garment_profile_chosen(name)
-    banner = rules.check_garment_profile_chosen(name)
 
-    assert (gate is None) == (banner == [])
-    if gate is not None:
-        assert gate.message == banner[0].message
-
-
-@pytest.mark.parametrize("title", ["   ", "Take A Hike Tee"])
-def test_a_gate_agrees_with_the_banner_about_copy(title: str) -> None:
-    gate = check_copy_is_concrete(title=title, lead="A retro sunset.")
-    banner = rules.check_copy_is_concrete(title=title, lead="A retro sunset.")
-
-    assert (gate is None) == (banner == [])
-    if gate is not None:
-        assert gate.message == banner[0].message
-
-
-@pytest.mark.parametrize("size", [(120, 140), (420, 480)])
-def test_a_gate_agrees_with_the_banner_about_a_design(
-    tmp_path: Path, size: tuple[int, int]
+@pytest.mark.parametrize(("rule", "args", "kwargs"), SEAM)
+def test_a_gate_agrees_with_the_banner(
+    tmp_path: Path, rule: str, args: tuple[Any, ...], kwargs: dict[str, Any]
 ) -> None:
-    design = _design(tmp_path, size)
-    gate = check_design_resolution(design, PROFILE)
-    banner = rules.check_design_resolution(design, PROFILE)
+    """The reason these are one rule and one adapter, rather than two modules with a copy
+    of it each: the engine used to accept `" "` as a garment profile while the editor
+    refused it, so one file on disk got two answers. This is the assertion that would have
+    caught it."""
+    if rule == "check_design_resolution":
+        args = (_design(tmp_path, args[0]), PROFILE)
+    gate = getattr(gates, rule)(*args, **kwargs)
+    banner = getattr(rules, rule)(*args, **kwargs)
 
-    assert (gate is None) == (banner == [])
-    if gate is not None:
-        assert gate.message == banner[0].message
-
-
-@pytest.mark.parametrize(
-    ("lifecycle", "published"),
-    [("deleted", True), ("retired", False), ("deleted", False), (None, True)],
-)
-def test_a_gate_agrees_with_the_banner_about_the_lifecycle_verb(
-    lifecycle: str | None, *, published: bool
-) -> None:
-    gate = check_lifecycle_verb(lifecycle, published=published)
-    banner = rules.check_lifecycle_verb(lifecycle, published=published)
-    assert (gate is None) == (banner == [])
-    if gate is not None:
-        assert gate.message == banner[0].message
-
-
-@pytest.mark.parametrize("present", [True, False])
-def test_a_gate_agrees_with_the_banner_about_a_missing_listing_yaml(*, present: bool) -> None:
-    gate = check_listing_yaml_present(present=present)
-    banner = rules.check_listing_yaml_present(present=present)
     assert (gate is None) == (banner == [])
     if gate is not None:
         assert gate.message == banner[0].message
