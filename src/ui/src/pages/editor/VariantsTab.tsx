@@ -1,20 +1,12 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { getTemplateSwatch, listTemplates } from "../../api/calibrator";
-import {
-  listGarmentProfiles,
-  listingDesignThumbnailUrl,
-  listListingDesigns,
-} from "../../api/listings";
+import { listGarmentProfiles, listingDesignThumbnailUrl } from "../../api/listings";
 import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
+import { useResource } from "../../hooks/useResource";
 import { type Artwork, refName, sceneSource, templatePicture } from "../../media";
-import type {
-  DesignMap,
-  GarmentProfileSummary,
-  ListingDesignSummary,
-  ListingDetail,
-  TemplateSummary,
-} from "../../types";
+import type { DesignMap, GarmentProfileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { ArtworkPicker } from "./ArtworkPicker";
+import { loadLibrary, NO_DESIGNS } from "./designLibrary";
 import {
   automatic,
   canHaveOwnDesign,
@@ -73,19 +65,12 @@ export function VariantsTab({
 }: Props) {
   const [profiles, setProfiles] = useState<GarmentProfileSummary[]>([]);
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const [library, setLibrary] = useState<ListingDesignSummary[]>([]);
-  const [fetchedSwatches, setFetchedSwatches] = useState<{
-    template: string;
-    hexes: Record<string, string>;
-  } | null>(null);
+  const library = useResource(loadLibrary).data ?? NO_DESIGNS;
   const [status, setStatus] = useState("");
   const [picking, setPicking] = useState<string | null>(null);
   const phone = useIsPhone();
 
   useEffect(() => {
-    listListingDesigns()
-      .then(setLibrary)
-      .catch(() => setLibrary([]));
     listGarmentProfiles()
       .then(setProfiles)
       .catch(() => setStatus("failed to load garment profiles"));
@@ -119,26 +104,16 @@ export function VariantsTab({
       : colourNames.map((colour) => templatePicture(template, colour, scene)),
   );
 
-  useEffect(() => {
-    if (template === null) return;
-    let current = true;
+  const loadSwatches = useCallback(async () => {
     const fetches = colourNames.map((colour) =>
-      getTemplateSwatch(template, colour)
+      getTemplateSwatch(template ?? "", colour)
         .then((hex) => [colour, hex] as const)
         .catch(() => null),
     );
-    void Promise.all(fetches).then((results) => {
-      if (!current) return;
-      setFetchedSwatches({
-        template,
-        hexes: Object.fromEntries(results.filter((r) => r !== null)),
-      });
-    });
-    return () => {
-      current = false;
-    };
+    return Object.fromEntries((await Promise.all(fetches)).filter((r) => r !== null));
   }, [template, colourNames]);
-  const swatches = fetchedSwatches?.template === template ? fetchedSwatches.hexes : NO_SWATCHES;
+  const swatches =
+    useResource(template === null ? null : loadSwatches, { key: template }).data ?? NO_SWATCHES;
 
   /** Reports what else the edit took with it: a bulk switch can drop a reel
    * somebody spent a while building, on a different tab. */
