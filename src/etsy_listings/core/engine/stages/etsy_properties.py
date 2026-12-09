@@ -12,11 +12,11 @@ from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.clients.etsy.listings import AttributeWrite
 from etsy_listings.core.clients.etsy.models import ListingProperty
-from etsy_listings.core.engine.change import Drift, FieldChange, Verdict
+from etsy_listings.core.engine.change import Drift, FieldChange
 from etsy_listings.core.engine.context import RunContext
-from etsy_listings.core.engine.lock import Lockfile
-from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
+from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.stages import etsy_target
+from etsy_listings.core.engine.stages.etsy_write import EtsyWriteStage
 
 NO_SHOP_CONSEQUENCE = "this custom listing's attributes will not be set on Etsy"
 
@@ -45,11 +45,15 @@ class EtsyPropertiesDesired:
 LiveProperties = tuple[ListingProperty, ...]
 
 
-class EtsyPropertiesStage(Stage[EtsyPropertiesDesired, AppliedEtsyProperties, LiveProperties]):
+class EtsyPropertiesStage(
+    EtsyWriteStage[EtsyPropertiesDesired, AppliedEtsyProperties, LiveProperties]
+):
     name = "etsy_properties"
-    local = False
-    group: str | None = None
     applied_model = AppliedEtsyProperties
+    writing = "setting the custom listing's attributes"
+    changed = "the garment's attributes changed"
+    drifted = "Etsy's attributes differ from what was written"
+    to = "write the custom listing's attributes"
 
     @override
     def desired(
@@ -71,54 +75,49 @@ class EtsyPropertiesStage(Stage[EtsyPropertiesDesired, AppliedEtsyProperties, Li
         )
 
     @override
-    def read_live(
-        self,
-        ctx: RunContext,
-        listing: str,
-        lock: Lockfile,
-        applied: AppliedEtsyProperties | None,
-    ) -> LiveProperties | None:
-        del listing, applied
-        listing_id = etsy_target.etsy_listing_id(lock)
-        if listing_id is None:
-            return None
+    def read(self, ctx: RunContext, listing_id: int) -> LiveProperties:
         shop_id = ctx.workspace.defaults.etsy.require_shop_id()
         return ctx.require_etsy().get_listing_properties(shop_id, listing_id)
 
     @override
-    def plan(
-        self,
-        desired: EtsyPropertiesDesired,
-        applied: AppliedEtsyProperties | None,
-        live: LiveProperties | None,
-    ) -> Verdict:
-        wanted = desired.properties
-        if applied is None:
-            if not wanted.attributes:
-                return Verdict.no_work()
-            return Verdict.work("setting the custom listing's attributes")
-        changed = _changes(wanted, applied)
-        if changed:
-            return Verdict.work("the garment's attributes changed", changes=changed)
-        found = _drift(applied, live)
-        if found:
-            return Verdict.work("Etsy's attributes differ from what was written", drift=found)
-        return Verdict.no_work()
+    def to_apply(self, desired: EtsyPropertiesDesired) -> AppliedEtsyProperties:
+        return desired.properties
 
     @override
-    def apply(
-        self,
-        ctx: RunContext,
-        desired: EtsyPropertiesDesired,
-        applied: AppliedEtsyProperties | None,
-        live: LiveProperties | None,
-        lock: Lockfile,
-    ) -> StageApplyResult:
-        del applied, live
-        client = ctx.require_etsy()
-        listing_id = etsy_target.require_etsy_listing_id(
-            lock, to="write the custom listing's attributes"
+    def needs_first_write(self, wanted: AppliedEtsyProperties) -> bool:
+        return bool(wanted.attributes)
+
+    @override
+    def changes(
+        self, wanted: AppliedEtsyProperties, was: AppliedEtsyProperties
+    ) -> tuple[FieldChange, ...]:
+        if wanted == was:
+            return ()
+        before, after = _shown(was), _shown(wanted)
+        return tuple(
+            FieldChange(path=f"attributes.{name}", before=before.get(name), after=after.get(name))
+            for name in sorted(before.keys() | after.keys())
+            if before.get(name) != after.get(name)
+        ) or (FieldChange(path="attributes", before=sorted(before), after=sorted(after)),)
+
+    @override
+    def drift(self, was: AppliedEtsyProperties, live: LiveProperties | None) -> tuple[Drift, ...]:
+        if live is None:
+            return ()
+        on_etsy = {p.property_id: p.value_ids for p in live}
+        return tuple(
+            Drift(
+                path=f"attributes.{attribute.name}",
+                last_applied=", ".join(attribute.values),
+                live="not set" if attribute.property_id not in on_etsy else "set to other values",
+            )
+            for attribute in was.attributes
+            if on_etsy.get(attribute.property_id) != attribute.value_ids
         )
+
+    @override
+    def write(self, ctx: RunContext, desired: EtsyPropertiesDesired, listing_id: int) -> None:
+        client = ctx.require_etsy()
         for attribute in desired.properties.attributes:
             ctx.emit(f"setting {attribute.name} on Etsy listing {listing_id}")
             client.update_listing_property(
@@ -126,34 +125,7 @@ class EtsyPropertiesStage(Stage[EtsyPropertiesDesired, AppliedEtsyProperties, Li
                 listing_id,
                 AttributeWrite(attribute.property_id, attribute.value_ids, attribute.values),
             )
-        return StageApplyResult(applied=desired.properties.model_dump(mode="json"))
 
 
 def _shown(properties: AppliedEtsyProperties) -> dict[str, str]:
     return {a.name: ", ".join(a.values) for a in properties.attributes}
-
-
-def _changes(wanted: AppliedEtsyProperties, was: AppliedEtsyProperties) -> tuple[FieldChange, ...]:
-    if wanted == was:
-        return ()
-    before, after = _shown(was), _shown(wanted)
-    return tuple(
-        FieldChange(path=f"attributes.{name}", before=before.get(name), after=after.get(name))
-        for name in sorted(before.keys() | after.keys())
-        if before.get(name) != after.get(name)
-    ) or (FieldChange(path="attributes", before=sorted(before), after=sorted(after)),)
-
-
-def _drift(was: AppliedEtsyProperties, live: LiveProperties | None) -> tuple[Drift, ...]:
-    if live is None:
-        return ()
-    on_etsy = {p.property_id: p.value_ids for p in live}
-    return tuple(
-        Drift(
-            path=f"attributes.{attribute.name}",
-            last_applied=", ".join(attribute.values),
-            live="not set" if attribute.property_id not in on_etsy else "set to other values",
-        )
-        for attribute in was.attributes
-        if on_etsy.get(attribute.property_id) != attribute.value_ids
-    )

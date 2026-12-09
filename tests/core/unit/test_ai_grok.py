@@ -13,22 +13,19 @@ from pathlib import Path
 import pytest
 
 from etsy_listings.core.ai import grok
-from etsy_listings.core.ai.errors import (
-    ProviderCancelledError,
-    ProviderGenerationError,
-    ProviderTimeoutError,
-    ProviderUnavailableError,
-)
-from etsy_listings.core.ai.models import (
-    Deadline,
-    GarmentContext,
-    ProviderReadiness,
-    RepairContext,
-    SeoRequest,
-)
+from etsy_listings.core.ai.errors import ProviderGenerationError, ProviderUnavailableError
+from etsy_listings.core.ai.models import ProviderReadiness
 from etsy_listings.core.ai.process import ProcessResult
-from etsy_listings.core.ai.prompt import RESPONSE_SCHEMA, build_seo_task
+from etsy_listings.core.ai.prompt import RESPONSE_SCHEMA
 
+from tests.support.ai_providers import (
+    INTERRUPTED,
+    REPAIR,
+    assert_carries_the_repair,
+    assert_carries_the_request,
+    generate,
+    seo_request,
+)
 from tests.support.cli_host import ScriptedCliHost, completed, finished, never_launched
 
 _HELP_TEXT = """
@@ -42,29 +39,10 @@ Options:
 """
 
 
-def _request(tmp_path: Path) -> SeoRequest:
-    design = tmp_path / "designs" / "front.png"
-    design.parent.mkdir(parents=True, exist_ok=True)
-    design.write_bytes(b"\x89PNG")
-    return SeoRequest(
-        brief="A retro sunset tee.",
-        product_type="t-shirt",
-        etsy_category="Clothing",
-        materials=("Comfort Colors 1717",),
-        colors=("navy",),
-        garment=GarmentContext(brand="Comfort Colors", model="1717"),
-        design_image=design,
-    )
-
-
 def _provider(
     tmp_path: Path, host: ScriptedCliHost, *, credentials: Path | None = None
 ) -> grok.GrokProvider:
     return grok.GrokProvider(workspace_root=tmp_path, host=host, credentials=credentials)
-
-
-def _task(tmp_path: Path):
-    return build_seo_task("Write great SEO copy.", _request(tmp_path))
 
 
 def _signed_in(tmp_path: Path) -> Path:
@@ -134,9 +112,8 @@ def test_generate_writes_the_prompt_to_a_file_and_returns_the_text_field(tmp_pat
     )
     cli = _Grok(finished(envelope))
     host = _generating(cli)
-    request = _request(tmp_path)
 
-    result = _provider(tmp_path, host).generate(_task(tmp_path), Deadline.starting_now(seconds=60))
+    result = generate(_provider(tmp_path, host), tmp_path)
 
     assert result.provider == "grok"
     assert result.raw_output == '{"ok": true}'
@@ -151,9 +128,8 @@ def test_generate_writes_the_prompt_to_a_file_and_returns_the_text_field(tmp_pat
     assert "--verbatim" in argv
     assert "-p" not in argv
     prompt = cli.prompts[0]
-    assert "Write great SEO copy." in prompt
-    assert request.brief in prompt
-    assert str(request.design_image) in prompt
+    assert_carries_the_request(prompt, tmp_path)
+    assert str(seo_request(tmp_path).design_image) in prompt
     assert "read_file" in prompt
     # The temp prompt is removed once the process returns.
     assert not Path(argv[argv.index("--prompt-file") + 1]).exists()
@@ -162,7 +138,7 @@ def test_generate_writes_the_prompt_to_a_file_and_returns_the_text_field(tmp_pat
 def test_generate_builds_a_read_only_headless_argv(tmp_path: Path) -> None:
     host = _generating(_Grok(finished(json.dumps({"text": "{}"}))))
 
-    _provider(tmp_path, host).generate(_task(tmp_path), Deadline.starting_now(seconds=60))
+    generate(_provider(tmp_path, host), tmp_path)
 
     argv = host.last_managed.argv
     assert argv == [
@@ -199,7 +175,7 @@ def test_generate_uses_the_schema_object_when_the_text_is_not_json(tmp_path: Pat
     )
     host = _generating(_Grok(finished(envelope)))
 
-    result = _provider(tmp_path, host).generate(_task(tmp_path), Deadline.starting_now(seconds=60))
+    result = generate(_provider(tmp_path, host), tmp_path)
 
     assert json.loads(result.raw_output) == {"ok": True}
 
@@ -208,46 +184,40 @@ def test_generate_falls_back_to_structured_output_when_text_is_missing(tmp_path:
     envelope = json.dumps({"structuredOutput": {"ok": True}, "stopReason": "end_turn"})
     host = _generating(_Grok(finished(envelope)))
 
-    result = _provider(tmp_path, host).generate(_task(tmp_path), Deadline.starting_now(seconds=60))
+    result = generate(_provider(tmp_path, host), tmp_path)
 
     assert json.loads(result.raw_output) == {"ok": True}
 
 
 def test_generate_appends_the_repair_block(tmp_path: Path) -> None:
     cli = _Grok(finished(json.dumps({"text": "{}"})))
-    repair = RepairContext(
-        prior_raw_output='{"titles": []}', reasons=("titles: expected exactly 3",)
-    )
 
-    _provider(tmp_path, _generating(cli)).generate(
-        _task(tmp_path), Deadline.starting_now(seconds=60), repair=repair
-    )
+    generate(_provider(tmp_path, _generating(cli)), tmp_path, repair=REPAIR)
 
-    assert '{"titles": []}' in cli.prompts[0]
-    assert "titles: expected exactly 3" in cli.prompts[0]
+    assert_carries_the_repair(cli.prompts[0])
 
 
 @pytest.mark.parametrize(
     ("result", "error"),
     [
-        (finished(stderr="Error: not authenticated", returncode=1), ProviderUnavailableError),
-        (ProcessResult(None, "", "", timed_out=True, cancelled=False), ProviderTimeoutError),
-        (ProcessResult(None, "", "", timed_out=False, cancelled=True), ProviderCancelledError),
-        (finished("not json"), ProviderGenerationError),
+        *INTERRUPTED,
+        pytest.param(
+            finished(stderr="Error: not authenticated", returncode=1),
+            ProviderUnavailableError,
+            id="nonzero-exit",
+        ),
+        pytest.param(finished("not json"), ProviderGenerationError, id="unparseable"),
     ],
-    ids=["nonzero-exit", "timed-out", "cancelled", "unparseable"],
 )
 def test_generate_classifies_how_the_process_ended(
     tmp_path: Path, result: ProcessResult, error: type[Exception]
 ) -> None:
     with pytest.raises(error):
-        _provider(tmp_path, _generating(_Grok(result))).generate(
-            _task(tmp_path), Deadline.starting_now(seconds=60)
-        )
+        generate(_provider(tmp_path, _generating(_Grok(result))), tmp_path)
 
 
 def test_generate_with_no_binary_is_unavailable(tmp_path: Path) -> None:
     host = ScriptedCliHost(managed={(): never_launched})
 
     with pytest.raises(ProviderUnavailableError, match="grok was not found on PATH"):
-        _provider(tmp_path, host).generate(_task(tmp_path), Deadline.starting_now(seconds=60))
+        generate(_provider(tmp_path, host), tmp_path)
