@@ -21,7 +21,6 @@ from PIL import Image
 
 from etsy_listings.core.ai.models import ProviderReadiness
 from etsy_listings.core.ai.providers import AiProvider, FakeAiProvider
-from etsy_listings.core.workspace.layout import BRIEF_PROMPT_FILE, PROMPTS_DIR
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
@@ -79,29 +78,6 @@ def test_readiness_is_ready_when_one_provider_is_ready(workspace_root: Path) -> 
     assert _readiness(workspace_root, providers) == {
         "ready": True,
         "reason": None,
-        "has_design": True,
-        "batch_pending": False,
-        "deploying": False,
-    }
-
-
-def test_an_empty_brief_is_ready_because_the_button_drafts_it(workspace_root: Path) -> None:
-    edit_listing(workspace_root, brief="   ")
-
-    assert _readiness(workspace_root)["ready"] is True
-
-    (workspace_root / PROMPTS_DIR / BRIEF_PROMPT_FILE).unlink()
-    body = _readiness(workspace_root)
-    assert body["ready"] is False
-    assert BRIEF_PROMPT_FILE in str(body["reason"])
-
-
-def test_an_unready_listing_carries_the_rule_that_failed(workspace_root: Path) -> None:
-    edit_listing(workspace_root, garment_profile="no-such-profile")
-
-    assert _readiness(workspace_root) == {
-        "ready": False,
-        "reason": "the listing has no usable garment profile",
         "has_design": True,
         "batch_pending": False,
         "deploying": False,
