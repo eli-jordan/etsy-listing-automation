@@ -4699,13 +4699,14 @@ export interface components {
        */
       scope: "batch";
     };
-    /** BatchRowDetail */
+    /**
+     * BatchRowDetail
+     * @description A batch row as the Batches page shows it: the stored row less its bookkeeping, and
+     *     what the queue and the listing say about it now.
+     */
     BatchRowDetail: {
-      /**
-       * Ai
-       * @description The row's AI work; ``None`` until its listing exists.
-       */
-      ai?:
+      /** Ai */
+      ai:
         | (
             | "queued"
             | "running"
@@ -4717,21 +4718,20 @@ export interface components {
           )
         | null;
       /** Ai Error */
-      ai_error?: string | null;
+      ai_error: string | null;
       /**
        * Ai Steps
        * @description The live run's nodes while running, else the last run's as it ended.
-       * @default []
        */
       ai_steps: components["schemas"]["WorkflowStep"][];
       /**
        * Creation
+       * @default pending
        * @enum {string}
        */
       creation: "pending" | "created" | "failed";
       /**
        * Deleted
-       * @description The listing was deleted; the row stays, struck through.
        * @default false
        */
       deleted: boolean;
@@ -4748,23 +4748,20 @@ export interface components {
       error: string | null;
       /** Id */
       id: string;
-      /**
-       * Name
-       * @description The name actually created, which confirm may have suffixed.
-       */
+      /** Name */
       name: string;
       /**
        * Proposal
        * @description The listing's cached proposal: sections waiting and current,
        *     waiting but out of date, or every section dealt with.
        */
-      proposal?: ("ready" | "stale" | "resolved") | null;
+      proposal: ("ready" | "stale" | "resolved") | null;
       /**
        * Queue Position
        * @description 1 for the next row to start, across every batch; ``None`` unless
        *     queued.
        */
-      queue_position?: number | null;
+      queue_position: number | null;
       /**
        * Reviewable
        * @description Whether Mark reviewed is offered: not on a queued, drafting, deleted
@@ -4774,16 +4771,12 @@ export interface components {
       reviewable: boolean;
       /**
        * Reviewed
-       * @description The seller's own judgement.
        * @default false
        */
       reviewed: boolean;
       /** Sources */
       sources: string[];
-      /**
-       * Stale Reasons
-       * @default []
-       */
+      /** Stale Reasons */
       stale_reasons: string[];
       /**
        * Waiting For Backup

@@ -34,7 +34,7 @@ from etsy_listings.core.application.preparation_views import PlacementState
 from etsy_listings.core.application.receipts.panel import PanelMessage, PanelReply, PanelState
 from etsy_listings.core.application.receipts.sendable import PanelKind
 from etsy_listings.core.backup.destinations import CopyOutcome
-from etsy_listings.core.batches import AiState
+from etsy_listings.core.batches import BatchRow
 from etsy_listings.core.batches.staging import RowReview
 from etsy_listings.core.config.custom_designs import (
     CustomDesignsSettings,
@@ -59,6 +59,7 @@ from etsy_listings.core.orders.events import Classification
 from etsy_listings.core.orders.model import Status as OrderStatus
 from etsy_listings.core.orders.presentation import Group
 from etsy_listings.core.render.config import BoundingBox, Placement, Renderer, TemplateConfig
+from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace.calibration import MaskEdit, Stroke
 
 
@@ -575,19 +576,17 @@ class StagingPatch(ApiModel):
     remove: list[str] = []
 
 
-class BatchRowDetail(ApiModel):
-    id: str
-    sources: list[str]
-    name: str
-    """The name actually created, which confirm may have suffixed."""
-    design: str
-    creation: Literal["pending", "created", "failed"]
-    error: str | None
-    ai: AiState | None = None
-    """The row's AI work; ``None`` until its listing exists."""
-    ai_steps: list[WorkflowStep] = []
+class BatchRowDetail(BatchRow):
+    """A batch row as the Batches page shows it: the stored row less its bookkeeping, and
+    what the queue and the listing say about it now."""
+
+    model_config = WIRE
+
+    sha256: str = Field(exclude=True)
+    base: str = Field(exclude=True)
+    claimed: bool = Field(default=False, exclude=True)
+    ai_steps: list[WorkflowStep] = Field(default_factory=list)
     """The live run's nodes while running, else the last run's as it ended."""
-    ai_error: str | None = None
     queue_position: int | None = None
     """1 for the next row to start, across every batch; ``None`` unless
     queued."""
@@ -597,14 +596,10 @@ class BatchRowDetail(ApiModel):
     proposal: Literal["ready", "stale", "resolved"] | None = None
     """The listing's cached proposal: sections waiting and current,
     waiting but out of date, or every section dealt with."""
-    stale_reasons: list[str] = []
-    reviewed: bool = False
-    """The seller's own judgement."""
+    stale_reasons: list[str] = Field(default_factory=list)
     reviewable: bool = False
     """Whether Mark reviewed is offered: not on a queued, drafting, deleted
     or never-created row."""
-    deleted: bool = False
-    """The listing was deleted; the row stays, struck through."""
     deployable: bool = False
     """Whether Deploy reviewed takes this row: reviewed, with changes its
     last apply did not deploy."""

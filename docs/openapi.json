@@ -2018,6 +2018,7 @@
         "type": "object"
       },
       "BatchRowDetail": {
+        "description": "A batch row as the Batches page shows it: the stored row less its bookkeeping, and\nwhat the queue and the listing say about it now.",
         "properties": {
           "ai": {
             "anyOf": [
@@ -2037,7 +2038,6 @@
                 "type": "null"
               }
             ],
-            "description": "The row's AI work; ``None`` until its listing exists.",
             "title": "Ai"
           },
           "ai_error": {
@@ -2052,7 +2052,6 @@
             "title": "Ai Error"
           },
           "ai_steps": {
-            "default": [],
             "description": "The live run's nodes while running, else the last run's as it ended.",
             "items": {
               "$ref": "#/components/schemas/WorkflowStep"
@@ -2061,6 +2060,7 @@
             "type": "array"
           },
           "creation": {
+            "default": "pending",
             "enum": [
               "pending",
               "created",
@@ -2071,7 +2071,6 @@
           },
           "deleted": {
             "default": false,
-            "description": "The listing was deleted; the row stays, struck through.",
             "title": "Deleted",
             "type": "boolean"
           },
@@ -2101,7 +2100,6 @@
             "type": "string"
           },
           "name": {
-            "description": "The name actually created, which confirm may have suffixed.",
             "title": "Name",
             "type": "string"
           },
@@ -2142,7 +2140,6 @@
           },
           "reviewed": {
             "default": false,
-            "description": "The seller's own judgement.",
             "title": "Reviewed",
             "type": "boolean"
           },
@@ -2154,7 +2151,6 @@
             "type": "array"
           },
           "stale_reasons": {
-            "default": [],
             "items": {
               "type": "string"
             },
@@ -2174,7 +2170,18 @@
           "name",
           "design",
           "creation",
-          "error"
+          "error",
+          "ai",
+          "ai_error",
+          "ai_steps",
+          "reviewed",
+          "deleted",
+          "queue_position",
+          "waiting_for_backup",
+          "proposal",
+          "stale_reasons",
+          "reviewable",
+          "deployable"
         ],
         "title": "BatchRowDetail",
         "type": "object"

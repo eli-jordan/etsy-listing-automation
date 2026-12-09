@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -98,24 +99,17 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
     for row in batch.rows:
         proposal, stale = batch_workflow.row_proposal(workspace, proposals, row, facts=facts)
         rows.append(
-            BatchRowDetail(
-                id=row.id,
-                sources=row.sources,
-                name=row.name,
-                design=row.design,
-                creation=row.creation,
-                error=row.error,
-                ai=row.ai,
-                ai_steps=_steps(request, row),
-                ai_error=row.ai_error,
-                queue_position=positions.get((batch.id, row.id)),
-                waiting_for_backup=_queue(request).waiting_for_backup(row),
-                proposal=proposal,
-                stale_reasons=stale,
-                reviewed=row.reviewed,
-                reviewable=reviewable(row),
-                deleted=row.deleted,
-                deployable=batch_workflow.deployable(workspace, row),
+            BatchRowDetail.model_validate(
+                {
+                    **row.model_dump(),
+                    "ai_steps": _steps(request, row),
+                    "queue_position": positions.get((batch.id, row.id)),
+                    "waiting_for_backup": queue.waiting_for_backup(row),
+                    "proposal": proposal,
+                    "stale_reasons": stale,
+                    "reviewable": reviewable(row),
+                    "deployable": batch_workflow.deployable(workspace, row),
+                }
             )
         )
     return BatchDetail(
@@ -327,33 +321,9 @@ def list_batches(request: Request) -> list[BatchIndexEntry]:
 
 
 def _index_entry(entry: RecentBatch) -> BatchIndexEntry:
-    counts = entry.standing
-    if counts is None:
-        return BatchIndexEntry(
-            kind="staging",
-            id=entry.id,
-            label=entry.label,
-            listing_template=entry.listing_template,
-            created_at=entry.created_at,
-            status="staging",
-            designs=entry.designs,
-            expires_at=entry.expires_at,
-        )
-    return BatchIndexEntry(
-        kind="batch",
-        id=entry.id,
-        label=entry.label,
-        listing_template=entry.listing_template,
-        created_at=entry.created_at,
-        status=counts.status,
-        designs=entry.designs,
-        listings=counts.listings,
-        drafted=counts.drafted,
-        reviewed=counts.reviewed,
-        undrafted=counts.undrafted,
-        failures=counts.failures,
-        pending_add=entry.pending_add,
-    )
+    fields = asdict(entry)
+    fields.update(fields.pop("standing") or {"status": "staging"})
+    return BatchIndexEntry(**fields)
 
 
 @router.patch("/api/batches/{batch_id}", response_model=BatchDetail)
