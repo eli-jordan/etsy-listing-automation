@@ -9,6 +9,7 @@ import { runSummary } from "../test/helpers";
 import { orderRow } from "../test/orders";
 import { ListingsPage } from "./ListingsPage";
 import { resetLoadedListingsForTests } from "./loadedListings";
+import { initialRunView } from "./deploy/deployState";
 
 function Probe({ label }: { label: string }) {
   return <p>{`${label} ${useLocation().search}`}</p>;
@@ -118,7 +119,7 @@ describe("ListingsPage", () => {
       created_at: "2026-09-21T10:00:00Z",
       publish: false,
       waiting_for_backup: false,
-      events: [],
+      view: initialRunView,
     });
     renderPage();
 

@@ -85,7 +85,15 @@ export type CreateRunRequest =
   | components["schemas"]["ListingApplyRequest"]
   | components["schemas"]["WorkspaceApplyRequest"]
   | components["schemas"]["BatchApplyRequest"];
-export type RunEvent = RunDetail["events"][number];
+export type RunView = components["schemas"]["RunView"];
+export type ListingRunView = components["schemas"]["ListingRunView"];
+/** What one run event changed in its `RunView`: a run's event stream sends one per event,
+ * the first carrying the whole view. */
+export interface RunDelta {
+  id: number;
+  run: Partial<Omit<RunView, "listings">>;
+  listings: Record<string, Partial<ListingRunView>>;
+}
 
 export type ActionDTO = components["schemas"]["ActionDTO"];
 export type DriftDTO = components["schemas"]["DriftDTO"];

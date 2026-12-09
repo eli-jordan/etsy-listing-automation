@@ -287,7 +287,7 @@ class CustomOrderApp:
         listing id the deploy recorded."""
         planned = self.deploy("plan", listing)
         assert planned["phase"] == "ready", planned
-        plan = [e for e in planned["events"] if e["type"] == "listing_planned"][-1]
+        plan = planned["view"]["listings"][listing]
         stages = plan["plan"]["stage_plans"]
         assert [s["stage"] for s in stages] == CUSTOM_STAGES
         assert [s["stage"] for s in stages if s["outcome"]["type"] == "blocked"] == [], stages

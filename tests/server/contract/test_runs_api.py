@@ -99,9 +99,25 @@ def _wait_until_terminal(
     while time.monotonic() < deadline:
         detail: dict[str, Any] = client.get(f"/api/runs/{run_id}").json()
         if detail["phase"] in TERMINAL:
-            return detail
+            return detail | {"events": _events(client, run_id)}
         time.sleep(0.05)
     pytest.fail(f"run {run_id} never reached a terminal phase")
+
+
+def _events(client: TestClient, run_id: str) -> list[dict[str, Any]]:
+    """The run's event log, read in-process: the API serves only the view folded from it."""
+    run = cast(Any, client.app).state.deployments.get(run_id)
+    return [event.model_dump(mode="json") for event in run.events]
+
+
+def _merged(deltas: list[dict[str, Any]]) -> dict[str, Any]:
+    """The view a page builds by merging each streamed delta over the last."""
+    view: dict[str, Any] = {"listings": {}}
+    for frame in deltas:
+        view |= frame["data"]["run"]
+        for name, patch in frame["data"]["listings"].items():
+            view["listings"][name] = view["listings"].get(name, {}) | patch
+    return view
 
 
 def _post(client: TestClient, **body: object) -> dict[str, Any]:
@@ -159,6 +175,11 @@ def test_a_plan_run_is_created_read_marked_seen_and_listed(
     assert (detail["events"][0]["type"], detail["events"][0]["phase"]) == ("phase", "queued")
     assert all("occurred_at" in event for event in detail["events"] if event["type"] == "phase")
     assert any(e["type"] == "listing_planned" for e in detail["events"])
+    planned = [e for e in detail["events"] if e["type"] == "listing_planned"][-1]
+    view = detail["view"]
+    assert (view["version"], view["phase"]) == (len(detail["events"]), "ready")
+    assert view["listings"][LISTING]["plan"] == planned["plan"]
+    assert view["listings"][LISTING]["fingerprint"] == planned["fingerprint"]
 
     seen = client.post(f"/api/runs/{body['id']}/seen")
     assert (seen.status_code, seen.json()["seen"]) == (200, True)
@@ -425,11 +446,14 @@ def test_a_plan_run_streams_its_full_event_sequence(client: TestClient) -> None:
     assert response.headers["content-type"].startswith("text/event-stream")
     assert response.headers["cache-control"] == "no-cache"
     assert response.headers["x-accel-buffering"] == "no"
-    events = parse_sse(response.text)
-    assert frame_ids(events) == list(range(1, len(events) + 1))
-    types = [e["event"] for e in events]
-    assert (types[0], events[0]["data"]["phase"]) == ("phase", "queued")
-    assert (types[-1], events[-1]["data"]["phase"]) == ("phase", "ready")
+    deltas = parse_sse(response.text)
+    assert frame_ids(deltas) == list(range(1, len(deltas) + 1))
+    assert {frame["event"] for frame in deltas} == {"delta"}
+    assert deltas[0]["data"]["run"]["phase"] == "queued"
+    assert _merged(deltas) == client.get(f"/api/runs/{created['id']}").json()["view"]
+    assert _merged(deltas)["phase"] == "ready"
+    types = [e["type"] for e in _events(client, created["id"])]
+    assert len(types) == len(deltas)
     assert {"stage_checking", "stage_planned", "listing_planned", "preview_rendered"} <= set(types)
 
     def replay(last_event_id: str) -> list[dict[str, Any]]:
@@ -438,20 +462,24 @@ def test_a_plan_run_streams_its_full_event_sequence(client: TestClient) -> None:
         )
         return parse_sse(stream.text)
 
-    assert len(events) > 3
-    assert frame_ids(replay("3")) == frame_ids(events)[3:]
-    assert replay("not-a-number")[0]["data"]["phase"] == "queued"
+    assert len(deltas) > 3
+    assert frame_ids(replay("3")) == frame_ids(deltas)[3:]
+    assert replay("not-a-number")[0]["data"]["run"]["phase"] == "queued"
 
 
 def test_an_apply_run_streams_its_full_event_sequence(client: TestClient) -> None:
     created = _apply(client)
 
-    events = parse_sse(client.get(f"/api/runs/{created['id']}/events").text)
-    types = [e["event"] for e in events]
+    deltas = parse_sse(client.get(f"/api/runs/{created['id']}/events").text)
+    view = _merged(deltas)
+    types = {e["type"] for e in _events(client, created["id"])}
 
-    assert (types[0], events[0]["data"]["phase"]) == ("phase", "queued")
-    assert (types[-1], events[-1]["data"]["phase"]) == ("phase", "applied")
-    assert {"stage_applying", "stage_applied", "progress"} <= set(types)
+    assert view == client.get(f"/api/runs/{created['id']}").json()["view"]
+    assert (view["phase"], view["apply_started"]) == ("applied", True)
+    assert {"stage_applying", "stage_applied", "progress"} <= types
+    runtime = view["listings"][LISTING]["stage_runtime"]
+    assert runtime
+    assert {status["kind"] for status in runtime.values()} == {"applied"}
 
 
 def test_closing_the_stream_does_not_cancel_the_run(workspace_root: Path) -> None:
@@ -490,27 +518,14 @@ def test_closing_the_stream_does_not_cancel_the_run(workspace_root: Path) -> Non
 
             assert _wait_until_terminal(client, created["id"])["phase"] == "ready"
             replayed = parse_sse(client.get(f"/api/runs/{created['id']}/events").text)
-            assert replayed[-1]["data"]["phase"] == "ready"
+            assert replayed[-1]["data"]["run"]["phase"] == "ready"
         finally:
             contexts.gate.release()
 
 
-def test_run_event_appears_in_openapi_with_every_variant(client: TestClient) -> None:
+def test_the_run_view_appears_in_openapi(client: TestClient) -> None:
     definitions = client.get("/openapi.json").json()["components"]["schemas"]
 
-    expected = {
-        "PhaseEvent",
-        "StageCheckingEvent",
-        "StagePlannedEvent",
-        "ListingPlannedEvent",
-        "PreviewRenderedEvent",
-        "StageApplyingEvent",
-        "ProgressEvent",
-        "StageAppliedEvent",
-        "StageFailedEvent",
-        "ListingFailedEvent",
-    }
-    assert expected <= definitions.keys()
+    assert {"RunView", "ListingRunView", "Applying", "Applied", "Failed"} <= definitions.keys()
     for detail_name in ("PlanRunDetail", "ApplyRunDetail"):
-        # A list of the discriminated union, however the schema nests it.
-        assert "items" in definitions[detail_name]["properties"]["events"]
+        assert definitions[detail_name]["properties"]["view"]["$ref"].endswith("/RunView")
