@@ -91,3 +91,4 @@ so the trade-off remains visible.
 | 0071 | [Keep app records in .state, derived data in .cache](0071-keep-app-records-in-state-derived-data-in-cache.md) | 2026-12-08 |
 | 0072 | [Push to the iPhone from a minute job over Declarative Web Push](0072-push-to-the-iphone-from-a-minute-job.md) | 2026-12-08 |
 | 0073 | [Retire the one-off workspace migrations](0073-retire-the-one-off-workspace-migrations.md) | 2026-12-09 |
+| 0074 | [One order page payload for every receipt](0074-one-order-page-payload.md) | 2026-12-09 |

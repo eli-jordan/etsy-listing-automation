@@ -1395,9 +1395,10 @@ conversation, each message once by its id, tagged with its kind, with its readin
 either vocabulary and, for a reply to the check-in, the order's T3 Code thread; a
 hand-marked send shows its drafted words until the extension reads the message. `stages.py` builds the stepper's stages, which `shown.py` composes: the custom order's
 five stages, then the follow-up's from Delivered on once the receipt is in its follow-ups
-phase; a regular order's are the follow-up's. `OrderPage.entries`,
-`OrderPage.stages`, `OrderRow.stages`, `FollowUpRow.entries` and `FollowUpRow.stages` serve
-them, so the SPA only lays them out. Each stage carries a short note and its date when the
+phase; a regular order's are the follow-up's. `OrderPage.entries`, `OrderPage.stages` and
+`OrderRow.stages` serve them, so the SPA only lays them out. `OrderPage` is one payload for
+every receipt, with its `custom` part (or `null`) and its `follow_up` part, and every order
+page action answers with it (ADR-0074). Each stage carries a short note and its date when the
 record has them (the proof count, Printify, the carrier, the check-in, the review's stars),
 for the stage's hover card. The HTTP rows carry the phase
 (`OrderRow.phase`, `OrderPage.phase`, the simulator's `ConversationSummary.phase`)

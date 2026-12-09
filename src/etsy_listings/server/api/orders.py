@@ -1,70 +1,43 @@
-"""The seller's custom orders (technical design, *UI*; interactions, *Custom orders page*
-and *The order page*). Every status change here goes through ``transitions``; no route
-sends on Etsy or touches Printify."""
+"""The order page and a custom order's actions (technical design, *UI*; interactions, *The
+order page*). Every status change here goes through ``transitions``; no route sends on Etsy
+or touches Printify. Each action answers with the order page (ADR-0074)."""
 
 from __future__ import annotations
 
 import time
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 from typing import Final
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
-from pydantic import BaseModel, ConfigDict
 from starlette.concurrency import run_in_threadpool
 
 from etsy_listings.core.application.orders import (
-    buyer_replies,
     design_runs,
     fulfilment,
-    proofs,
     seller_actions,
 )
 from etsy_listings.core.application.receipts import readings
-from etsy_listings.core.application.receipts.receipt import Phase
-from etsy_listings.core.application.receipts.shown import receipt_shown
-from etsy_listings.core.application.receipts.stages import Stage
 from etsy_listings.core.application.style_references import style_reference_file
-from etsy_listings.core.config.custom_designs import CustomDesignsSettings
-from etsy_listings.core.config.custom_listing import (
-    PROOF_MODEL_COSTS,
-    CustomListing,
-    ProofMockup,
-    QuestionType,
-)
 from etsy_listings.core.conversations.store import ConversationStore
 from etsy_listings.core.imaging.cutout import proof_design
 from etsy_listings.core.orders import (
-    CustomPart,
     Event,
     OrderMockup,
     OrderStore,
-    Parcel,
-    ReceiptFields,
-    Status,
     new_event,
     transitions,
 )
 from etsy_listings.core.orders.events import Changed
-from etsy_listings.core.orders.presentation import Presentation
 from etsy_listings.core.orders.runs import (
-    AgentThread,
-    RunJob,
-    RunLogLine,
     RunMissingError,
-    RunRecord,
-    RunState,
-    order_runs,
-    order_thread,
     receipt_of,
 )
-from etsy_listings.core.orders.timeline import AskingCard, TimelineEntry
 from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import app_state
 from etsy_listings.server.api.media_files import serve_file
+from etsy_listings.server.api.order_page import OrderPage, custom_listing, order_page, stream_ended
 from etsy_listings.server.api.refusal_status import refusals
 from etsy_listings.server.api.schemas import (
     MessageKindRequest,
@@ -81,119 +54,6 @@ router = APIRouter(prefix="/api/orders", tags=["orders"])
 
 _MISSING: Final = {404: "No such custom order"}
 _REFUSED: Final = {409: "The order's status forbids it"}
-_STREAM_ENDS: Final[frozenset[Status]] = frozenset({"closed", "cancelled"})
-
-
-class OrderRun(BaseModel):
-    """A design run on the order page: its state, its T3 thread (*Open agent session*) and
-    the lines it logged. Named apart from the backup's ``RunRecord`` in the contract."""
-
-    model_config = ConfigDict(extra="forbid", frozen=True)
-
-    id: str
-    """``<receipt>-<n>``, so a run id names its order."""
-    receipt: int
-    job: RunJob
-    notes: str = ""
-    """What the seller typed when they asked for the run."""
-    state: RunState = "queued"
-    queued_at: datetime
-    started_at: datetime | None = None
-    ended_at: datetime | None = None
-    thread_id: str | None = None
-    link: str | None = None
-    versions: list[str] = []
-    log: list[RunLogLine] = []
-    photo_problem: str | None = None
-    messages: list[str] = []
-    resumed_at: datetime | None = None
-
-    @classmethod
-    def of(cls, record: RunRecord) -> OrderRun:
-        return cls.model_validate(record.model_dump(include=set(cls.model_fields)))
-
-
-class OrderEvent(Event):
-    """A timeline entry: one line of ``events.jsonl``. Named apart from the preparation
-    job's ``Event`` in the contract."""
-
-
-class OrderQuestion(BaseModel):
-    """One of the listing's questions, naming the buyer's answer stored under its id."""
-
-    id: str
-    type: QuestionType
-    label: str
-
-
-class EditorModel(BaseModel):
-    id: str
-    cost: Decimal | None
-    """US dollars per generation; ``None`` for a model the app has no price for."""
-
-
-class DesignEditorFacts(BaseModel):
-    """What the Design editor offers beside the order (interactions, *Design editor*)."""
-
-    models: list[EditorModel]
-    """The listing's models, the only ones a run may use, in the listing's order."""
-    free_revisions: int
-    max_generations: int
-    """The shop's budget for one run, the editor's starting most."""
-    style_reference: bool
-    """Whether ``/style-reference`` serves the listing's reference image."""
-
-
-class OrderView(CustomPart):
-    """The custom part with the order's own fields the page shows (plan P2): the buyer, the
-    dates, Printify's order and the parcels."""
-
-    ordered_at: datetime
-    buyer_first_name: str | None = None
-    ship_by: datetime | None = None
-    printify_order_id: str | None = None
-    printify_order_label: str | None = None
-    parcels: list[Parcel]
-
-    @classmethod
-    def of(cls, custom: CustomPart, order: ReceiptFields) -> OrderView:
-        shared = order.model_dump(include=set(cls.model_fields) - set(CustomPart.model_fields))
-        return cls.model_validate({**custom.model_dump(), **shared})
-
-
-class OrderPage(BaseModel):
-    """The order page: the snapshot with its versions, how its status reads, the timeline
-    (oldest first) and the order's design runs (oldest first)."""
-
-    order: OrderView
-    conversation_id: int | None = None
-    """The buyer's Etsy conversation, once the extension has read it."""
-    questions: list[OrderQuestion]
-    """The listing's questions now; empty once the listing is gone."""
-    listing_mockup: ProofMockup | None
-    """The listing's proof mockup, which the order uses unless it has its own."""
-    colour_slug: str
-    """The ordered colour as mockup templates name their photos."""
-    presentation: Presentation
-    phase: Phase
-    """``follow_ups`` once the order has shipped and its follow-up exists: the follow-ups' Next
-    card and steps carry on from its own."""
-    stages: list[Stage]
-    """The stepper: the order's own stages, then the follow-up's from Delivered on once the
-    follow-up owns the receipt."""
-    timeline: list[OrderEvent]
-    """The log as stored: the event stream's ``seq`` counts it."""
-    entries: list[TimelineEntry]
-    """The receipt's timeline as the page shows it, oldest first: the log, the follow-up and
-    the conversation, each message once."""
-    change_request: str
-    """The buyer's latest change request, which the Design editor's notes start from."""
-    runs: list[OrderRun]
-    thread: AgentThread | None
-    """The order's one T3 thread, which **Open agent session** links to once it exists."""
-    editor: DesignEditorFacts
-    asking: AskingCard | None = None
-    """A message the seller sent that no T3 Code turn could place."""
 
 
 class OrderStreamEvent(Event):
@@ -233,10 +93,7 @@ class OrderEventLog:
         return [OrderStreamEvent(seq=after, **changed.model_dump())]
 
     def _done(self) -> bool:
-        order = self._store.require(self._receipt)
-        if order.custom is None:
-            return order.cancelled_at is not None
-        return order.custom.status in _STREAM_ENDS
+        return stream_ended(self._store.require(self._receipt))
 
     def wait_for_events(
         self, after: int, /, *, timeout: float
@@ -255,9 +112,9 @@ class OrderEventLog:
             time.sleep(self.POLL_SECONDS)
 
 
-@router.get("/{receipt}", responses=refusals(_MISSING))
+@router.get("/{receipt}", responses=refusals({404: "No such order"}))
 def get_order(request: Request, receipt: int) -> OrderPage:
-    return _page(OrderStore(app_state.workspace(request)), receipt)
+    return order_page(app_state.workspace(request), receipt)
 
 
 @router.post("/{receipt}/current-version", responses=refusals(_MISSING | _REFUSED))
@@ -266,7 +123,7 @@ def pick_version(request: Request, receipt: int, body: PickVersionRequest) -> Or
     versions*); a version the order doesn't have is refused too."""
     store = OrderStore(app_state.workspace(request))
     transitions.version_picked(store, receipt, version=body.version, at=_now())
-    return _page(store, receipt)
+    return order_page(store.workspace, receipt)
 
 
 @router.put(
@@ -280,7 +137,7 @@ def set_mockup(request: Request, receipt: int, body: OrderMockup) -> OrderPage:
     """The Mockup dialog: this order's own template and position."""
     store = OrderStore(app_state.workspace(request))
     seller_actions.set_mockup(store, receipt, body, at=_now())
-    return _page(store, receipt)
+    return order_page(store.workspace, receipt)
 
 
 @router.delete(
@@ -291,7 +148,7 @@ def reset_mockup(request: Request, receipt: int) -> OrderPage:
     """*Reset to listing*: the order uses the listing's proof mockup again."""
     store = OrderStore(app_state.workspace(request))
     seller_actions.set_mockup(store, receipt, None, at=_now())
-    return _page(store, receipt)
+    return order_page(store.workspace, receipt)
 
 
 @router.post(
@@ -311,7 +168,7 @@ def reclassify_message(
     workspace = app_state.workspace(request)
     value = body.classification
     readings.read_as_seller(workspace, receipt, "custom", value, message=message, at=_now())
-    return _page(OrderStore(workspace), receipt)
+    return order_page(workspace, receipt)
 
 
 @router.post(
@@ -383,7 +240,7 @@ def start_run(request: Request, receipt: int, body: StartRunRequest) -> OrderPag
         budget=body.budget,
         models=body.models,
     )
-    return _page(OrderStore(workspace), receipt)
+    return order_page(workspace, receipt)
 
 
 @router.post(
@@ -396,7 +253,7 @@ def make_extra_revision(request: Request, receipt: int) -> OrderPage:
     buyer's request was classified with, as an automatic revision would."""
     store = OrderStore(app_state.workspace(request))
     seller_actions.make_extra_revision(store, receipt, at=_now())
-    return _page(store, receipt)
+    return order_page(store.workspace, receipt)
 
 
 _PRINT_FILE_BLOCKED = {409: "The order isn't blocked on its print file"}
@@ -412,7 +269,7 @@ async def supply_print_file(request: Request, receipt: int, image: UploadFile) -
     workspace = app_state.workspace(request)
     data = await image.read()
     await run_in_threadpool(fulfilment.supply_print_file, workspace, receipt, data, at=_now())
-    return await run_in_threadpool(_page, OrderStore(workspace), receipt)
+    return await run_in_threadpool(order_page, workspace, receipt)
 
 
 @router.post(
@@ -425,7 +282,7 @@ def request_print_file_run(request: Request, receipt: int) -> OrderPage:
     file from the approved design; the file it supplies is checked at once."""
     workspace = app_state.workspace(request)
     design_runs.request_print_file(workspace, receipt, at=_now())
-    return _page(OrderStore(workspace), receipt)
+    return order_page(workspace, receipt)
 
 
 @router.post(
@@ -440,7 +297,7 @@ def print_anyway(request: Request, receipt: int) -> OrderPage:
     timeline records the override."""
     workspace = app_state.workspace(request)
     fulfilment.print_anyway(workspace, receipt, at=_now())
-    return _page(OrderStore(workspace), receipt)
+    return order_page(workspace, receipt)
 
 
 @router.post("/{receipt}/retry", responses=refusals(_MISSING | {409: "The order isn't blocked"}))
@@ -449,7 +306,7 @@ def retry_order(request: Request, receipt: int) -> OrderPage:
     ``design_runs`` job, which starts it within a minute."""
     workspace = app_state.workspace(request)
     design_runs.retry(workspace, receipt, at=_now())
-    return _page(OrderStore(workspace), receipt)
+    return order_page(workspace, receipt)
 
 
 @router.post(
@@ -467,7 +324,7 @@ def finish_run(request: Request, receipt: int, run: str) -> OrderPage:
     if receipt_of(run) != receipt:
         raise RunMissingError(run)
     design_runs.finish_resumed(workspace, run, at=_now())
-    return _page(OrderStore(workspace), receipt)
+    return order_page(workspace, receipt)
 
 
 @router.get("/{receipt}/events", responses=refusals(_MISSING))
@@ -514,7 +371,7 @@ def style_reference(request: Request, receipt: int) -> FileResponse:
     """The listing's style reference, which the Design editor shows beside the buyer's photo."""
     workspace = app_state.workspace(request)
     listing = OrderStore(workspace).require_custom(receipt).listing
-    found = style_reference_file(workspace, listing, _custom_listing(workspace, listing))
+    found = style_reference_file(workspace, listing, custom_listing(workspace, listing))
     if found is None:
         raise HTTPException(status_code=404, detail=f"order {receipt}'s listing has no reference")
     return serve_file(found)
@@ -529,56 +386,3 @@ def _order_image(request: Request, receipt: int, path: str) -> Path:
 
 def _now() -> datetime:
     return datetime.now(UTC)
-
-
-def _custom_listing(workspace: Workspace, name: str) -> CustomListing | None:
-    try:
-        return workspace.load_listing(name).custom
-    except (OSError, ValueError):
-        return None
-
-
-def _page(store: OrderStore, receipt: int) -> OrderPage:
-    order = store.require_custom(receipt)
-    workspace = store.workspace
-    shown = receipt_shown(workspace, receipt, now=_now())
-    assert shown is not None, "an order's receipt has its custom order"
-    assert shown.presentation is not None, "a custom order is presented"
-    found = shown.receipt
-    settings = workspace.capture_settings().custom_designs
-    custom = _custom_listing(workspace, order.listing)
-    return OrderPage(
-        order=OrderView.of(order, found.follow_up),
-        conversation_id=found.conversation_id,
-        questions=[
-            OrderQuestion(id=q.id, type=q.type, label=q.label)
-            for q in (custom.questions if custom else [])
-        ],
-        listing_mockup=custom.proof_mockup if custom else None,
-        colour_slug=proofs.colour_slug(workspace, order.variant.colour),
-        presentation=shown.presentation,
-        phase=shown.phase,
-        stages=shown.stages,
-        timeline=[OrderEvent.model_validate(e.model_dump()) for e in store.events(receipt)],
-        entries=shown.entries,
-        change_request=buyer_replies.change_request(found.conversation),
-        runs=[OrderRun.of(r) for r in order_runs(store.workspace, receipt)],
-        thread=order_thread(workspace, receipt),
-        editor=_editor(workspace, order, custom, settings),
-        asking=shown.asking,
-    )
-
-
-def _editor(
-    workspace: Workspace,
-    order: CustomPart,
-    custom: CustomListing | None,
-    settings: CustomDesignsSettings,
-) -> DesignEditorFacts:
-    models = dict.fromkeys(proof.model for proof in custom.proofs) if custom else {}
-    return DesignEditorFacts(
-        models=[EditorModel(id=m, cost=PROOF_MODEL_COSTS.get(m)) for m in models],
-        free_revisions=settings.free_revisions,
-        max_generations=settings.budget.max_generations,
-        style_reference=style_reference_file(workspace, order.listing, custom) is not None,
-    )

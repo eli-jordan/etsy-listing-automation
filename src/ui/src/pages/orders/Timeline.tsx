@@ -8,7 +8,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 import {
   type Classification,
   orderImageUrl,
-  type OrderPage,
   reclassifyMessage,
   type TimelineEntry,
 } from "../../api/orders";
@@ -226,27 +225,6 @@ function groupDays(entries: TimelineEntry[]) {
     else groups.push({ day, id: entry.id, entries: [entry] });
   }
   return groups;
-}
-
-/** A custom order's timeline: the receipt's one timeline, as the server merged it. */
-export function TimelinePanel({
-  page,
-  act,
-  onTagged,
-}: {
-  page: OrderPage;
-  act: OrderActions;
-  onTagged: () => void;
-}) {
-  return (
-    <Timeline
-      entries={page.entries}
-      receipt={page.order.receipt}
-      conversationId={page.conversation_id}
-      act={act}
-      onTagged={onTagged}
-    />
-  );
 }
 
 /** Etsy messages and the app's steps in time order, in their own scroll area that opens at

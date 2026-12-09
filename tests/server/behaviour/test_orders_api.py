@@ -242,9 +242,9 @@ def test_the_order_page_carries_its_versions_timeline_and_next_card(
 
     assert response.status_code == 200
     body = response.json()
-    assert body["order"]["status"] == "awaiting_review"
-    assert [v["id"] for v in body["order"]["versions"]] == ["v1", "v2"]
-    shown = body["presentation"]
+    assert body["custom"]["order"]["status"] == "awaiting_review"
+    assert [v["id"] for v in body["custom"]["order"]["versions"]] == ["v1", "v2"]
+    shown = body["custom"]["presentation"]
     assert (shown["label"], shown["stage"], shown["stage_warning"]) == ("Pick a proof", 1, False)
     assert shown["next"]["primary"] == {
         "label": "Send proof for approval",
@@ -280,8 +280,10 @@ def test_the_order_page_names_the_listing_s_questions_and_mockup(
 
     body = client.get(f"/api/orders/{RECEIPT}").json()
 
-    assert body["questions"] == [{"id": "photo", "type": "photo", "label": "Photo of your pet"}]
-    assert body["listing_mockup"] == {"template": "flat-lay-01", "position": None}
+    assert body["custom"]["questions"] == [
+        {"id": "photo", "type": "photo", "label": "Photo of your pet"}
+    ]
+    assert body["custom"]["listing_mockup"] == {"template": "flat-lay-01", "position": None}
 
 
 def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(
@@ -292,7 +294,7 @@ def test_the_order_page_names_the_ordered_colour_as_mockup_photos_are_named(
         RECEIPT, lambda o: o.model_copy(update={"variant": Variant(colour="Blue Jean", size="L")})
     )
 
-    assert client.get(f"/api/orders/{RECEIPT}").json()["colour_slug"] == "blue-jean"
+    assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["colour_slug"] == "blue-jean"
 
 
 def test_the_ordered_colour_follows_the_workspace_s_colour_exceptions(
@@ -305,7 +307,7 @@ def test_the_ordered_colour_follows_the_workspace_s_colour_exceptions(
         lambda o: o.model_copy(update={"variant": Variant(colour="Heather Prism Peach", size="L")}),
     )
 
-    assert client.get(f"/api/orders/{RECEIPT}").json()["colour_slug"] == "prism-peach"
+    assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["colour_slug"] == "prism-peach"
 
 
 def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
@@ -316,7 +318,7 @@ def test_an_order_whose_listing_is_gone_still_opens_without_its_questions(
 
     body = client.get(f"/api/orders/{RECEIPT}").json()
 
-    assert (body["questions"], body["listing_mockup"]) == ([], None)
+    assert (body["custom"]["questions"], body["custom"]["listing_mockup"]) == ([], None)
 
 
 def test_the_order_page_carries_what_the_design_editor_offers(
@@ -333,7 +335,7 @@ def test_the_order_page_carries_what_the_design_editor_offers(
     )
     _order(store)
 
-    editor = client.get(f"/api/orders/{RECEIPT}").json()["editor"]
+    editor = client.get(f"/api/orders/{RECEIPT}").json()["custom"]["editor"]
 
     assert editor == {
         "models": [{"id": "gpt-image-2", "cost": "0.05"}, {"id": MODEL, "cost": "0.03"}],
@@ -364,7 +366,9 @@ def test_the_order_serves_its_listing_s_style_reference(
     served = client.get(f"/api/orders/{RECEIPT}/style-reference")
 
     assert (served.status_code, served.content) == (200, reference.read_bytes())
-    assert client.get(f"/api/orders/{RECEIPT}").json()["editor"]["style_reference"] is True
+    assert (
+        client.get(f"/api/orders/{RECEIPT}").json()["custom"]["editor"]["style_reference"] is True
+    )
 
 
 def test_an_order_whose_listing_has_no_style_reference_serves_none(
@@ -435,7 +439,10 @@ def test_picking_a_version_makes_it_current_for_the_proof(
     response = client.post(f"/api/orders/{RECEIPT}/current-version", json={"version": "v2"})
 
     assert response.status_code == 200
-    assert (response.json()["order"]["current_version"], response.json()["order"]["status"]) == (
+    assert (
+        response.json()["custom"]["order"]["current_version"],
+        response.json()["custom"]["order"]["status"],
+    ) == (
         "v2",
         "proof_ready",
     )
@@ -480,7 +487,10 @@ def test_the_order_takes_its_own_mockup_and_resets_to_the_listing(
     )
 
     assert adjusted.status_code == 200
-    assert adjusted.json()["order"]["mockup"] == {"template": "flat-lay-01", "position": position}
+    assert adjusted.json()["custom"]["order"]["mockup"] == {
+        "template": "flat-lay-01",
+        "position": position,
+    }
     mockup = store.require_custom(RECEIPT).mockup
     assert mockup is not None
     assert mockup.template == "flat-lay-01"
@@ -666,8 +676,8 @@ def test_the_design_editor_queues_an_edit_run_with_its_notes_and_budget(
     )
 
     assert response.status_code == 201
-    assert response.json()["order"]["status"] == "generating"
-    run = response.json()["runs"][-1]
+    assert response.json()["custom"]["order"]["status"] == "generating"
+    run = response.json()["custom"]["runs"][-1]
     assert (run["job"], run["state"], run["notes"]) == ("edit", "queued", "Greener eyes")
     budget = json.loads(
         (store.workspace.order_dir(RECEIPT) / "runs" / run["id"] / "budget.json").read_bytes()
@@ -688,7 +698,7 @@ def test_the_design_editor_s_models_narrow_what_the_run_may_use(
     )
 
     assert response.status_code == 201
-    run = response.json()["runs"][-1]["id"]
+    run = response.json()["custom"]["runs"][-1]["id"]
     budget = json.loads(
         (store.workspace.order_dir(RECEIPT) / "runs" / run / "budget.json").read_bytes()
     )
@@ -722,7 +732,7 @@ def test_generate_anyway_queues_a_generate_run_from_needs_a_clearer_photo(
     response = client.post(f"/api/orders/{RECEIPT}/runs", json={"job": "generate"})
 
     assert response.status_code == 201
-    assert response.json()["runs"][-1]["job"] == "generate"
+    assert response.json()["custom"]["runs"][-1]["job"] == "generate"
     assert store.require_custom(RECEIPT).status == "generating"
 
 
@@ -749,15 +759,15 @@ def test_the_order_page_links_the_order_s_thread_once_it_has_one(
     workspace: Workspace, store: OrderStore, client: TestClient
 ) -> None:
     _order(store)
-    assert client.get(f"/api/orders/{RECEIPT}").json()["thread"] is None
+    assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["thread"] is None
 
     run = request_run(workspace, RECEIPT, job="photo-check", at=NOW)
     save_run(workspace, run.model_copy(update={"thread_id": THREAD, "link": LINK}))
-    adopted = client.get(f"/api/orders/{RECEIPT}").json()["thread"]
+    adopted = client.get(f"/api/orders/{RECEIPT}").json()["custom"]["thread"]
     assert (adopted["thread_id"], adopted["link"]) == (THREAD, LINK)
 
     save_thread(workspace, run.id, AgentThread(thread_id="mcp:new", link="https://t3/new"))
-    saved = client.get(f"/api/orders/{RECEIPT}").json()["thread"]
+    saved = client.get(f"/api/orders/{RECEIPT}").json()["custom"]["thread"]
     assert (saved["thread_id"], saved["link"]) == ("mcp:new", "https://t3/new")
 
 
@@ -780,7 +790,7 @@ def test_retry_now_queues_again_the_run_t3_code_could_not_start(
     response = client.post(f"/api/orders/{RECEIPT}/retry")
 
     assert response.status_code == 200
-    assert response.json()["order"]["status"] == "photo_check"
+    assert response.json()["custom"]["order"]["status"] == "photo_check"
     assert [(r.id, r.state) for r in order_runs(store.workspace, RECEIPT)] == [(run.id, "queued")]
 
 
@@ -828,7 +838,7 @@ def test_finishing_a_resumed_generate_run_moves_the_order_to_pick_a_proof(
     response = client.post(f"/api/orders/{RECEIPT}/runs/{run.id}/finish")
 
     assert response.status_code == 200
-    assert response.json()["order"]["status"] == "awaiting_review"
+    assert response.json()["custom"]["order"]["status"] == "awaiting_review"
     assert load_run(store.workspace, run.id).state == "finished"
     [ended] = [e.payload for e in store.events(RECEIPT) if e.kind == "agent_run"]
     assert (ended["run"], ended["outcome"], ended["versions"], ended["link"]) == (
@@ -1064,7 +1074,7 @@ def test_a_cleared_order_answers_404_for_each_deleted_picture_and_lists_no_photo
     assert preview.status_code == 404
     [row] = client.get("/api/orders").json()["orders"]
     assert row["photo"] is None
-    assert client.get(f"/api/orders/{RECEIPT}").json()["order"]["buyer_data_deleted_at"]
+    assert client.get(f"/api/orders/{RECEIPT}").json()["custom"]["order"]["buyer_data_deleted_at"]
 
 
 @pytest.mark.parametrize(
@@ -1132,7 +1142,7 @@ def test_the_blocked_card_offers_the_three_print_file_fixes(
 ) -> None:
     _blocked_on_its_print_file(store)
 
-    card = client.get(f"/api/orders/{RECEIPT}").json()["presentation"]["next"]
+    card = client.get(f"/api/orders/{RECEIPT}").json()["custom"]["presentation"]["next"]
 
     assert card["title"] == "The print file needs fixing"
     assert card["print_file"] == {"problems": ["3.1% of it is semi-transparent."]}
@@ -1146,7 +1156,7 @@ def test_fix_with_an_agent_queues_a_print_file_job_whose_file_is_checked_at_once
     response = client.post(f"/api/orders/{RECEIPT}/print-file-run")
 
     assert response.status_code == 201
-    run = response.json()["runs"][-1]
+    run = response.json()["custom"]["runs"][-1]
     assert (run["job"], run["state"]) == ("print-file", "queued")
     brief = (run_dir(workspace, run["id"]) / "brief.txt").read_text(encoding="utf-8")
     assert "Job: print-file" in brief
@@ -1182,7 +1192,7 @@ def test_supply_a_print_file_and_print_anyway_over_http(
     )
 
     assert supplied.status_code == 200
-    assert supplied.json()["order"]["status"] == "finishing"
+    assert supplied.json()["custom"]["order"]["status"] == "finishing"
     assert client.post(f"/api/orders/{RECEIPT}/print-anyway").status_code == 409
 
 

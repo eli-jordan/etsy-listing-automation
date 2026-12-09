@@ -1307,23 +1307,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/follow-ups/{receipt}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Get Follow Up */
-    get: operations["get_follow_up_api_follow_ups__receipt__get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/follow-ups/{receipt}/agent-reading": {
     parameters: {
       query?: never;
@@ -5587,6 +5570,26 @@ export interface components {
       style_reference?: string | null;
     };
     /**
+     * CustomPage
+     * @description A custom order's part of the page: the snapshot with its versions, how its status reads
+     *     and the order's design runs (oldest first), with what its tools need.
+     */
+    CustomPage: {
+      /** Change Request */
+      change_request: string;
+      /** Colour Slug */
+      colour_slug: string;
+      editor: components["schemas"]["DesignEditorFacts"];
+      listing_mockup: components["schemas"]["ProofMockup"] | null;
+      order: components["schemas"]["OrderView"];
+      presentation: components["schemas"]["Presentation"];
+      /** Questions */
+      questions: components["schemas"]["OrderQuestion"][];
+      /** Runs */
+      runs: components["schemas"]["OrderRun"][];
+      thread: components["schemas"]["AgentThread"] | null;
+    };
+    /**
      * CustomPart
      * @description A custom order's design state (ADR-0063), the ``custom`` part of its ``Order``.
      *
@@ -6664,10 +6667,10 @@ export interface components {
     };
     /**
      * FollowUpRow
-     * @description One order's follow-ups, as its order page shows them.
+     * @description The order's follow-up part of the page: what was bought, the dates, and its shipped
+     *     message, delivered check-in and review request.
      */
     FollowUpRow: {
-      asking?: components["schemas"]["AskingCard"] | null;
       /** Buyer First Name */
       buyer_first_name: string | null;
       /**
@@ -6675,18 +6678,12 @@ export interface components {
        * @default false
        */
       can_prepare_review_request: boolean;
-      /** Conversation Id */
-      conversation_id: number | null;
-      /** Custom */
-      custom: boolean;
       /** Delivered At */
       delivered_at: string | null;
       /** Due */
       due: ("shipped" | "delivered" | "review-request") | null;
       /** Due Since */
       due_since: string | null;
-      /** Entries */
-      entries: components["schemas"]["TimelineEntry"][];
       /**
        * Group
        * @enum {string}
@@ -6696,8 +6693,6 @@ export interface components {
       items: components["schemas"]["FollowUpItem"][];
       /** Label */
       label: string;
-      /** Logged */
-      logged: number;
       /** Message */
       message: string | null;
       /** Next */
@@ -6713,8 +6708,6 @@ export interface components {
       printify_approval_url?: string | null;
       /** Product */
       product: string | null;
-      /** Receipt */
-      receipt: number;
       reply: components["schemas"]["FollowUpReply"] | null;
       /** Reply Action */
       reply_action: "read" | null;
@@ -6723,8 +6716,6 @@ export interface components {
       ship_by: string | null;
       /** Shipped At */
       shipped_at: string | null;
-      /** Stages */
-      stages: components["schemas"]["Stage"][];
       /**
        * Standing
        * @enum {string}
@@ -8168,35 +8159,28 @@ export interface components {
     };
     /**
      * OrderPage
-     * @description The order page: the snapshot with its versions, how its status reads, the timeline
-     *     (oldest first) and the order's design runs (oldest first).
+     * @description The order page, for every order: the receipt's phase, stepper and timeline, its custom
+     *     part while it is a custom order, and its follow-up.
      */
     OrderPage: {
-      asking?: components["schemas"]["AskingCard"] | null;
-      /** Change Request */
-      change_request: string;
-      /** Colour Slug */
-      colour_slug: string;
+      asking: components["schemas"]["AskingCard"] | null;
       /** Conversation Id */
-      conversation_id?: number | null;
-      editor: components["schemas"]["DesignEditorFacts"];
+      conversation_id: number | null;
+      custom: components["schemas"]["CustomPage"] | null;
+      /** Ended */
+      ended: boolean;
       /** Entries */
       entries: components["schemas"]["TimelineEntry"][];
-      listing_mockup: components["schemas"]["ProofMockup"] | null;
-      order: components["schemas"]["OrderView"];
+      follow_up: components["schemas"]["FollowUpRow"];
       /**
        * Phase
        * @enum {string}
        */
       phase: "custom" | "follow_ups";
-      presentation: components["schemas"]["Presentation"];
-      /** Questions */
-      questions: components["schemas"]["OrderQuestion"][];
-      /** Runs */
-      runs: components["schemas"]["OrderRun"][];
+      /** Receipt */
+      receipt: number;
       /** Stages */
       stages: components["schemas"]["Stage"][];
-      thread: components["schemas"]["AgentThread"] | null;
       /** Timeline */
       timeline: components["schemas"]["OrderEvent"][];
     };
@@ -13996,46 +13980,6 @@ export interface operations {
       };
     };
   };
-  get_follow_up_api_follow_ups__receipt__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        receipt: number;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["FollowUpRow"];
-        };
-      };
-      /** @description The app doesn't follow up that order */
-      404: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Refusal"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   agent_reading_api_follow_ups__receipt__agent_reading_post: {
     parameters: {
       query?: never;
@@ -14057,7 +14001,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14097,7 +14041,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14141,7 +14085,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14185,7 +14129,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14229,7 +14173,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -14273,7 +14217,7 @@ export interface operations {
           [name: string]: unknown;
         };
         content: {
-          "application/json": components["schemas"]["FollowUpRow"];
+          "application/json": components["schemas"]["OrderPage"];
         };
       };
       /** @description The app doesn't follow up that order */
@@ -16307,7 +16251,7 @@ export interface operations {
           "application/json": components["schemas"]["OrderPage"];
         };
       };
-      /** @description No such custom order */
+      /** @description No such order */
       404: {
         headers: {
           [name: string]: unknown;

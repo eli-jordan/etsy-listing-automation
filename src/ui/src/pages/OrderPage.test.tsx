@@ -2,9 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as followUpsApi from "../api/followUps";
 import * as ordersApi from "../api/orders";
-import type { NextCard, OrderPage as Page, OrderStreamEvent } from "../api/orders";
+import type { NextCard, CustomOrderPage as Page, OrderStreamEvent } from "../api/orders";
 import type { EventStreamOptions } from "../api/sse";
 import { nextCard, NOW, orderEvent, orderPage, presentation, timelineEntry } from "../test/orders";
 import { OrderPage } from "./OrderPage";
@@ -17,7 +16,7 @@ let streamFrom: number | undefined;
 function renderOrder(page: Page = orderPage()) {
   vi.mocked(ordersApi.getOrder).mockResolvedValue(page);
   return render(
-    <MemoryRouter initialEntries={[`/orders/${page.order.receipt}`]}>
+    <MemoryRouter initialEntries={[`/orders/${page.custom.order.receipt}`]}>
       <Routes>
         <Route path="/orders/:receipt" element={<OrderPage />} />
         <Route path="/orders" element={<p>orders list</p>} />
@@ -28,11 +27,10 @@ function renderOrder(page: Page = orderPage()) {
 
 function withCard(card: Partial<NextCard>, order: Parameters<typeof orderPage>[0] = {}): Page {
   const page = orderPage(order);
-  return { ...page, presentation: { ...page.presentation, next: nextCard(card) } };
+  return orderPage(order, { presentation: { ...page.custom.presentation, next: nextCard(card) } });
 }
 
 beforeEach(() => {
-  vi.spyOn(followUpsApi, "getFollowUp").mockResolvedValue(null);
   vi.useFakeTimers({ shouldAdvanceTime: true, now: NOW });
   vi.spyOn(ordersApi, "getOrder");
   vi.spyOn(ordersApi, "openOrderEvents").mockImplementation((_receipt, options) => {
@@ -835,7 +833,7 @@ describe("an order cleared by retention", () => {
   // Technical design, *Retention and backups*: 90 days after delivery the photo, the
   // versions and the proofs are deleted, so the page asks for none of them.
   // The server leaves a cleared order's entries without thumbnails.
-  const cleared = (status: Page["order"]["status"] = "closed") =>
+  const cleared = (status: Page["custom"]["order"]["status"] = "closed") =>
     orderPage(
       { status, buyer_data_deleted_at: "2027-03-10T09:00:00Z" },
       { entries: TIMELINE.map((e) => ({ ...e, versions: [] })) },
