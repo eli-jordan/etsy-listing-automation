@@ -128,6 +128,13 @@ def _delete(page: Page) -> None:
     page.get_by_role("button", name="Delete", exact=False).first.click()
 
 
+# A phone keeps the rail in a sheet, so there may be none on the page.
+MARIGOLD_RAIL = """() => {
+    const headings = [...document.querySelectorAll(".template-rail__heading")];
+    return headings.length === 0 || headings.some((h) => h.textContent.startsWith("Templates"));
+}"""
+
+
 def _focus_by_tab(presses: int) -> Action:
     def act(page: Page) -> None:
         page.locator("body").click(position={"x": 1, "y": 1})
@@ -321,7 +328,11 @@ def _screens() -> list[Screen]:
                     _click("button", "colour-chart-01", exact=False), _click("tab", "Preview")
                 ),
                 # Last: choosing a renderer saves it, and every later load opens on Marigold.
-                "marigold": _select("Renderer", "marigold"),
+                "marigold": _then(
+                    _select("Renderer", "marigold"),
+                    # Marigold's rail is one group; until it shows, the snapshot races the switch.
+                    lambda page: page.wait_for_function(MARIGOLD_RAIL),
+                ),
                 "marigold-info": _then(
                     _select("Renderer", "marigold"), _click("button", "About", exact=False)
                 ),

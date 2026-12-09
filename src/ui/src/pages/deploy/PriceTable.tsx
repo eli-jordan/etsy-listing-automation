@@ -11,7 +11,7 @@ function difference(before: string | null, after: string | null): string {
 
 function afterTone(row: PriceRow): string {
   if (row.belowCost) return " dv-bad";
-  return row.changed ? " dv-up" : "";
+  return row.changed ? " text-accent-700 font-bold" : "";
 }
 
 export function PriceTable({ rows }: { rows: PriceRow[] }) {

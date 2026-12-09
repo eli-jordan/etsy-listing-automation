@@ -264,7 +264,7 @@ export function PreviewPanel({
           {` uses — a few seconds each, which is why they are asked for rather than assumed. ${verb} one to see it large.`}
         </p>
       ) : (
-        <div className="preview-grid__tiles">
+        <div className="[.preview-grid--single_&]:grid-cols-[1fr] grid grid-cols-[repeat(4,_1fr)] gap-2 phone:grid phone:grid-cols-[repeat(2,_minmax(0,_1fr))] phone:gap-2 phone:[.preview-grid--single_&]:grid-cols-[minmax(0,_1fr)] phone:[&_figcaption]:wrap-anywhere phone:[&_figcaption]:text-[12px]">
           {request.jobs.map((job) => (
             <PreviewTile
               key={job.id}

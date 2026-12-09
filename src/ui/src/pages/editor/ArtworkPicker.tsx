@@ -32,7 +32,7 @@ export function ArtworkPicker({ title, hint, cloth, current, library, onPick, on
           <h2 className="modal-dialog__title">{title}</h2>
           <button
             type="button"
-            className="modal-dialog__close"
+            className="cursor-pointer size-[28px] rounded-sm flex items-center justify-center text-ink-55 text-[16px] [&:hover]:bg-ink-8 phone:[.design-picker_&]:size-[40px] phone:[.design-picker_&]:text-[22px]"
             aria-label="Close"
             onClick={onClose}
           >
@@ -52,7 +52,7 @@ export function ArtworkPicker({ title, hint, cloth, current, library, onPick, on
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
-        <div className="modal-dialog__list">
+        <div className="overflow-y-auto flex flex-col gap-[4px] pr-[2px]">
           {matches.map((d) => {
             const on = current === d.file;
             return (
@@ -69,12 +69,14 @@ export function ArtworkPicker({ title, hint, cloth, current, library, onPick, on
                 <span className="modal-design-row__thumb design-tile" style={{ background: cloth }}>
                   <img src={listingDesignThumbnailUrl(d.name)} alt="" loading="lazy" />
                 </span>
-                <span className="design-picker__text">
-                  <span className="modal-design-row__name">{d.name}</span>
-                  <span className="modal-design-row__file">{d.file}</span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[13px] font-semibold">{d.name}</span>
+                  <span className="block text-[10.5px] [font-family:ui-monospace,_'Cascadia_Mono',_Menlo,_monospace] text-ink-55">
+                    {d.file}
+                  </span>
                 </span>
                 {on && (
-                  <span className="design-picker__current">
+                  <span className="inline-flex items-center gap-[4px] text-[11px] font-bold text-accent-700">
                     <CheckIcon weight="bold" aria-hidden="true" /> Current
                   </span>
                 )}

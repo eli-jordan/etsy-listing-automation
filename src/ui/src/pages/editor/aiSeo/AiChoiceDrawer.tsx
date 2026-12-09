@@ -110,7 +110,7 @@ export function AiSeoDisclosure({
   if (rationale.length === 0 && warnings.length === 0 && observedText === "") return null;
 
   return (
-    <details className="seo-suggestion__why">
+    <details className="mt-[7px] text-ink-58 text-[10.5px] [&_summary]:cursor-pointer [&_summary]:font-bold [&_ul]:mt-[3px] [&_ul]:mb-[6px] [&_ul]:mx-0 [&_ul]:pl-[16px]">
       <summary>Why these suggestions?</summary>
       {rationale.length > 0 && (
         <div>

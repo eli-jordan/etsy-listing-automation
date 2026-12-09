@@ -185,7 +185,7 @@ export function Callouts({
       {hasWork ? (
         <div className="flex flex-wrap gap-y-[10px] gap-x-[20px] items-center [&_h2]:text-[21px] [&_h2]:m-0">
           <h2>Apply will change what buyers see</h2>
-          <div className="dv-impacts">
+          <div className="flex flex-wrap gap-[6px]">
             {comparison.impacts.map((tag) => (
               <span key={tag} className="tag tag-accent">
                 {tag}

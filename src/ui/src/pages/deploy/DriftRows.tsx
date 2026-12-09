@@ -7,7 +7,7 @@ import { diffSegments, driftVerdict, paragraphGroups, type DiffSide } from "./dr
 
 function Mark({ field }: { field: DriftedField }) {
   return (
-    <span className="dv-drift-mark">
+    <span className="text-[10.5px] font-bold tracking-[0.06em] uppercase text-accent-700">
       {field.source === "etsy" ? "Changed on Etsy" : "Changed in Printify"}
     </span>
   );
@@ -37,12 +37,14 @@ function Comparison({ field, onClose }: { field: DriftedField; onClose: () => vo
   return (
     <section
       id={driftRowId(field.key)}
-      className="dv-lens"
+      className="[border-block:1px_solid_var(--color-accent-300)] bg-accent-100"
       aria-label={`${field.label} compared with this plan`}
     >
       <div className="dv-lens__band">
         <span className="dv-eyebrow">{field.label}</span>
-        <span className="dv-lens__verdict">{driftVerdict(field.live, field.after, where)}</span>
+        <span className="flex-1 min-w-[12em] text-[14px] font-semibold phone:[flex-basis:100%] phone:[order:1] phone:min-w-0">
+          {driftVerdict(field.live, field.after, where)}
+        </span>
         <button type="button" className="dv-textbtn" onClick={onClose}>
           Close <CaretUpIcon aria-hidden="true" />
         </button>
@@ -89,7 +91,8 @@ export function DriftTextRow({
   onToggle: () => void;
 }) {
   if (open) return <Comparison field={field} onClose={onToggle} />;
-  const valueClass = field.path === "title" ? "dv-title" : "dv-clamp";
+  const valueClass =
+    field.path === "title" ? "text-[15px] font-semibold leading-[1.35]" : "dv-clamp";
 
   return (
     <div id={driftRowId(field.key)} className="dv-row dv-row--drift">

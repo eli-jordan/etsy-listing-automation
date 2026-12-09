@@ -593,12 +593,6 @@
     min-height: 40px;
   }
 
-  .design-picker .modal-dialog__close {
-    width: 40px;
-    height: 40px;
-    font-size: 22px;
-  }
-
   .tp-stage {
     touch-action: none;
   }
@@ -891,12 +885,6 @@
   .layout--variants .color-prints__thumb {
     width: 40px;
     height: 40px;
-  }
-
-  .layout--variants .color-prints__actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    flex-basis: 100%;
   }
 
   .layout--variants .color-prints__btn {
