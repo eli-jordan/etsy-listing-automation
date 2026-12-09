@@ -211,7 +211,6 @@ def test_shared_colour_dimensions_and_all_placement_completeness_are_mandatory(
 def test_saved_readiness_reuses_durable_evidence_identity_without_runtime_or_cache(
     workspace_root,
 ) -> None:
-
     workspace = Workspace.discover(root_override=workspace_root)
     workspace.template_dir("shirt").mkdir()
     Image.new("RGB", (16, 16), "navy").save(workspace.template_scene_image("shirt"))
@@ -250,7 +249,6 @@ def test_saved_readiness_reuses_durable_evidence_identity_without_runtime_or_cac
     "damage", ["unsupported_schema", "extent", "placement_set", "numerical_checksum"]
 )
 def test_invalid_generations_are_refused_as_one_complete_set(store: Artifacts, damage) -> None:
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     path = store.workspace.template_map_manifest("shirt", generation.generation_id)
@@ -281,7 +279,6 @@ def test_invalid_generations_are_refused_as_one_complete_set(store: Artifacts, d
 def test_malicious_array_headers_are_rejected_before_numpy_can_allocate(
     store: Artifacts, monkeypatch
 ) -> None:
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     archive = store.workspace.template_map_file("shirt", generation.generation_id, None)
@@ -453,7 +450,6 @@ def test_small_placement_on_a_large_photo_prepares_and_publishes_invisible_coord
 
 @pytest.mark.parametrize("damage", ["photo", "same_photo", "missing", "missing_edited", "corrupt"])
 def test_explicit_photo_reset_capture_only_bypasses_photo_mismatch(workspace_root, damage) -> None:
-
     workspace = Workspace.discover(root_override=workspace_root)
     workspace.template_dir("shirt").mkdir()
     photo = workspace.template_scene_image("shirt")
@@ -636,7 +632,6 @@ def test_unchanged_placements_can_be_reused_while_the_generation_stays_leased(
 
 
 def test_compact_maps_roundtrip_at_their_photo_origin_and_hash_the_extent(store: Artifacts) -> None:
-
     inputs = preparation_inputs(size=(32, 32))
     maps = replace(material_maps(), origin=(8, 8), photo_size=(32, 32))
     generation = store.publish("shirt", inputs, {None: maps}, current_inputs=lambda: inputs)
@@ -666,7 +661,6 @@ def test_compact_maps_roundtrip_at_their_photo_origin_and_hash_the_extent(store:
 def test_reusing_maps_does_not_hold_template_lock_during_archive_read(
     store: Artifacts, monkeypatch
 ) -> None:
-
     inputs = preparation_inputs()
     generation = _publish(store, inputs)
     path = store.workspace.template_map_file("shirt", generation.generation_id, None)

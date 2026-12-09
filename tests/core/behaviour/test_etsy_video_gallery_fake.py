@@ -238,7 +238,6 @@ class Clock:
 
 
 def test_a_third_active_video_is_refused_with_409() -> None:
-
     probe = Probe()
     probe.image("1")
     probe.video("A")
@@ -271,7 +270,6 @@ def test_the_eleventh_association_in_a_day_is_refused_with_400_on_an_empty_listi
 
 
 def test_the_budget_is_per_listing_and_frees_up_after_24_hours() -> None:
-
     clock = Clock()
     probe = Probe(FakeEtsyListingClient(clock=clock))
     probe.image("1")
