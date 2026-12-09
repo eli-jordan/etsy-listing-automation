@@ -612,7 +612,10 @@ provider's model and effort for all tasks (ADR-0056); each becomes a T3 entry
 their default models; omitted providers are off. The factory captures entries
 before scheduling a run, so edits affect subsequent runs and readiness checks,
 while repairs and fallback keep their captured preferences. A turn that fails,
-stops to ask, or finds T3 Code stopped lets the next entry try. There is one
+stops to ask, or finds T3 Code stopped lets the next entry try, as does a provider
+instance T3 Code has turned off (`t3` refuses it before a thread exists, and the
+refusal is the reason the run reports). Readiness cannot see that ahead of a run: `t3`
+has no command that lists provider instances. There is one
 same-thread repair for invalid output. Time limits come from
 `settings.yaml` and are captured with the providers (ADR-0057): each provider
 tried gets a fresh step (`ai.step_limit_minutes`, default 5) that its repair
@@ -672,9 +675,9 @@ reasons, since the thread holds the first answer. The waiting `t3` runs under
 
 Each saved provider maps to its T3 entry: `codex` to provider `codex` (default model
 `gpt-6.2-sol`, effort as `reasoningEffort`), `claude` to `claudeAgent`
-(`claude-opus-5-5`, effort as `effort`) and `grok` to `grok` (`grok-4.7`; T3 Code
-publishes no effort option for it, so a Grok effort is dropped). A saved model is passed
-as it is.
+(`claude-opus-5-5`, effort as `effort`) and `grok` to `cursor`, T3 Code's Grok Build
+(`grok-4.7`; T3 Code publishes no effort option for it, so a Grok effort is dropped). A
+saved model is passed as it is.
 
 `ProposalStore` retains one latest proposal with its input snapshot,
 generation time, origin and per-section resolutions. Staleness is judged on
