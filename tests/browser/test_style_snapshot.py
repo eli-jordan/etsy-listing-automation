@@ -15,6 +15,7 @@ import itertools
 import json
 import os
 import re
+import shutil
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -38,10 +39,12 @@ from tests.support import orders
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png, uploads
 from tests.support.clients import FakeClients
+from tests.support.deploy_runs import RUNS, run_answer
 from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT
 
 pytestmark = pytest.mark.capture
 
+REGULAR = "trail-mix"
 NOW = datetime(2026, 12, 1, 9, 30, tzinfo=UTC)
 SCRIPT = (Path(__file__).parent / "style_snapshot.js").read_text(encoding="utf-8")
 
@@ -307,6 +310,24 @@ def _screens() -> list[Screen]:
             },
         ),
         Screen("deploy", "/listings/take-a-hike/deploy"),
+        Screen(
+            "deploy-drift",
+            "/listings/take-a-hike/deploy",
+            {"compare": _click("button", "Compare Title")},
+            routes={RUNS: run_answer("r1", "listings", ["take-a-hike"])},
+        ),
+        Screen(
+            "editor-regular",
+            f"/listings/{REGULAR}",
+            {
+                "artwork-picker": _then(
+                    _click("button", "Change design for", exact=False),
+                    _click("button", "Find a design…"),
+                ),
+                # Last: the run's proposal stays, and every later load opens on it.
+                "ai-mode": _then(_editor_tab("Details"), _click("button", "AI Mode")),
+            },
+        ),
     ]
 
 
@@ -332,6 +353,10 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     # The orders are seeded hours before "now", and the timeline groups them by day.
     monkeypatch.setattr(orders, "datetime", _FrozenClock)
     seed_prompts(workspace_root)
+    # A regular listing, before the fixture's turns custom: it has the design slot and AI Mode.
+    shutil.copytree(
+        workspace_root / "listings" / "take-a-hike", workspace_root / "listings" / REGULAR
+    )
     orders.seed_custom_orders(workspace_root)
     workspace = Workspace.discover(root_override=workspace_root)
     orders.seed_regular_order(workspace, at=NOW)
