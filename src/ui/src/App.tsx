@@ -86,6 +86,11 @@ function crumbSummary(selected: TemplateSummary, config: TemplateConfigState | n
   return `${kindLabel ?? "Unknown"} · ${colours} colour${colours === 1 ? "" : "s"}`;
 }
 
+const META = "text-md text-ink-soft";
+
+/** `app__header`: the Marigold screenshots find the header by it. */
+const HEADER = "app__header flex flex-wrap border-b border-b-divider";
+
 function StatusChip({
   selected,
   config,
@@ -131,8 +136,8 @@ function TemplateCrumb({
         busy={rename.busy}
         label="Template name"
         as="span"
-        titleClassName="app__crumb"
-        inputClassName="app__crumb-name"
+        titleClassName="app__crumb text-base font-semibold"
+        inputClassName="min-w-[20ch] px-[8px] py-[2px] text-base font-semibold"
       />
       <StatusChip
         selected={selected}
@@ -140,9 +145,9 @@ function TemplateCrumb({
         preparationStatus={preparationStatus}
         statusClass={statusClass}
       />
-      <span className="app__meta">{crumbSummary(selected, config)}</span>
+      <span className={META}>{crumbSummary(selected, config)}</span>
       {rename.note && (
-        <span className="app__meta" role="status">
+        <span className={META} role="status">
           {rename.note}
         </span>
       )}
@@ -204,7 +209,7 @@ function PhoneHeader({
   rename,
 }: HeaderProps & { selected: TemplateSummary }) {
   return (
-    <header className="app__header app__header--phone">
+    <header className={`${HEADER} mb-3 flex-col items-stretch gap-1 pb-2 phone-landscape:m-0`}>
       <TemplateSwitcher
         names={names}
         selected={selected.name}
@@ -213,15 +218,17 @@ function PhoneHeader({
         statusChip={<StatusChip selected={selected} {...chip} />}
         contentsAndSaveState={
           <>
-            <span className="app__meta">{crumbSummary(selected, chip.config)}</span>
-            <span className="app__status">
+            <span className="m-0 min-h-0 text-sm text-ink-soft">
+              {crumbSummary(selected, chip.config)}
+            </span>
+            <span className="app__status m-0 min-h-0 text-sm">
               <TemplateSave save={session.save} load={session.load} catalogState={catalogState} />
             </span>
           </>
         }
       />
       {rename.note && (
-        <span className="app__meta" role="status">
+        <span className={META} role="status">
           {rename.note}
         </span>
       )}
@@ -236,11 +243,11 @@ function CalibratorHeader(props: HeaderProps) {
   const { phone, selected, chip, session, catalogState, rename } = props;
   if (phone && selected) return <PhoneHeader {...props} selected={selected} />;
   return (
-    <header className="app__header">
+    <header className={`${HEADER} mb-4 items-baseline gap-3 pb-3`}>
       <h1 className="text-xl m-0">Mockup Templates</h1>
       {selected && <TemplateCrumb selected={selected} {...chip} rename={rename} />}
 
-      <div className="app__actions">
+      <div className="ml-auto flex items-center gap-2 text-xs [@media(max-width:600px)]:ml-0">
         <p className="app__status">
           <TemplateSave save={session.save} load={session.load} catalogState={catalogState} />
         </p>

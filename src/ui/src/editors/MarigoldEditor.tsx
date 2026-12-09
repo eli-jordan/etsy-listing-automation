@@ -77,12 +77,12 @@ function PreviewBar({
 }) {
   const calibrating = tab === "calibrate";
   return (
-    <div className="app__preview-bar">
+    <div className="app__preview-bar flex flex-wrap items-center gap-2 px-3 py-2 phone:p-2 phone-landscape:m-0 phone-landscape:rounded-lg phone-landscape:bg-surface phone-landscape:[box-shadow:var(--shadow-sm)]">
       <ViewTabs value={tab} onChange={onTabChange} />
-      <TestDesignPicker compact value={design} onChange={onDesignChange} />
+      <TestDesignPicker value={design} onChange={onDesignChange} />
       {calibrating && <ColourPicker colour={colour} colours={colours} onChange={onColourChange} />}
       {calibrating && (
-        <div className="app__outline-toggle">
+        <div className="ml-auto phone:ml-0 phone:flex-[1_1_100%]">
           <BoxToggle checked={showBox} onChange={onShowBoxChange} />
         </div>
       )}
@@ -391,7 +391,9 @@ export function MarigoldEditor({
               {space ? (
                 calibrationCanvas(space)
               ) : (
-                <p className="app__loading">No readable scene photo.</p>
+                <p className="app__loading m-0 px-3 py-6 text-sm text-ink-soft">
+                  No readable scene photo.
+                </p>
               )}
               {space && <MaskBrushDock controls={controls} />}
             </div>
@@ -413,7 +415,7 @@ export function MarigoldEditor({
           identity={preparation?.maps.content_digest ?? ""}
         />
       </div>
-      <aside className="app__controls">
+      <aside className="app__controls flex flex-col gap-3">
         {rendererControls}
         <MarigoldRealismPanel
           value={config.renderer.config.appearance}

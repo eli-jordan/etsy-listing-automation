@@ -1,3 +1,4 @@
+import { PANEL_HEADING, REALISM } from "./calibratorUi";
 import { PreparationProgress } from "./PreparationProgress";
 import { preparationLabel, marigoldMapsReady } from "./preparationLabel";
 import type { ReactNode } from "react";
@@ -39,8 +40,8 @@ export function RendererPanel({
   const recovery = preparation?.maps.reason === "photo_changed";
   const action = preparationAction(preparation);
   return (
-    <section className="realism mg-preparation">
-      <h3 className="realism__heading">Renderer</h3>
+    <section className={`mg-preparation ${REALISM} [&_select]:w-full`}>
+      <h3 className={PANEL_HEADING}>Renderer</h3>
       <select
         id="template-renderer"
         aria-label="Renderer"

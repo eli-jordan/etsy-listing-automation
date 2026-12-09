@@ -57,12 +57,12 @@ export function EditorShell<T extends PhotoWarpConfig>({
   return (
     <main className="app__main">
       <div className="app__preview">
-        <div className="app__preview-bar">
+        <div className="app__preview-bar flex flex-wrap items-center gap-2 px-3 py-2 phone:p-2 phone-landscape:m-0 phone-landscape:rounded-lg phone-landscape:bg-surface phone-landscape:[box-shadow:var(--shadow-sm)]">
           <ViewTabs value={tab} onChange={setTab} />
-          <TestDesignPicker compact value={design} onChange={onDesignChange} />
+          <TestDesignPicker value={design} onChange={onDesignChange} />
           {calibrating && barExtras}
           {calibrating && (
-            <div className="app__outline-toggle">
+            <div className="ml-auto phone:ml-0 phone:flex-[1_1_100%]">
               <BoxToggle checked={showOutlines} onChange={setShowOutlines} label={outlineLabel} />
             </div>
           )}
@@ -72,7 +72,7 @@ export function EditorShell<T extends PhotoWarpConfig>({
           (previewUrl && space ? (
             canvas({ imageUrl: previewUrl, space, showOutlines })
           ) : (
-            <p className="app__loading">Loading preview…</p>
+            <p className="app__loading m-0 px-3 py-6 text-sm text-ink-soft">Loading preview…</p>
           ))}
 
         <PreviewPanel
@@ -88,7 +88,7 @@ export function EditorShell<T extends PhotoWarpConfig>({
         {calibrating && footer}
       </div>
 
-      <aside className="app__controls">
+      <aside className="app__controls flex flex-col gap-3">
         {rendererControls}
         <PrintRealismPanel
           displace={config.renderer.config.displace}

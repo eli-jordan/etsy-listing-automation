@@ -435,6 +435,16 @@ def _screens() -> list[Screen]:
                     _click("combobox", "Search templates by title or label"),
                     lambda page: page.get_by_role("option").first.click(),
                 ),
+                # A phone reaches the label search and other templates through the sheet.
+                "sheet-label-menu": _then(
+                    _click("button", "Choose another", exact=False),
+                    _click("combobox", "Search templates by title or label"),
+                ),
+                "sheet-multiple-preview": _then(
+                    _click("button", "Choose another", exact=False),
+                    _click("button", "colour-chart-01", exact=False),
+                    _click("tab", "Preview"),
+                ),
                 "multiple": _click("button", "colour-chart-01", exact=False),
                 "multiple-preview": _then(
                     _click("button", "colour-chart-01", exact=False), _click("tab", "Preview")

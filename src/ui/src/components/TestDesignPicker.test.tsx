@@ -65,7 +65,7 @@ describe("TestDesignPicker", () => {
     await screen.findByLabelText("Test design");
 
     const file = new File(["x"], "my-art.png", { type: "image/png" });
-    fireEvent.change(screen.getByLabelText(/Upload a PNG/), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText(/Upload/), { target: { files: [file] } });
 
     await waitFor(() => expect(uploadSpy).toHaveBeenCalledWith(file));
     await waitFor(() => expect(onChange).toHaveBeenCalledWith("my-art"));
@@ -83,7 +83,7 @@ describe("TestDesignPicker", () => {
     render(<TestDesignPicker value="bundled-grid" onChange={vi.fn()} />);
     await screen.findByLabelText("Test design");
 
-    fireEvent.change(screen.getByLabelText(/Upload a PNG/), {
+    fireEvent.change(screen.getByLabelText(/Upload/), {
       target: { files: [new File(["x"], "notes.txt")] },
     });
     expect(await screen.findByText("upload failed")).toBeInTheDocument();
