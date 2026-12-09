@@ -6,7 +6,7 @@ listing's document lock (``core/workspace/listing_documents.py``).
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -260,7 +260,7 @@ def retry_batch_row(request: Request, batch_id: str, row: str) -> BatchDetail:
     queues it once it exists -- else its AI, keeping the saved brief."""
     batch = batch_workflow.retry_batch_row(
         app_state.workspace(request),
-        BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+        _records(request),
         batch_id,
         row,
         queue=_queue(request),
@@ -268,41 +268,47 @@ def retry_batch_row(request: Request, batch_id: str, row: str) -> BatchDetail:
     return _batch_detail(request, batch)
 
 
-@router.post("/api/batches/{batch_id}/retry", response_model=BatchDetail)
-def retry_batch(request: Request, batch_id: str) -> BatchDetail:
-    """**Retry N failed**: every row whose creation or AI failed."""
-    batch = batch_workflow.retry_batch(
-        app_state.workspace(request),
-        BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
-        batch_id,
-        queue=_queue(request),
-    )
-    return _batch_detail(request, batch)
+def _records(request: Request) -> BatchRecords:
+    return BatchRecords(app_state.staging_store(request), app_state.batch_store(request))
 
 
-@router.post("/api/batches/{batch_id}/cancel", response_model=BatchDetail)
-def cancel_batch(request: Request, batch_id: str) -> BatchDetail:
-    """**Cancel batch** (spec, *Cancellation and deletion*): queued rows are
-    stopped and running ones asked to stop. Everything written stays."""
-    batch = batch_workflow.cancel_batch(
-        app_state.workspace(request),
-        app_state.batch_store(request),
-        batch_id,
-        queue=_queue(request),
-    )
-    return _batch_detail(request, batch)
+_BATCH_ACTIONS: dict[str, tuple[Callable[..., Batch], Callable[[Request], object], str]] = {
+    "retry": (
+        batch_workflow.retry_batch,
+        _records,
+        "**Retry N failed**: every row whose creation or AI failed.",
+    ),
+    "cancel": (
+        batch_workflow.cancel_batch,
+        app_state.batch_store,
+        "**Cancel batch** (spec, *Cancellation and deletion*): queued rows are stopped and "
+        "running ones asked to stop. Everything written stays.",
+    ),
+    "resume": (
+        batch_workflow.resume_batch,
+        app_state.batch_store,
+        "**Resume**: stopped and cancelled rows join the queue again.",
+    ),
+}
 
 
-@router.post("/api/batches/{batch_id}/resume", response_model=BatchDetail)
-def resume_batch(request: Request, batch_id: str) -> BatchDetail:
-    """**Resume**: stopped and cancelled rows join the queue again."""
-    batch = batch_workflow.resume_batch(
-        app_state.workspace(request),
-        app_state.batch_store(request),
-        batch_id,
-        queue=_queue(request),
-    )
-    return _batch_detail(request, batch)
+def _batch_action(
+    act: Callable[..., Batch], store: Callable[[Request], object]
+) -> Callable[[Request, str], BatchDetail]:
+    def run(request: Request, batch_id: str) -> BatchDetail:
+        batch = act(app_state.workspace(request), store(request), batch_id, queue=_queue(request))
+        return _batch_detail(request, batch)
+
+    return run
+
+
+for _action, (_act, _store, _summary) in _BATCH_ACTIONS.items():
+    router.post(
+        f"/api/batches/{{batch_id}}/{_action}",
+        response_model=BatchDetail,
+        name=f"{_action}_batch",
+        description=_summary,
+    )(_batch_action(_act, _store))
 
 
 @router.get("/api/batches", response_model=list[BatchIndexEntry])

@@ -18926,7 +18926,7 @@
     },
     "/api/batches/{batch_id}/cancel": {
       "post": {
-        "description": "**Cancel batch** (spec, *Cancellation and deletion*): queued rows are\nstopped and running ones asked to stop. Everything written stays.",
+        "description": "**Cancel batch** (spec, *Cancellation and deletion*): queued rows are stopped and running ones asked to stop. Everything written stays.",
         "operationId": "cancel_batch_api_batches__batch_id__cancel_post",
         "parameters": [
           {
