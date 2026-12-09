@@ -14,10 +14,11 @@ from typing import Any, Protocol
 import yaml
 
 from etsy_listings.core.application.mockup_templates import require_template
-from etsy_listings.core.application.refusals import TemplateInUseError, TemplateNameTakenError
+from etsy_listings.core.application.refusals import TemplateNameTakenError
 from etsy_listings.core.batches.records import BatchRecords
 from etsy_listings.core.config.template_refs import rename_template_refs
 from etsy_listings.core.engine.template_refs import follow_template_rename_locked
+from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.atomic import (
     REPLACE_ATTEMPTS,
@@ -68,7 +69,7 @@ def rename_template(workspace: Workspace, old: str, new: str, hosts: RenameHosts
     if new == old:
         return TemplateRename()
     if hosts.deploying():
-        raise TemplateInUseError("A deploy is running; rename the template when it finishes")
+        raise ConflictError("A deploy is running; rename the template when it finishes")
     hosts.preparations.rename_template(
         old, new, lambda: _move_locked(workspace, old, new, destination)
     )
@@ -88,7 +89,7 @@ def _move_locked(workspace: Workspace, old: str, new: str, destination: Path) ->
     try:
         _rename_waiting_out_readers(workspace.template_dir(old), destination)
     except PermissionError as exc:
-        raise TemplateInUseError(f"A file in {old!r} is open; try again in a moment") from exc
+        raise ConflictError(f"A file in {old!r} is open; try again in a moment") from exc
     except OSError as exc:
         raise InvalidNameError(new) from exc
 

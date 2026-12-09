@@ -13,13 +13,9 @@ from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
 from etsy_listings.core.application.refusals import (
     AiDraftingBlockedError,
-    BatchMissingError,
-    BatchRowMissingError,
     BatchRowNotReviewableError,
-    BatchRowUploadMissingError,
     NothingToDeployError,
     NothingToRetryError,
-    StagingMissingError,
 )
 from etsy_listings.core.batches import (
     RETRYABLE,
@@ -38,7 +34,7 @@ from etsy_listings.core.batches import (
     standing,
 )
 from etsy_listings.core.engine.status import has_undeployed_changes
-from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.errors import MissingError, UserFacingError
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -60,7 +56,7 @@ def confirm_batch(
     try:
         batch = confirm(workspace, records.staging, records.batches, session_id)
     except KeyError as exc:
-        raise StagingMissingError(session_id) from exc
+        raise MissingError(f"no staging session {session_id!r}") from exc
     queue.wake()
     return batch
 
@@ -160,7 +156,7 @@ def mark_reviewed(
     try:
         return batches.review(batch_id, row_id, reviewed=reviewed)
     except KeyError as exc:
-        raise BatchRowMissingError(row_id) from exc
+        raise MissingError(f"no batch row {row_id!r}") from exc
     except NotReviewableError as exc:
         raise BatchRowNotReviewableError(exc.args[0]) from exc
 
@@ -169,7 +165,7 @@ def read_batch(workspace: Workspace, batches: BatchStore, batch_id: str) -> Batc
     workspace.batch_file(batch_id)  # refuses an id that is not a path segment
     batch = batches.load(batch_id)
     if batch is None:
-        raise BatchMissingError(batch_id)
+        raise MissingError(f"no batch {batch_id!r}")
     return batch
 
 
@@ -178,9 +174,9 @@ def batch_row_upload(workspace: Workspace, batches: BatchStore, batch_id: str, r
     try:
         path = row_upload(workspace, batch, row_id)
     except KeyError as exc:
-        raise BatchRowMissingError(row_id) from exc
+        raise MissingError(f"no batch row {row_id!r}") from exc
     if not path.is_file():
-        raise BatchRowUploadMissingError(row_id)
+        raise MissingError(f"batch row {row_id!r} has no upload kept")
     return path
 
 
@@ -304,5 +300,5 @@ def row_proposal(
 def _row(batch: Batch, row_id: str) -> BatchRow:
     row = next((r for r in batch.rows if r.id == row_id), None)
     if row is None:
-        raise BatchRowMissingError(row_id)
+        raise MissingError(f"no batch row {row_id!r}")
     return row

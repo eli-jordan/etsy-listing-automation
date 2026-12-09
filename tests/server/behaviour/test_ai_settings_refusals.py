@@ -71,7 +71,7 @@ def test_invalid_settings_keep_staging_and_explain_batch_readiness(configured) -
     a_listing_template(workspace)
     source = b"ai:\n  step_limit_minutes: 99\n"
     workspace.settings_file().write_bytes(source)
-    blocked = client.app.state.ai.queue.blocked()
+    blocked = client.app.state.services.ai.queue.blocked()
     assert blocked is not None
     assert "settings.yaml" in blocked.message
     assert "ai.step_limit_minutes" in blocked.message

@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from playwright.sync_api import BrowserContext, BrowserType, Page, Route
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
@@ -38,6 +39,7 @@ from tests.support import backup_responses as backups
 from tests.support import orders
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png, uploads
+from tests.support.builders import edit_listing, listing_file, write_sample
 from tests.support.clients import FakeClients
 from tests.support.deploy_runs import RUNS, run_answer
 from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT
@@ -201,6 +203,18 @@ def _screens() -> list[Screen]:
                 ),
                 "details": _editor_tab("Details"),
                 "customisation": _editor_tab("Customisation"),
+                "customisation-not-run": _then(
+                    _editor_tab("Customisation"), _click("option", "Golden", exact=False)
+                ),
+                "customisation-add-sample": _then(
+                    _editor_tab("Customisation"), _click("button", "Add sample")
+                ),
+                "customisation-question": _then(
+                    _editor_tab("Customisation"), _click("button", "Add question")
+                ),
+                "customisation-mockup": _then(
+                    _editor_tab("Customisation"), _click("button", "mockup…", exact=False)
+                ),
                 "messages": _editor_tab("messages"),
                 "messages-edit": _then(_editor_tab("messages"), _click("radio", "Edit")),
                 "messages-picker": _then(
@@ -415,6 +429,25 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
         workspace_root / "listings" / "take-a-hike", workspace_root / "listings" / REGULAR
     )
     orders.seed_custom_orders(workspace_root)
+    # Samples on the custom listing: one run, one not, so the Customisation tab's dock has both.
+    write_sample(
+        workspace_root,
+        "s1",
+        label="Biscuit",
+        proofs={
+            "v1": ("2026-12-01T09:00:00Z", (200, 60, 40)),
+            "v2": ("2026-12-01T09:00:00Z", (40, 60, 200)),
+        },
+    )
+    write_sample(workspace_root, "s2", label="Golden", proofs={})
+    # A style reference, so the Style row shows the image with Replace and Remove.
+    listing = listing_file(workspace_root)
+    shutil.copy(
+        workspace_root / "mockup-templates" / "flat-lay-01" / "black.png",
+        listing.parent / "style-reference.png",
+    )
+    custom = yaml.safe_load(listing.read_text(encoding="utf-8"))["custom"]
+    edit_listing(workspace_root, custom={**custom, "style_reference": "./style-reference.png"})
     workspace = Workspace.discover(root_override=workspace_root)
     orders.seed_regular_order(workspace, at=NOW)
     a_listing_template(workspace)

@@ -20,14 +20,6 @@ KEPT_STAGES = frozenset({"render"})
 """What ``recreate`` keeps of the lockfile: the local renders, which no Etsy listing owns."""
 
 
-class NotDeletedOnEtsyError(ConflictError):
-    def __init__(self, name: str) -> None:
-        super().__init__(
-            f"{name} has no Etsy listing that was deleted on Etsy, so there is nothing to create "
-            "again or unlink"
-        )
-
-
 def relink_deleted(
     workspace: Workspace, name: str, etsy: EtsyListingClient, choice: Relink
 ) -> None:
@@ -38,7 +30,10 @@ def relink_deleted(
         lock = Lockfile.read(path)
         listing_id = etsy_listing_id(lock) if lock else None
         if lock is None or listing_id is None or etsy.get_listing(listing_id) is not None:
-            raise NotDeletedOnEtsyError(name)
+            raise ConflictError(
+                f"{name} has no Etsy listing that was deleted on Etsy, so there is nothing to "
+                "create again or unlink"
+            )
         if choice == "unlink":
             path.unlink()
             return

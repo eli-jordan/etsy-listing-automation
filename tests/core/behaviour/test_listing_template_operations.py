@@ -33,11 +33,10 @@ from etsy_listings.core.application.listing_template_library import (
 )
 from etsy_listings.core.application.refusals import (
     ListingMissingError,
-    ListingTemplateMissingError,
-    ListingTemplateSourceRefusedError,
     ReservedListingTemplateNameError,
 )
 from etsy_listings.core.batches import Batch, BatchRecords, BatchStore, StagingStore, stage_pngs
+from etsy_listings.core.errors import MissingError, RefusedError
 from etsy_listings.core.listing_templates import ListingTemplateExistsError
 from etsy_listings.core.workspace import locks
 from etsy_listings.core.workspace.locks import LockDomain
@@ -135,20 +134,20 @@ class TestCreate:
     def test_an_unreadable_local_file_refuses_naming_the_ref(self, workspace: Workspace) -> None:
         edit_listing(workspace.root, media=[BLACK, "./shots/gone.png"])
 
-        with pytest.raises(ListingTemplateSourceRefusedError, match=r"\./shots/gone\.png"):
+        with pytest.raises(RefusedError, match=r"\./shots/gone\.png"):
             _create(workspace)
         assert not workspace.listing_templates_dir().exists()
 
     def test_a_source_must_exist(self, workspace: Workspace) -> None:
         with pytest.raises(ListingMissingError):
             _create(workspace, from_listing="no-such-listing")
-        with pytest.raises(ListingTemplateMissingError, match="no listing template 'no-such'"):
+        with pytest.raises(MissingError, match="no listing template 'no-such'"):
             _create(workspace, from_template="no-such")
 
     def test_exactly_one_source(self, workspace: Workspace) -> None:
-        with pytest.raises(ListingTemplateSourceRefusedError, match="exactly one"):
+        with pytest.raises(RefusedError, match="exactly one"):
             _create(workspace, from_listing=FIXTURE_LISTING, from_template=NAME)
-        with pytest.raises(ListingTemplateSourceRefusedError, match="exactly one"):
+        with pytest.raises(RefusedError, match="exactly one"):
             create_listing_template(workspace, NAME, DraftOrigin())
 
     def test_an_unusable_or_reserved_name_is_refused_before_any_source_is_read(
@@ -178,7 +177,7 @@ class TestCreate:
             workspace, document={**document, "colors": [], "media": ["common-media/size-guide.png"]}
         )
         malformed = _create(workspace, document={**document, "brief": "no"})
-        with pytest.raises(ListingTemplateSourceRefusedError, match=r"\./assets/elsewhere\.png"):
+        with pytest.raises(RefusedError, match=r"\./assets/elsewhere\.png"):
             _create(workspace, document={**document, "media": [BLACK, "./assets/elsewhere.png"]})
 
         assert not incomplete.saved
@@ -238,7 +237,7 @@ class TestDraftAndRead:
         assert view.garment_profile.materials == ["cotton"]
         assert view.description_composed == "Cotton."
         assert view.pricing_plan_name is None
-        with pytest.raises(ListingTemplateMissingError):
+        with pytest.raises(MissingError, match="no listing template"):
             read_listing_template(workspace, "nothing-here")
 
     def test_a_saved_template_reads_back_with_the_issues_its_shared_refs_have_now(
@@ -354,7 +353,7 @@ class TestEdit:
         assert identity(path) == before
 
     def test_a_missing_template_is_refused(self, workspace: Workspace) -> None:
-        with pytest.raises(ListingTemplateMissingError):
+        with pytest.raises(MissingError, match="no listing template"):
             edit_listing_template(workspace, "gone", {})
         assert not workspace.listing_template_dir("gone").exists()
 
@@ -416,7 +415,7 @@ class TestRenameAndDelete:
             _rename(workspace, NAME, "../escape")
         with pytest.raises(ReservedListingTemplateNameError):
             _rename(workspace, NAME, "draft")
-        with pytest.raises(ListingTemplateMissingError):
+        with pytest.raises(MissingError, match="no listing template"):
             _rename(workspace, "gone", "x")
 
     def test_delete_removes_the_template_whatever_was_made_from_it(
@@ -428,7 +427,7 @@ class TestRenameAndDelete:
         delete_listing_template(workspace, NAME)
 
         assert not workspace.listing_template_dir(NAME).exists()
-        with pytest.raises(ListingTemplateMissingError):
+        with pytest.raises(MissingError, match="no listing template"):
             delete_listing_template(workspace, NAME)
 
 
@@ -470,7 +469,7 @@ def _contend(
         def outcome() -> object:
             try:
                 return call()
-            except (ListingTemplateMissingError, ListingTemplateExistsError) as exc:
+            except (MissingError, ListingTemplateExistsError) as exc:
                 return exc
 
         return outcome
@@ -500,7 +499,7 @@ class TestCompetingWrites:
         )
 
         assert rename is None
-        assert isinstance(edit, ListingTemplateMissingError)
+        assert isinstance(edit, MissingError)
         assert workspace.listing_template_names() == ["everyday-tee"]
         assert len(workspace.load_listing_template("everyday-tee").colors) == 4
 
@@ -516,7 +515,7 @@ class TestCompetingWrites:
         )
 
         assert rename is None
-        assert isinstance(create, ListingTemplateMissingError | ListingTemplateExistsError)
+        assert isinstance(create, MissingError | ListingTemplateExistsError)
         assert workspace.listing_template_names() == ["everyday-tee"]
 
     def test_two_creates_of_one_name_write_it_once(

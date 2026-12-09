@@ -15,7 +15,6 @@ from etsy_listings.core.application.buyer_messages import BUYER_MESSAGES, BuyerM
 from etsy_listings.core.application.listing_messages import PreviewRequest, listing_family
 from etsy_listings.core.application.message_files import (
     MessageFamily,
-    MessageFileError,
     create_file,
     read_file,
     save_file,
@@ -23,6 +22,7 @@ from etsy_listings.core.application.message_files import (
 )
 from etsy_listings.core.application.orders.messages import draft, message_values
 from etsy_listings.core.config.custom_designs import BuyerMessageKind, CustomDesignsSettings
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.orders import CustomPart, Variant
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -184,7 +184,7 @@ class TestEdits:
         )
 
         assert saved.document.body == "Hi {buyer_first_name}, {name} is ready."
-        with pytest.raises(MessageFileError, match=r"unknown placeholder \{name\}; use one of"):
+        with pytest.raises(RefusedError, match=r"unknown placeholder \{name\}; use one of"):
             create_file(BUYER_MESSAGES, workspace, "proof", body="{name}")
 
     def test_a_shop_default_is_never_saved(self, workspace_root: Path) -> None:
@@ -194,7 +194,7 @@ class TestEdits:
         shop_default = read_file(BUYER_MESSAGES, workspace, PROOF)
         assert shop_default is not None
 
-        with pytest.raises(MessageFileError, match="shop default"):
+        with pytest.raises(RefusedError, match="shop default"):
             save_file(
                 _family(workspace),
                 workspace,
