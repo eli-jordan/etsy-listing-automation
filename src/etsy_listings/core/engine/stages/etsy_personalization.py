@@ -21,11 +21,11 @@ from etsy_listings.core.clients.etsy.personalization import (
     PersonalizationQuestion,
 )
 from etsy_listings.core.config.custom_listing import CustomQuestion
-from etsy_listings.core.engine.change import Drift, FieldChange, Verdict, scalar
+from etsy_listings.core.engine.change import Change, Drift, FieldChange, scalar
 from etsy_listings.core.engine.context import RunContext
-from etsy_listings.core.engine.lock import Lockfile
-from etsy_listings.core.engine.stage import Blocked, Stage, StageApplyResult
+from etsy_listings.core.engine.stage import Blocked
 from etsy_listings.core.engine.stages import etsy_target
+from etsy_listings.core.engine.stages.etsy_write import EtsyWriteStage
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
@@ -90,12 +90,16 @@ class EtsyPersonalizationDesired:
 
 
 class EtsyPersonalizationStage(
-    Stage[EtsyPersonalizationDesired, AppliedPersonalization, tuple[PersonalizationQuestion, ...]]
+    EtsyWriteStage[
+        EtsyPersonalizationDesired, AppliedPersonalization, tuple[PersonalizationQuestion, ...]
+    ]
 ):
     name = "etsy_personalization"
-    local = False
-    group: str | None = None
     applied_model = AppliedPersonalization
+    writing = "writing the custom listing's questions for the buyer"
+    changed = "the custom listing's questions changed"
+    drifted = "Etsy's questions differ from what was written"
+    to = "write the custom listing's questions"
 
     @override
     def desired(
@@ -113,52 +117,34 @@ class EtsyPersonalizationStage(
         )
 
     @override
-    def read_live(
-        self,
-        ctx: RunContext,
-        listing: str,
-        lock: Lockfile,
-        applied: AppliedPersonalization | None,
-    ) -> tuple[PersonalizationQuestion, ...] | None:
-        del listing, applied
-        listing_id = etsy_target.etsy_listing_id(lock)
-        if listing_id is None:
-            return None
+    def read(self, ctx: RunContext, listing_id: int) -> tuple[PersonalizationQuestion, ...]:
         return ctx.require_etsy().get_personalization(listing_id)
 
     @override
-    def plan(
-        self,
-        desired: EtsyPersonalizationDesired,
-        applied: AppliedPersonalization | None,
-        live: tuple[PersonalizationQuestion, ...] | None,
-    ) -> Verdict:
-        if applied is None:
-            return Verdict.work("writing the custom listing's questions for the buyer")
-        wanted = desired.personalization
-        if wanted != applied:
-            change = scalar("questions", _texts(wanted), _texts(applied)) or FieldChange(
-                path="question settings", before="as last written", after="changed"
-            )
-            return Verdict.work("the custom listing's questions changed", changes=(change,))
-        if live is not None and _live_texts(live) != _texts(applied):
-            gone = Drift(path="questions", last_applied=_texts(applied), live=_live_texts(live))
-            return Verdict.work("Etsy's questions differ from what was written", drift=(gone,))
-        return Verdict.no_work()
+    def to_apply(self, desired: EtsyPersonalizationDesired) -> AppliedPersonalization:
+        return desired.personalization
 
     @override
-    def apply(
-        self,
-        ctx: RunContext,
-        desired: EtsyPersonalizationDesired,
-        applied: AppliedPersonalization | None,
-        live: tuple[PersonalizationQuestion, ...] | None,
-        lock: Lockfile,
-    ) -> StageApplyResult:
-        del applied, live
-        listing_id = etsy_target.require_etsy_listing_id(
-            lock, to="write the custom listing's questions"
+    def changes(
+        self, wanted: AppliedPersonalization, was: AppliedPersonalization
+    ) -> tuple[Change, ...]:
+        if wanted == was:
+            return ()
+        change = scalar("questions", _texts(wanted), _texts(was)) or FieldChange(
+            path="question settings", before="as last written", after="changed"
         )
+        return (change,)
+
+    @override
+    def drift(
+        self, was: AppliedPersonalization, live: tuple[PersonalizationQuestion, ...] | None
+    ) -> tuple[Drift, ...]:
+        if live is None or _live_texts(live) == _texts(was):
+            return ()
+        return (Drift(path="questions", last_applied=_texts(was), live=_live_texts(live)),)
+
+    @override
+    def write(self, ctx: RunContext, desired: EtsyPersonalizationDesired, listing_id: int) -> None:
         shop_id = ctx.workspace.defaults.etsy.require_shop_id()
         ctx.emit(f"writing the buyer questions of Etsy listing {listing_id}")
         written = ctx.require_etsy().update_personalization(
@@ -167,7 +153,6 @@ class EtsyPersonalizationStage(
         record_question_texts(
             ctx.workspace, desired.listing, desired.personalization.questions, written
         )
-        return StageApplyResult(applied=desired.personalization.model_dump(mode="json"))
 
 
 def _question(question: CustomQuestion) -> AppliedQuestion:
