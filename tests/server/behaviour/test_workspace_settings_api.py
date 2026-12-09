@@ -86,19 +86,20 @@ def test_invalid_file_names_its_key_instead_of_returning_defaults(
 
 def test_provider_rows_include_omitted_providers_and_save_preferences(client: TestClient) -> None:
     initial = client.get("/api/admin/settings").json()
-    assert [p["name"] for p in initial["providers"]] == ["codex", "claude", "grok"]
+    assert [p["name"] for p in initial["providers"]] == ["codex", "claudeAgent", "cursor"]
+    entry = {"name": "cursor", "model": "old", "options": {"reasoningEffort": "high"}}
     saved = client.patch(
         "/api/admin/settings",
-        json={"providers": [{"name": "grok", "model": "old", "effort": "high"}]},
+        json={"providers": [entry]},
         headers={"If-Match": initial["revision"]},
     )
     assert saved.status_code == 200
     assert [(p["name"], p["enabled"]) for p in saved.json()["providers"]] == [
-        ("grok", True),
+        ("cursor", True),
         ("codex", False),
-        ("claude", False),
+        ("claudeAgent", False),
     ]
-    assert saved.json()["providers"][0]["model"] == "old"
+    assert saved.json()["providers"][0] == {**entry, "enabled": True}
 
 
 @pytest.mark.parametrize("newline", [b"\n", b"\r\n"])
@@ -108,11 +109,13 @@ def test_http_provider_rows_at_eof_can_move_or_gain_a_sibling(
     client: TestClient, workspace_root: Path, newline: bytes, ending: bytes, *, insert: bool
 ) -> None:
     path = Workspace.discover(root_override=workspace_root).settings_file()
-    source = b"# preferences\nai:\n  providers:\n  - name: codex\n  - name: grok" + ending
+    source = b"# preferences\nai:\n  providers:\n  - name: codex\n    model: c\n"
+    source += b"  - name: cursor\n    model: g" + ending
     path.write_bytes(source.replace(b"\n", newline))
     initial = client.get("/api/admin/settings").json()
-    names = ["codex", "grok", "claude"] if insert else ["grok", "codex"]
-    changes = {"providers": [{"name": name} for name in names]}
+    models = {"codex": "c", "cursor": "g", "claudeAgent": "o"}
+    names = ["codex", "cursor", "claudeAgent"] if insert else ["cursor", "codex"]
+    changes = {"providers": [{"name": name, "model": models[name]} for name in names]}
     saved = client.patch(
         "/api/admin/settings",
         json=changes,
@@ -120,11 +123,9 @@ def test_http_provider_rows_at_eof_can_move_or_gain_a_sibling(
     )
     assert saved.status_code == 200
     assert client.get("/api/admin/settings").json() == saved.json()
-    expected = (
-        b"# preferences\nai:\n  providers:\n  - name: codex\n  - name: grok\n  - name: claude"
-        if insert
-        else b"# preferences\nai:\n  providers:\n  - name: grok\n  - name: codex"
-    )
+    codex, cursor = b"  - name: codex\n    model: c", b"  - name: cursor\n    model: g"
+    rows = [codex, cursor, b"  - name: claudeAgent\n    model: o"] if insert else [cursor, codex]
+    expected = b"# preferences\nai:\n  providers:\n" + b"\n".join(rows)
     assert path.read_bytes() == (expected + ending).replace(b"\n", newline)
     before = identity(path)
     repeated = client.patch(
@@ -138,7 +139,8 @@ def test_http_provider_rows_at_eof_can_move_or_gain_a_sibling(
     "source",
     [
         b"ai:\n  providers: [{<<: {name: codex}, model: old}]\n",
-        b"ai:\n  providers:\n  - name: codex\n    model: &shared old\n    effort: *shared\n",
+        b"ai:\n  providers:\n  - name: codex\n    model: &shared old\n"
+        b"    options: {effort: *shared}\n",
     ],
 )
 def test_unsupported_yaml_edit_is_an_actionable_refusal_and_keeps_source(
@@ -151,7 +153,7 @@ def test_unsupported_yaml_edit_is_an_actionable_refusal_and_keeps_source(
         "/api/admin/settings",
         json={
             "providers": [
-                {"name": "codex", "model": "new", "effort": initial["providers"][0]["effort"]}
+                {"name": "codex", "model": "new", "options": initial["providers"][0]["options"]}
             ]
         },
         headers={"If-Match": initial["revision"]},
@@ -162,26 +164,6 @@ def test_unsupported_yaml_edit_is_an_actionable_refusal_and_keeps_source(
     assert "edit" in saved.json()["detail"].lower()
     assert "__root__" in saved.json()["field_errors"]
     assert path.read_bytes() == source
-
-
-def test_model_discovery_reads_and_refreshes_without_changing_settings(client: TestClient) -> None:
-    from etsy_listings.core.ai.discovery import ModelCatalogs
-
-    class Discovery:
-        def __init__(self):
-            self.refreshes = []
-
-        def read(self, *, refresh=False):
-            self.refreshes.append(refresh)
-            return ModelCatalogs()
-
-    discovery = Discovery()
-    client.app.state.services.model_discovery = discovery
-    before = client.get("/api/admin/settings").json()
-    assert client.get("/api/admin/settings/models").status_code == 200
-    assert client.get("/api/admin/settings/models?refresh=true").status_code == 200
-    assert discovery.refreshes == [False, True]
-    assert client.get("/api/admin/settings").json() == before
 
 
 def test_time_limits_read_save_together_and_refuse_a_run_below_the_floor(

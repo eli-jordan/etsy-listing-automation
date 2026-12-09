@@ -1,22 +1,8 @@
 import { expect, it } from "vitest";
-import { getModelCatalogs, saveSettings } from "./workspaceSettings";
+import { saveSettings } from "./workspaceSettings";
 import { fakeApi, refusal } from "../test/api";
 
-const MODELS = "/api/admin/settings/models";
 const SETTINGS = "/api/admin/settings";
-
-it("reads cached model lists or explicitly refreshes them without a settings patch", async () => {
-  const server = fakeApi().on("GET", MODELS, () => ({ providers: {}, cache_seconds: 1800 }));
-  await getModelCatalogs();
-  await getModelCatalogs(true);
-  expect(server.taken.map(({ method, query }) => [method, query.get("refresh")])).toEqual([
-    ["GET", "false"],
-    ["GET", "true"],
-  ]);
-
-  server.on("GET", MODELS, () => refusal(500, "boom"));
-  await expect(getModelCatalogs()).rejects.toThrow("Saved choices are kept");
-});
 
 it("sends the file revision and changed keys and tells save refusals apart", async () => {
   const server = fakeApi().on("PATCH", SETTINGS, () => ({ revision: "s2" }));

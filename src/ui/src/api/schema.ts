@@ -26,23 +26,6 @@ export interface paths {
     patch: operations["edit_settings_api_admin_settings_patch"];
     trace?: never;
   };
-  "/api/admin/settings/models": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /** Model Catalogs */
-    get: operations["model_catalogs_api_admin_settings_models_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/admin/settings/provider-balances": {
     parameters: {
       query?: never;
@@ -3759,23 +3742,23 @@ export interface components {
     };
     /**
      * AiProviderSettings
-     * @description One provider's preferences for every task.
+     * @description One fallback entry for every task: a T3 Code provider instance, its model and the
+     *     model's options.
      */
     AiProviderSettings: {
-      /** Effort */
-      effort?: string | null;
       /**
        * Enabled
        * @default true
        */
       enabled: boolean;
       /** Model */
-      model?: string | null;
-      /**
-       * Name
-       * @enum {string}
-       */
-      name: "codex" | "claude" | "grok";
+      model: string;
+      /** Name */
+      name: string;
+      /** Options */
+      options?: {
+        [key: string]: string;
+      };
     };
     /**
      * AiQueriesEvent
@@ -7913,30 +7896,6 @@ export interface components {
       /** Text */
       text?: string | null;
     };
-    /** ModelCatalogs */
-    ModelCatalogs: {
-      /**
-       * Cache Seconds
-       * @default 1800
-       */
-      cache_seconds: number;
-      /** Providers */
-      providers?: {
-        [key: string]: components["schemas"]["ProviderCatalog"];
-      };
-    };
-    /** ModelChoice */
-    ModelChoice: {
-      /**
-       * Efforts
-       * @default []
-       */
-      efforts: string[];
-      /** Id */
-      id: string;
-      /** Label */
-      label: string;
-    };
     /** MultiplePreviewRequest */
     MultiplePreviewRequest: {
       /** Calibration Revision */
@@ -9291,21 +9250,6 @@ export interface components {
       kittl?: components["schemas"]["KittlBalance"] | null;
       /** Seen At */
       seen_at?: string | null;
-    };
-    /** ProviderCatalog */
-    ProviderCatalog: {
-      /**
-       * Efforts
-       * @default []
-       */
-      efforts: string[];
-      /**
-       * Models
-       * @default []
-       */
-      models: components["schemas"]["ModelChoice"][];
-      /** Problem */
-      problem?: string | null;
     };
     /**
      * PublishSnapshot
@@ -11449,37 +11393,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SaveRefusal"];
-        };
-      };
-    };
-  };
-  model_catalogs_api_admin_settings_models_get: {
-    parameters: {
-      query?: {
-        refresh?: boolean;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["ModelCatalogs"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

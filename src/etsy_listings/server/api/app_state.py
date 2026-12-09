@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 
 from fastapi import BackgroundTasks, Request
 
-from etsy_listings.core.ai.discovery import ModelDiscovery
 from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application.ai.coordinator import AiCoordinator
 from etsy_listings.core.application.backup_coordinator import BackupCoordinator
@@ -38,7 +37,6 @@ class Services:
 
     workspace: Workspace
     preparations: Preparations
-    model_discovery: ModelDiscovery
     deployments: Deployments
     job_gate: JobGate
     backups: BackupCoordinator

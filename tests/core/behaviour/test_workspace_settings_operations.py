@@ -331,8 +331,8 @@ def test_provider_save_keeps_unrelated_source_and_refuses_last_disabled(
     written(workspace, SETTINGS_YAML)
     view = workspace_settings.read_settings(workspace)
     providers = [
-        {"name": "grok", "model": "retired", "effort": "high"},
-        {"name": "codex", "enabled": False},
+        {"name": "cursor", "model": "retired", "options": {"reasoningEffort": "high"}},
+        {"name": "codex", "model": "gpt-6.2-sol", "enabled": False},
     ]
     saved = workspace_settings.edit_settings(
         workspace, expected_revision=view.revision, changes={"ai.providers": providers}
@@ -343,7 +343,7 @@ def test_provider_save_keeps_unrelated_source_and_refuses_last_disabled(
         .startswith(SETTINGS_YAML.replace("\n", "\r\n").encode())
     )
     assert [(p.name, p.enabled) for p in saved.model.ai.providers] == [
-        ("grok", True),
+        ("cursor", True),
         ("codex", False),
     ]
     before = settings_path(workspace).read_bytes()
@@ -351,7 +351,7 @@ def test_provider_save_keeps_unrelated_source_and_refuses_last_disabled(
         workspace_settings.edit_settings(
             workspace,
             expected_revision=saved.revision,
-            changes={"ai.providers": [{"name": "grok", "enabled": False}]},
+            changes={"ai.providers": [{"name": "cursor", "model": "m", "enabled": False}]},
         )
     assert settings_path(workspace).read_bytes() == before
     noop = workspace_settings.edit_settings(
@@ -366,7 +366,7 @@ def test_reordering_providers_moves_their_comments_and_original_spelling(
     source = (
         "# preferences\nai:\n  providers:\n"
         '    - name: codex # first choice\n      model: "sol"\n'
-        "    - name: claude # fallback\n      effort: high\n"
+        "    - name: claudeAgent # fallback\n      model: o\n      options: {effort: high}\n"
         "batch_ai: {concurrency: 2} # keep this\n"
     )
     written(workspace, source)
@@ -376,14 +376,14 @@ def test_reordering_providers_moves_their_comments_and_original_spelling(
         expected_revision=view.revision,
         changes={
             "ai.providers": [
-                {"name": "claude", "effort": "high"},
+                {"name": "claudeAgent", "model": "o", "options": {"effort": "high"}},
                 {"name": "codex", "model": "sol"},
             ]
         },
     )
     expected = (
         "# preferences\nai:\n  providers:\n"
-        "    - name: claude # fallback\n      effort: high\n"
+        "    - name: claudeAgent # fallback\n      model: o\n      options: {effort: high}\n"
         '    - name: codex # first choice\n      model: "sol"\n'
         "batch_ai: {concurrency: 2} # keep this\n"
     )
@@ -393,7 +393,10 @@ def test_reordering_providers_moves_their_comments_and_original_spelling(
 def test_provider_reorder_does_not_materialize_untouched_optional_defaults(
     workspace: Workspace,
 ) -> None:
-    source = "ai:\n  providers:\n    - name: codex # account defaults\n    - name: claude\n"
+    source = (
+        "ai:\n  providers:\n    - name: codex # default options\n      model: c\n"
+        "    - name: claudeAgent\n      model: o\n"
+    )
     written(workspace, source)
     view = workspace_settings.read_settings(workspace)
     rows = [p.model_dump() for p in reversed(view.model.ai.providers)]
@@ -401,7 +404,8 @@ def test_provider_reorder_does_not_materialize_untouched_optional_defaults(
         workspace, expected_revision=view.revision, changes={"ai.providers": rows}
     )
     assert settings_path(workspace).read_bytes() == (
-        b"ai:\r\n  providers:\r\n    - name: claude\r\n    - name: codex # account defaults\r\n"
+        b"ai:\r\n  providers:\r\n    - name: claudeAgent\r\n      model: o\r\n"
+        b"    - name: codex # default options\r\n      model: c\r\n"
     )
 
 
@@ -412,15 +416,19 @@ def test_provider_rows_at_eof_can_move_or_gain_a_sibling(
     workspace: Workspace, newline: str, *, insert: bool, ending: str
 ) -> None:
     header = "# Keep preferences\nbatch_ai: {concurrency: 2} # untouched\nai:\n  providers:\n"
-    codex = "  - name: codex # account default\n"
-    grok = '  - name: grok\n    model: "old" # saved choice'
+    codex = "  - name: codex # default options\n    model: c\n"
+    grok = '  - name: cursor\n    model: "old" # saved choice'
     source = (header + codex + grok + ending).replace("\n", newline).encode()
     path = settings_path(workspace)
     path.write_bytes(source)
     view = workspace_settings.read_settings(workspace)
-    rows = [{"name": "grok", "model": "old"}, {"name": "claude"}, {"name": "codex"}]
+    rows = [
+        {"name": "cursor", "model": "old"},
+        {"name": "claudeAgent", "model": "o"},
+        {"name": "codex", "model": "c"},
+    ]
     if insert:
-        rows = [{"name": "codex"}, *rows[:2]]
+        rows = [rows[2], *rows[:2]]
     else:
         rows.pop(1)
 
@@ -429,7 +437,9 @@ def test_provider_rows_at_eof_can_move_or_gain_a_sibling(
     )
 
     expected = header + (
-        codex + grok + "\n  - name: claude" if insert else grok + "\n" + codex.rstrip("\n")
+        codex + grok + "\n  - name: claudeAgent\n    model: o"
+        if insert
+        else grok + "\n" + codex.rstrip("\n")
     )
     assert path.read_bytes() == (expected + ending).replace("\n", newline).encode()
     assert [p.name for p in saved.model.ai.providers] == [row["name"] for row in rows]
@@ -440,6 +450,28 @@ def test_provider_rows_at_eof_can_move_or_gain_a_sibling(
     )
     assert again == saved
     assert identity(path) == before
+
+
+def test_a_save_writes_provider_cli_rows_as_their_t3_entries(workspace: Workspace) -> None:
+    written(
+        workspace, "ai:\n  providers:\n    - name: claude\n      effort: high\n    - name: codex\n"
+    )
+    view = workspace_settings.read_settings(workspace)
+    rows = [p.model_dump() for p in reversed(view.model.ai.providers)]
+
+    saved = workspace_settings.edit_settings(
+        workspace, expected_revision=view.revision, changes={"ai.providers": rows}
+    )
+
+    text = settings_path(workspace).read_bytes().decode()
+    assert "effort: high" in text
+    assert "name: claude\r" not in text
+    assert "claudeAgent" in text
+    assert (
+        workspace.capture_settings().ai
+        == saved.model.ai
+        == view.model.ai.model_copy(update={"providers": tuple(reversed(view.model.ai.providers))})
+    )
 
 
 # ------------------------------------------------------ AI time limits (ADR-0057)
@@ -473,7 +505,8 @@ def test_a_step_limit_raised_with_its_run_limit_saves_both_together(
 def test_enabling_a_provider_with_a_raised_run_limit_is_one_save(workspace: Workspace) -> None:
     written(
         workspace,
-        "ai:\n  providers: [{name: codex}, {name: claude, enabled: false}]\n"
+        "ai:\n  providers: [{name: codex, model: c},\n"
+        "    {name: claudeAgent, model: o, enabled: false}]\n"
         "  step_limit_minutes: 15\n  run_limit_minutes: 15\n",
     )
     view = workspace_settings.read_settings(workspace)
@@ -482,7 +515,10 @@ def test_enabling_a_provider_with_a_raised_run_limit_is_one_save(workspace: Work
         workspace,
         expected_revision=view.revision,
         changes={
-            "ai.providers": [{"name": "codex"}, {"name": "claude"}],
+            "ai.providers": [
+                {"name": "codex", "model": "c"},
+                {"name": "claudeAgent", "model": "o"},
+            ],
             "ai.run_limit_minutes": 30,
         },
     )
