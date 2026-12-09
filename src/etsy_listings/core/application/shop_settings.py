@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from pydantic import ValidationError
+from pydantic import ValidationError, with_config
 
 from etsy_listings.core import connections
 from etsy_listings.core.application import credentials
@@ -26,10 +26,11 @@ from etsy_listings.core.clients.etsy.shops import EtsyShopClient
 from etsy_listings.core.clients.etsy.tokens import StoredTokens
 from etsy_listings.core.clients.printify.protocol import CatalogClient, PrintifyClient
 from etsy_listings.core.config.currencies import OFFERED_CURRENCIES
-from etsy_listings.core.config.defaults import Defaults
+from etsy_listings.core.config.defaults import Defaults, EtsyReturnPolicyDefaults
 from etsy_listings.core.config.errors import ConfigLoadError, parse_yaml
 from etsy_listings.core.config.secrets import Secrets
 from etsy_listings.core.errors import UserFacingError
+from etsy_listings.core.wire import WIRE
 from etsy_listings.core.workspace import layout
 from etsy_listings.core.workspace.revisions import (
     RevisionConflictError,
@@ -147,6 +148,7 @@ ConnectionState = Literal["connected", "not_connected", "lookup_failed"]
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class ConnectionRow:
     state: ConnectionState
     shop_name: str | None
@@ -173,6 +175,7 @@ class ConnectionRow:
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class ShopConnections:
     etsy: ConnectionRow
     printify: ConnectionRow
@@ -275,14 +278,16 @@ def _failed(row: ConnectionRow, problem: str) -> ConnectionRow:
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class ReturnPolicyChoice:
-    terms: dict[str, Any]
+    terms: EtsyReturnPolicyDefaults
     """What ``etsy.listing_defaults.return_policy`` stores."""
     label: str
     """``ReturnPolicy.describe()``: Etsy gives a policy no title."""
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class EtsyLookups:
     available: bool
     problem: str | None = None
@@ -292,6 +297,7 @@ class EtsyLookups:
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class PrintifyLookups:
     available: bool
     problem: str | None = None
@@ -300,6 +306,7 @@ class PrintifyLookups:
 
 
 @dataclass(frozen=True)
+@with_config(WIRE)
 class ShopLookups:
     etsy: EtsyLookups
     printify: PrintifyLookups
@@ -329,7 +336,10 @@ def _etsy_lookups(workspace: Workspace, client: EtsyListingClient) -> EtsyLookup
         available=True,
         production_partners=_unique(p.partner_name for p in partners if p.partner_name),
         shipping_profiles=_unique(p.title for p in profiles),
-        return_policies=tuple(ReturnPolicyChoice(policy_terms(p), p.describe()) for p in policies),
+        return_policies=tuple(
+            ReturnPolicyChoice(EtsyReturnPolicyDefaults(**policy_terms(p)), p.describe())
+            for p in policies
+        ),
     )
 
 

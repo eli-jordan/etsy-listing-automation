@@ -2018,6 +2018,7 @@
         "type": "object"
       },
       "BatchRowDetail": {
+        "description": "A batch row as the Batches page shows it: the stored row less its bookkeeping, and\nwhat the queue and the listing say about it now.",
         "properties": {
           "ai": {
             "anyOf": [
@@ -2037,7 +2038,6 @@
                 "type": "null"
               }
             ],
-            "description": "The row's AI work; ``None`` until its listing exists.",
             "title": "Ai"
           },
           "ai_error": {
@@ -2052,7 +2052,6 @@
             "title": "Ai Error"
           },
           "ai_steps": {
-            "default": [],
             "description": "The live run's nodes while running, else the last run's as it ended.",
             "items": {
               "$ref": "#/components/schemas/WorkflowStep"
@@ -2061,6 +2060,7 @@
             "type": "array"
           },
           "creation": {
+            "default": "pending",
             "enum": [
               "pending",
               "created",
@@ -2071,7 +2071,6 @@
           },
           "deleted": {
             "default": false,
-            "description": "The listing was deleted; the row stays, struck through.",
             "title": "Deleted",
             "type": "boolean"
           },
@@ -2101,7 +2100,6 @@
             "type": "string"
           },
           "name": {
-            "description": "The name actually created, which confirm may have suffixed.",
             "title": "Name",
             "type": "string"
           },
@@ -2142,7 +2140,6 @@
           },
           "reviewed": {
             "default": false,
-            "description": "The seller's own judgement.",
             "title": "Reviewed",
             "type": "boolean"
           },
@@ -2154,7 +2151,6 @@
             "type": "array"
           },
           "stale_reasons": {
-            "default": [],
             "items": {
               "type": "string"
             },
@@ -2174,7 +2170,18 @@
           "name",
           "design",
           "creation",
-          "error"
+          "error",
+          "ai",
+          "ai_error",
+          "ai_steps",
+          "reviewed",
+          "deleted",
+          "queue_position",
+          "waiting_for_backup",
+          "proposal",
+          "stale_reasons",
+          "reviewable",
+          "deployable"
         ],
         "title": "BatchRowDetail",
         "type": "object"
@@ -3047,6 +3054,30 @@
         "title": "CheckResult",
         "type": "object"
       },
+      "ColourAssignment": {
+        "description": "``clean`` is false when assigning the kind will rename the photo\n(ADR-0004: the filename *is* the slugified colour).",
+        "properties": {
+          "clean": {
+            "title": "Clean",
+            "type": "boolean"
+          },
+          "colour": {
+            "title": "Colour",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "colour",
+          "clean"
+        ],
+        "title": "ColourAssignment",
+        "type": "object"
+      },
       "ColourMatrixPreviewRequest": {
         "additionalProperties": false,
         "description": "A colour-matrix template's preview body. All three preview shapes take\n``labels``: an editor preview names the labels of its\n``calibration_revision`` with them. None draws them.",
@@ -3204,31 +3235,6 @@
         "title": "ColourMatrixTemplate",
         "type": "object"
       },
-      "ColourReportRow": {
-        "description": "What one photo in a candidate ``colour-matrix`` set will be taken as.\n\nReporting only: the filename is the source of truth, so nothing here\nchanges a name.",
-        "properties": {
-          "clean": {
-            "description": "False when the filename is not already the slug: ``Heather Grey.png``\nyields ``heather-grey``.",
-            "title": "Clean",
-            "type": "boolean"
-          },
-          "colour": {
-            "title": "Colour",
-            "type": "string"
-          },
-          "filename": {
-            "title": "Filename",
-            "type": "string"
-          }
-        },
-        "required": [
-          "filename",
-          "colour",
-          "clean"
-        ],
-        "title": "ColourReportRow",
-        "type": "object"
-      },
       "CommonCopySummary": {
         "description": "One `common-copy/*.md` file, for the Description tab's body-source\nselector. ``ref`` is workspace-relative, exactly what `description.ref`\nstores.",
         "properties": {
@@ -3261,10 +3267,11 @@
         "title": "CommonCopySummary",
         "type": "object"
       },
-      "ConnectionRowBody": {
+      "ConnectionRow": {
         "properties": {
           "commands": {
-            "description": "What to run in a terminal, in order, when ``not_connected``.",
+            "default": [],
+            "description": "What to run when ``not_connected``, in order. The page shows them;\nit never runs them.",
             "items": {
               "type": "string"
             },
@@ -3280,6 +3287,7 @@
                 "type": "null"
               }
             ],
+            "description": "Why a lookup failed or disagreed.",
             "title": "Problem"
           },
           "sales_channel": {
@@ -3291,6 +3299,7 @@
                 "type": "null"
               }
             ],
+            "description": "Printify only: where the shop publishes, as Printify reports it.",
             "title": "Sales Channel"
           },
           "shop_currency": {
@@ -3302,7 +3311,7 @@
                 "type": "null"
               }
             ],
-            "description": "The live Etsy shop's own currency, when a lookup read it.",
+            "description": "Etsy only: the currency the live shop sells in, so the page can warn\nwhen ``etsy.currency`` is changed away from it.",
             "title": "Shop Currency"
           },
           "shop_id": {
@@ -3325,6 +3334,7 @@
                 "type": "null"
               }
             ],
+            "description": "As configured; kept whatever a lookup says, so a service that is down\nnever makes a configured shop look absent.",
             "title": "Shop Name"
           },
           "sign_in_ending_in_days": {
@@ -3336,7 +3346,7 @@
                 "type": "null"
               }
             ],
-            "description": "Etsy only, within two weeks of that end: the days left, for the warning.",
+            "description": "Etsy only, and only within ``RENEW_WARNING`` of the end: the days left, for the\nConnected shops warning (interactions, *The Etsy sign-in warning*).",
             "title": "Sign In Ending In Days"
           },
           "sign_in_ends_at": {
@@ -3349,7 +3359,7 @@
                 "type": "null"
               }
             ],
-            "description": "Etsy only: when the stored sign-in ends; ``etsy-listings auth`` renews it.",
+            "description": "Etsy only: when the stored sign-in (the refresh token) ends.",
             "title": "Sign In Ends At"
           },
           "signed_in_user_id": {
@@ -3361,6 +3371,7 @@
                 "type": "null"
               }
             ],
+            "description": "Etsy only: whose consent the tokens carry.",
             "title": "Signed In User Id"
           },
           "state": {
@@ -3385,7 +3396,7 @@
           "sign_in_ends_at",
           "sign_in_ending_in_days"
         ],
-        "title": "ConnectionRowBody",
+        "title": "ConnectionRow",
         "type": "object"
       },
       "ContextBuyerMessage": {
@@ -5362,6 +5373,80 @@
         "title": "EtsyListingConfig",
         "type": "object"
       },
+      "EtsyListingDefaults": {
+        "additionalProperties": false,
+        "properties": {
+          "is_supply": {
+            "default": false,
+            "title": "Is Supply",
+            "type": "boolean"
+          },
+          "production_partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By name; omit when the shop has exactly one, as most shops can.",
+            "title": "Production Partner"
+          },
+          "renewal": {
+            "default": "manual",
+            "enum": [
+              "manual",
+              "auto"
+            ],
+            "title": "Renewal",
+            "type": "string"
+          },
+          "return_policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EtsyReturnPolicyDefaults-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shipping_profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "By name, not id -- resolved against the shop's shipping\nprofiles at plan time (`EtsyShopCatalog`), since a stale id would fail\nthe whole `updateListing` PATCH.",
+            "title": "Shipping Profile"
+          },
+          "when_made": {
+            "default": "made_to_order",
+            "title": "When Made",
+            "type": "string"
+          },
+          "who_made": {
+            "default": "someone_else",
+            "title": "Who Made",
+            "type": "string"
+          }
+        },
+        "required": [
+          "who_made",
+          "when_made",
+          "is_supply",
+          "renewal",
+          "shipping_profile",
+          "return_policy",
+          "production_partner"
+        ],
+        "title": "EtsyListingDefaults",
+        "type": "object"
+      },
       "EtsyListingFacts": {
         "description": "One side of the review, its section and shipping profile named rather than left as ids.",
         "properties": {
@@ -5520,7 +5605,7 @@
         "title": "EtsyListingStagePlanDTO",
         "type": "object"
       },
-      "EtsyLookupsBody": {
+      "EtsyLookups": {
         "properties": {
           "available": {
             "title": "Available",
@@ -5538,6 +5623,7 @@
             "title": "Problem"
           },
           "production_partners": {
+            "default": [],
             "items": {
               "type": "string"
             },
@@ -5545,13 +5631,15 @@
             "type": "array"
           },
           "return_policies": {
+            "default": [],
             "items": {
-              "$ref": "#/components/schemas/ReturnPolicyChoiceBody"
+              "$ref": "#/components/schemas/ReturnPolicyChoice"
             },
             "title": "Return Policies",
             "type": "array"
           },
           "shipping_profiles": {
+            "default": [],
             "items": {
               "type": "string"
             },
@@ -5566,7 +5654,7 @@
           "shipping_profiles",
           "return_policies"
         ],
-        "title": "EtsyLookupsBody",
+        "title": "EtsyLookups",
         "type": "object"
       },
       "EtsyMediaSnapshot": {
@@ -5781,6 +5869,69 @@
           "outcome"
         ],
         "title": "EtsyPropertiesStagePlanDTO",
+        "type": "object"
+      },
+      "EtsyReturnPolicyDefaults-Input": {
+        "additionalProperties": false,
+        "description": "Etsy return policies have no title: `getShopReturnPolicies` is matched\non these three terms exactly.",
+        "properties": {
+          "accepts_exchanges": {
+            "title": "Accepts Exchanges",
+            "type": "boolean"
+          },
+          "accepts_returns": {
+            "title": "Accepts Returns",
+            "type": "boolean"
+          },
+          "within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within Days"
+          }
+        },
+        "required": [
+          "accepts_returns",
+          "accepts_exchanges"
+        ],
+        "title": "EtsyReturnPolicyDefaults",
+        "type": "object"
+      },
+      "EtsyReturnPolicyDefaults-Output": {
+        "additionalProperties": false,
+        "description": "Etsy return policies have no title: `getShopReturnPolicies` is matched\non these three terms exactly.",
+        "properties": {
+          "accepts_exchanges": {
+            "title": "Accepts Exchanges",
+            "type": "boolean"
+          },
+          "accepts_returns": {
+            "title": "Accepts Returns",
+            "type": "boolean"
+          },
+          "within_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Within Days"
+          }
+        },
+        "required": [
+          "accepts_returns",
+          "accepts_exchanges",
+          "within_days"
+        ],
+        "title": "EtsyReturnPolicyDefaults",
         "type": "object"
       },
       "EtsySectionSummary": {
@@ -11260,6 +11411,48 @@
         "title": "PlacementPositions",
         "type": "object"
       },
+      "PlacementState": {
+        "properties": {
+          "mask_available": {
+            "title": "Mask Available",
+            "type": "boolean"
+          },
+          "mask_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mask Reason"
+          },
+          "placement_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placement Id"
+          },
+          "undo_count": {
+            "title": "Undo Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "placement_id",
+          "mask_available",
+          "mask_reason",
+          "undo_count"
+        ],
+        "title": "PlacementState",
+        "type": "object"
+      },
       "PlanDTO": {
         "properties": {
           "etsy_listing_id": {
@@ -11788,48 +11981,6 @@
         "title": "PreparationJobResponse",
         "type": "object"
       },
-      "PreparationPlacementResponse": {
-        "properties": {
-          "mask_available": {
-            "title": "Mask Available",
-            "type": "boolean"
-          },
-          "mask_reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Mask Reason"
-          },
-          "placement_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Placement Id"
-          },
-          "undo_count": {
-            "title": "Undo Count",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "placement_id",
-          "mask_available",
-          "mask_reason",
-          "undo_count"
-        ],
-        "title": "PreparationPlacementResponse",
-        "type": "object"
-      },
       "PreparationResponse": {
         "properties": {
           "active_job": {
@@ -11865,7 +12016,7 @@
           },
           "placements": {
             "items": {
-              "$ref": "#/components/schemas/PreparationPlacementResponse"
+              "$ref": "#/components/schemas/PlacementState"
             },
             "title": "Placements",
             "type": "array"
@@ -12166,13 +12317,15 @@
         "title": "PrintFileSaved",
         "type": "object"
       },
-      "PrintifyLookupsBody": {
+      "PrintifyLookups": {
         "properties": {
           "available": {
             "title": "Available",
             "type": "boolean"
           },
           "print_providers": {
+            "default": [],
+            "description": "Every provider by name, the saved preference first.",
             "items": {
               "type": "string"
             },
@@ -12196,7 +12349,7 @@
           "problem",
           "print_providers"
         ],
-        "title": "PrintifyLookupsBody",
+        "title": "PrintifyLookups",
         "type": "object"
       },
       "PrintifyPlacement": {
@@ -13546,51 +13699,23 @@
         "title": "RetractStagePlanDTO",
         "type": "object"
       },
-      "ReturnPolicyChoiceBody": {
+      "ReturnPolicyChoice": {
         "properties": {
           "label": {
+            "description": "``ReturnPolicy.describe()``: Etsy gives a policy no title.",
             "title": "Label",
             "type": "string"
           },
           "terms": {
-            "$ref": "#/components/schemas/ReturnPolicyTermsBody"
+            "$ref": "#/components/schemas/EtsyReturnPolicyDefaults-Output",
+            "description": "What ``etsy.listing_defaults.return_policy`` stores."
           }
         },
         "required": [
           "terms",
           "label"
         ],
-        "title": "ReturnPolicyChoiceBody",
-        "type": "object"
-      },
-      "ReturnPolicyTermsBody": {
-        "description": "``etsy.listing_defaults.return_policy``: a policy by its terms.",
-        "properties": {
-          "accepts_exchanges": {
-            "title": "Accepts Exchanges",
-            "type": "boolean"
-          },
-          "accepts_returns": {
-            "title": "Accepts Returns",
-            "type": "boolean"
-          },
-          "within_days": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Within Days"
-          }
-        },
-        "required": [
-          "accepts_returns",
-          "accepts_exchanges"
-        ],
-        "title": "ReturnPolicyTermsBody",
+        "title": "ReturnPolicyChoice",
         "type": "object"
       },
       "ReviewedRequest": {
@@ -13604,6 +13729,112 @@
           "reviewed"
         ],
         "title": "ReviewedRequest",
+        "type": "object"
+      },
+      "RowReview": {
+        "description": "One unique design on the staging page.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "in_batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an add: the batch's listing already made from these bytes. The row\nis ``invalid``, and Create is refused until it is removed.",
+            "title": "In Batch"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "reuse": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The ``designs/`` stem with this row's exact bytes, which its listing\nwill name instead of writing its own.",
+            "title": "Reuse"
+          },
+          "sources": {
+            "description": "Every uploaded file with these bytes; more than one is a merge.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "state": {
+            "description": "``ready`` will be created; ``name`` blocks Create until fixed;\n``invalid`` will not be created and blocks nothing.",
+            "enum": [
+              "ready",
+              "name",
+              "invalid"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggestion"
+          },
+          "typed": {
+            "title": "Typed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "sources",
+          "name",
+          "typed",
+          "state",
+          "message",
+          "note",
+          "suggestion",
+          "reuse",
+          "in_batch"
+        ],
+        "title": "RowReview",
         "type": "object"
       },
       "RunConflict": {
@@ -14841,7 +15072,7 @@
           "return_policy": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ReturnPolicyTermsBody"
+                "$ref": "#/components/schemas/EtsyReturnPolicyDefaults-Input"
               },
               {
                 "type": "null"
@@ -14885,99 +15116,36 @@
         "title": "ShopChanges",
         "type": "object"
       },
-      "ShopConnectionsResponse": {
+      "ShopConnections": {
         "properties": {
           "etsy": {
-            "$ref": "#/components/schemas/ConnectionRowBody"
+            "$ref": "#/components/schemas/ConnectionRow"
           },
           "printify": {
-            "$ref": "#/components/schemas/ConnectionRowBody"
+            "$ref": "#/components/schemas/ConnectionRow"
           }
         },
         "required": [
           "etsy",
           "printify"
         ],
-        "title": "ShopConnectionsResponse",
+        "title": "ShopConnections",
         "type": "object"
       },
-      "ShopListingDefaults": {
-        "properties": {
-          "is_supply": {
-            "title": "Is Supply",
-            "type": "boolean"
-          },
-          "production_partner": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Production Partner"
-          },
-          "renewal": {
-            "title": "Renewal",
-            "type": "string"
-          },
-          "return_policy": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReturnPolicyTermsBody"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "shipping_profile": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Shipping Profile"
-          },
-          "when_made": {
-            "title": "When Made",
-            "type": "string"
-          },
-          "who_made": {
-            "title": "Who Made",
-            "type": "string"
-          }
-        },
-        "required": [
-          "who_made",
-          "when_made",
-          "is_supply",
-          "production_partner",
-          "shipping_profile",
-          "return_policy",
-          "renewal"
-        ],
-        "title": "ShopListingDefaults",
-        "type": "object"
-      },
-      "ShopLookupsResponse": {
+      "ShopLookups": {
         "properties": {
           "etsy": {
-            "$ref": "#/components/schemas/EtsyLookupsBody"
+            "$ref": "#/components/schemas/EtsyLookups"
           },
           "printify": {
-            "$ref": "#/components/schemas/PrintifyLookupsBody"
+            "$ref": "#/components/schemas/PrintifyLookups"
           }
         },
         "required": [
           "etsy",
           "printify"
         ],
-        "title": "ShopLookupsResponse",
+        "title": "ShopLookups",
         "type": "object"
       },
       "ShopPatchRequest": {
@@ -15034,7 +15202,7 @@
             "type": "string"
           },
           "listing_defaults": {
-            "$ref": "#/components/schemas/ShopListingDefaults"
+            "$ref": "#/components/schemas/EtsyListingDefaults"
           },
           "preferred_print_provider": {
             "anyOf": [
@@ -15889,7 +16057,7 @@
           },
           "rows": {
             "items": {
-              "$ref": "#/components/schemas/StagingRowDetail"
+              "$ref": "#/components/schemas/RowReview"
             },
             "title": "Rows",
             "type": "array"
@@ -15964,111 +16132,6 @@
           "remedy"
         ],
         "title": "StagingRefusal",
-        "type": "object"
-      },
-      "StagingRowDetail": {
-        "description": "One unique design on the staging page.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "in_batch": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "For an add: the batch's listing already made from these bytes. The row\nis ``invalid``, and Create is refused until it is removed.",
-            "title": "In Batch"
-          },
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          },
-          "reuse": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The ``designs/`` stem with this row's exact bytes, which its listing\nwill name instead of writing its own.",
-            "title": "Reuse"
-          },
-          "sources": {
-            "description": "Every uploaded file with these bytes; more than one is a merge.",
-            "items": {
-              "type": "string"
-            },
-            "title": "Sources",
-            "type": "array"
-          },
-          "state": {
-            "description": "``ready`` will be created; ``name`` blocks Create until fixed;\n``invalid`` will not be created and blocks nothing.",
-            "enum": [
-              "ready",
-              "name",
-              "invalid"
-            ],
-            "title": "State",
-            "type": "string"
-          },
-          "suggestion": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Suggestion"
-          },
-          "typed": {
-            "title": "Typed",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "sources",
-          "name",
-          "typed",
-          "state",
-          "message",
-          "note",
-          "suggestion",
-          "reuse"
-        ],
-        "title": "StagingRowDetail",
         "type": "object"
       },
       "StaleBuild": {
@@ -17977,7 +18040,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopConnectionsResponse"
+                  "$ref": "#/components/schemas/ShopConnections"
                 }
               }
             },
@@ -17999,7 +18062,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopLookupsResponse"
+                  "$ref": "#/components/schemas/ShopLookups"
                 }
               }
             },
@@ -27490,7 +27553,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ColourReportRow"
+                    "$ref": "#/components/schemas/ColourAssignment"
                   },
                   "title": "Response Colour Report Api Templates  Name  Colour Report Get",
                   "type": "array"

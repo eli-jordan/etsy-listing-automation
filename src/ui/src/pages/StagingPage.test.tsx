@@ -15,6 +15,7 @@ function row(over: Partial<StagingRow> & { id: string }): StagingRow {
     note: null,
     suggestion: null,
     reuse: null,
+    in_batch: null,
     ...over,
   };
 }
