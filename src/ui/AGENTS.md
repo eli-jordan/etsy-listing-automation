@@ -2,12 +2,22 @@
 
 This repo designs with marver. Before any design or canvas work, read design/AGENTS.md and follow it - it is binding.
 
+## Styling
+
+The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`: utilities only, no preflight, imported last in `main.tsx`).
+
+- Put utilities on the element's existing `className`. The theme is the design system's variables in `index.css` (`bg-accent-100`, `p-3` for `--space-3`, `rounded-md`, `font-heading`), so use a named token, and an arbitrary value (`text-[13px]`) only for a value the tokens don't carry.
+- A utility string repeated across components becomes a component or an `@utility` in `src/tailwind.css`.
+- Keep a stylesheet only for what utilities express badly: complex selectors, `:has`, keyframes and third-party overrides.
+- Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
+
 ## Phone layout
 
 Phones are `PHONE_QUERY` in `src/phone/usePhone.ts`: `(max-width: 700px)`, or a phone held sideways (`PHONE_LANDSCAPE_QUERY`: a coarse pointer, landscape, at most 500px tall). Everything else is the desktop layout, which phone work leaves pixel-identical; a short desktop window has a fine pointer, so it stays desktop.
 
-- Phone CSS lives only in `src/phone/<area>.css`, each file wrapped in that query spelled out in full and imported last through `src/phone/index.css`. `phoneQuery.test.ts` fails on any other spelling.
-- Sideways-only rules (the nav rail, two-column layouts, centred sheets) go in a block under `PHONE_LANDSCAPE_QUERY` in the same area file, so portrait never sees them.
+- Style a phone with Tailwind's `phone:` variant on the element's `className`, beside its desktop utilities (`flex-col phone:flex-row`), and sideways-only rules (the nav rail, two-column layouts, centred sheets) with `phone-landscape:`, so portrait never sees them. Both variants are defined in `src/tailwind.css`.
+- What utilities express badly (`:has`, sibling and descendant selectors, keyframes) stays in `src/phone/<area>.css`, each file wrapped in the query spelled out in full and imported last through `src/phone/index.css`; sideways-only rules go in a `PHONE_LANDSCAPE_QUERY` block in the same file. `phoneQuery.test.ts` fails on any other spelling, and on a `phone:` variant that drifts from `PHONE_QUERY`.
+- A phone rule overrides a desktop rule, so convert the two together: a desktop utility beats a plain phone rule of the same specificity.
 - Phone-only markup and behaviour render behind `useIsPhone()` (or `useIsPhoneLandscape()`), both false in jsdom, so Vitest sees the desktop DOM. Sheets go through `PhoneSheet` or `SheetGrabber`.
   - `SheetGrabber` also makes the sheet modal on the phone (`usePhoneModal`): the page behind stops scrolling, focus moves in and Tab stays inside, and Back closes the sheet through a history entry of its own (`sheetHistory.ts`). Pass `head` to make the title row a drag zone too. A sheet that must not be dismissed yet passes a null `onDismiss`: still modal, no grab bar.
 - Every swipe goes through one of two modules in `src/phone/`, which own the motion so every page feels the same. Never write transforms, timers or a reduced-motion check for a gesture in a page, and never import `useSwipe` outside `phone/` (lint refuses it).

@@ -27,6 +27,7 @@ import { OrdersPage } from "./pages/OrdersPage";
 import { StagingPage } from "./pages/StagingPage";
 import { registerServiceWorker } from "./push/support";
 import "./phone/index.css";
+import "./tailwind.css";
 
 void loadAppConfig();
 registerServiceWorker();

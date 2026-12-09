@@ -1,0 +1,102 @@
+/* Tailwind's utilities, and only those: no preflight and no default theme, so
+   nothing here restyles an element that doesn't name a utility. Imported last
+   in main.tsx, unlayered, so a utility beats the plain stylesheets' rules of
+   equal specificity. A rule in a phone stylesheet overrides a desktop rule, so
+   convert the two together: a desktop utility would otherwise beat the phone
+   rule meant to replace it. */
+@import "tailwindcss/utilities.css" source("./");
+
+/* The theme names the design system's own variables in index.css rather
+   than copying their values, so the tokens keep one home. */
+@theme inline reference {
+  --*: initial;
+
+  --color-bg: var(--color-bg);
+  --color-surface: var(--color-surface);
+  --color-text: var(--color-text);
+  --color-divider: var(--color-divider);
+  --color-accent: var(--color-accent);
+  --color-accent-2: var(--color-accent-2);
+  --color-warning: var(--color-warning);
+  --color-warning-ink: var(--color-warning-ink);
+  --color-danger: var(--color-danger);
+  --color-danger-600: var(--color-danger-600);
+  --color-danger-700: var(--color-danger-700);
+  --color-neutral-100: var(--color-neutral-100);
+  --color-neutral-200: var(--color-neutral-200);
+  --color-neutral-300: var(--color-neutral-300);
+  --color-neutral-400: var(--color-neutral-400);
+  --color-neutral-500: var(--color-neutral-500);
+  --color-neutral-600: var(--color-neutral-600);
+  --color-neutral-700: var(--color-neutral-700);
+  --color-neutral-800: var(--color-neutral-800);
+  --color-neutral-900: var(--color-neutral-900);
+  --color-accent-100: var(--color-accent-100);
+  --color-accent-200: var(--color-accent-200);
+  --color-accent-300: var(--color-accent-300);
+  --color-accent-400: var(--color-accent-400);
+  --color-accent-500: var(--color-accent-500);
+  --color-accent-600: var(--color-accent-600);
+  --color-accent-700: var(--color-accent-700);
+  --color-accent-800: var(--color-accent-800);
+  --color-accent-900: var(--color-accent-900);
+  --color-accent-2-100: var(--color-accent-2-100);
+  --color-accent-2-200: var(--color-accent-2-200);
+  --color-accent-2-300: var(--color-accent-2-300);
+  --color-accent-2-400: var(--color-accent-2-400);
+  --color-accent-2-500: var(--color-accent-2-500);
+  --color-accent-2-600: var(--color-accent-2-600);
+  --color-accent-2-700: var(--color-accent-2-700);
+  --color-accent-2-800: var(--color-accent-2-800);
+  --color-accent-2-900: var(--color-accent-2-900);
+
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* The design system's spacing steps are multiples of --space-1, so p-3 is
+     --space-3 and gap-6 is --space-6. */
+  --spacing: var(--space-1);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-pill: 999px;
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+}
+
+/* Ink at a strength: text-ink-60 is the text colour at 60% over whatever is behind it. Mixed
+   in sRGB like the stylesheets, where Tailwind's text-text/60 mixes in OKLab. */
+@utility text-ink-* {
+  color: color-mix(in srgb, var(--color-text) calc(--value(integer) * 1%), transparent);
+}
+
+@utility bg-ink-* {
+  background-color: color-mix(in srgb, var(--color-text) calc(--value(integer) * 1%), transparent);
+}
+
+@utility border-ink-* {
+  border-color: color-mix(in srgb, var(--color-text) calc(--value(integer) * 1%), transparent);
+}
+
+/* PHONE_QUERY and PHONE_LANDSCAPE_QUERY in phone/usePhone.ts, spelled out:
+   phoneQuery.test.ts holds them to it. */
+@custom-variant phone {
+  @media (max-width: 700px),
+    (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+    @slot;
+  }
+}
+
+@custom-variant phone-landscape {
+  @media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+    @slot;
+  }
+}
