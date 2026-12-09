@@ -42,7 +42,7 @@ export function SyncButton({
         {syncing ? "Syncing…" : label}
       </button>
       {error && (
-        <p className="app__status co-sync-error" role="alert">
+        <p className="app__status m-0" role="alert">
           {error}
         </p>
       )}
@@ -61,8 +61,10 @@ export function IntakeAlert({
 }) {
   if (!list?.intake_alert) return null;
   return (
-    <div className="co-intake-alert" role="alert">
-      <p className="app__status co-sync-error">{list.intake_alert}</p>
+    <div className="co-intake-alert mb-4 flex flex-wrap items-center gap-x-3 gap-y-2" role="alert">
+      <p className="app__status m-0 min-w-0 flex-[1_1_20rem] [overflow-wrap:anywhere]">
+        {list.intake_alert}
+      </p>
       <SyncButton onSynced={onSynced} label="Sync now" />
     </div>
   );

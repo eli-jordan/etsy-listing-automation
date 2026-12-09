@@ -39,6 +39,7 @@ from tests.support import orders
 from tests.support.ai_runs import ChainProvider, seed_prompts, seeded_market
 from tests.support.batches import LISTING_TEMPLATE, a_listing_template, png, uploads
 from tests.support.clients import FakeClients
+from tests.support.deploy_runs import RUNS, run_answer
 from tests.support.mobile import PHONE_CONTEXT, PHONE_LANDSCAPE_CONTEXT
 
 pytestmark = pytest.mark.capture
@@ -127,6 +128,13 @@ def _delete(page: Page) -> None:
     page.get_by_role("button", name="Delete", exact=False).first.click()
 
 
+# A phone keeps the rail in a sheet, so there may be none on the page.
+MARIGOLD_RAIL = """() => {
+    const headings = [...document.querySelectorAll(".template-rail__heading")];
+    return headings.length === 0 || headings.some((h) => h.textContent.startsWith("Templates"));
+}"""
+
+
 def _focus_by_tab(presses: int) -> Action:
     def act(page: Page) -> None:
         page.locator("body").click(position={"x": 1, "y": 1})
@@ -203,7 +211,18 @@ def _screens() -> list[Screen]:
             },
         ),
         # A regular listing: the fixture's own is custom here, and the two editors differ.
-        Screen("editor-regular", f"/listings/{REGULAR}"),
+        Screen(
+            "editor-regular",
+            f"/listings/{REGULAR}",
+            {
+                "artwork-picker": _then(
+                    _click("button", "Change design for", exact=False),
+                    _click("button", "Find a design…"),
+                ),
+                # Last: the run's proposal stays, and every later load opens on it.
+                "ai-mode": _then(_editor_tab("Details"), _click("button", "AI Mode")),
+            },
+        ),
         Screen("editor-new", "/listings/new"),
         Screen("listing-templates", "/listing-templates"),
         Screen("listing-template", f"/listing-templates/{LISTING_TEMPLATE}"),
@@ -216,6 +235,12 @@ def _screens() -> list[Screen]:
                 "messages-edit": _then(
                     _click("tab", "Messages", exact=False), _click("radio", "Edit")
                 ),
+                "messages-check-in": _then(
+                    _click("tab", "Messages", exact=False),
+                    _click("button", "Delivered check-in", exact=False),
+                ),
+                "hover-row": _hover(".co-row"),
+                "stage-tip": _hover(".stage-chain__node"),
             },
         ),
         Screen("order-pick", f"/orders/{orders.PICK}"),
@@ -225,6 +250,11 @@ def _screens() -> list[Screen]:
             {
                 "mockup-tool": _click("button", "Edit mockup"),
                 "design-tool": _click("button", "Edit design"),
+                "stage-tip": _hover(".stage-chain__node"),
+                "not-right": _click("button", "Not right?"),
+                # A phone keeps the timeline in a sheet.
+                "timeline": _press(".ox-tl-open"),
+                "timeline-not-right": _then(_press(".ox-tl-open"), _click("button", "Not right?")),
             },
         ),
         Screen("order-blocked", f"/orders/{orders.BLOCKED}"),
@@ -326,7 +356,11 @@ def _screens() -> list[Screen]:
                     _click("button", "colour-chart-01", exact=False), _click("tab", "Preview")
                 ),
                 # Last: choosing a renderer saves it, and every later load opens on Marigold.
-                "marigold": _select("Renderer", "marigold"),
+                "marigold": _then(
+                    _select("Renderer", "marigold"),
+                    # Marigold's rail is one group; until it shows, the snapshot races the switch.
+                    lambda page: page.wait_for_function(MARIGOLD_RAIL),
+                ),
                 "marigold-info": _then(
                     _select("Renderer", "marigold"), _click("button", "About", exact=False)
                 ),
@@ -337,6 +371,12 @@ def _screens() -> list[Screen]:
             },
         ),
         Screen("deploy", "/listings/take-a-hike/deploy"),
+        Screen(
+            "deploy-drift",
+            "/listings/take-a-hike/deploy",
+            {"compare": _click("button", "Compare Title")},
+            routes={RUNS: run_answer("r1", "listings", ["take-a-hike"])},
+        ),
     ]
 
 
@@ -362,6 +402,7 @@ def workspace_root(workspace_root: Path, monkeypatch: pytest.MonkeyPatch) -> Pat
     # The orders are seeded hours before "now", and the timeline groups them by day.
     monkeypatch.setattr(orders, "datetime", _FrozenClock)
     seed_prompts(workspace_root)
+    # A regular listing, before the fixture's turns custom: it has the design slot and AI Mode.
     shutil.copytree(
         workspace_root / "listings" / "take-a-hike", workspace_root / "listings" / REGULAR
     )

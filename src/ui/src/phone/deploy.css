@@ -91,12 +91,6 @@
     padding-inline: var(--space-3);
   }
 
-  .dv-lens__verdict {
-    flex-basis: 100%;
-    order: 1;
-    min-width: 0;
-  }
-
   .dv-lens__band .dv-textbtn {
     min-height: 36px;
     margin-left: auto;

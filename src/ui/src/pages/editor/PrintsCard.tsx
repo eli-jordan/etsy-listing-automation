@@ -174,15 +174,17 @@ export function PrintsCard({
       ) : (
         <span className="color-prints__thumb design-tile--empty" />
       )}
-      <div className="color-prints__text">
-        <div className="color-prints__title">{title}</div>
-        <div className="color-prints__why">{why}</div>
+      <div className="flex-1 min-w-0">
+        <div className="font-bold text-[14px]">{title}</div>
+        <div className="text-[12.5px] leading-[1.45] text-ink-72 max-w-[62ch]">{why}</div>
         {file !== null && (
-          <div className="color-prints__note">Listing Images and Printify use this same file.</div>
+          <div className="mt-[4px] text-[11px] text-ink-55">
+            Listing Images and Printify use this same file.
+          </div>
         )}
       </div>
       {resolution.kind !== "unclassified" && canHaveOwnDesign(design) && (
-        <div className="color-prints__actions">
+        <div className="flex flex-col items-stretch gap-[6px] flex-none phone-landscape:[.layout--variants_&]:flex-row phone-landscape:[.layout--variants_&]:flex-wrap phone-landscape:[.layout--variants_&]:[flex-basis:100%]">
           <PrintsActions
             own={own}
             emptySlot={resolution.kind === "slot-empty" ? resolution.tone : null}

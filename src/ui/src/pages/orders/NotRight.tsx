@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { LINK_BASE, READING_ACTION } from "./ui";
 
 const MENU_HEIGHT = 140;
 
@@ -20,10 +21,10 @@ export function NotRightMenu<T extends string>({
 }) {
   const [menu, setMenu] = useState<"down" | "up" | null>(null);
   return (
-    <span className="row-menu ox-tl__fix">
+    <span className="row-menu relative ml-auto">
       <button
         type="button"
-        className="ox-link"
+        className={`${LINK_BASE} text-[12.5px] font-medium text-ink-60`}
         aria-haspopup="menu"
         aria-expanded={menu !== null}
         onClick={(e) => setMenu(menu === null ? menuDirection(e.currentTarget) : null)}
@@ -33,9 +34,8 @@ export function NotRightMenu<T extends string>({
       {menu && (
         <span
           className={
-            menu === "up"
-              ? "row-menu__panel ox-tl__menu ox-tl__menu--up"
-              : "row-menu__panel ox-tl__menu"
+            // Opened near the bottom of the timeline's scroll area, it opens upward so none is cut off.
+            `row-menu__panel right-0 left-auto z-[5] min-w-[220px] ${menu === "up" ? "top-auto bottom-[calc(100%+6px)]" : ""}`
           }
           role="menu"
         >
@@ -73,7 +73,7 @@ export function ConfirmCorrection({
 }) {
   return (
     <>
-      <span className="ox-tl__action">{says}</span>
+      <span className={READING_ACTION}>{says}</span>
       <button type="button" className="btn btn-primary" disabled={busy} onClick={onConfirm}>
         Confirm
       </button>

@@ -20,6 +20,7 @@ The app is moving from stylesheets to Tailwind v4 utilities (`src/tailwind.css`:
   - `translate-x-*` sets `translate`, not `transform`; write `[transform:translateX(-50%)]`.
   - Arbitrary media variants sort by their text, not their width: two that overlap (`[@media(max-width:950px)]:` and `[@media(max-width:580px)]:`) may apply in the wrong order, so make the wider one exclude the narrower (`[@media(max-width:950px)_and_(not_(max-width:580px))]:`).
 - A rule scoped by an ancestor (`.mg-frame .x`) becomes the variant `[.mg-frame_&]:`, which keeps its selector and specificity. Tailwind reads `_` as a space, so escape underscores in the ancestor's name: `[.tsheet\_\_dialog_&]:` in a JSX attribute.
+- A utility comes after every stylesheet rule, so it also beats a later rule of the same specificity that used to override it: `w-[380px]` for `.confirm-dialog` beat phone/base.css's `.modal-dialog { width: 100% }` on the same element. Leave a class in CSS when another class on its element sets the same property, or when a `className` prop merges in utilities for the same property.
 - Tailwind finds classes by scanning the source as text, so `py-2${x ? " a" : ""}` hides `py-2`: always leave a space before `${`.
 - Every conversion must leave every element's computed style unchanged. Check it with the style snapshot: `npm run build`, then run `pytest -m capture tests/browser/test_style_snapshot.py` with `STYLE_SNAPSHOT_DIR` set, before and after, and compare with `uv run python scripts/style_diff.py <before> <after>`.
 
