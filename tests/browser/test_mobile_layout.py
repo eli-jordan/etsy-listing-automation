@@ -7,6 +7,7 @@ fake-backed by the browser suite; no remote client is called.
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 
@@ -56,9 +57,9 @@ def test_mobile_shell_keeps_listing_workflows_usable_without_page_overflow(
     page.get_by_role("button", name="Done").click()
 
     page.get_by_role("button", name="Deploy changes →").click()
-    page.wait_for_url("**/listings/take-a-hike/deploy")
-    page.get_by_role("heading", name="Deploy").wait_for(state="visible")
-    page.get_by_text("Render mockups").wait_for(state="visible")
+    page.wait_for_url(re.compile(r"/listings/deploy/[^/?]+\?listing=take-a-hike$"))
+    drawer = page.get_by_role("dialog", name="take-a-hike")
+    drawer.get_by_text("Render mockups").first.wait_for(state="visible")
     assert_mobile_page_fits(page)
 
 

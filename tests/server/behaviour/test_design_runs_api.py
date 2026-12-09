@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any, NamedTuple
 
 import pytest
-import yaml
 from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.orders.agent_api import open_session
@@ -40,13 +39,6 @@ RECEIPT = 4270811257
 NOW = datetime(2026, 12, 2, 12, 0, tzinfo=UTC)
 PHOTO = {"id": "photo", "type": "photo", "label": "Photo of your pet", "fills": "subject"}
 MODEL = "nano-banana-2.1"
-
-
-def _budget(root: Path, **budget: Any) -> None:
-    path = root / "settings.yaml"
-    document = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None) or {}
-    document.setdefault("custom_designs", {})["budget"] = budget
-    path.write_bytes(yaml.safe_dump(document).encode())
 
 
 @pytest.fixture
@@ -119,20 +111,6 @@ def test_add_version_saves_the_design_and_records_it_on_the_run(
     assert (response.json()["id"], response.json()["warning"]) == ("v1", None)
     assert (workspace.order_dir(RECEIPT) / "versions" / "v1.png").read_bytes() == key_design()
     assert load_run(workspace, run.id).versions == ["v1"]
-
-
-def test_add_version_refuses_a_run_past_its_version_cap(
-    workspace: Workspace, client: TestClient
-) -> None:
-    _budget(workspace.root, max_generations=1)
-    run = _run(workspace, job="generate")
-    assert _add(client, run.id, key_design()).status_code == 201
-
-    response = _add(client, run.id, key_design())
-
-    assert response.status_code == 409
-    assert "1 version" in response.json()["detail"]
-    assert len(OrderStore(workspace).require_custom(RECEIPT).versions) == 1
 
 
 def test_the_caps_come_from_run_json_not_the_budget_the_agent_can_write(

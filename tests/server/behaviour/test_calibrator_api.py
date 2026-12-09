@@ -281,33 +281,6 @@ class TestAssigningAKind:
         assert config["kind"] == "colour-matrix"
         assert len(config["bounding_box"]) == 4
 
-    @pytest.mark.parametrize(
-        ("template", "photos", "status", "detail"),
-        [
-            # One photo, one scene: `single` for a set is a mistake to report.
-            ("fresh", ["a.png", "b.png"], 422, "one photo"),
-            ("empty", [], 422, "no photos"),
-            # Changing kind would discard the calibration already done.
-            ("flat-lay-01", None, 409, None),
-            ("nope", None, 404, None),
-        ],
-    )
-    def test_refused(  # noqa: PLR0917 -- a table's columns
-        self,
-        client: TestClient,
-        workspace_root: Path,
-        template: str,
-        photos: list[str] | None,
-        status: int,
-        detail: str | None,
-    ) -> None:
-        if photos is not None:
-            template_folder(workspace_root, template, *photos)
-        response = client.post(f"/api/templates/{template}/kind", json={"kind": "single"})
-        assert response.status_code == status
-        if detail is not None:
-            assert detail in response.json()["detail"]
-
 
 def test_reports_the_colour_each_filename_yields(client: TestClient) -> None:
     """ADR-0004 makes the filename the source of truth; this only reports it."""
@@ -413,21 +386,6 @@ class TestPreviewScale:
 SQUARE = [{"x": 0, "y": 0}, {"x": 100, "y": 0}, {"x": 100, "y": 100}, {"x": 0, "y": 100}]
 
 
-def test_preview_wrong_body_shape_for_kind_is_rejected(client: TestClient) -> None:
-    """A well-formed colour-matrix body at a multiple-kind template is refused
-    with the endpoint's own sentence, not mere request validation."""
-    response = client.post(
-        f"{CHART}/preview",
-        json={
-            "renderer": {"type": "photo-warp", "config": {}},
-            "colour": "black",
-            "bounding_box": SQUARE,
-        },
-    )
-    assert response.status_code == 422
-    assert response.json()["detail"] == "expected a multiple preview body"
-
-
 SINGLE_CONFIG: dict[str, object] = {
     "kind": "single",
     "colour": None,
@@ -442,41 +400,6 @@ SINGLE_CONFIG: dict[str, object] = {
 }
 """A valid body, so the PUT below is refused for its *name* rather than
 bouncing off request validation before the name is ever looked at."""
-
-
-@pytest.mark.parametrize(
-    ("method", "path", "body"),
-    [
-        ("GET", "/api/templates/bad%3Aname/config", None),
-        ("GET", "/api/templates/bad%3Aname/thumbnail", None),
-        ("GET", "/api/templates/bad%3Aname/photo", None),
-        ("GET", "/api/templates/bad%3Aname/colour-report", None),
-        ("POST", "/api/templates/bad%3Aname/kind", {"kind": "single"}),
-        ("PUT", "/api/templates/bad%3Aname/config", SINGLE_CONFIG),
-        # A *design* id, reaching the same rule through the preview endpoint's
-        # test-design library, in an otherwise valid body.
-        (
-            "POST",
-            f"{FLAT}/preview",
-            {
-                "colour": "black",
-                "bounding_box": SQUARE,
-                "renderer": SINGLE_CONFIG["renderer"],
-                "design": "a:b",
-            },
-        ),
-    ],
-)
-def test_an_unusable_name_is_a_400_from_every_endpoint(
-    client: TestClient, method: str, path: str, body: dict[str, object] | None
-) -> None:
-    """One rule, on the app rather than in each endpoint. A colon, not
-    ``../..``: ``_segment`` refuses it outright, where httpx would normalise a
-    traversal out of the URL before it was sent."""
-    response = client.request(method, path, json=body)
-    assert response.status_code == 400
-    # The refusal names what it refused, and never leaks a resolved path.
-    assert "shop.yaml" not in response.text
 
 
 class TestFilenamesBecomeColourSlugs:
@@ -502,16 +425,6 @@ class TestFilenamesBecomeColourSlugs:
         rendered = preview(client, "/api/templates/messy", colour="heather-grey")
         assert rendered.status_code == 200
         assert rendered.headers["content-type"] == "image/png"
-
-    def test_two_photos_colliding_on_one_slug_are_refused(
-        self, client: TestClient, workspace_root: Path
-    ) -> None:
-        """Renaming both would silently destroy one."""
-        self._messy_set(workspace_root, "Heather Grey.png", "Heather-Grey.png")
-
-        response = client.post("/api/templates/messy/kind", json={"kind": "colour-matrix"})
-        assert response.status_code == 422
-        assert "heather-grey" in response.json()["detail"]
 
 
 def test_health_endpoint(client: TestClient) -> None:

@@ -1,6 +1,11 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import {
+  createMemoryRouter,
+  createRoutesFromElements,
+  Route,
+  RouterProvider,
+} from "react-router-dom";
 import * as backupApi from "../api/backup";
 import type { BackupStatus } from "../api/backup";
 import * as listingsApi from "../api/listings";
@@ -12,23 +17,20 @@ import { AppShell } from "./AppShell";
 import { FAST_POLL_MS, SLOW_POLL_MS } from "./backupStatus";
 
 function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<p>dashboard content</p>} />
-          <Route path="/listings" element={<p>listings content</p>} />
-          <Route path="/listings/:name" element={<p>editor content</p>} />
-          <Route path="/templates" element={<p>templates content</p>} />
-          <Route path="/listing-templates" element={<p>listing templates content</p>} />
-          <Route path="/listing-templates/new" element={<p>new listing template</p>} />
-          <Route path="/batches/*" element={<p>batches content</p>} />
-          <Route path="/admin" element={<p>admin content</p>} />
-          <Route path="/orders/*" element={<p>orders content</p>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+  const routes = createRoutesFromElements(
+    <Route element={<AppShell />}>
+      <Route path="/" element={<p>dashboard content</p>} />
+      <Route path="/listings" element={<p>listings content</p>} />
+      <Route path="/listings/:name" element={<p>editor content</p>} />
+      <Route path="/templates" element={<p>templates content</p>} />
+      <Route path="/listing-templates" element={<p>listing templates content</p>} />
+      <Route path="/listing-templates/new" element={<p>new listing template</p>} />
+      <Route path="/batches/*" element={<p>batches content</p>} />
+      <Route path="/admin" element={<p>admin content</p>} />
+      <Route path="/orders/*" element={<p>orders content</p>} />
+    </Route>,
   );
+  return render(<RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} />);
 }
 
 beforeEach(() => {
