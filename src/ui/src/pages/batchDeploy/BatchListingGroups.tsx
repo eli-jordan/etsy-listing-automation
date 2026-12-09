@@ -79,7 +79,7 @@ function ListingRow({
         <strong>{listing.listing}</strong>
         <span className="batch-listing-row__summary">{summary}</span>
       </span>
-      <span className="batch-listing-row__state">
+      <span className="inline-flex flex-none items-center gap-2 text-ink-62 text-[12.5px] [font-variant-numeric:tabular-nums] whitespace-nowrap">
         {listing.checkingStage !== null && <span className="dv-spinner" aria-hidden="true" />}
         <span>{status}</span>
         <span aria-hidden="true">→</span>
@@ -107,14 +107,14 @@ export function BatchListingGroups({
       {groups.map(({ group, listings: groupListings }) => (
         <section
           key={group}
-          className="batch-listing-group"
+          className="grid gap-2 [&_h2]:m-0 [&_h2]:text-[19px]"
           aria-labelledby={`batch-group-${group}`}
         >
           <h2 id={`batch-group-${group}`}>
             {GROUP_LABELS[group]} <span className="page-head__meta">· {groupListings.length}</span>
           </h2>
           {groupListings.length > 0 ? (
-            <div className="batch-listing-group__rows">
+            <div className="grid gap-2">
               {groupListings.map((listing) => (
                 <ListingRow key={listing.listing} listing={listing} onOpenListing={onOpenListing} />
               ))}

@@ -5613,11 +5613,6 @@ table.listings tbody tr:last-child td {
   font-size: 11px;
 }
 
-.batch-aggregate {
-  display: grid;
-  gap: var(--space-2);
-}
-
 .batch-aggregate__empty,
 .batch-listing-group__empty {
   margin: 0;
@@ -5695,21 +5690,6 @@ table.listings tbody tr:last-child td {
   gap: var(--space-6);
 }
 
-.batch-listing-group {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.batch-listing-group h2 {
-  margin: 0;
-  font-size: 19px;
-}
-
-.batch-listing-group__rows {
-  display: grid;
-  gap: var(--space-2);
-}
-
 .batch-listing-row {
   width: 100%;
   display: flex;
@@ -5751,17 +5731,6 @@ table.listings tbody tr:last-child td {
   font-size: 12px;
   font-weight: 400;
   overflow-wrap: anywhere;
-}
-
-.batch-listing-row__state {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-2);
-  color: color-mix(in srgb, var(--color-text) 62%, transparent);
-  font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .batch-drawer-dialog {
