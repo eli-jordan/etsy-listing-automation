@@ -99,9 +99,13 @@ export function MessagesTab() {
   const settings = state.settings.follow_ups;
   const errors = Object.entries(state.fieldErrors).filter(([key]) => key.startsWith("follow_ups"));
   return (
-    <fieldset className="fu-messages" disabled={state.locked} key={state.loadedVersion}>
-      <div className="fu-messages__top">
-        <label className="fu-signature">
+    <fieldset
+      className="m-0 grid min-w-0 gap-4 rounded-none p-0 [background:none] [border:0]"
+      disabled={state.locked}
+      key={state.loadedVersion}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="inline-flex items-center gap-2 text-[14px] font-semibold">
           <span>Sign messages as</span>
           <input
             type="text"
@@ -153,6 +157,8 @@ export function MessagesTab() {
   );
 }
 
+const SAVE = "inline-flex items-center gap-[6px]";
+
 const SAVE_TEXT: Partial<Record<string, string>> = { saving: "Saving…", saved: "Saved" };
 
 function SaveState({
@@ -164,7 +170,7 @@ function SaveState({
 }) {
   if (status.kind === "error")
     return (
-      <span className="fu-save fu-save--error" role="status">
+      <span className={`${SAVE} text-danger`} role="status">
         <WarningIcon aria-hidden="true" /> {status.message}{" "}
         <button type="button" className="btn btn-ghost btn-sm" onClick={onRetry}>
           Retry
@@ -173,7 +179,7 @@ function SaveState({
     );
   const text = SAVE_TEXT[status.kind] ?? "";
   return (
-    <span className="fu-save co-muted co-small" role="status">
+    <span className={`${SAVE} text-ink-60 text-[12.5px]`} role="status">
       {text}
     </span>
   );
@@ -317,8 +323,8 @@ function MessagePane({
         onBack={onBack}
       />
 
-      <div className="bm-source fu-when">
-        <label className="fu-switch">
+      <div className="bm-source flex flex-wrap items-center gap-x-[24px] gap-y-3">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-[13.5px] font-semibold [&_input]:h-[18px] [&_input]:w-[18px] [&_input]:accent-accent">
           <input
             type="checkbox"
             checked={send}
@@ -431,12 +437,12 @@ function CheckInDelay({
   const value = Number(days);
   const valid = /^\d+$/.test(days) && value >= 0 && value <= 7;
   return (
-    <label className="fu-days">
+    <label className="inline-flex flex-wrap items-center gap-[6px] text-[13.5px]">
       <span>Wait</span>
       <input
         type="text"
         inputMode="numeric"
-        className="input fu-days__input"
+        className="input min-h-[28px] w-[3.2em] px-[8px] py-[2px] text-center"
         aria-label="Days after delivery"
         aria-invalid={!valid}
         value={days}

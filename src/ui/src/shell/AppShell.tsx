@@ -10,6 +10,7 @@ import { useResource } from "../hooks/useResource";
 import "../pages/admin/backup/backup.css";
 import { useOrderList } from "../pages/orders/useOrderList";
 import "../pages/orders/orders.css";
+import { NAV_COUNT } from "../pages/orders/ui";
 import { PullToRefresh } from "../phone/PullToRefresh";
 import { useIsPhone } from "../phone/usePhone";
 import { useAppBadge } from "../push/useAppBadge";
@@ -108,7 +109,7 @@ function Shell() {
             <ReceiptIcon />
             Orders
             {needsYou > 0 && !isPhone && (
-              <span className="co-nav-count" aria-label={`${needsYou} orders need you`}>
+              <span className={`ml-auto ${NAV_COUNT}`} aria-label={`${needsYou} orders need you`}>
                 {needsYou}
               </span>
             )}
