@@ -11,11 +11,11 @@ import pytest
 import yaml
 
 from etsy_listings.core.application.simulator.workspace_copy import (
-    SimulatorWorkspaceError,
     default_copy,
     prepare,
     read_record,
 )
+from etsy_listings.core.errors import RefusedError
 
 NOW = datetime(2026, 12, 4, 9, 0, tzinfo=UTC)
 LATER = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
@@ -94,17 +94,17 @@ def test_never_overwrites_a_folder_it_did_not_make(live: Path, tmp_path: Path) -
     other.mkdir()
     (other / "keep.txt").write_text("mine")
 
-    with pytest.raises(SimulatorWorkspaceError, match="not a simulator workspace"):
+    with pytest.raises(RefusedError, match="not a simulator workspace"):
         prepare(live, other, reset=True, now=NOW)
     assert (other / "keep.txt").read_text() == "mine"
 
 
 @pytest.mark.parametrize("inside", [".", "sim", ".."])
 def test_refuses_a_copy_that_overlaps_the_live_workspace(live: Path, inside: str) -> None:
-    with pytest.raises(SimulatorWorkspaceError, match="outside the live workspace"):
+    with pytest.raises(RefusedError, match="outside the live workspace"):
         prepare(live, live / inside, reset=False, now=NOW)
 
 
 def test_refuses_a_folder_that_is_not_a_workspace(tmp_path: Path) -> None:
-    with pytest.raises(SimulatorWorkspaceError, match="not a workspace"):
+    with pytest.raises(RefusedError, match="not a workspace"):
         prepare(tmp_path / "nothing", tmp_path / "copy", reset=False, now=NOW)

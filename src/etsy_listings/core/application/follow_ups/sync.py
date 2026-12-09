@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from typing import Final
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from etsy_listings.core.application.orders.receipt_fields import skip_late
 from etsy_listings.core.application.orders.shipping import close_delivered
@@ -39,7 +39,7 @@ from etsy_listings.core.follow_ups.model import (
 from etsy_listings.core.orders.model import Order
 from etsy_listings.core.orders.presentation import printify_order_url
 from etsy_listings.core.orders.store import OrderStore
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.atomic import read_model, write_model
 from etsy_listings.core.workspace.workspace import Workspace
 
 logger = logging.getLogger(__name__)
@@ -65,10 +65,7 @@ class SyncState(BaseModel):
 
 
 def sync_state(workspace: Workspace) -> SyncState:
-    try:
-        return SyncState.model_validate_json(read_bytes_retrying(workspace.follow_ups_sync_file()))
-    except (OSError, ValidationError):
-        return SyncState()
+    return read_model(workspace.follow_ups_sync_file(), SyncState, SyncState())
 
 
 def sync_follow_ups(workspace: Workspace, sources: SyncSources, *, now: datetime) -> SyncState:
@@ -98,7 +95,7 @@ def _step[T](errors: list[str], name: str, run: Callable[[], T]) -> T | None:
 
 def _record(workspace: Workspace, state: SyncState, now: datetime, errors: list[str]) -> SyncState:
     recorded = state.model_copy(update={"synced_at": now, "error": "; ".join(errors) or None})
-    write_json_atomic(workspace.follow_ups_sync_file(), recorded.model_dump(mode="json"))
+    write_model(workspace.follow_ups_sync_file(), recorded)
     return recorded
 
 

@@ -5,29 +5,29 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
-from etsy_listings.core.application.refusals import ListingDesignUploadRefusedError
+from etsy_listings.core.errors import RefusedError
 from etsy_listings.core.workspace.atomic import write_bytes_atomic
 from etsy_listings.core.workspace.workspace import Workspace
 
 
 def save_listing_design(workspace: Workspace, filename: str, payload: bytes) -> str:
     if not filename:
-        raise ListingDesignUploadRefusedError("the upload needs a filename")
+        raise RefusedError("the upload needs a filename")
     if filename != Path(filename).name:
-        raise ListingDesignUploadRefusedError(f"{filename!r} is not a plain filename")
+        raise RefusedError(f"{filename!r} is not a plain filename")
     stem = Path(filename).stem
     # `Path(".png").stem` is ".png".
     if not stem or stem.startswith("."):
-        raise ListingDesignUploadRefusedError(f"{filename!r} has no name to save it under")
+        raise RefusedError(f"{filename!r} has no name to save it under")
 
     try:
         with Image.open(BytesIO(payload)) as probe:
             kind = probe.format
             probe.verify()
     except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise ListingDesignUploadRefusedError("that file is not a readable image") from exc
+        raise RefusedError("that file is not a readable image") from exc
     if kind != "PNG":
-        raise ListingDesignUploadRefusedError(
+        raise RefusedError(
             f"designs must be PNG files, and {filename} is a {kind or 'different'} image"
         )
 

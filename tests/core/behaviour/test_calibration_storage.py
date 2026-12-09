@@ -14,16 +14,14 @@ from typing import Any
 import pytest
 from PIL import Image
 
+from etsy_listings.core.errors import ConflictError, RefusedError, StaleError
 from etsy_listings.core.render.config import AnyTemplate, dump_template_config, load_template_config
 from etsy_listings.core.workspace import PathEscapesWorkspaceError, Workspace
 from etsy_listings.core.workspace.calibration import (
     AutomaticMask,
     Calibration,
-    CalibrationChangedError,
-    CalibrationRequestReusedError,
     CalibrationStore,
     MaskEdit,
-    MaskEditRefusedError,
     MaskPhotoMismatchError,
     MaskUnavailableError,
     Reset,
@@ -179,9 +177,9 @@ def test_duplicate_save_returns_exact_response_and_conflicts_cannot_overwrite(
     assert _save(store, before, "same") == result
     after = _save(store, result, "new", _photo_warp(before))
     # An old revision is stale; the last request ID with other content is a reuse.
-    with pytest.raises(CalibrationChangedError):
+    with pytest.raises(StaleError):
         _save(store, before, "same")
-    with pytest.raises(CalibrationRequestReusedError):
+    with pytest.raises(ConflictError):
         _save(store, before, "new")
     assert store.read("example") == after
 
@@ -194,7 +192,7 @@ def test_mask_edits_no_mask_could_take_are_refused_and_write_nothing(
         operations=[Stroke(type="stroke", mode="mask", diameter_px=8, points=[(64, 16)])]
     )
     for edits in ([outside], [STROKE, STROKE]):
-        with pytest.raises(MaskEditRefusedError):
+        with pytest.raises(RefusedError):
             _save(store, saved, "refused", None, *edits)
     assert store.read("example") == saved
 
@@ -372,7 +370,7 @@ def test_concurrent_saves_share_one_template_lock_and_one_revision_wins(
             return _save(
                 CalibrationStore(store.workspace), before, f"save-{opacity}", config
             ).revision
-        except CalibrationChangedError:
+        except StaleError:
             return "conflict"
 
     with ThreadPoolExecutor(max_workers=2) as executor:
@@ -416,7 +414,7 @@ def test_template_alias_saves_share_canonical_directory_lock(store: CalibrationS
         started.set()
         try:
             store.save("alias", config, expected_revision=before.revision, request_id="alias-save")
-        except CalibrationChangedError:
+        except StaleError:
             return "conflict"
         else:
             return "saved"

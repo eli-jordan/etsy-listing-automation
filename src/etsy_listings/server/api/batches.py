@@ -15,16 +15,14 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 
-from etsy_listings.core.ai.proposals import ProposalStore
 from etsy_listings.core.application import batch_staging, batch_workflow
 from etsy_listings.core.application.ai.batch_queue import BatchQueue
-from etsy_listings.core.application.ai.registry import AiRunRegistry
 from etsy_listings.core.application.batch_workflow import RecentBatch
 from etsy_listings.core.batches import (
     Batch,
     BatchRecords,
     BatchRow,
-    StagingRefusedError,
+    BatchStore,
     StagingSession,
     Upload,
     review,
@@ -35,6 +33,7 @@ from etsy_listings.core.config.errors import ConfigLoadError
 from etsy_listings.core.config.settings import SettingsProblem
 from etsy_listings.core.workspace.facts import WorkspaceFacts
 from etsy_listings.server.api import app_state
+from etsy_listings.server.api.refusal_status import StagingRefusal
 from etsy_listings.server.api.schemas import (
     BatchDetail,
     BatchIndexEntry,
@@ -44,8 +43,8 @@ from etsy_listings.server.api.schemas import (
     ReviewedRequest,
     StagingDetail,
     StagingPatch,
-    StagingRefusal,
     WorkflowStep,
+    from_object,
 )
 from etsy_listings.server.api.thumbnails import thumbnail_response
 
@@ -53,33 +52,29 @@ router = APIRouter(tags=["batches"])
 
 
 def _queue(request: Request) -> BatchQueue:
-    queue: BatchQueue = request.app.state.ai.queue
-    return queue
+    return app_state.services(request).ai.queue
 
 
 def _staging_detail(request: Request, session: StagingSession) -> StagingDetail:
     workspace = app_state.workspace(request)
     reviewed = review(workspace, session)
     batch = (
-        app_state.batch_store(request).load(session.batch) if session.batch is not None else None
+        app_state.services(request).batch_store.load(session.batch)
+        if session.batch is not None
+        else None
     )
-    return StagingDetail(
-        batch=session.batch,
+    return from_object(
+        StagingDetail,
+        session,
         batch_label=batch.label if batch is not None else None,
         ai_blocked=_queue(request).blocked(),
-        id=session.id,
-        listing_template=session.listing_template,
-        label=session.label,
-        template_saved_at=session.template_saved_at,
-        expires_at=session.expires_at,
         rows=reviewed.rows,
-        ignored=session.ignored,
     )
 
 
 def _steps(request: Request, row: BatchRow) -> list[WorkflowStep]:
     if row.ai == "running":
-        registry: AiRunRegistry = request.app.state.ai.registry
+        registry = app_state.services(request).ai.registry
         run = registry.latest(row.name)
         if run is not None and run.origin == "batch" and not run.finished:
             return run.steps
@@ -94,7 +89,7 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
     positions = {slot: place for place, slot in enumerate(queue.order(), start=1)}
     workspace = app_state.workspace(request)
     facts = WorkspaceFacts.gather(workspace)
-    proposals: ProposalStore = request.app.state.proposal_store
+    proposals = app_state.services(request).proposal_store
     rows = []
     for row in batch.rows:
         proposal, stale = batch_workflow.row_proposal(workspace, proposals, row, facts=facts)
@@ -112,11 +107,9 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
                 }
             )
         )
-    return BatchDetail(
-        id=batch.id,
-        label=batch.label,
-        listing_template=batch.listing_template,
-        created_at=batch.created_at,
+    return from_object(
+        BatchDetail,
+        batch,
         rows=rows,
         concurrency=concurrency,
         status=standing(batch.rows).status,
@@ -125,7 +118,7 @@ def _batch_detail(request: Request, batch: Batch) -> BatchDetail:
 
 
 def _pending_add(request: Request, batch_id: str) -> str | None:
-    pending = app_state.staging_store(request).adding_to(batch_id)
+    pending = app_state.services(request).staging_store.adding_to(batch_id)
     return pending.id if pending is not None else None
 
 
@@ -142,7 +135,7 @@ def create_staging(
     """Stage one ZIP or loose PNGs (spec, *Accepted input*)."""
     with _refusals():
         session = batch_staging.stage_upload(
-            app_state.staging_store(request), listing_template, _uploads(files)
+            app_state.services(request).staging_store, listing_template, _uploads(files)
         )
     return _staging_detail(request, session)
 
@@ -162,7 +155,9 @@ def add_to_batch(
     while the batch has an unfinished add, which ``pending_add`` names."""
     with _refusals():
         session = batch_staging.stage_batch_upload(
-            BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+            BatchRecords(
+                app_state.services(request).staging_store, app_state.services(request).batch_store
+            ),
             batch_id,
             _uploads(files),
         )
@@ -177,9 +172,6 @@ def _uploads(files: list[UploadFile] | None) -> list[Upload]:
 def _refusals() -> Iterator[None]:
     try:
         yield
-    except StagingRefusedError as exc:
-        refusal = StagingRefusal(message=exc.message, remedy=exc.remedy)
-        raise HTTPException(status_code=422, detail=refusal.model_dump()) from exc
     except ConfigLoadError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -188,7 +180,7 @@ def _refusals() -> Iterator[None]:
 def get_staging(request: Request, session_id: str) -> StagingDetail:
     """A reload reattaches here (spec, *Frozen staging*)."""
     session = batch_staging.read_staging(
-        app_state.workspace(request), app_state.staging_store(request), session_id
+        app_state.workspace(request), app_state.services(request).staging_store, session_id
     )
     return _staging_detail(request, session)
 
@@ -199,7 +191,7 @@ def patch_staging(request: Request, session_id: str, body: StagingPatch) -> Stag
     session's expiry to seven days from now. An add's label is refused."""
     session = batch_staging.edit_staging(
         app_state.workspace(request),
-        app_state.staging_store(request),
+        app_state.services(request).staging_store,
         session_id,
         batch_staging.StagingEdit(label=body.label, names=body.names, remove=body.remove),
     )
@@ -211,7 +203,7 @@ def cancel_staging(request: Request, session_id: str) -> Response:
     """Cancel staging: the uploads go at once. The seller's own files
     were never touched."""
     batch_staging.cancel_staging(
-        app_state.workspace(request), app_state.staging_store(request), session_id
+        app_state.workspace(request), app_state.services(request).staging_store, session_id
     )
     return Response(status_code=204)
 
@@ -219,7 +211,7 @@ def cancel_staging(request: Request, session_id: str) -> Response:
 @router.get("/api/staging/{session_id}/rows/{row}/thumbnail")
 def staging_row_thumbnail(request: Request, session_id: str, row: str) -> Response:
     path = batch_staging.staged_upload(
-        app_state.workspace(request), app_state.staging_store(request), session_id, row
+        app_state.workspace(request), app_state.services(request).staging_store, session_id, row
     )
     return thumbnail_response(path)
 
@@ -235,7 +227,9 @@ def confirm_staging(request: Request, session_id: str) -> BatchDetail:
     second one."""
     batch = batch_workflow.confirm_batch(
         app_state.workspace(request),
-        BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+        BatchRecords(
+            app_state.services(request).staging_store, app_state.services(request).batch_store
+        ),
         session_id,
         queue=_queue(request),
     )
@@ -245,7 +239,7 @@ def confirm_staging(request: Request, session_id: str) -> BatchDetail:
 @router.get("/api/batches/{batch_id}", response_model=BatchDetail)
 def get_batch(request: Request, batch_id: str) -> BatchDetail:
     batch = batch_workflow.read_batch(
-        app_state.workspace(request), app_state.batch_store(request), batch_id
+        app_state.workspace(request), app_state.services(request).batch_store, batch_id
     )
     return _batch_detail(request, batch)
 
@@ -269,7 +263,12 @@ def retry_batch_row(request: Request, batch_id: str, row: str) -> BatchDetail:
 
 
 def _records(request: Request) -> BatchRecords:
-    return BatchRecords(app_state.staging_store(request), app_state.batch_store(request))
+    services = app_state.services(request)
+    return BatchRecords(services.staging_store, services.batch_store)
+
+
+def _batch_store(request: Request) -> BatchStore:
+    return app_state.services(request).batch_store
 
 
 _BATCH_ACTIONS: dict[str, tuple[Callable[..., Batch], Callable[[Request], object], str]] = {
@@ -280,13 +279,13 @@ _BATCH_ACTIONS: dict[str, tuple[Callable[..., Batch], Callable[[Request], object
     ),
     "cancel": (
         batch_workflow.cancel_batch,
-        app_state.batch_store,
+        _batch_store,
         "**Cancel batch** (spec, *Cancellation and deletion*): queued rows are stopped and "
         "running ones asked to stop. Everything written stays.",
     ),
     "resume": (
         batch_workflow.resume_batch,
-        app_state.batch_store,
+        _batch_store,
         "**Resume**: stopped and cancelled rows join the queue again.",
     ),
 }
@@ -319,8 +318,8 @@ def list_batches(request: Request) -> list[BatchIndexEntry]:
         _index_entry(entry)
         for entry in batch_workflow.recent_batches(
             app_state.workspace(request),
-            app_state.staging_store(request),
-            app_state.batch_store(request),
+            app_state.services(request).staging_store,
+            app_state.services(request).batch_store,
             now=datetime.now(UTC),
         )
     ]
@@ -338,7 +337,7 @@ def rename_batch(request: Request, batch_id: str, body: BatchPatch) -> BatchDeta
     link to it -- stays. A blank label keeps the one it had, as staging's
     does."""
     batch = batch_workflow.rename_batch(
-        app_state.workspace(request), app_state.batch_store(request), batch_id, body.label
+        app_state.workspace(request), app_state.services(request).batch_store, batch_id, body.label
     )
     return _batch_detail(request, batch)
 
@@ -349,7 +348,9 @@ def delete_batch(request: Request, batch_id: str) -> Response:
     and running work is cancelled first, then only the record goes."""
     batch_workflow.delete_batch(
         app_state.workspace(request),
-        BatchRecords(app_state.staging_store(request), app_state.batch_store(request)),
+        BatchRecords(
+            app_state.services(request).staging_store, app_state.services(request).batch_store
+        ),
         batch_id,
         queue=_queue(request),
     )
@@ -367,7 +368,7 @@ def set_reviewed(request: Request, batch_id: str, row: str, body: ReviewedReques
     """Mark reviewed / Mark needs review."""
     batch = batch_workflow.mark_reviewed(
         app_state.workspace(request),
-        app_state.batch_store(request),
+        app_state.services(request).batch_store,
         batch_id,
         row,
         reviewed=body.reviewed,
@@ -381,7 +382,7 @@ def batch_row_thumbnail(request: Request, batch_id: str, row: str) -> Response:
     summary shows the upload it was made from, kept beside the batch for
     Retry."""
     path = batch_workflow.batch_row_upload(
-        app_state.workspace(request), app_state.batch_store(request), batch_id, row
+        app_state.workspace(request), app_state.services(request).batch_store, batch_id, row
     )
     return thumbnail_response(path)
 
@@ -391,7 +392,7 @@ def listing_batch(request: Request, name: str) -> ListingBatch | None:
     """The batch that made ``name``, for the editor's row above the head
     (UI doc §8), or ``null``."""
     found = batch_workflow.listing_batch(
-        app_state.workspace(request), app_state.batch_store(request), name
+        app_state.workspace(request), app_state.services(request).batch_store, name
     )
     if found is None:
         return None

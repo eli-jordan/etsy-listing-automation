@@ -50,7 +50,7 @@ def position_listing(workspace: Workspace, pose: Pose) -> None:
 def save(client: TestClient, positions: dict[str, object]):
     revision = client.get(SETTINGS).json()["revision"]
     return client.patch(
-        SETTINGS, json={"revision": revision, "changes": {"template_positions": positions}}
+        SETTINGS, json={"template_positions": positions}, headers={"If-Match": revision}
     )
 
 
@@ -119,7 +119,7 @@ def test_a_stale_revision_conflicts_and_writes_nothing(
     workspace.settings_file().write_bytes(b"batch_ai:\n  concurrency: 2\n")
 
     conflict = client.patch(
-        SETTINGS, json={"revision": revision, "changes": {"template_positions": DEFAULTS}}
+        SETTINGS, json={"template_positions": DEFAULTS}, headers={"If-Match": revision}
     )
 
     assert conflict.status_code == 412

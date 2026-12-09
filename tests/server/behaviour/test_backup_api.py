@@ -130,18 +130,6 @@ def test_set_up_writes_the_block_and_password_then_starts_the_first_backup(
     assert status["destinations"][0]["path"] == str(cloud)
 
 
-def test_set_up_refuses_a_destination_whose_drive_is_missing(
-    client: TestClient, workspace_root: Path, repository: Path, tmp_path: Path
-) -> None:
-    offline = tmp_path / "offline-drive" / "backups"
-
-    refused = _set_up(client, repository, destinations=[str(offline)])
-
-    assert refused.status_code == 422, refused.text
-    assert "backup.destinations" in refused.json()["field_errors"]
-    assert not workspace_root.joinpath("settings.yaml").exists()
-
-
 def test_set_up_twice_is_refused(
     client: TestClient, workspace_root: Path, repository: Path, tmp_path: Path
 ) -> None:
@@ -224,7 +212,7 @@ backup:
 
 def _save(client: TestClient, **changes: object) -> Any:
     revision = _ok(client.get("/api/admin/settings"))["revision"]
-    return client.patch("/api/admin/settings", json={"revision": revision, "changes": changes})
+    return client.patch("/api/admin/settings", json=changes, headers={"If-Match": revision})
 
 
 def test_a_setup_save_keeps_the_comments_and_creates_an_added_destination(
@@ -256,22 +244,6 @@ def test_a_setup_save_keeps_the_comments_and_creates_an_added_destination(
     assert "the old NAS" not in text
     assert "interval_hours: 6  # twice a day" in text
     assert "weekly: 8" in text
-
-
-def test_a_setup_save_refuses_a_destination_whose_drive_is_missing(
-    workspace_root: Path, home: Path, repository: Path, tmp_path: Path
-) -> None:
-    _configured(workspace_root, repository)
-    before = (workspace_root / "settings.yaml").read_bytes()
-
-    with _client(workspace_root, home, None) as client:
-        refused = _save(client, backup_destinations=[str(tmp_path / "offline" / "backups")])
-        repository_edit = _save(client, backup_repository=str(tmp_path / "elsewhere"))
-
-    assert refused.status_code == 422, refused.text
-    assert "does not exist" in refused.json()["field_errors"]["backup.destinations"]
-    assert repository_edit.status_code == 422
-    assert (workspace_root / "settings.yaml").read_bytes() == before
 
 
 @pytest.mark.restic

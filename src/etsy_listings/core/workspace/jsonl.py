@@ -1,5 +1,5 @@
-"""Append-only JSON Lines files: an order's log and a receipt's conversation. Callers hold the
-record's lock around both calls, so a read never sees an append in progress."""
+"""Append-only JSON Lines files: an order's log, a receipt's conversation and the backup history.
+Callers hold the record's lock around both calls, so a read never sees an append in progress."""
 
 from __future__ import annotations
 

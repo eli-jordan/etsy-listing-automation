@@ -77,35 +77,6 @@
         "title": "ActionDone",
         "type": "object"
       },
-      "AgentReadingBody": {
-        "properties": {
-          "message_id": {
-            "title": "Message Id",
-            "type": "string"
-          },
-          "note": {
-            "default": "",
-            "title": "Note",
-            "type": "string"
-          },
-          "reading": {
-            "enum": [
-              "happy",
-              "unhappy",
-              "question",
-              "unclear"
-            ],
-            "title": "Reading",
-            "type": "string"
-          }
-        },
-        "required": [
-          "message_id",
-          "reading"
-        ],
-        "title": "AgentReadingBody",
-        "type": "object"
-      },
       "AgentThread": {
         "additionalProperties": false,
         "description": "The owner's one T3 thread, which every design run of its is sent into.",
@@ -517,35 +488,6 @@
         "title": "AiRunDetail",
         "type": "object"
       },
-      "AiRunRefusal": {
-        "description": "A ``409`` from ``POST /api/ai/runs``: exactly one of the two is set.\n``active_run`` names the run to reattach to; ``reason`` says which\nreadiness rule failed.",
-        "properties": {
-          "active_run": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Active Run"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reason"
-          }
-        },
-        "title": "AiRunRefusal",
-        "type": "object"
-      },
       "AiRunSummary": {
         "properties": {
           "created_at": {
@@ -755,6 +697,12 @@
             "title": "Created At",
             "type": "string"
           },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -854,6 +802,12 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -7287,6 +7241,32 @@
         "title": "GarmentProfileSummary",
         "type": "object"
       },
+      "GroupCounts": {
+        "properties": {
+          "add": {
+            "default": 0,
+            "title": "Add",
+            "type": "integer"
+          },
+          "edit": {
+            "default": 0,
+            "title": "Edit",
+            "type": "integer"
+          },
+          "remove": {
+            "default": 0,
+            "title": "Remove",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "add",
+          "edit",
+          "remove"
+        ],
+        "title": "GroupCounts",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -8218,6 +8198,18 @@
             ],
             "title": "Fingerprint"
           },
+          "group": {
+            "description": "Which list the review shows this listing under.",
+            "enum": [
+              "add",
+              "change",
+              "remove",
+              "attention"
+            ],
+            "readOnly": true,
+            "title": "Group",
+            "type": "string"
+          },
           "plan": {
             "anyOf": [
               {
@@ -8247,6 +8239,15 @@
               "type": "string"
             },
             "title": "Previews Rendered",
+            "type": "array"
+          },
+          "previews_waiting": {
+            "description": "``template|colour`` of each scene the shown plan re-renders with no preview yet.",
+            "items": {
+              "type": "string"
+            },
+            "readOnly": true,
+            "title": "Previews Waiting",
             "type": "array"
           },
           "reviewed_plan": {
@@ -8288,6 +8289,12 @@
             "default": false,
             "title": "Stale",
             "type": "boolean"
+          },
+          "status": {
+            "description": "The listing's row status: its failure, its stage progress, or why nothing runs.",
+            "readOnly": true,
+            "title": "Status",
+            "type": "string"
           }
         },
         "required": [
@@ -8299,7 +8306,10 @@
           "stale",
           "checking_stage",
           "stage_runtime",
-          "previews_rendered"
+          "previews_rendered",
+          "group",
+          "status",
+          "previews_waiting"
         ],
         "title": "ListingRunView",
         "type": "object"
@@ -8309,6 +8319,23 @@
           "colour_count": {
             "title": "Colour Count",
             "type": "integer"
+          },
+          "deploy": {
+            "anyOf": [
+              {
+                "enum": [
+                  "add",
+                  "edit",
+                  "remove"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What deploying every listing would do to this one on Etsy; ``None`` for nothing.",
+            "title": "Deploy"
           },
           "design": {
             "anyOf": [
@@ -11590,6 +11617,12 @@
             "title": "Created At",
             "type": "string"
           },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -11684,6 +11717,12 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run is in a terminal phase and will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
           },
           "id": {
             "title": "Id",
@@ -12137,6 +12176,27 @@
           "text"
         ],
         "title": "PreviewBody",
+        "type": "object"
+      },
+      "PreviewCounts": {
+        "properties": {
+          "ready": {
+            "default": 0,
+            "title": "Ready",
+            "type": "integer"
+          },
+          "required": {
+            "default": 0,
+            "description": "Scenes the reviewed plans re-render that had no preview when planned.",
+            "title": "Required",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "required",
+          "ready"
+        ],
+        "title": "PreviewCounts",
         "type": "object"
       },
       "PriceChangeDTO": {
@@ -13711,14 +13771,19 @@
         "type": "object"
       },
       "RunConflict": {
-        "description": "The run already holding one of the listings: reattach to it with\n``GET /api/runs/{active_run}`` rather than retrying.",
+        "description": "A ``409`` from starting a run: ``active_run`` already holds what it\nasked for, so the client reattaches to it rather than retrying.",
         "properties": {
           "active_run": {
             "title": "Active Run",
             "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
           }
         },
         "required": [
+          "detail",
           "active_run"
         ],
         "title": "RunConflict",
@@ -13823,6 +13888,73 @@
           "text"
         ],
         "title": "RunLogLine",
+        "type": "object"
+      },
+      "RunOverview": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/GroupCounts"
+          },
+          "finished": {
+            "default": false,
+            "description": "The run will send no more events.",
+            "title": "Finished",
+            "type": "boolean"
+          },
+          "going_live": {
+            "default": [],
+            "description": "Reviewed listings an apply that publishes would make live.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Going Live",
+            "type": "array"
+          },
+          "previews": {
+            "$ref": "#/components/schemas/PreviewCounts"
+          },
+          "result": {
+            "$ref": "#/components/schemas/RunResult"
+          },
+          "stage": {
+            "default": "planning",
+            "enum": [
+              "planning",
+              "applying",
+              "applied",
+              "review"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "stages": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/StageOverview"
+            },
+            "title": "Stages",
+            "type": "array"
+          },
+          "work": {
+            "$ref": "#/components/schemas/Work"
+          },
+          "work_publishing": {
+            "$ref": "#/components/schemas/Work",
+            "description": "``work`` for an apply that also publishes the listings going live."
+          }
+        },
+        "required": [
+          "stage",
+          "finished",
+          "counts",
+          "previews",
+          "stages",
+          "result",
+          "work",
+          "work_publishing",
+          "going_live"
+        ],
+        "title": "RunOverview",
         "type": "object"
       },
       "RunRecord": {
@@ -13936,6 +14068,45 @@
         "title": "RunRecord",
         "type": "object"
       },
+      "RunResult": {
+        "properties": {
+          "blocked": {
+            "default": 0,
+            "title": "Blocked",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "partial": {
+            "default": false,
+            "description": "A finished apply that changed some listings and failed or went stale on others.",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "stale": {
+            "default": 0,
+            "title": "Stale",
+            "type": "integer"
+          },
+          "succeeded": {
+            "default": 0,
+            "title": "Succeeded",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "succeeded",
+          "failed",
+          "stale",
+          "blocked",
+          "partial"
+        ],
+        "title": "RunResult",
+        "type": "object"
+      },
       "RunView": {
         "properties": {
           "apply_started": {
@@ -13983,6 +14154,10 @@
             },
             "title": "Listings",
             "type": "object"
+          },
+          "overview": {
+            "$ref": "#/components/schemas/RunOverview",
+            "description": "What the page reads off the rest of the view, refolded with every event."
           },
           "phase": {
             "anyOf": [
@@ -14058,7 +14233,8 @@
           "reviewed_listing_order",
           "listings",
           "current_listing",
-          "current_stage"
+          "current_stage",
+          "overview"
         ],
         "title": "RunView",
         "type": "object"
@@ -14434,6 +14610,36 @@
           "max_spend"
         ],
         "title": "SamplesPage",
+        "type": "object"
+      },
+      "SaveRefusal": {
+        "description": "Why a document save wrote nothing: ``stale`` (412: the file changed since the page\nread it, so reload) or ``invalid`` (422: ``field_errors`` maps each refused dotted key\nto its reason).",
+        "properties": {
+          "field_errors": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Field Errors",
+            "type": "object"
+          },
+          "kind": {
+            "enum": [
+              "stale",
+              "invalid"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "message"
+        ],
+        "title": "SaveRefusal",
         "type": "object"
       },
       "SceneCheckResponse": {
@@ -14950,36 +15156,6 @@
         "title": "SeoWarningEntry",
         "type": "object"
       },
-      "SettingsSaveRefusal": {
-        "properties": {
-          "field_errors": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Field Errors",
-            "type": "object"
-          },
-          "kind": {
-            "description": "``stale`` (412): settings.yaml changed since the page read it, so\nreload; ``invalid`` (422): ``field_errors`` say what to change.",
-            "enum": [
-              "stale",
-              "invalid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "message"
-        ],
-        "title": "SettingsSaveRefusal",
-        "type": "object"
-      },
       "ShadeConfig": {
         "additionalProperties": false,
         "description": "Blends the base mockup photo's own greyscale lighting over the printed\ndesign. On by default: almost every mockup needs it.",
@@ -15146,53 +15322,6 @@
           "printify"
         ],
         "title": "ShopLookups",
-        "type": "object"
-      },
-      "ShopPatchRequest": {
-        "properties": {
-          "changes": {
-            "$ref": "#/components/schemas/ShopChanges"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "changes"
-        ],
-        "title": "ShopPatchRequest",
-        "type": "object"
-      },
-      "ShopSaveRefusal": {
-        "description": "A 412 (``stale``: reload, then edit again) or a 422 (``invalid``:\neach refused dotted shop.yaml key to its reason). Nothing was written.",
-        "properties": {
-          "field_errors": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "title": "Field Errors",
-            "type": "object"
-          },
-          "kind": {
-            "enum": [
-              "stale",
-              "invalid"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          }
-        },
-        "required": [
-          "kind",
-          "message"
-        ],
-        "title": "ShopSaveRefusal",
         "type": "object"
       },
       "ShopSettingsResponse": {
@@ -15774,6 +15903,67 @@
         "title": "Stage",
         "type": "object"
       },
+      "StageOverview": {
+        "description": "One stage across the reviewed listings.",
+        "properties": {
+          "attention_listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first listing this stage failed or went stale for, while none is running.",
+            "title": "Attention Listing"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "running_listing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Listing"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "total": {
+            "description": "Reviewed listings this stage will run for.",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "stage",
+          "total",
+          "completed",
+          "state",
+          "running_listing",
+          "attention_listing"
+        ],
+        "title": "StageOverview",
+        "type": "object"
+      },
       "StagingDetail": {
         "properties": {
           "ai_blocked": {
@@ -15897,10 +16087,10 @@
         "type": "object"
       },
       "StagingRefusal": {
-        "description": "A ``422``'s ``detail`` for an upload refused before staging.",
+        "description": "A ``422`` for an upload refused before staging: ``detail`` says what was\nwrong, ``remedy`` what to do about it.",
         "properties": {
-          "message": {
-            "title": "Message",
+          "detail": {
+            "title": "Detail",
             "type": "string"
           },
           "remedy": {
@@ -15909,7 +16099,7 @@
           }
         },
         "required": [
-          "message",
+          "detail",
           "remedy"
         ],
         "title": "StagingRefusal",
@@ -16932,6 +17122,28 @@
         "title": "WantedAttachment",
         "type": "object"
       },
+      "Work": {
+        "properties": {
+          "listings": {
+            "default": 0,
+            "description": "Reviewed listings an apply would change.",
+            "title": "Listings",
+            "type": "integer"
+          },
+          "nothing_to_do": {
+            "default": false,
+            "description": "A finished review that planned no change and no failure.",
+            "title": "Nothing To Do",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "listings",
+          "nothing_to_do"
+        ],
+        "title": "Work",
+        "type": "object"
+      },
       "WorkOutcomeDTO": {
         "additionalProperties": false,
         "properties": {
@@ -17283,23 +17495,6 @@
         "title": "WorkspaceSettingsChanges",
         "type": "object"
       },
-      "WorkspaceSettingsPatch": {
-        "properties": {
-          "changes": {
-            "$ref": "#/components/schemas/WorkspaceSettingsChanges"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "string"
-          }
-        },
-        "required": [
-          "revision",
-          "changes"
-        ],
-        "title": "WorkspaceSettingsPatch",
-        "type": "object"
-      },
       "WorkspaceSettingsResponse": {
         "properties": {
           "backup": {
@@ -17542,13 +17737,24 @@
         ]
       },
       "patch": {
-        "description": "Save ``changes`` against ``revision``. Coverage jobs the save queues\nrun after the response.",
+        "description": "Merge the fields sent into settings.yaml against the ``If-Match`` revision (``absent``\nwhile there is no file). Coverage jobs the save queues run after the response.",
         "operationId": "edit_settings_api_admin_settings_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/WorkspaceSettingsPatch"
+                "$ref": "#/components/schemas/WorkspaceSettingsChanges"
               }
             }
           },
@@ -17569,17 +17775,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "settings.yaml changed since `revision`"
+            "description": "The file changed since the `If-Match` revision"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
@@ -17730,11 +17936,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SettingsSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "An edit it refuses"
           }
         },
         "summary": "Template Positions Impact",
@@ -17764,12 +17970,24 @@
         ]
       },
       "patch": {
+        "description": "Merge the fields sent into shop.yaml against the ``If-Match`` revision.",
         "operationId": "edit_shop_api_admin_shop_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ShopPatchRequest"
+                "$ref": "#/components/schemas/ShopChanges"
               }
             }
           },
@@ -17790,21 +18008,21 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Precondition Failed"
+            "description": "The file changed since the `If-Match` revision"
           },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ShopSaveRefusal"
+                  "$ref": "#/components/schemas/SaveRefusal"
                 }
               }
             },
-            "description": "Unprocessable Entity"
+            "description": "An edit it refuses"
           }
         },
         "summary": "Edit Shop",
@@ -17946,7 +18164,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AiRunRefusal"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunConflict"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Refusal"
+                    }
+                  ],
+                  "title": "Response 409 Create Ai Run Api Ai Runs Post"
                 }
               }
             },
@@ -20890,69 +21116,6 @@
           }
         },
         "summary": "Preview Follow Up Message",
-        "tags": [
-          "follow-ups"
-        ]
-      }
-    },
-    "/api/follow-ups/{receipt}/agent-reading": {
-      "post": {
-        "description": "A T3 Code turn's reading of a reply, as ``etsy-listings design reading`` records it at\n``/api/orders/{receipt}/messages/{message}/reading``; kept for one release (ADR-0070).",
-        "operationId": "agent_reading_api_follow_ups__receipt__agent_reading_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "receipt",
-            "required": true,
-            "schema": {
-              "title": "Receipt",
-              "type": "integer"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AgentReadingBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderPage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "The app doesn't follow up that order"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Refusal"
-                }
-              }
-            },
-            "description": "Refused, with the reason"
-          }
-        },
-        "summary": "Agent Reading",
         "tags": [
           "follow-ups"
         ]

@@ -7,10 +7,6 @@ from pathlib import Path
 
 from etsy_listings.core.application.refusals import (
     AddLabelRefusedError,
-    BatchMissingError,
-    ListingTemplateMissingError,
-    StagedRowMissingError,
-    StagingMissingError,
 )
 from etsy_listings.core.batches import (
     BatchRecords,
@@ -21,6 +17,7 @@ from etsy_listings.core.batches import (
     stage_pngs,
     upload_path,
 )
+from etsy_listings.core.errors import MissingError
 from etsy_listings.core.workspace.workspace import Workspace
 
 
@@ -33,7 +30,7 @@ def stage_upload(
 ) -> StagingSession:
     """The template's write lock is never held while the upload streams in."""
     if not staging.workspace.listing_template_file(listing_template).is_file():
-        raise ListingTemplateMissingError(listing_template)
+        raise MissingError(f"no listing template {listing_template!r}")
     return stage_pngs(staging, listing_template, uploads, now=now)
 
 
@@ -49,14 +46,14 @@ def stage_batch_upload(
     try:
         return stage_into_batch(records.staging, records.batches, batch_id, uploads, now=now)
     except KeyError as exc:
-        raise BatchMissingError(batch_id) from exc
+        raise MissingError(f"no batch {batch_id!r}") from exc
 
 
 def read_staging(workspace: Workspace, staging: StagingStore, session_id: str) -> StagingSession:
     workspace.staging_dir(session_id)  # refuses an id that is not a path segment
     session = staging.load(session_id)
     if session is None:
-        raise StagingMissingError(session_id)
+        raise MissingError(f"no staging session {session_id!r}")
     return session
 
 
@@ -90,7 +87,7 @@ def edit_staging(
             for row in edit.remove:
                 session = session.removed(row, now=now)
         except KeyError as exc:
-            raise StagedRowMissingError(exc.args[0]) from exc
+            raise MissingError(f"no staged row {exc.args[0]!r}") from exc
         staging.save(session)
     return session
 
@@ -106,4 +103,4 @@ def staged_upload(workspace: Workspace, staging: StagingStore, session_id: str, 
     try:
         return upload_path(workspace, session, row)
     except KeyError as exc:
-        raise StagedRowMissingError(row) from exc
+        raise MissingError(f"no staged row {row!r}") from exc

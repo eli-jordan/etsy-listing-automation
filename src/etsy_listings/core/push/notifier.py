@@ -7,12 +7,11 @@ its own, what changed on the desktop and what changed while the server was down 
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, time
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from etsy_listings.core.application.backup_overview import BackupOverview
 from etsy_listings.core.config.notifications import NotificationsSettings
@@ -21,7 +20,7 @@ from etsy_listings.core.push.devices import Device, DeviceStore
 from etsy_listings.core.push.needs import Need, Reason, kind_of, needs_you
 from etsy_listings.core.push.sender import Push, PushSender, deliver
 from etsy_listings.core.push.wording import alert_push, needs_you_push, rollup, summary
-from etsy_listings.core.workspace.atomic import read_bytes_retrying, write_json_atomic
+from etsy_listings.core.workspace.atomic import read_model, write_model
 from etsy_listings.core.workspace.workspace import Workspace
 
 _log = logging.getLogger(__name__)
@@ -106,18 +105,10 @@ class Notifier:
             _log.info("pushed %d notification(s) to %d device(s)", len(pushes), len(devices))
 
     def _read(self) -> NotifiedState | None:
-        try:
-            raw = read_bytes_retrying(self._file)
-        except FileNotFoundError:
-            return None
-        try:
-            return NotifiedState.model_validate(json.loads(raw))
-        except (ValueError, ValidationError):
-            _log.warning("%s is unreadable; the next check starts afresh", self._file)
-            return None
+        return read_model(self._file, NotifiedState, None, warn="the next check starts afresh")
 
     def _write(self, state: NotifiedState) -> None:
-        write_json_atomic(self._file, state.model_dump(mode="json"))
+        write_model(self._file, state)
 
 
 def _pushes(

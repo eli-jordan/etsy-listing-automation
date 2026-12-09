@@ -12,18 +12,11 @@ from etsy_listings.core.application.backup_provisioning import (
     Source,
     provision,
 )
-from etsy_listings.core.application.backup_repository import BackupOffError, has_repository
+from etsy_listings.core.application.backup_repository import backup_off, has_repository
 from etsy_listings.core.backup.binary import ResticBinaries
 from etsy_listings.core.backup.repository import OpenRepository
 from etsy_listings.core.errors import ConflictError
 from etsy_listings.core.workspace.workspace import Workspace
-
-
-class RepositoryPresentError(ConflictError):
-    def __init__(self, repository: Path) -> None:
-        super().__init__(
-            f"{repository} already holds the backup repository; there is nothing to replace."
-        )
 
 
 @dataclass(frozen=True)
@@ -74,8 +67,11 @@ def _replace(
 
 
 def _refuse_unless_missing(workspace: Workspace) -> None:
-    settings = workspace_settings.read_settings(workspace).settings.backup
+    settings = workspace_settings.read_settings(workspace).model.backup
     if settings is None:
-        raise BackupOffError(workspace.settings_file())
+        raise backup_off(workspace.settings_file())
     if has_repository(settings.repository):
-        raise RepositoryPresentError(settings.repository)
+        raise ConflictError(
+            f"{settings.repository} already holds the backup repository; there is nothing to "
+            "replace."
+        )

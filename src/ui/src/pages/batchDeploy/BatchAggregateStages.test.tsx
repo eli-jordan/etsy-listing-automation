@@ -1,101 +1,62 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { PlanDTO, StagePlanDTO } from "../../types";
-import { stagePlan } from "../../test/helpers";
+import type { StageOverview } from "../../types";
 import { BatchAggregateStages } from "./BatchAggregateStages";
-import type { BatchListingState } from "./batchDeployState";
 
-function stage(stageName: StagePlanDTO["stage"], willRun = false): StagePlanDTO {
-  return stagePlan(stageName, { will_run: willRun }) as StagePlanDTO;
-}
-
-function plan(listing: string, stages: StagePlanDTO[]): PlanDTO {
-  return { listing, is_live: true, etsy_listing_id: 1, publishable: false, stage_plans: stages };
-}
-
-function listingState(
-  listing: string,
-  listingPlan: PlanDTO,
-  stageRuntime: BatchListingState["stageRuntime"],
-): BatchListingState {
+function stage(overrides: Partial<StageOverview> & Pick<StageOverview, "stage">): StageOverview {
   return {
-    listing,
-    reviewedPlan: listingPlan,
-    plan: listingPlan,
-    fingerprint: "fingerprint",
-    planFailure: null,
-    failureMessage: null,
-    stale: false,
-    checkingStage: null,
-    stageRuntime,
+    total: 1,
+    completed: 0,
+    state: "queued",
+    running_listing: null,
+    attention_listing: null,
+    ...overrides,
   };
 }
 
+function show(stages: StageOverview[]) {
+  const onOpenListing = vi.fn();
+  render(<BatchAggregateStages stages={stages} onOpenListing={onOpenListing} />);
+  return onOpenListing;
+}
+
 describe("BatchAggregateStages", () => {
-  it("shows authoritative progress and lets the current listing open its drawer", () => {
-    const renderPlan = plan("alpha", [stage("render", true), stage("publish")]);
-    const publishPlan = plan("bravo", [stage("render", true), stage("publish", true)]);
-    const onOpenListing = vi.fn();
-    render(
-      <BatchAggregateStages
-        plans={[renderPlan, publishPlan]}
-        listings={[
-          listingState("alpha", renderPlan, {
-            render: { kind: "applied", startedAt: 1, finishedAt: 2 },
-          }),
-          listingState("bravo", publishPlan, {
-            publish: { kind: "applying", log: "updating", startedAt: 3 },
-          }),
-        ]}
-        onOpenListing={onOpenListing}
-      />,
-    );
+  it("shows each stage's label and progress in the server's order", () => {
+    show([
+      stage({ stage: "render", total: 2, completed: 1 }),
+      stage({ stage: "publish", total: 1, state: "running", running_listing: "bravo" }),
+    ]);
 
     expect(screen.getByText("Render mockups")).toBeInTheDocument();
     expect(screen.getByText("1/2")).toBeInTheDocument();
+    expect(screen.getByText("2 listings will run")).toBeInTheDocument();
     expect(screen.getByText("Publish to Etsy")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /running · bravo/i })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /running · bravo/i }));
-
-    expect(onOpenListing).toHaveBeenCalledWith("bravo");
   });
 
-  it("keeps a stage with no runnable plans visible as up to date", () => {
-    render(
-      <BatchAggregateStages
-        plans={[plan("clean", [stage("render")])]}
-        listings={[listingState("clean", plan("clean", [stage("render")]), {})]}
-        onOpenListing={vi.fn()}
-      />,
-    );
+  it.each([
+    ["running", { state: "running", running_listing: "bravo" }, /running · bravo/i, "bravo"],
+    ["failed", { state: "failed", attention_listing: "alpha" }, /attention · alpha/i, "alpha"],
+  ] as const)("lets a %s stage open its listing's drawer", (_label, facts, name, listing) => {
+    const onOpenListing = show([stage({ stage: "render", ...facts })]);
 
-    expect(screen.getByText("0/0")).toBeInTheDocument();
-    expect(screen.getByText("No listings will run")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name }));
+
+    expect(onOpenListing).toHaveBeenCalledWith(listing);
   });
 
-  it("links a failed stage tile to the affected listing", () => {
-    const renderPlan = plan("alpha", [stage("render", true)]);
-    const onOpenListing = vi.fn();
-    render(
-      <BatchAggregateStages
-        plans={[renderPlan]}
-        listings={[
-          listingState("alpha", renderPlan, {
-            render: {
-              kind: "failed",
-              message: "render failed",
-              startedAt: 1,
-              finishedAt: 2,
-            },
-          }),
-        ]}
-        onOpenListing={onOpenListing}
-      />,
-    );
+  it.each([
+    [{ total: 0 }, "0/0", "No listings will run"],
+    [{ total: 2, completed: 2, state: "done" }, "2/2", "All listings done"],
+  ] as const)("says why a stage has nothing left to run", (facts, count, why) => {
+    show([stage({ stage: "render", ...facts })]);
 
-    fireEvent.click(screen.getByRole("button", { name: /attention · alpha/i }));
+    expect(screen.getByText(count)).toBeInTheDocument();
+    expect(screen.getByText(why)).toBeInTheDocument();
+  });
 
-    expect(onOpenListing).toHaveBeenCalledWith("alpha");
+  it("says so when the plan returned no stages", () => {
+    show([]);
+
+    expect(screen.getByText("No stages were returned by the plan.")).toBeInTheDocument();
   });
 });

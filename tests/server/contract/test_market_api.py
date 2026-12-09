@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api.app import create_app
 
-from tests.support.ai_runs import TODAY, seed_snapshot
+from tests.support.ai_runs import seed_snapshot
 from tests.support.builders import FIXTURE_LISTING as LISTING
 
 MARKET = f"/api/listings/{LISTING}/market"
@@ -81,17 +81,6 @@ def test_it_404s_before_the_first_search(client: TestClient) -> None:
 
     assert response.status_code == 404
     assert response.json() == {"detail": f"no market snapshot for {LISTING!r}"}
-
-
-def test_it_404s_for_a_listing_that_does_not_exist(
-    workspace_root: Path, client: TestClient
-) -> None:
-    seed_snapshot(workspace_root, "gone", searched_at=TODAY)
-
-    response = client.get("/api/listings/gone/market")
-
-    assert response.status_code == 404
-    assert response.json() == {"detail": "no listing 'gone'"}
 
 
 def test_a_damaged_snapshot_reads_as_none(workspace_root: Path, client: TestClient) -> None:

@@ -10,11 +10,10 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from etsy_listings.core.config.template_labels import TemplateLabelRefusedError
+from etsy_listings.core.errors import RefusedError, StaleError
 from etsy_listings.core.render.config import AnyTemplate
 from etsy_listings.core.workspace import Workspace
 from etsy_listings.core.workspace.calibration import (
-    CalibrationChangedError,
     CalibrationStore,
 )
 from etsy_listings.core.workspace.template_state import TemplateConfigUnreadableError
@@ -138,7 +137,7 @@ def test_a_template_with_no_labels_saves_no_key(workspace_root: Path) -> None:
 def test_a_refused_label_names_the_rule_and_writes_nothing(workspace_root: Path) -> None:
     store, path = a_store(workspace_root)
 
-    with pytest.raises(TemplateLabelRefusedError, match="Use one colon with text on both sides"):
+    with pytest.raises(RefusedError, match="Use one colon with text on both sides"):
         save_labels(store, "a:b:c")
 
     assert path.read_text(encoding="utf-8") == SOURCE
@@ -150,7 +149,7 @@ def test_a_stale_save_answers_as_stale_before_its_labels_are_read(workspace_root
     store, _ = a_store(workspace_root)
     config = store.read("example").config
 
-    with pytest.raises(CalibrationChangedError):
+    with pytest.raises(StaleError):
         store.save(
             "example", with_labels(config, "a:b:c"), expected_revision="old", request_id="stale"
         )

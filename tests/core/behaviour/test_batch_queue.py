@@ -235,14 +235,14 @@ def test_admin_limit_changes_apply_to_the_next_dispatch_without_stopping_active_
     batch = q.confirm(*_designs("night-hike-club", "cedar-trail", "lake-loop"))
     app = create_app(q.workspace)
     # Use the same coordinator queue the server normally wakes after a save.
-    app.state.ai = SimpleNamespace(queue=q.queue)
+    app.state.services.ai = SimpleNamespace(queue=q.queue)
     client = TestClient(app)
     q.queue.start()
     q.idle()
     assert q.states(batch) == ["running", "queued", "queued"]
     revision = client.get("/api/admin/settings").json()["revision"]
     raised = client.patch(
-        "/api/admin/settings", json={"revision": revision, "changes": {"concurrency": 2}}
+        "/api/admin/settings", json={"concurrency": 2}, headers={"If-Match": revision}
     )
     assert raised.status_code == 200
     q.idle()
@@ -250,7 +250,8 @@ def test_admin_limit_changes_apply_to_the_next_dispatch_without_stopping_active_
     active = q.batch_runs()
     lowered = client.patch(
         "/api/admin/settings",
-        json={"revision": raised.json()["revision"], "changes": {"concurrency": 1}},
+        json={"concurrency": 1},
+        headers={"If-Match": raised.json()["revision"]},
     )
     assert lowered.status_code == 200
     q.idle()

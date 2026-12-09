@@ -7,14 +7,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Final
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict
 
 from etsy_listings.core.config.listing_validation import SampleFacts
 from etsy_listings.core.config.media import SampleChoice
 from etsy_listings.core.imaging.cutout import printable
 from etsy_listings.core.orders.model import Version
 from etsy_listings.core.workspace import layout
-from etsy_listings.core.workspace.atomic import read_bytes_retrying
+from etsy_listings.core.workspace.atomic import read_model
 from etsy_listings.core.workspace.workspace import Workspace
 
 PROOFS_DIR: Final = "proofs"
@@ -41,12 +41,8 @@ def sample_number(identifier: str) -> int:
 
 def list_samples(workspace: Workspace, listing: str) -> list[Sample]:
     """The listing's samples in the order they were added; an unreadable one is skipped."""
-    found: list[Sample] = []
-    for path in workspace.listing_samples_dir(listing).glob(f"s*/{layout.SAMPLE_FILE}"):
-        try:
-            found.append(Sample.model_validate_json(read_bytes_retrying(path)))
-        except (OSError, ValidationError):
-            continue
+    paths = workspace.listing_samples_dir(listing).glob(f"s*/{layout.SAMPLE_FILE}")
+    found = [sample for path in paths if (sample := read_model(path, Sample, None)) is not None]
     return sorted(found, key=lambda sample: sample_number(sample.id))
 
 

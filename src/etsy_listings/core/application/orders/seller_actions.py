@@ -18,16 +18,6 @@ from etsy_listings.core.orders.runs import RunRecord
 from etsy_listings.core.orders.store import OrderStore
 
 
-class MockupLockedError(ConflictError):
-    def __init__(self, order: CustomPart) -> None:
-        super().__init__(f"order {order.receipt}'s mockup is locked while it is {order.status}")
-
-
-class UnknownTemplateError(RefusedError):
-    def __init__(self, template: str) -> None:
-        super().__init__(f"mockup template {template!r} does not exist in this workspace")
-
-
 def set_mockup(
     store: OrderStore, receipt: int, mockup: OrderMockup | None, *, at: datetime
 ) -> CustomPart:
@@ -35,11 +25,13 @@ def set_mockup(
     ``proof_mockup`` again (*Reset to listing*). A silent ``changed`` event lets the order's
     other open pages reload without a timeline entry for every nudge."""
     if mockup is not None and mockup.template not in store.workspace.template_names():
-        raise UnknownTemplateError(mockup.template)
+        raise RefusedError(f"mockup template {mockup.template!r} does not exist in this workspace")
 
     def change(order: CustomPart) -> CustomPart:
         if transitions.locks_mockup(order):
-            raise MockupLockedError(order)
+            raise ConflictError(
+                f"order {order.receipt}'s mockup is locked while it is {order.status}"
+            )
         return order.model_copy(update={"mockup": mockup})
 
     with store.lock(receipt):

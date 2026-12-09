@@ -1,106 +1,75 @@
 import { describe, expect, it } from "vitest";
-import type { BatchResult } from "./batchDeployPresentation";
+import type { RunResult } from "../../types";
 import {
   batchFooterMessage,
-  batchStage,
   resultHeadline,
   resultNeedsAttention,
   resultTone,
   type FooterFacts,
 } from "./batchDeployView";
 
-function result(overrides: Partial<BatchResult> = {}): BatchResult {
-  return {
-    terminal: true,
-    succeeded: [],
-    clean: [],
-    failed: [],
-    stale: [],
-    blocked: [],
-    attention: [],
-    pending: [],
-    partial: false,
-    ...overrides,
-  };
+function result(overrides: Partial<RunResult> = {}): RunResult {
+  return { succeeded: 0, failed: 0, stale: 0, blocked: 0, partial: false, ...overrides };
 }
 
-describe("batchStage", () => {
-  it("names each stage from the page's flags", () => {
-    const flags = { planning: false, applying: false, terminalApply: false };
-    expect(batchStage({ ...flags, planning: true })).toBe("planning");
-    expect(batchStage({ ...flags, applying: true })).toBe("applying");
-    expect(batchStage({ ...flags, terminalApply: true })).toBe("applied");
-    expect(batchStage(flags)).toBe("review");
+describe("the batch result callout", () => {
+  it.each<[string, Partial<RunResult>, ReturnType<typeof resultTone>, string, boolean]>([
+    [
+      "partial",
+      { partial: true, succeeded: 1, failed: 1 },
+      "drift",
+      "Batch partially applied.",
+      true,
+    ],
+    ["stale and failed", { stale: 1, failed: 1 }, "blocked", "Some listings became stale.", true],
+    ["failed", { failed: 1 }, "blocked", "Batch apply failed.", true],
+    ["clean", { succeeded: 1 }, "ok", "All planned work finished.", false],
+  ])("reads a %s result", (_label, counts, tone, headline, attention) => {
+    const shown = result(counts);
+    expect([resultTone(shown), resultHeadline(shown), resultNeedsAttention(shown)]).toEqual([
+      tone,
+      headline,
+      attention,
+    ]);
   });
 });
 
-describe("batch result callout", () => {
-  it("calls a partial apply drift, ahead of failures", () => {
-    const partial = result({ partial: true, succeeded: ["a"], failed: ["b"] });
-    expect(resultTone(partial)).toBe("drift");
-    expect(resultHeadline(partial)).toBe("Batch partially applied.");
-    expect(resultNeedsAttention(partial)).toBe(true);
-  });
+const REVIEW: FooterFacts = {
+  stage: "review",
+  result: result(),
+  canApply: false,
+  previewsReady: true,
+  readyPreviews: 0,
+  requiredPreviews: 0,
+  nothingToDo: false,
+};
 
-  it("names stale before failed, both blocked", () => {
-    const both = result({ stale: ["a"], failed: ["b"] });
-    expect(resultTone(both)).toBe("blocked");
-    expect(resultHeadline(both)).toBe("Some listings became stale.");
-    expect(resultHeadline(result({ failed: ["b"] }))).toBe("Batch apply failed.");
-    expect(resultTone(result({ failed: ["b"] }))).toBe("blocked");
-  });
-
-  it("is ok and quiet when everything finished", () => {
-    const clean = result({ succeeded: ["a"] });
-    expect(resultTone(clean)).toBe("ok");
-    expect(resultHeadline(clean)).toBe("All planned work finished.");
-    expect(resultNeedsAttention(clean)).toBe(false);
-  });
-});
-
-describe("batchFooterMessage", () => {
-  const facts: FooterFacts = {
-    stage: "review",
-    result: result(),
-    canApply: false,
-    previewsReady: true,
-    readyPreviews: 0,
-    requiredPreviews: 0,
-    nothingToDo: false,
-  };
-
-  it("describes an apply in flight", () => {
-    expect(batchFooterMessage({ ...facts, stage: "applying" })).toBe(
+describe("the footer's sentence", () => {
+  it.each<[string, Partial<FooterFacts>, string]>([
+    [
+      "an apply in flight",
+      { stage: "applying" },
       "Apply runs exactly this plan, one listing at a time.",
-    );
-  });
-
-  it("points at the remaining work after an apply that needs attention", () => {
-    expect(
-      batchFooterMessage({ ...facts, stage: "applied", result: result({ failed: ["a"] }) }),
-    ).toBe("Review the affected listings, then plan again for the remaining work.");
-    expect(batchFooterMessage({ ...facts, stage: "applied" })).toBe("All planned work finished.");
-  });
-
-  it("counts previews still rendering before an apply", () => {
-    expect(batchFooterMessage({ ...facts, canApply: true })).toBe(
+    ],
+    [
+      "an apply that needs attention",
+      { stage: "applied", result: result({ failed: 1 }) },
+      "Review the affected listings, then plan again for the remaining work.",
+    ],
+    ["a clean apply", { stage: "applied" }, "All planned work finished."],
+    [
+      "a review ready to apply",
+      { canApply: true },
       "Apply runs exactly this plan, one listing at a time.",
-    );
-    expect(
-      batchFooterMessage({
-        ...facts,
-        canApply: true,
-        previewsReady: false,
-        readyPreviews: 1,
-        requiredPreviews: 3,
-      }),
-    ).toBe("Preview images before applying (1 of 3)…");
-  });
-
-  it("says why apply is unavailable otherwise", () => {
-    expect(batchFooterMessage({ ...facts, nothingToDo: true })).toBe(
-      "No remote changes were found.",
-    );
-    expect(batchFooterMessage(facts)).toBe("Apply unlocks once the reviewed previews are ready.");
+    ],
+    [
+      "a review still rendering previews",
+      { canApply: true, previewsReady: false, readyPreviews: 1, requiredPreviews: 3 },
+      "Preview images before applying (1 of 3)…",
+    ],
+    ["a review with nothing to do", { nothingToDo: true }, "No remote changes were found."],
+    ["a review that cannot apply yet", {}, "Apply unlocks once the reviewed previews are ready."],
+  ])("for %s", (_label, facts, sentence) => {
+    expect(batchFooterMessage({ ...REVIEW, ...facts })).toBe(sentence);
   });
 });

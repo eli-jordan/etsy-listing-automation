@@ -44,9 +44,9 @@ def test_invalid_settings_disable_readiness_and_refuse_run_without_starting(
     assert ready.json()["ready"] is False
     refused = client.post("/api/ai/runs", json={"listing": "take-a-hike", "draft_brief": True})
     assert refused.status_code == 409
-    assert refused.json()["reason"] == ready.json()["reason"]
-    assert key in refused.json()["reason"]
-    assert "settings.yaml" in refused.json()["reason"]
+    assert refused.json()["detail"] == ready.json()["reason"]
+    assert key in refused.json()["detail"]
+    assert "settings.yaml" in refused.json()["detail"]
     assert client.get("/api/ai/runs?listing=take-a-hike").status_code == 404
     assert provider.calls == []
     assert workspace.settings_file().read_bytes() == source
@@ -71,7 +71,7 @@ def test_invalid_settings_keep_staging_and_explain_batch_readiness(configured) -
     a_listing_template(workspace)
     source = b"ai:\n  step_limit_minutes: 99\n"
     workspace.settings_file().write_bytes(source)
-    blocked = client.app.state.ai.queue.blocked()
+    blocked = client.app.state.services.ai.queue.blocked()
     assert blocked is not None
     assert "settings.yaml" in blocked.message
     assert "ai.step_limit_minutes" in blocked.message

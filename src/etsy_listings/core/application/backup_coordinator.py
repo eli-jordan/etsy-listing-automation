@@ -61,19 +61,9 @@ CHECK_EVERY = 300.0
 backup starts at most five minutes after it falls due."""
 
 
-class BackupBusyError(ConflictError):
-    def __init__(self, running: RunningBackup) -> None:
-        super().__init__(f"A {running.operation} is already running; try again when it ends.")
-
-
 class RestoreBusyError(ConflictError):
     def __init__(self) -> None:
         super().__init__("A restore is already running; stop it or wait for it to end.")
-
-
-class RepositoryMissingError(ConflictError):
-    def __init__(self, repository: Path) -> None:
-        super().__init__(f"Backup repository not found at {repository}.")
 
 
 def _utc_now() -> datetime:
@@ -174,7 +164,7 @@ class BackupCoordinator:
     def run_now(self) -> None:
         settings = backup_settings(self._workspace)
         if self._refresh(settings).missing:
-            raise RepositoryMissingError(settings.repository)
+            raise ConflictError(f"Backup repository not found at {settings.repository}.")
         self._start_backup()
 
     def set_up(self, answers: BackupSetUp, *, expected_revision: str) -> Connected | None:
@@ -246,7 +236,9 @@ class BackupCoordinator:
         if self._stopping.is_set():
             raise ConflictError("The app is shutting down.")
         if self._running is not None:
-            raise BackupBusyError(self._running)
+            raise ConflictError(
+                f"A {self._running.operation} is already running; try again when it ends."
+            )
         self._running = RunningBackup(
             operation=operation,
             started_at=self._env.now(),

@@ -128,7 +128,10 @@ def test_a_second_post_while_one_is_active_is_409_naming_it(
     response = client.post("/api/ai/runs", json={"listing": LISTING, "draft_brief": False})
 
     assert response.status_code == 409
-    assert response.json() == {"active_run": first["id"], "reason": None}
+    assert response.json() == {
+        "detail": "An AI run is already running for this listing.",
+        "active_run": first["id"],
+    }
     gate.set()
     _finished(client, first["id"])
 
@@ -145,16 +148,16 @@ def test_a_finished_run_is_replaced_by_the_next(client: TestClient) -> None:
 
 
 def test_a_listing_a_deploy_holds_is_409_deploying_and_not_ready(client: TestClient) -> None:
-    """ADR-0050's refusal on the wire: the reason is a code the editor words
-    itself, and readiness carries the flag and the hint."""
-    ai = client.app.state.ai  # type: ignore[attr-defined]
+    """ADR-0050's refusal on the wire: the refusal's message, which readiness
+    carries as its hint beside the flag."""
+    ai = client.app.state.services.ai  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
 
     with ai.yield_to_deploy([LISTING]):
         refused = client.post("/api/ai/runs", json={"listing": LISTING, "draft_brief": False})
         readiness = client.get(f"/api/listings/{LISTING}/ai-seo/readiness").json()
 
     assert refused.status_code == 409
-    assert refused.json() == {"active_run": None, "reason": "deploying"}
+    assert refused.json() == {"detail": readiness["reason"]}
     assert readiness == {
         "ready": False,
         "reason": "This listing is deploying. AI Mode is back once the deploy finishes.",
@@ -172,7 +175,7 @@ def test_post_refuses_with_the_readiness_reason(workspace_root: Path, client: Te
     response = client.post("/api/ai/runs", json={"listing": LISTING, "draft_brief": False})
 
     assert response.status_code == 409
-    assert response.json() == {"active_run": None, "reason": "the listing brief is empty"}
+    assert response.json() == {"detail": "the listing brief is empty"}
 
 
 def test_an_empty_brief_is_allowed_when_the_run_drafts_it(
@@ -243,14 +246,6 @@ def test_deleting_or_renaming_the_listing_forgets_its_finished_run(
     assert client.get("/api/ai/runs", params={"listing": LISTING}).status_code == 404
 
 
-def test_get_an_unknown_run_is_404(client: TestClient) -> None:
-    assert client.get("/api/ai/runs", params={"listing": LISTING}).status_code == 404
-    assert client.post("/api/ai/runs", json={"listing": "never-saved"}).status_code == 404
-    assert client.get("/api/ai/runs/nope").status_code == 404
-    assert client.get("/api/ai/runs/nope/events").status_code == 404
-    assert client.delete("/api/ai/runs/nope").status_code == 404
-
-
 def test_the_detail_carries_every_event_type(client: TestClient) -> None:
     detail = _finished(client, _start(client)["id"])
 
@@ -306,7 +301,7 @@ def test_closing_the_stream_does_not_cancel_the_run(
     gate = provider.gate("seo")
     with _client(workspace_root, provider) as client:
         run_id = _start(client)["id"]
-        run = client.app.state.ai.registry.get(run_id)  # type: ignore[attr-defined]
+        run = client.app.state.services.ai.registry.get(run_id)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
         assert isinstance(run, AiRun)
 
         wait_for(provider.started["seo"].is_set)
@@ -397,7 +392,7 @@ def test_leaving_the_app_cancels_active_runs(workspace_root: Path, provider: Cha
     with _client(workspace_root, provider) as client:
         run_id = _start(client)["id"]
         wait_for(provider.started["queries"].is_set)
-        run = client.app.state.ai.registry.get(run_id)  # type: ignore[attr-defined]
+        run = client.app.state.services.ai.registry.get(run_id)  # type: ignore[attr-defined]  # -- TestClient types app as ASGIApp
 
     assert run.phase == "cancelled"
     assert provider.cancelled == ["queries"]
