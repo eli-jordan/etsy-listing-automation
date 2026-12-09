@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { designThumbnailUrl, listDesigns, uploadDesign } from "../../api/calibrator";
-import { listingDesignThumbnailUrl, listListingDesigns } from "../../api/listings";
-import type { DesignSummary, ListingDesignSummary } from "../../types";
+import { useRef, useState } from "react";
+import { designThumbnailUrl, uploadDesign } from "../../api/calibrator";
+import { listingDesignThumbnailUrl } from "../../api/listings";
+import { designLibraryQuery, NO_DESIGNS, testDesignsQuery } from "../../api/queries";
+import { queryClient, useData } from "../../shell/query";
+import type { DesignSummary } from "../../types";
 import { type PreviewDesign, samePreview } from "./previewDesign";
 
 interface Props {
@@ -10,22 +12,14 @@ interface Props {
 }
 
 const RECENT_DESIGNS_OFFERED = 4;
+const NO_TESTS: DesignSummary[] = [];
 
 export function DesignSelect({ preview, onPreview }: Props) {
-  const [tests, setTests] = useState<DesignSummary[]>([]);
+  const tests = useData(testDesignsQuery).data ?? NO_TESTS;
   const input = useRef<HTMLInputElement>(null);
-  const [designs, setDesigns] = useState<ListingDesignSummary[]>([]);
+  const designs = useData(designLibraryQuery).data ?? NO_DESIGNS;
   const [picking, setPicking] = useState(false);
   const [status, setStatus] = useState("");
-
-  useEffect(() => {
-    listDesigns()
-      .then(setTests)
-      .catch(() => setTests([]));
-    listListingDesigns()
-      .then(setDesigns)
-      .catch(() => setDesigns([]));
-  }, []);
 
   const label =
     preview.kind === "test"
@@ -42,7 +36,7 @@ export function DesignSelect({ preview, onPreview }: Props) {
     setStatus("uploading…");
     uploadDesign(file)
       .then((added) => {
-        setTests((current) =>
+        queryClient.setQueryData(testDesignsQuery.queryKey, (current = NO_TESTS) =>
           current.some((d) => d.id === added.id) ? current : [...current, added],
         );
         setStatus("");

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { listTemplates } from "./api/calibrator";
+import { templatesQuery } from "./api/queries";
 import { EditableName } from "./components/EditableName";
 import { useTemplateRename, type TemplateRename } from "./hooks/useTemplateRename";
 import type { Preparation, Runtime } from "./api/preparation";
@@ -17,7 +17,6 @@ import { MarigoldEditor } from "./editors/MarigoldEditor";
 import { MultipleEditor } from "./editors/MultipleEditor";
 import { SingleEditor } from "./editors/SingleEditor";
 import { usePreparationQueue } from "./hooks/usePreparationQueue";
-import { type Resource, useResource } from "./hooks/useResource";
 import { useTemplateReadiness } from "./hooks/useTemplateReadiness";
 import {
   useTemplateSession,
@@ -27,6 +26,7 @@ import {
 } from "./hooks/useTemplateSession";
 import { SavedAgo } from "./pages/editor/SavedAgo";
 import { useIsPhone } from "./phone/usePhone";
+import { queryClient, useData } from "./shell/query";
 import type {
   PhotoSpace,
   Renderer,
@@ -45,7 +45,13 @@ type CatalogState = "loading" | "ready" | "error";
 
 const NO_TEMPLATES: TemplateSummary[] = [];
 
-function catalogStateOf({ data, error }: Resource<TemplateSummary[]>): CatalogState {
+function catalogStateOf({
+  data,
+  error,
+}: {
+  data: TemplateSummary[] | undefined;
+  error: Error | null;
+}): CatalogState {
   if (error) return "error";
   return data ? "ready" : "loading";
 }
@@ -325,38 +331,32 @@ function TemplateEditor({
 export function CalibratorPage() {
   const preparationJobs = usePreparationQueue();
   const rendererCache = useRef<Record<string, Partial<Record<Renderer["type"], Renderer>>>>({});
-  const [templateName, setTemplateName] = useState<string | null>(null);
+  const [chosen, setTemplateName] = useState<string | null>(null);
   const [design, setDesign] = useState("bundled-grid");
   const isPhone = useIsPhone();
   const [sheetOpen, setSheetOpen] = useState(false);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
-  const loadTemplates = useCallback(
-    () =>
-      listTemplates().then((loaded) => {
-        setTemplateName((current) => current ?? loaded[0]?.name ?? null);
-        return loaded;
-      }),
-    [],
-  );
-  const catalog = useResource(loadTemplates);
+  const catalog = useData(templatesQuery);
   const templates = catalog.data ?? NO_TEMPLATES;
-  const refreshTemplates = catalog.reload;
+  // The first template until the seller picks one.
+  const templateName = chosen ?? templates[0]?.name ?? null;
+  const { refetch: refreshTemplates } = catalog;
   const catalogState = catalogStateOf(catalog);
 
   const session = useTemplateSession(templateName, { onCatalogChanged: refreshTemplates });
   const { config, preparation, preparing, save, update: setConfig, reloadPreparation } = session;
   const rename = useTemplateRename(templateName, session.flush, (newName) => {
-    catalog.setData((current = NO_TEMPLATES) =>
+    queryClient.setQueryData(templatesQuery.queryKey, (current = NO_TEMPLATES) =>
       current.map((t) => (t.name === templateName ? { ...t, name: newName } : t)),
     );
     setTemplateName(newName);
-    refreshTemplates();
+    void refreshTemplates();
   });
 
   const mapState = preparation?.maps.state;
   useEffect(() => {
-    if (mapState) refreshTemplates();
+    if (mapState) void refreshTemplates();
   }, [mapState, refreshTemplates]);
 
   const switchRenderer = (type: Renderer["type"]) => {

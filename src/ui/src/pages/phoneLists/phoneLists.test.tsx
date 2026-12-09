@@ -7,7 +7,6 @@ import * as runsApi from "../../api/runs";
 import { EditableName } from "../../components/EditableName";
 import { DashboardPage } from "../DashboardPage";
 import { ListingsPage } from "../ListingsPage";
-import { resetLoadedListingsForTests } from "../loadedListings";
 import { must } from "../../test/helpers";
 import { orderRow } from "../../test/orders";
 import { listingSummary } from "../../test/listings";
@@ -68,7 +67,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
-  resetLoadedListingsForTests();
 });
 
 describe("rowActions", () => {

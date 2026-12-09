@@ -1,7 +1,6 @@
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { useState } from "react";
 import { syncOrders, type OrderList } from "../../api/orders";
-import { announceOrdersChanged } from "./useOrderList";
 import "./orders.css";
 
 /** **Sync orders**: takes in new receipts and cancellations from Etsy now. */
@@ -19,10 +18,7 @@ export function SyncButton({
     setSyncing(true);
     setError("");
     syncOrders()
-      .then((list) => {
-        onSynced(list);
-        announceOrdersChanged(); // the nav's count of orders that need the seller too
-      })
+      .then(onSynced) // the shared list, so the nav's count of orders that need the seller too
       .catch((failure: unknown) =>
         setError(failure instanceof Error ? failure.message : "The orders were not synced."),
       )

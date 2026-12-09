@@ -1,12 +1,13 @@
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useResource } from "../../../hooks/useResource";
 import {
   type CustomListing,
   listProofModels,
   modelInfo,
   type ProofModel,
 } from "../../../api/customListings";
+import { errorMessage } from "../../../errors";
+import { useData } from "../../../shell/query";
 
 /** interactions, *Outputs*: at least one proof, and four is the most. */
 export const MAX_PROOFS = 4;
@@ -103,6 +104,9 @@ export function ProofsPerOrder({
 const NO_MODELS: ProofModel[] = [];
 
 function useProofModels(): { models: ProofModel[]; failed: string | null } {
-  const { data: models = NO_MODELS, error } = useResource(listProofModels);
-  return { models, failed: error || null };
+  const { data: models = NO_MODELS, error } = useData({
+    queryKey: ["proof-models"],
+    queryFn: listProofModels,
+  });
+  return { models, failed: error ? errorMessage(error) : null };
 }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { createEtsySection, listCommonCopy, listEtsySections } from "../../api/listings";
+import { createEtsySection, listCommonCopy } from "../../api/listings";
+import { etsySectionsQuery } from "../../api/queries";
+import { queryClient, useData } from "../../shell/query";
 import type { CommonCopySummary, EtsySectionSummary, ListingDetail } from "../../types";
 import { AiChoiceDrawer } from "./aiSeo/AiChoiceDrawer";
 import { CommonCopyPicker } from "./CommonCopyPicker";
@@ -35,18 +37,23 @@ type Props = {
     }
 );
 
+const NO_SECTIONS: EtsySectionSummary[] = [];
+const NO_COPY: CommonCopySummary[] = [];
+
 export function DetailsTab(props: Props) {
   const { detail, onUpdate, onFlush } = props;
   const aiSeo = props.kind === "listing-template" ? null : props.aiSeo;
   const phone = useIsPhone();
   const [tagDraft, setTagDraft] = useState("");
-  const [sections, setSections] = useState<EtsySectionSummary[]>([]);
-  const [sectionsAvailable, setSectionsAvailable] = useState(false);
+  const shop = useData(etsySectionsQuery).data;
+  const sections = shop?.sections ?? NO_SECTIONS;
+  const sectionsAvailable = shop?.available ?? false;
   const [creatingSection, setCreatingSection] = useState(false);
   const [sectionDraft, setSectionDraft] = useState("");
   const [sectionCreating, setSectionCreating] = useState(false);
   const [sectionCreateError, setSectionCreateError] = useState<string | null>(null);
-  const [commonCopy, setCommonCopy] = useState<CommonCopySummary[]>([]);
+  const commonCopy =
+    useData({ queryKey: ["common-copy"], queryFn: () => listCommonCopy() }).data ?? NO_COPY;
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const previewButtonRef = useRef<HTMLButtonElement>(null);
@@ -62,17 +69,6 @@ export function DetailsTab(props: Props) {
   const title = detail.etsy.title;
   const description = detail.etsy.description;
   const descriptionIssues = detail.issues.filter((i) => i.where === DESCRIPTION_ISSUE_WHERE);
-
-  useEffect(() => {
-    listEtsySections().then((result) => {
-      setSectionsAvailable(result.available);
-      setSections(result.sections);
-    });
-  }, []);
-
-  useEffect(() => {
-    listCommonCopy().then(setCommonCopy);
-  }, []);
 
   useEffect(() => {
     if (!previewOpen) return;
@@ -135,7 +131,9 @@ export function DetailsTab(props: Props) {
     setSectionCreateError(null);
     try {
       const created = await createEtsySection(title);
-      setSections((current) => [...current, created]);
+      queryClient.setQueryData(etsySectionsQuery.queryKey, (current) =>
+        current ? { ...current, sections: [...current.sections, created] } : current,
+      );
       setCreatingSection(false);
       setSectionDraft("");
       onUpdate({ etsy: { section: created.title } });

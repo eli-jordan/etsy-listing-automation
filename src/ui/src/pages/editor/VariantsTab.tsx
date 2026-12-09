@@ -1,12 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { getTemplateSwatch, listTemplates } from "../../api/calibrator";
-import { listGarmentProfiles, listingDesignThumbnailUrl } from "../../api/listings";
+import { useMemo, useState } from "react";
+import { getTemplateSwatch } from "../../api/calibrator";
+import { listingDesignThumbnailUrl } from "../../api/listings";
+import {
+  designLibraryQuery,
+  garmentProfilesQuery,
+  NO_DESIGNS,
+  templatesQuery,
+} from "../../api/queries";
 import { usePreloadedPictures } from "../../hooks/usePreloadedPictures";
-import { useResource } from "../../hooks/useResource";
+import { keepWhile, useData } from "../../shell/query";
 import { type Artwork, refName, sceneSource, templatePicture } from "../../media";
 import type { DesignMap, GarmentProfileSummary, ListingDetail, TemplateSummary } from "../../types";
 import { ArtworkPicker } from "./ArtworkPicker";
-import { loadLibrary, NO_DESIGNS } from "./designLibrary";
 import {
   automatic,
   canHaveOwnDesign,
@@ -63,21 +68,20 @@ export function VariantsTab({
   artwork,
   perOrder,
 }: Props) {
-  const [profiles, setProfiles] = useState<GarmentProfileSummary[]>([]);
-  const [templates, setTemplates] = useState<TemplateSummary[]>([]);
-  const library = useResource(loadLibrary).data ?? NO_DESIGNS;
-  const [status, setStatus] = useState("");
+  const profilesRead = useData(garmentProfilesQuery);
+  const templatesRead = useData(templatesQuery);
+  const profiles = profilesRead.data ?? NO_PROFILES;
+  const templates = templatesRead.data ?? NO_TEMPLATES;
+  const library = useData(designLibraryQuery).data ?? NO_DESIGNS;
+  // An edit's own note replaces a failed load's.
+  const [edited, setStatus] = useState<string | null>(null);
+  const status =
+    edited ??
+    ((profilesRead.error && "failed to load garment profiles") ||
+      (templatesRead.error && "failed to load templates") ||
+      "");
   const [picking, setPicking] = useState<string | null>(null);
   const phone = useIsPhone();
-
-  useEffect(() => {
-    listGarmentProfiles()
-      .then(setProfiles)
-      .catch(() => setStatus("failed to load garment profiles"));
-    listTemplates()
-      .then(setTemplates)
-      .catch(() => setStatus("failed to load templates"));
-  }, []);
 
   const profile = profiles.find((p) => p.name === detail.garment_profile);
   const colourNames = useMemo(
@@ -104,16 +108,20 @@ export function VariantsTab({
       : colourNames.map((colour) => templatePicture(template, colour, scene)),
   );
 
-  const loadSwatches = useCallback(async () => {
-    const fetches = colourNames.map((colour) =>
-      getTemplateSwatch(template ?? "", colour)
-        .then((hex) => [colour, hex] as const)
-        .catch(() => null),
-    );
-    return Object.fromEntries((await Promise.all(fetches)).filter((r) => r !== null));
-  }, [template, colourNames]);
   const swatches =
-    useResource(template === null ? null : loadSwatches, { key: template }).data ?? NO_SWATCHES;
+    useData({
+      queryKey: ["swatches", template, colourNames],
+      queryFn: async () => {
+        const fetches = colourNames.map((colour) =>
+          getTemplateSwatch(template ?? "", colour)
+            .then((hex) => [colour, hex] as const)
+            .catch(() => null),
+        );
+        return Object.fromEntries((await Promise.all(fetches)).filter((r) => r !== null));
+      },
+      enabled: template !== null,
+      placeholderData: keepWhile(["swatches", template]),
+    }).data ?? NO_SWATCHES;
 
   /** Reports what else the edit took with it: a bulk switch can drop a reel
    * somebody spent a while building, on a different tab. */
@@ -434,3 +442,5 @@ function lostMediaStatus(lost: number): string {
 }
 
 const NO_SWATCHES: Record<string, string> = {};
+const NO_PROFILES: GarmentProfileSummary[] = [];
+const NO_TEMPLATES: TemplateSummary[] = [];

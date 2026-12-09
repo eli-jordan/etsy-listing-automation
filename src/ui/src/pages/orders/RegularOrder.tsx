@@ -1,30 +1,23 @@
 import { TShirtIcon } from "@phosphor-icons/react/dist/csr/TShirt";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { FollowUpRow } from "../../api/followUps";
 import type { OrderPage } from "../../api/orders";
 import { getListing, listingScenePreviewUrl } from "../../api/listings";
 import { mediaKind, pictureFor } from "../../media";
-import type { ListingDetail, MediaEntry, TemplateMediaEntry } from "../../types";
+import { useData } from "../../shell/query";
+import type { MediaEntry, TemplateMediaEntry } from "../../types";
 import { who } from "../followUps/followUpText";
 import { monthDay } from "./orderText";
 import { BUYER, BUYER_WRAP, CAPTION, FACTS, FIGURE, LINK } from "./ui";
 
 function useListingGallery(listing: string | null) {
-  const [resolved, setResolved] = useState<{ listing: string; detail: ListingDetail } | null>(null);
-  useEffect(() => {
-    if (!listing) return;
-    let active = true;
-    void getListing(listing)
-      .then((detail) => {
-        if (active) setResolved({ listing, detail });
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [listing]);
-  return resolved?.listing === listing ? resolved : null;
+  const detail = useData({
+    queryKey: ["order-listing", listing],
+    queryFn: () => getListing(listing ?? ""),
+    enabled: Boolean(listing),
+  }).data;
+  return listing && detail ? { listing, detail } : null;
 }
 
 function galleryImage(listing: string, version: string, entry: MediaEntry): string {

@@ -9,7 +9,7 @@ import { stageDesigns, StagingRefused } from "../api/batches";
 import type { Refused } from "./NewBatchPage";
 import { deleteListingTemplate, listListingTemplates } from "../api/listingTemplates";
 import { ConfirmDialog } from "../components/ConfirmDialog";
-import { useResource } from "../hooks/useResource";
+import { queryClient, useData } from "../shell/query";
 import { MutedClip } from "../components/MutedClip";
 import { TEMPLATE_DELETE_DETAILS, templateDeleteTitle } from "./listingTemplateDelete";
 import { mediaKind, mediaLabel, ownedTile, pictureFor } from "../media";
@@ -175,12 +175,10 @@ function TemplateCard({
 }
 
 export function ListingTemplatesPage() {
-  const catalog = useResource(listListingTemplates, {
-    failed: "Could not load listing templates",
-  });
+  const catalog = useData({ queryKey: ["listing-templates"], queryFn: listListingTemplates });
   const templates = catalog.data ?? null;
   const [actionError, setError] = useState("");
-  const error = actionError || catalog.error;
+  const error = actionError || (catalog.error ? "Could not load listing templates" : "");
   const [deleting, setDeleting] = useState<string | null>(null);
   const navigate = useNavigate();
 
@@ -189,7 +187,9 @@ export function ListingTemplatesPage() {
     deleteListingTemplate(name)
       .then(() => {
         setError("");
-        catalog.setData((rows = []) => rows.filter((row) => row.name !== name));
+        queryClient.setQueryData(["listing-templates"], (rows: ListingTemplateSummary[] = []) =>
+          rows.filter((row) => row.name !== name),
+        );
       })
       .catch(() => setError(`Could not delete ${name}`));
   }

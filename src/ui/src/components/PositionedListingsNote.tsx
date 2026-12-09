@@ -1,7 +1,6 @@
-import { useCallback } from "react";
 import { getPositionedListings } from "../api/calibrator";
-import { useResource } from "../hooks/useResource";
 import { useIsPhone } from "../phone/usePhone";
+import { keepWhile, useData } from "../shell/query";
 
 export function PositionedListingsNote({
   templateName,
@@ -11,11 +10,12 @@ export function PositionedListingsNote({
   savedAt: number | null;
 }) {
   const phone = useIsPhone();
-  const load = useCallback(
-    () => getPositionedListings(templateName).catch(() => []),
-    [templateName],
-  );
-  const listings = useResource(load, { key: templateName, version: savedAt }).data ?? [];
+  const listings =
+    useData({
+      queryKey: ["positioned-listings", templateName, savedAt],
+      queryFn: () => getPositionedListings(templateName).catch(() => []),
+      placeholderData: keepWhile(["positioned-listings", templateName]),
+    }).data ?? [];
 
   if (listings.length === 0) return null;
   const count = listings.length;

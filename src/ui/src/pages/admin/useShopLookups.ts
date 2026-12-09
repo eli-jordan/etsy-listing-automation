@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getShopLookups, type ShopLookups } from "../../api/shop";
-import { onRefresh } from "../../shell/refresh";
+import { onRefresh } from "../../shell/query";
 import { policyKey, type Creatable } from "./shopFields";
 
 export interface Found {

@@ -1,5 +1,5 @@
-import { listTemplates } from "../api/calibrator";
-import { useResource } from "../hooks/useResource";
+import { templatesQuery } from "../api/queries";
+import { useData } from "../shell/query";
 import type { TemplateSummary } from "../types";
 import { covered } from "./templateColours";
 
@@ -17,5 +17,5 @@ const NO_TEMPLATES: TemplateSummary[] = [];
 
 /** The mockup templates, for the colours each has a photo for; none until they load. */
 export function useTemplates(): TemplateSummary[] {
-  return useResource(listTemplates).data ?? NO_TEMPLATES;
+  return useData(templatesQuery).data ?? NO_TEMPLATES;
 }

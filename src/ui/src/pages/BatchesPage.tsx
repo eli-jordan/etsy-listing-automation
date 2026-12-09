@@ -6,7 +6,7 @@ import { addDesignsPath, created, destination, STATUS_LABELS } from "./batches/b
 import { BatchStatusTag, Failures } from "./batches/BatchStatusTag";
 import { useFabHiddenOnScroll } from "./phoneLists/fabScroll";
 import { StatusChips } from "./phoneLists/StatusChips";
-import { useResource } from "../hooks/useResource";
+import { useData } from "../shell/query";
 
 type Filter = "all" | BatchStatus;
 
@@ -240,11 +240,8 @@ function EmptyState() {
 }
 
 function useBatchIndex() {
-  const { data: entries = null, error } = useResource(listBatches, {
-    refresh: { page: true },
-    failed: "Batches could not be loaded.",
-  });
-  return { entries, error };
+  const index = useData({ queryKey: ["batches"], queryFn: listBatches, meta: { refresh: "page" } });
+  return { entries: index.data ?? null, error: index.error ? "Batches could not be loaded." : "" };
 }
 
 export function BatchesPage() {

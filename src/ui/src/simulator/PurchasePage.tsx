@@ -1,7 +1,8 @@
 // The fake checkout: one of the workspace's deployed listings, custom or stock, a variant, a
 // custom listing's own questions, and a note to the seller.
 import { useMemo, useState } from "react";
-import { useResource } from "../hooks/useResource";
+import { errorMessage } from "../errors";
+import { useData } from "../shell/query";
 import { getListings, purchase, type Listing, type Question } from "./api";
 import type { Say } from "./events";
 import { onLink } from "./navigation";
@@ -9,7 +10,9 @@ import { onLink } from "./navigation";
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export function PurchasePage({ say }: { say: Say }) {
-  const { data: listings, error: failed } = useResource(getListings);
+  const read = useData({ queryKey: ["sim-listings"], queryFn: getListings });
+  const listings = read.data;
+  const failed = read.error ? errorMessage(read.error) : "";
 
   return (
     <div className="sim-page">

@@ -1,7 +1,7 @@
 import { ArrowClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowClockwise";
 import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   batchRowThumbnailUrl,
@@ -14,19 +14,16 @@ import {
   type BatchDetail,
   type BatchRow,
 } from "../api/batches";
-import {
-  listEtsySections,
-  listingDesignThumbnailUrl,
-  listListings,
-  patchListing,
-} from "../api/listings";
+import { listingDesignThumbnailUrl, listListings, patchListing } from "../api/listings";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { StatusTag } from "../components/StatusTag";
-import type { EtsySectionSummary, ListingSummary } from "../types";
+import type { EtsySectionSummary, EtsySectionsResponse, ListingSummary } from "../types";
+
+import { etsySectionsQuery } from "../api/queries";
 import { clock, dayMonth } from "../dates";
 import { EditableName } from "../components/EditableName";
-import { useResource } from "../hooks/useResource";
+import { keepWhile, loadFailure, queryClient, showAnswer, useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
@@ -45,6 +42,10 @@ type Kind =
 
 /** A row a deploy cancelled offers its own Retry, though Resume skips it (ADR-0050). */
 const isRetryable = (kind: Kind | undefined) => kind === "retry" || kind === "deployed";
+
+function drafting(batch: BatchDetail | undefined): boolean {
+  return (batch?.rows ?? []).some((row) => ["drafting", "queued"].includes(kindOf(row)));
+}
 
 function kindOf(row: BatchRow): Kind {
   if (row.deleted) return "deleted";
@@ -165,12 +166,15 @@ function useListingSummaries(
   names: string[],
 ): [Map<string, ListingSummary>, (name: string, section: string | null) => void] {
   const key = [...names].sort().join("\n");
-  const { data: summaries = NO_SUMMARIES, setData } = useResource(
-    key === "" ? null : loadSummaries,
-    { version: key },
-  );
+  const queryKey = ["listing-summaries", key];
+  const { data: summaries = NO_SUMMARIES } = useData({
+    queryKey,
+    queryFn: loadSummaries,
+    enabled: key !== "",
+    placeholderData: keepWhile(["listing-summaries"]),
+  });
   const setSection = (name: string, section: string | null) =>
-    setData((current = NO_SUMMARIES) => {
+    queryClient.setQueryData(queryKey, (current: Map<string, ListingSummary> = NO_SUMMARIES) => {
       const listing = current.get(name);
       if (!listing) return current;
       return new Map(current).set(name, { ...listing, section });
@@ -178,14 +182,12 @@ function useListingSummaries(
   return [summaries, setSection];
 }
 
-const loadSections = () =>
-  listEtsySections()
-    .then((result) => (result.available ? result.sections : null))
-    .catch(() => null);
+const availableSections = (result: EtsySectionsResponse) =>
+  result.available ? result.sections : null;
 
 /** The shop's sections, or `null` when Etsy can't supply them. */
 function useEtsySections(): EtsySectionSummary[] | null {
-  return useResource(loadSections).data ?? null;
+  return useData({ ...etsySectionsQuery, select: availableSections }).data ?? null;
 }
 
 function editorUrl(batch: string, row: BatchRow): string {
@@ -285,8 +287,17 @@ function PendingAdd({ batch }: { batch: BatchDetail }) {
 export function BatchSummaryPage() {
   const { id = "" } = useParams();
   const navigate = useNavigate();
-  const [batch, setBatch] = useState<BatchDetail | null>(null);
-  const [error, setError] = useState("");
+  const queryKey = ["batch", id];
+  // While a listing drafts, its row follows along.
+  const read = useData<BatchDetail>({
+    queryKey,
+    queryFn: () => getBatch(id),
+    refetchInterval: (query) => drafting(query.state.data) && POLL_MS,
+  });
+  const batch = read.data ?? null;
+  const setBatch = (next: BatchDetail) => showAnswer(queryKey, next);
+  const [actionError, setError] = useState("");
+  const error = actionError || loadFailure(read);
   const [deleting, setDeleting] = useState(false);
   const isPhone = useIsPhone();
 
@@ -300,31 +311,6 @@ export function BatchSummaryPage() {
   const sections = useEtsySections();
   const listingOf = (row: BatchRow) =>
     row.creation === "created" && !row.deleted ? summaries.get(row.name) : undefined;
-
-  useEffect(() => {
-    let current = true;
-    const load = () =>
-      getBatch(id)
-        .then((loaded) => current && setBatch(loaded))
-        .catch((exc: Error) => current && setError(exc.message));
-    void load();
-    return () => {
-      current = false;
-    };
-  }, [id]);
-  useEffect(() => {
-    if (!busy) return;
-    let current = true;
-    const timer = setInterval(() => {
-      getBatch(id)
-        .then((loaded) => current && setBatch(loaded))
-        .catch(() => {});
-    }, POLL_MS);
-    return () => {
-      current = false;
-      clearInterval(timer);
-    };
-  }, [id, busy]);
 
   function act(request: Promise<BatchDetail>) {
     request

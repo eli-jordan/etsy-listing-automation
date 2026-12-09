@@ -1,8 +1,8 @@
 // The simulator's controls for what happens outside the conversation: Printify approving,
 // shipping and delivering the order, the buyer reviewing or cancelling it on Etsy, and the
 // follow-ups' waits skipped. The server says which apply now.
-import { useCallback, useState } from "react";
-import { useResource } from "../hooks/useResource";
+import { useState } from "react";
+import { useData } from "../shell/query";
 import { act, getControls, type OrderAction } from "./api";
 import type { Say } from "./events";
 
@@ -11,8 +11,11 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 export function OrderControlsCard({ receipt, say }: { receipt: number; say: Say }) {
   const [busy, setBusy] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const read = useCallback(() => getControls(receipt).catch(() => null), [receipt]);
-  const { data: controls, reload: load } = useResource(read, { poll: 2000 });
+  const { data: controls, refetch: load } = useData({
+    queryKey: ["sim-controls", receipt],
+    queryFn: () => getControls(receipt).catch(() => null),
+    refetchInterval: 2000,
+  });
 
   const run = async (action: OrderAction, review?: { rating: number; text: string }) => {
     setBusy(true);

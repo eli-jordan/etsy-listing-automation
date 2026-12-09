@@ -1,15 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { CaretUpIcon } from "@phosphor-icons/react/dist/csr/CaretUp";
 import { DotsSixVerticalIcon } from "@phosphor-icons/react/dist/csr/DotsSixVertical";
 import { WarningIcon } from "@phosphor-icons/react/dist/csr/Warning";
-import {
-  getModelCatalogs,
-  type ModelCatalogs,
-  type ProviderPreference,
-} from "../../api/workspaceSettings";
+import { getModelCatalogs, type ProviderPreference } from "../../api/workspaceSettings";
 import type { components } from "../../api/schema";
 import { useIsPhone } from "../../phone/usePhone";
+import { queryClient, useData } from "../../shell/query";
 import { DISCOVERY, Panel, SELECT } from "./Panel";
 
 type ProviderCatalog = components["schemas"]["ProviderCatalog"];
@@ -30,6 +27,8 @@ const complete = (initial: ProviderPreference[]): ProviderPreference[] => [
     .map((name) => ({ name, enabled: false })),
 ];
 
+const CATALOGS = ["model-catalogs"];
+
 export function AiProviders({
   initial,
   onSave,
@@ -42,52 +41,18 @@ export function AiProviders({
   const [rows, setRows] = useState(() => complete(initial));
   const committed = useRef(JSON.stringify(complete(initial)));
   const [blocked, setBlocked] = useState(false);
-  const [catalogs, setCatalogs] = useState<ModelCatalogs | null>(null);
-  const [busy, setBusy] = useState(true);
-  const [problem, setProblem] = useState(false);
-  const alive = useRef(false);
-  const refreshing = useRef(false);
+  const read = useData({ queryKey: CATALOGS, queryFn: () => getModelCatalogs() });
+  const catalogs = read.data ?? null;
+  const busy = read.isFetching;
+  const problem = read.error !== null;
   const drag = useRef<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    alive.current = true;
-    getModelCatalogs().then(
-      (loaded) => {
-        if (active) {
-          setCatalogs(loaded);
-          setBusy(false);
-        }
-      },
-      () => {
-        if (active) {
-          setProblem(true);
-          setBusy(false);
-        }
-      },
-    );
-    return () => {
-      active = false;
-      alive.current = false;
-    };
-  }, []);
-
-  const refresh = async () => {
-    if (refreshing.current) return;
-    refreshing.current = true;
-    setBusy(true);
-    try {
-      const loaded = await getModelCatalogs(true);
-      if (alive.current) {
-        setCatalogs(loaded);
-        setProblem(false);
-      }
-    } catch {
-      if (alive.current) setProblem(true);
-    } finally {
-      refreshing.current = false;
-      if (alive.current) setBusy(false);
-    }
+  // Asks every CLI again rather than the server's cached answer.
+  const refresh = () => {
+    if (busy) return;
+    void queryClient
+      .fetchQuery({ queryKey: CATALOGS, queryFn: () => getModelCatalogs(true) })
+      .catch(() => undefined);
   };
   const commit = (next = rows) => {
     if (locked || JSON.stringify(next) === committed.current) return;
