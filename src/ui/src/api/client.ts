@@ -3,31 +3,47 @@ import createClient, { type Middleware } from "openapi-fetch";
 import createQueryHooks from "openapi-react-query";
 import type { paths } from "./schema";
 
-/**
- * Why a call to the server failed: its status, the server's sentence for the seller
- * (`detail`), any field errors keyed by field, and on a run start refused because a run already
- * holds it, that run (`active_run`) to reattach to.
- */
+/** What a refusal carries beside its sentence. */
+interface Extras {
+  /** Field errors, keyed by field. */
+  fieldErrors?: Record<string, string>;
+  /** On a run start refused because a run already holds it, that run, to reattach to. */
+  activeRun?: string | null;
+  /** On an upload refused before staging, what to do about it. */
+  remedy?: string | null;
+}
+
+/** Why a call to the server failed: its status, the server's sentence for the seller
+ * (`detail`), and whatever the refusal carries beside it. */
 export class ApiError extends Error {
+  readonly fieldErrors: Record<string, string>;
+  readonly activeRun: string | null;
+  readonly remedy: string | null;
+
   constructor(
     readonly status: number,
     message: string,
-    readonly fieldErrors: Record<string, string> = {},
-    readonly activeRun: string | null = null,
+    extras: Extras = {},
   ) {
     super(message);
     this.name = "ApiError";
+    this.fieldErrors = extras.fieldErrors ?? {};
+    this.activeRun = extras.activeRun ?? null;
+    this.remedy = extras.remedy ?? null;
   }
 
   /** The failure a response with a failing status stands for. */
   static async of(response: Response): Promise<ApiError> {
     const body = parsed(await response.clone().text());
-    const detail = body?.detail;
+    const text = (key: string) => (typeof body?.[key] === "string" ? body[key] : null);
     return new ApiError(
       response.status,
-      typeof detail === "string" ? detail : `The server could not do that (${response.status}).`,
-      isRecord(body?.field_errors) ? stringValues(body.field_errors) : {},
-      typeof body?.active_run === "string" ? body.active_run : null,
+      text("detail") ?? `The server could not do that (${response.status}).`,
+      {
+        fieldErrors: isRecord(body?.field_errors) ? stringValues(body.field_errors) : {},
+        activeRun: text("active_run"),
+        remedy: text("remedy"),
+      },
     );
   }
 }

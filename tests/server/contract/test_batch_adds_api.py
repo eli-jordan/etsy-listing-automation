@@ -98,7 +98,7 @@ class TestStageAnAdd:
         missing = _add(client, "0123abcd", ("b.png", png(2)))
 
         assert refused.status_code == 422
-        assert refused.json()["detail"]["message"] == "This upload has 26 PNGs."
+        assert refused.json()["detail"] == "This upload has 26 PNGs."
         assert missing.status_code == 404
         assert workspace.staging_ids() == []
 

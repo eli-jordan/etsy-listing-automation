@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as batchesApi from "../api/batches";
 import type { BatchDetail } from "../api/batches";
 import * as listingsApi from "../api/listings";
 import type { ListingDetail } from "../types";
@@ -23,6 +22,12 @@ import { listingSummary } from "../test/listings";
 import { renderAt } from "../test/router";
 import { conflict, type FakeRuns, fakeRuns } from "../test/runs";
 import { BatchDeployPage } from "./BatchDeployPage";
+import { type FakeBatches, fakeBatches } from "../test/batches";
+
+let batches: FakeBatches;
+beforeEach(() => {
+  batches = fakeBatches();
+});
 
 function summary(name: string): ListingSummary {
   return listingSummary({
@@ -278,7 +283,7 @@ describe("BatchDeployPage", () => {
 
   it("reviews a listing batch's run on the same page, applying and planning again by batch", async () => {
     serve([review([plan({ listing: "alpha" })], { scope: "batch", batch_id: "b1" })], ["alpha"]);
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
+    batches.getBatch.mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
     const create = runs.create.mockRejectedValue(new Error("refused"));
 
     renderPage("/listings/deploy/plan-1", { "/batches/:id": <p>batch page</p> });
@@ -313,7 +318,7 @@ describe("BatchDeployPage", () => {
       ],
       ["take-a-hike"],
     );
-    vi.spyOn(batchesApi, "getBatch").mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
+    batches.getBatch.mockResolvedValue({ label: "Autumn drop" } as BatchDetail);
     planCreated({ scope: "batch", batch_id: "b1" });
 
     renderPage();

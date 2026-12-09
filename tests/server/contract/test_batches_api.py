@@ -99,9 +99,9 @@ class TestStage:
         response = _stage(client, *[(f"d{n}.png", png(n)) for n in range(26)])
 
         assert response.status_code == 422
-        detail = response.json()["detail"]
-        assert "26 different PNG designs" in detail["message"]
-        assert detail["remedy"].endswith("Nothing was uploaded or changed.")
+        body = response.json()
+        assert "26 different PNG designs" in body["detail"]
+        assert body["remedy"].endswith("Nothing was uploaded or changed.")
         assert workspace.staging_ids() == []
 
     def test_a_zip_answers_its_ignored_files_and_each_row_s_reused_design(

@@ -4,12 +4,12 @@ import { WarningCircleIcon } from "@phosphor-icons/react/dist/csr/WarningCircle"
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  getBatch,
+  batchQuery,
+  refusalOf,
+  type Refused,
   stageDesigns,
   stageIntoBatch,
-  StagingRefused,
   type StagingDetail,
-  type StagingRefusal,
 } from "../api/batches";
 import { listListingTemplates } from "../api/listingTemplates";
 import { dayMonth } from "../dates";
@@ -17,10 +17,6 @@ import { ownedTile } from "../media";
 import { useIsPhone } from "../phone/usePhone";
 import { loadFailure, useData } from "../shell/query";
 import { errorMessage } from "../errors";
-
-export interface Refused extends StagingRefusal {
-  fileNames: string[];
-}
 
 function refusedHeading(fileNames: string[]): string {
   const [only] = fileNames;
@@ -50,9 +46,9 @@ function useStaging(handed: Refused | null) {
       .then((session) => navigate(`/batches/staging/${session.id}`))
       .catch((exc: unknown) => {
         setBusy(false);
-        if (exc instanceof StagingRefused) {
-          setRefused({ ...exc.refusal, fileNames: files.map((file) => file.name) });
-        } else setError(errorMessage(exc, "The designs could not be staged."));
+        const refusal = refusalOf(exc, files);
+        if (refusal) setRefused(refusal);
+        else setError(errorMessage(exc, "The designs could not be staged."));
       });
   }
 
@@ -273,7 +269,7 @@ function NewBatch() {
 /** The batch's own frozen template decides the product, so there is nothing to pick. */
 function AddDesigns({ batchId }: { batchId: string }) {
   const navigate = useNavigate();
-  const read = useData({ queryKey: ["batch", batchId], queryFn: () => getBatch(batchId) });
+  const read = useData(batchQuery(batchId));
   const { refused, error, busy, stage } = useStaging(null);
   // An add already staging goes on where it was.
   const pending = read.data?.pending_add;

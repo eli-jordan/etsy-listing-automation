@@ -33,9 +33,10 @@ through. Core declares the category and never a code (ADR-0052).
 * ``422``: the request's own content cannot be taken.
 
 The detail is the refusal's message: a ``UserFacingError``'s message is the
-whole of what should reach a reader. A route whose refusal carries more than a
-sentence -- a staging refusal's remedy, an AI run's reason, the Admin page's
-field errors -- still answers it itself, with :func:`refusal_status`.
+whole of what should reach a reader. A refusal that carries more than a
+sentence keeps ``detail`` and adds its extra beside it: a run conflict's
+``active_run``, a staging refusal's ``remedy``. The Admin page's field errors
+still answer themselves, with :func:`refusal_status`.
 Starlette picks a handler by walking the exception's MRO, so a class answers as
 the first category among its bases."""
 
@@ -60,6 +61,13 @@ class RunConflict(Refusal):
     asked for, so the client reattaches to it rather than retrying."""
 
     active_run: str
+
+
+class StagingRefusal(Refusal):
+    """A ``422`` for an upload refused before staging: ``detail`` says what was
+    wrong, ``remedy`` what to do about it."""
+
+    remedy: str
 
 
 def run_conflict(active_run: str, detail: str) -> JSONResponse:

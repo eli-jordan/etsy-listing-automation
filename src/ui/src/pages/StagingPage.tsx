@@ -8,16 +8,15 @@ import { XIcon } from "@phosphor-icons/react/dist/csr/X";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  cancelStaging,
-  confirmStaging,
-  getBatch,
-  getStaging,
+  batchQuery,
   patchStaging,
+  stagingPath,
   stagingThumbnailUrl,
   type BatchDetail,
   type StagingDetail,
   type StagingRow,
 } from "../api/batches";
+import { client, dataOf } from "../api/client";
 import { clock, dayMonth } from "../dates";
 import { useData } from "../shell/query";
 import { useIsPhone } from "../phone/usePhone";
@@ -223,10 +222,7 @@ function Crumbs({ session, count }: { session: StagingDetail | null; count: numb
 
 /** The batch an add appends to, for the row numbers and frozen date its note gives. */
 function useTargetBatch(id: string | null | undefined): BatchDetail | null {
-  return (
-    useData({ queryKey: ["batch", id], queryFn: () => getBatch(id ?? ""), enabled: Boolean(id) })
-      .data ?? null
-  );
+  return useData({ ...batchQuery(id ?? ""), enabled: Boolean(id) }).data ?? null;
 }
 
 function countState(rows: StagingRow[], state: StagingRow["state"]): number {
@@ -284,7 +280,7 @@ export function StagingPage() {
 
   useEffect(() => {
     let current = true;
-    getStaging(id)
+    dataOf(client.GET("/api/staging/{session_id}", stagingPath(id)))
       .then((loaded) => {
         if (!current) return;
         setSession(loaded);
@@ -308,7 +304,7 @@ export function StagingPage() {
 
   function create() {
     setCreating(true);
-    confirmStaging(id)
+    dataOf(client.POST("/api/staging/{session_id}/confirm", stagingPath(id)))
       .then((batch) => navigate(`/batches/${batch.id}`))
       .catch((exc: Error) => {
         setCreating(false);
@@ -319,7 +315,8 @@ export function StagingPage() {
   function cancel() {
     const template = session?.listing_template ?? "";
     const back = adding ? "/batches" : `/batches/new?template=${encodeURIComponent(template)}`;
-    cancelStaging(id)
+    client
+      .DELETE("/api/staging/{session_id}", stagingPath(id))
       .then(() => navigate(back))
       .catch((exc: Error) => setError(exc.message));
   }

@@ -10645,11 +10645,12 @@ export interface components {
     };
     /**
      * StagingRefusal
-     * @description A ``422``'s ``detail`` for an upload refused before staging.
+     * @description A ``422`` for an upload refused before staging: ``detail`` says what was
+     *     wrong, ``remedy`` what to do about it.
      */
     StagingRefusal: {
-      /** Message */
-      message: string;
+      /** Detail */
+      detail: string;
       /** Remedy */
       remedy: string;
     };

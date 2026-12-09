@@ -561,13 +561,6 @@ class StagingDetail(ApiModel):
     """That batch's current label."""
 
 
-class StagingRefusal(ApiModel):
-    """A ``422``'s ``detail`` for an upload refused before staging."""
-
-    message: str
-    remedy: str
-
-
 class StagingPatch(ApiModel):
     """Every staging edit, applied in order: label, names, removals."""
 

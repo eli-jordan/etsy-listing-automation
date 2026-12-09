@@ -15873,10 +15873,10 @@
         "type": "object"
       },
       "StagingRefusal": {
-        "description": "A ``422``'s ``detail`` for an upload refused before staging.",
+        "description": "A ``422`` for an upload refused before staging: ``detail`` says what was\nwrong, ``remedy`` what to do about it.",
         "properties": {
-          "message": {
-            "title": "Message",
+          "detail": {
+            "title": "Detail",
             "type": "string"
           },
           "remedy": {
@@ -15885,7 +15885,7 @@
           }
         },
         "required": [
-          "message",
+          "detail",
           "remedy"
         ],
         "title": "StagingRefusal",

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { getBatch } from "../api/batches";
+import { batchPath } from "../api/batches";
 import { listListings } from "../api/listings";
-import { client } from "../api/client";
+import { client, dataOf } from "../api/client";
 import { getRun, startRun } from "../api/runs";
 import {
   stageWillRun,
@@ -422,7 +422,7 @@ export function BatchDeployPage() {
   useEffect(() => {
     if (batchId === null) return;
     let current = true;
-    getBatch(batchId)
+    dataOf(client.GET("/api/batches/{batch_id}", batchPath(batchId)))
       .then((loaded) => {
         if (current) setBatchLabel(loaded.label);
       })
