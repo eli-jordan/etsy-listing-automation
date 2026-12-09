@@ -12,12 +12,11 @@ import type { ListingDetail, PlanDTO, RunEvent, RunSummary, StagePlanDTO } from 
 import {
   runDetail as makeRunDetail,
   runSummary as makeRunSummary,
-  stagePlan,
   type RunSummaryOverrides,
-  type StagePlanOverrides,
 } from "../test/helpers";
 import { numbered, phaseEvent, plannedEvent, type RunEventDraft } from "../test/runEvents";
 import { listingDetail } from "../test/listings";
+import { stage } from "../test/plans";
 
 /**
  * The route: reattach or start, composing the reducer/comparison/presentation
@@ -35,13 +34,6 @@ function detail(over: Partial<ListingDetail> = {}): ListingDetail {
     printify_product_id: "abc123",
     ...over,
   });
-}
-
-function stage<Name extends StagePlanDTO["stage"]>(
-  overrides: StagePlanOverrides<Name> & { stage: Name },
-): Extract<StagePlanDTO, { stage: Name }> {
-  const { stage: stageName, ...fields } = overrides;
-  return stagePlan(stageName, fields as StagePlanOverrides<Name>);
 }
 
 function plan(stagePlans: StagePlanDTO[]): PlanDTO {
