@@ -2,11 +2,11 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeCalibrator } from "../../test/calibrator";
-import * as listingsApi from "../../api/listings";
-import * as templatesApi from "../../api/listingTemplates";
+import { fakeListingTemplates } from "../../test/listingTemplates";
 import type { ListingDetail, MediaFileSummary, TemplateSummary } from "../../types";
 import { ImagesTab } from "./ImagesTab";
-import { listingDetail } from "../../test/listings";
+import { listingDetail, fakeListings } from "../../test/listings";
+import { refusal } from "../../test/api";
 
 function detail(over: Partial<ListingDetail> = {}): ListingDetail {
   return listingDetail({ design: {}, ...over });
@@ -61,8 +61,8 @@ async function openFiles() {
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([]);
-  vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue([]);
+  fakeListings().listCommonMedia.mockResolvedValue([]);
+  fakeListings().listListingMediaFiles.mockResolvedValue([]);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -281,7 +281,7 @@ describe("ImagesTab's shared images (common-media/)", () => {
   const SHARED = [sharedFile("size-guide.png"), sharedFile("care-instructions.png")];
 
   function renderShared(over: Partial<ListingDetail> = {}) {
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue(SHARED);
+    fakeListings().listCommonMedia.mockResolvedValue(SHARED);
     return renderTab(over).onUpdate;
   }
 
@@ -367,7 +367,7 @@ describe("ImagesTab's own files (./) and videos", () => {
   const CLOSE_UP = ownFile("close-up.mp4", "video");
 
   function withFiles(...files: MediaFileSummary[]) {
-    return vi.spyOn(listingsApi, "listListingMediaFiles").mockResolvedValue(files);
+    return fakeListings().listListingMediaFiles.mockResolvedValue(files);
   }
 
   async function hover(name: string) {
@@ -390,7 +390,7 @@ describe("ImagesTab's own files (./) and videos", () => {
     await openFiles();
 
     expect(screen.queryByRole("group", { name: /This listing/ })).not.toBeInTheDocument();
-    expect(listingsApi.listListingMediaFiles).not.toHaveBeenCalled();
+    expect(fakeListings().listListingMediaFiles).not.toHaveBeenCalled();
   });
 
   it("puts a first video at position 2, behind the thumbnail", async () => {
@@ -479,7 +479,7 @@ describe("ImagesTab's own files (./) and videos", () => {
     withFiles(CLOSE_UP);
     const { container } = renderTab({ media: ["a.png", "./close-up.mp4"] });
     // The tile previews only once the file list says the clip is on disk.
-    await waitFor(() => expect(listingsApi.listListingMediaFiles).toHaveBeenCalled());
+    await waitFor(() => expect(fakeListings().listListingMediaFiles).toHaveBeenCalled());
 
     await waitFor(() => {
       fireEvent.click(document.querySelectorAll(".rtile__face")[1] as HTMLElement);
@@ -489,7 +489,7 @@ describe("ImagesTab's own files (./) and videos", () => {
   });
 
   it("says so when the listing's files cannot be loaded", async () => {
-    vi.spyOn(listingsApi, "listListingMediaFiles").mockRejectedValue(new Error("boom"));
+    fakeListings().listListingMediaFiles.mockResolvedValue(refusal(422, "boom"));
     renderTab({}, { templates: [] });
 
     expect(await screen.findByText("failed to load this listing's files")).toBeInTheDocument();
@@ -575,7 +575,7 @@ describe("ImagesTab's full-size carousel", () => {
   it("previews a listing template with its preview design and lists its own files", async () => {
     /* UI doc §3: the tab is the listing's, unchanged; what differs is the
        artwork it composites and whose `./` files it offers. */
-    const own = vi.spyOn(templatesApi, "listListingTemplateMediaFiles").mockResolvedValue([]);
+    const own = fakeListingTemplates().listListingTemplateMediaFiles.mockResolvedValue([]);
     const { container } = renderTab(
       { ...REEL, name: "heavyweight-tee", design: {} },
       {
@@ -590,7 +590,7 @@ describe("ImagesTab's full-size carousel", () => {
       "/api/templates/flat-lay-01/design-preview?test_design=bundled-grid&colour=black",
     );
     expect(own).toHaveBeenCalledWith("heavyweight-tee");
-    expect(listingsApi.listListingMediaFiles).not.toHaveBeenCalled();
+    expect(fakeListings().listListingMediaFiles).not.toHaveBeenCalled();
   });
 
   it("does not label the stage or overlay the colour name on it", async () => {
@@ -642,7 +642,7 @@ describe("ImagesTab's full-size carousel", () => {
   });
 
   it("shows a shared asset at its own size in the carousel too", async () => {
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([sharedFile("size-guide.png")]);
+    fakeListings().listCommonMedia.mockResolvedValue([sharedFile("size-guide.png")]);
     const { container } = renderReel();
     // The tile previews only once the shared list says the file is there.
     const sizeGuide = await tile("size-guide");
@@ -709,7 +709,7 @@ describe("ImagesTab after a refresh", () => {
   });
 
   it("comes back to a file, on the Files half of the locator", async () => {
-    vi.spyOn(listingsApi, "listCommonMedia").mockResolvedValue([sharedFile("sizing.png")]);
+    fakeListings().listCommonMedia.mockResolvedValue([sharedFile("sizing.png")]);
     const first = renderTab({}, { templates: [] });
     fireEvent.click(button("Files"));
     fireEvent.mouseEnter(await screen.findByRole("button", { name: "sizing.png" }));

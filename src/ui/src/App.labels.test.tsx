@@ -149,9 +149,7 @@ describe("the Labels bar", () => {
 
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
 
-    await waitFor(() =>
-      expect(bar().getByRole("alert")).toHaveTextContent("could not save template.yaml"),
-    );
+    await waitFor(() => expect(bar().getByRole("alert")).toHaveTextContent("boom"));
     expect(bar().queryByText("cosy")).not.toBeInTheDocument();
 
     server.onPut = null;
@@ -171,9 +169,7 @@ describe("the Labels bar", () => {
 
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
 
-    await waitFor(() =>
-      expect(bar().getByRole("alert")).toHaveTextContent("Template changed elsewhere."),
-    );
+    await waitFor(() => expect(bar().getByRole("alert")).toHaveTextContent("stale"));
     fireEvent.click(screen.getByRole("button", { name: "Reload template" }));
     await waitFor(() => expect(sent("/tee/config")).toBe(3)); // read, refused PUT, read
     await screen.findByRole("group", { name: "Labels" });
@@ -191,9 +187,7 @@ describe("the Labels bar", () => {
     await clock.advance(PREVIEW_DEBOUNCE_MS);
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
 
-    await waitFor(() =>
-      expect(header().getByRole("status")).toHaveTextContent("could not save template.yaml"),
-    );
+    await waitFor(() => expect(header().getByRole("status")).toHaveTextContent("boom"));
     expect(bar().queryByRole("alert")).not.toBeInTheDocument();
   });
 });

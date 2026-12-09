@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as listingsApi from "../../api/listings";
+import { fakeListings } from "../../test/listings";
 import type { DesignMap } from "../../types";
 import { ArtworkStrip } from "./ArtworkStrip";
 import type { SlotTarget } from "./artwork";
@@ -35,8 +36,8 @@ const PROFILE = {
 };
 
 beforeEach(() => {
-  vi.spyOn(listingsApi, "listListingDesigns").mockResolvedValue(DESIGNS);
-  vi.spyOn(listingsApi, "listGarmentProfiles").mockResolvedValue([PROFILE]);
+  fakeListings().listListingDesigns.mockResolvedValue(DESIGNS);
+  fakeListings().listGarmentProfiles.mockResolvedValue([PROFILE]);
 });
 
 afterEach(() => vi.restoreAllMocks());
@@ -378,7 +379,7 @@ describe("ArtworkStrip taking a dropped file", () => {
 
   it("says why an upload was refused and leaves the design alone", async () => {
     vi.spyOn(listingsApi, "uploadListingDesign").mockRejectedValue(
-      new listingsApi.ListingsApiError("designs must be PNG files, and photo.jpg is a JPEG image"),
+      new Error("designs must be PNG files, and photo.jpg is a JPEG image"),
     );
     const { onChange } = renderStrip({ default: HIKE });
     await screen.findByText("Prints on every colour you sell");

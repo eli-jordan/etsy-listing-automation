@@ -1,4 +1,4 @@
-import { api, detailMessage } from "./client";
+import { client, dataOf } from "./client";
 import type { components } from "./schema";
 
 export type { MessageFile } from "./messageFiles";
@@ -17,24 +17,20 @@ export type MessagePreview = Schemas["MessagePreview"];
 
 const path = (listing: string) => ({ params: { path: { name: listing } } });
 
-export async function getListingMessages(listing: string): Promise<ListingBuyerMessages> {
-  const { data, error } = await api.GET("/api/listings/{name}/buyer-messages", path(listing));
-  if (!data) throw new Error(detailMessage(error, "Could not read the buyer messages"));
-  return data;
+export function getListingMessages(listing: string): Promise<ListingBuyerMessages> {
+  return dataOf(client.GET("/api/listings/{name}/buyer-messages", path(listing)));
 }
 
 /** `text` filled as `sample` would read it, by the rule drafts use; refused (thrown) on a
  * placeholder the listing lacks. */
-export async function previewMessage(
+export function previewMessage(
   listing: string,
   kind: MessageKind,
   text: string,
   sample: string | null,
 ): Promise<MessagePreview> {
-  const { data, error } = await api.POST("/api/listings/{name}/buyer-messages/preview", {
-    ...path(listing),
-    body: { kind, text, sample },
-  });
-  if (!data) throw new Error(detailMessage(error, "Could not preview the message"));
-  return data;
+  const body = { kind, text, sample };
+  return dataOf(
+    client.POST("/api/listings/{name}/buyer-messages/preview", { ...path(listing), body }),
+  );
 }

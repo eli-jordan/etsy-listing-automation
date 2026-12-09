@@ -244,19 +244,13 @@ describe("App", () => {
     const strength = await screen.findByLabelText("Wrinkle strength");
     fireEvent.change(strength, { target: { value: "75" } });
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await waitFor(() =>
-      expect(header().getByRole("status")).toHaveTextContent("could not save template.yaml"),
-    );
+    await waitFor(() => expect(header().getByRole("status")).toHaveTextContent("boom"));
     expect(screen.queryByRole("button", { name: "Reload template" })).not.toBeInTheDocument();
 
     server.onPut = () => Response.json({ detail: "stale" }, { status: 412 });
     fireEvent.change(strength, { target: { value: "50" } });
     await clock.advance(AUTOSAVE_DEBOUNCE_MS);
-    await waitFor(() =>
-      expect(header().getByRole("status")).toHaveTextContent(
-        "Template changed elsewhere. Reload before saving.",
-      ),
-    );
+    await waitFor(() => expect(header().getByRole("status")).toHaveTextContent("stale"));
     await clock.user.click(screen.getByRole("button", { name: "Reload template" }));
     await waitFor(() => expect(asked(server, "GET /api/templates/flat-lay-01/config")).toBe(2));
     expect(await screen.findByText(/^Saved /)).toBeInTheDocument();

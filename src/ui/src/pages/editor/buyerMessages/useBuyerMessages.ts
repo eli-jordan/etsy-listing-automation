@@ -1,16 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError } from "../../../api/client";
 import type { CustomListing } from "../../../api/customListings";
 import {
   getListingMessages,
   type ListingBuyerMessages,
   type MessageKind,
 } from "../../../api/listingMessages";
-import {
-  createMessageFile,
-  type MessageFile,
-  MessageFileError,
-  saveMessageFile,
-} from "../../../api/messageFiles";
+import { createMessageFile, type MessageFile, saveMessageFile } from "../../../api/messageFiles";
 import type { ListingDetail } from "../../../types";
 import { EMPTY_CUSTOM } from "../perOrder";
 import { type Named, type Source, sourceOf, usedBy, withSource, without } from "./model";
@@ -113,7 +109,8 @@ export function useBuyerMessages({
       return file;
     } catch (error) {
       setSave({ kind: "error", message: failure(error) });
-      if (error instanceof MessageFileError && error.stale) await reload();
+      // A 412: the file changed on disk and nothing was written.
+      if (error instanceof ApiError && error.status === 412) await reload();
       return null;
     }
   };

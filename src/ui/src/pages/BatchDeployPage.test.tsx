@@ -4,7 +4,6 @@ import type { ReactElement } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BatchDetail } from "../api/batches";
-import * as listingsApi from "../api/listings";
 import type { ListingDetail } from "../types";
 import { MARK_SEEN_GRACE_MS } from "./deploy/runPhases";
 import { controlledClock } from "../test/clock";
@@ -31,7 +30,8 @@ import {
   type RunDeltaDraft,
 } from "../test/runViews";
 import * as runStreamModule from "./deploy/runStream";
-import { listingSummary } from "../test/listings";
+import { listingSummary, fakeListings } from "../test/listings";
+import { refusal } from "../test/api";
 import { renderAt } from "../test/router";
 import { conflict, type FakeRuns, fakeRuns } from "../test/runs";
 import { BatchDeployPage } from "./BatchDeployPage";
@@ -164,7 +164,7 @@ function serve(details: RunDetail[], listings: string[] = []) {
   runs.get.mockImplementation(
     async (id) => details.find((r) => r.id === id) ?? (details[0] as RunDetail),
   );
-  vi.spyOn(listingsApi, "listListings").mockResolvedValue(listings.map(summary));
+  fakeListings().listListings.mockResolvedValue(listings.map(summary));
 }
 
 function planCreated(overrides: RunSummaryOverrides = {}) {
@@ -435,7 +435,7 @@ describe("BatchDeployPage", () => {
     expect(await screen.findByText(/1 listing succeeded/)).toBeInTheDocument();
     expect(screen.getByText(/1 listing failed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Plan again" })).toBeInTheDocument();
-    await waitFor(() => expect(listingsApi.listListings).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fakeListings().listListings).toHaveBeenCalledTimes(2));
     expect(runs.seen).not.toHaveBeenCalledWith("apply-1");
     await clock.advance(MARK_SEEN_GRACE_MS);
     expect(runs.seen).toHaveBeenCalledWith("apply-1");
@@ -540,7 +540,7 @@ describe("BatchDeployPage", () => {
     });
     const next = review([plan()], { id: "batch-2" });
     runs.get.mockImplementation(async (id) => (id === "apply-1" ? slowApply : next));
-    vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary("take-a-hike")]);
+    fakeListings().listListings.mockResolvedValue([summary("take-a-hike")]);
     const opened = vi.spyOn(runStreamModule, "openRunStream").mockReturnValue({ close: vi.fn() });
 
     function GoToNextRun() {
@@ -805,7 +805,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
       ],
     });
     serve([listingReview(moved)], ["take-a-hike"]);
-    const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({} as ListingDetail);
+    const patch = fakeListings().patchListing.mockResolvedValue({} as ListingDetail);
     planCreated({ id: "plan-2", scope: "listings" });
     streamStub();
 
@@ -836,7 +836,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
       ],
     });
     serve([listingReview(moved)], ["take-a-hike"]);
-    vi.spyOn(listingsApi, "patchListing").mockRejectedValue(new Error("no"));
+    fakeListings().patchListing.mockResolvedValue(refusal(422, "no"));
     const create = runs.create;
     streamStub();
 
@@ -863,7 +863,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
       [listingReview(plan({ stage_plans: [stage("render", { blocked: DELETED })] }))],
       ["take-a-hike"],
     );
-    const relink = vi.spyOn(listingsApi, "relinkDeletedListing").mockResolvedValue(undefined);
+    const relink = fakeListings().relinkDeletedListing.mockResolvedValue(undefined);
     planCreated({ id: "plan-2", scope: "listings" });
     streamStub();
 
@@ -883,7 +883,7 @@ describe("BatchDeployPage: a listing deploy (one listing, drawer open)", () => {
       [listingReview(plan({ stage_plans: [stage("render", { blocked: DELETED })] }))],
       ["take-a-hike"],
     );
-    vi.spyOn(listingsApi, "relinkDeletedListing").mockRejectedValue(new Error("Etsy is down"));
+    fakeListings().relinkDeletedListing.mockResolvedValue(refusal(422, "Etsy is down"));
     streamStub();
 
     renderListing();

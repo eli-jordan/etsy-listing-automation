@@ -196,7 +196,7 @@ describe("useTemplateSession", () => {
       settled = await result.current.approve();
     });
 
-    expect(settled).toEqual({ written: false, message: "could not save template.yaml" });
+    expect(settled).toEqual({ written: false, message: "boom" });
   });
 
   it("reads again on a reload only after a save in flight has landed", async () => {
@@ -294,7 +294,7 @@ describe("useTemplateSession", () => {
     await waitFor(() => expect(result.current.save.kind).toBe("conflict"));
     expect(result.current.save).toEqual({
       kind: "conflict",
-      message: "Template changed elsewhere. Reload before saving.",
+      message: "stale",
     });
     // The edit stays on screen; nothing on disk changed.
     expect(result.current.config).toEqual(edited(PHOTO_WARP, 5));
@@ -331,7 +331,7 @@ describe("useTemplateSession", () => {
     });
     expect(result.current.save).toEqual({
       kind: "failed",
-      message: "could not save template.yaml",
+      message: "boom",
     });
     expect(result.current.dirty).toBe(true);
 
@@ -592,9 +592,7 @@ describe("useTemplateSession", () => {
       await act(() => result.current.prepare());
 
       expect(server.jobs).toEqual([]);
-      expect(result.current.preparationError).toBe(
-        "Template changed elsewhere. Reload before saving.",
-      );
+      expect(result.current.preparationError).toBe("stale");
       expect(result.current.save.kind).toBe("conflict");
     });
 
@@ -743,7 +741,7 @@ describe("useTemplateRename", () => {
     expect(onRenamed).not.toHaveBeenCalled();
     expect(result.current.rename.refusal).toEqual({
       name: "renamed-tee",
-      message: "could not save template.yaml",
+      message: "boom",
     });
     expect(result.current.session.config).toEqual(edited(PHOTO_WARP, 6));
   });
