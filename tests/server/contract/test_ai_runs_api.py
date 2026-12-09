@@ -25,8 +25,6 @@ from fastapi.testclient import TestClient
 
 from etsy_listings.core.application.ai.registry import AiRun
 from etsy_listings.core.clients.etsy.fakes import FakeEtsyMarketClient
-from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
-from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import sse
 from etsy_listings.server.api.app import create_app
@@ -39,20 +37,9 @@ from tests.support.ai_runs import (
     wait_for,
 )
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import copy_listing, edit_listing
+from tests.support.builders import copy_listing, edit_listing, offline_context
 from tests.support.clients import FakeClients
 from tests.support.sse import frame_ids, parse_sse
-
-
-def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
-    kwargs = {"on_event": on_event} if on_event is not None else {}
-    return RunContext(
-        workspace=workspace,
-        catalog=FakeCatalogClient([], {}, {}),
-        printify=None,
-        etsy=None,
-        **kwargs,
-    )
 
 
 @contextmanager
@@ -63,7 +50,7 @@ def _client(
     market = market if market is not None else seeded_market()
     app = create_app(
         workspace,
-        context_factory=_context_factory,
+        context_factory=offline_context,
         seo_provider_factory=lambda _workspace, _ai: [provider],
         clients=FakeClients(etsy_market=market).factories(),
     )

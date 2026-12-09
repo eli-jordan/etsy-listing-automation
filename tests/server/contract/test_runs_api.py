@@ -22,14 +22,13 @@ import pytest
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
 from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.workspace.workspace import Workspace
 from etsy_listings.server.api import sse
 from etsy_listings.server.api.app import create_app
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import a_context, copy_listing
+from tests.support.builders import a_context, copy_listing, offline_context
 from tests.support.gates import Gate
 from tests.support.listings import applied, batch_naming
 from tests.support.pipeline import a_deployable_context
@@ -38,21 +37,10 @@ from tests.support.sse import frame_ids, parse_sse
 TERMINAL = {"ready", "applied", "failed", "stale", "cancelled"}
 
 
-def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
-    kwargs = {"on_event": on_event} if on_event is not None else {}
-    return RunContext(
-        workspace=workspace,
-        catalog=FakeCatalogClient([], {}, {}),
-        printify=None,
-        etsy=None,
-        **kwargs,
-    )
-
-
 @pytest.fixture
 def client(workspace_root: Path) -> Iterator[TestClient]:
     workspace = Workspace.discover(root_override=workspace_root)
-    app = create_app(workspace, context_factory=_context_factory)
+    app = create_app(workspace, context_factory=offline_context)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -70,7 +58,7 @@ class _GatedContexts:
         first, self._first = self._first, False
         if first:
             self.gate.hold()
-        return _context_factory(workspace, on_event)
+        return offline_context(workspace, on_event)
 
 
 @pytest.fixture

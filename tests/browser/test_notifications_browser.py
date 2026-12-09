@@ -26,13 +26,6 @@ DESKTOP_STATE = (
 
 
 @pytest.fixture
-def expect(browser_type):
-    from playwright.sync_api import expect as playwright_expect
-
-    return playwright_expect
-
-
-@pytest.fixture
 def app_options(fake_clients: FakeClients) -> dict[str, Any]:
     return {"clients": fake_clients.factories()}
 
@@ -46,7 +39,7 @@ def saved_notifications(workspace_root: Path) -> dict[str, Any]:
     return (yaml.safe_load(path.read_bytes()) or {}).get("notifications", {})
 
 
-def test_the_desktop_section_saves_a_switch_and_the_roll_up_time(
+def test_the_desktop_section_saves_a_switch_and_the_roll_up_time_and_shows_no_card(
     page, expect, calibrator_server: str, workspace_root: Path
 ) -> None:
     page.goto(f"{calibrator_server}/admin")
@@ -66,12 +59,16 @@ def test_the_desktop_section_saves_a_switch_and_the_roll_up_time(
         time.blur()
     assert saved_notifications(workspace_root) == {"follow_ups": False, "rollup_time": "07:30"}
 
+    _assert_no_dashboard_card(page, expect, calibrator_server)
 
-@pytest.mark.parametrize("fixture", ["page", "phone_page"])
-def test_no_card_on_the_dashboard_outside_the_home_screen_app(
-    request: pytest.FixtureRequest, expect, calibrator_server: str, fixture: str
+
+def test_no_card_on_the_phone_dashboard_outside_the_home_screen_app(
+    phone_page, expect, calibrator_server: str
 ) -> None:
-    page = request.getfixturevalue(fixture)
+    _assert_no_dashboard_card(phone_page, expect, calibrator_server)
+
+
+def _assert_no_dashboard_card(page, expect, calibrator_server: str) -> None:
     page.goto(calibrator_server)
     expect(page.locator(".stat-row")).to_be_visible()
     expect(page.get_by_role("heading", name="Know when an order needs you")).to_have_count(0)

@@ -20,9 +20,9 @@ from typing import Any
 import pytest
 from PIL import Image
 
+from tests.support.browser import open_listing, origin, wait_for_listing
 from tests.support.builders import edit_listing
 from tests.support.scenes import expected_scene
-from tests.support.workspace_files import read_workspace_yaml
 
 pytestmark = pytest.mark.browser
 
@@ -36,25 +36,8 @@ def _designs(workspace_root: Path) -> None:
         shutil.copy(workspace_root / HIKE, workspace_root / ref)
 
 
-def _design(workspace_root: Path) -> Any:
-    return read_workspace_yaml(workspace_root / "listings" / "take-a-hike" / "listing.yaml").get(
-        "design"
-    )
-
-
 def _wait_for_design(page: Any, workspace_root: Path, expected: object) -> None:
-    """Poll the file: the page's "Saved" caption is already true during the
-    debounce, so the file is the observable effect to wait on."""
-    for _ in range(100):
-        if _design(workspace_root) == expected:
-            return
-        page.wait_for_timeout(100)
-    raise AssertionError(f"design never reached {expected}: {_design(workspace_root)}")
-
-
-def _open(page: Any) -> None:
-    page.goto(page.url.rsplit("/", 1)[0] + "/listings/take-a-hike")
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
+    wait_for_listing(page, workspace_root, lambda listing: listing.get("design") == expected)
 
 
 def _card(page: Any, title: str) -> Any:
@@ -65,9 +48,11 @@ def _pick_recent(page: Any, name: str) -> None:
     page.locator(".add-panel").get_by_role("button", name=re.compile(rf"^{name} ")).click()
 
 
-def test_split_pick_both_files_and_reload(page: Any, workspace_root: Path) -> None:
+def test_split_pick_both_files_reload_link_back_to_one_and_drop_a_new_one(
+    page: Any, workspace_root: Path
+) -> None:
     _designs(workspace_root)
-    _open(page)
+    open_listing(page)
 
     page.get_by_role("button", name="Use different designs on light & dark shirts").click()
     _wait_for_design(page, workspace_root, {"on-light": HIKE, "on-dark": HIKE})
@@ -93,26 +78,7 @@ def test_split_pick_both_files_and_reload(page: Any, workspace_root: Path) -> No
         "img => img.complete && img.naturalWidth > 0", arg=stage.element_handle()
     )
 
-
-def test_an_empty_pair_survives_a_reload(page: Any, workspace_root: Path) -> None:
-    edit_listing(workspace_root, design={})
-    _open(page)
-
-    page.get_by_role("button", name="Use different designs on light & dark shirts").click()
-    _wait_for_design(page, workspace_root, {"on-light": None, "on-dark": None})
-
-    page.reload()
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
-    assert page.get_by_role("button", name="Use one design for all shirts").is_visible()
-    assert "Choose the design for light shirts" in _card(page, "For light shirts").inner_text()
-    assert "Choose the design for dark shirts" in _card(page, "For dark shirts").inner_text()
-
-
-def test_link_a_pair_of_two_files_and_choose_one(page: Any, workspace_root: Path) -> None:
-    _designs(workspace_root)
-    edit_listing(workspace_root, design={"on-light": DARK_INK, "on-dark": LIGHT_INK})
-    _open(page)
-
+    # Back to one design, choosing which of the pair every shirt prints.
     page.get_by_role("button", name="Use one design for all shirts").click()
     dialog = page.get_by_role("dialog", name="Which design should every shirt print?")
     confirm = dialog.get_by_role("button", name="Use one design")
@@ -126,6 +92,32 @@ def test_link_a_pair_of_two_files_and_choose_one(page: Any, workspace_root: Path
         "button", name="Use different designs on light & dark shirts"
     ).is_visible()
 
+    # The drop target is the one design on show: a dropped PNG lands in ``designs/`` and
+    # becomes ``design.default``, and the listing stays on one design.
+    buffer = BytesIO()
+    Image.new("RGBA", (64, 64), (30, 90, 200, 255)).save(buffer, format="PNG")
+    _card(page, "For all shirts").wait_for(state="visible")
+
+    _drop_png(page, ".design-row--slot", "sunset-ridge.png", buffer.getvalue())
+
+    _wait_for_design(page, workspace_root, {"default": "designs/sunset-ridge.png"})
+    assert (workspace_root / "designs" / "sunset-ridge.png").read_bytes() == buffer.getvalue()
+    assert "sunset-ridge" in _card(page, "For all shirts").inner_text()
+
+
+def test_an_empty_pair_survives_a_reload(page: Any, workspace_root: Path) -> None:
+    edit_listing(workspace_root, design={})
+    open_listing(page)
+
+    page.get_by_role("button", name="Use different designs on light & dark shirts").click()
+    _wait_for_design(page, workspace_root, {"on-light": None, "on-dark": None})
+
+    page.reload()
+    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
+    assert page.get_by_role("button", name="Use one design for all shirts").is_visible()
+    assert "Choose the design for light shirts" in _card(page, "For light shirts").inner_text()
+    assert "Choose the design for dark shirts" in _card(page, "For dark shirts").inner_text()
+
 
 MOSS_SPECIAL = "designs/moss-special.png"
 
@@ -136,7 +128,7 @@ def _shown(page: Any, image: Any) -> bytes:
     page.wait_for_function("img => img.complete && img.naturalWidth > 0", arg=image)
     src = image.get_attribute("src")
     assert src is not None
-    response = page.request.get(page.url.split("/listings/")[0] + src)
+    response = page.request.get(origin(page) + src)
     assert response.ok, response.status
     return bytes(response.body())
 
@@ -175,7 +167,7 @@ def test_give_moss_its_own_design_and_return_it_to_automatic(
         design={"default": HIKE},
         media=[{"template": "flat-lay-01", "colour": "moss"}, {"template": "colour-chart-01"}],
     )
-    _open(page)
+    open_listing(page)
     before = _signature(page)
 
     page.get_by_role("button", name="Select different design for Moss").click()
@@ -223,22 +215,3 @@ def _drop_png(page: Any, selector: str, filename: str, payload: bytes) -> None:
         }""",
         [selector, filename, list(payload)],
     )
-
-
-def test_a_png_dropped_on_the_design_is_uploaded_and_printed_on_every_shirt(
-    page: Any,
-    workspace_root: Path,
-) -> None:
-    """The drop target is the one design on show: the file lands in
-    ``designs/`` and becomes ``design.default``, and the listing stays on one
-    design."""
-    buffer = BytesIO()
-    Image.new("RGBA", (64, 64), (30, 90, 200, 255)).save(buffer, format="PNG")
-    _open(page)
-    _card(page, "For all shirts").wait_for(state="visible")
-
-    _drop_png(page, ".design-row--slot", "sunset-ridge.png", buffer.getvalue())
-
-    _wait_for_design(page, workspace_root, {"default": "designs/sunset-ridge.png"})
-    assert (workspace_root / "designs" / "sunset-ridge.png").read_bytes() == buffer.getvalue()
-    assert "sunset-ridge" in _card(page, "For all shirts").inner_text()

@@ -11,6 +11,7 @@ from etsy_listings.core.workspace.calibration import CalibrationStore
 from etsy_listings.core.workspace.template_state import template_state
 from etsy_listings.core.workspace.trees import remove_tree
 
+from tests.support.browser import css_token
 from tests.support.marigold import PreparationRuntime, marigold_template
 
 pytestmark = pytest.mark.browser
@@ -70,9 +71,7 @@ def test_the_marigold_toolbar_fits_its_bar_at_desktop_widths(page):
     page.get_by_role("button", name="Prepare template", exact=True).wait_for()
     # The panel heading is an eyebrow, at the scale's smallest size.
     heading = page.locator(".mg-preparation h3").evaluate("el => getComputedStyle(el).fontSize")
-    assert heading == page.evaluate(
-        "() => getComputedStyle(document.documentElement).getPropertyValue('--text-2xs').trim()"
-    )
+    assert heading == css_token(page, "--text-2xs")
     assert page.locator(".template-rail").get_by_text("Needs calibration", exact=False).count() == 0
     # The shared Photo warp width permits a second toolbar row at 1280px.
     # Check the responsive arrangement and clipping, rather than requiring
