@@ -71,6 +71,14 @@ def browser_type(prerequisite_missing):
 
 
 @pytest.fixture
+def expect(browser_type):
+    """Playwright's ``expect``, imported only once ``browser_type`` has found playwright."""
+    from playwright.sync_api import expect as playwright_expect
+
+    return playwright_expect
+
+
+@pytest.fixture
 def app_options() -> dict[str, Any]:
     """``create_app``'s keyword arguments. A module overrides this fixture to
     serve the app with doubles -- fake AI providers, the in-memory market."""

@@ -29,27 +29,14 @@ from etsy_listings.core.engine.context import EventSink, RunContext
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.builders import FIXTURE_LISTING as LISTING
-from tests.support.builders import copy_listing, edit_listing, set_copy, set_shop_id
+from tests.support.builders import (
+    copy_listing,
+    edit_listing,
+    offline_context,
+    set_copy,
+    set_shop_id,
+)
 from tests.support.pipeline import at_print_area
-
-
-def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
-    """Printify/Etsy left ``None`` -- the fixture workspace has no shop
-    configured, so those three stages report themselves blocked, and only
-    `render` actually does anything. That is enough to exercise every event
-    kind an unconfigured workspace's run produces; the deeper "everything
-    actually applies" path already has fake-client coverage in
-    `test_lifecycle.py` and friends, and this module does not re-plan
-    anything -- it only turns `engine.run`'s callbacks into events.
-    """
-    kwargs = {"on_event": on_event} if on_event is not None else {}
-    return RunContext(
-        workspace=workspace,
-        catalog=FakeCatalogClient([], {}, {}),
-        printify=None,
-        etsy=None,
-        **kwargs,
-    )
 
 
 def _wait_until(run: Run, *, timeout: float = 10.0) -> None:
@@ -65,7 +52,7 @@ def _wait_until(run: Run, *, timeout: float = 10.0) -> None:
 def executor(workspace_root: Path) -> RunExecutor:
     workspace = Workspace.discover(root_override=workspace_root)
     registry = RunRegistry()
-    ex = RunExecutor(workspace=workspace, context_factory=_context_factory, registry=registry)
+    ex = RunExecutor(workspace=workspace, context_factory=offline_context, registry=registry)
     ex.start()
     yield ex
     ex.stop()
@@ -82,7 +69,7 @@ def test_stop_wakes_an_idle_worker_instead_of_waiting_out_its_poll(
     monkeypatch.setattr(registry, "dequeue", lambda *, timeout: poll(timeout=60))
     ex = RunExecutor(
         workspace=Workspace.discover(root_override=workspace_root),
-        context_factory=_context_factory,
+        context_factory=offline_context,
         registry=registry,
     )
     ex.start()
@@ -311,7 +298,7 @@ def test_stop_cancels_whatever_is_still_queued(workspace_root: Path) -> None:
     copy_listing(workspace_root, "second")
     workspace = Workspace.discover(root_override=workspace_root)
     registry = RunRegistry()
-    executor = RunExecutor(workspace=workspace, context_factory=_context_factory, registry=registry)
+    executor = RunExecutor(workspace=workspace, context_factory=offline_context, registry=registry)
     executor.start()
 
     first = executor.registry.create(ListingPlan((LISTING,)))

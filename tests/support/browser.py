@@ -1,0 +1,111 @@
+"""Page helpers shared by the browser tests: opening a listing, waiting on the files a page
+writes, decoded pictures, CSS tokens and pointer drags."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from tests.support.builders import FIXTURE_LISTING, listing_file
+from tests.support.workspace_files import read_workspace_yaml
+
+
+def origin(page: Any) -> str:
+    """The app's base URL, whichever page the test is on."""
+    url = urlparse(page.url)
+    return f"{url.scheme}://{url.netloc}"
+
+
+def editor_tab(page: Any, label: str) -> Any:
+    """A tab of the listing (or listing-template) editor."""
+    return page.locator(".tabs .seg-opt", has_text=label)
+
+
+def open_listing(page: Any, name: str = FIXTURE_LISTING, *, tab: str | None = None) -> None:
+    """Opens the listing's editor once its heading shows, then ``tab`` if given."""
+    page.goto(f"{origin(page)}/listings/{name}")
+    page.get_by_role("heading", name=name).wait_for(state="visible")
+    if tab is not None:
+        editor_tab(page, tab).click()
+
+
+def listing_yaml(root: Path, name: str = FIXTURE_LISTING) -> dict[str, Any]:
+    document: dict[str, Any] = read_workspace_yaml(listing_file(root, name))
+    return document
+
+
+def eventually[T](
+    page: Any, check: Callable[[], T], what: str, *, attempts: int = 150, interval_ms: int = 100
+) -> T:
+    """Polls ``check`` between page waits until it returns something truthy, and returns it.
+
+    Autosave waits out its debounce while the page already reads "Saved", so a test waits on
+    the file the page writes, not on the page."""
+    for _ in range(attempts):
+        value = check()
+        if value:
+            return value
+        page.wait_for_timeout(interval_ms)
+    raise AssertionError(f"{what} never happened")
+
+
+def wait_for_listing(
+    page: Any, root: Path, done: Callable[[dict[str, Any]], bool], name: str = FIXTURE_LISTING
+) -> dict[str, Any]:
+    """``listing.yaml`` once ``done`` holds for it."""
+    seen: list[dict[str, Any]] = [{}]
+
+    def settled() -> dict[str, Any] | None:
+        seen[0] = listing_yaml(root, name)
+        return seen[0] if done(seen[0]) else None
+
+    try:
+        return eventually(page, settled, f"{name}/listing.yaml settling")
+    except AssertionError as error:
+        raise AssertionError(f"{error}: {seen[0]}") from None
+
+
+def wait_for_decoded(page: Any, selector: str) -> None:
+    """Waits until the image ``selector`` names has really decoded: a broken or pending
+    ``<img>`` still has a DOM node."""
+    page.wait_for_function(
+        """selector => {
+            const image = document.querySelector(selector);
+            return image !== null && image.complete && image.naturalWidth > 0;
+        }""",
+        arg=selector,
+    )
+
+
+def css_token(page: Any, name: str) -> str:
+    """A custom property's computed value on ``:root``, trimmed."""
+    value: str = page.evaluate(
+        "name => getComputedStyle(document.documentElement).getPropertyValue(name).trim()", name
+    )
+    return value
+
+
+def centre(target: Any) -> tuple[float, float]:
+    """The middle of a locator's box, in whole screen pixels: Chromium delivers pointer
+    coordinates rounded, so a fractional start would shift a drag's travel by a pixel."""
+    box = target.bounding_box()
+    assert box is not None
+    return round(box["x"] + box["width"] / 2), round(box["y"] + box["height"] / 2)
+
+
+def drag(
+    page: Any, target: Any, dx: float, dy: float, *, steps: int = 10, holding: str | None = None
+) -> None:
+    """Presses the mouse in the middle of ``target`` and slides it by ``(dx, dy)``, with the
+    ``holding`` key down for the slide."""
+    x, y = centre(target)
+    page.mouse.move(x, y)
+    page.mouse.down()
+    if holding is not None:
+        page.keyboard.down(holding)
+    page.mouse.move(x + dx, y + dy, steps=steps)
+    page.mouse.up()
+    if holding is not None:
+        page.keyboard.up(holding)

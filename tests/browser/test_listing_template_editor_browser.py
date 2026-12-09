@@ -20,6 +20,7 @@ from playwright.sync_api import expect
 from etsy_listings.core.workspace.workspace import Workspace
 
 from tests.support.batches import GARMENT_PROFILE, LISTING_TEMPLATE, a_listing_template
+from tests.support.browser import eventually, origin
 from tests.support.builders import edit_garment_profile
 from tests.support.workspace_files import read_workspace_yaml
 
@@ -56,8 +57,7 @@ def _saved(page, name: str = LISTING_TEMPLATE) -> None:
 
 
 def _open(page, name: str = LISTING_TEMPLATE) -> None:
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/listing-templates/{name}")
+    page.goto(f"{origin(page)}/listing-templates/{name}")
     _saved(page, name)
 
 
@@ -107,8 +107,7 @@ def test_an_incomplete_listing_template_is_kept_off_disk_until_it_is_complete(
 
 def test_clone_and_name_makes_two_independent_listing_templates(page, workspace_root: Path) -> None:
     _a_classified_listing_template(workspace_root)
-    base = page.url.rsplit("/", 1)[0]
-    page.goto(f"{base}/listing-templates")
+    page.goto(f"{origin(page)}/listing-templates")
 
     page.get_by_role("link", name=f"Clone {LISTING_TEMPLATE}").click()
     name = page.get_by_label("Template name")
@@ -123,18 +122,11 @@ def test_clone_and_name_makes_two_independent_listing_templates(page, workspace_
     switch = page.get_by_role("switch", name="moss")
     switch.click()
     expect(switch).to_have_attribute("aria-checked", "false")
-    _eventually(page, lambda: _colours(workspace_root, "everyday-tee") == COLOURS[:3])
+    eventually(
+        page, lambda: _colours(workspace_root, "everyday-tee") == COLOURS[:3], "the clone's edit"
+    )
 
     assert _colours(workspace_root) == COLOURS
     for name in (LISTING_TEMPLATE, "everyday-tee"):
         own = workspace_root / "listing-templates" / name / "assets" / "shots" / "size-chart.png"
         assert own.is_file()
-
-
-def _eventually(page, condition) -> None:
-    """Wait out the autosave debounce for a file the browser writes."""
-    for _ in range(100):
-        if condition():
-            return
-        page.wait_for_timeout(100)
-    assert condition()

@@ -24,61 +24,30 @@ from __future__ import annotations
 import itertools
 import re
 import shutil
-from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from etsy_listings.core.clients.printify.fakes import FakeCatalogClient
-from etsy_listings.core.engine.context import EventSink, RunContext
-from etsy_listings.core.workspace.workspace import Workspace
-from etsy_listings.server.api.app import FRONTEND_DIST, create_app
-
-from tests.support.server import serve
+from tests.browser.conftest import DEFAULT_TIMEOUT_MS
+from tests.support.browser import centre, eventually, open_listing, origin
+from tests.support.builders import offline_context
 
 pytestmark = pytest.mark.browser
 
 
-def _context_factory(workspace: Workspace, on_event: EventSink | None) -> RunContext:
-    kwargs = {"on_event": on_event} if on_event is not None else {}
-    return RunContext(
-        workspace=workspace,
-        catalog=FakeCatalogClient([], {}, {}),
-        printify=None,
-        etsy=None,
-        **kwargs,
-    )
+@pytest.fixture
+def app_options() -> dict[str, Any]:
+    """Runs plan and apply with no Printify or Etsy client, so a run's writes (rendered
+    PNGs, ``state.lock.json``) land in the workspace copy for the test to check."""
+    return {"context_factory": offline_context}
 
 
 @pytest.fixture
-def deploy_server(workspace_root: Path, prerequisite_missing) -> Iterator[str]:
-    """The real app, over `create_app(context_factory=fakes)` (this PR's own
-    "done when"), against a throwaway copy of the fixture workspace -- so a
-    run's writes (rendered PNGs, `state.lock.json`) land where this test can
-    check them afterward."""
-    if not FRONTEND_DIST.is_dir():
-        prerequisite_missing(
-            "src/ui/dist is absent -- run `npm run build` in src/ui to exercise the browser tests"
-        )
-
-    workspace = Workspace.discover(root_override=workspace_root)
-    app = create_app(workspace, context_factory=_context_factory)
-    with serve(app, name="deploy server") as url:
-        yield url
-
-
-DEFAULT_TIMEOUT_MS = 60_000
-
-
-@pytest.fixture
-def page(browser_type, deploy_server: str):
-    context = browser_type.new_context(viewport={"width": 1280, "height": 960})
-    context.set_default_timeout(DEFAULT_TIMEOUT_MS)
-    context.set_default_navigation_timeout(DEFAULT_TIMEOUT_MS)
-    page = context.new_page()
-    page.goto(f"{deploy_server}/listings/take-a-hike")
-    yield page
-    context.close()
+def page(page):
+    page.set_viewport_size({"width": 1280, "height": 960})
+    open_listing(page)
+    return page
 
 
 def test_deploy_plan_preview_apply_back_reattach_and_pill(
@@ -86,7 +55,6 @@ def test_deploy_plan_preview_apply_back_reattach_and_pill(
     workspace_root: Path,
 ) -> None:
     # -- Edit view: the new control, and nothing else about the page changed --
-    page.get_by_role("heading", name="take-a-hike").wait_for(state="visible")
     page.get_by_role("button", name="Deploy changes →").click()
 
     # -- A deploy of one listing is its review, opened on that listing's drawer --
@@ -108,7 +76,7 @@ def test_deploy_plan_preview_apply_back_reattach_and_pill(
     # phase is not something a browser test reaches into.
     apply_button = drawer.get_by_role("button", name="Apply 1 listing")
     apply_button.wait_for(state="visible")
-    _wait_until_enabled(page, apply_button)
+    eventually(page, apply_button.is_enabled, "Apply enabling once previews finished", attempts=200)
 
     # -- Apply, then Back immediately: it must never cancel the apply -- it
     # only leaves (decision 8). Whether this lands before or after the apply
@@ -176,14 +144,14 @@ def test_batch_apply_leaves_reattaches_and_continues_after_stale_listing(
     second = workspace_root / "listings" / "second-shirt"
     shutil.copytree(workspace_root / "listings" / "take-a-hike", second)
 
-    page.goto(page.url.rsplit("/listings/", 1)[0] + "/listings")
+    page.goto(f"{origin(page)}/listings")
     page.get_by_role("button", name="Deploy changes: 2 to add").click()
     page.wait_for_url("**/listings/deploy/**")
     page.get_by_role("heading", name="Review all changes").wait_for(state="visible")
 
     apply_button = page.get_by_role("button", name="Apply")
     apply_button.wait_for(state="visible")
-    _wait_until_enabled(page, apply_button)
+    eventually(page, apply_button.is_enabled, "Apply enabling once previews finished", attempts=200)
 
     drawer = _open_drawer(page)
     _assert_drawer_drags(page, drawer)
@@ -216,14 +184,6 @@ def test_batch_apply_leaves_reattaches_and_continues_after_stale_listing(
     page.get_by_text("Batch partially applied.").wait_for(state="visible")
     page.get_by_text("1 listing succeeded · 1 listing stale").wait_for(state="visible")
     page.get_by_role("button", name="Plan again").wait_for(state="visible")
-
-
-def _wait_until_enabled(page, button) -> None:
-    for _ in range(200):
-        if button.is_enabled():
-            return
-        page.wait_for_timeout(100)
-    raise AssertionError("Apply never became enabled once previews finished")
 
 
 def _open_drawer(page):
@@ -264,16 +224,10 @@ def _panel_height(page) -> float:
     )
 
 
-def _centre(handle) -> tuple[float, float]:
-    box = handle.bounding_box()
-    assert box is not None
-    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
-
-
 def _assert_drawer_drags(page, drawer) -> None:
     """Its handle expands the sheet as it is dragged up, and shrinks it again
     when dragged down."""
-    drag_x, drag_y = _centre(drawer.get_by_role("button", name="Expand drawer"))
+    drag_x, drag_y = centre(drawer.get_by_role("button", name="Expand drawer"))
     initial_height = _panel_height(page)
     page.mouse.move(drag_x, drag_y)
     page.mouse.down()
@@ -297,7 +251,7 @@ def _assert_drawer_drags(page, drawer) -> None:
         != "0px"
     )
 
-    drag_x, drag_y = _centre(handle)
+    drag_x, drag_y = centre(handle)
     page.mouse.move(drag_x, drag_y)
     page.mouse.down()
     page.mouse.move(drag_x, drag_y + (final_drag_height - initial_height) + 60)
