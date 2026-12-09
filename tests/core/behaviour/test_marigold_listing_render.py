@@ -1,16 +1,42 @@
 """Prepared rendering through the listing engine, with durable synthetic maps."""
 
+import pytest
+from PIL import Image
+
+from etsy_listings.core.application.listing_template_library import (
+    DraftOrigin,
+    create_listing_template,
+)
+from etsy_listings.core.application.scene_previews import DISK_IMAGES, SceneLayers, saved_scene
 from etsy_listings.core.config.listing_validation import CheckInputs, check_listing
-from etsy_listings.core.engine import build_plan
-from etsy_listings.core.engine.stages.render import RenderStage
+from etsy_listings.core.engine import (
+    StageBlockedError,
+    apply_listings,
+    build_plan,
+    execute,
+    plan_listings,
+)
+from etsy_listings.core.engine.stages.render import PreparedRender, RenderStage, scene_hash
+from etsy_listings.core.preparation import scenes
 from etsy_listings.core.preparation.artifacts import Artifacts, Provenance, PublishOptions
+from etsy_listings.core.render import (
+    MaterialLayer,
+    Point,
+    PreparationRequiredError,
+    encode_png,
+    load_design,
+    load_template_base,
+    render_marigold_scene,
+)
 from etsy_listings.core.workspace import WorkspaceFacts
 from etsy_listings.core.workspace.calibration import CalibrationStore
 from etsy_listings.core.workspace.listing_documents import ListingDocuments
 from etsy_listings.core.workspace.template_state import template_state
+from etsy_listings.core.workspace.trees import remove_tree
 
 from tests.support.builders import FIXTURE_LISTING, a_context, a_lock, edit_garment_profile
 from tests.support.marigold import listing_with_marigold, marigold_template, material_maps
+from tests.support.pipeline import a_deployable_context, real_stages
 
 
 def test_missing_maps_have_the_same_listing_and_engine_refusal(workspace_root):
@@ -33,8 +59,6 @@ def test_missing_maps_have_the_same_listing_and_engine_refusal(workspace_root):
 
 
 def test_prepared_listing_renders_and_repeat_apply_is_idle(workspace_root):
-    from etsy_listings.core.engine import execute
-
     workspace, _listing = listing_with_marigold(workspace_root, prepare=True)
     ctx = a_context(workspace_root)
     stage = RenderStage()
@@ -48,11 +72,6 @@ def test_prepared_listing_renders_and_repeat_apply_is_idle(workspace_root):
 
 
 def test_preview_is_promoted_only_while_actual_scene_identity_matches(workspace_root):
-    import pytest
-    from PIL import Image
-
-    from etsy_listings.core.engine import StageBlockedError
-
     workspace, _ = listing_with_marigold(workspace_root, prepare=True)
     ctx = a_context(workspace_root)
     stage = RenderStage()
@@ -66,14 +85,6 @@ def test_preview_is_promoted_only_while_actual_scene_identity_matches(workspace_
 
 
 def test_matching_preview_promotes_exact_bytes_without_composition(workspace_root, monkeypatch):
-    from etsy_listings.core.application.scene_previews import (
-        DISK_IMAGES,
-        SceneLayers,
-        saved_scene,
-    )
-    from etsy_listings.core.engine.stages.render import scene_hash
-    from etsy_listings.core.preparation import scenes
-
     workspace, _ = listing_with_marigold(workspace_root, prepare=True)
     ctx = a_context(workspace_root)
     stage = RenderStage()
@@ -103,8 +114,6 @@ def test_matching_preview_promotes_exact_bytes_without_composition(workspace_roo
 
 
 def test_stale_geometry_blocks_every_required_scene_with_shared_refusal(workspace_root):
-    from etsy_listings.core.render import Point
-
     workspace, _listing = listing_with_marigold(workspace_root, prepare=True)
     config = template_state(workspace, "shirt").require()
     config = config.model_copy(
@@ -119,9 +128,6 @@ def test_stale_geometry_blocks_every_required_scene_with_shared_refusal(workspac
 
 
 def test_compatible_map_republication_and_cache_deletion_keep_render_identity(workspace_root):
-    from etsy_listings.core.engine import execute
-    from etsy_listings.core.workspace.trees import remove_tree
-
     workspace, _ = listing_with_marigold(workspace_root, prepare=True)
     ctx = a_context(workspace_root)
     stage = RenderStage()
@@ -146,23 +152,6 @@ def test_compatible_map_republication_and_cache_deletion_keep_render_identity(wo
 
 
 def test_multiple_placements_resolve_actual_artwork_and_preserve_paint_order(workspace_root):
-    from PIL import Image
-
-    from etsy_listings.core.application.scene_previews import (
-        DISK_IMAGES,
-        SceneLayers,
-        saved_scene,
-    )
-    from etsy_listings.core.engine import execute
-    from etsy_listings.core.engine.stages.render import scene_hash
-    from etsy_listings.core.render import (
-        MaterialLayer,
-        encode_png,
-        load_design,
-        load_template_base,
-        render_marigold_scene,
-    )
-
     workspace = marigold_template(workspace_root, "multiple")
     config = template_state(workspace, "shirt").require()
     # A35: a placement's artwork is the file its colour resolves to.
@@ -230,11 +219,6 @@ def test_multiple_placements_resolve_actual_artwork_and_preserve_paint_order(wor
 
 
 def test_changed_geometry_after_review_cannot_promote_a_previous_preview(workspace_root):
-    import pytest
-
-    from etsy_listings.core.engine import StageBlockedError
-    from etsy_listings.core.render import Point
-
     workspace, _ = listing_with_marigold(workspace_root, prepare=True)
     ctx = a_context(workspace_root)
     stage = RenderStage()
@@ -250,15 +234,6 @@ def test_changed_geometry_after_review_cannot_promote_a_previous_preview(workspa
 
 
 def test_listing_preview_uses_the_same_missing_map_explanation(workspace_root):
-    import pytest
-
-    from etsy_listings.core.application.scene_previews import (
-        DISK_IMAGES,
-        SceneLayers,
-        saved_scene,
-    )
-    from etsy_listings.core.render import PreparationRequiredError
-
     workspace, _ = listing_with_marigold(workspace_root)
     refusal = (
         build_plan(a_context(workspace_root), FIXTURE_LISTING, a_lock(), (RenderStage(),))
@@ -277,9 +252,6 @@ def test_listing_preview_uses_the_same_missing_map_explanation(workspace_root):
 
 
 def test_numerical_map_content_and_appearance_change_render_identity(workspace_root):
-    from etsy_listings.core.engine import execute
-    from etsy_listings.core.engine.stages.render import scene_hash
-
     workspace, _ = listing_with_marigold(workspace_root, prepare=True)
     ctx = a_context(workspace_root)
     stage = RenderStage()
@@ -306,8 +278,6 @@ def test_numerical_map_content_and_appearance_change_render_identity(workspace_r
 
 
 def test_semantic_scene_identity_ignores_yaml_formatting_and_design_metadata(workspace_root):
-    from etsy_listings.core.engine import execute
-
     workspace, _ = listing_with_marigold(workspace_root, prepare=True)
     ctx = a_context(workspace_root)
     stage = RenderStage()
@@ -346,16 +316,6 @@ def test_one_missing_multiple_archive_blocks_the_whole_listing(workspace_root):
 
 
 def test_shared_colour_scenes_use_each_target_photo_without_inference(workspace_root):
-    from etsy_listings.core.engine import execute
-    from etsy_listings.core.engine.stages.render import PreparedRender
-    from etsy_listings.core.render import (
-        MaterialLayer,
-        encode_png,
-        load_design,
-        load_template_base,
-        render_marigold_scene,
-    )
-
     workspace = marigold_template(workspace_root, "colour-matrix")
     # Every colour a listing sells needs a tone in its garment profile (A35).
     edit_garment_profile(
@@ -401,11 +361,6 @@ def test_shared_colour_scenes_use_each_target_photo_without_inference(workspace_
 
 
 def test_unprepared_reference_can_be_saved_as_reusable_listing_template(workspace_root):
-    from etsy_listings.core.application.listing_template_library import (
-        DraftOrigin,
-        create_listing_template,
-    )
-
     workspace, _ = listing_with_marigold(workspace_root)
     result = create_listing_template(
         workspace,
@@ -425,11 +380,6 @@ def test_unprepared_reference_can_be_saved_as_reusable_listing_template(workspac
 def test_full_pipeline_repeat_apply_is_idle_and_render_recovery_does_not_reupload(
     workspace_root,
 ):
-    from etsy_listings.core.engine import apply_listings, plan_listings
-    from etsy_listings.core.workspace.trees import remove_tree
-
-    from tests.support.pipeline import a_deployable_context, real_stages
-
     ctx = a_deployable_context(workspace_root)
     workspace, _ = listing_with_marigold(workspace_root, prepare=True)
     first = apply_listings(ctx, [FIXTURE_LISTING], real_stages())
