@@ -9,6 +9,7 @@ import { Panel } from "./Panel";
 import { errorMessage } from "../../errors";
 import { Spinner } from "../../components/ui/Spinner";
 import { Alert } from "../../components/ui/Alert";
+import { Switch } from "../../components/ui/Switch";
 
 export type NotificationsSettings = WorkspaceSettings["notifications"];
 type Push = ReturnType<typeof usePush>;
@@ -268,19 +269,12 @@ function Kinds({
       <Group>Notify me about</Group>
       {KINDS.map(([kind, label, hint]) => (
         <Row key={kind} label={label} hint={hint}>
-          <span className="box-toggle">
-            <button
-              type="button"
-              className="box-toggle__switch"
-              role="switch"
-              aria-checked={values[kind]}
-              aria-label={label}
-              disabled={locked}
-              onClick={() => flip(kind)}
-            >
-              <i />
-            </button>
-          </span>
+          <Switch
+            checked={values[kind]}
+            onChange={() => flip(kind)}
+            label={label}
+            disabled={locked}
+          />
         </Row>
       ))}
       <Row label="Roll-up time" hint="Every day">

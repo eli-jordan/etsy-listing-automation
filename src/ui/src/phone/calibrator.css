@@ -358,11 +358,8 @@
     order: 0;
   }
 
-  .box-toggle .box-toggle__switch,
-  .box-toggle .box-toggle__switch:hover {
+  .box-toggle .switch {
     order: 2;
-    transform: scale(1.3);
-    transform-origin: right center;
   }
 
   /* — the photo: a finger drags corners and the box, and scrolls the rest —

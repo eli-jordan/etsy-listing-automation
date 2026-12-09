@@ -30,6 +30,7 @@ import { useIsPhone } from "../../phone/usePhone";
 import { printAreaUrl } from "../../api/mockupPreviews";
 import type { Sample } from "../../api/samples";
 import { newestProof, sampleMockupUrl } from "./perOrder";
+import { Switch } from "../../components/ui/Switch";
 
 /** A listing that designs per order: the stage prints its newest sample proof, or a
  * placeholder until the Customisation tab has made one. */
@@ -291,16 +292,11 @@ export function VariantsTab({
                 ) : (
                   profile !== undefined && <span className="tag tag-dirty">no tone</span>
                 )}
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  aria-label={colour}
-                  className={enabled ? "switch switch--on" : "switch"}
-                  onClick={() => toggleColour(colour, !enabled)}
-                >
-                  <span className="switch__knob" />
-                </button>
+                <Switch
+                  checked={enabled}
+                  onChange={(next) => toggleColour(colour, next)}
+                  label={colour}
+                />
               </div>
             );
           })}

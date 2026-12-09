@@ -320,7 +320,7 @@ describe("a Marigold template not ready for positions", () => {
     const control = await refusedSwitch();
     await screen.findByText(note);
     read.mockResolvedValue(ready);
-    await waitFor(() => expect(control).toHaveAttribute("aria-disabled", "false"), {
+    await waitFor(() => expect(control).not.toHaveAttribute("aria-disabled"), {
       timeout: 5000,
     });
     expect(screen.queryByText(note)).toBeNull();

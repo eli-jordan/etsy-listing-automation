@@ -27,6 +27,7 @@ import { keepWhile, loadFailure, queryClient, showAnswer, useData } from "../she
 import { useIsPhone } from "../phone/usePhone";
 import { BatchDeployReviewedButton } from "./batchDeploy/BatchDeployReviewedButton";
 import { addDesignsPath } from "./batches/batchIndex";
+import { Switch } from "../components/ui/Switch";
 
 export const POLL_MS = 2000;
 
@@ -139,18 +140,9 @@ function ReviewedCell({ row, onReview }: { row: BatchRow; onReview: (next: boole
 
 function ReviewedSwitch({ row, onReview }: { row: BatchRow; onReview: (next: boolean) => void }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={row.reviewed}
-      className="m-switch"
-      onClick={() => onReview(!row.reviewed)}
-    >
-      <span className="m-switch__track" aria-hidden="true">
-        <span className="m-switch__thumb" />
-      </span>
-      <span className="m-switch__label">Reviewed</span>
-    </button>
+    <Switch checked={row.reviewed} onChange={onReview} className="m-switch">
+      Reviewed
+    </Switch>
   );
 }
 

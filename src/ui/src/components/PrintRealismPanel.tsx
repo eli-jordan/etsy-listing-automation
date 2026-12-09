@@ -1,4 +1,5 @@
 import type { DisplaceConfig, ShadeBlend, ShadeConfig } from "../types";
+import { Switch } from "./ui/Switch";
 
 /**
  * The two tunable passes, named for what they do to a photograph. The raw pass
@@ -50,12 +51,7 @@ function Pass({
         <label className="realism__title" htmlFor={id}>
           {title}
         </label>
-        <input
-          id={id}
-          type="checkbox"
-          checked={enabled}
-          onChange={(e) => onToggle(e.target.checked)}
-        />
+        <Switch id={id} checked={enabled} onChange={onToggle} />
       </div>
       <div className="realism__row">
         <input

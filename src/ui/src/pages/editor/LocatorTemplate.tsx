@@ -2,6 +2,7 @@ import { isInMedia, missingColours } from "../../media";
 import { TemplateRow } from "../../mockups/TemplateLocator";
 import type { ListingDetail, TemplateSummary } from "../../types";
 import type { Focus } from "./focus";
+import { Switch } from "../../components/ui/Switch";
 
 interface TemplateActions {
   onToggleTemplate: (template: string, colour: string | null) => void;
@@ -94,16 +95,11 @@ function SwatchSource({
           Use for Etsy colour swatches
           <span className="tmpl-swatch__sub">{swatchSubtitle(template, swatchTemplate)}</span>
         </span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-labelledby={`swatch-${template}`}
-          className={on ? "switch switch--on" : "switch"}
-          onClick={() => onToggleSwatchSource(template)}
-        >
-          <span className="switch__knob" />
-        </button>
+        <Switch
+          checked={on}
+          onChange={() => onToggleSwatchSource(template)}
+          labelledBy={`swatch-${template}`}
+        />
       </div>
       {on && <SwatchCoverage colours={colours} uncovered={missing} />}
     </div>

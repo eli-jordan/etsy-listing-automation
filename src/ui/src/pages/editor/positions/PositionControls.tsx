@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Positioning } from "./usePositioning";
+import { Switch } from "../../../components/ui/Switch";
 
 export function PositionControls({
   positioning,
@@ -29,25 +30,15 @@ export function PositionControls({
       )}
       <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap text-md text-neutral-700">
         <span>Adjust position</span>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={positioning.on}
-          aria-disabled={unavailable}
-          aria-label="Adjust position"
-          className={switchClass(positioning.on, unavailable)}
-          onClick={positioning.toggle}
-        >
-          <span className="switch__knob" />
-        </button>
+        <Switch
+          checked={positioning.on}
+          onChange={positioning.toggle}
+          label="Adjust position"
+          unavailable={unavailable}
+        />
       </label>
     </span>
   );
-}
-
-function switchClass(on: boolean, unavailable: boolean): string {
-  if (on) return "switch switch--on";
-  return unavailable ? "switch cursor-not-allowed opacity-50" : "switch";
 }
 
 export function PositionNote({ note }: { note: Positioning["note"] }) {

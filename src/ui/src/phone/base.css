@@ -31,6 +31,27 @@
     min-height: 44px;
   }
 
+  /* A bigger switch, with a tap area past its edges. */
+  .switch::after {
+    content: "";
+    position: absolute;
+    inset: -10px -6px;
+  }
+
+  .switch__track {
+    width: 42px;
+    height: 24px;
+  }
+
+  .switch__knob {
+    width: 20px;
+    height: 20px;
+  }
+
+  .switch[aria-checked="true"] .switch__knob {
+    transform: translateX(18px);
+  }
+
   /* No double-tap-to-zoom wait on things that are tapped. */
   a,
   button,
