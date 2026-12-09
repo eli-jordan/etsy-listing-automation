@@ -223,12 +223,11 @@ describe("ListingsPage", () => {
       within(rowFor("live-one")).getByRole("button", { name: "Open in Etsy or Printify" }),
     );
 
-    expect(within(rowFor("live-one")).getByRole("link", { name: /Open in Etsy/ })).toHaveAttribute(
-      "href",
-      "https://www.etsy.com/your/shops/me/listing-editor/edit/4572960161",
-    );
     expect(
-      within(rowFor("live-one")).getByRole("link", { name: /Open in Printify/ }),
+      within(rowFor("live-one")).getByRole("menuitem", { name: /Open in Etsy/ }),
+    ).toHaveAttribute("href", "https://www.etsy.com/your/shops/me/listing-editor/edit/4572960161");
+    expect(
+      within(rowFor("live-one")).getByRole("menuitem", { name: /Open in Printify/ }),
     ).toHaveAttribute("href", "https://printify.com/app/product-details/6aa332559f8d2ff30103b4c9");
   });
 
@@ -242,11 +241,13 @@ describe("ListingsPage", () => {
     fireEvent.click(
       within(rowFor("live-one")).getByRole("button", { name: "Open in Etsy or Printify" }),
     );
-    expect(within(rowFor("live-one")).getByRole("link", { name: /Open in Etsy/ })).toBeVisible();
+    expect(
+      within(rowFor("live-one")).getByRole("menuitem", { name: /Open in Etsy/ }),
+    ).toBeVisible();
 
     fireEvent.mouseDown(document.body);
     expect(
-      within(rowFor("live-one")).queryByRole("link", { name: /Open in Etsy/ }),
+      within(rowFor("live-one")).queryByRole("menuitem", { name: /Open in Etsy/ }),
     ).not.toBeInTheDocument();
   });
 

@@ -25,7 +25,7 @@ export function SavedChip({
 
   const phone = useIsPhone();
   // The phone's sheet is portalled out of `rootRef`, so a tap on its Copy reads as outside.
-  useMenuDismiss(open && !phone, rootRef, setOpen);
+  useMenuDismiss(open && !phone, rootRef, close);
 
   useEffect(() => {
     if (!copied) return;

@@ -864,7 +864,7 @@ describe("ListingEditorPage", () => {
     await openListing({ status: "live", etsy_listing_id: 4572960161 });
 
     fireEvent.click(screen.getByRole("button", { name: "Open in" }));
-    expect(screen.getByRole("link", { name: /Etsy/ })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: /Etsy/ })).toHaveAttribute(
       "href",
       "https://www.etsy.com/your/shops/me/listing-editor/edit/4572960161",
     );
@@ -874,11 +874,11 @@ describe("ListingEditorPage", () => {
     await openListing({ status: "deployed", printify_product_id: "6aa332559f8d2ff30103b4c9" });
 
     fireEvent.click(screen.getByRole("button", { name: "Open in" }));
-    expect(screen.getByRole("link", { name: /Printify/ })).toHaveAttribute(
+    expect(screen.getByRole("menuitem", { name: /Printify/ })).toHaveAttribute(
       "href",
       "https://printify.com/app/product-details/6aa332559f8d2ff30103b4c9",
     );
-    expect(screen.queryByRole("link", { name: /Etsy/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /Etsy/ })).not.toBeInTheDocument();
   });
 
   it("goes back to the listings page when the breadcrumb is clicked", async () => {

@@ -1,11 +1,10 @@
 import { useMenuDismiss } from "../hooks/useMenuDismiss";
 import { ArrowSquareOutIcon } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { Menu, MenuLink } from "./ui/Menu";
 import { etsyListingUrl, printifyProductUrl } from "./openOn";
 
-const ITEM =
-  "flex w-full cursor-pointer items-center gap-[9px] rounded-sm [border:none] [background:transparent] p-[7px_8px] text-left font-body text-md font-semibold text-text no-underline hover:[background:color-mix(in_srgb,var(--color-accent)_10%,transparent)]";
 const BADGE =
   "inline-flex h-[20px] w-[20px] flex-none items-center justify-center rounded-pill font-body text-2xs font-bold text-[#fff]";
 
@@ -20,7 +19,8 @@ export function OpenInMenu({ etsyListingId, printifyProductId, variant = "row" }
   const rootRef = useRef<HTMLDivElement>(null);
   const action = variant === "action";
 
-  useMenuDismiss(open, rootRef, setOpen);
+  const close = useCallback(() => setOpen(false), []);
+  useMenuDismiss(open, rootRef, close);
 
   return (
     <div className="relative inline-block self-center" ref={rootRef}>
@@ -50,30 +50,20 @@ export function OpenInMenu({ etsyListingId, printifyProductId, variant = "row" }
         </button>
       )}
       {open && (
-        <div className="absolute top-[calc(100%+6px)] right-auto left-0 z-[25] flex min-w-[175px] flex-col gap-[2px] rounded-md border border-divider bg-neutral-100 p-[5px] [box-shadow:var(--shadow-md)]">
+        <Menu className="absolute top-[calc(100%+6px)] left-0 z-[25]">
           {etsyListingId !== null && etsyListingId !== undefined && (
-            <a
-              className={ITEM}
-              href={etsyListingUrl(etsyListingId)}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <MenuLink href={etsyListingUrl(etsyListingId)}>
               <span className={`${BADGE} bg-[#f1641e]`}>E</span>
               {action ? "Etsy" : "Open in Etsy"}
-            </a>
+            </MenuLink>
           )}
           {printifyProductId !== null && printifyProductId !== undefined && (
-            <a
-              className={ITEM}
-              href={printifyProductUrl(printifyProductId)}
-              target="_blank"
-              rel="noreferrer"
-            >
+            <MenuLink href={printifyProductUrl(printifyProductId)}>
               <span className={`${BADGE} bg-[#1a1a1a]`}>P</span>
               {action ? "Printify" : "Open in Printify"}
-            </a>
+            </MenuLink>
           )}
-        </div>
+        </Menu>
       )}
     </div>
   );

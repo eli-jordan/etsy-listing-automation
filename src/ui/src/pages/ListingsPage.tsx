@@ -7,6 +7,7 @@ import { reviewRunAction, runReviewUrl } from "./batchDeploy/reviewRunAction";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { ListingHover } from "../components/ListingHover";
 import { OpenInMenu } from "../components/OpenInMenu";
+import { Tip } from "../components/ui/Tip";
 import { hasOpenTargets } from "../components/openOn";
 import { STATUS_HINT, STATUS_LABELS, STATUS_TAG, StatusTag } from "../components/StatusTag";
 import { useIsPhone, useIsPhoneLandscape } from "../phone/usePhone";
@@ -123,9 +124,7 @@ function ListingsTable({
                     >
                       <UndoMarkIcon />
                     </button>
-                    <span className={STATUS_HINT} role="tooltip">
-                      Undo mark for delete
-                    </span>
+                    <Tip className={STATUS_HINT}>Undo mark for delete</Tip>
                   </span>
                 )}
               </span>

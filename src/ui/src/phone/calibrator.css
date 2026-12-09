@@ -389,7 +389,7 @@
     font-size: var(--text-md);
   }
 
-  .quad-editor__menu button {
+  .quad-editor__menu .menu__item {
     min-height: 44px;
     font-size: var(--text-base);
   }
