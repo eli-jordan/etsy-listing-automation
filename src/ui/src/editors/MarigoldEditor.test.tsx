@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as calibrator from "../api/calibrator";
+import { fakeCalibrator } from "../test/calibrator";
 import * as preparation from "../api/preparation";
 import { PREVIEW_DEBOUNCE_MS } from "../hooks/usePreview";
 import { BOX, MARIGOLD, READY, SINGLE } from "../test/marigold";
@@ -10,7 +11,7 @@ import type { Renderer, TemplateConfigState } from "../types";
 import { MarigoldEditor } from "./MarigoldEditor";
 
 beforeEach(() => {
-  vi.spyOn(calibrator, "listDesigns").mockResolvedValue([]);
+  fakeCalibrator().listDesigns.mockResolvedValue([]);
   vi.spyOn(preparation, "getMaskHistory").mockResolvedValue({
     checksum: "mask",
     undo_count: 0,

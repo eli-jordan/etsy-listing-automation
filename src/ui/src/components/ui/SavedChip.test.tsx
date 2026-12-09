@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { onPhone } from "../../test/touch";
 import { SavedChip } from "./SavedChip";
+import { timeAgo } from "./timeAgo";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -58,5 +59,27 @@ describe("SavedChip on a phone", () => {
     const trigger = openChip();
 
     expect(trigger).toHaveAttribute("aria-controls", screen.getByRole("dialog").id);
+  });
+});
+
+describe("timeAgo", () => {
+  const now = Date.now();
+
+  it("reads as a moment ago under a minute", () => {
+    expect(timeAgo(now - 30_000, now)).toBe("a moment ago");
+  });
+
+  it("rounds to whole minutes", () => {
+    expect(timeAgo(now - 2 * 60_000, now)).toBe("2 mins ago");
+    expect(timeAgo(now - 60_000, now)).toBe("1 min ago");
+  });
+
+  it("switches to hours past 60 minutes", () => {
+    expect(timeAgo(now - 3 * 3_600_000, now)).toBe("3 hrs ago");
+    expect(timeAgo(now - 3_600_000, now)).toBe("1 hr ago");
+  });
+
+  it("switches to days past 24 hours", () => {
+    expect(timeAgo(now - 2 * 86_400_000, now)).toBe("2 days ago");
   });
 });

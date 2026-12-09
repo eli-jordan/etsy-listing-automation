@@ -3,16 +3,24 @@ import type {
   CustomOrderPage,
   NextCard,
   OrderEvent,
+  OrderList,
   OrderPage,
   OrderRow,
   TimelineEntry,
 } from "../api/orders";
+import { fakeApi } from "./api";
 
 type CustomPart = CustomOrderPage["custom"];
 type Presentation = CustomPart["presentation"];
 type DesignTools = Presentation["tools"];
 
 export const NOW = new Date("2026-12-02T15:00:00Z");
+
+/** The orders list the fake server answers from now on: no orders, unless `list` says. */
+export function serveOrders(list: Partial<OrderList> = {}) {
+  const answer = { orders: [], needs_you: 0, synced_at: null, extension_alert: null, ...list };
+  return fakeApi().on("GET", "/api/orders", () => answer);
+}
 
 export function orderRow(overrides: Partial<OrderRow> = {}): OrderRow {
   return {
