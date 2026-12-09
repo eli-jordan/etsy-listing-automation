@@ -1,7 +1,7 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import * as batchesApi from "../api/batches";
 import * as calibrator from "../api/calibrator";
 import * as customApi from "../api/customListings";
@@ -901,13 +901,10 @@ describe("ListingEditorPage", () => {
         </button>
       );
     }
-    render(
-      <MemoryRouter initialEntries={["/listings/does-not-exist"]}>
-        <GoElsewhere />
-        <Routes>
-          <Route path="/listings/:name" element={<ListingEditorPage />} />
-        </Routes>
-      </MemoryRouter>,
+    renderAt(
+      "/listings/does-not-exist",
+      { "/listings/:name": <ListingEditorPage /> },
+      <GoElsewhere />,
     );
     await screen.findByText("failed to load listing does-not-exist");
 

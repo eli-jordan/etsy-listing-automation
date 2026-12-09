@@ -4,6 +4,7 @@ import * as batchesApi from "../api/batches";
 import * as listingsApi from "../api/listings";
 import * as runsApi from "../api/runs";
 import { runSummary } from "../test/helpers";
+import { listingSummary } from "../test/listings";
 import { onPhone } from "../test/touch";
 import type { BatchDetail, BatchRow } from "../api/batches";
 import type { ListingSummary, WorkflowStep } from "../types";
@@ -31,6 +32,11 @@ function row(name: string, over: Partial<BatchRow> = {}): BatchRow {
     deployable: false,
     ...over,
   };
+}
+
+/** `name`'s stock draft in four colours, as the listings list shows it. */
+function drafted(name: string, over: Partial<ListingSummary> = {}): ListingSummary {
+  return listingSummary({ name, design: name, colour_count: 4, ...over });
 }
 
 function steps(
@@ -125,28 +131,8 @@ describe("BatchSummaryPage", () => {
       }),
     );
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      {
-        name: "night-hike-club",
-        garment_profile: "comfort-colors-1717",
-        design: "night-hike-club",
-        colour_count: 4,
-        kind: "stock",
-        status: "live",
-        issue_counts: { block: 0, warn: 0 },
-        gestures: [],
-        section: "Outdoors",
-      },
-      {
-        name: "lake-loop",
-        garment_profile: "comfort-colors-1717",
-        design: "lake-loop",
-        colour_count: 4,
-        kind: "stock",
-        status: "draft",
-        issue_counts: { block: 0, warn: 0 },
-        gestures: [],
-        section: null,
-      },
+      drafted("night-hike-club", { section: "Outdoors", status: "live" }),
+      drafted("lake-loop", { section: null }),
     ]);
     renderPage();
 
@@ -167,17 +153,7 @@ describe("BatchSummaryPage", () => {
       }),
     );
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      {
-        name: "night-hike-club",
-        garment_profile: "comfort-colors-1717",
-        design: "night-hike-club",
-        colour_count: 4,
-        kind: "stock",
-        status: "draft",
-        issue_counts: { block: 0, warn: 0 },
-        gestures: [],
-        section: "Outdoors",
-      },
+      drafted("night-hike-club", { section: "Outdoors" }),
     ]);
     vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
       available: true,
@@ -211,17 +187,7 @@ describe("BatchSummaryPage", () => {
       batch([row("night-hike-club")], { status: "in_review" }),
     );
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([
-      {
-        name: "night-hike-club",
-        garment_profile: "comfort-colors-1717",
-        design: "night-hike-club",
-        colour_count: 4,
-        kind: "stock",
-        status: "draft",
-        issue_counts: { block: 0, warn: 0 },
-        gestures: [],
-        section: null,
-      },
+      drafted("night-hike-club", { section: null }),
     ]);
     vi.spyOn(listingsApi, "listEtsySections").mockResolvedValue({
       available: true,
@@ -510,15 +476,10 @@ describe("BatchSummaryPage", () => {
 describe("BatchSummaryPage, a created listing's name", () => {
   it("reveals the Listings table's hover card, and has no separate Open", async () => {
     vi.spyOn(batchesApi, "getBatch").mockResolvedValue(batch(IN_REVIEW, { status: "in_review" }));
-    const summary = {
-      name: "night-hike-club",
-      garment_profile: "comfort-colors-1717",
+    const summary = drafted("night-hike-club", {
       design: "designs/night-hike-club.png",
-      colour_count: 4,
-      status: "draft",
-      issue_counts: { block: 0, warn: 0 },
       gestures: ["delete"],
-    } as ListingSummary;
+    });
     vi.spyOn(listingsApi, "listListings").mockResolvedValue([summary]);
     renderPage();
 

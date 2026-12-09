@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import * as listingsApi from "../../api/listings";
 import * as ordersApi from "../../api/orders";
 import * as runsApi from "../../api/runs";
@@ -11,25 +11,13 @@ import { resetLoadedListingsForTests } from "../loadedListings";
 import { PHONE_QUERY } from "../../phone/usePhone";
 import { must } from "../../test/helpers";
 import { orderRow } from "../../test/orders";
-import type { ListingSummary } from "../../types";
+import { listingSummary } from "../../test/listings";
+import { renderAt } from "../../test/router";
 import { PhoneStatusChips } from "./PhoneListingList";
 import { rowActions } from "./rowActions";
 
 /* The phone branches of the lists pages. jsdom has no matchMedia, which
    `useIsPhone` reads as "not a phone"; these tests stub it to match. */
-
-function summary(over: Partial<ListingSummary> & { name: string }): ListingSummary {
-  return {
-    garment_profile: "comfort-colors-1717",
-    design: "take-a-hike",
-    colour_count: 2,
-    kind: "stock",
-    status: "draft",
-    issue_counts: { block: 0, warn: 0 },
-    gestures: [],
-    ...over,
-  };
-}
 
 function stubPhone(matches: boolean) {
   vi.stubGlobal(
@@ -53,30 +41,33 @@ function Address() {
   return <output aria-label="address">{search}</output>;
 }
 
-function renderAt(path: string) {
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Address />
-      <Routes>
-        <Route path="/" element={<DashboardPage />} />
-        <Route path="/listings" element={<ListingsPage />} />
-        <Route path="/listings/new" element={<p>new-listing page</p>} />
-        <Route path="/listings/:name" element={<EditorStub />} />
-      </Routes>
-    </MemoryRouter>,
+function openAt(path: string) {
+  return renderAt(
+    path,
+    {
+      "/": <DashboardPage />,
+      "/listings": <ListingsPage />,
+      "/listings/new": <p>new-listing page</p>,
+      "/listings/:name": <EditorStub />,
+    },
+    <Address />,
   );
 }
 
-const LIVE = summary({
+const LIVE = listingSummary({
   name: "live-shirt",
   status: "live",
   etsy_listing_id: 123,
   printify_product_id: "p1",
   gestures: ["retire", "delete"],
 });
-const MARKED = summary({ name: "marked-shirt", status: "pending-delete", gestures: ["cancel"] });
+const MARKED = listingSummary({
+  name: "marked-shirt",
+  status: "pending-delete",
+  gestures: ["cancel"],
+});
 const LISTINGS = [
-  summary({ name: "draft-shirt", status: "draft", gestures: ["delete"] }),
+  listingSummary({ name: "draft-shirt", status: "draft", gestures: ["delete"] }),
   LIVE,
   MARKED,
 ];
@@ -132,7 +123,7 @@ describe("ListingsPage on a phone", () => {
   beforeEach(() => stubPhone(true));
 
   it("lists rows instead of a table, and a row opens its listing", async () => {
-    renderAt("/listings");
+    openAt("/listings");
     const list = await screen.findByRole("list", { name: "Listings" });
     expect(document.querySelector("table")).toBeNull();
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
@@ -149,9 +140,9 @@ describe("ListingsPage on a phone", () => {
     });
     vi.mocked(listingsApi.listListings).mockResolvedValue([
       ...LISTINGS,
-      summary({ name: "pet-portrait", kind: "custom" }),
+      listingSummary({ name: "pet-portrait", kind: "custom" }),
     ]);
-    renderAt("/listings");
+    openAt("/listings");
 
     const list = await screen.findByRole("list", { name: "Listings" });
     const rows = within(list).getAllByRole("listitem");
@@ -171,9 +162,9 @@ describe("ListingsPage on a phone", () => {
     });
     vi.mocked(listingsApi.listListings).mockResolvedValue([
       ...LISTINGS,
-      summary({ name: "pet-portrait", kind: "custom" }),
+      listingSummary({ name: "pet-portrait", kind: "custom" }),
     ]);
-    renderAt("/listings");
+    openAt("/listings");
 
     const list = await screen.findByRole("list", { name: "Listings" });
     const custom = must(within(list).getAllByRole("listitem")[3]);
@@ -196,9 +187,9 @@ describe("ListingsPage on a phone", () => {
     });
     vi.mocked(listingsApi.listListings).mockResolvedValue([
       ...LISTINGS,
-      summary({ name: "pet-portrait", kind: "custom" }),
+      listingSummary({ name: "pet-portrait", kind: "custom" }),
     ]);
-    renderAt("/listings");
+    openAt("/listings");
     const list = await screen.findByRole("list", { name: "Listings" });
 
     fireEvent.click(
@@ -213,7 +204,7 @@ describe("ListingsPage on a phone", () => {
 
   it("puts a row's actions in a sheet, and an action runs the gesture", async () => {
     const patch = vi.spyOn(listingsApi, "patchListing").mockResolvedValue({} as never);
-    renderAt("/listings");
+    openAt("/listings");
     fireEvent.click(await screen.findByRole("button", { name: "More actions for marked-shirt" }));
     const sheet = screen.getByRole("dialog", { name: "marked-shirt" });
     fireEvent.click(within(sheet).getByRole("button", { name: "Undo mark for delete" }));
@@ -222,7 +213,7 @@ describe("ListingsPage on a phone", () => {
   });
 
   it("filters with chips, and New listing is the floating button", async () => {
-    renderAt("/listings");
+    openAt("/listings");
     await screen.findByRole("list", { name: "Listings" });
     expect(screen.queryByRole("button", { name: "+ New listing" })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /^Live/ }));
@@ -232,7 +223,7 @@ describe("ListingsPage on a phone", () => {
   });
 
   it("keeps both a chip tapped and a search typed before the router has answered", async () => {
-    renderAt("/listings");
+    openAt("/listings");
     await screen.findByRole("list", { name: "Listings" });
 
     act(() => {
@@ -246,7 +237,7 @@ describe("ListingsPage on a phone", () => {
   });
 
   it("starts filtered by ?status=, which the Dashboard's counts link to", async () => {
-    renderAt("/");
+    openAt("/");
     const live = await screen.findByRole("link", { name: /Live/ });
     expect(live.getAttribute("href")).toBe("/listings?status=live");
     fireEvent.click(live);
@@ -258,7 +249,7 @@ describe("ListingsPage on a phone", () => {
 
 describe("ListingsPage on the desktop", () => {
   it("keeps the table, the select and the head's New listing", async () => {
-    renderAt("/listings");
+    openAt("/listings");
     expect(await screen.findByRole("button", { name: "draft-shirt" })).toBeTruthy();
     expect(document.querySelector("table.listings")).not.toBeNull();
     expect(screen.getByRole("button", { name: "+ New listing" })).toBeTruthy();
@@ -266,7 +257,7 @@ describe("ListingsPage on the desktop", () => {
   });
 
   it("does not make the Dashboard's counts links", async () => {
-    renderAt("/");
+    openAt("/");
     await screen.findByText("not applied yet");
     expect(screen.queryByRole("link")).toBeNull();
   });
